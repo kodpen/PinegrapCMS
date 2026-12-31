@@ -6,7 +6,7 @@ description: How an application tag <@app:N> is drawn (Claude's link @Claude, Pi
 ## What does a tag read as?
 - `ws_refs_resolve()` (refs.php) reads every tagged application's `api_apps` row in one query and asks `ws_app_tag()` (app_handles.php).
 - The application linked as Claude (`ws_claude_config()['app_id']`) reads "@Claude", Pinegrap AI's (`ws_ai_config()['app_id']`) "@ai", Pinegrap AI first when both point at one. They keep that name while the link points at them, even switched off or with their row deleted.
-- A registry agent's application reads as the agent: its own `@handle`, the agent's name as meta, icon `bi-robot` (`ws_agent_tags()`, agent-shown.md).
+- A registry agent's application reads as the agent: its own `@handle`, the agent's name as meta, icon `bi-robot`, also one switched off (`ws_agent_tags_drawn()`, agent-shown.md).
 - With no row (deleted) it reads "@app-N" (below). Any other application reads "@<handle>" from its own name, the name as meta, icon `bi-plug`. Before this every such tag read "@Claude", in the panel and in the `text` of `workspace.app.mentioned`.
 - `ws_app_tag()` asks in that order: Pinegrap AI, Claude, a registry agent, a deleted row, the handle from the name.
 

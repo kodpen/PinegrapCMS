@@ -431,7 +431,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -447,10 +447,18 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
         return 'stopped';
     }
 
-    $level = ws_assist_gate($kept, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+    $gate = function ($of) use ($change) {
+        return ws_assist_gate($of, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+    };
+    $level = $gate($kept);
 
     if (($level === 'read') && ws_keeper_publish_after_words($kept, $change)) {
         return 'words';
+    }
+
+    // Held by nothing but the pause of its kind (site_keeper_lesson.php).
+    if (($level === 'read') && in_array($gate(array('as_unpaused' => true) + $kept), array('propose', 'apply'), true)) {
+        return 'undone';
     }
 
     if ($level !== 'apply') {
@@ -567,6 +575,7 @@ function ws_keeper_why_said($why)
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
         'yes'        => lang('The Site keeper was allowed when it only proposed. It writes this by itself once a person says yes on its page.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
+        'undone'     => lang('People undid this kind of change in two runs, so this one waits for you. To let the Site keeper go on with the next ones, delete one of the lessons about it in this duty\'s notebook.'),
         'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
         'untold'     => lang('The site has no words to tell you of this kind of change by e-mail, so a person applies it.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
@@ -591,6 +600,7 @@ function ws_keeper_why_said($why)
         'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
         'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
         'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
+        'research'   => lang('The Site keeper found the sources of this on the web by itself, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),

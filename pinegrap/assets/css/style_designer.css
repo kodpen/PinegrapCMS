@@ -1815,6 +1815,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 /* The properties panel is dark whatever the scheme: the date field's calendar
    mark is drawn by the browser, which has to be told. */
 #sd-properties input[type="date"] { color-scheme: dark; }
+/* The panel is dark in either scheme; the framework's code colour of the light one is not readable on it. */
+#sd-properties code { color: var(--sd-text); }
 
 /* ── Bootstrap Studio-style pill switch ── */
 .sd-prop-switch {

@@ -27,4 +27,4 @@ description: What the site looks at by code before an article of the Site keeper
 - `tests/site_keeper_reading_test.php` holds the list of the files brought over (`_site_keeper_reading_files()`): no pattern of their own in them, but the ones named there with their reason. A change that brings a file over adds it to the list.
 
 Tests: `tests/site_keeper_before_test.php`, `tests/site_keeper_reading_test.php`.
-Related: docs/memory/workspace/site-keeper-own-draft.md, docs/memory/workspace/site-keeper-articles.md
+Related: docs/memory/workspace/site-keeper-checks-unread-parts.md, docs/memory/workspace/site-keeper-own-draft.md, docs/memory/workspace/site-keeper-articles.md

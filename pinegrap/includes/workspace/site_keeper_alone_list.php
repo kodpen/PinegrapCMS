@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 // Entries of a duty and values of one entry at most.
 const WS_KEEPER_ALONE_MAX = 30;
 const WS_KEEPER_ALONE_VALUES_MAX = 20;
@@ -113,7 +115,7 @@ function ws_keeper_alone($list)
     foreach (is_array($list) ? $list : array() as $entry) {
         $name = is_array($entry) ? ws_scheduled_draft_line($entry['name'] ?? '', 120) : '';
 
-        if (!preg_match('/^[a-z_]+\.update\.[a-z0-9_]+$/D', $name) || isset($out[$name]) || (count($out) >= WS_KEEPER_ALONE_MAX)) {
+        if (!ws_keeper_reading('match', '/^[a-z_]+\.update\.[a-z0-9_]+$/D', $name, $read) || isset($out[$name]) || (count($out) >= WS_KEEPER_ALONE_MAX)) {
             continue;
         }
 
@@ -147,18 +149,17 @@ function ws_keeper_alone($list)
 }
 
 /**
- * The numbers a duty's words state, read as a person types them.
+ * The numbers a duty's words state, read as a person types them. Words not
+ * read to their end state none.
  *
  * @param string $text
  * @return float[]
  */
 function ws_keeper_alone_stated($text)
 {
-    preg_match_all('/(?<![\p{L}\d])\d[\d.,]*/u', (string) $text, $found);
-
     return array_map(function ($number) {
         return (float) pg_parse_amount(rtrim($number, '.,'));
-    }, $found[0]);
+    }, array_column(ws_keeper_reading('all', '/(?<![\p{L}\d])\d[\d.,]*/u', $text, $read), 0));
 }
 
 /**
@@ -312,7 +313,8 @@ function ws_keeper_alone_new($list, $was)
 /**
  * The record a run's wake was about, "kind:id": '' for a wake by the clock or
  * by hand, which is about none; "none:0" for an event that names no record
- * and any start of another key, so that the list reaches nothing then. Pure.
+ * and any start of another key, or one not read, so that the list reaches
+ * nothing then. Pure.
  *
  * @param array|null $config the job's config: started, keeper_run
  * @return string
@@ -325,7 +327,7 @@ function ws_keeper_alone_about($config)
         return $about;
     }
 
-    return preg_match('/^(?:at|manual):/', (string) ($config['keeper_run']['wake'] ?? '')) ? '' : 'none:0';
+    return ws_keeper_reading('match', '/^(?:at|manual):/', $config['keeper_run']['wake'] ?? '', $read) ? '' : 'none:0';
 }
 
 /**

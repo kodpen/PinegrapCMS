@@ -19357,7 +19357,8 @@ function pg_whole_code_product($code)
 
 /**
  * Whether an import file carries a column the marketplaces receive (price,
- * extra shipping, stock, tracking or the enabled flag), so the products it
+ * extra shipping, stock, tracking, the enabled flag or the content a unit
+ * price is told for, which Merchant Center is sent), so the products it
  * updates are queued for them.
  *
  * @param array $column_names the file's column names
@@ -19365,7 +19366,7 @@ function pg_whole_code_product($code)
  */
 function pg_products_import_marketplace_columns($column_names)
 {
-    return (bool) array_intersect(array('price', 'extra_shipping_cost', 'inventory', 'inventory_quantity', 'enabled'), (array) $column_names);
+    return (bool) array_intersect(array('price', 'extra_shipping_cost', 'inventory', 'inventory_quantity', 'enabled', 'content_amount', 'content_unit'), (array) $column_names);
 }
 
 /**

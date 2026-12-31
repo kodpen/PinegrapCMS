@@ -273,3 +273,68 @@ function test_accounting_payout_log()
 	$item = pg_accounting_sync_log_item(array('kind' => 'payment', 'local_table' => 'erp_cash_transactions', 'local_id' => 9, 'order_id' => 4, 'number' => '1004', 'status' => 'failed', 'last_error' => 'x'));
 	pg_assert_same('view_order.php?id=4', $item['link'], 'a payment of an order leads to it');
 }
+
+// Orders 1 and 2 on one invoice: the service holds one document that names
+// both, and what is paid back for either order finds the return that gave it
+// back.
+function test_accounting_payout_of_a_shared_invoice()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		$start = array(
+			array('erp_on'),
+			array('order', 1, array('total' => 10000, 'order_date' => 1000, 'paid_at' => 1000), array()),
+			array('order', 2, array('total' => 10000, 'order_date' => 1000, 'paid_at' => 1000), array()),
+			array('order', 3, array('total' => 10000, 'order_date' => 1000, 'paid_at' => 1000), array()),
+		);
+		$sale = array('note', 50, array('doc_type' => 'invoice', 'full_number' => 'F50', 'grand_total' => 20000), array(1, 2));
+		$books = function (array $steps) use ($service, $start, $sale) {
+			return accounting_payout_sent($service, array_merge($start, array(array('mark'), $sale, array('run')), $steps, array(array('books'))))[0];
+		};
+
+		$one = $books(array(array('run')));
+		pg_assert_same(array(20000), array_column($one['records'], 'total'), $service . ': one document of the whole');
+		pg_assert_same(($service === 'xero') ? array('N1, N2') : array('Orders: N1, N2'), $one[($service === 'xero') ? 'references' : 'notes'], $service . ': it names every order');
+
+		$lost = accounting_payout_sent($service, array_merge($start, array(array('mark'), $sale, array('lose', ($service === 'xero') ? 'Invoices' : 'invoice', 1), array('run'), array('again'), array('run'), array('books'))))[0];
+		pg_assert_same(array(20000), array_column($lost['records'], 'total'), $service . ': a second try makes no second one');
+
+		// The second order's payment, and its return.
+		$second = $books(array(array('note', 60, array('grand_total' => 4000), array(2)), array('payout', 9, array('amount' => 4000, 'order_id' => 2)), array('run'), array('run')));
+		pg_assert_same(array(array(4000, 4000)), $second['paid'], $service . ': paid on the return of its order');
+
+		// Paid back first, the return later; and the wait of an order with no invoice there.
+		$late = $books(array(array('payout', 9, array('amount' => 4000, 'order_id' => 2)), array('run'), array('note', 60, array('grand_total' => 4000), array(2)), array('run'), array('run')));
+		pg_assert_same(-4000, $late['clearing'], $service . ': the return calls its order\'s payment');
+		pg_assert_same('', accounting_payout_row($books(array(array('payout', 9, array('amount' => 4000, 'order_id' => 3)), array('run'))), 9), $service . ': another order\'s payment is not this invoice\'s');
+
+		// One return of both orders, paid by each.
+		$both = $books(array(array('note', 60, array('grand_total' => 10000), array(1, 2)), array('payout', 9, array('amount' => 6000, 'order_id' => 1)), array('payout', 10, array('amount' => 4000, 'order_id' => 2)), array('run'), array('run')));
+		pg_assert_same(-10000, $both['clearing'], $service . ': both on the one return');
+		$over = $books(array(array('note', 60, array('grand_total' => 10000), array(1, 2)), array('payout', 9, array('amount' => 6000, 'order_id' => 1)), array('run'), array('payout', 10, array('amount' => 6000, 'order_id' => 2)), array('run')));
+		pg_assert_same(-6000, $over['clearing'], $service . ': not more than is left of it');
+
+		// A return of the first order takes no payment of the second.
+		$other = $books(array(array('note', 60, array('grand_total' => 4000), array(1)), array('payout', 9, array('amount' => 4000, 'order_id' => 2)), array('run')));
+		pg_assert_same(array(), $other['sent'], $service . ': never another order\'s return');
+
+		// Before the rule: every order of the invoice is looked at.
+		$past = accounting_payout_sent($service, array_merge($start, array($sale, array('payout', 8, array('amount' => 1000, 'order_id' => 1), true), array('payout', 9, array('amount' => 4000, 'order_id' => 2), true),
+			array('payout', 10, array('amount' => 4000, 'order_id' => 3), true), array('mark'), array('run'), array('books'))))[0];
+		pg_assert_same(array(true, true, false), array(accounting_payout_row($past, 8) !== '', accounting_payout_row($past, 9) !== '', accounting_payout_row($past, 10) !== ''), $service);
+	}
+}
+
+// Whole numbers only, and how many were left out.
+function test_accounting_order_numbers()
+{
+	pg_assert_same('', pg_accounting_sync_order_numbers(array(), 200));
+	pg_assert_same('N1', pg_accounting_sync_order_numbers(array('N1'), 200), 'one as it is');
+	pg_assert_same('N1, N2, N3', pg_accounting_sync_order_numbers(array(5 => 'N1', 'N2', 'N3'), 10), 'to the last character');
+	pg_assert_same('N1 +2', pg_accounting_sync_order_numbers(array('N1', 'N2', 'N3'), 8));
+	pg_assert_same('N1, N2 +2', pg_accounting_sync_order_numbers(array('N1', 'N2', 'N3', 'N4'), 9));
+
+	$fifty = array_map(function ($n) { return 'ORD-2026-' . $n; }, range(1001, 1050));
+	$text = pg_accounting_sync_order_numbers($fifty, 200);
+	pg_assert_true(mb_strlen($text) <= 200, 'within the field');
+	pg_assert_same(50, substr_count($text, 'ORD-') + (int) substr($text, strrpos($text, '+') + 1), 'every order is counted');
+}

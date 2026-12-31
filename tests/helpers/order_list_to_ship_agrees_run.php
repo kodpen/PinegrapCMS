@@ -30,6 +30,7 @@ define('BASE_CURRENCY_CODE', 'USD');
 define('BASE_CURRENCY_SYMBOL', '$');
 
 require __DIR__ . '/sqlite.php';
+require_once(__DIR__ . '/contact_since_none.php');
 
 // An up-to-date database but for what these orders have none of. Refunds by
 // lines are among it: read inside the pre-orders' condition they are deeper

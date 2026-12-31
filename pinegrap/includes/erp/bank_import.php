@@ -1881,10 +1881,11 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
     $order = '';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
     if (((string) $direction !== 'purchase') && pg_order_return_paid_ready()) {
         $order = "
-        LEFT JOIN orders o ON o.id = i.order_id AND o.follows_kind = 'exchange' AND o.return_paid > 0";
+        LEFT JOIN orders o ON o.id = " . erp_invoice_one_order_sql('i') . " AND o.follows_kind = 'exchange' AND o.return_paid > 0";
         $open = "(CASE WHEN o.id IS NULL THEN " . $open . " ELSE LEAST(" . $open . ", " . pg_order_short_asked_sql('o') . ") END)";
     }
 

@@ -65,7 +65,7 @@ $query = "SELECT
             contacts.tax_office AS contact_tax_office
          FROM orders
          LEFT JOIN user ON orders.user_id = user.user_id
-         LEFT JOIN contacts ON orders.contact_id = contacts.id
+         LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
          WHERE orders.id = ?";
 $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _volunteer_programme_test_post($overrides = array())
 {
 	return $overrides + array(
@@ -180,6 +182,26 @@ function test_volunteer_message_without_a_name()
 	pg_assert_same('Welcome Ada!', $message['subject']);
 	$message = pg_volunteer_message(array(), 'welcome', array('name' => '{name}', 'programme' => '{programme}'));
 	pg_assert_same(0, strpos($message['body'], "Hello {name},\n\n"), 'the placeholder of the Set-up form');
+}
+
+// The profile leads to a contact only when the volunteer is still that
+// number's, and the reader may open it.
+function test_volunteer_person_links_open_their_own_contact_alone()
+{
+	$person = array('contact_id' => 7, 'card_id' => 7, 'form_id' => 12);
+
+	pg_assert_contains('href="edit_contact.php?id=7"', pg_volunteer_person_links($person, true));
+	pg_assert_contains('href="edit_submitted_form.php?id=12"', pg_volunteer_person_links($person, true));
+
+	foreach (array(array(array('card_id' => null) + $person, true), array($person, false)) as $case) {
+		$links = pg_volunteer_person_links($case[0], $case[1]);
+		pg_assert_false(strpos($links, 'edit_contact.php'));
+		pg_assert_same(0, strpos($links, '<a class="pg-link" href="edit_submitted_form.php?id=12"'), 'the application stays');
+	}
+
+	pg_assert_same('', pg_volunteer_person_links(array('card_id' => null, 'form_id' => 0) + $person, true));
+	pg_assert_contains('contacts.id AS card_id', pg_test_function_source('pg_volunteer_people'), 'the contact of the join, which asks for the day');
+	pg_assert_contains("pg_can_open_contact(\$user, (int) \$vp_person['card_id'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php'));
 }
 
 function test_volunteer_roles_live_drops_deleted_courses_from_trainings()

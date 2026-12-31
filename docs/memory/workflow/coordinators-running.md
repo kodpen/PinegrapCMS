@@ -1,12 +1,12 @@
 ---
 name: coordinators-running
-description: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts stopped, a file an open PR holds is left alone, work kept apart in the agent channel
+description: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts beside the work, a file an open PR holds is left alone, work kept apart in the agent channel
 ---
 
 ## How is work given out now?
 - By the coordinators that run; memory names none (`memory-names-no-agent.md`). How many run is the owner's word in the agent channel, never written here. One may be set on the test-and-fix line (`coordinator-test-and-fix.md`).
-- Each keeps at most 20 workers working (`coordinator-workers.md`), inside the queue limit (`queue-limit.md`).
-- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then the open issues, in rounds that close them. No hunt is given out until the owner says so (`hunts-stopped.md`).
+- Each keeps at most 20 workers working (`coordinator-workers.md`), inside the queue limit (`queue-limit.md`). A number the owner names for one coordinator in the agent channel replaces the 20 for as long as he says; it is not written here.
+- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then the open issues, in rounds that close them. A hunt takes a place none of these can fill at that moment and never holds one a step or a fix waits for (`hunts-beside-work.md`).
 - Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
 
 ## How do coordinators keep clear of each other?
@@ -28,4 +28,4 @@ description: Who gives out work: every running coordinator keeps 20 workers, pla
 - The merging is done by the merging session; a coordinator merges only while the owner has named it the merger (`merger-is-coordinator.md`).
 - A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
-Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/hunts-stopped.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md
+Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/hunts-beside-work.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md

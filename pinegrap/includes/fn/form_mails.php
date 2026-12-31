@@ -192,6 +192,7 @@ function pg_cf_form_mails_send_for_record(array $record, array $own = array())
 {
     $form_id = (int) ($record['id'] ?? 0);
     $page_id = (int) ($record['page_id'] ?? 0);
+    $record['contact_id'] = pg_contact_since_of('forms', $form_id, (int) ($record['contact_id'] ?? 0));
     $settings = pg_cf_form_mails_settings($page_id);
 
     if (($form_id <= 0) || ($settings === null)) {
@@ -207,13 +208,16 @@ function pg_cf_form_mails_send_for_record(array $record, array $own = array())
             AND form_data.data != ''
         LIMIT 1");
 
+    $earlier = false;
+
     // Typed in by staff for a customer: theirs, not the account's.
     if ($contact_field_value === '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
         $contact_field_value = pg_submission_customer_address($form_id);
+        $earlier = ($contact_field_value === '') && pg_submission_customer_earlier($form_id);
     }
 
-    $user_email_address = ((int) ($record['user_id'] ?? 0) > 0)
+    $user_email_address = (((int) ($record['user_id'] ?? 0) > 0) && !$earlier)
         ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e((int) $record['user_id']) . "'")
         : '';
 

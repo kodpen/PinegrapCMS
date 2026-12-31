@@ -597,6 +597,19 @@ function ws_searched_record_kind($kind)
 }
 
 /**
+ * The tables a kind's search reads, as SQL. An order from before its contact
+ * number was the contact's is found by what it says itself, never by the
+ * contact's name or address.
+ *
+ * @param string $kind
+ * @return string
+ */
+function ws_record_search_from($kind)
+{
+    return ws_searched_record_kind($kind)['search']['from'] . (($kind === 'order') ? pg_contact_since_sql('orders', null) : '');
+}
+
+/**
  * The address of a record's own screen, '' for a kind with none in
  * ws_record_kinds() or ws_panel_record_kinds(). Pure.
  *
@@ -1148,17 +1161,19 @@ function ws_mentions_typed_channel($body, $channel)
  * the merge still names the old number. Who may see that contact is asked by
  * the caller.
  *
- * @param int[] $ids
+ * @param int[]    $ids
+ * @param int|null $at when the text that names them was written, null for one
+ *                     of today (pg_contact_merged_into())
  * @return array old id => id of the contact that stayed
  */
-function ws_contacts_stayed($ids)
+function ws_contacts_stayed($ids, $at = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
 
     $stayed = array();
 
     foreach ((array) $ids as $id) {
-        $into = pg_contact_merged_into((int) $id);
+        $into = pg_contact_merged_into((int) $id, $at);
 
         if (($into > 0) && ($into !== (int) $id)) {
             $stayed[(int) $id] = $into;
@@ -1174,10 +1189,13 @@ function ws_contacts_stayed($ids)
  * and a text naming both holds one tag. Pure but for $read.
  *
  * @param array[]       $tokens type, id
- * @param callable|null $read   contact ids => old id => the one that stayed; ws_contacts_stayed()
+ * @param callable|null $read   contact ids, day => old id => the one that stayed; ws_contacts_stayed()
+ * @param int|null      $at     when the text was written, null for one of today
+ * @param int[]|null    $dated  the contacts $at is asked for, null for all;
+ *                              the others are tags of today
  * @return array[]
  */
-function ws_ref_tokens_stayed($tokens, $read = null)
+function ws_ref_tokens_stayed($tokens, $read = null, $at = null, $dated = null)
 {
     $contacts = array();
 
@@ -1187,7 +1205,12 @@ function ws_ref_tokens_stayed($tokens, $read = null)
         }
     }
 
-    $stayed = empty($contacts) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $contacts);
+    $stayed = array();
+    $old = ($at === null) ? array() : (($dated === null) ? $contacts : array_intersect($contacts, array_map('intval', $dated)));
+
+    foreach (array(array($old, $at), array(array_diff($contacts, $old), null)) as $group) {
+        $stayed += empty($group[0]) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $group[0], $group[1]);
+    }
 
     if (empty($stayed)) {
         return (array) $tokens;
@@ -1207,23 +1230,52 @@ function ws_ref_tokens_stayed($tokens, $read = null)
 }
 
 /**
+ * The contacts a text written before names by the numbers of its day: those
+ * it already had, but for one ws_refs keeps for it under that number, as a
+ * merge moves the tags it finds.
+ *
+ * @param string  $source_type
+ * @param int     $source_id
+ * @param array[] $was the tags the text had
+ * @return int[]
+ */
+function ws_ref_contacts_dated($source_type, $source_id, $was)
+{
+    $ids = array();
+
+    foreach ((array) $was as $token) {
+        if ($token['type'] === 'contact') {
+            $ids[] = (int) $token['id'];
+        }
+    }
+
+    return empty($ids) ? array() : array_diff($ids, array_map('intval', (array) db_values("SELECT ref_id FROM ws_refs
+        WHERE source_type = '" . e($source_type) . "' AND source_id = '" . (int) $source_id . "' AND ref_type = 'contact'")));
+}
+
+/**
  * Writes the tags of one message or task into ws_refs, replacing what was
  * there for it.
  *
- * @param string $source_type 'message' | 'task'
- * @param int    $source_id
- * @param int    $channel_id
- * @param array  $tokens      ws_tokens() output, or [type, id] pairs
+ * @param string       $source_type 'message' | 'task'
+ * @param int          $source_id
+ * @param int          $channel_id
+ * @param array        $tokens      ws_tokens() output, or [type, id] pairs
+ * @param int|null     $at          when a text that was there before was
+ *                                  written, null for a new one
+ * @param array[]|null $was         the tags it had, when it is being changed
  */
-function ws_refs_store($source_type, $source_id, $channel_id, $tokens)
+function ws_refs_store($source_type, $source_id, $channel_id, $tokens, $at = null, $was = null)
 {
+    $dated = ($at === null) ? null : ws_ref_contacts_dated($source_type, $source_id, $was ?? $tokens);
+
     db("DELETE FROM ws_refs WHERE source_type = '" . e($source_type) . "' AND source_id = '" . (int) $source_id . "'");
 
     $seen = array();
     $values = array();
     $now = time();
 
-    foreach (ws_ref_tokens_stayed($tokens) as $token) {
+    foreach (ws_ref_tokens_stayed($tokens, null, $at, $dated) as $token) {
         $key = $token['type'] . ':' . (int) $token['id'];
 
         // Asking an application is not talking about a record.
@@ -2275,7 +2327,7 @@ function ws_refs_resolve($viewer, $tokens)
         // MCP servers' aliases are only read when an application other than
         // the two assistants is drawn.
         $taken = null;
-        $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+        $agents = function_exists('ws_agent_tags_drawn') ? ws_agent_tags_drawn($ids['app']) : array();
 
         foreach ($ids['app'] as $id) {
             if (($taken === null) && ($id !== $claude_app_id) && ($id !== $ai_app_id) && isset($apps[$id])) {
@@ -2478,7 +2530,7 @@ function ws_refs_resolve($viewer, $tokens)
             ? (array) db_items("SELECT q.id, q.status, q.valid_until, c.first_name, c.last_name, c.company, c.business_country,
                     (SELECT COUNT(*) FROM cart_quote_items AS i WHERE i.cart_quote_id = q.id) AS line_count
                 FROM cart_quotes AS q
-                LEFT JOIN contacts AS c ON c.id = q.contact_id
+                LEFT JOIN contacts AS c ON c.id = q.contact_id" . pg_contact_since_sql('cart_quotes', null, 'q') . "
                 WHERE q.id IN (" . $in('cart_quote') . ")")
             : array();
 
@@ -3297,7 +3349,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
                 $first .= call_user_func($search['rank'], $query);
             }
 
-            $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "
+            $found = db_values("SELECT " . $search['id'] . " FROM " . ws_record_search_from($type) . "
                 WHERE " . $where . "
                 ORDER BY " . $first . $search['sort'] . " LIMIT " . $limit);
             break;
@@ -3337,7 +3389,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             }
 
             $found = pg_cart_quotes_ready()
-                ? db_values("SELECT q.id FROM cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id
+                ? db_values("SELECT q.id FROM cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id" . pg_contact_since_sql('cart_quotes', null, 'q') . "
                     WHERE " . $where . "
                     ORDER BY q.id DESC LIMIT " . $limit)
                 : array();

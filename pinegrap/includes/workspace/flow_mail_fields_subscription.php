@@ -5,7 +5,8 @@
  * Workspace - what a flow's e-mail box fills in a run a subscription's event
  * started: the fields a campaign profile on the same moment fills, from the
  * subscription as it stands when the mail goes (pg_subscription_mail_fields()),
- * with the link to update the card and the one to confirm a charge.
+ * with the link to update the card and the one to confirm a charge, and what
+ * a price change or a change of the goods brings.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -93,6 +94,13 @@ function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
         return array('not_due' => lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.'));
     }
 
+    $row['vat_id'] = (string) ($first['vat']['id'] ?? '');
+    $told = ws_flow_mail_subscription_told($event, $payload, $row);
+
+    if (!empty($to['person']) && ($told['not_due'] !== '')) {
+        return array('not_due' => $told['not_due']);
+    }
+
     $order_id = (int) ($payload['order_id'] ?? 0);
     $newest = pg_subscription_last_events(array($id), "kind IN ('card_unknown', 'card_moved', 'renewed', 'renewal_failed', 'renewal_pending', 'renewal_unclear', 'confirm_needed', 'status_ended')")[$id] ?? null;
     $links = ws_flow_mail_subscription_links($event, $row, $newest, $to);
@@ -110,10 +118,67 @@ function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
     );
 
     return array(
-        'fields'       => ws_flow_mail_subscription_fields($event, $row, $context, $newest),
-        'unless_named' => (!empty($to['person']) && ($event === 'subscription.failed')) ? array('subscription_card_reason') : array(),
+        'fields'       => array_merge(ws_flow_mail_subscription_fields($event, array('amount' => $told['amount']) + $row, $context, $newest), $told['fields']),
+        'unless_named' => !empty($to['person']) ? array_values(array_intersect_key(array(
+            'subscription.failed'        => 'subscription_card_reason',
+            'subscription.price_changed' => 'subscription_change_reason',
+            'subscription.updated'       => 'subscription_change_reason',
+        ), array($event => 1))) : array(),
         'not_due'      => '',
     );
+}
+
+/**
+ * What a mail about a price change or a change says beside the subscription's
+ * own fields, as the profile's mail does (pg_subscription_mail_send()), from
+ * the events as they stand now.
+ *
+ * @param string $event
+ * @param array  $payload the event's data
+ * @param array  $row     the subscriptions row, with vat_id
+ * @return array amount (what the mail names as the amount, minor units),
+ *               fields, not_due (why the customer is not written to, '' when
+ *               they are)
+ */
+function ws_flow_mail_subscription_told($event, $payload, $row)
+{
+    $id = (int) $row['id'];
+    $told = array('amount' => (int) $row['amount'], 'fields' => array(), 'not_due' => '');
+    $runs = in_array((string) $row['status'], array('active', 'past_due', 'paused'), true);
+
+    if ((string) $event === 'subscription.price_changed') {
+        // A change settles every notice before it, and a row that has stopped
+        // is charged none.
+        $notice = db_item("SELECT kind, amount, detail FROM subscription_events
+            WHERE (subscription_id = '" . $id . "') AND " . pg_subscription_price_told_sql() . " ORDER BY id DESC LIMIT 1");
+        $stands = is_array($notice) && ((string) $notice['kind'] === 'price_notice') && $runs;
+
+        if ($stands) {
+            $told['amount'] = pg_subscription_price_before($row, pg_subscription_price_notices($id));
+        } else {
+            $told['not_due'] = lang('The price change the customer was to be told of no longer applies, so nothing was sent.');
+        }
+
+        $told['fields'] = pg_subscription_price_mail_fields($row, $stands ? $notice : null);
+    } elseif (((string) $event === 'subscription.updated') && !$runs) {
+        // Cancelled or ended since: no charge is to come.
+        $told['fields'] = pg_subscription_price_mail_fields($row, null);
+    } elseif ((string) $event === 'subscription.updated') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
+        $row += (array) call_user_func(pg_subscription_change_io()['read'], $id);
+        $told['amount'] = pg_subscription_change_due($row);
+        $moved = (string) ($payload['moved_from_date'] ?? '');
+
+        // Said only until the next charge or the next skip.
+        if (($moved !== '') && ((string) (pg_subscription_last_events(array($id), "kind IN ('renewed', 'skipped', 'skip_taken_back')")[$id]['kind'] ?? '') !== 'skip_taken_back')) {
+            $moved = '';
+        }
+
+        $told['fields'] = pg_subscription_change_mail_fields($row, $moved);
+    }
+
+    return $told;
 }
 
 /**
@@ -127,7 +192,9 @@ function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
  */
 function ws_flow_mail_subscription_empty_fields($event)
 {
-    return array_values(array_filter(ws_flow_mail_subscription_fields($event, array(), array(), null), function ($field) {
+    $told = in_array((string) $event, array('subscription.price_changed', 'subscription.updated'), true) ? pg_subscription_price_mail_fields(array(), null) : array();
+
+    return array_values(array_filter(array_merge(ws_flow_mail_subscription_fields($event, array(), array(), null), $told), function ($field) {
         return $field['name'] !== 'order_number';
     }));
 }
@@ -198,17 +265,24 @@ function ws_flow_mail_subscription_words($event)
         'subscription_card_reason' => lang('Why the card is needed'),
         'subscription_confirm_url' => lang('Confirmation link'),
         'order_number'             => lang('Order number'),
+        'subscription_new_amount'  => lang('New amount'),
+        'subscription_new_date'    => lang('The day the new amount starts'),
+        'subscription_change_reason' => lang('Reason'),
     );
+    $told = array('subscription.price_changed', 'subscription.updated');
     $only = array(
-        'subscription_card_url'    => 'subscription.failed',
-        'subscription_card_reason' => 'subscription.failed',
-        'subscription_confirm_url' => 'subscription.failed',
-        'order_number'             => 'subscription.renewed',
+        'subscription_card_url'    => array('subscription.failed'),
+        'subscription_card_reason' => array('subscription.failed'),
+        'subscription_confirm_url' => array('subscription.failed'),
+        'order_number'             => array('subscription.renewed'),
+        'subscription_new_amount'  => $told,
+        'subscription_new_date'    => $told,
+        'subscription_change_reason' => $told,
     );
     $words = array();
 
     foreach (array_intersect_key(pg_email_campaign_profile_subscription_fields(), $labels) as $key => $meaning) {
-        if (($only[$key] ?? $event) === $event) {
+        if (in_array($event, $only[$key] ?? array($event), true)) {
             $words[] = array('key' => $key, 'label' => $labels[$key], 'word' => $meaning);
         }
     }

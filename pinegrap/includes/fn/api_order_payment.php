@@ -183,6 +183,8 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
         ), $io['key']());
 
         if ($token === '') {
+            $io['unhold']($order_id);
+
             return array('status' => 'declined', 'error' => lang('This payment method is not available.'));
         }
 

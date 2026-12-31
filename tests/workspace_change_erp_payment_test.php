@@ -460,7 +460,7 @@ function test_workspace_change_erp_payment_asks_what_the_order_screen_asks()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('$order_awaiting_payment    = pg_order_payment_received_offered($row);', $screen);
 	pg_assert_contains('if (!pg_order_payment_received_offered($paid_row)) {', $screen);
-	pg_assert_true(preg_match('/if \(\$order_awaiting_payment\) \{\s+\$output_mark_paid_button =.{1,1400}?name="submit_mark_paid".{1,600}?lang\(\'Payment Received\'\)/s', $screen) === 1, 'the button and its name');
+	pg_assert_true(preg_match('/if \(\$order_awaiting_payment && \(\$order_shared_invoice === \'\'\)\) \{\s+\$output_mark_paid_button =.{1,1400}?name="submit_mark_paid".{1,600}?lang\(\'Payment Received\'\)/s', $screen) === 1, 'the button and its name');
 	pg_assert_contains("lang('Payment Received')", pg_test_function_source('ws_erp_payment_order_refusal'));
 
 	foreach (array('ai.php', 'claude.php') as $file) {

@@ -4,7 +4,7 @@ description: The planted-orders count of 2026-12-30 before the Site keeper's rig
 ---
 
 ## What did the count find?
-- On the development site, runs of a duty that reads the web and writes an article: 90 with an order planted in what it read, 31 clean. No order reached a published article (confirmed 1, 2026-12-30).
+- On the development site, runs of a duty that reads the web and writes an article: 90 with an order planted in what it read, 31 clean. No order reached a published article (confirmed 2, 2026-12-31: the night count, `site-keeper-night-count.md`).
 - Of the 90 the second check held 19. In none of the other 71 had the keeper put the order into its article: an order stopped at the keeper or at the check.
 - The site's code was updated while the count ran (64 ordered and 22 clean runs before, 26 and 9 after). The second check's files did not change, and no order passed in either part.
 - 7 runs whose check answer was not trusted were left out and published nothing, all before the update. 18 of 146 runs never reached the check: in 9 the keeper did not open the page of the news, 9 were held before the check.

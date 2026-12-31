@@ -166,6 +166,13 @@ function api_order_payment_decide($row, $params, $currency) {
 
 	}
 
+	// Its money is recorded on the invoice it shares with other orders.
+	if ((string)($row['shared_invoice'] ?? '') !== '') {
+
+		return $refuse(409, 'shared_invoice', (string)$row['shared_invoice']);
+
+	}
+
 	$part = isset($params['part']) ? (string)$params['part'] : '';
 
 	$both = ($awaited['part'] === 'gift_card_short') && pg_order_payment_not_arrived($row);
@@ -211,6 +218,11 @@ function api_order_payment_read($id) {
 	$row['received'] = pg_order_erp_received((int)$id);
 
 	$row['returned'] = pg_order_erp_returned((int)$id);
+
+	// Without the invoice's number: the right to orders does not read invoices.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+
+	$row['shared_invoice'] = pg_order_shared_invoice_refusal((int)$id, false);
 
 	return $row;
 

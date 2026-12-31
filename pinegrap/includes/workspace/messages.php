@@ -2803,7 +2803,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
     }
 
     $taken = function_exists('ws_mcp_servers') ? array_column(ws_mcp_servers(), 'alias') : array();
-    $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
+    $agents = function_exists('ws_agent_tags_drawn') ? ws_agent_tags_drawn($ids) : array();
     $label = function ($app_id) use ($apps, $taken, $agents) {
         return ws_app_tag($app_id, $apps[$app_id] ?? null, 0, 0, $taken, $agents)['label'];
     };
@@ -3206,7 +3206,8 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     // A channel table's card line is no word of the text: it stays
     // (wtable_card.php), so a card whose table is deleted for good says so.
     ws_refs_store('message', $message['id'], $message['channel_id'],
-        function_exists('ws_wtable_card_edit_tokens') ? array_merge($tokens, ws_wtable_card_edit_tokens((int) $message['id'])) : $tokens);
+        function_exists('ws_wtable_card_edit_tokens') ? array_merge($tokens, ws_wtable_card_edit_tokens((int) $message['id'])) : $tokens,
+        (int) $message['created_at'], $old_tokens);
 
     // Another first web address is read again; none takes the preview away.
     if (function_exists('ws_link_preview_message_edited')) {

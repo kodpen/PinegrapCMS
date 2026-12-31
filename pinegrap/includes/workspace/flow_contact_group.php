@@ -195,8 +195,8 @@ function ws_step_contact_group_check($viewer, $config)
 /**
  * The contact of a run's record the flow's owner reaches: the run's
  * contact, an order's or a submitted form's contact, the person a booking
- * was made by, the contact of a received e-mail's conversation. 0 for none
- * or one out of reach.
+ * was made by, the contact of a received e-mail's conversation. 0 for none,
+ * one out of reach, or a record of an earlier holder of the contact number.
  *
  * @param array $owner
  * @param array $run ws_flow_runs row
@@ -216,7 +216,9 @@ function ws_step_contact_group_run_contact($owner, $run)
                 return 0;
             }
 
-            return (int) db_value("SELECT contact_id FROM " . (($kind === 'order') ? 'orders' : 'forms') . " WHERE id = '" . (int) $id . "'");
+            $table = ($kind === 'order') ? 'orders' : 'forms';
+
+            return pg_contact_since_of($table, $id, (int) db_value("SELECT contact_id FROM " . $table . " WHERE id = '" . (int) $id . "'"));
 
         case 'booking':
             return ws_step_record_get_read($owner, 'booking', $id) ? ws_flow_leave_contact_of('booking', (int) $id) : 0;
@@ -225,7 +227,7 @@ function ws_step_contact_group_run_contact($owner, $run)
             $row = db_item("SELECT contact_id, channel_id FROM ws_mail_conversations WHERE id = '" . (int) $id . "'");
             $channel = is_array($row) ? ws_channel((int) $row['channel_id']) : null;
 
-            return (is_array($channel) && ws_can_read_channel(ws_rights_for_id((int) $owner['id']), $channel)) ? (int) $row['contact_id'] : 0;
+            return (is_array($channel) && ws_can_read_channel(ws_rights_for_id((int) $owner['id']), $channel)) ? pg_contact_since_of('ws_mail_conversations', $id, $row['contact_id']) : 0;
     }
 
     return 0;

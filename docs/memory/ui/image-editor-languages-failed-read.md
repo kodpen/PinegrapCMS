@@ -6,7 +6,7 @@ description: The Artifact Canvas's Languages button when the list of languages c
 ## When does the Languages button show?
 - When the list (action `picture_languages`) came with words and languages, and also when it could not be read: no answer, an error page or a refusal. A failed read does not say that the picture has no words.
 - A list that came with no words or no target language hides it, at opening and after a press alike.
-- Rule: `languagesButton()` in `assets/js/pg_image_editor_artboard.js`, called by `openFile()` and `openLanguages()`.
+- Rule: `languagesButton()` in `assets/js/pg_image_editor_artboard.js`, called by `openFile()`, `openLanguages()` and after a Save that leaves the canvas open (#23842: a new canvas or a first text had no button until opened again; a copy, an SVG and a presentation read nothing).
 
 ## What was the symptom?
 - The connection was lost for a moment while a translated canvas opened: no Languages button and no word of the failure until the picture was opened again (#23672).

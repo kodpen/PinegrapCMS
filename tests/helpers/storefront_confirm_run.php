@@ -118,6 +118,11 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	S::$steps[] = 'state' . ($credit ? '' : ' without credit');
 	$total = S::$says['total'] ?? 100;
 
+	// A checkout with something missing has no amounts yet.
+	if (isset(S::$says['unpriced'])) {
+		return array('missing' => S::$says['unpriced'], 'messages' => $messages, 'payment_required' => null, 'currency' => 'EUR', 'email' => 'a@example.com', 'totals' => null);
+	}
+
 	return array('missing' => S::$says['missing'] ?? array(), 'messages' => array_merge($messages, S::$says['messages'] ?? array()), 'payment_required' => $total > 0, 'currency' => 'EUR', 'email' => 'a@example.com',
 		'totals' => array('subtotal' => 90, 'discount' => 0, 'tax' => 10, 'shipping' => 0, 'gift_card' => 100 - $total, 'total' => $total, 'card_surcharge' => 3, 'total_with_card' => $total + 3));
 }
@@ -242,6 +247,7 @@ $out = array(
 $refusals = array(
 	'moving'         => array(array('moving' => true), array()),
 	'missing'        => array(array('missing' => array(array('field' => 'city', 'message' => 'm'))), array()),
+	'unpriced'       => array(array('unpriced' => array(array('field' => 'arrival_date', 'message' => 'm'))), array()),
 	'error'          => array(array('messages' => array(array('type' => 'info', 'message' => 'i'), array('type' => 'error', 'message' => 'e'))), array()),
 	'warning'        => array(array('messages' => array(array('type' => 'warning', 'message' => 'w'))), array()),
 	'higher'         => array(array('total' => 101), array()),

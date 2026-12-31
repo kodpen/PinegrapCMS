@@ -25,4 +25,4 @@ description: Where a design's links sit in the code, page-name hrefs and renames
 ## Rights and Publish?
 - Roles 0-1 change any link; 2-3 only inside an editable area (`pg_designer_merge_restricted_tree()`) or as `<a>` in text.
 - Shared components: roles 0-1 by `update` (no lock, no revision). One opened to content editors (`content_editable`, `users_shared_components_xref`) takes `content_update` from managers and granted users, never a widget; outside `_editable` areas only text and image src change.
-- The main button reads Publish (Save on a draft): a live page's link goes live on that click, each changed page writes a revision, a locked one is skipped with a warning; a shared edit writes none and reaches every design using it.
+- The main button reads Publish (Save on a draft): a live page's link goes live when its page is published, each written page writes a revision, a locked one is skipped with a warning; a shared edit writes none and reaches every design using it.

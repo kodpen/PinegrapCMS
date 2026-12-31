@@ -8,6 +8,7 @@
  * (assistants_permission_window.php), which reads and writes them here.
  * Roles 0 to 2 see and change them. One that does not hold now is told as
  * given, with its reason; one the reader may not make cannot be given.
+ * Every writer of an application's permissions calls ws_standing_site_follow().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -136,4 +137,72 @@ function ws_standing_site_card_save($viewer, $was, $posted)
     }
 
     return $kept;
+}
+
+/**
+ * The application whose write permission an assistant's standing permission
+ * rests on: a connected server's name answers through Pinegrap AI's, one
+ * that is an agent itself through none.
+ *
+ * @param string $key ws_standing_leaves.assistant
+ * @return int api_apps.id, 0 for none
+ */
+function ws_standing_site_app($key)
+{
+    if ($key === 'claude') {
+        return (int) ws_claude_config(true)['app_id'];
+    }
+
+    if (preg_match('/^(agent|model):([1-9][0-9]{0,9})\z/', (string) $key, $match) === 1) {
+        return (int) db_value("SELECT app_id FROM ws_agents WHERE id = '" . (int) $match[2] . "'");
+    }
+
+    if (strpos((string) $key, 'mcp:') === 0 && ws_mcp_agent_on(ws_mcp_server((int) substr($key, 4)))) {
+        return 0;
+    }
+
+    return (int) ws_ai_config(true)['app_id'];
+}
+
+/**
+ * Takes the site's standing permissions back whose write permission an
+ * application did not hold both before and after its permissions were
+ * written, or that is deleted. What stands now is read here, so it is called
+ * once the write is done; a person's and a channel's own rows stay.
+ *
+ * @param array $viewer id and role of the person who wrote them
+ * @param int   $app_id
+ * @param mixed $before api_apps.scopes as it was stored before the write
+ * @return bool false when one was refused
+ */
+function ws_standing_site_follow($viewer, $app_id, $before)
+{
+    $rows = ws_standing_site_rows();
+
+    if (!$rows || ((int) $app_id <= 0)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    pg_api_panel_require('scopes');
+
+    $after = db_value("SELECT scopes FROM api_apps WHERE id = '" . (int) $app_id . "'");
+    $held = array_intersect(ws_claude_scopes_of($before), ws_claude_scopes_of($after));
+    $groups = api_scope_groups();
+    $was = array();
+
+    foreach ($rows as $key => $kinds) {
+        if (ws_standing_site_app((string) $key) !== (int) $app_id) {
+            continue;
+        }
+
+        foreach (array_keys($kinds) as $kind) {
+            // The kinds "product" and "offer" are the groups "products" and "offers".
+            if (!in_array($groups[$kind . 's']['write'] ?? '', $held, true)) {
+                $was[$key][$kind] = '1';
+            }
+        }
+    }
+
+    return ws_standing_site_card_save($viewer, $was, null);
 }

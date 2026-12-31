@@ -118,7 +118,7 @@ function erp_order_credit_untied($order_id)
     }
 
     $invoice = db_item("SELECT id, order_id, account_id, status, currency, exchange_rate, grand_total_base FROM erp_invoices
-        WHERE order_id = '" . $order_id . "' AND direction = 'sales' AND doc_type = 'invoice' AND status <> 'draft'
+        WHERE id IN (" . erp_order_documents_in($order_id) . ") AND direction = 'sales' AND doc_type = 'invoice' AND status <> 'draft'
         ORDER BY (status <> 'cancelled') DESC, id DESC LIMIT 1");
     $account_id = is_array($invoice) ? (int) $invoice['account_id'] : erp_order_invoice_account_id($order);
 
@@ -130,9 +130,12 @@ function erp_order_credit_untied($order_id)
     $tied = 0;
 
     if (is_array($invoice) && ((string) $invoice['status'] !== 'cancelled')) {
-        $worth = max(0, (int) $invoice['grand_total_base'] - (int) db_value("SELECT COALESCE(SUM(grand_total_base), 0) FROM erp_invoices
-            WHERE parent_invoice_id = '" . (int) $invoice['id'] . "' AND doc_type = 'return' AND status <> 'cancelled'"));
-        $tied = (int) erp_store_credit_order_money($invoice)['in'];
+        $shared = erp_invoice_is_shared($invoice);
+        $worth = max(0, ($shared ? erp_home_value(erp_invoice_order_total($invoice, $order_id), (float) $invoice['exchange_rate']) : (int) $invoice['grand_total_base'])
+            - (int) db_value("SELECT COALESCE(SUM(grand_total_base), 0) FROM erp_invoices
+            WHERE parent_invoice_id = '" . (int) $invoice['id'] . "' AND doc_type = 'return' AND status <> 'cancelled'"
+            . ($shared ? " AND id IN (" . erp_order_documents_in($order_id) . ")" : '')));
+        $tied = (int) erp_store_credit_order_money($invoice, $order_id)['in'];
     } else {
         foreach (erp_store_credit_receipts($order_id, $document['currency'], $rate) as $money) {
             $tied += (int) $money['in'];

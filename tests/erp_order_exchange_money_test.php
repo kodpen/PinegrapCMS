@@ -66,9 +66,12 @@ define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function pg_schema_has($table, $column = '') { return $table === 'erp_invoice_items'; }
 require $pg_dir . '/includes/erp/order_exchange_money.php';
 foreach (array(
     "CREATE TABLE orders (id INT, follows_order_id INT, follows_kind TEXT, order_date INT)", "INSERT INTO orders VALUES (5, 0, '', 100), (6, 5, 'exchange', 200)",
+    "CREATE TABLE erp_invoice_items (invoice_id INT, order_id INT, line_no INT)",
     "CREATE TABLE erp_invoices (id INT, order_id INT, doc_type TEXT, status TEXT)", "INSERT INTO erp_invoices VALUES (1, 5, 'invoice', 'issued'), (2, 6, 'invoice', 'paid')",
     "CREATE TABLE erp_cash_transactions (id INT, order_id INT)", "INSERT INTO erp_cash_transactions VALUES (20, 5), (21, 6)",
     "CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT, created_at INT)", "INSERT INTO erp_account_transactions VALUES (10, 'collection', 20, 300), (11, 'collection', 21, 300)",
@@ -135,6 +138,7 @@ $pdo = pg_test_sqlite(array('GREATEST' => 'max', 'LEAST' => 'min'));
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_schema_has($table, $column = '') { return $table === 'orders'; }
 function escape($text) { return $text; }
 function erp_overdue_column_exists() { return true; }
@@ -144,6 +148,7 @@ function erp_held_deposit_position() { return 0; }
 function erp_invoice_returned_total() { return 0; }
 function erp_fx_day_rate() { return 1.0; }
 function erp_fx_money_sum($rows) { return array('amount' => array_sum(array_column($rows, 'amount'))); }
+function erp_order_money_own_rows($invoice, $order_id) { return erp_order_money_rows($invoice, $order_id); }
 function erp_order_money_rows($invoice, $order_id) { return array('receipts' => array(), 'refunds' => $GLOBALS['paid_out'][$order_id] ?? array()); }
 $source = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
 foreach (array('erp_order_flow_money', 'erp_order_flow_guessed_owed') as $name) {

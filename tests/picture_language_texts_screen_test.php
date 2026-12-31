@@ -116,7 +116,7 @@ function test_picture_texts_screen_button_status_and_names()
 		var layers = [{ id: "a", type: "text", name: "Headline" }, { id: "r", type: "rect" }, { id: "b", type: "text" }, { id: "s", type: "sticker", name: "x" }];
 		out.names = M.languageTextNames({ layers: layers });
 		out.one = M.languageTextNames({ layers: [{ id: "a", type: "text" }] });
-		out.scenes = Object.keys(M.languageTextNames({ scene: "s1", layers: layers, scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "a", type: "text" }] }] }));
+		out.scenes = Object.keys(M.languageTextNames({ scene: "s1", layers: layers, scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "a", type: "text" }] }] }, true));
 		out.none = M.languageTextNames(null);');
 
 	if ($r === null) {
@@ -192,9 +192,9 @@ function test_picture_texts_screen_an_animations_names_carry_their_scene()
 	$r = picture_texts_screen_node('var text = function (id, name) { return name ? { id: id, type: "text", name: name } : { id: id, type: "text" }; };
 		var layers = [[text("a"), text("b", "Title")], [text("a"), text("b", "Title")], [text("a"), text("b", "Title"), { id: "s", type: "sticker" }]];
 		var doc = function (open) { return { scene: "s" + (open + 1), layers: layers[open], scenes: layers.map(function (l, i) { return (i === open) ? { id: "s" + (i + 1) } : { id: "s" + (i + 1), layers: l }; }) }; };
-		out.names = M.languageTextNames(doc(1));
-		out.last = M.languageTextNames(doc(2));
-		out.single = M.languageTextNames({ scene: "s1", layers: layers[2], scenes: [{ id: "s1" }] });
+		out.names = M.languageTextNames(doc(1), true);
+		out.last = M.languageTextNames(doc(2), true);
+		out.single = M.languageTextNames({ scene: "s1", layers: layers[2], scenes: [{ id: "s1" }] }, true);
 		out.still = M.languageTextNames({ layers: layers[2] });');
 
 	if ($r === null) {
@@ -253,4 +253,99 @@ function test_picture_texts_screen_every_label_is_there()
 	}
 
 	pg_assert_true(isset($labels['langTextsKept'], $labels['layer_text'], $labels['layer_sticker']));
+}
+
+// The part pg_image_editor_langtexts.js over an editor of stubs: a save's
+// answer of the document the list was read from, and of a newer one.
+function test_picture_texts_screen_a_newer_document_is_read_before_the_draw()
+{
+	$r = picture_texts_screen_node('var log = [], row = function (doc) { return { code: "de", queued: true, total: 1, translated: 1, stamp: "stamp of " + doc, texts: [] }; };
+		function Editor() {}
+		Editor.inits = [];
+		["showLanguages", "openLanguages", "closeConfirm", "onEscape", "correctLanguage", "save", "requestClose"].forEach(function (name) { Editor.prototype[name] = function () {}; });
+		var next = null;
+		Editor.prototype.loadLanguages = function () { log.push("read"); this.langData = next; return Promise.resolve(next); };
+		Editor.prototype.drawLanguages = function (codes) { log.push("draw " + codes.join() + " of " + this.langData.hash + " with " + this.langData.languages[0].stamp + (this.langBusy ? " busy" : "")); };
+		global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, t: function (key) { return key; }, el: null } } };
+		global.document = { activeElement: null };
+		require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js') . ');
+		var ask = function (hash, read) {
+			var e = new Editor(), box = { string: 1, source: "s", nodes: ["a"], drawn: "", text: "x", note: "" };
+			log = [];
+			next = read;
+			e.langData = { hash: "one", kind: "canvas", languages: [Object.assign(row("one"), { translated: 0 })] };
+			e.langList = { querySelectorAll: function () { return []; } };
+			e.langStatus = {};
+			e.langTexts = { code: "de", name: "German", boxes: [box], lines: [], saving: true };
+			e.langTextsSaved({ status: "success", hash: hash, results: [{ string: 1, result: "saved", text: "x" }], language: row(hash) });
+			return new Promise(function (done) { setTimeout(function () { done([log, e.langData && e.langData.languages[0].stamp, !!e.langBusy]); }, 5); });
+		};
+		(async function () {
+			out.same = await ask("one", null);
+			out.newer = await ask("two", { hash: "two", kind: "canvas", languages: [row("two")] });
+			out.lost = await ask("two", null);
+			console.log(JSON.stringify(out));
+			process.exit(0);
+		}());
+		console.log = (function (was) { var first = true; return function (text) { if (first) { first = false; return; } was(text); }; }(console.log));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('draw de of one with stamp of one'), 'stamp of one', false), $r['same'], 'the document the list holds: drawn at once');
+	pg_assert_same(array(array('read', 'draw de of two with stamp of two'), 'stamp of two', false), $r['newer'], 'saved by another person since: read, then drawn from the new document');
+	pg_assert_same(array(array('read'), null, false), $r['lost'], 'never the earlier document with the newer stamp');
+}
+
+// A canvas of several scenes saved as a still keeps the open scene's texts
+// alone, by their layers' own ids: they are named as those of any still.
+function test_picture_texts_screen_a_still_of_scenes_names_its_texts()
+{
+	$doc = array('v' => 1, 'scene' => 's1', 'layers' => array(array('id' => 'a', 'type' => 'text', 'name' => 'Headline', 'text' => 'One'), array('id' => 'b', 'type' => 'text', 'text' => 'Two')),
+		'scenes' => array(array('id' => 's1'), array('id' => 's2', 'layers' => array(array('id' => 'a', 'type' => 'text', 'text' => 'Closed')))));
+	$r = picture_texts_screen_node('out.names = M.languageTextNames(' . json_encode($doc) . ', false);');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array_column(pg_picture_tr_doc_words($doc), 'node_id'), array_keys($r['names']), 'the node ids the store keeps for a still');
+	pg_assert_same(array(array('type' => 'text', 'name' => 'Headline', 'n' => 1), array('type' => 'text', 'name' => '', 'n' => 2)), array_values($r['names']), 'no scene stands before them');
+}
+
+// A save that leaves the canvas open: the list, and with it the Languages
+// button, follows what was saved.
+function test_picture_texts_screen_the_button_follows_a_save()
+{
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'));
+	pg_assert_same(1, preg_match('/^    Editor\.keptHooks\.push\(function \(result, mode\) \{\n.*?^    \}\);/ms', $source, $hook), 'a hook of its own');
+
+	$r = picture_texts_screen_node('var Editor = { keptHooks: [] };
+		' . (isset($hook[0]) ? $hook[0] : 'Editor.keptHooks.push(function () {});') . '
+		var kept = function (mode, id, more) {
+			var log = [], e = Object.assign({ langBtn: { hidden: true }, langFileId: 0, langBusy: false, opts: { fileId: 0 },
+				loadLanguages: function () { log.push("read " + this.langFileId); return { then: function (f) { f("list"); } }; },
+				languagesButton: function (data) { log.push("button " + data); }, showLanguages: function () { log.push("show"); } }, more);
+			Editor.keptHooks[0].call(e, { file: { id: id } }, mode);
+			return log;
+		};
+		out.new = kept("new", 9, { opts: { fileId: 9 } });
+		out.replace = kept("replace", 7, { langFileId: 7, opts: { fileId: 7 } });
+		out.copy = kept("copy", 8, { langFileId: 7, opts: { fileId: 7 } });
+		out.animation = kept("replace", 7, { langFileId: 5, opts: { fileId: 7 } });
+		out.elsewhere = kept("replace", 7, { langFileId: 0, opts: { fileId: 7, src: "x" } });
+		out.none = kept("new", 9, { langBtn: null, opts: { fileId: 9 } });
+		out.unread = kept("replace", 7, { opts: { fileId: 7 } });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('read 9', 'button list', 'show'), $r['new'], 'a new canvas is its own file from its first save on');
+	pg_assert_same(array('read 7', 'button list', 'show'), $r['replace'], 'the first text of a canvas, or the last taken out');
+	pg_assert_same(array('read 7', 'button list', 'show'), $r['unread']);
+	pg_assert_same(array(), $r['copy'], 'a copy leaves the canvas on its own file');
+	pg_assert_same(array(), $r['animation'], 'the list of the animation the canvas was opened from stays');
+	pg_assert_same(array(array(), array()), array($r['elsewhere'], $r['none']), 'a picture that is no file, an editor without the button');
 }

@@ -70,10 +70,28 @@
     }
 
     // Writes the number where the words are: a bound heading or paragraph
-    // may hold them in an element of its own (a <strong>).
+    // may hold them in an element of its own (a <strong>), a button beside
+    // an icon, which stays.
     function write(node, words) {
-        while (node.children.length === 1 && node.children[0].textContent === node.textContent) node = node.children[0];
-        node.textContent = words;
+        var only = node.children, own = [], i;
+
+        while (only.length === 1 && only[0].textContent === node.textContent && (node.textContent !== '' || !/^(svg|img|i)$/i.test(only[0].nodeName))) {
+            node = only[0];
+            only = node.children;
+        }
+
+        if (!only.length) {
+            node.textContent = words;
+            return;
+        }
+
+        for (i = 0; i < node.childNodes.length; i++) {
+            if (node.childNodes[i].nodeType === 3) own.push(node.childNodes[i]);
+        }
+
+        // The words follow the icon, as the server prints them.
+        if (!own.length) node.appendChild(own[0] = document.createTextNode(''));
+        for (i = 0; i < own.length; i++) own[i].nodeValue = (i === own.length - 1) ? words : ' ';
     }
 
     function apply(id, data) {

@@ -14,7 +14,7 @@ description: Site Settings › Team and working hours as folded rows: the rows' 
 - Labels: "8 labels · 2 in the archive", "1 label", "No label yet" (`ws_team_fold_labels()`).
 - Team members: "14 in the team", then " · 2 taken out of it" when anybody is; counted from `ws_settings_candidates()`.
 - Working week: "8 hours a day · Monday to Friday" from `WS_DAY_MINUTES` and `ws_workweek()`. `ws_team_fold_days_text()` spans three or more days side by side ("Monday to Thursday"), names fewer one by one ("Saturday, Sunday"), says "Every day" for seven; no day reads as Monday to Friday.
-- Working calendar: "11 days off this year · 1 calendar address read", "No day off entered". Days off are the dates of `ws_holiday_year()` for this year, counted once a date; an address is read when synced with no error.
+- Working calendar: "11 days off this year · 1 leave · 1 calendar address read"; "No day off this year" when the list holds others, else "No day off entered". Days are the dates of `ws_holiday_year()`; an address is read when synced with no error.
 - Pills: only the Working calendar has one, "Cannot be read" (amber, attention, so that row opens first) while a calendar address keeps a reading error.
 
 ## How are Departments, Working week and Working calendar drawn open?

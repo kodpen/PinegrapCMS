@@ -22,6 +22,7 @@ description: "A free photo in a run of the Site keeper: what the run is told of 
 
 ## When is none taken?
 - The site's Content rules ask for drawn covers (`ws_keeper_photo_ruled_out()`: Turkish, English, German, French, Spanish): the article goes without a picture.
+- The rules could not be read to their end (`site-keeper-before.md`, `ws_keeper_reading()`): none is taken, and the run is told so.
 - The keeper is an outside agent, which reads the site by its own tools.
 
 ## What does a person see?

@@ -277,7 +277,7 @@ function pg_volunteer_link_find($id, $token)
  */
 function pg_volunteer_self_load($volunteer_id)
 {
-    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.home_country, contacts.mobile_phone, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
+    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.home_country, contacts.mobile_phone, contacts.email_address FROM volunteers LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . " WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
     $programme = $row ? pg_volunteer_programme_get((int) $row['programme_id']) : null;
 
     if ($programme === null) {
@@ -299,7 +299,7 @@ function pg_volunteer_self_load($volunteer_id)
         $row['shifts'][] = array('id' => (int) $shift['id'], 'start' => $shift['start_time'], 'end' => $shift['end_time']);
     }
 
-    if (pg_course_ready() && ((int) $row['contact_id'] > 0)) {
+    if (pg_course_ready() && ((int) $row['contact_id'] > 0) && pg_contact_since_holds($row['contact_id'], $row['applied_at'])) {
         $row['trainings'] = array_map('intval', (array) db_values("SELECT course_progress.course_id FROM course_progress INNER JOIN user ON user.user_id = course_progress.user_id
             WHERE course_progress.kind = '" . (int) pg_course_kind('complete') . "' AND user.user_contact = '" . (int) $row['contact_id'] . "'"));
     }

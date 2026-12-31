@@ -1011,11 +1011,18 @@ function pg_tr_save_translation($string_id, $language, $text, $engine, $status =
     // A picture drawn with the earlier text is out of date once it changes.
     pg_picture_tr_translation_written($string_id, $language, $text);
 
+    // Read from the text's own row: an engine may answer after the text left
+    // the store with its record (record_texts.php).
     db("INSERT INTO translations (string_id, language, text, engine, status, suspicious, updated_by, created_at, updated_at)
-        VALUES ('$string_id', '" . e($language) . "', '" . e($text) . "', '" . e($engine) . "', '$status', '" . ((int) $suspicious) . "', '" . ((int) $user_id) . "', '$now', '$now')
+        SELECT id, '" . e($language) . "', '" . e($text) . "', '" . e($engine) . "', '$status', '" . ((int) $suspicious) . "', '" . ((int) $user_id) . "', '$now', '$now'
+        FROM translation_strings WHERE id = '$string_id'
         ON DUPLICATE KEY UPDATE
             text = VALUES(text), engine = VALUES(engine), status = VALUES(status), suspicious = VALUES(suspicious),
             updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)");
+
+    if (!db_value("SELECT id FROM translation_strings WHERE id = '$string_id'")) {
+        return false;
+    }
 
     pg_tr_invalidate_pages($language, 0, !pg_tr_write_keeps_verdicts($status));
 

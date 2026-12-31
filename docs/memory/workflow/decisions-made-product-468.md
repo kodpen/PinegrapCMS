@@ -5,7 +5,7 @@ description: Decisions made, product part 468 (2026-12-29, architect): shipping'
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-467.md`.
-- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-stopped.md`), each on a coordinator's proposal. None changes the schema.
+- All of this part is the architect's, ruled on 2026-12-29 in the round that closes the open issues (`hunts-beside-work.md`), each on a coordinator's proposal. None changes the schema.
 
 ## How is shipping's VAT shared over an order's lines? (#23376)
 - Over the lines that are shipped, those with a recipient; over all lines only when none is. Orders already placed and invoices already written keep their shares.

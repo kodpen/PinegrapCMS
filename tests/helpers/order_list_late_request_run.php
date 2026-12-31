@@ -34,6 +34,7 @@ define('BASE_CURRENCY_CODE', 'USD');
 define('BASE_CURRENCY_SYMBOL', '$');
 
 require __DIR__ . '/source_reader.php';
+require_once __DIR__ . '/contact_since_none.php';
 
 $late_queries = 0;
 $late_row = array('user_id' => 5, 'user_username' => 'shop', 'user_role' => (int) $argv[1], 'user_manage_ecommerce' => (string) $argv[2]);

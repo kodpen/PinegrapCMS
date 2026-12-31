@@ -18,7 +18,7 @@ description: An order sent to several addresses takes delivery notes for each of
 
 ## How are the notes tied to the invoice?
 - The order has one invoice; `erp_order_invoice_take_waybill()` ties all its open notes to it, not the first only. The invoice's ship date and carrier come from the first note that has them.
-- `erp_waybill_invoice_other_notes()` leaves the notes of the invoice's own order out of the "one invoice, one note" check; any other invoice still takes one.
+- `erp_waybill_invoice_other_notes()` leaves the notes of the invoice's orders out of the "one invoice, one note" check; a typed invoice still takes one. An invoice of several orders: [[invoice-several-orders-waybills]].
 - The write-back dates that recipient only (`ship_tos.id`), and the note's carrier and ship date are that recipient's (`erp_order_shipment($order_id, $ship_to_id)`).
 
 ## What does the API take?

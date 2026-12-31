@@ -8,7 +8,7 @@ description: The alerts section of the Visitors overview (includes/visitors/aler
 - The card is always drawn, so `visitors.php#alerts` lands on it: with no rule firing it says "No alerts for this period." (`tests/visitors_tabs_test.php`).
 - Rules, each a pure function over figure arrays (`tests/visitors_alerts_test.php`):
   - visits down by more than 30 % (`PG_VISITORS_ALERTS_DROP`), at least 50 visits before → `#traffic`;
-  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → `#content_section`;
+  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → the Content tab's landing pages, the largest falls first (`content_kind=landing&content_sort=change_up`). Who is told which page: the rule of the Content tab (`pg_visitors_alerts_landing_told()`);
   - with `ECOMMERCE`, the conversion rate (completed orders over visits) under half of before, at least 5 orders and 50 visits before → `#conversions`;
   - Google clicks down by more than 30 %, at least 50 before → `#google`;
   - a page that lost more than half its Google clicks, at least 20 before; three at most → `#pages` when that section exists, else `#google`;

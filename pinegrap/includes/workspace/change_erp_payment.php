@@ -45,14 +45,15 @@ function ws_erp_payment_refused($viewer, $type, $action)
 }
 
 /**
- * The order an invoice is of, or null.
+ * The order an invoice is of, or null: typed, or of several orders, whose
+ * payment is recorded on the invoice itself.
  *
  * @param array $invoice the erp_invoices row
  * @return array|null
  */
 function ws_erp_payment_order($invoice)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $order_id = erp_invoice_one_order($invoice);
     $order = ($order_id > 0) ? db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'") : null;
 
     return is_array($order) ? $order : null;
@@ -368,11 +369,11 @@ function ws_erp_payment_asked($invoice, $open)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    if (((int) ($invoice['order_id'] ?? 0) <= 0) || !pg_order_return_paid_ready()) {
+    if ((erp_invoice_one_order($invoice) <= 0) || !pg_order_return_paid_ready()) {
         return (int) $open;
     }
 
-    $order = db_item("SELECT id, follows_kind, gift_card_short FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' AND follows_kind = 'exchange'");
+    $order = db_item("SELECT id, follows_kind, gift_card_short FROM orders WHERE id = '" . erp_invoice_one_order($invoice) . "' AND follows_kind = 'exchange'");
     $asked = is_array($order) ? pg_order_short_asked($order) : 0;
 
     return ($asked > 0) ? min((int) $open, $asked) : (int) $open;

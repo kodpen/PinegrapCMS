@@ -292,6 +292,54 @@ function pg_checkout_page_widgets_drawn($page_id)
 }
 
 /**
+ * Whether a page takes the billing details: a billing information or an
+ * express order page, by its own type or by the widget it draws. A page that
+ * is not on the site is not asked: it counts as before.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_checkout_page_takes_billing($page_id)
+{
+    $page_type = db_value("SELECT page_type FROM page WHERE page_id = '" . (int) $page_id . "'");
+
+    if (in_array($page_type, array('billing information', 'express order'), true) || pg_checkout_page_off_site($page_id)) {
+        return true;
+    }
+
+    foreach (array('billing_information', 'express_order') as $kind) {
+        if (pg_checkout_page_widget($page_id, $kind) !== null) {
+            return true;
+        }
+    }
+
+    $drawn = pg_checkout_page_widgets_drawn((int) $page_id);
+
+    return isset($drawn['billing_information']) || isset($drawn['express_order']);
+}
+
+/**
+ * The page that takes the billing details of this visit's order, 0 when the
+ * site has none. The session's billing_information_page_id is the next page of
+ * the cart or of the shipping method step, whatever that page is: where it is
+ * the order preview itself, or another page without the billing form, a page
+ * that has the form is looked for.
+ *
+ * @param array $ecommerce $_SESSION['ecommerce']
+ * @return int
+ */
+function pg_checkout_billing_page_id(array $ecommerce)
+{
+    $kept_id = (int) ($ecommerce['billing_information_page_id'] ?? 0);
+
+    if (($kept_id > 0) && ((string) get_page_name($kept_id) !== '') && !pg_checkout_page_takes_billing($kept_id)) {
+        $kept_id = 0;
+    }
+
+    return pg_checkout_next_page_id('shopping_cart', $ecommerce['shopping_cart_page_id'] ?? 0, $kept_id);
+}
+
+/**
  * Whether a page's folder is off the site: Drafts or the Recycle Bin.
  *
  * @param int $page_id

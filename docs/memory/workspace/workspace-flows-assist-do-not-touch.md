@@ -13,7 +13,9 @@ description: Site Settings › Assistants and agents, the row "Do not touch" (Tu
 - The names come from `ws_assist_site_never_named($viewer)`, one read a request and one query a kind; a record the reader may not see is "#4".
 
 ## How is "Do not touch" edited?
-- "Edit" opens the drawer `pgset-ws-assist-never`: each entry a ticked `ws_assist_never[]` ("type:id"; untick to take it off) and the server-search combobox `ws_assist_never_add` over `workspace_assist_find.php` (role 0; `ws_ref_search()` of page, form, product, file; answers `{results:[{id:"type:id", text}]}`). The hidden `ws_assist_never_list` says the drawer came; Save in its foot saves the pane. The drawer prints `pg_fields_script()`, or the combobox stays a plain select.
+- "Edit" opens the drawer `pgset-ws-assist-never`: each entry a ticked `ws_assist_never[]` ("type:id"; untick to take it off) and the server-search combobox `ws_assist_never_add` over `workspace_assist_find.php` (role 0; `ws_ref_search()` of page, form, product, file; answers `{results:[{id:"type:id", text}]}`). The hidden `ws_assist_never_list` says the drawer came; Save in its foot saves the pane.
+- The hidden `ws_assist_never[]` value "was:type:id,…" says what was drawn, so a save takes off and adds only what was done in the drawer and keeps what somebody else saved meanwhile (`ws_assist_site_never_input()`). At most 200 records; one more is refused with a sentence.
+- The drawer prints `pg_fields_script()`, or the combobox stays a plain select.
 - The list is stored with the settings of the flow jobs (`ws_assist_site_settings()['never']`) and saved with `ws_assist_card`, as before the move.
 
 Tests: `tests/workspace_assist_site_card_test.php`, `tests/site_keeper_allow_test.php`.

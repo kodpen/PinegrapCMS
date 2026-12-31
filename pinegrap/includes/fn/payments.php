@@ -2587,6 +2587,35 @@ function pg_payment_unclear_line($key, $order_id, $answer)
 }
 
 /**
+ * Whether a charge of the bundled Stripe library (Stripe (classic)) that ended
+ * in an exception may have been taken all the same: cURL lost the answer after
+ * the request could have left, Stripe answered with a server error, or its
+ * answer cannot be read. That library sends no idempotency key, so a second
+ * charge would be taken beside the first. Pure.
+ *
+ * @param Throwable $exception
+ * @return bool
+ */
+function pg_payment_stripe_classic_unclear($exception)
+{
+    if (!($exception instanceof Stripe_Error)) {
+        return false;
+    }
+
+    // The library puts cURL's number in its message. Without one it stopped at
+    // its own certificate check, before the charge. No proxy or host, no
+    // connection or no TLS session: nothing was sent either.
+    if ($exception instanceof Stripe_ApiConnectionError) {
+        return (preg_match('/\[errno (\d+)\]/', $exception->getMessage(), $match) === 1)
+            && !in_array((int) $match[1], array(5, 6, 7, 35, 51, 58, 59, 60, 77), true);
+    }
+
+    $status = (int) $exception->getHttpStatus();
+
+    return ($status >= 500) || (($status >= 200) && ($status < 300));
+}
+
+/**
  * What a payment alert is about, for the once-a-day rule of pg_ops_alert():
  * its order. The checkout and the payment callback both use it, so one order
  * is told once between them and another order is not held back. Pure.

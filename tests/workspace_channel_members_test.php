@@ -91,9 +91,12 @@ function test_workspace_channel_member_agent_push_and_model()
 	$model = ws_channel_member_agent(workspace_channel_members_test_row(array('kind' => 'model', 'status' => 'paused'), 'prefix', '[ci]'), $now);
 	pg_assert_same(true, $model['assistant'], 'a model agent is an assistant');
 	pg_assert_same(false, $model['active']);
-	pg_assert_same(lang('Always ready'), $model['seen']);
-	pg_assert_same('ready', $model['seen_state']);
+	pg_assert_same('', $model['seen'], 'one switched off is not ready');
+	pg_assert_same('off', $model['seen_state']);
 	pg_assert_same(lang(array('string' => 'wakes on {var:1}', 'vars' => '[ci]')), $model['wake']);
+
+	$on = ws_channel_member_agent(workspace_channel_members_test_row(array('kind' => 'model', 'status' => 'active')), $now);
+	pg_assert_same(array(lang('Always ready'), 'ready'), array($on['seen'], $on['seen_state']));
 }
 
 function test_workspace_channel_detail_sends_agents_and_seen()

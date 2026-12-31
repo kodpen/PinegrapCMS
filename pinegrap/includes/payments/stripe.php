@@ -122,7 +122,7 @@ function pg_payment_stripe_fields()
  */
 function pg_payment_stripe_webhook_events()
 {
-    return array('payment_intent.succeeded', 'payment_intent.payment_failed', 'setup_intent.succeeded', 'charge.refunded', 'charge.dispute.created', 'refund.failed');
+    return array('payment_intent.succeeded', 'payment_intent.amount_capturable_updated', 'payment_intent.payment_failed', 'setup_intent.succeeded', 'charge.refunded', 'charge.dispute.created', 'refund.failed');
 }
 
 /**
@@ -2119,6 +2119,13 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
         && (isset($intent['amount']) && ((int) $intent['amount'] === $units))
         && (isset($intent['currency']) && (strtolower((string) $intent['currency']) === $settings['currency']));
 
+    // Another payment, amount or currency than was asked for, with money taken,
+    // held or on its way, says nothing of the visitor's own: no refusal, or
+    // they would pay a second time.
+    if (!$belongs && in_array($status, array('succeeded', 'requires_capture', 'processing'), true)) {
+        return pg_payment_stripe_charge_unanswered($order, array('message' => 'PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order', 'status' => 200, 'code' => ''));
+    }
+
     if (!$belongs) {
         return $unreadable('PaymentIntent ' . ($intent_id !== '' ? $intent_id : '(none)') . ' does not match the order');
     }
@@ -3977,7 +3984,7 @@ function pg_payment_stripe_saved_card_details($intent, $settings, $http)
 
 /**
  * A message Stripe sent to payment_callback.php?driver=stripe. Only a
- * message signed with the endpoint's secret is read. Five events are
+ * message signed with the endpoint's secret is read. These events are
  * answered; the callback decides what the store does with each
  * (pg_payment_notify_outcome()):
  *
@@ -3989,6 +3996,11 @@ function pg_payment_stripe_saved_card_details($intent, $settings, $http)
  *                             subscription's renewal (metadata
  *                             subscription_id, order_reference
  *                             'subscription-<id>', raw.subscription_id)
+ *   payment_intent.amount_capturable_updated
+ *                             authorized: the payment of an order was
+ *                             approved and is held on the card, perhaps
+ *                             after the visitor left the 3-D Secure page; a
+ *                             capture of a part of it is not used
  *   payment_intent.payment_failed
  *                             cancelled: the payment of an order failed and
  *                             nothing was taken (a declined attempt at the
@@ -4102,6 +4114,30 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now, $http =
                 'log'             => array(pg_log_lang(array('string' => 'Stripe reports that payment {var:1} of {var:2} succeeded', 'vars' => array($text('id'), pg_payment_stripe_log_amount($amount, $currency))))),
                 // Tells this store's order from one of the same number in
                 // another shop on the account (pg_payment_notify_second_payment()).
+                'raw'             => $raw + array('reference_code' => (isset($object['metadata']['reference_code']) && is_string($object['metadata']['reference_code'])) ? trim($object['metadata']['reference_code']) : ''),
+            );
+
+        case 'payment_intent.amount_capturable_updated':
+            $order_id = (isset($object['metadata']['order_id']) && is_scalar($object['metadata']['order_id'])) ? trim((string) $object['metadata']['order_id']) : '';
+            $amount = isset($object['amount_capturable']) ? $object['amount_capturable'] : null;
+
+            // The same event follows a capture of a part of the amount, which
+            // is about an order placed long before: only money held in full
+            // says that the visitor's payment went through.
+            if ((preg_match('/^[1-9][0-9]{0,18}$/', $order_id) !== 1) || (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $text('id')) !== 1)
+                || ($text('status') !== 'requires_capture') || ((int) ($object['amount_received'] ?? 0) !== 0)) {
+                return $ignored;
+            }
+
+            return array(
+                'success'         => true,
+                'status'          => 'authorized',
+                'transaction_id'  => $text('id'),
+                'order_reference' => $order_id,
+                'amount'          => pg_payment_stripe_hundredths($amount, $currency),
+                'card_ref'        => pg_payment_stripe_intent_card_ref($object),
+                'card_brand'      => pg_payment_stripe_event_method_name($object),
+                'log'             => array(pg_log_lang(array('string' => 'Stripe reports that payment {var:1} of {var:2} was authorized and is held on the card', 'vars' => array($text('id'), pg_payment_stripe_log_amount($amount, $currency))))),
                 'raw'             => $raw + array('reference_code' => (isset($object['metadata']['reference_code']) && is_string($object['metadata']['reference_code'])) ? trim($object['metadata']['reference_code']) : ''),
             );
 

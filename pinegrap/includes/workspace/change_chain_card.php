@@ -152,7 +152,7 @@ function ws_change_chain_marks($row, $types)
     }
 
     if (($type === 'order') && ((int) $row['record_id'] > 0)) {
-        $order = (array) db_item("SELECT contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
+        $order = (array) db_item("SELECT id, contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
 
         if ($action === 'ship') {
             ws_order_ship_load();

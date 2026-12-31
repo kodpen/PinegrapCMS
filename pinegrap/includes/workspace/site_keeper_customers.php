@@ -200,6 +200,29 @@ function ws_keeper_unread_in($config, $more)
 }
 
 /**
+ * What $tell answers, and in the job's record how many texts and names were
+ * closed on the way because they could not be read. One answer is one count.
+ *
+ * @param int      $job_id
+ * @param callable $tell
+ * @return mixed
+ */
+function ws_keeper_unread_kept($job_id, $tell)
+{
+    ws_keeper_unread(null);
+    $told = $tell();
+    $unread = ws_keeper_unread(null);
+
+    if ($unread > 0) {
+        ws_assist_config_change((int) $job_id, function ($config) use ($unread) {
+            return ws_keeper_unread_in($config, $unread);
+        });
+    }
+
+    return $told;
+}
+
+/**
  * Is this number an identity number of Turkey, by its check digits? Pure.
  *
  * @param string $digits
@@ -220,7 +243,39 @@ function ws_keeper_identity_number($digits, &$read = null)
 }
 
 /**
- * A text with what identifies or reaches a person covered. Pure.
+ * Does a run of digits hold a card's or an identity number anywhere? Digits
+ * written beside such a number are in the same run, so every part of a card's
+ * or an identity number's length is looked at. Pure.
+ *
+ * @param string $digits
+ * @param bool   $read   ws_keeper_reading()
+ * @return bool
+ */
+function ws_keeper_number_held($digits, &$read = null)
+{
+    $length = strlen($digits);
+
+    for ($at = 0; $at <= $length - 11; $at++) {
+        if (ws_keeper_identity_number(substr($digits, $at, 11), $read)) {
+            return true;
+        }
+
+        // As long as a card's number is: ws_memory_secret_card_scheme().
+        foreach (array(14, 15, 16, 19) as $long) {
+            $part = substr($digits, $at, $long);
+
+            if ((strlen($part) === $long) && ws_memory_secret_card_check($part) && ws_memory_secret_card_scheme($part, $read)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A text with what identifies or reaches a person covered; a card's or an
+ * identity number with the whole run of digits it stands in. Pure.
  *
  * @param string $text
  * @param bool   $read set to false where it was not read to its end
@@ -234,29 +289,15 @@ function ws_keeper_contacts_covered($text, &$read)
     $text = (string) $text;
     // Broken letters are put right below, which can part what belongs together.
     ws_keeper_reading('match', '/\A/u', $text, $read);
-    $plain = $read ? ws_memory_secret_plain($text) : '';
-
-    // It gives nothing where it gave up; so does a text nobody sees.
-    if (($plain === '') && ws_keeper_reading('match', '/[^\x{00AD}\x{200B}-\x{200F}\x{2060}\x{FEFF}]/u', $text, $read)) {
-        $read = false;
-    }
+    $plain = $read ? ws_memory_secret_plain($text, $read) : '';
 
     $cover = function ($match) use (&$read) {
-        $digits = ws_keeper_reading('replace', '/\D/', $match[0], $read, '');
-
-        if (strlen($digits) >= 14) {
-            $held = ws_memory_secret_card_scheme($digits) && ws_memory_secret_card_check($digits);
-            $read = $read && (preg_last_error() === PREG_NO_ERROR);
-        } else {
-            $held = ws_keeper_identity_number($digits, $read);
-        }
-
-        return $held ? WS_KEEPER_COVERED : $match[0];
+        return ws_keeper_number_held(ws_keeper_reading('replace', '/\D/', $match[0], $read, ''), $read) ? WS_KEEPER_COVERED : $match[0];
     };
 
     $text = ws_keeper_reading('replace', '/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u', $plain, $read, WS_KEEPER_COVERED);
     $text = ws_keeper_reading('replace', '/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?(?![\p{L}\p{N}])/u', $text, $read, WS_KEEPER_COVERED);
-    $text = ws_keeper_reading('replace', '/(?<!\d)\d(?:[ .-]?\d){10,18}(?!\d)/', $text, $read, $cover);
+    $text = ws_keeper_reading('replace', '/(?<!\d)\d(?:[ .-]?\d){10,}+/', $text, $read, $cover);
     // A phone: ten digits and more in groups, or with its country's code.
     $text = ws_keeper_reading('replace', '/(?<![\p{L}\d])(?:\+\d{1,3}[ ().-]{0,3}|00\d{1,3}[ ().-]{1,3}|0 ?)\(?\d{2,4}\)?(?:[ ().\/-]{0,3}\d{2,4}){2,4}(?!\d)/u', $text, $read, WS_KEEPER_COVERED);
 
@@ -275,17 +316,29 @@ function ws_keeper_visitor_text($text)
 {
     $text = ws_keeper_contacts_covered($text, $read);
 
-    if (!$read) {
-        ws_keeper_unread(1);
-
-        return WS_KEEPER_COVERED;
-    }
-
     if (mb_strlen($text) > WS_KEEPER_VISITOR_TEXT_MAX) {
         $text = mb_substr($text, 0, WS_KEEPER_VISITOR_TEXT_MAX) . '…';
     }
 
-    return (ws_memory_secret_kind($text) !== '') ? WS_KEEPER_COVERED : $text;
+    $secret = $read && ws_keeper_secret_left($text, $read);
+    ws_keeper_unread($read ? 0 : 1);
+
+    return ($secret || !$read) ? WS_KEEPER_COVERED : $text;
+}
+
+/**
+ * Does a covered text still read as a secret? Pure.
+ *
+ * @param string $text
+ * @param bool   $read set to false where it was not read to its end
+ * @return bool
+ */
+function ws_keeper_secret_left($text, &$read)
+{
+    $kind = ws_memory_secret_kind($text);
+    $read = $read && ($kind !== 'unread');
+
+    return $kind !== '';
 }
 
 /**
@@ -303,10 +356,10 @@ function ws_keeper_bounded_text($text)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
 
     list($open, $body) = ws_keeper_block_parts($text);
-    $covered = function ($part) {
-        return (ws_memory_secret_kind($part) !== '') ? WS_KEEPER_COVERED : $part;
-    };
     $read = true;
+    $covered = function ($part) use (&$read) {
+        return ($read && ws_keeper_secret_left($part, $read)) ? WS_KEEPER_COVERED : $part;
+    };
     $lines = array();
 
     foreach (explode("\n", $body) as $line) {
@@ -504,17 +557,9 @@ function ws_keeper_answer($row, $name, $args, $result)
         return $result;
     }
 
-    ws_keeper_unread(null);
-    $told = ws_keeper_answer_of($name, $args, $result, (string) ($job['node_id'] ?? ''));
-    $unread = ws_keeper_unread(null);
-
-    if ($unread > 0) {
-        ws_assist_config_change((int) $job['id'], function ($config) use ($unread) {
-            return ws_keeper_unread_in($config, $unread);
-        });
-    }
-
-    return $told;
+    return ws_keeper_unread_kept($job['id'], function () use ($name, $args, $result, $job) {
+        return ws_keeper_answer_of($name, $args, $result, (string) ($job['node_id'] ?? ''));
+    });
 }
 
 /**

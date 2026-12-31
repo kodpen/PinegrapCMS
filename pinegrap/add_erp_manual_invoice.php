@@ -57,7 +57,7 @@ if (!$_POST) {
     $copy_id = max(0, is_scalar($_GET['copy'] ?? null) ? (int) $_GET['copy'] : 0);
 
     if ($copy_id > 0) {
-        $source = db_item("SELECT * FROM erp_invoices WHERE id = '" . $copy_id . "' AND doc_type = 'invoice' AND order_id = 0 LIMIT 1");
+        $source = db_item("SELECT * FROM erp_invoices WHERE id = '" . $copy_id . "' AND doc_type = 'invoice' AND " . erp_invoice_typed_sql('erp_invoices') . " LIMIT 1");
 
         if (!is_array($source)) {
             $liveform->mark_error('', lang('The invoice could not be found.'));

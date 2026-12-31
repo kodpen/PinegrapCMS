@@ -5,7 +5,7 @@ module: privacy_accounts
 ---
 
 ## Which rule do the export and the erasure follow?
-- Architect (2026-12-29, agent channel message 12920): both read ONE function, `pg_privacy_person_accounts()` (`includes/fn/privacy_accounts.php`), through `pg_privacy_erase_scope()`. An account that is not the person's is not touched, its documents neither, and it is counted.
+- Architect (2026-12-29, agent channel message 12920): both read ONE function, `pg_privacy_person_accounts()` (`includes/fn/privacy_accounts.php`), through `pg_privacy_erase_scope()`. An account that is not the person's keeps its data, its documents too, and it is counted.
 - Every section of a person's data copy follows the persons chosen ([[personal-data-request-one-person]]).
 
 ## Which accounts are looked at?
@@ -21,6 +21,8 @@ module: privacy_accounts
 - `account_ids` are taken, `left_account_ids` are left. The order itself stays in the copy, and the erasure still replaces the person's fields on it.
 - An erasure finished later keeps the side each account had the first time (`pg_privacy_erase_scope_kept()`); one already taken is not counted as left.
 - `pg_privacy_accounts_left_text()` gives the number its own sentence on Personal data export, Personal data erasure and the request's Answer tab. It is for staff: the person's file does not carry it.
+
+- Architect (2026-12-31): when the contact is deleted, every account of its number lets the number go (`contact_id` 0), those left out too, an earlier holder's of the same number not (`_pg_privacy_erase_apply_contacts()`). Nothing else of an account left out changes. The passive contacts rule goes through the same step.
 
 ## What is said when accounts left out are all that was found?
 - The page of a personal data request says what happened (`tests/privacy_request_says_what_happened_test.php`, #23644).

@@ -38109,8 +38109,11 @@ a.ws-tag-card-head:focus-visible span {
 .ws-approval-face {
   --bs-avatar-size: 1.5rem;
 }
+/* A long name wraps beside its face, not under it. */
 .ws-approval-name {
+  max-width: calc(100% - 2rem);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .ws-approval-state {
   margin-inline-start: auto;

@@ -5,7 +5,7 @@ module: subscription_change
 ---
 
 ## Which mail does a change send?
-- The campaign profile action `subscription_updated`, "Subscription Changed" in the profile form (owner, 2026-12-28: `decisions-made-schema-136.md`). No profile, no mail: the page and My Account say the same without it (`subscriptions-change.md`).
+- The campaign profile action `subscription_updated`, "Subscription Changed" in the profile form (owner, 2026-12-28: `decisions-made-schema-136.md`). No profile and no flow that mails the customer (`workspace/workspace-flows-subscription-change.md`), no mail: the page and My Account say the same without it (`subscriptions-change.md`).
 - Sent by `pg_subscription_change_set()` through `$io['mail']` (`pg_subscription_mail_send()` with the event `changed`), after the renewal's lock is let go and only for a written event. A refused or an unchanged one sends nothing; a change of the answers alone does.
 - It also tells of a customer's skip that the shop takes back (`subscriptions-skip.md`): the event `charge_moved`, its sentence in `^^subscription_change_reason^^`, put at the end of a text that leaves it out.
 

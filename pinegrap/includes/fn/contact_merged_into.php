@@ -89,7 +89,10 @@ function pg_contact_merged_into($contact_id, $at = null)
         }
 
         if ($at !== null) {
-            $line = pg_contact_since_line((array) db_items("SELECT id, created_at, request_id, label, before_json FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id = '" . (int) $id . "') ORDER BY id"), (int) $at);
+            // An erased contact was merged into nobody.
+            $lines = array_merge((array) db_items("SELECT id, created_at, request_id, label, before_json FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id = '" . (int) $id . "') ORDER BY id"), pg_contact_since_erased(array($id)));
+            array_multisort(array_map('intval', array_column($lines, 'id')), $lines);
+            $line = pg_contact_since_line($lines, (int) $at);
 
             if (($line === null) || ((string) $line['request_id'] === '')) {
                 return 0;

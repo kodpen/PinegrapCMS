@@ -8,13 +8,18 @@
  * number on the day it was made, so a reader that shows, sends or counts a
  * person's records by their contact number leaves out those made up to the
  * last delete line of the number in the audit trail: the rows an erasure
- * leaves out for the same person (includes/fn/privacy_old_numbers.php).
+ * leaves out for the same person (includes/fn/privacy_old_numbers.php). The
+ * line of an erasure that deleted the contact is such a line too
+ * (pg_contact_since_erased()).
  *
  * Every reader takes its condition from pg_contact_since_sql(), puts the rows
  * it has read through pg_contact_since_rows(), or asks pg_contact_since_holds()
  * about one record. A merge leaves the same rows where they are
  * (pg_contact_merge_left()), and a record is followed to the contact its own
- * was merged into by pg_contact_since_line(). A number never given again adds
+ * was merged into by pg_contact_since_line(). One that goes the other way,
+ * from a record to the card of the contact it names, takes that contact from
+ * pg_contact_since_of(): an earlier holder's record takes no address and no
+ * name of today's holder. A number never given again adds
  * nothing to a query. One given again before the audit trail was kept, or
  * whose delete line is gone, cannot be found.
  *
@@ -124,6 +129,53 @@ function pg_contact_since_line(array $lines, $at)
 }
 
 /**
+ * The contact numbers the line of an erasure names, when the contacts went
+ * with that line: an erasure not finished names them before. Pure.
+ *
+ * @param string $json its after_json
+ * @return int[]
+ */
+function pg_contact_since_erased_ids($json)
+{
+    $after = json_decode((string) $json, true);
+
+    if (!is_array($after) || !is_array($after['deleted'] ?? null) || empty($after['deleted']['contacts'])) {
+        return array();
+    }
+
+    return array_values(array_filter(array_map('intval', explode(',', (string) ($after['contact_ids'] ?? '')))));
+}
+
+/**
+ * The erasures that deleted the contact of one of these numbers, each as a
+ * delete line without an address or a name: an erasure writes no line for the
+ * contact itself. All of them are read once a request, by the index on type
+ * and id.
+ *
+ * @param int[]|null $ids null for every number
+ * @return array[] id, created_at, request_id, entity_id, action, label,
+ *                 before_json, the oldest first
+ */
+function pg_contact_since_erased($ids = null)
+{
+    static $lines = null;
+
+    if ($lines === null) {
+        $lines = array();
+
+        foreach (pg_audit_ready() ? (array) db_items("SELECT id, created_at, after_json FROM audit_log WHERE (entity_type = 'person') AND (entity_id = 0) AND (action = 'erase') AND (after_json LIKE '%\"contacts\":%') ORDER BY id") : array() as $row) {
+            foreach (pg_contact_since_erased_ids($row['after_json']) as $number) {
+                $lines[$number][] = array('id' => (int) $row['id'], 'created_at' => (int) $row['created_at'], 'request_id' => '', 'entity_id' => $number, 'action' => 'delete', 'label' => '', 'before_json' => '');
+            }
+        }
+    }
+
+    $found = ($ids === null) ? $lines : array_intersect_key($lines, array_flip(array_map('intval', $ids)));
+
+    return $found ? array_merge(...array_values($found)) : array();
+}
+
+/**
  * pg_contact_since_list() read from the audit trail, by its index on the
  * record a line is of.
  *
@@ -136,6 +188,10 @@ function pg_contact_since_read(array $ids)
 
     foreach ((array) db_items("SELECT id, entity_id, created_at, label FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id IN (" . implode(', ', $ids) . "))") as $row) {
         $lines[(int) $row['entity_id']][] = $row;
+    }
+
+    foreach (pg_contact_since_erased($ids) as $row) {
+        $lines[$row['entity_id']][] = $row;
     }
 
     if (!$lines) {
@@ -192,7 +248,9 @@ function pg_contact_since_all()
     if ($all === null) {
         $all = array();
 
-        foreach (pg_audit_ready() ? array_chunk(pg_contact_since_deleted(), 1000) : array() as $chunk) {
+        $gone = pg_audit_ready() ? array_values(array_unique(array_merge(pg_contact_since_deleted(), array_column(pg_contact_since_erased(), 'entity_id')))) : array();
+
+        foreach (array_chunk($gone, 1000) as $chunk) {
             $all += pg_contact_since_list((array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(', ', $chunk) . ")"));
         }
     }
@@ -294,6 +352,28 @@ function pg_contact_since_holds($contact_id, $at)
 }
 
 /**
+ * The contact one record names, 0 when the record was made before the number
+ * was today's holder's: nothing of today's card is the record's. The record
+ * is read only for a number given again.
+ *
+ * @param string $table      one of pg_privacy_old_tables() with a day
+ * @param int    $id         the record's
+ * @param int    $contact_id the contact number on it
+ * @return int
+ */
+function pg_contact_since_of($table, $id, $contact_id)
+{
+    if (pg_contact_since($contact_id) === 0) {
+        return (int) $contact_id;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $rows = (array) db_items("SELECT id, " . pg_privacy_old_tables()[$table][1] . " FROM " . $table . " WHERE id = '" . (int) $id . "'");
+
+    return $rows ? (int) pg_contact_since_rows($table, array(array('contact_id' => (int) $contact_id) + $rows[0]))[0]['contact_id'] : 0;
+}
+
+/**
  * The condition that leaves out the records of a table made before their
  * number was today's holder's, to be put after the reader's own by contact.
  *
@@ -307,6 +387,14 @@ function pg_contact_since_holds($contact_id, $at)
 function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '')
 {
     $since = ($contacts === null) ? pg_contact_since_all() : pg_contact_since_list((array) $contacts);
+
+    if ($since && ($table === 'ws_channels')) {
+        $tied = array_keys(pg_contact_since_channels_tied($since));
+
+        if ($tied) {
+            $keep = (($keep === '') ? '' : '(' . $keep . ') OR ') . (($alias === '') ? $table : $alias) . '.id IN (' . implode(', ', $tied) . ')';
+        }
+    }
 
     return $since ? pg_contact_since_condition($table, $since, $alias, $keep) : '';
 }
@@ -433,14 +521,119 @@ function pg_contact_since_rows($table, array $rows)
     }
 
     $days = pg_contact_since_fee_days($undated);
+    $old = array();
 
     foreach ($rows as $index => $row) {
         $made = (int) $row[$day] ?: ($days[(int) ($row['id'] ?? 0)] ?? 0);
 
         if (isset($since[(int) $row['contact_id']]) && ($made <= $since[(int) $row['contact_id']])) {
+            $old[$index] = (int) ($row['id'] ?? 0);
+        }
+    }
+
+    $tied = ($old && ($table === 'ws_channels')) ? pg_contact_since_channels_tied($since, $old) : array();
+
+    foreach ($old as $index => $id) {
+        if (($tied[$id] ?? 0) !== (int) $rows[$index]['contact_id']) {
             $rows[$index]['contact_id'] = 0;
         }
     }
 
     return $rows;
+}
+
+/**
+ * The channels from before the day that were tied to today's holder by hand
+ * after it. The tie has no day of its own; the line the save writes in the
+ * channel has (ws_channel_update_line()).
+ *
+ * @param array      $since       number => day
+ * @param int[]|null $channel_ids null for every channel of these numbers
+ * @return array channel id => contact id
+ */
+function pg_contact_since_channels_tied(array $since, $channel_ids = null)
+{
+    $tied = array();
+
+    foreach ($since ? pg_contact_since_channel_ties(array_keys($since), $channel_ids, min($since)) : array() as $id => $tie) {
+        if ($tie['at'] > $since[$tie['contact_id']]) {
+            $tied[$id] = $tie['contact_id'];
+        }
+    }
+
+    return $tied;
+}
+
+/**
+ * When channels were last tied by hand to the contact number they have.
+ *
+ * @param int[]      $contact_ids
+ * @param int[]|null $channel_ids null for every channel of these numbers
+ * @param int        $after       only lines written after it
+ * @return array channel id => contact_id, at
+ */
+function pg_contact_since_channel_ties(array $contact_ids, $channel_ids = null, $after = 0)
+{
+    $numbers = array_filter(array_map('intval', $contact_ids));
+    $ids = array_filter(array_map('intval', (array) $channel_ids));
+
+    if (!$numbers || (($channel_ids !== null) && !$ids)) {
+        return array();
+    }
+
+    $ties = array();
+
+    foreach ((array) db_items("SELECT ws_channels.id, ws_channels.contact_id, ws_messages.body, ws_messages.created_at
+        FROM ws_channels
+        INNER JOIN ws_messages ON (ws_messages.channel_id = ws_channels.id) AND (ws_messages.kind = 'system') AND (ws_messages.sender_kind = 'system')
+        WHERE (ws_channels.contact_id IN (" . implode(', ', $numbers) . "))"
+        . ($ids ? " AND (ws_channels.id IN (" . implode(', ', $ids) . "))" : '') . "
+        AND (ws_messages.created_at > " . (int) $after . ") AND (ws_messages.body LIKE '%<#contact:%')") as $row) {
+        $id = (int) $row['id'];
+        $at = (int) $row['created_at'];
+
+        if (($at > ($ties[$id]['at'] ?? 0)) && pg_contact_since_line_ties($row['body'], (int) $row['contact_id'])) {
+            $ties[$id] = array('contact_id' => (int) $row['contact_id'], 'at' => $at);
+        }
+    }
+
+    return $ties;
+}
+
+/**
+ * Whether a channel's line says that it was tied to this contact, in any
+ * language the panel speaks. A line that only names the contact, or says the
+ * tie was taken away, does not. Pure.
+ *
+ * @param string $body
+ * @param int    $contact_id
+ * @return bool
+ */
+function pg_contact_since_line_ties($body, $contact_id)
+{
+    static $sentences = null;
+
+    if ($sentences === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+        $sentences = array();
+
+        foreach (array_keys(pg_software_languages()) as $code) {
+            $sentences[] = lang(array('string' => '{var:1} tied this channel to {var:2}.', 'language' => $code));
+        }
+    }
+
+    foreach (explode("\n", (string) $body) as $line) {
+        foreach ($sentences as $sentence) {
+            $pattern = strtr(preg_quote($sentence, '/'), array(
+                preg_quote('{var:1}', '/') => '<@user:[0-9]+>',
+                preg_quote('{var:2}', '/') => '<#contact:' . (int) $contact_id . '>',
+            ));
+
+            if (preg_match('/^' . $pattern . '$/uD', trim($line))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }

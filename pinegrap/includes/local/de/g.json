@@ -817,6 +817,7 @@
     "Goods made and used": "Gefertigte und verbrauchte Waren",
     "Goods not received in full yet": "Ware noch nicht vollständig erhalten",
     "Goods of this invoice's order not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on the order; its return invoice follows from there.": "Noch nicht versendete Ware der Bestellung zu dieser Rechnung: {var:1}. Eine hier erfasste Rückgabe berichtigt nur die Rechnung: Die Ware würde trotzdem kommissioniert und versendet. Um sie zurückzunehmen, erfassen Sie die Rückgabe an der Bestellung; die Rückgaberechnung folgt von dort.",
+    "Goods of this invoice's orders not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on their order; its return invoice follows from there.": "Noch nicht versendete Ware der Bestellungen zu dieser Rechnung: {var:1}. Eine hier erfasste Rückgabe berichtigt nur die Rechnung: Die Ware würde trotzdem kommissioniert und versendet. Um sie zurückzunehmen, erfassen Sie die Rückgabe an ihrer Bestellung; die Rückgaberechnung folgt von dort.",
     "Goods of your order #{var:1} are sent to you again": "Ware Ihrer Bestellung #{var:1} wird Ihnen erneut zugesandt",
     "Goods received": "Ware erhalten",
     "Goods received back": "Ware zurückerhalten",

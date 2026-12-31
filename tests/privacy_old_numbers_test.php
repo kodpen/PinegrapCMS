@@ -123,6 +123,9 @@ function test_privacy_old_numbers_of_the_holder_of_today()
 	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['again_holder'], 'the holder of today');
 	pg_assert_same(array(array(7), 1, array(), array()), array($got['again_holder']['contacts'], $got['again_holder']['old_left'], $got['again_holder']['texts'], $got['again_holder']['lines']), 'the contact is theirs, what has no day is counted, texts are not theirs by the number');
 
+	pg_assert_same($got['again_holder'], $got['erased_holder'], 'the holder before was erased: the same');
+	pg_assert_same(array(0, 7), $got['erased_then']);
+
 	// What a merge brought along cannot be told from what was there.
 	_privacy_old_numbers_takes(array(array(90), array(190), array()), $got['joined'], 'with a contact merged in');
 	pg_assert_same(array(4, array(2)), array($got['joined']['old_left'], $got['joined']['lines']), 'counted: an order, two submissions, a mail');
@@ -132,6 +135,47 @@ function test_privacy_old_numbers_of_the_holder_of_today()
 	pg_assert_same(0, $got['addressed']['old_left'], 'a mail to their own address is found by it, not left out');
 	_privacy_old_numbers_takes(array(array(), array(), array()), $got['by_number_gone'], 'nobody has the number');
 	pg_assert_same(array(0, 7, 0, 8, 0), $got['then'] ?? null, 'whose a record of a day is');
+}
+
+// A channel older than the day of the number, tied to its holder of today by
+// hand, is theirs: the erasure and the export say so alike.
+function test_privacy_old_numbers_of_a_channel_tied_by_hand()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach (array('tied_holder' => array(32, 34), 'tied_before' => array(31, 33)) as $who => $channels) {
+		pg_assert_same(array($channels, $channels, 0), array($got[$who]['channels'], $got[$who]['export']['channels'], $got[$who]['old_left']), $who);
+	}
+}
+
+// Of a number several contacts had, a channel tied by hand is of the day of
+// the last line that ties it to that number.
+function test_privacy_old_numbers_a_tie_counts_from_its_day()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	// who asks => channels, how many cannot be told
+	$expected = array(
+		'tie_first_nobody'  => array(array(1, 4, 5), 0),
+		'tie_second_nobody' => array(array(2, 3, 7), 1),
+		'tie_first_third'   => array(array(1, 4, 5), 0),
+		'tie_second_third'  => array(array(2, 3, 7), 0),
+		'tie_third_third'   => array(array(6), 0),
+		'tie_merged_first'  => array(array(), 1),
+		'tie_merged_holder' => array(array(2), 1),
+	);
+
+	foreach ($expected as $who => $one) {
+		pg_assert_same(array($one[0], $one[0], $one[1]), array($got[$who]['channels'], $got[$who]['export']['channels'], $got[$who]['old_left']), $who);
+	}
 }
 
 // A request stays with the person it came from.

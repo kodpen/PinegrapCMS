@@ -997,7 +997,7 @@ function ws_events_watched($event)
  * when it wrote the rule's column, if it names one; a mention rule (a
  * flow's mention box) a message of its channel.
  *
- * @param array  $rule    type event: event, page_id, status, channel_id; type row: event, table_id, column_id; type mention: event, channel_id
+ * @param array  $rule    type event: event, page_id, status, channel_id, days_before; type row: event, table_id, column_id; type mention: event, channel_id
  * @param string $event
  * @param array  $payload
  * @return bool
@@ -1026,6 +1026,11 @@ function ws_events_rule_matches($rule, $event, $payload)
 
     if ($rule['type'] === 'mention') {
         return function_exists('ws_flow_mention_rule_matches') && ws_flow_mention_rule_matches($rule, $payload);
+    }
+
+    // Each number of days is told of on its own, and a box hears its own.
+    if (ws_flow_event_takes_days($event) && ((int) ($payload['days_before'] ?? 0) !== pg_event_days_before($rule['days_before'] ?? null))) {
+        return false;
     }
 
     if (((string) ($rule['status'] ?? '') !== '') && (ws_events_filter_value($event, $payload) !== (string) $rule['status'])) {
@@ -1822,7 +1827,7 @@ function ws_events_fill_values($viewer, $event, $payload)
 
         case 'form':
             $values['{{form_fields}}'] = ws_events_form_text($id);
-            $contact_id = (int) db_value("SELECT contact_id FROM forms WHERE id = '" . $id . "'");
+            $contact_id = (int) (pg_contact_since_rows('forms', (array) db_items("SELECT contact_id, submitted_timestamp FROM forms WHERE id = '" . $id . "'"))[0]['contact_id'] ?? 0);
 
             if (($contact_id > 0) && !empty($viewer['contacts'])) {
                 $contact = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => $contact_id)))['contact:' . $contact_id] ?? null;
@@ -2204,10 +2209,10 @@ function ws_watch_order_customer($order_id)
 {
     $erp = function_exists('pg_schema_has') && pg_schema_has('orders', 'erp_account_id');
     $type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
-    $row = db_item("SELECT contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $row = db_item("SELECT id, order_date, contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return array(
-        'contact_id'     => is_array($row) ? (int) $row['contact_id'] : 0,
+        'contact_id'     => is_array($row) ? (int) pg_contact_since_rows('orders', array($row))[0]['contact_id'] : 0,
         'user_id'        => is_array($row) ? pg_order_rights_user_id($row) : 0,
         'erp_account_id' => (is_array($row) && $erp) ? (int) $row['erp_account_id'] : 0,
     );
@@ -2244,7 +2249,7 @@ function ws_watch_channels($type, $id)
     }
 
     if ($customer['contact_id'] > 0) {
-        $where[] = "contact_id = '" . $customer['contact_id'] . "'";
+        $where[] = "(contact_id = '" . $customer['contact_id'] . "'" . pg_contact_since_sql('ws_channels', $customer['contact_id']) . ")";
     }
 
     if (function_exists('ws_customer_ready') && ws_customer_ready()) {
@@ -2452,6 +2457,10 @@ function ws_events_js_config($viewer)
                 'on'    => lang('tracked or not'),
                 'off'   => lang('only when tracked'),
             );
+        }
+
+        if (ws_flow_event_takes_days($key)) {
+            $list[$key]['days_before'] = array('first' => PG_EVENT_DAYS_BEFORE, 'max' => PG_EVENT_DAYS_BEFORE_MAX);
         }
 
         // The contact groups, read only for someone who may wait for it.

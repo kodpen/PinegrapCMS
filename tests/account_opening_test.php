@@ -164,6 +164,7 @@ function test_account_opening_order_mail_counts_the_bought_days_once()
 	pg_assert_contains('Member ID: M-7', $told['body']);
 	pg_assert_same(false, strpos($told['body'], 'is not open yet'));
 	pg_assert_same(false, $told['page_waits']);
+	pg_assert_same(0, $told['mails_without_address'], 'an order without an address writes to nobody');
 
 	// The account's ends before the bought year: it waits, in both.
 	$told = _account_opening_member_mail(100, 365);

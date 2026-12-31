@@ -13,8 +13,11 @@ description: The system lines a channel writes when the channel itself changes: 
 - Group: "{actor} moved this channel to the group “{name}”." (into one or from one to another), "… out of the group “{name}”."; the same group writes nothing.
 - Owner (2026-12-16): what changes a channel writes a line (`workflow/decisions-made-workspace-72.md`).
 
+## Why does the same contact chosen again write a "tied" line?
+- Only on a channel from before the contact's number was its holder's: it was about nobody. The line's day proves the tie, so the sentence's words are kept in every language (`docs/memory/core/contact-number-since-lists.md`).
+
 ## Where is it written?
-- Module `includes/workspace/channel_state_lines.php`. `ws_channel_update()` and `ws_thread_rename()` call `ws_channel_state_lines_write($before, $actor_id)`: it reads the channel after the save and lays `ws_channel_state_facts()` of both rows against each other in the pure `ws_channel_update_line()`.
+- Module `includes/workspace/channel_state_lines.php`. `ws_channel_update()` and `ws_thread_rename()` call `ws_channel_state_lines_write()`: it reads the channel after the save and lays `ws_channel_state_facts()` of both rows against each other in the pure `ws_channel_update_line()`.
 - A save that changes several things writes one line, a sentence each, joined by a line break. A save that changes nothing (or only the colour or the icon) writes nothing.
 - `ws_channel_set_summary()` writes `ws_channel_summary_line()`; `ws_channel_move_group()` (not on its preview) and `ws_group_remove()`, for the channels straight in the group taken away, write `ws_channel_group_line()` through `ws_channel_group_line_write()`.
 

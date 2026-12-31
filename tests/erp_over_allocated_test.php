@@ -121,6 +121,7 @@ function db_items($sql)
 }
 require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 require $pg_dir . '/includes/erp/over_allocated.php';
 $answers = array();
 $over = function () { $o = erp_over_allocated(db_item('')); return $o['over']; };

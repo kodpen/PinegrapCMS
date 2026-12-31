@@ -166,7 +166,7 @@ function test_privacy_ws_the_systems_own_line_loses_name_and_values()
 			array('id' => 54, 'parent_id' => 41, 'kind' => 'message', 'locked' => 0, 'body' => $held),
 			array('id' => 55, 'parent_id' => 41, 'locked' => 0, 'body' => $held),
 			array('id' => 56, 'parent_id' => 43, 'body' => "Bulk change\n<#contact:8> <#contact:12>\n<#contact:8>: Dora said\n<#contact:12>: Ali said"),
-			array('id' => 61, 'channel_id' => 1, 'body' => $held),
+			array('id' => 61, 'channel_id' => 1, 'body' => $held, 'created_at' => 200),
 		),
 		'ws_thread_copies' => array(array('channel_message_id' => 61, 'thread_message_id' => 51)),
 		'ws_message_forwards' => array(array('message_id' => 70, 'source_message_id' => 51, 'body' => $held), array('message_id' => 71, 'source_message_id' => 54, 'body' => $held)),
@@ -181,7 +181,7 @@ function test_privacy_ws_the_systems_own_line_loses_name_and_values()
 	pg_assert_same('<#contact:8> was changed.', $out['messages'][61], 'the channel\'s copy of a discussion');
 	pg_assert_same(array('<#contact:8> was changed.', $held), $out['forwards'], 'a forwarded copy of it alone');
 
-	foreach (array('refs:51:8', 'highlights:51', 'touch:51', 'touch:61', 'touch:70') as $told) {
+	foreach (array('refs:51:8', 'refs:61:8', 'highlights:51', 'touch:51', 'touch:61', 'touch:70') as $told) {
 		pg_assert_true(in_array($told, $out['told'], true), $told);
 	}
 }

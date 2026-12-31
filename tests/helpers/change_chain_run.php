@@ -322,6 +322,8 @@ function ws_change_choices_said($declared, $kept) { return array(); }
 function ws_ai_pk_own_talk($channel, $id) { return false; }
 function ws_changes_ready() { return true; }
 function pg_schema_has($table, $column = '') { return true; }
+function erp_invoice_one_order($invoice) { return (int) ($invoice['order_id'] ?? 0); }
+function pg_order_shared_invoice_refusal($id, $numbered) { return ''; }
 function pg_is_whole_number($value) { return is_int($value) || ctype_digit((string) $value); }
 function ws_ai_pk_own_kinds() { return array(); }
 function ws_order_booking_fill($asker, $id, $list) { return $list; }

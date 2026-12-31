@@ -128,6 +128,17 @@ function test_content_named_landing_pages()
 	pg_assert_same(7, count($run['staff']['landing']), 'others see all');
 }
 
+// The alerts of the Overview name a landing page as the Content tab does.
+function test_content_named_landing_alerts()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array('news/today', 'a/r-1', 'about'), $run['nothing']['alerts'], 'only what they are told, and the three are full');
+	pg_assert_same(array('news/today', 'gone/post', 'b/r-101'), $run['staff']['alerts'], 'others are told all');
+}
+
 // A product is written by its name, by its code when it has none; a group by
 // its own name. The API's label keeps the code.
 function test_content_named_a_product_is_written_by_its_name()

@@ -423,6 +423,7 @@ $order = db_item(
         . (pg_schema_has('orders', 'paid_at') ? ', paid_at' : '') . ", total, type, transaction_id, refunded_amount
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
+$order = $order ? pg_contact_since_rows('orders', array($order))[0] : $order;
 
 $order_number = ($order && ((string) $order['order_number'] !== '')) ? (string) $order['order_number'] : (string) (int) $return['order_id'];
 $status = (string) $return['status'];

@@ -314,13 +314,15 @@ function ws_flow_address_held_line($context)
  * sold among them). A sales quote's customer comes with the language they
  * are written to in, and gets marketing only through their account's contact.
  * A subscription's customer is written to at their account's address, in the
- * language of the subscription's orders.
+ * language of the subscription's orders; so is the holder of bought access
+ * that ends soon.
  *
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array email, contact_id, error ('' when found); a quote's and a
- *               subscription's with language
+ * @return array email, contact_id, error ('' when found); a quote's, a
+ *               subscription's, an ending access's, a left cart's and store
+ *               credit's with language
  */
 function ws_flow_mail_person($owner, $run, $marketing = false)
 {
@@ -350,7 +352,7 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
         }
 
         $email = (string) $row['customer_email'];
-        $contact_id = (int) $row['contact_id'];
+        $contact_id = pg_contact_since_of('ws_mail_conversations', $id, $row['contact_id']);
     } elseif ($kind === 'erp_quote') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quote_person.php');
         $person = ws_flow_quote_person($owner, $id);
@@ -379,11 +381,15 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
                     return array('error' => ws_flow_marketplace_buyer_line()) + $none;
                 }
 
+                if (is_array($row)) {
+                    $row['contact_id'] = pg_contact_since_of('orders', $id, $row['contact_id']);
+                }
+
                 break;
 
             case 'form':
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
-                $row = array('email' => (string) get_submitter_email_address((int) $id), 'contact_id' => (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'"));
+                $row = array('email' => (string) get_submitter_email_address((int) $id), 'contact_id' => pg_contact_since_of('forms', $id, (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'")));
                 break;
 
             case 'booking':
@@ -410,6 +416,26 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
             $person = ws_flow_mail_subscription_person((array) ($context['event_payload'] ?? array()), $email);
             $email = $person['email'];
             $language = array_intersect_key($person, array('language' => true));
+        }
+
+        if (((string) ($context['event'] ?? '') === 'access.ending') && function_exists('ws_flow_mail_access_person')) {
+            $person = ws_flow_mail_access_person((array) ($context['event_payload'] ?? array()), $email, $contact_id);
+            $email = $person['email'];
+            $contact_id = $person['contact_id'];
+            $language = array('language' => $person['language']);
+        }
+
+        if ((($context['event'] ?? '') === 'order.abandoned') && function_exists('ws_flow_mail_cart_person')) {
+            $person = ws_flow_mail_cart_person((array) ($context['event_payload'] ?? array()));
+            $email = $person['email'];
+            $contact_id = $person['contact_id'];
+            $language = array('language' => $person['language']);
+        }
+
+        if ((strpos((string) ($context['event'] ?? ''), 'credit.') === 0) && function_exists('ws_flow_mail_credit_person')) {
+            $person = ws_flow_mail_credit_person((array) ($context['event_payload'] ?? array()), $email);
+            $email = $person['email'];
+            $language = array('language' => $person['language']);
         }
     }
 

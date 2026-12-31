@@ -74,7 +74,7 @@ $gift_card = db_item(
     FROM gift_cards
     LEFT JOIN orders ON gift_cards.order_id = orders.id
     LEFT JOIN user ON orders.user_id = user.user_id
-    LEFT JOIN contacts ON orders.contact_id = contacts.id
+    LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
     " . $credit_join . "
     WHERE gift_cards.id = '" . e($_REQUEST['id']) . "'");
 

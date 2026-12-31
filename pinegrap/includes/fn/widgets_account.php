@@ -1965,7 +1965,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                 'invoice_is_partial' => $state === 'partial',
                 'invoice_is_overdue' => $state === 'overdue',
                 'invoice_is_open'    => (int)$d['open'] > 0,
-                'invoice_has_order'  => (int)$d['order_id'] > 0 && (string)$d['order_number'] !== '',
+                'invoice_has_order'  => (string)$d['order_number'] !== '',
             ));
             $html = '';
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
@@ -1980,7 +1980,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                     ? lang(array('string' => '{var:1} days overdue', 'vars' => array((int)$d['days'])))
                     : $status_text[$state],
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
-                '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
+                '__invoice_order_number' => (string)$d['order_number'],
                 // An old document has no page here: the statement names it,
                 // from the day the opening was booked, whatever year that was.
                 '__invoice_pdf_url'      => $endpoint . (!empty($d['opening']) ? '?statement=1&download=1&from=' . rawurlencode((string)($d['booked_on'] ?? '')) : '?id=' . (int)$d['id']),

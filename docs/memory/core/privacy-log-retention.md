@@ -12,6 +12,7 @@ module: privacy_retention
 ## What about contacts, form submissions and orders?
 - Built: the Privacy centre's retention rules (`core/privacy-centre.md`), opt-in and off by default: `core/privacy-retention-rules.md`.
 - Architect (2026-12-30): the `delete` line of a contact whose number a contact has now stays; `pg_audit_retention_empty_query()` empties its label and fields and keeps number, action and day (`contact-number-since.md`).
+- Architect (2026-12-31): an erasure's line that deleted a contact whose number a contact has now stays past its keep: without it nothing says since when the number is its holder's. It keeps the day and those numbers, not who erased or from where, and goes once no contact has the numbers (`pg_audit_retention_erased()`).
 - Erasure lines (`erase` on `person`) and rule runs (`privacy_rule`) stay at least 3 years whatever the years say (`pg_audit_retention_delete_query()`).
 
 - What staff did about a ticked consent box (`ticked_consent`) stays while its submission or consent line stands: `lone-box-people-list.md`.

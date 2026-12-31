@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /**
  * Every word a document's layers draw, as it stands, whether a translation has
  * use of it or not. An icon is given by its name, an emoji as itself. Pure but
@@ -94,7 +96,9 @@ function ws_keeper_picture_tabler($layer)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tabler.php');
 
-    if (!ws_canvas_tabler_is($layer) || !preg_match('/^<path d="([^"]*)"/', (string) $layer['markup'], $m)) {
+    $m = ws_canvas_tabler_is($layer) ? ws_keeper_reading('match', '/^<path d="([^"]*)"/', $layer['markup'], $read) : array();
+
+    if (!$m) {
         return '';
     }
 
@@ -229,10 +233,10 @@ function ws_keeper_picture_art_plain($markup)
     return (bool) $loaded;
 }
 
-/** Does a style bring something in from outside its drawing, draw a free line, or hide in an escape whether it does? Pure. */
+/** Does a style bring something in from outside its drawing, draw a free line, or hide in an escape whether it does? One not read to its end may. Pure. */
 function ws_keeper_picture_brings($text)
 {
-    return preg_match('/url\(\s*["\']?\s*(?!["\'#\s])|\b(path|polygon|shape)\(|\\\\/i', (string) $text) === 1;
+    return ws_keeper_reading('match', '/url\(\s*["\']?\s*(?!["\'#\s])|\b(path|polygon|shape)\(|\\\\/i', $text, $read) || !$read;
 }
 
 /**
@@ -363,7 +367,7 @@ function ws_keeper_picture_said($file)
 /** Does a file's description hold a photo's credit (ws_canvas_photo_credit_line())? Pure. */
 function ws_keeper_picture_credited($text)
 {
-    return (strpos((string) $text, ' · ') !== false) || (preg_match('/unsplash|openverse/i', (string) $text) === 1);
+    return (strpos((string) $text, ' · ') !== false) || (stripos((string) $text, 'unsplash') !== false) || (stripos((string) $text, 'openverse') !== false);
 }
 
 /** The document a file was drawn from, as arrays; null for none. */
@@ -401,7 +405,7 @@ function ws_keeper_picture_form($one, $names = false)
         return array();
     }
 
-    if (is_int($one) || (is_string($one) && (preg_match('/^[0-9]{1,10}$/D', $one) === 1) && !$names)) {
+    if (is_int($one) || (is_string($one) && ctype_digit($one) && (strlen($one) <= 10) && !$names)) {
         return array(((int) $one > 0) ? (int) $one : null);
     }
 
@@ -456,7 +460,8 @@ function ws_keeper_pictures_named($value, $name = '')
 /**
  * The address of an img tag, its attributes read one by one from the start as
  * a browser reads them. Closed: a tag of another shape, two addresses or an
- * address with a sign that two readers may take differently is null. Pure.
+ * address with a sign that two readers may take differently is null, and so
+ * is one not read to its end. Pure.
  *
  * @param string $tag
  * @return string|null
@@ -467,14 +472,15 @@ function ws_keeper_picture_tag_src($tag)
     $space = '[\t\n\f\r \/]';
     $attribute = $space . '++([a-z][a-z0-9:_-]*+)(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+("[^"]*+"|\'[^\']*+\'|[^\s\x0b"\'=<>`]++))?+(?=[\t\n\f\r \/>])';
 
-    if (!preg_match('/^<img(?:' . $attribute . ')*+' . $space . '*+>$/iD', (string) $tag)) {
+    $read = true;
+
+    if (!ws_keeper_reading('match', '/^<img(?:' . $attribute . ')*+' . $space . '*+>$/iD', $tag, $read)) {
         return null;
     }
 
-    preg_match_all('/\G' . $attribute . '/i', substr((string) $tag, 4), $found, PREG_SET_ORDER);
     $src = array();
 
-    foreach ($found as $one) {
+    foreach (ws_keeper_reading('all', '/\G' . $attribute . '/i', substr((string) $tag, 4), $read) as $one) {
         if (strtolower($one[1]) === 'src') {
             $src[] = trim($one[2] ?? '', '"\'');
         }
@@ -485,15 +491,16 @@ function ws_keeper_picture_tag_src($tag)
     }
 
     $address = trim(html_entity_decode($src[0], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    $path = preg_replace('/&[a-z0-9#]+;/i', '', strtok($src[0] . '?', '?'));
+    $path = ws_keeper_reading('replace', '/&[a-z0-9#]+;/i', strtok($src[0] . '?', '?'), $read, '');
+    $odd = ws_keeper_reading('match', '/[\x00-\x20\x7f"\'<>`\\\\]/', $address, $read);
 
-    return (($address === '') || preg_match('/[\x00-\x20\x7f"\'<>`\\\\]/', $address) || (strpos($path, '&') !== false)) ? null : $address;
+    return (!$read || ($address === '') || $odd || (strpos($path, '&') !== false)) ? null : $address;
 }
 
 /**
  * The pictures the texts of a value show by their markup. Closed by default:
- * a tag that shows something else than one picture at one address is null.
- * Pure.
+ * a tag that shows something else than one picture at one address is null, and
+ * so is a text whose tags were not all read. Pure.
  *
  * @param mixed $to
  * @param mixed $from the value before: a tag that stood in it is left out
@@ -501,27 +508,36 @@ function ws_keeper_picture_tag_src($tag)
  */
 function ws_keeper_pictures_written($to, $from = null)
 {
-    $tags = function ($value) {
+    $read = true;
+    $tags = function ($value) use (&$read) {
         $text = '';
         $value = array($value);
         array_walk_recursive($value, function ($part) use (&$text) {
             $text .= (is_string($part) && (strpos($part, '<') !== false)) ? $part . "\n" : '';
         });
-        preg_match_all('/<[a-z][^>]*(?:>|$)/i', $text, $found);
 
-        return array_unique($found[0]);
+        return array_unique(array_column(ws_keeper_reading('all', '/<[a-z][^>]*(?:>|$)/i', $text, $read), 0));
     };
     $out = array();
+    $put = $tags($to);
 
-    foreach (array_diff($tags($to), $tags($from)) as $tag) {
+    if (!$read) {
+        return array(null);
+    }
+
+    // Where the value before was not read, every tag counts as new.
+    foreach (array_diff($put, $tags($from)) as $tag) {
+        $read = true;
         // A browser reads a style after its character references, one without its semicolon too.
         $plain = html_entity_decode($tag, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $brings = preg_match('/srcset|\burl\s*\(|image-set|\bbackground\s*=|\\\\|&#/i', $plain) === 1;
+        $brings = ws_keeper_reading('match', '/srcset|\burl\s*\(|image-set|\bbackground\s*=|\\\\|&#/i', $plain, $read);
+        $img = ws_keeper_reading('match', '/^<img\b/i', $tag, $read);
+        $shows = ws_keeper_reading('match', '/^<(?:picture|source|image|svg|video|audio|iframe|frame|object|embed|canvas|input|style|link|base|meta|script)\b/i', $tag, $read);
 
-        if (preg_match('/^<img\b/i', $tag)) {
+        if ($img && $read) {
             $src = $brings ? null : ws_keeper_picture_tag_src($tag);
             $out[] = ($src === null) ? null : array('src' => $src);
-        } elseif ($brings || preg_match('/^<(?:picture|source|image|svg|video|audio|iframe|frame|object|embed|canvas|input|style|link|base|meta|script)\b/i', $tag)) {
+        } elseif ($brings || $shows || !$read) {
             $out[] = null;
         }
     }

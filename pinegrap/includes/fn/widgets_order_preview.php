@@ -478,7 +478,8 @@ function pg_op_step_page_id($ecommerce, $key)
 
 /**
  * The address of an earlier checkout step's page for its "Change" link, ''
- * when the session names no such page or the page is gone.
+ * when the session names no such page or the page is gone. The billing step's
+ * page may be the order preview itself, which has nothing to change there.
  *
  * @param string $key   see pg_op_step_page_id()
  * @param string $query appended to the address, e.g. '?ship_to_id=5'
@@ -487,6 +488,7 @@ function pg_op_step_page_id($ecommerce, $key)
 function pg_op_step_url($key, $query = '')
 {
     $page_id = pg_op_step_page_id($_SESSION['ecommerce'] ?? null, $key);
+    if (($key === 'billing_information_page_id') && ($page_id > 0) && !pg_checkout_page_takes_billing($page_id)) $page_id = 0;
     $name = $page_id > 0 ? (string) get_page_name($page_id) : '';
     return $name === '' ? '' : PATH . encode_url_path($name) . $query;
 }

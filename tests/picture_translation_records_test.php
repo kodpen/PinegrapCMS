@@ -103,6 +103,7 @@ function pg_tr_engine($key) { return array('ready' => true); }
 function pg_tr_target_languages() { return pg_tr_languages(false); }
 function pg_tr_known_languages() { return array('de' => array('German', 'Deutsch', 'de_DE', '', '', 0)); }
 function pg_tr_load() {}
+function pg_coll_field_kinds($page_id) { return array(); }
 function pg_picture_load() {}
 function pg_tr_normalize($text, $format = 'text') { return trim((string) $text); }
 function pg_tr_field_segments($field, $html, &$position) { return array(); }

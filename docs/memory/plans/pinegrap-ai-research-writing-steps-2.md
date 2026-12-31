@@ -16,7 +16,7 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - RW3a (M) `free` The research pass, called by nothing yet. Red tests first.
 - RW3b (M) `free` after RW3a: the site's own pages out of the pass, then the writer that sees the sheet alone; its article waits for a person.
-- RW3c (S) after RW3b: the passes in the work's list, the sources on the card. Screen check.
+- RW3c (S) `free` after RW3b: the passes in the work's list, the sources on the card. Screen check.
 - RW3d (S) after RW3b, on the architect's word: a sheet's article is published by itself, counted first.
 
 ## RW3a, the research pass?

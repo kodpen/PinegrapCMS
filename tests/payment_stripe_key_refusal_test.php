@@ -192,3 +192,44 @@ function test_payment_stripe_classic_error_follows_the_same_rule()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
 	pg_assert_contains('pg_payment_stripe_classic_error($e)', $source, 'the checkout asks for the sentence');
 }
+
+// Stripe (classic) has no idempotency key: a charge whose answer was lost may
+// have been taken, and pressing the button again would take it twice.
+function test_payment_stripe_classic_lost_answer_is_unclear()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/stripe/lib/Stripe.php');
+
+	$curl = function ($errno) {
+		try {
+			(new Stripe_ApiRequestor('sk_test_x'))->handleCurlError($errno, 'words of cURL');
+		} catch (Exception $e) {
+			return $e;
+		}
+	};
+
+	$cases = array(
+		'timeout'          => array($curl(28), true),
+		'empty reply'      => array($curl(52), true),
+		'receive error'    => array($curl(56), true),
+		'server error'     => array(new Stripe_ApiError('Internal', 500, '{}', array('error' => array('type' => 'api_error', 'message' => 'Internal'))), true),
+		'a proxy\'s page'  => array(new Stripe_ApiError('Invalid response body from API: <html> (HTTP response code was 200)', 200, '<html>', null), true),
+		'no host'          => array($curl(6), false),
+		'no connection'    => array($curl(7), false),
+		'certificate'      => array($curl(60), false),
+		'before the send'  => array(new Stripe_ApiConnectionError('Could not connect to Stripe. Reason was: x'), false),
+		'declined'         => array(new Stripe_CardError('Your card was declined.', null, 'card_declined', 402, '{}', array('error' => array('type' => 'card_error', 'code' => 'card_declined'))), false),
+		'refused key'      => array(new Stripe_AuthenticationError('Invalid API Key provided', 401, '{}', array()), false),
+		'not Stripe\'s'    => array(new Exception('[errno 28]'), false),
+	);
+
+	foreach ($cases as $name => $case) {
+		pg_assert_same($case[1], pg_payment_stripe_classic_unclear($case[0]), $name);
+	}
+
+	// The checkout says not to pay again and tells the staff.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$catch = substr($source, strpos($source, 'Stripe_Charge::create('), 3500);
+	pg_assert_contains('pg_payment_stripe_classic_unclear($e)', $catch);
+	pg_assert_contains('pg_payment_stripe_charge_unanswered($payment_order', $catch);
+	pg_assert_contains('pg_payment_unclear_alert(', $catch);
+}

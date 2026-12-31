@@ -32,4 +32,4 @@ description: Which numbers and plain-text addresses of a Site keeper's text are 
 - A number from the web stands only with its source under "Sources".
 
 Tests: `tests/site_keeper_proof_test.php` (a refused and a free example of each, by language).
-Related: docs/memory/workspace/site-keeper-checks.md
+Related: docs/memory/workspace/site-keeper-checks-unread.md

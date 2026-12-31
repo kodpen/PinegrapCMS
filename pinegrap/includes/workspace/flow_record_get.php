@@ -477,7 +477,7 @@ function ws_step_record_get_read($owner, $kind, $id)
                 c.first_name AS __first_name, c.last_name AS __last_name, c.company AS __company,
                 (SELECT COUNT(*) FROM cart_quote_items AS i WHERE i.cart_quote_id = q.id) AS __lines
             FROM cart_quotes AS q
-            LEFT JOIN contacts AS c ON c.id = q.contact_id
+            LEFT JOIN contacts AS c ON c.id = q.contact_id" . pg_contact_since_sql('cart_quotes', null, 'q') . "
             WHERE q.id = '" . (int) $id . "'
             LIMIT 1");
 

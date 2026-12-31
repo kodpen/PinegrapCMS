@@ -103,6 +103,9 @@ function erp_receipt_open_invoices_sql()
  * written before that link existed carry 0 and are matched on product instead,
  * which is exact as long as the parent has one line per product.
  *
+ * order_id is the order each line came from (erp_invoice_line_order()), 0 for
+ * none.
+ *
  * tax_inside marks the lines of an order whose prices held their tax
  * (orders.prices_include_tax): a part of one gives back its share of what was
  * paid (erp_return_build()).
@@ -147,10 +150,17 @@ function erp_returnable_lines($invoice_id)
 
     $invoice = (array) db_item("SELECT currency, order_id FROM erp_invoices WHERE id = '" . $invoice_id . "'");
     $step = pg_currency_minor_step((string) ($invoice['currency'] ?? ''));
-    $inside = pg_order_include_tax((int) ($invoice['order_id'] ?? 0));
+    $inside = array();
 
     foreach ($lines as $index => $line) {
-        if ($inside) {
+        $order_id = erp_invoice_line_order($invoice + array('order_id' => 0), $line);
+        $lines[$index]['order_id'] = $order_id;
+
+        if (!isset($inside[$order_id])) {
+            $inside[$order_id] = (bool) pg_order_include_tax($order_id);
+        }
+
+        if ($inside[$order_id]) {
             $lines[$index]['tax_inside'] = 1;
         }
 
@@ -226,6 +236,10 @@ function erp_return_lines_left(array $lines)
  * The unit price alone may have a fraction there (19.99 typed): it stays as
  * it is, and a piece's amount is rounded once, on price x quantity.
  *
+ * An invoice of several orders was summed order by order, and so is a return
+ * of it (erp_return_build_orders()): what a line of one order gives back, and
+ * its credits, never hang on the other orders of the paper.
+ *
  * @param array $parent_lines  from erp_returnable_lines()
  * @param array $quantities    line id => quantity
  * @param int|null $step      pg_currency_minor_step() of the sale's currency; null: the lines' own money_step, 1 without one
@@ -233,6 +247,16 @@ function erp_return_lines_left(array $lines)
  */
 function erp_return_build($parent_lines, $quantities, $step = null)
 {
+    $orders = array();
+
+    foreach ($parent_lines as $parent) {
+        $orders[(int) ($parent['order_id'] ?? 0)][] = $parent;
+    }
+
+    if (count($orders) > 1) {
+        return erp_return_build_orders($orders, $quantities, $step);
+    }
+
     if ($step === null) {
         $first = reset($parent_lines);
         $step = is_array($first) ? (int) ($first['money_step'] ?? 1) : 1;
@@ -473,6 +497,53 @@ function erp_return_build($parent_lines, $quantities, $step = null)
         ),
         'is_full' => $is_full,
         'error' => erp_return_credit_refusal($parent_lines, $lines, $typed_credits),
+    );
+}
+
+/**
+ * erp_return_build() on an invoice of several orders: each order on its own,
+ * put together in the order of the paper. Pure.
+ *
+ * @param array    $orders      order id => its rows from erp_returnable_lines()
+ * @param array    $quantities  line id => quantity
+ * @param int|null $step        As erp_return_build() takes it
+ * @return array  As erp_return_build() gives it; the first order refused refuses the whole
+ */
+function erp_return_build_orders($orders, $quantities, $step = null)
+{
+    $lines = array();
+    $totals = array();
+    $is_full = true;
+
+    foreach ($orders as $order_lines) {
+        $chosen = array_filter(array_intersect_key((array) $quantities, array_flip(array_column($order_lines, 'id'))), function ($quantity) {
+            return erp_quantity_round($quantity) > 0;
+        });
+
+        if (!$chosen) {
+            $is_full = false;
+            continue;
+        }
+
+        $built = erp_return_build($order_lines, $chosen, $step);
+
+        if ($built['error'] !== '') {
+            return $built;
+        }
+
+        $lines = array_merge($lines, $built['lines']);
+        $is_full = $is_full && $built['is_full'];
+
+        foreach ($built['totals'] as $key => $amount) {
+            $totals[$key] = ($totals[$key] ?? 0) + $amount;
+        }
+    }
+
+    return array(
+        'lines' => $lines,
+        'totals' => $totals,
+        'is_full' => $is_full && (count($lines) > 0),
+        'error' => $lines ? '' : lang('Choose at least one line to return.'),
     );
 }
 
@@ -939,6 +1010,13 @@ function erp_invoice_return($data)
 
     $totals = $built['totals'];
 
+    // Whose each line is: the order of the line it gives back.
+    $line_orders = array();
+
+    foreach ($parent_lines as $parent_line) {
+        $line_orders[(int) $parent_line['id']] = erp_invoice_line_order($parent, $parent_line);
+    }
+
     // The return is drawn in the parent's currency at the parent's rate: it
     // gives back what the invoice asked for, and a full return has to cancel
     // the invoice's base value to the kurus as well.
@@ -992,7 +1070,7 @@ function erp_invoice_return($data)
             carrier_title = '" . escape($parent['carrier_title'] ?? '') . "',
             carrier_vkn = '" . escape($parent['carrier_vkn'] ?? '') . "',
             web_address = '" . escape($parent['web_address']) . "',
-            notes = '" . escape(($parent['direction'] === 'sales') ? erp_order_return_notes((int) $parent['order_id'], $built['lines']) : '') . "',
+            notes = '" . escape(($parent['direction'] === 'sales') ? erp_return_orders_notes($built['lines'], $line_orders) : '') . "',
             created_by = '" . $created_by . "',
             created_at = '" . time() . "',
             updated_at = '" . time() . "'");
@@ -1031,7 +1109,7 @@ function erp_invoice_return($data)
         $ok = erp_query("INSERT INTO erp_invoice_items SET
                 invoice_id = '" . $return_id . "',
                 line_no = '" . $line_no . "',
-                parent_line_id = '" . (int) $line['parent_line_id'] . "',
+                parent_line_id = '" . (int) $line['parent_line_id'] . "'," . erp_invoice_line_order_set_sql($line_orders[(int) $line['parent_line_id']] ?? 0) . "
                 product_id = '" . (int) $line['product_id'] . "',
                 description = '" . escape($line['description']) . "',
                 quantity = '" . number_format($line['quantity'], 4, '.', '') . "',
@@ -1143,6 +1221,30 @@ function erp_invoice_return($data)
     erp_event_invoice($return_id, 'erp.invoice.created');
 
     return array('success' => true, 'invoice_id' => $return_id, 'full_number' => $numbered['full'], 'error' => '');
+}
+
+/**
+ * The notes of a return invoice: what each of its orders has to say, once.
+ *
+ * @param array $lines        The return's lines (erp_return_build())
+ * @param int[] $line_orders  parent line id => order id
+ * @return string
+ */
+function erp_return_orders_notes($lines, $line_orders)
+{
+    $orders = array();
+
+    foreach ($lines as $line) {
+        $orders[(int) ($line_orders[(int) $line['parent_line_id']] ?? 0)][] = $line;
+    }
+
+    $notes = array();
+
+    foreach ($orders as $order_id => $order_lines) {
+        $notes[] = (string) erp_order_return_notes($order_id, $order_lines);
+    }
+
+    return implode("\n", array_unique(array_filter($notes, 'strlen')));
 }
 
 /**
@@ -1280,13 +1382,18 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         return $fail($error);
     }
 
+    $orders = $is_return ? array() : erp_invoice_orders($invoice);
+
     // A cancelled order given back as store credit: without its invoice the
     // refund stands against the order's receipts alone, at their rate.
-    if (!$is_return && ((string) $invoice['direction'] === 'sales') && ((int) $invoice['order_id'] > 0)
-        && !erp_store_credit_catch_up((int) $invoice['order_id'], 0, (int) $created_by)) {
-        $error = erp_db_error();
-        erp_tx_rollback();
-        return $fail($error);
+    if ((string) $invoice['direction'] === 'sales') {
+        foreach ($orders as $order_id) {
+            if (!erp_store_credit_catch_up($order_id, 0, (int) $created_by)) {
+                $error = erp_db_error();
+                erp_tx_rollback();
+                return $fail($error);
+            }
+        }
     }
 
     // A cancelled return gives the goods back to the parent, so the parent can
@@ -1335,9 +1442,11 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         }
     }
 
-    // The order is free to be invoiced again.
-    if (!$is_return && ((int) $invoice['order_id'] > 0)) {
-        if (erp_query("UPDATE orders SET erp_invoice_id = 0 WHERE id = '" . (int) $invoice['order_id'] . "'") === false) {
+    // The orders are free to be invoiced again. On an invoice of several, one
+    // that stands on another invoice by now keeps it.
+    if ($orders) {
+        if (erp_query("UPDATE orders SET erp_invoice_id = 0 WHERE id IN (" . implode(', ', $orders) . ")"
+            . (((int) $invoice['order_id'] > 0) ? '' : " AND erp_invoice_id = '" . $invoice_id . "'")) === false) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);

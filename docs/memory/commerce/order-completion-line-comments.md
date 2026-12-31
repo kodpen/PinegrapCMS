@@ -6,7 +6,7 @@ module: order_completion
 
 ## Which functions? (A2c4)
 - `pg_order_complete_campaigns($contact_id)`: the `order_completed` campaigns, after the receipt, before the product loop.
-- Per line, after the submitted forms (`commerce/order-completion-lines.md`): `pg_order_complete_line_comments($line, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_email_page($line, $billing_email_address, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_campaigns($line, $contact_id)` (`product_ordered`).
+- Per line, after the submitted forms (`commerce/order-completion-lines.md`): `pg_order_complete_line_comments($line, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_email_page($line, $billing_email_address, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_campaigns($line, $contact_id, $order_id, &$done)` (`product_ordered`).
 - `$forms` is what `pg_order_complete_lines()` collects per unit while it updates or creates forms: quantity number => `id`, `type` (`created`/`updated`). `$variable_fields` and `$product_forms` come from `pg_order_line_variable_fields()` / `pg_order_line_product_form_fields()`, so the order row, never the request.
 - The contact and billing address come from the completion's context (`submit_order()` writes `contact_id` into `orders` first); a webhook completion passes the same columns.
 
@@ -19,6 +19,10 @@ module: order_completion
 ## How is the page e-mailed?
 - Subject: the page title with the order's and the first unit's variables, else "Product Information". Body: `get_page_content()` preview for e-mail; a `<!-- Start Quantity Row -->…<!-- End Quantity Row -->` block repeats per unit with that unit's product form (`pg_order_product_form_number()`) and submitted form (`pg_order_line_unit_form()`, pure: own, else the first unit's).
 - To the billing address, BCC the product's `email_bcc`, else `ECOMMERCE_EMAIL_ADDRESS` (`pg_order_email_page_bcc()`, pure); queued.
+
+## How many product_ordered campaigns does an order make?
+- One for each product and profile, also when the product is on several lines (other choices, another recipient): `$done` holds the products the lines before it told of, one list for the whole order in `pg_order_complete_lines()`, so counter sales too. The flows are told once with it.
+- Before, each line made its own and the customer got the same e-mail twice. The same product in another order is written about again.
 
 ## What still reads the request?
 - The functions read no session or form (`tests/order_completion_test.php`), but `get_page_content()` and the comment mailers they call are shared renderers not checked for the session; A3 checks them before a webhook calls them.

@@ -96,21 +96,25 @@ function pg_privacy_vat_scope(array $scope)
 }
 
 /**
- * Those of the orders whose invoice has a kept document.
+ * Those of the orders whose invoice, their own or a shared one, has a kept
+ * document.
  *
  * @param int[] $order_ids
  * @return int[]
  */
 function pg_privacy_vat_kept_orders(array $order_ids)
 {
-    $orders = _pg_privacy_export_in('order_id', $order_ids);
-
-    if (($orders === '') || !pg_schema_has('files', 'erp_doc_type') || !pg_schema_has('erp_invoices', 'order_id')) {
+    if (!$order_ids || !pg_schema_has('files', 'erp_doc_type') || !pg_schema_has('erp_invoices', 'order_id')) {
         return array();
     }
 
-    return array_map('intval', (array) db_values("SELECT DISTINCT order_id FROM erp_invoices WHERE " . $orders . "
-        AND EXISTS (SELECT 1 FROM files WHERE files.erp_doc_type IN ('invoice', 'edoc') AND files.erp_doc_id = erp_invoices.id)"));
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    $invoices = (array) db_items("SELECT id, order_id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql($order_ids, 'erp_invoices') . "
+        AND EXISTS (SELECT 1 FROM files WHERE files.erp_doc_type IN ('invoice', 'edoc') AND files.erp_doc_id = erp_invoices.id)");
+    $kept = array_merge(array(), ...array_values(erp_invoices_orders($invoices)));
+
+    return array_values(array_intersect(array_unique(array_map('intval', $order_ids)), $kept));
 }
 
 /**

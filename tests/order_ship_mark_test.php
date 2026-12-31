@@ -104,6 +104,65 @@ function test_event_flow_mails_by_what_its_boxes_send()
 	pg_assert_same(array(), pg_event_flow_mail_pages(null, 'order.shipped'));
 }
 
+// Where nothing else tells the customer, a flow counts only when its mail to
+// them goes at every run: straight from the start, with nothing in between
+// that chooses, waits or can end the run.
+function test_event_flow_mails_surely()
+{
+	$event = 'subscription.updated';
+	$text = array('recipient' => 'record_person', 'to' => '', 'subject' => 'Changed', 'body' => 'Your subscription was changed.', 'page_id' => 0, 'purpose' => 'info');
+	$graph = function ($edges, $mail = array(), $start = array(), $more = array()) use ($event, $text) {
+		$nodes = array(
+			array('id' => 'start', 'kind' => 'event', 'config' => $start + array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0)),
+			array('id' => 'mail', 'kind' => 'email', 'config' => $mail + $text));
+
+		foreach (array('condition', 'split', 'approval', 'delay', 'post') as $kind) {
+			$nodes[] = array('id' => $kind, 'kind' => $kind, 'config' => array());
+		}
+
+		$arrows = array();
+
+		foreach ($edges as $edge) {
+			$arrows[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]) + (isset($edge[3]) ? array('back' => $edge[3]) : array());
+		}
+
+		return $more + array('v' => 1, 'nodes' => $nodes, 'edges' => $arrows, 'leave' => array());
+	};
+	$sure = function ($graph, $there = array()) use ($event) {
+		return pg_event_flow_mails_of($graph, $event, $there, true);
+	};
+	$straight = array(array('start', 'mail', 'next'));
+
+	pg_assert_true($sure($graph($straight)), 'straight from the start');
+	pg_assert_true($sure($graph(array(array('start', 'mail', 'always')))));
+	pg_assert_true($sure($graph(array(array('start', 'mail', 'next'), array('start', 'condition', 'next'), array('mail', 'post', 'done')))), 'other boxes beside and behind it');
+	pg_assert_true($sure($graph(array(array('start', 'mail', 'next'), array('mail', 'post', 'done'), array('post', 'mail', 'done', 2)))), 'a return arrow is walked after the first mail');
+
+	foreach (array('condition' => 'yes', 'split' => 'arm_1', 'approval' => 'approved', 'delay' => 'done', 'post' => 'done', 'mail' => 'failed') as $box => $on) {
+		$between = $graph(array(array('start', $box, 'next'), array($box, 'mail', $on)));
+		pg_assert_false($sure($between), 'behind the box ' . $box);
+		pg_assert_true(pg_event_flow_mails_of($between, $event), 'it may still mail: ' . $box);
+	}
+
+	pg_assert_false($sure($graph(array(array('start', 'mail', 'next'), array('start', 'post', 'next'), array('post', 'mail', 'done')))), 'it waits for a second box that can fail');
+	pg_assert_false($sure($graph(array())), 'no arrow leads to it');
+
+	foreach (array('page_id' => 4, 'status' => 'active', 'channel_id' => 9) as $filter => $value) {
+		pg_assert_false($sure($graph($straight, array(), array($filter => $value))), 'a start with a filter: ' . $filter);
+	}
+
+	pg_assert_false($sure($graph($straight, array(), array(), array('leave' => array(array('event' => 'subscription.cancelled'))))), 'an event ends its runs early');
+	pg_assert_false($sure($graph($straight, array('purpose' => 'marketing'))), 'not to a customer without consent');
+	pg_assert_false($sure($graph($straight, array('recipient' => 'typed', 'to' => '{{trigger.email}}'))), 'a value may be empty or somebody else\'s');
+	pg_assert_false($sure($graph($straight, array('hours' => array('on' => true, 'outside' => 'skip')))), 'nothing outside its hours');
+	pg_assert_false($sure($graph($straight, array('hours' => array('on' => true, 'outside' => 'wait')))), 'the hours are waited for, as a Wait');
+	pg_assert_true($sure($graph($straight, array('hours' => array('on' => false, 'outside' => 'skip')))), 'hours that are off');
+	pg_assert_false($sure($graph($straight, array('page_id' => 71)), array(12)), 'its page was deleted');
+	pg_assert_true($sure($graph($straight, array('page_id' => 71)), array(71)));
+	pg_assert_false(pg_event_flow_mails_of($graph($straight), 'subscription.price_changed', array(), true), 'another event');
+	pg_assert_false($sure(null));
+}
+
 // The pages of every flow of the event are asked for in one query, and a
 // site whose flows send texts asks for none.
 function test_event_flow_mails_reads_the_pages_once()

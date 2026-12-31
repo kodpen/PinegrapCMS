@@ -237,7 +237,8 @@ function pg_cash_rounding_of($cash_ids)
 
 /**
  * The cash an order's invoice was paid with and its rounding, for the printed
- * order. Null when nothing was rounded.
+ * order. Null when nothing was rounded, and for an invoice of several orders:
+ * the cash was one sum for all of them.
  *
  * @param int $order_id
  * @return array|null  cash (what was handed over), rounding (cash less what it stands for)
@@ -247,6 +248,12 @@ function pg_cash_rounding_order($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    if (erp_order_shared_invoice($order_id) !== null) {
         return null;
     }
 

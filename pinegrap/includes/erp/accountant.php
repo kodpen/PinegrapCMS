@@ -224,18 +224,17 @@ function erp_accountant_documents($from, $to)
     // The account as the document kept it; a document without that copy
     // (a return written before returns kept one) falls back to the live card.
     // A year of documents is held at once, so only the columns read are taken.
-    return erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.full_number, i.issue_date, i.parent_invoice_id,
+    return erp_vat_with_return_rests(erp_invoices_order_numbers((array) db_items("SELECT i.id, i.order_id, i.direction, i.doc_type, i.status, i.full_number, i.issue_date, i.parent_invoice_id,
             i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.withholding_total,
             i.edoc_kind, i.gib_number, i.gib_uuid, i.supplier_invoice_no, i.supplier_invoice_date,
             i.account_title, i.account_tax_number, i.account_tax_office, i.account_country_code,
-            p.full_number AS parent_number, o.order_number,
+            p.full_number AS parent_number,
             a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office, a.country_code AS live_country_code
         FROM erp_invoices i
         LEFT JOIN erp_invoices p ON p.id = i.parent_invoice_id
-        LEFT JOIN orders o ON o.id = i.order_id
         LEFT JOIN erp_accounts a ON a.id = i.account_id
         WHERE " . erp_accountant_documents_where($from, $to) . "
-        ORDER BY i.issue_date ASC, i.id ASC"));
+        ORDER BY i.issue_date ASC, i.id ASC")));
 }
 
 /**
