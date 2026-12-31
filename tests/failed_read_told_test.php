@@ -189,6 +189,28 @@ JS
 	}
 }
 
+// A gateway that gave up on a long upload does not know whether the file was
+// posted: that is a lost answer, as for every other request. A refusal is not.
+function test_an_upload_a_gateway_gave_up_on_is_a_lost_answer()
+{
+	$out = failed_read_run('var CFG = {}, window = {}, sent = []; function FormData() { this.append = function () {}; } function XMLHttpRequest() { var on = this.on = {}; this.upload = { addEventListener: function () {} }; this.addEventListener = function (name, run) { on[name] = run; }; this.open = this.send = function () {}; sent.push(this); }'
+		. failed_read_part('workspace.js', 'function noAnswer() {', "\n    }\n")
+		. failed_read_part('workspace.js', 'function apiUploadOnce(', "\n    }\n"), <<<'JS'
+for (const [status, text] of [[504, '<html>'], [502, ''], [413, '<html>'], [500, 'x'], [502, '{"status":"error","message":"no"}']]) {
+    var one = apiUploadOnce('ws_attach', {}, {}, 'a.txt');
+    one.xhr.status = status;
+    one.xhr.responseText = text;
+    one.xhr.on.load();
+    await one.done.catch(function (error) { out.push([error.message, !!error.lost]); });
+}
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('error_no_answer', true), array('error_no_answer', true), array('upload_too_large_server', false), array('error_generic', false), array('no', false)), $out);
+	}
+}
+
 // Cancel pressed while a reply is being saved, and another one begun: the
 // answer of the first neither clears the second form nor hides its refusal.
 function test_late_save_of_a_saved_reply_keeps_the_form_being_written()
