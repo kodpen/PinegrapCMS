@@ -25,7 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
  * fact:  takes no address, number or name from the contact for the record:
  *        that it exists, its country, its membership or its choice, or its
  *        record keeps no day.
- * next:  still to ask.
+ * listed: does not ask.
  *
  * @return array group => file => functions, '' for a file's own code
  */
@@ -76,7 +76,7 @@ function _contact_card_readers_listed()
 			'includes/workspace/change_erp_account.php' => array('ws_change_ea_save'),
 			'includes/workspace/watch.php' => array('ws_starts_there_sql'),
 		),
-		'next' => array(
+		'listed' => array(
 			'add_erp_invoice.php' => array(''),
 			'edit_gift_card.php' => array(''),
 			'edit_orders.php' => array(''),

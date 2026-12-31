@@ -527,11 +527,18 @@ function pg_calendar_event_messages_cancel_gone($log_user)
  * whole. A person without any such order (one written by hand, an order
  * deleted since) is left as it is.
  *
- * @param string $of a condition of the orders, ' AND …'
+ * @param string $of      a condition of the orders, ' AND …'
+ * @param string $address the messages under no contact number to this
+ *                        address, held against the orders that name it
  * @return string SELECT id, name, contact_id, created_timestamp
  */
-function pg_calendar_event_messages_unreserved_sql($of = '')
+function pg_calendar_event_messages_unreserved_sql($of = '', $address = '')
 {
+    $recipient = ($address === '') ? '(email_recipients.contact_id > 0)'
+        : '(email_recipients.contact_id = 0) AND (' . pg_email_address_sql('email_recipients.email_address', $address) . ')';
+    $person = ($address === '') ? '(orders.contact_id = email_recipients.contact_id)' . $of
+        : '(' . pg_email_address_sql('orders.billing_email_address', $address) . ')';
+
     $due = "order_items.calendar_event_id IN (
                 SELECT due.action_item_id
                 FROM email_campaigns AS due
@@ -544,7 +551,7 @@ function pg_calendar_event_messages_unreserved_sql($of = '')
             WHERE
                 (order_items.calendar_event_id = email_campaigns.action_item_id)
                 AND (order_items.recurrence_number = email_campaigns.calendar_event_recurrence_number)
-                AND (orders.contact_id = email_recipients.contact_id)" . $of . pg_order_item_active_sql();
+                AND " . $person . pg_order_item_active_sql();
 
     return "SELECT DISTINCT email_campaigns.id, calendar_events.name, email_recipients.contact_id, email_campaigns.created_timestamp
         FROM email_campaigns
@@ -554,8 +561,8 @@ function pg_calendar_event_messages_unreserved_sql($of = '')
             (email_campaigns.status = 'ready')
             AND (email_campaigns.action = 'calendar_event_reserved')
             AND (email_campaigns.start_time <= NOW())
-            AND (email_recipients.contact_id > 0)
-            AND EXISTS (" . $line . "
+            AND " . $recipient . "
+            AND EXISTS (" . $line . (($address === '') ? '' : $of) . "
                 AND (orders.status <> 'incomplete'))
             AND NOT EXISTS (" . $line . "
                 AND (orders.status NOT IN ('incomplete', 'cancelled'))
@@ -565,7 +572,8 @@ function pg_calendar_event_messages_unreserved_sql($of = '')
 /**
  * The rows of pg_calendar_event_messages_unreserved_sql(). Where a contact
  * number was somebody else's before, a message is held against the orders of
- * the holder it was made for.
+ * the holder it was made for. One made for an earlier holder after the day is
+ * under no contact number and goes by the address of their order.
  *
  * @return array[]
  */
@@ -578,13 +586,22 @@ function pg_calendar_event_messages_unreserved()
     }
 
     $rows = array();
+    $earlier = ' AND NOT ((1 = 1)' . $since . ')';
 
-    foreach (array(array(true, $since), array(false, ' AND NOT ((1 = 1)' . $since . ')')) as list($todays, $of)) {
+    foreach (array(array(true, $since), array(false, $earlier)) as list($todays, $of)) {
         foreach ((array) db_items(pg_calendar_event_messages_unreserved_sql($of)) as $row) {
             if (pg_contact_since_holds($row['contact_id'], $row['created_timestamp']) === $todays) {
                 $rows[] = $row;
             }
         }
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT email_recipients.email_address
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        WHERE (email_campaigns.status = 'ready') AND (email_campaigns.action = 'calendar_event_reserved') AND (email_campaigns.start_time <= NOW())
+            AND (email_recipients.contact_id = 0) AND (email_recipients.email_address <> '')") as $address) {
+        $rows = array_merge($rows, (array) db_items(pg_calendar_event_messages_unreserved_sql($earlier, $address)));
     }
 
     return $rows;

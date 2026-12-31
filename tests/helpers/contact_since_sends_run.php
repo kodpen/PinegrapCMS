@@ -336,6 +336,13 @@ $pdo->exec("INSERT INTO email_campaigns (id, action, action_item_id, calendar_ev
 	(301, 'calendar_event_reserved', 41, 1, 'ready', 100, '2026-12-01'), (302, 'calendar_event_reserved', 41, 1, 'ready', 900, '2026-12-01'),
 	(303, 'calendar_event_reserved', 41, 2, 'ready', 100, '2026-12-01'), (304, 'calendar_event_reserved', 41, 2, 'ready', 900, '2026-12-01')");
 $pdo->exec("INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES (301, 'cem@example.test', 7), (302, 'ada@example.test', 7), (303, 'cem@example.test', 7), (304, 'ada@example.test', 7)");
+// Made for the earlier holder after the day, so under no contact number: due
+// ones of both dates, one to another address, one not due.
+$pdo->exec("UPDATE orders SET billing_email_address = 'cem@example.test' WHERE id IN (21, 23)");
+$pdo->exec("INSERT INTO email_campaigns (id, action, action_item_id, calendar_event_recurrence_number, status, created_timestamp, start_time) VALUES
+	(311, 'calendar_event_reserved', 41, 1, 'ready', 900, '2026-12-01'), (312, 'calendar_event_reserved', 41, 2, 'ready', 900, '2026-12-01'),
+	(313, 'calendar_event_reserved', 41, 1, 'ready', 900, '2026-12-01'), (314, 'calendar_event_reserved', 41, 1, 'ready', 900, '2026-12-09')");
+$pdo->exec("INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES (311, 'cem@example.test', 0), (312, 'cem@example.test', 0), (313, 'other@example.test', 0), (314, 'cem@example.test', 0)");
 pg_calendar_event_messages_cancel_unreserved('');
 $out['cancelled'] = array_map('intval', db_values("SELECT id FROM email_campaigns WHERE status = 'cancelled' ORDER BY id"));
 
