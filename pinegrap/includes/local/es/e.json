@@ -1730,6 +1730,7 @@
     "Event places": "Plazas del evento",
     "Event places of this order go to orders sold without one: {var:1}.": "Las plazas del evento de este pedido pasan a pedidos vendidos sin plaza: {var:1}.",
     "Event places: {var:1} asked, there were {var:2}": "Plazas del evento: se pidieron {var:1}, había {var:2}",
+    "Event places: {var:1} asked, {var:2} free now.": "Plazas de eventos: {var:1} pedidas, {var:2} libres ahora.",
     "Event sign-up not found": "Registro en el evento no encontrado",
     "Event start": "Evento",
     "Event summary": "Resumen del evento",

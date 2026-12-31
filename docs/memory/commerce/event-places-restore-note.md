@@ -22,7 +22,7 @@ module: reservation_spots, order_view
 
 ## What does the Restore Order question say of the places?
 - Architect (2026-12-31): it names event places as it names stock, how many the order asks for and how many are free, by event date when there are several. Before, a family ticket of 4 with 1 place free only asked "Are you sure", and the shortage was read on the order afterwards.
-- All free: "4 event places are taken again, as far as they are free.", the stock sentence's way. Short: "Event places: 4 asked, 1 free."; with several dates each short one by the event's name and date. Tickets off, or a cancel that kept the places: nothing, for nothing is taken.
+- All free: "4 event places are taken again, as far as they are free.", the stock sentence's way. Short: "Event places: 4 asked, 1 free now."; with several dates each short one by the event's name and date. Tickets off, or a cancel that kept the places: nothing, for nothing is taken.
 - One reading: `pg_order_event_places_restore_takes()` gives the restore its lines and the question its figures (`pg_order_event_places_restore_preview()`).
 - View Order alone asks a question; the API and the Workspace restore without this sentence.
 

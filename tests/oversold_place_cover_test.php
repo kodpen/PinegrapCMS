@@ -96,7 +96,7 @@ function oversold_place_cover_test_run(array $lines, array $rows, array $steps, 
 
 	foreach (array('pg_reservation_spots_lock_name', 'pg_reservation_spots_merged', 'pg_reservation_spots_given', 'pg_reservation_spots_plan', 'pg_reservation_spots_had', 'pg_reservation_spots_taken',
 		'pg_reservation_piece_places', 'pg_reservation_places_to_open', 'pg_reservation_spots_held', 'pg_reservation_spots_recount_sides', 'pg_order_places_taken_record',
-		'pg_reservation_cover_plan', 'pg_reservation_cover_write', 'pg_reservation_spots_write') as $name) {
+		'pg_reservation_cover_plan', 'pg_reservation_cover_write', 'pg_reservation_spots_rows', 'pg_reservation_spots_write') as $name) {
 		$functions .= pg_test_function_source($name) . "\n";
 	}
 

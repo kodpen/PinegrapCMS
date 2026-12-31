@@ -1730,6 +1730,7 @@
     "Event places": "Etkinlik yerleri",
     "Event places of this order go to orders sold without one: {var:1}.": "Bu siparişin etkinlik yerleri yersiz satılmış siparişlere geçer: {var:1}.",
     "Event places: {var:1} asked, there were {var:2}": "Etkinlik yeri: {var:1} istendi, {var:2} vardı",
+    "Event places: {var:1} asked, {var:2} free now.": "Etkinlik yerleri: {var:1} isteniyor, şu an {var:2} boş.",
     "Event sign-up not found": "Etkinlik kaydı bulunamadı",
     "Event start": "Olay",
     "Event summary": "Etkinlik özeti",

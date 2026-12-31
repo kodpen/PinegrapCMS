@@ -501,9 +501,11 @@ function pg_calendar_event_returned_sql($of = '')
  * @param int $initial
  * @param int $order_item_id a line whose order is left out: its places are
  *                           about to be taken, 0 for none
+ * @param int $order_id      an order counted as standing whatever its status:
+ *                           a cancelled one about to be restored, 0 for none
  * @return int|null null when the lines could not be read
  */
-function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id = 0)
+function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id = 0, $order_id = 0)
 {
     $refunded = pg_calendar_event_returned_sql("(order_items.calendar_event_id = '" . (int) $event_id . "') AND (order_items.recurrence_number = '" . max(0, (int) $date) . "')");
 
@@ -515,8 +517,8 @@ function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id
             (order_items.calendar_event_id = ?)
             AND (order_items.recurrence_number = ?)
             AND (order_items.order_id <> COALESCE((SELECT taking.order_id FROM order_items AS taking WHERE taking.id = ?), 0))
-            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql(),
-        array((string) (int) $event_id, (string) max(0, (int) $date), (string) (int) $order_item_id));
+            AND ((orders.status NOT IN ('incomplete', 'cancelled')) OR (orders.id = ?))" . pg_order_item_active_sql(),
+        array((string) (int) $event_id, (string) max(0, (int) $date), (string) (int) $order_item_id, (string) (int) $order_id));
 
     if (!$result) {
         return null;
@@ -780,6 +782,31 @@ function pg_order_event_places_cover_preview($order_id)
 }
 
 /**
+ * The rows a date's places are kept in: one, or none for a date nobody
+ * reserved.
+ *
+ * @param int $event_id
+ * @param int $date
+ * @return int[]|null null when they could not be read
+ */
+function pg_reservation_spots_rows($event_id, $date)
+{
+    $result = db_q("SELECT number_of_remaining_spots FROM remaining_reservation_spots WHERE (calendar_event_id = ?) AND (recurrence_number = ?)", array((string) (int) $event_id, (string) max(0, (int) $date)));
+
+    if (!$result) {
+        return null;
+    }
+
+    $rows = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = (int) $row['number_of_remaining_spots'];
+    }
+
+    return $rows;
+}
+
+/**
  * Writes a date's places under its lock (pg_reservation_spots_plan()). A
  * lock not had within PG_RESERVATION_SPOTS_LOCK_WAIT seconds stops nothing:
  * the write goes on and one Site Log line says so. Places given back go
@@ -833,13 +860,8 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
         return false;
     }
 
-    $rows = array();
-    $result = db_q("SELECT number_of_remaining_spots FROM remaining_reservation_spots WHERE (calendar_event_id = ?) AND (recurrence_number = ?)", array((string) $event_id, (string) $date));
-
-    while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $rows[] = (int) $row['number_of_remaining_spots'];
-    }
-
+    $read = pg_reservation_spots_rows($event_id, $date);
+    $rows = (array) $read;
     $before = null;
     $after = null;
     $sold = true;
@@ -868,7 +890,7 @@ function pg_reservation_spots_write($event_id, $date, $mode, $quantity, $initial
     }
 
     $plan = pg_reservation_spots_plan($event_id, $date, $rows, $mode, $quantity, $initial, $after, $most);
-    $ok = (bool) $result;
+    $ok = ($read !== null);
 
     foreach ($plan['sql'] as $sql) {
         if (!db_q($sql)) {
@@ -1023,13 +1045,14 @@ function pg_reservation_spots_counted($event_id, $date)
  *
  * @param int $event_id
  * @param int $date
+ * @param int $order_id the restored order, cancelled still or not
  * @return int 0 when it cannot be counted
  */
-function pg_reservation_spots_over($event_id, $date)
+function pg_reservation_spots_over($event_id, $date, $order_id)
 {
     $left = db_value("SELECT MIN(number_of_remaining_spots) FROM remaining_reservation_spots WHERE (calendar_event_id = '" . (int) $event_id . "') AND (recurrence_number = '" . max(0, (int) $date) . "')");
     $event = db_item("SELECT number_of_initial_spots FROM calendar_events WHERE id = '" . (int) $event_id . "'");
-    $recount = is_array($event) ? pg_reservation_spots_recount($event_id, $date, $event['number_of_initial_spots']) : null;
+    $recount = is_array($event) ? pg_reservation_spots_recount($event_id, $date, $event['number_of_initial_spots'], 0, $order_id) : null;
 
     return (is_numeric($left) && ($recount !== null)) ? max(0, (int) $left - $recount) : 0;
 }
@@ -1070,6 +1093,132 @@ function pg_order_event_places_over_units(array $lines, array $refunded, $over)
     }
 
     return $units;
+}
+
+/**
+ * The units a restore takes places for: those the cancel noted; without a
+ * note those whose ticket comes back, else as many as the date's own count
+ * says (pg_order_event_places_over_units()).
+ *
+ * @param int        $order_id
+ * @param array|null $noted        pg_order_event_places_back_read()
+ * @param array      $tickets_back order item id => units whose ticket comes back
+ * @return array order item id => units
+ */
+function pg_order_event_places_restore_units($order_id, $noted, array $tickets_back)
+{
+    if ($noted !== null) {
+        return $noted;
+    }
+
+    if ($tickets_back) {
+        return $tickets_back;
+    }
+
+    return pg_order_event_places_over_units(pg_order_event_places_lines($order_id), pg_event_tickets_refunded_units($order_id), function ($event_id, $date) use ($order_id) {
+        return pg_reservation_spots_over($event_id, $date, $order_id);
+    });
+}
+
+/**
+ * The places a restore asks of each date, line by line, as the completion
+ * did. Read by the restore and by the question before it.
+ *
+ * @param int   $order_id
+ * @param array $units    pg_order_event_places_restore_units()
+ * @return array rows of order_item_id, event_id, date, places, and refunded:
+ *               the places of the line's units its refunds took
+ */
+function pg_order_event_places_restore_takes($order_id, array $units)
+{
+    // Places a refund took came back with it: only the rest is taken.
+    $refunded = pg_event_tickets_refunded_units($order_id);
+    $lines = pg_order_event_places_lines($order_id);
+    $takes = array();
+
+    foreach (pg_order_event_places_ticketed_lines(pg_event_tickets_places_left($lines, $refunded), $units) as $index => $line) {
+        $order_item_id = (int) $line['order_item_id'];
+        $piece = pg_reservation_piece_places($line['places_taken'], $lines[$index]['quantity'], $line['piece_places'], $line['sold_places'] ?? null);
+        $line['quantity'] *= $piece;
+
+        foreach (pg_order_event_places(array($line), true) as $place) {
+            $takes[] = array(
+                'order_item_id' => $order_item_id,
+                'event_id'      => $place[0],
+                'date'          => $place[1],
+                'places'        => $place[2],
+                'refunded'      => (int) ($refunded[$order_item_id] ?? 0) * $piece,
+            );
+        }
+    }
+
+    return $takes;
+}
+
+/**
+ * The places a restore of a cancelled order would ask of each date and what
+ * the date has free now, for the question before it. Empty when the restore
+ * takes none.
+ *
+ * @param int $order_id
+ * @return array rows of event_id, date, asked and free
+ */
+function pg_order_event_places_restore_preview($order_id)
+{
+    if (!pg_order_event_places_on()) {
+        return array();
+    }
+
+    $dates = array();
+    $units = pg_order_event_places_restore_units($order_id, pg_order_event_places_back_read($order_id), pg_order_event_tickets_to_restore($order_id));
+
+    foreach (pg_order_event_places_restore_takes($order_id, $units) as $take) {
+        $key = $take['event_id'] . ':' . $take['date'];
+
+        if (!isset($dates[$key])) {
+            $rows = (array) pg_reservation_spots_rows($take['event_id'], $take['date']);
+
+            // The restore takes nothing of a date nobody reserved.
+            if (!$rows) {
+                continue;
+            }
+
+            // The order is cancelled, so the recount leaves it out.
+            $event = (count($rows) > 1) ? db_item("SELECT number_of_initial_spots FROM calendar_events WHERE id = '" . $take['event_id'] . "'") : null;
+            $recount = is_array($event) ? pg_reservation_spots_recount($take['event_id'], $take['date'], $event['number_of_initial_spots']) : null;
+            $dates[$key] = array('event_id' => $take['event_id'], 'date' => $take['date'], 'asked' => 0, 'free' => pg_reservation_spots_had($rows, 0, $recount));
+        }
+
+        $dates[$key]['asked'] += $take['places'];
+    }
+
+    return array_values($dates);
+}
+
+/**
+ * The units of a cancelled order's lines whose ticket its restore brings
+ * back (pg_event_tickets_order_restored()): the void ones still on their
+ * line, less those refunds took.
+ *
+ * @param int $order_id
+ * @return array order item id => units
+ */
+function pg_order_event_tickets_to_restore($order_id)
+{
+    if (!pg_event_tickets_ready()) {
+        return array();
+    }
+
+    $refunded = pg_event_tickets_refunded_units($order_id);
+    $units = array();
+
+    foreach ((array) db_items("SELECT order_item_id, COUNT(*) AS units FROM event_tickets
+        WHERE (order_id = '" . (int) $order_id . "') AND (state = 'void') AND " . pg_event_ticket_unit_stands_sql() . "
+        GROUP BY order_item_id") as $row) {
+        $units[(int) $row['order_item_id']] = max(0, (int) $row['units'] - (int) ($refunded[(int) $row['order_item_id']] ?? 0));
+    }
+
+    return array_filter($units);
 }
 
 /**
