@@ -80,3 +80,39 @@ function test_erp_shared_invoice_beyond_a_receipt_still_counts_once_beside_a_ret
 	pg_assert_same(24000, erp_shared_invoice_beyond_test_off($orders, $booked, '2026-12-09', '2026-12-01'));
 	pg_assert_same(77000, erp_shared_invoice_beyond_test_off($orders, $booked, '2026-12-19', '2026-12-01'), 'the receipt of all of them holds the cancelled one too');
 }
+
+// An order cancelled on an invoice of several: the customer is not asked for
+// it, so the money on the account pays what they are asked for first.
+function test_erp_shared_invoice_beyond_held_money_pays_the_orders_that_stand_first()
+{
+	$orders = erp_shared_invoice_beyond_test_orders(array(3 => array('status' => 'cancelled')));
+	$row = function ($id, $open, $order_id = 0) use ($orders) {
+		$row = array('id' => $id, 'order_id' => $order_id, 'account_id' => 3, 'currency' => 'USD', 'exchange_rate' => 1, 'open' => $open, 'open_base' => $open, 'phase' => 'new', 'title' => 'A');
+
+		return $row + array('cancelled_open' => erp_overdue_cancelled_open($row, $orders));
+	};
+	$asked = function ($held, $rows) use ($orders) {
+		$sorted = erp_overdue_notify_sort($rows, array(3 => array('USD' => array('amount' => $held, 'amount_base' => $held))));
+
+		return array_column(erp_overdue_asked_of_customer($sorted['new'], $orders), 'money_left', 'id');
+	};
+
+	pg_assert_same(41000, $row(5, 77000)['cancelled_open']);
+	pg_assert_same(30000, $row(5, 30000)['cancelled_open'], 'never more than is open');
+	pg_assert_same(0, $row(6, 5000, 9)['cancelled_open'], 'an invoice of one order');
+	pg_assert_same(array(5 => 36000), $asked(0, array($row(5, 77000))));
+	pg_assert_same(array(5 => 16000), $asked(20000, array($row(5, 77000))), '360 asked for, 200 held');
+	pg_assert_same(array(), $asked(36000, array($row(5, 77000))), 'all they are asked for is there: nobody is written to');
+	pg_assert_same(array(5 => 0, 6 => 1000), $asked(40000, array($row(5, 77000), $row(6, 5000, 9))), 'the rest pays the next document, not the cancelled order');
+}
+
+function test_erp_shared_invoice_beyond_a_paid_and_cancelled_order_is_no_cancelled_part()
+{
+	$orders = erp_shared_invoice_beyond_test_orders(array(3 => array('status' => 'cancelled', 'paid_at' => 1000)));
+
+	pg_assert_same(0, erp_overdue_cancelled_open(array('id' => 5, 'order_id' => 0, 'open' => 77000), $orders));
+
+	$all = erp_shared_invoice_beyond_test_orders(array_fill_keys(array(1, 2, 3), array('status' => 'cancelled')));
+
+	pg_assert_same(0, erp_overdue_cancelled_open(array('id' => 5, 'order_id' => 0, 'open' => 77000), $all), 'every order cancelled: the document itself is weighed last');
+}

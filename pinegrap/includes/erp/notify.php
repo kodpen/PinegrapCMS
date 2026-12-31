@@ -443,6 +443,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
 
     $orders = erp_overdue_orders($rows);
     $cancelled = erp_overdue_cancelled_documents($rows, $orders);
+    $cancelled_orders = erp_overdue_cancelled_orders($orders);
     $rows = erp_overdue_without_counter_paid($rows, $orders);
 
     if (!$rows) {
@@ -492,6 +493,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
 
     foreach ($rows as $row) {
         $row['order_cancelled'] = isset($cancelled[erp_overdue_row_key($row)]);
+        $row['cancelled_open'] = $cancelled_orders ? erp_overdue_cancelled_open($row, $orders) : 0;
         $row['held_deposits'] = array_map(function ($sum) {
             return $sum['amount'];
         }, $deposits[(int) $row['account_id']] ?? array());
@@ -552,13 +554,16 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
  * The money is set against the oldest document first, one put off or
  * announced before included; those under the threshold fell due later. The
  * document of a cancelled order comes after all the others: the customer is
- * not asked for it, so it may not take what pays the ones they are asked for. When
+ * not asked for it, so it may not take what pays the ones they are asked for.
+ * So does what the cancelled ones of an invoice's orders come to
+ * (cancelled_open). When
  * nothing is left of the documents the digest would list, the customer is
  * not asked for them; otherwise all of them are listed and the mail says
  * what is held and what is left. Each currency is weighed alone: a receipt
  * closes only a document in its own.
  *
  * Added to each row: 'money_left' (what is left of it after both),
+ * 'cancelled_left' (the part of that on its cancelled orders),
  * 'money_held' (all the account holds in its currency), 'money_on_account'
  * (currency => kurus, all the account holds), 'own_debt' (all the firm owes in
  * its currency), 'own_debts' (erp_own_debt() of the account), 'money_used' and
@@ -582,7 +587,25 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
     });
     $weighed += $documents;
 
+    // An invoice of several orders with cancelled ones is weighed twice: what
+    // the others come to in its place, the cancelled part after all documents.
+    $parts = array();
+
     foreach ($weighed as $index => $row) {
+        $parts[] = array($index, (int) $row['open'] - (int) ($row['cancelled_open'] ?? 0), false);
+    }
+
+    foreach ($weighed as $index => $row) {
+        if ((int) ($row['cancelled_open'] ?? 0) > 0) {
+            $parts[] = array($index, (int) $row['cancelled_open'], true);
+        }
+    }
+
+    $covers = array();
+
+    foreach ($parts as $part) {
+        list($index, $open, $is_cancelled) = $part;
+        $row = $weighed[$index];
         $account_id = (int) $row['account_id'];
         $code = erp_fx_money_currency($row);
         $money = array_map(function ($held) {
@@ -593,19 +616,25 @@ function erp_overdue_notify_sort($documents, $unallocated, $own = array())
             $rest[$account_id][$code] = array('money' => $money[$code] ?? 0, 'invoices' => $own[$account_id][$code]['invoices'] ?? array());
         }
 
-        $taken = erp_own_debt_take((int) $row['open'], $rest[$account_id][$code]);
+        $taken = erp_own_debt_take($open, $rest[$account_id][$code]);
+        $first = $covers[$index] ?? array('left' => 0, 'money' => 0, 'invoices' => array());
+        $covers[$index] = array('left' => $first['left'] + $taken['left'], 'money' => $first['money'] + $taken['money'],
+            'invoices' => array_values(array_column(array_merge($first['invoices'], $taken['invoices']), null, 'id')));
 
-        $row['money_left'] = $taken['left'];
-        $row['money_used'] = $taken['money'];
-        $row['covered_by'] = $taken['invoices'];
+        $row['money_left'] = $covers[$index]['left'];
+        $row['cancelled_left'] = $is_cancelled ? $taken['left'] : 0;
+        $row['money_used'] = $covers[$index]['money'];
+        $row['covered_by'] = $covers[$index]['invoices'];
         $row['money_held'] = $money[$code] ?? 0;
         $row['money_on_account'] = $money;
         $row['own_debt'] = (int) ($own[$account_id][$code]['amount'] ?? 0);
         $row['own_debts'] = $own[$account_id] ?? array();
         $documents[$index] = $row;
+    }
 
-        if (in_array($row['phase'], array('new', 'second'), true)) {
-            $asked[] = $row;
+    foreach (array_keys($covers) as $index) {
+        if (in_array($documents[$index]['phase'], array('new', 'second'), true)) {
+            $asked[] = $documents[$index];
         }
     }
 
@@ -1603,6 +1632,29 @@ function erp_overdue_cancelled_documents($rows, $orders)
 }
 
 /**
+ * What the cancelled orders of an invoice that others stand on too still ask
+ * for, at most what is open. 0 for an invoice of one order and for one whose
+ * orders are all cancelled (erp_overdue_cancelled_documents()). Pure.
+ *
+ * @param array $row     a document with id, order_id and open
+ * @param array $orders  erp_overdue_orders()
+ * @return int minor units of the document's currency
+ */
+function erp_overdue_cancelled_open($row, $orders)
+{
+    $of = ((int) ($row['order_id'] ?? 0) > 0) ? array() : (erp_overdue_shared_orders($orders)[erp_overdue_row_key($row)] ?? array());
+    $cancelled = array_filter($of, function ($order) {
+        return (string) $order['status'] === 'cancelled';
+    });
+
+    if (!$cancelled || (count($cancelled) === count($of))) {
+        return 0;
+    }
+
+    return min((int) $row['open'], (int) array_sum(array_map('erp_overdue_shared_order_owes', $cancelled)));
+}
+
+/**
  * The documents a letter or a text message may ask the customer to pay: what
  * they still have to pay (erp_overdue_unpaid_documents()) without the invoice
  * of a cancelled order, which the shop has to cancel or return, and without
@@ -1633,6 +1685,11 @@ function erp_overdue_asked_of_customer($rows, $orders)
         });
 
         if (count($kept) < count($of)) {
+            // What is left of the cancelled part is asked of nobody.
+            if (isset($row['money_left'])) {
+                $row['money_left'] = max(0, (int) $row['money_left'] - (int) ($row['cancelled_left'] ?? 0));
+            }
+
             $row = erp_overdue_document_at_most($row, array_sum(array_map('erp_overdue_shared_order_owes', $kept)));
         }
 
