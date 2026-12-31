@@ -751,7 +751,12 @@ if ($stock_open) {
     $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform, $stock_lines) {
         return $liveform->field_in_session('unfit_reason_' . $id) || $liveform->field_in_session('kept_' . $id . '_' . key($stock_lines[$id]['parts']));
     });
-    $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $unpaid_text = pg_return_later_unpaid_text($return);
+    $output_forms .= (($unpaid_text !== '') ? '
+            <div class="alert theme-warning mb-7" role="status">' . h($unpaid_text) . ' <a href="view_order.php?id=' . (int) $return['order_id'] . '">' . h(lang('Open the order')) . '</a></div>' : '')
+        . pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
 
 // The request's return labels, and the button that makes one: shown while a

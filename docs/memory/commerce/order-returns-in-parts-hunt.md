@@ -14,6 +14,7 @@ module: returns_kept_later
 - The return invoice of a kept part could be written only in the session of whoever refunded it ([[order-returns-set-kept-part-later]]).
 - A set given back part by part was credited a cent of tax too much; Profit and loss kept that cent.
 - The warning of a smaller refund told to lower a quantity a kept part does not have, and was silent when a gift card paid the rest ([[erp-return-refund-hand-off]]).
+- A kept part refunded, then said not to have arrived, was paid for again when it came (#23903, fixed in #23924): [[order-returns-set-kept-paid-units]].
 
 ## What read clean?
 - Refunds and return invoices of all parts add up to the order's goods to the cent, whatever the order of refund and paper; the base amount of a foreign invoice too.
@@ -21,7 +22,6 @@ module: returns_kept_later
 - Store credit for a kept part; an invoice issued after the first refund; the order's profit and Profit and loss of an invoiced order.
 
 ## What is left?
-- #23903: a kept part refunded, then said not to have arrived, is paid for again when it comes.
 - A part refunded by hand on the order's screen, tied to no return, is not recognised: known before ([[order-returns-set-kept-part-later]]).
 - Not tried: a refund through a real payment service, an exchange order, two requests at the same moment.
 

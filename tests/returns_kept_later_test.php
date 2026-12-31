@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/returns_only_sent_test.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
@@ -150,6 +151,52 @@ function test_returns_kept_later_open_follows_the_arrival()
 	};
 
 	pg_assert_same(array(1, 0), array($open(1, 2), $open(0, 1)));
+}
+
+// Units said missing when the money went back and here after all: no return
+// can name them again, so the screen says what they are worth.
+function test_returns_kept_later_arrived_and_never_paid()
+{
+	$first = returns_kept_later_test_row(1, 1, 3, 3, 1000);
+	$paid = function ($units, $refunded_at = null) { return array('refunded_quantity' => $units) + (($refunded_at === null) ? array() : array('refunded_at' => $refunded_at)); };
+	$unpaid = function ($id, array $rows) use ($first) {
+		return pg_return_later_unpaid(pg_return_later_states(array_merge(array($first), $rows))[12][90], $id);
+	};
+	$none = array('units' => 0, 'amount' => 0);
+
+	pg_assert_same(array('units' => 1, 'amount' => 334), $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'refunded for one, both are here');
+	pg_assert_same(array('units' => 2, 'amount' => 667), $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(0)))), 'refunded for none of them');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(1)))), 'still missing');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(2)))), 'paid and missing');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(null)))), 'no figure kept');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(null, 0)))), 'not refunded yet');
+	pg_assert_same($none, $unpaid(1, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'the return of the set itself');
+	pg_assert_same($none, $unpaid(3, array(returns_kept_later_test_row(2, 0, 1, 1, 0, $paid(1)), returns_kept_later_test_row(3, 0, 2, 0, 0, $paid(1)))), 'another refund paid for a unit that never came');
+
+	// What the returns gave and what is told add up to what was taken off.
+	$rows = array($first, returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)), returns_kept_later_test_row(3, 0, 1, 0, 0, $paid(1)));
+	pg_assert_same(1000, array_sum(returns_kept_later_test_worths($rows)) + $unpaid(2, array_slice($rows, 1))['amount'], 'not a cent lost');
+}
+
+// The update adds the column once and fills no row.
+function test_returns_kept_later_step_adds_the_column_once()
+{
+	$ran = pg_test_php_run('
+define("INSTALL_OR_UPDATE", true);
+$out = array("added" => array(), "columns" => array());
+function install_note($text, $kind = "") {}
+function install_add_column($table, $column, $definition) {
+	if (!isset($GLOBALS["out"]["columns"][$table . "." . $column])) { $GLOBALS["out"]["added"][] = array($table, $column, $definition); }
+	$GLOBALS["out"]["columns"][$table . "." . $column] = 1;
+}
+require $pg_dir . "/includes/migrations/2026.11.0.php";
+upgrade_2026_11_0_return_paid_units();
+upgrade_2026_11_0_return_paid_units();
+echo json_encode($out["added"]);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('order_return_item_parts', 'refunded_quantity', 'INT UNSIGNED NULL DEFAULT NULL')), $ran);
+	}
 }
 
 function test_returns_kept_later_everyone_may_ask()
