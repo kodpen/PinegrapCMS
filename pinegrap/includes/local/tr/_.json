@@ -3626,6 +3626,7 @@
     "{var:1} was changed on the record while you were editing. Nothing was saved yet.": "Siz düzenlerken {var:1} kayıtta değiştirildi. Henüz hiçbir şey kaydedilmedi.",
     "{var:1} was changed.": "{var:1} değiştirildi.",
     "{var:1} was changed. {var:2}": "{var:1} değiştirildi. {var:2}",
+    "{var:1} was collected for this sale and what the buyer keeps comes to {var:2}, so {var:3} is given back. The rest of the lines comes off what is owed.": "Bu satış için {var:1} tahsil edildi, alıcıda kalanlar {var:2} tutuyor; bu yüzden {var:3} geri verilir. Satırların kalanı borçtan düşer.",
     "{var:1} was compressed": "{var:1} sıkıştırıldı",
     "{var:1} was copied as {var:2}.": "{var:1}, {var:2} adıyla kopyalandı.",
     "{var:1} was created successfully": "{var:1} başarıyla oluşturuldu",

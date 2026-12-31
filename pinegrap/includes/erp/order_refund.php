@@ -749,9 +749,12 @@ function erp_order_refund_value($source, $map, array $pieces, array $kept = arra
  * @param string $currency_code  The currency the order was charged in, which
  *                               its lines, its invoice and the card are in;
  *                               '' for the home currency
+ * @param bool  $till            A counter sale's money, given from the till and
+ *                               recorded (order_refund_till.php): the sum is
+ *                               the server's, and lines may come to 0
  * @return string  HTML; empty when no line is left to refund
  */
-function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '')
+function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '', $till = false)
 {
     $currency_code = ((string) $currency_code !== '') ? (string) $currency_code : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
     $money_out = function ($kurus) use ($currency_code) {
@@ -800,7 +803,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
 
     return '
                             <input type="hidden" name="refund_mode" value="lines">
-                            <p class="small fg-secondary">' . lang('Choose what came back. The amount is worked out from the lines, the same way the return invoice will be.') . '</p>
+                            <p class="small fg-secondary">' . ($till
+                                ? lang('Choose what the buyer does not take. The amount is worked out from the lines. Goods that come back are recorded with Record a Return instead.')
+                                : lang('Choose what came back. The amount is worked out from the lines, the same way the return invoice will be.')) . '</p>
                             ' . (($refund_uncovered > 0) ? '<div class="alert theme-warning small py-3">' . lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered)))) . ' <a href="add_erp_return.php?invoice_id=' . (int) $source['invoice_id'] . '&back_order=' . (int) $order_id . '">' . lang('Issue the return invoice') . '</a></div>' : '') . '
                             <div class="table-responsive">
                                 <table class="table table-sm align-middle mt-0 mb-3">
@@ -820,16 +825,20 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             </div>
                             <div class="small fg-secondary mt-1">' . lang('max') . ': ' . h($money_out($remaining_cents)) . '</div>
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
-                            <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
+                            <div class="small fg-emphasis-warning d-none" id="payment_refund_capped"' . ($till ? ' aria-live="polite"></div>' : '>' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>') . '
                             <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
                             ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
-                                : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
+                                : (($till && !(defined('ERP_ENABLED') && ERP_ENABLED)) ? ''
+                                    : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.'))) . '</p>
                             <script>
                             (function () {
                                 var prices = ' . json_encode($refund_prices, JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 var max = ' . (int) $remaining_cents . ';
+                                // Money given from the till: what is given for the
+                                // choice, and why, is known to the server alone.
+                                var till = ' . ($till ? 'true' : 'false') . ';
                                 // The currency the order was charged in, as erp_money_out_currency() writes it.
                                 var marks = ' . json_encode(erp_currency_marks($currency_code), JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 // Separators of the panel language, as erp_money_out()
@@ -900,13 +909,24 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     stockSays();
                                 };
                                 stockSwitch.addEventListener("change", stockSays);
-                                var show = function (total, amounts, counts) {
+                                var chosen = function (counts) {
+                                    return Object.keys(counts).some(function (id) { return counts[id] > 0; });
+                                };
+                                var show = function (total, amounts, counts, answer) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
                                         document.querySelector("[data-refund-line-total=\"" + id + "\"]").textContent = (counts[id] || amounts[id]) ? money(amounts[id] || 0) : "-";
                                     });
-                                    document.getElementById("payment_refund_total").textContent = money(Math.min(total, max));
-                                    document.getElementById("payment_refund_capped").classList.toggle("d-none", total <= max);
+                                    var given = answer ? parseInt(answer.given, 10) || 0 : Math.min(total, max);
+                                    var capped = document.getElementById("payment_refund_capped");
+                                    document.getElementById("payment_refund_total").textContent = money(given);
+                                    if (till) {
+                                        capped.textContent = answer ? (answer.notes || []).join(" ") : "";
+                                        capped.classList.toggle("d-none", !capped.textContent);
+                                        hold(!answer || !chosen(counts));
+                                        return;
+                                    }
+                                    capped.classList.toggle("d-none", total <= max);
                                     hold(total <= 0);
                                 };
                                 // Several lines given back in part take their taxes per
@@ -920,7 +940,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     });
                                     if (!Object.keys(quantities).length) { takes([]); stocks(null); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
-                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
+                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0, till: till ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
                                         // A choice the refund itself would refuse (a credit
                                         // line out of step with its goods) says why here and
@@ -935,7 +955,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
-                                        show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
+                                        show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts, till ? answer.data : null);
                                         takes(answer.data.back || []);
                                         stocks(answer.data.stock);
                                         if (answer.data.refusal) {
@@ -943,7 +963,10 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.classList.remove("d-none");
                                             hold(true, false);
                                         }
-                                    }).catch(function () {});
+                                    }).catch(function () {
+                                        // No answer: the save works the sum out itself.
+                                        if (till && (number === asked)) { hold(false); }
+                                    });
                                 };
                                 var refresh = function () {
                                     var total = 0;

@@ -11,6 +11,8 @@ module: returns
 ## What if the return invoice is not written at once?
 - View Order's "Return or cancellation" step asks for it until the goods stand on a return invoice, and the form opens with them alone (`erp_order_returned_unpaid()`, `erp_order_credit_open()`, `includes/erp/refund_cover.php`, #23361). Before, once the form was left the card said "Every document is done." and the customer still owed the goods they had sent back.
 
+- Units taken off an unpaid counter sale by a refund of 0 are asked for the same way (`counter-sale-refund-by-lines.md`).
+
 ## What is read afterwards?
 - `pg_return_without_money()`: refunded with 0, nothing refunded on the order, and the order on the account or its payment not arrived when the return was closed (`pg_return_closed_before_payment()`; paid later changes nothing). Staff read "No money was given back…" on the return, for a payment that "had not arrived in full": it may have come in part ([[return-refund-part-paid]]), the customer "Return closed" on the order page. Before, both read that the money had gone back.
 - The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.

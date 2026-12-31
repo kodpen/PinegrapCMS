@@ -2309,7 +2309,17 @@ if (!$_POST) {
     // the note about it stands in the button's place.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempt_panel.php');
     $output_refund_attempt = pg_refund_attempt_panel($head_order, $user, get_token_field(), (string) ($_GET['send_to'] ?? ''));
-    $refund_offered = $refund_offered && (pg_refund_attempt_open((int) $id) === null);
+    $refund_attempt_waits = (pg_refund_attempt_open((int) $id) !== null);
+    $refund_offered = $refund_offered && !$refund_attempt_waits;
+
+    // A counter sale no payment service took money for: given from the till by
+    // hand, chosen by lines with the ERP on or off, and recorded.
+    $refund_till = (!$refund_offered && !$refund_attempt_waits) ? pg_order_refund_till_offer($head_order, $user) : null;
+
+    if ($refund_till !== null) {
+        $refund_offered = true;
+        $refund_remaining_cents = $refund_till['remaining'];
+    }
 
     if ($refund_offered) {
         $output_refund_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="dialog" data-bs-target="#payment-refund-modal"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . lang('Refund') . '</button>';
@@ -2333,7 +2343,7 @@ if (!$_POST) {
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
-    if ($refund_offered && ($refund_offer['driver'] === '')) {
+    if ($refund_offered && ($refund_till === null) && ($refund_offer['driver'] === '')) {
         $output_payment_refund_modal = pg_payment_provider_elsewhere_dialog($head_order, ((int) $user['role'] <= 2)
             ? pg_payment_gateway_connections_url(pg_payment_provider_page(pg_payment_provider_known($head_order))) : '');
     } elseif ($refund_offered) {
@@ -2393,7 +2403,16 @@ if (!$_POST) {
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
         $erp_refund_dialog = '';
-        if (is_array($erp_refund)) {
+        if ($refund_till !== null) {
+            $erp_refund_dialog = erp_order_refund_dialog($refund_till['source'], $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code, true)
+                . '<input type="hidden" name="refund_till" value="1"><input type="hidden" name="given_was" value="' . h(pg_order_refund_till_given($refund_till['source'])) . '" autocomplete="off">'
+                . (($refund_till['remaining'] > 0) ? '<p class="small fg-secondary mt-3 mb-0">' . h(lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.') . ' ' . lang('This only records that you processed the refund; it does not move any money.')) . '</p>' : '');
+
+            // Nothing was collected, so no money goes back to write about.
+            if ($refund_till['remaining'] <= 0) {
+                $output_refund_mail_fields = '';
+            }
+        } elseif (is_array($erp_refund)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
@@ -2417,7 +2436,7 @@ if (!$_POST) {
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                         <input type="hidden" name="refunded_was" value="' . (int) $refunded_amount_cents . '" autocomplete="off">
                             <div class="dialog-header">
-                                <h5 class="dialog-title" id="payment-refund-modal-label">' . lang(array('string' => 'Refund via {var:1}', 'vars' => h($refund_service))) . '</h5>
+                                <h5 class="dialog-title" id="payment-refund-modal-label">' . (($refund_till !== null) ? lang('Payment Refund') : lang(array('string' => 'Refund via {var:1}', 'vars' => h($refund_service)))) . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
                             </div>
                             <div class="dialog-body">
@@ -2432,7 +2451,7 @@ if (!$_POST) {
                             <div class="dialog-footer">
                                 <p class="small fg-secondary me-auto mb-0" id="payment-refund-status" role="status" aria-live="polite"></p>
                                 <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_payment_refund" value="refund" class="btn btn-solid theme-primary">' . lang('Confirm Refund') . '</button>
+                                <button type="submit" name="submit_payment_refund" value="refund" class="btn btn-solid theme-primary">' . (($refund_till !== null) ? lang('Record the refund') : lang('Confirm Refund')) . '</button>
                             </div>
                     </form>
             </dialog>
@@ -2455,7 +2474,7 @@ if (!$_POST) {
                     if (event.defaultPrevented) { return; }
                     payment_refund_sent = true;
                     dialog.setAttribute("aria-busy", "true");
-                    if (status) { status.textContent = "' . escape_javascript(lang('Sending the refund. Wait for the answer before leaving this page.')) . '"; }
+                    if (status) { status.textContent = "' . escape_javascript(($refund_till !== null) ? lang('Recording the refund. Wait for the answer before leaving this page.') : lang('Sending the refund. Wait for the answer before leaving this page.')) . '"; }
                 });
                 window.addEventListener("pageshow", function (event) {
                     if (!event.persisted) { return; }
@@ -3632,8 +3651,13 @@ if (!$_POST) {
         // shared with the Site API (includes/fn/order_refund.php). With the
         // ERP on the refund is chosen by line and quantity, and its amount is
         // worked out there, never taken from the page.
-        $refund_by_lines = ($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user);
+        // A counter sale's money given from the till is always chosen by line;
+        // whether this order and this person may is asked there too.
+        $refund_from_till = ((string) $liveform->get_field_value('refund_till') === '1');
+        $refund_by_lines = $refund_from_till || (($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user));
         $refund_ask = array(
+            'till'            => $refund_from_till,
+            'given_was'       => $_POST['given_was'] ?? null,
             'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
             // As it was typed: a third decimal is gone from the cents.
             'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
@@ -3659,8 +3683,8 @@ if (!$_POST) {
             // refunded until the screen has asked once more.
             if ($refund_done['code'] === 'money_elsewhere') {
                 pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refund_done['elsewhere'], array(
-                    'title'  => lang('Refund it all the same?'),
-                    'button' => lang('Confirm Refund'),
+                    'title'  => $refund_from_till ? lang('Record the refund all the same?') : lang('Refund it all the same?'),
+                    'button' => $refund_from_till ? lang('Record the refund') : lang('Confirm Refund'),
                 ));
                 $liveform->add_warning(h($refund_done['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
             } else {
@@ -3710,12 +3734,17 @@ if (!$_POST) {
         }
 
         $refund_told_warning = (($refund_told !== null) && !$refund_told['mailed']) ? pg_order_refund_told_failure($refund_told) : '';
+        $refund_done_text = $refund_from_till
+            ? pg_order_refund_till_done_text($refund_done) . (($refund_mail['send'] && ($refund_done['cents'] <= 0)) ? ' ' . lang('No e-mail was sent to the buyer.') : '')
+            : lang('The refund has been processed.');
 
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
         if ($refund_to_return) {
             $liveform_return = new liveform('add_erp_return');
-            $liveform_return->add_notice(lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
+            $liveform_return->add_notice($refund_from_till
+                ? h($refund_done_text . ' ' . lang('Issue the return invoice for the same lines to finish.'))
+                : lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
             if ($refund_told_warning !== '') {
                 $liveform_return->add_warning(h($refund_told_warning));
             } elseif ($refund_told !== null) {
@@ -3730,7 +3759,7 @@ if (!$_POST) {
             )));
         }
 
-        $liveform->add_notice(lang('The refund has been processed.') . (($refund_told !== null) && $refund_told['mailed'] ? ' ' . lang('The buyer was told by e-mail.') : ''));
+        $liveform->add_notice(h($refund_done_text) . (($refund_told !== null) && $refund_told['mailed'] ? ' ' . lang('The buyer was told by e-mail.') : ''));
         if ($refund_told_warning !== '') {
             $liveform->add_warning(h($refund_told_warning));
         }
