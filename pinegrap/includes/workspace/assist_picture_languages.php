@@ -589,8 +589,11 @@ function ws_assist_pl_unseen($job_id, $changes)
 {
     if ($changes) {
         ws_assist_config_change((int) $job_id, function ($config) use ($changes) {
-            if (isset($config['second_seen'])) {
-                $config['second_seen'] = array_diff_key((array) $config['second_seen'], $changes);
+            // The first of two yeses to a publication goes with them.
+            foreach (array('second_seen', 'second_first') as $said) {
+                if (isset($config[$said])) {
+                    $config[$said] = array_diff_key((array) $config[$said], $changes);
+                }
             }
 
             return $config;

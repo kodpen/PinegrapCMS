@@ -201,8 +201,9 @@ function test_workspace_flow_trigger_every_code_has_its_list()
 		'delivery_date', 'skipped_date', 'refund_due_by', 'usual_days', 'next_charge_at', 'review_on', 'start_at', 'end_at', 'checked_in_at', 'issue_date', 'due_date', 'valid_until', 'date', 'completed_at', 'day', 'expires_at', 'currency',
 	);
 	// Free in one event, a code in another: the note given with a credit and
-	// the name of its kind.
-	$here = array('credit.issued' => array('reason', 'source'), 'credit.expired' => array('reason', 'source'));
+	// the name of its kind. Days and a name of one event alone.
+	$here = array('credit.issued' => array('reason', 'source'), 'credit.expired' => array('reason', 'source'), 'credit.expiring' => array('reason', 'source'),
+		'subscription.price_changed' => array('new_amount_date'), 'access.ending' => array('folder_name', 'last_day'));
 	$lists = ws_flow_code_lists();
 
 	foreach (ws_flow_event_outputs() as $event => $outputs) {

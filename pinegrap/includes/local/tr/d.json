@@ -293,6 +293,7 @@
     "Days before a reminder": "Hatırlatmadan önceki gün sayısı",
     "Days before it expires": "Süre dolmadan kaç gün önce",
     "Days before the due day": "Zamanı gelen günden önceki günler",
+    "Days before the last day": "Son günden önceki gün sayısı",
     "Days between orders": "Siparişler arası gün",
     "Days between two reorder reminders": "İki yeniden sipariş hatırlatması arasındaki günler",
     "Days changes may be applied": "Değişikliklerin uygulanabileceği günler",
