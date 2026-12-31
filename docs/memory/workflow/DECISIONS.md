@@ -2149,6 +2149,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/ad-conversions-meta-test-event.md: Meta Conversions API "Send a test event": the 1.00 test purchase, its fixed user_data, never sent without the test event code (#14133)
 - api/ad-conversions.md: Server-side ad events to Meta CAPI, GA4 MP and TikTok Events API: the start file, which file holds each part, the rules every change keeps, C1 to C12 with PRs, what is not built
 - api/agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out
+- api/agent-guide-seen-lines.md: The lines a browser agent meets on a screen (#23755 to #23795): the rules every line keeps, how a line is counted before its PR is labelled, the counts, what was left out, each part's file
 - api/ai-connections.md: One connection per AI provider (CX9a): where its key is kept, the key an assistant calls with, the 11.0.240 data step that moved the keys, its page on Connections and who may change it
 - api/api-booking-resources.md: Rooms and devices over the Site API and MCP: the routes, a room's day, what a service needs, what a booking took, whose rights count, which checks and words the writes share with Settings, no delete
 - api/api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open
