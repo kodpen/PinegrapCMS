@@ -1340,6 +1340,7 @@
     "Reload": "Neu laden",
     "Remainder of amounts booked in fractions before whole units, the balance in {var:1} is zero": "Rest von in Bruchteilen gebuchten Beträgen vor den ganzen Einheiten, der Saldo in {var:1} ist null",
     "Remainder of {var:1} closed": "Restbetrag von {var:1} geschlossen",
+    "Remainder of {var:1} closed: its e-document was issued lower": "Restbetrag von {var:1} geschlossen: das E-Dokument wurde niedriger ausgestellt",
     "Remainder of {var:1} open again": "Restbetrag von {var:1} wieder offen",
     "Remaining Balance": "Restguthaben",
     "Remaining Balance: {var:1}": "Restguthaben: {var:1}",

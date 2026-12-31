@@ -61,11 +61,11 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, payment_method TEXT, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER, transaction_id TEXT DEFAULT '', order_date INTEGER DEFAULT 500, type TEXT DEFAULT 'online')");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, full_number TEXT, doc_type TEXT, direction TEXT, parent_invoice_id INTEGER DEFAULT 0, order_id INTEGER, grand_total INTEGER, paid_total INTEGER, status TEXT, currency TEXT, exchange_rate REAL DEFAULT 1, payment_date TEXT, is_internet_sale INTEGER DEFAULT 0, updated_at INTEGER)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, doc_date TEXT, created_at INTEGER DEFAULT 0, account_id INTEGER DEFAULT 3)");
-$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER, created_by INTEGER DEFAULT 1)");
 
 $pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status, last_modified_timestamp) VALUES (9, '1009', 'Offline Payment', 0, 'complete', 0)");
 $pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (5, 'A-5', 'invoice', 'sales', 9, 13634, 0, 'issued', 'TRY', '0000-00-00')");
-$pdo->exec("INSERT INTO erp_account_transactions VALUES (70, 'collection', 40), (71, 'collection', 41)");
+$pdo->exec("INSERT INTO erp_account_transactions (id, doc_type, doc_id) VALUES (70, 'collection', 40), (71, 'collection', 41)");
 $pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (1, 5, 70, 5000, 5000, '2026-11-01'), (2, 5, 71, 8634, 8634, '2026-11-02')");
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }

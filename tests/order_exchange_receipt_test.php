@@ -52,8 +52,8 @@ foreach (array(
 	"INSERT INTO erp_invoices (id, order_id, grand_total) VALUES (1, 5, 1400), (2, 6, 1800), (3, 9, 1800)",
 	"CREATE TABLE erp_cash_transactions (id INT, order_id INT)",
 	"INSERT INTO erp_cash_transactions VALUES (20, 5), (21, 6), (22, 0), (23, 0)",
-	"CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT, created_at INT)",
-	"INSERT INTO erp_account_transactions VALUES (10, 'collection', 20, 300), (11, 'collection', 21, 300), (12, 'collection', 22, 300), (13, 'collection', 23, 300), (14, 'gift_card', 2, 300)",
+	"CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT, created_at INT, created_by INT DEFAULT 1)",
+	"INSERT INTO erp_account_transactions (id, doc_type, doc_id, created_at) VALUES (10, 'collection', 20, 300), (11, 'collection', 21, 300), (12, 'collection', 22, 300), (13, 'collection', 23, 300), (14, 'gift_card', 2, 300)",
 	"CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INT DEFAULT 0, opening_txn_id INT DEFAULT 0, account_txn_id INT, account_id INT, doc_date TEXT, amount INT, amount_base INT, created_by INT, created_at INT)",
 ) as $sql) {
 	$pdo->exec($sql);

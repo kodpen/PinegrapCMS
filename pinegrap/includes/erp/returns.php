@@ -1336,6 +1336,16 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
     $account_id = (int) $invoice['account_id'];
     $is_return = ((string) $invoice['doc_type'] === 'return');
 
+    // What its e-document was issued lower for goes with the document too.
+    if (!$is_return) {
+        $lowered = erp_remainder_lowered_take_back($invoice_id, (int) $created_by);
+
+        if (!$lowered['success']) {
+            erp_tx_rollback();
+            return $fail((string) $lowered['error']);
+        }
+    }
+
     // The entry is reversed, never deleted: the ledger says what happened, and
     // "this was raised and then taken back" is what happened.
     $posted = erp_account_post(array(
