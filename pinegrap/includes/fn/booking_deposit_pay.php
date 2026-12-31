@@ -510,6 +510,14 @@ function pg_booking_pay_charge($method, $token, $now)
     }
 
     if (!pg_booking_pay_keep_hold((int) $pending['booking_id'], $now)) {
+        // A payment sent before may have been taken all the same: nobody is
+        // asked to pick another time, and pay for it, before that is known.
+        $earlier = pg_form_payment_earlier($order, '', $pending);
+
+        if ($earlier !== null) {
+            return $earlier;
+        }
+
         return array('outcome' => 'expired', 'error' => lang('The time we kept for you ran out and is no longer free. Please pick another one.'));
     }
 

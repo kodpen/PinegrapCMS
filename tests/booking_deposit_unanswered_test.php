@@ -44,3 +44,14 @@ function test_booking_deposit_unanswered_one_request_at_a_time_pays()
 	pg_assert_same(array('lock 42', 'read'), $run['paid meanwhile']['did']);
 	pg_assert_same(array('lock 42', 'read', 'hold', 'ask', 'finish', 'read'), $run['held']['did']);
 }
+
+// "Please pick another one" is said only once nothing was taken.
+function test_booking_deposit_unanswered_is_asked_about_when_the_time_is_gone()
+{
+	$run = booking_deposit_unanswered_test_run();
+
+	pg_assert_same(array('failed', 'do not pay again'), array($run['gone unclear']['outcome'], $run['gone unclear']['error']), 'the payment stays open');
+	pg_assert_same('complete', $run['gone paid']['outcome']);
+	pg_assert_same('expired', $run['gone unpaid']['outcome']);
+	pg_assert_same(array('lock 42', 'read', 'hold', 'ask'), $run['gone unpaid']['did'], 'the service is asked, whichever way is chosen now, and nothing is charged');
+}
