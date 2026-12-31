@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
 
 function return_exchange_test_run()
 {
@@ -66,7 +67,9 @@ function test_return_exchange_offers_what_can_be_bought_now()
 	pg_assert_same(200, $out['with_offer'], 'the offers everybody gets');
 	pg_assert_same(array(''), $out['not_priceable'], 'a currency that cannot be worked out says nothing');
 	pg_assert_same(true, $out['marketplace'], 'a marketplace runs its own exchanges');
-	pg_assert_same($out['queries_many'], $out['queries'] - 1, 'as many queries for thirty lines; whether it is a marketplace order is asked once');
+	pg_assert_same(true, $out['counter_sale'], 'no exchange order is made for a counter sale');
+	pg_assert_same(array('web' => true, 'marketplace' => false, 'marketplace, no map' => false, 'counter sale' => false, 'no order' => false), $out['open'], 'one rule for who may be asked');
+	pg_assert_same($out['queries_many'], $out['queries'] - 1, 'as many queries for thirty lines; whether the order can be exchanged is asked once');
 	pg_assert_same(array(true, 1), $out['plain'], 'a line without variants costs one query');
 }
 
@@ -91,12 +94,34 @@ function test_return_exchange_a_wish_is_checked_again()
 		'more than are left' => 'Line 11: only 3 of the size or colour you chose are left. Choose another one or "Money back".',
 		'two lines, one left' => 'Line 12: only 1 of the size or colour you chose are left. Choose another one or "Money back".',
 		'marketplace order'  => 'The lines of this order cannot be exchanged here: choose "Money back".',
+		'counter sale'       => 'The lines of this order cannot be exchanged here: choose "Money back".',
+		'counter sale, not named' => 'The lines of this order cannot be exchanged here: choose "Money back".',
 	);
 
 	foreach ($out['refused'] as $name => $answer) {
 		pg_assert_same(array(false, array(), array(), 0), array($answer['ok'], $answer['exchange'], $answer['lines'], $answer['writes']), $name);
 		pg_assert_same($expected[$name] ?? $cannot, $answer['error'], $name);
 	}
+}
+
+// The form of a counter sale's return has no question, money back is taken
+// as ever, and a wish that was stored is still told.
+function test_return_exchange_a_counter_sale_is_not_asked()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$out = return_exchange_test_run();
+
+	pg_assert_same(array(true, array(), array(11 => 1)), array($out['counter_money_back']['ok'], $out['counter_money_back']['exchange'], $out['counter_money_back']['lines']));
+	pg_assert_same(array(2, 'Medium', array('Wants instead: Medium')), $out['kept_wish']);
+
+	// The Exchange card asks the rule and has no condition of its own.
+	$read = pg_test_function_source('pg_return_exchange_order_read');
+	pg_assert_contains('!pg_return_exchange_open($order_id)', $read);
+	pg_assert_same(false, strpos($read, "\$plan['counter']"));
+	pg_assert_same(false, strpos($read, "'marketplace'"));
 }
 
 // A firm that pays one price for every size owes nothing for another size;

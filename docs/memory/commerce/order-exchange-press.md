@@ -5,8 +5,8 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 ---
 
 ## Where is an exchange order made?
-- The card "Exchange" on `view_return.php` (`return_exchange_card.php`), for a return that is approved or further, by staff who may use the return's screen and Create Order. No card: a marketplace's order, a return with no wish and no variant to offer, an order in another currency without a market.
-- `pg_return_exchange_order_make()` holds the return's lock: two presses make one order. It reads everything again (state, stock, refunds, prices); sums other than those shown stop it and show the new ones.
+- The card "Exchange" on `view_return.php` (`return_exchange_card.php`), for a return that is approved or further, by staff who may use the return's screen and Create Order. No card: a marketplace's order, a counter sale, a return with no wish and no variant to offer, an order in another currency without a market.
+- `pg_return_exchange_order_make()` holds the return's lock: two presses make one order. It reads everything again (state, stock, refunds, prices); sums that moved stop it and show anew.
 - A refund attempt of the first order that is asked or unclear (`order-refund-attempts.md`) refuses the press.
 - Why the goods came back (the reason and the buyer's words) goes into the new order's staff note, and each new line keeps its own `tax_reason`.
 - Delivery is free unless Site Settings, E-Commerce says otherwise (`config_text` `return_exchange_delivery`).
