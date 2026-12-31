@@ -23,7 +23,7 @@ module: order_preview_billing
 - A page drawn before the update posts none of them: it comes back with the fields and the sentence of an incomplete billing step. Nothing is written or charged.
 - A payment's return is never held up, also for an order sent to the payment before the page asked.
 - One recipient and no address asked: an empty billing address takes the recipient's, and follows it when it is changed after a refused submit (`$_SESSION['ecommerce']['billing_from_recipient']`). Never the name, e-mail address or phone.
-- "Apply" (gift card) and the store credit button keep what was typed (`pg_order_preview_billing_keep()`).
+- "Apply" (gift card) and the store credit button keep what was typed (`pg_order_preview_billing_keep()`); so does a purchase that comes back earlier (`order-preview-asks-billing-hunt.md`).
 
 ## What does the contact take?
 - A guest's contact takes the block; an answer nobody was asked (salutation, company, lead source, an address) keeps the contact's own. A signed-in buyer's contact changes only where it names nobody or has no phone: no box asks "Update my contact info".
@@ -31,4 +31,4 @@ module: order_preview_billing
 
 Tests: `tests/order_preview_billing_test.php`, `tests/submit_order_incomplete_step_test.php`.
 
-Related: docs/memory/commerce/order-without-billing-page-hunt.md, docs/memory/commerce/checkout-incomplete-step-page.md, docs/memory/commerce/express-order-tax-address.md
+Related: docs/memory/commerce/order-without-billing-page-hunt.md, docs/memory/commerce/checkout-incomplete-step-page.md

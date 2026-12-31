@@ -9,7 +9,7 @@ description: Site Settings › Assistants and agents in five groups (Who works, 
 - Runs by itself: Site keeper, Daily digest, Assistant jobs in flows.
 - Tools and output: MCP servers, Voice, Canvas templates.
 - Use: Use by person.
-- One place says it: `ws_assistants_fold_groups()` (`includes/workspace/assistants_fold.php`); `ws_assistants_fold_order()` is read from it. A group with no row for the reader draws no label.
+- One place says it: `ws_assistants_fold_groups()` (`includes/workspace/assistants_fold.php`); `ws_assistants_fold_order()` is read from it. A group with no row for the reader draws no label. An administrator sees eleven rows, the Site keeper also where it is not offered (`ui/settings-keeper-row.md`).
 - The label is a `<div class="pg-group-label">`, never a heading, label or legend: `pg_settings_card_labels()` would hand its words to the card before it in the search index.
 - The labels' Turkish needed keys of their own: "What they may do" (guests, one person) and "Use" (a button) already mean something else, so the panel's English says "What they are allowed to do" and "Usage".
 - Why: owner (2026-12-28), one list of eleven rows said the same thing in several ways and the Site keeper was not found on it.
@@ -22,4 +22,4 @@ description: Site Settings › Assistants and agents in five groups (Who works, 
 - The registry's `sections` and `keywords` of `workspace_assistants` hold every row in the drawn order, the Site keeper too. The ids `pgset-ws-*` did not change; `pgset-ws-claude` and `pgset-ws-ai` are drawers of the list now, and every old anchor and `pgset-ws-agent-<id>` lands there.
 - Test: `tests/settings_assistants_groups_test.php`.
 
-Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-pane-later-parts.md
+Related: docs/memory/ui/settings-assistants-rules.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-pane-later-parts.md

@@ -12,7 +12,7 @@ description: Decisions made, product part 452 (2026-12-28): the owner's yes to t
 - One list of assistants and agents; Claude and Pinegrap AI are rows of it. One "Add" opens one window with four starting cards; an agent's application and key are made in it.
 - One site-wide "Do not touch" list; a flow box and a keeper's duty can only add to it.
 - The Site keeper's row is the first of "Runs by itself".
-- Built by the plan `assistants-pane.md`, after 2026.11.0 is cut.
+- What was built: `ui/settings-assistants-rules.md`.
 
 ## How are an assistant's permissions given? (owner, 2026-12-28)
 - Owner (2026-12-28): "izin kısmı gelişebilir Uygulama Erişimi kısmındaki izin verme şeklinde modern olsun". In the form of Application Access's Permissions tab: its seven areas, a track with a knob for each, an area opening to its single permissions.

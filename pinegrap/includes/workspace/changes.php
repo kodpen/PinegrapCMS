@@ -6089,6 +6089,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
     $people = ws_people(array_unique(array_filter($people_ids)));
     $refs = ws_refs_resolve($viewer, $tokens);
+    // Read together: each card asks of its own below.
+    pg_contact_since_list(array_column(array_filter($tokens, function ($token) {
+        return $token['type'] === 'contact';
+    }), 'id'));
     $can_post = array();
     $out = array();
 
@@ -6397,11 +6401,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             }
 
             if (($field[0] === 'ids') && ($action !== 'delete') && !empty($types[$field[1]]['tag'])) {
-                $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
+                $named = in_array($name, ws_change_contact_fields($type), true) ? ws_change_contacts_meant($row, $item['to'] ?? array()) : ($item['to'] ?? array());
+                $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $named), $refs);
             }
 
+            // Nobody is named by a contact number that was given again.
             $point = ws_change_points_to($type, $name);
-            $shown = (($point !== '') && ($action !== 'delete')) ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+            $shown = (($point !== '') && ($action !== 'delete') && !ws_change_contact_moved($row, $name, $item['to'] ?? 0)) ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
 
             if ($shown !== null) {
                 $entry = array_merge($entry, $shown);
@@ -6409,7 +6415,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
             // What it pointed at before, by its name too. The script draws it
             // beside the tag of the new one where the entry says so.
-            $held = (($point !== '') && ($entry['from'] !== '')) ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
+            $held = (($point !== '') && ($entry['from'] !== '')
+                && (($point !== 'contact') || (pg_contact_since((int) ($item['from'] ?? 0)) === 0) || ws_change_contact_of_day(ws_change_record($type, (int) $row['record_id']), (int) $item['from'])))
+                ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
 
             if ($held !== null) {
                 $entry['from'] = $held['to'];
@@ -6609,7 +6617,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $chosen[] = $undo_held;
         }
 
-        if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
+        if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied')) && !ws_change_contact_gone($row)) {
             if ($types[$type]['tag'] !== '') {
                 $record_html = ws_render_inline('<#' . $types[$type]['tag'] . ':' . (int) $row['record_id'] . '>', $refs);
             } elseif (($type === 'note') && $sees) {
@@ -6997,7 +7005,7 @@ function ws_change_apply_record_check($viewer, $change)
     if ($action !== 'create') {
         $record = ws_change_record($type, $change['record_id']);
 
-        if ($record === null) {
+        if (($record === null) || ws_change_contact_gone($change)) {
             return $fail(lang('The record is gone.'));
         }
 
@@ -7091,6 +7099,11 @@ function ws_change_apply_record_check($viewer, $change)
         // A record the change names (a product for a group, a parent group)
         // that is gone since. A deletion names none to be kept.
         if (($field[0] === 'ids') && ($action !== 'delete') && (ws_change_value($field, $item['to']) === null)) {
+            $moved = true;
+        }
+
+        // A contact it names, whose number is somebody else's by now.
+        if (($action !== 'delete') && ws_change_contact_moved($change, $item['name'], $item['to'])) {
             $moved = true;
         }
 
@@ -7972,6 +7985,11 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         }
 
         $point = ws_change_point_tag($type, (string) $item['name'], ($action !== 'delete') ? $item['to'] : ($item['from'] ?? 0));
+
+        // The contact of a deleted record, by a number given again since.
+        if (($action === 'delete') && (ws_change_points_to($type, (string) $item['name']) === 'contact') && !ws_change_contact_of_day($record, (int) ($item['from'] ?? 0))) {
+            $point = '';
+        }
 
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);

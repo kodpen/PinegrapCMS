@@ -46,6 +46,8 @@ function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('sha1', array_map('strval', $people)); }
 function pg_privacy_normalize_actor($actor) { return (string) $actor; }
 function pg_privacy_member_accounts(array $ids) { return array(); }
+function pg_json_encode_answer($value) { return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_sms_number_sql($column) { return 'PLAIN(' . $column . ')'; }
 
 // --- the product's functions -------------------------------------------------
@@ -64,15 +66,23 @@ foreach (array(
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,
+	'privacy_number_talks.php' => null,
+	'privacy_workspace_names.php' => array('pg_privacy_ws_conversations'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_tied_records.php' => null,
+	'privacy_copied_texts.php' => null,
+	'privacy_webhook_queue.php' => null,
+	'privacy_waiting.php' => null,
+	'privacy_flows.php' => null,
 ) as $file => $names) {
 	$source = is_file($root . '/includes/fn/' . $file) ? str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file)) : '';
 
 	if ($names === null) {
 		preg_match_all('/^function (\w+)\(/m', $source, $found);
 		$names = $found[1];
+		preg_match_all('/^define\(.*$/m', $source, $constants);
+		eval(implode("\n", $constants[0]));
 	}
 
 	foreach ($names as $name) {
@@ -175,6 +185,21 @@ foreach (array(
 	"INSERT INTO erp_accounts VALUES (408, '', 0, 300, 'Tan Ltd')",
 	"INSERT INTO whatsapp_inbox VALUES (621, 300, '491715000001', '', 0), (622, 300, '491715000002', '', 0), (623, 300, '491715000003', 'Dnz', 9), (624, 300, '491715000003', 'DNZ', 0), (625, 300, '491715000003', 'deniz ak', 0), (626, 300, '491715000003', 'Yildiz AS', 0), (627, 300, '491715000003', '', 0),
 		(628, 300, '491719000000', 'eda abla', 10), (629, 300, '491715000004', 'Eda Abla', 0), (630, 300, '491715000007', 'Un ailesi', 13), (631, 300, '491715000007', 'Un ailesi', 14), (632, 300, '491715000007', 'Un ailesi', 0)",
+	// Workspace conversations: Hasan's number, whose conversations are also
+	// Ayla's, Ayla's account's, a gone contact's and both holders' of Cem's
+	// contact number; Ilke's; Jale's; Kaan's; one Lale and Mert share.
+	'CREATE TABLE ws_mail_conversations (id INT, box_id INT DEFAULT 1, customer_email TEXT DEFAULT \'\', customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT, created_at INT)',
+	'CREATE TABLE ws_mail_items (id INT, conversation_id INT, direction TEXT, from_name TEXT)',
+	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (20, 'Hasan', 'Ay', 'hasan@example.com', '0171 5000010'), (21, 'Ilke', 'Er', 'ilke@example.com', '0171 5000011'), (22, 'Jale', 'Un', 'jale@example.com', '0171 5000012'),
+		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014')",
+	"INSERT INTO ws_mail_conversations (id, customer_name, customer_phone, contact_id, user_id, created_at) VALUES (801, 'Ayla', '491715000010', 1, 0, 300), (802, 'Haso', '491715000010', 20, 0, 300), (803, 'HASAN ay', '491715000010', 0, 0, 300), (804, 'Zeki', '491715000010', 99, 0, 300),
+		(805, '', '491715000010', 0, 9, 300), (806, 'Eski', '491715000010', 3, 0, 450), (807, 'Cem', '491715000010', 3, 0, 700),
+		(811, 'Ilk', '491715000011', 21, 0, 300), (812, 'ILK', '491715000011', 0, 0, 300), (813, 'Baska Biri', '491715000011', 0, 0, 300), (814, 'ilk abla', '491715000011', 0, 0, 300), (815, 'Ilk abla', '491719999998', 21, 0, 300),
+		(821, '', '491715000012', 0, 0, 300), (822, 'Jale Un', '491715000012', 0, 0, 300),
+		(831, 'Kaan', '491715000013', 23, 0, 300), (832, 'Kaan', '491715000013', 23, 0, 300), (833, 'Kaan', '491715000013', 23, 0, 300), (834, 'Ayla', '491715000013', 1, 0, 300),
+		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300)",
+	"INSERT INTO ws_mail_items VALUES (1, 831, 'in', 'Kaan'), (2, 831, 'in', 'Ali V'), (3, 832, 'in', 'Kaan'), (4, 832, 'out', 'Staff'), (5, 833, 'in', 'Kaan'), (6, 833, 'in', 'kaan  SU'), (7, 833, 'in', 'Kaptan'), (8, 834, 'in', 'Ayla'), (9, 834, 'in', 'Ali V')",
+	"INSERT INTO whatsapp_inbox VALUES (640, 300, '491715000013', 'Kaptan', 23), (641, 300, '491715000013', 'Kaan', 23)",
 	"INSERT INTO record_revisions VALUES (1, 101, '{\"201\":[\"Line@example.com\"]}'), (2, 102, '{\"201\":[\"line@example.com\"],\"202\":[\"line@example.com\"]}'), (3, 103, '{\"202\":[\"line@example.com\"]}')",
 ) as $sql) {
 	state::$pdo->exec($sql);
@@ -262,11 +287,167 @@ $got['name'] = array(
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
 	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();
+/** The Workspace conversations a number finds, and what is said of the rest. */
+function of_talks(array $input)
+{
+	$found = pg_privacy_export_find($input);
+	$phones = pg_privacy_person_numbers($found);
+	$meant = pg_privacy_number_meant($found, $phones);
+	$number = $found['number'] ?? array();
+
+	return array(
+		'asked'    => isset($found['number']),
+		'taken'    => ids('ws_mail_conversations', pg_privacy_address_where('ws_mail_conversations', 'customer_phone', $phones, $meant)),
+		'stays'    => pg_privacy_ws_conversations(array('phones' => $phones, 'number_meant' => $meant)),
+		'left'     => $number['left'] ?? 0,
+		'profiles' => $number['profiles'] ?? 0,
+		'others'   => $found['talks']['others'] ?? 0,
+		'counted'  => pg_privacy_number_left($found)['left'],
+		'marked'   => pg_privacy_number_left($found)['numbers'],
+		'mixed'    => function_exists(__NAMESPACE__ . '\\pg_privacy_talks_mixed') ? pg_privacy_talks_mixed($found) : 0,
+	);
+}
+
+foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24) as $who => $id) {
+	$got['talks'][$who] = of_talks(array('contact_id' => $id));
+	$got['talks'][$who . '_ticked'] = of_talks(array('contact_id' => $id, 'number_only' => true));
+}
+
 $got['number'] = array();
 
 foreach (array('berk' => array('contact_id' => 6), 'ayse' => array('email' => 'ayse@example.com'), 'can' => array('contact_id' => 8), 'deniz' => array('contact_id' => 9), 'eda' => array('contact_id' => 10), 'one_name' => array('contact_id' => 11), 'two_names' => array('contact_id' => 12), 'fatma' => array('contact_id' => 13)) as $who => $input) {
 	$got['number'][$who] = of_number($input);
 	$got['number'][$who . '_ticked'] = of_number($input + array('number_only' => true));
 }
+
+// --- what waits in a queue ----------------------------------------------------
+
+$home = 'home@example.com';
+$phone = '491716000001';
+$booking = function ($id, $name, $email, $user_id = 0) { return array('booking.created', array('id' => $id, 'user_id' => $user_id, 'name' => $name, 'email' => $email)); };
+$ticket = function ($id, $name, $number, $contact_id = 0) { return array('queue.joined', array('id' => $id, 'contact_id' => $contact_id, 'name' => $name, 'phone' => $number, 'email' => '')); };
+$whatsapp = function ($id, $profile, $number, $contact_id = 0) { return array('whatsapp.received', array('id' => $id, 'from' => $number, 'profile_name' => $profile, 'body' => 'hello', 'contact_id' => $contact_id)); };
+$events = array(
+	'berk_customer'  => array('customer.updated', array('id' => 31, 'email' => $home)),
+	'ayse_customer'  => array('customer.updated', array('id' => 32, 'email' => $home)),
+	'berk_order'     => array('order.created', array('id' => 801, 'notes' => 'ring')),
+	'ayse_order'     => array('order.created', array('id' => 802, 'notes' => 'write to ' . $home)),
+	'nobody_order'   => array('order.created', array('id' => 803, 'notes' => 'ring')),
+	'berk_booking'   => $booking(811, 'Berk Su', $home),
+	'ayse_booking'   => $booking(812, 'Ayşe Er', $home),
+	// Its record is gone.
+	'berk_named'     => $booking(891, 'BERK  su', $home),
+	'ayse_named'     => $booking(892, 'Ayşe Er', $home),
+	'nameless'       => $booking(893, '', $home),
+	'berk_ticket'    => $ticket(821, '', $phone, 31),
+	'ayse_ticket'    => $ticket(822, '', $phone, 32),
+	'nobody_ticket'  => $ticket(823, '', $phone),
+	'ayse_by_number' => $ticket(894, 'Ayşe Er', $phone),
+	'bounce'         => array('mail.bounced', array('address' => $home, 'contact_id' => 32)),
+	// One person's address and number.
+	'can_customer'   => array('customer.updated', array('id' => 33, 'email' => 'own@example.com')),
+	'can_booking'    => $booking(895, 'Can Tan', 'own@example.com'),
+	'can_nameless'   => $booking(896, '', 'OWN@example.com'),
+	'can_ticket'     => $ticket(897, '', '491716000002'),
+	'can_for_child'  => $booking(813, 'Mini Tan', 'other@example.com', 71),
+	'can_linked'     => array('workspace.wtable.row.created', array('cells' => array('4' => array('kind' => 'contact', 'id' => 33)))),
+	'can_strange'    => $booking(898, 'Nil Ay', 'own@example.com'),
+	'eda_ticket'     => $ticket(824, '', '491716000002', 34),
+	'eda_booking'    => $booking(814, 'Eda Oz', 'own@example.com', 72),
+	'eda_says_can'   => array('order.created', array('id' => 804, 'notes' => 'Can Tan, own@example.com')),
+	'account_says'   => array('erp.receipt.created', array('id' => 1, 'account_id' => 77, 'description' => 'from own@example.com')),
+	// A number another contact has too, with no record of it left.
+	'last_ticket'    => $ticket(899, '', '491716000003'),
+	'last_profile'   => $whatsapp(899, 'Somebody', '491716000003'),
+	'product'        => array('product.updated', array('id' => 31, 'name' => 'Tea')),
+);
+
+foreach (array(
+	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (31, 'Berk', 'Su', 'home@example.com', '0171 6000001'), (32, 'Ayşe', 'Er', 'home@example.com', '0171 6000001'), (33, 'Can', 'Tan', 'own@example.com', '0171 6000002'), (34, 'Eda', 'Oz', 'eda34@example.com', ''),
+		(35, 'Lale', 'Ak', 'lale@example.com', '0171 6000003'), (36, 'Mert', 'Ok', 'mert@example.com', '0171 6000003')",
+	"INSERT INTO user VALUES (71, 'can', 'own@example.com', 33), (72, 'eda', 'eda34@example.com', 34)",
+	"INSERT INTO orders VALUES (801, 'Berk', 'Su', 'home@example.com', '', '', 31, 0, 300), (802, 'Ayşe', 'Er', 'home@example.com', '', '', 32, 0, 300), (803, '', '', 'home@example.com', '', '', 0, 0, 300), (804, 'Eda', 'Oz', 'eda34@example.com', '', '', 34, 0, 300)",
+	"INSERT INTO bookings VALUES (811, 'Berk Su', 'home@example.com', 0), (812, 'Ayşe Er', 'home@example.com', 0), (813, 'Mini Tan', 'other@example.com', 71), (814, 'Eda Oz', 'own@example.com', 72)",
+	"INSERT INTO waiting_tickets VALUES (821, '', '', '491716000001', 31, 300), (822, '', '', '491716000001', 32, 300), (823, '', '', '491716000001', 0, 300), (824, '', '', '491716000002', 34, 300)",
+	'CREATE TABLE api_webhook_queue (id INTEGER, webhook_id INTEGER, event TEXT, payload TEXT)',
+	'CREATE TABLE ws_events_in (id INTEGER, event TEXT, payload TEXT)',
+	'CREATE TABLE ws_scheduled_queue (id INTEGER, context TEXT)',
+	'CREATE TABLE ws_flow_runs (id INTEGER, status TEXT, subject_type TEXT, subject_id INTEGER, context TEXT, start_key TEXT, started_by INTEGER)',
+	'CREATE TABLE ws_flow_run_steps (id INTEGER, run_id INTEGER, result TEXT)',
+) as $sql) {
+	state::$pdo->exec($sql);
+}
+
+foreach (array_values($events) as $index => $one) {
+	list($event, $data) = $one;
+	$id = $index + 1;
+	$row = function ($table, array $values) { state::$pdo->prepare('INSERT INTO ' . $table . ' VALUES (' . rtrim(str_repeat('?, ', count($values)), ', ') . ')')->execute($values); };
+	$row('api_webhook_queue', array($id, 1, $event, pg_json_encode_answer(array('event' => $event, 'data' => $data))));
+	$row('ws_events_in', array($id, $event, pg_json_encode_answer($data)));
+	$row('ws_scheduled_queue', array($id, pg_json_encode_answer(array('event' => $event, 'payload' => $data))));
+	$row('ws_flow_runs', array($id, 'waiting', '', 0, pg_json_encode_answer(array('event' => $event, 'event_payload' => $data)), '', 0));
+	$row('ws_flow_run_steps', array($id, $id, pg_json_encode_answer($data)));
+}
+
+/** What an erasure does with each place's rows: theirs, said, and what is counted. */
+function waiting(array $input, array $names, array $events)
+{
+	$found = pg_privacy_export_find($input);
+	$whose = pg_privacy_whose($found);
+	$person = $found['person'];
+	$scope = array('meant' => $whose, 'contact_ids' => $person['contact_ids'], 'user_ids' => $person['user_ids'], 'emails' => $person['emails'], 'names' => $names, 'form_ids' => array(),
+		'plain_emails' => $whose['address_only'] ? $person['emails'] : $whose['own'], 'own' => array('emails' => $whose['own']), 'other_booking_ids' => array(813)) + pg_privacy_old_scope($found);
+	$scope['order_ids'] = pg_privacy_erase_order_ids($scope);
+	$scope['phones'] = pg_privacy_person_numbers($found);
+	$scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
+	$scope['feedback_hashes'] = array();
+
+	if (function_exists(__NAMESPACE__ . '\\pg_privacy_waiting_scope')) {
+		$scope = pg_privacy_waiting_scope($scope, $found, $input);
+	}
+
+	$records = pg_privacy_address_left();
+	$scope = pg_privacy_webhook_scope(pg_privacy_flow_scope($scope));
+	$labels = array_keys($events);
+	$label = function (array $ids) use ($labels) {
+		$is = array_map(function ($id) use ($labels) { return $labels[$id - 1]; }, $ids);
+		sort($is);
+
+		return $is;
+	};
+	$payloads = array();
+
+	foreach (db_items('SELECT id, webhook_id, event, payload FROM api_webhook_queue') as $row) {
+		$new = pg_privacy_webhook_payload($row, $scope, pg_privacy_names_pattern($names), 'Gone');
+
+		if ($new !== null) {
+			$payloads[$labels[$row['id'] - 1]] = json_decode($new, true)['data'];
+		}
+	}
+
+	$found = isset($scope['waiting']) ? pg_privacy_number_with_waiting($found, $scope['waiting']->numbers, !empty($input['number_only'])) : $found;
+
+	return array(
+		'events'   => $label($scope['flow_event_ids']),
+		'starts'   => $label($scope['flow_start_ids']),
+		'runs'     => $label($scope['flow_open_ids']),
+		'said'     => array($label($scope['flow_said_event_ids']), $label($scope['flow_said_start_ids']), $label($scope['flow_said_run_ids'])),
+		'webhooks' => $label($scope['webhook_event_ids']),
+		'payloads' => $payloads,
+		'left'     => pg_privacy_address_left() - $records,
+		'number'   => array_intersect_key($found['number'] ?? array(), array('left' => 1, 'named' => 1, 'only' => 1, 'ticked' => 1)),
+		'asked'    => isset($found['people']['number']),
+	);
+}
+
+$got['waiting'] = array(
+	'berk'        => waiting(array('contact_id' => 31, 'people' => tick('Berk Su')), array('Berk Su'), $events),
+	'berk_ticked' => waiting(array('contact_id' => 31, 'people' => tick('Berk Su'), 'address_only' => true, 'number_only' => true), array('Berk Su'), $events),
+	'ayse'        => waiting(array('contact_id' => 32, 'people' => tick('Ayşe Er')), array('Ayşe Er'), $events),
+	'ayse_ticked' => waiting(array('contact_id' => 32, 'people' => tick('Ayşe Er'), 'address_only' => true, 'number_only' => true), array('Ayşe Er'), $events),
+	'can'         => waiting(array('contact_id' => 33), array('Can Tan'), $events),
+	'lale'        => waiting(array('contact_id' => 35), array('Lale Ak'), $events),
+	'lale_ticked' => waiting(array('contact_id' => 35, 'number_only' => true), array('Lale Ak'), $events),
+);
 
 echo json_encode($got);

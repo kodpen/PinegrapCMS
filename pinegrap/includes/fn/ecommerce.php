@@ -16670,11 +16670,14 @@ function pg_order_restore_refunded_message()
 // a cancellation under way ends first; when the lock cannot be had $refusal is
 // 'busy', nothing is written, and the caller answers with
 // pg_order_cancel_busy_message(). The caller records the audit row and
-// announces the status change.
-function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null)
+// announces the status change. $found is what the restore met, for
+// pg_order_restore_sentences(): the event places and the pre-order limit as
+// they stood before it, and what the stock gave.
+function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null, &$found = null)
 {
     $order_id = (int) $order_id;
     $refusal  = '';
+    $found    = array();
     $locked   = pg_order_cancel_lock($order_id);
     $decision = pg_order_restore_decision($locked, $locked ? db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : null);
 
@@ -16684,7 +16687,7 @@ function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal =
     }
 
     try {
-        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal);
+        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal, $found);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -16704,7 +16707,7 @@ function pg_order_restore_decision($locked, $status)
 
 // The restore itself, the order's cancel lock held. Only
 // pg_order_restore_cancelled() calls it.
-function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null)
+function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null, &$found = null)
 {
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
@@ -16738,9 +16741,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
         return false;
     }
 
-    // Read before the order's own units count as sold again.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-    $preorder_over = pg_preorder_restore_over_text($order_id);
+    // Read before the order's own units and places count as sold again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+    $found = pg_order_restore_preview($order_id);
+    $preorder_over = $found['preorder_over'];
 
     // One statement, guarded by the status: a cancel landing between a status
     // write and a later clearing lost its date, reason and refund flag.
@@ -16802,6 +16806,7 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
     $stock_again = pg_order_stock_take_again($order_id, 'panel');
+    $found['stock'] = $stock_again['products'];
     $stock_line = pg_order_restore_stock_line(pg_order_log_number($cancelled_order), $stock_again['taken'], $stock_again['short'], $stock_again['closed']);
     if ($stock_line !== '') {
         log_activity($stock_line);

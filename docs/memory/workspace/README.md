@@ -49,7 +49,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `data-site-*`: 21 files; start at `data-site-overview.md`.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 7 files; start at `mail-api.md`.
-- `mail-phone-*`: 11 files; start at `mail-phone-overview.md`.
+- `mail-phone-*`: 12 files; start at `mail-phone-overview.md`.
 - `model-assistant-*`: 13 files; start at `model-assistants.md`.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 17 files; start at `pinegrap-ai-overview.md`.
@@ -63,7 +63,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-board-*`: 23 files; start at `workspace-board-overview.md`.
 - `workspace-bulk-*`: 6 files.
 - `workspace-calendar-*`: 9 files.
-- `workspace-change-*`: 23 files; start at `workspace-change-overview.md`.
+- `workspace-change-*`: 24 files; start at `workspace-change-overview.md`.
 - `workspace-channel-*`: 54 files; start at `workspace-channel-overview.md`.
 - `workspace-claude-*`: 6 files.
 - `workspace-command-*`: 18 files; start at `workspace-command-overview.md`.
@@ -71,7 +71,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 19 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 316 files; start at `workspace-flows-overview.md`.
+- `workspace-flows-*`: 317 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 7 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.

@@ -90,3 +90,22 @@ echo json_encode(array($of(1), $of(2), $of(3), $of(4), $of(1, array("currency" =
 		pg_assert_same(array(6, 6, 7, null, null, null), $seen, 'the shared one, the shared one after its own cancelled one, its own, none, another currency, another account');
 	}
 }
+
+// The tax number, and the number of an event's tickets, are closed while an
+// invoice of the order stands, whether it is the order's own or a shared one.
+function test_shared_invoice_closes_the_figures_of_each_of_its_orders()
+{
+	$asked = '$db->exec("CREATE TABLE erp_waybills (id INTEGER, order_id INTEGER, status TEXT)");
+$db->exec("INSERT INTO erp_waybills VALUES (1, 5, \'issued\'), (2, 6, \'cancelled\')");
+' . pg_test_function_source('pg_order_tax_edit_document') . '
+echo json_encode(array_map(function ($id) { return pg_order_tax_edit_document(array("id" => $id, "parasut_invoice_id" => "", "parasut_shipment_id" => "")); }, array(1, 2, 3, 5, 6, 7)));';
+	$lines = array(array(1, 1), array(1, 2), array(2, 3), array(3, 7));
+	$invoices = array(array(1, 0, 'invoice', 'issued'), array(2, 3, 'invoice', 'paid'), array(3, 0, 'invoice', 'cancelled'));
+	$seen = shared_invoice_refund_facts_test_run($invoices, $lines, $asked);
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, true, false, false), $seen, 'two orders of one invoice, an invoice of its own, a delivery note; not a cancelled note or invoice');
+}

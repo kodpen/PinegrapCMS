@@ -160,6 +160,7 @@
 - contact-merged-into.md: pg_contact_merged_into(): the contact a merged contact became, read from the audit trail; who asks it (a subscription link, a Workspace tag, an old contact link) and its limits
 - contact-number-hunt.md: Bug hunt of a contact's number or address that changes hands (2026-12-31, #23892): deleted and merged contacts, consent, visitor journey, Lead sources; what was fixed, what read clean, what was left
 - contact-number-since-lists.md: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, a Workspace channel tied by hand, speed
+- contact-number-since-proposals.md: With which day a proposed change asks whether a contact number is still the same person's: a stored value with its record's day, a proposed value with the proposal's day; what Apply does then
 - contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed [decision: here]
 - contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464) [decision: here]
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
@@ -190,6 +191,7 @@
 - content-translation-records-hunt.md: Bug hunt of a form record's texts in the translation store, followed from the form to the translated page: edit, restore, delete, import, rows; what was mended, what read clean, what was left
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
 - content-translation-uses.md: translation_uses (where a text of the front-end translation is drawn): owner types, who rewrites them, and how a deleted or binned page's texts leave the counts and the pending list [decision: decisions-made-product-284.md, decisions-made-product-478.md]
+- conversation-by-number-owner.md: Whose a Workspace SMS or WhatsApp conversation found by a phone number is in a personal data request; the name it came in under, what is counted and said, what it costs [decision: here]
 - create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision] [decision: decisions-made-product-136.md]
 - create-form-sent-again.md: Key codes, cart quotes, volunteer programmes and shifts, queue places, stock counts and booking services sent again after a lost answer are made once; why a booking service needs no form key
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
@@ -735,6 +737,7 @@
 - volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place [decision: decisions-made-product-170.md]
 - volunteer-words-turkish.md: The Turkish words of the volunteer screens: a role is "Görev", a volunteer is "Gönüllü"; the keys "Role (of a volunteer)" and "Volunteer (a person)" beside the shared Role and Volunteer
 - volunteers-hunt.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
+- waiting-copies-follow-their-record.md: "What waits in a queue (a webhook's or flow's event, a queued start, a run) goes as the record it came from in a personal data request; the name rule, the ticks, the count, time [decision]" [decision: here]
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - webauthn-verifier.md: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, what it accepts and refuses, error codes, record fields, W3C test vectors, what a caller must do

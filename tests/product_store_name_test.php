@@ -122,7 +122,7 @@ function test_product_pair_name()
 function test_product_pair_name_in_select_lists_and_sold_out_notices()
 {
 	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
-	$stock = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_sales.php');
+	$stock = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_stock.php');
 	$pair = "pg_product_pair_name(\$row['name'], \$row['short_description'])";
 
 	$choice = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
@@ -131,7 +131,7 @@ function test_product_pair_name_in_select_lists_and_sold_out_notices()
 	pg_assert_contains('pg_product_choice_label($row, ', $forms, 'get_product_options() takes that label');
 	pg_assert_contains("=> " . $pair, $stock, 'the sold out notice');
 
-	foreach (array('forms.php' => $forms, 'product_choice_search.php' => $choice, 'stock_sales.php' => $stock) as $file => $source) {
+	foreach (array('forms.php' => $forms, 'product_choice_search.php' => $choice, 'order_restore_stock.php' => $stock) as $file => $source) {
 		pg_assert_same(0, preg_match("/' - ' \\. (h\\()?\\\$row\\['short_description'\\]/", $source), $file . ' joins no empty name');
 	}
 }

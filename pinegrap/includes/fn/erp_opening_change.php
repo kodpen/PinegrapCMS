@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines_day.php');
 
 /**
  * The opening entry of an account: the one in one amount, or one of its
@@ -328,6 +329,20 @@ function erp_opening_change_log_words(array $entry, $money = 'erp_money_out_curr
 }
 
 /**
+ * The name the log keeps beside a change: the person signed in, or through
+ * the API the owner of the application.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function erp_opening_change_who($user_id)
+{
+    $name = (string) ($_SESSION['sessionusername'] ?? '');
+
+    return ($name !== '') ? $name : (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1");
+}
+
+/**
  * Change an account's opening balance, for the screen and the API alike.
  *
  * The account is locked first, as every posting locks it, so money that comes
@@ -335,7 +350,9 @@ function erp_opening_change_log_words(array $entry, $money = 'erp_money_out_curr
  *
  * @param int   $account_id
  * @param array $new      erp_opening_change_read()['new']; for a line its
- *                        line_id, number, date and due_date too
+ *                        line_id, number, date and due_date too, and its day
+ *                        and rate stay the entry's; for the day of all lines
+ *                        together all_lines => true and doc_date alone
  * @param int   $user_id
  * @param bool  $dry_run  Make every check and write nothing
  * @return array ['error' => plain text, '' when done, 'field' => 'date' where
@@ -358,11 +375,64 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
         return $fail(erp_db_error());
     }
 
+    // For the commit, which looks where the account ended (erp_tx_commit()).
+    $moved = function ($id, $currency, $day) use ($account_id, $user_id) {
+        $GLOBALS['_erp_tx_moves'][$account_id][(int) $id] = array(
+            'currency' => $currency,
+            'kind' => 'opening',
+            'doc_type' => '',
+            'doc_id' => 0,
+            'reverses' => 0,
+            'doc_date' => $day,
+            'created_by' => (int) $user_id,
+        );
+    };
+
+    if (!empty($new['all_lines'])) {
+        $day = (string) $new['doc_date'];
+        $done = erp_opening_lines_day_write($account_id, $day, $dry_run);
+
+        if ($done['error'] !== '') {
+            return $fail($done['error'], $done['field']);
+        }
+
+        if ($dry_run || !$done['changed']) {
+            erp_tx_rollback();
+
+            return array('error' => '', 'field' => '', 'changed' => $done['changed']);
+        }
+
+        foreach (array_keys($done['moves']) as $id) {
+            $moved($id, $done['currency'], $day);
+        }
+
+        if (!erp_account_refresh_balance($account_id) || !erp_tx_commit()) {
+            return $fail(erp_db_error());
+        }
+
+        log_activity(lang(array(
+            'string' => 'erp opening balance of account #{var:1} ({var:2}) in {var:3} line(s) was moved from {var:4} to {var:5}',
+            'vars' => array($account_id, $done['title'], count($done['moves']), $done['from'], $day),
+        )), erp_opening_change_who($user_id));
+
+        return array('error' => '', 'field' => '', 'changed' => true);
+    }
+
     $line_id = (int) ($new['line_id'] ?? 0);
     $entry = erp_opening_entry($account_id, true, $line_id);
 
     if (!$entry) {
         return $fail(erp_opening_none_text($account_id));
+    }
+
+    // A line stands on the day of all lines, which may have been moved since
+    // its form was read.
+    if ($line_id > 0) {
+        $new = array_intersect_key($entry, array_flip(array('doc_date', 'exchange_rate', 'exchange_rate_date', 'exchange_rate_source'))) + $new;
+
+        if ((string) $new['date'] > (string) $entry['doc_date']) {
+            return $fail(lang('An old document is not dated after the opening balance.'));
+        }
     }
 
     $base = erp_base_currency();
@@ -426,16 +496,7 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
         return $fail(erp_db_error());
     }
 
-    // For the commit, which looks where the account ended (erp_tx_commit()).
-    $GLOBALS['_erp_tx_moves'][$account_id][(int) $entry['id']] = array(
-        'currency' => $currency,
-        'kind' => 'opening',
-        'doc_type' => '',
-        'doc_id' => 0,
-        'reverses' => 0,
-        'doc_date' => $changed['doc_date'],
-        'created_by' => (int) $user_id,
-    );
+    $moved($entry['id'], $currency, $changed['doc_date']);
 
     if (!erp_tx_commit()) {
         return $fail(erp_db_error());
@@ -444,7 +505,7 @@ function erp_opening_change($account_id, array $new, $user_id, $dry_run = false)
     log_activity(lang(array(
         'string' => 'erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}',
         'vars' => array($account_id, (string) $entry['title'], erp_opening_change_log_words($entry), erp_opening_change_log_words($changed + $entry)),
-    )), $_SESSION['sessionusername'] ?? '');
+    )), erp_opening_change_who($user_id));
 
     return array('error' => '', 'field' => '', 'changed' => true);
 }

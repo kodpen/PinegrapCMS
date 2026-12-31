@@ -220,6 +220,29 @@ function test_erp_several_orders_money_is_owed_for_the_orders_own_lines()
 	pg_assert_same(20000, $owed($row(10000), 10000, 20000, array(), array('receipts' => $row(20000))), 'the other order\'s receipt is on the same invoice');
 }
 
+// Goods of one order worth 200.00 were credited before the payment; the rest,
+// 100.00, was paid, and goods of the other order worth 40.00 came back since.
+function test_erp_several_orders_money_owed_is_offered_on_the_order_it_was_paid_for()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+
+	$row = function ($amount) {
+		return array(array('currency' => 'USD', 'amount' => $amount, 'amount_base' => $amount, 'doc_date' => '2026-01-05'));
+	};
+	$owed = function ($back, $over, $refunds, $other) use ($row) {
+		return erp_order_flow_money_shared(array('currency' => 'USD', 'in' => 0, 'worth' => 0, 'owed' => 0), $row(10000), $refunds, array('worth' => 6000, 'back' => $back, 'settled' => 0, 'over' => $over),
+			array('receipts' => array(), 'refunds' => $other['refunds'], 'settled' => $other['settled'], 'over' => array($other)), 'USD', function () { return 1.0; })['owed'];
+	};
+	$none = array('over' => 0, 'refunds' => array(), 'settled' => 0);
+	$paid = array('over' => 4000) + $none;
+
+	pg_assert_same(0, $owed(20000, 0, array(), $paid), 'nothing came in for the credited goods');
+	pg_assert_same(4000, $owed(4000, 4000, array(), $none), 'the order whose goods were paid for');
+	pg_assert_same(0, $owed(4000, 4000, $row(4000), $none), 'paid back');
+	pg_assert_same(0, $owed(20000, 0, array(), array('refunds' => $row(4000)) + $paid), 'and then neither is owed more');
+	pg_assert_same(4000, $owed(20000, 0, array(), $none), 'a part paid before the goods came back is owed on the order that gave them back');
+}
+
 // Order 22's part of invoice 3 is 300.00, of 420.00.
 function test_erp_several_orders_an_order_never_cancels_the_invoice_it_shares()
 {

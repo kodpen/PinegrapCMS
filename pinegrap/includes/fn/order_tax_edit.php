@@ -84,14 +84,17 @@ function pg_order_tax_edit_document(array $order)
 
     $order_id = (int) ($order['id'] ?? 0);
 
-    foreach (array('erp_invoices' => " AND direction = 'sales' AND doc_type = 'invoice'", 'erp_waybills' => '') as $table => $kind) {
-        if (pg_schema_has($table, 'order_id')
-            && ((int) db_value("SELECT id FROM " . $table . " WHERE order_id = '" . $order_id . "'" . $kind . " AND status <> 'cancelled' LIMIT 1") > 0)) {
+    // Its own invoice, or one it shares with other orders.
+    if (pg_schema_has('erp_invoices', 'order_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+        if (erp_invoice_of_order($order_id) > 0) {
             return true;
         }
     }
 
-    return false;
+    return pg_schema_has('erp_waybills', 'order_id')
+        && ((int) db_value("SELECT id FROM erp_waybills WHERE order_id = '" . $order_id . "' AND status <> 'cancelled' LIMIT 1") > 0);
 }
 
 /**

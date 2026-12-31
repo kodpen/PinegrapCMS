@@ -108,6 +108,8 @@ if ($gift_card_sent_with_purchase || ((isset($_POST['submit_apply_gift_card']) =
     // The purchase comes back with what was chosen and typed on the page, as
     // when submit_order() refuses it; the BLIK code is never kept.
     if ($gift_card_sent_with_purchase) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+        pg_order_preview_billing_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
         pg_payment_posted_secret('payment_blik_code');
         $liveform->add_fields_to_session();
         pg_liveform_single_values($liveform, array_keys($_POST));
@@ -287,6 +289,8 @@ if ($gift_card_sent_with_purchase || ((isset($_POST['submit_apply_gift_card']) =
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 
         if (pg_order_gift_card_recipients_missing($_SESSION['ecommerce']['order_id'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+            pg_order_preview_billing_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
             include_once('liveform.class.php');
             $liveform = new liveform('order_preview');
             $liveform->mark_error('', pg_gift_card_recipients_missing_error());

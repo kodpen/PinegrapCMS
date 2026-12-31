@@ -37,7 +37,7 @@ $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGE
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number, order_date INTEGER DEFAULT 0, po_number DEFAULT '')");
 $pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1)");
 $pdo->exec("INSERT INTO erp_accounts VALUES (7, 'Lines', 'TRY'), (8, 'One amount', 'TRY'), (9, 'Euro', 'EUR')");
-function sql($sql) { return preg_replace(array('/\bIF\(/', '/ (FORCE|USE) INDEX ?\([^)]*\)/'), array('"IF"(', ''), $sql); }
+function sql($sql) { return preg_replace(array('/\bIF\(/', '/ (FORCE|USE) INDEX ?\([^)]*\)/', '/ FOR UPDATE$/'), array('"IF"(', '', ''), $sql); }
 function db_items($sql) { return $GLOBALS['pdo']->query(sql($sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $value = $GLOBALS['pdo']->query(sql($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
