@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /**
  * The system widgets a template may show: those that only show something. A
@@ -41,7 +42,8 @@ function ws_keeper_page_widgets()
 
 /**
  * What a text of the design holds that no template may: a form other than a
- * search by address, or code a browser or the server runs. Pure.
+ * search by address, or code a browser or the server runs. One that could not
+ * be read to its end may hold it. Pure.
  *
  * @param string $text
  * @return string '' | form | code
@@ -55,22 +57,24 @@ function ws_keeper_page_markup_why($text)
     }
 
     // Its data for search engines runs nothing.
-    $text = (string) preg_replace('~<script\b[^>]*\btype\s*=\s*["\']?application/ld\+json\b[^>]*>.*?</script\s*>~is', '', $text);
+    $read = true;
+    $text = ws_keeper_reading('replace', '~<script\b[^>]*\btype\s*=\s*["\']?application/ld\+json\b[^>]*>.*?</script\s*>~is', $text, $read, '');
 
-    if (preg_match('~<(script|iframe|object|embed)\b|pg-custom-php|<\?(php|=)~i', $text)) {
+    if (ws_keeper_reading('match', '~<(script|iframe|object|embed)\b|pg-custom-php|<\?(php|=)~i', $text, $read) || !$read) {
         return 'code';
     }
 
     // A search sends what is typed in the address and has no other field.
-    $text = (string) preg_replace_callback('~<form\b([^>]*)>(.*?)</form\s*>~is', function ($match) {
-        $posts = preg_match('~\bmethod\s*=\s*["\']?\s*post~i', $match[1]);
-        $search = preg_match('~<input\b[^>]*\btype\s*=\s*["\']?search\b~i', $match[2]) || preg_match('~\brole\s*=\s*["\']?search\b~i', $match[1]);
-        $other = preg_match('~<(textarea|select)\b|<input\b[^>]*\btype\s*=\s*["\']?(password|email|tel|file|number|date|checkbox|radio)\b~i', $match[2]);
+    $text = ws_keeper_reading('replace', '~<form\b([^>]*)>(.*?)</form\s*>~is', $text, $read, function ($match) use (&$read) {
+        $posts = ws_keeper_reading('match', '~\bmethod\s*=\s*["\']?\s*post~i', $match[1], $read);
+        $search = ws_keeper_reading('match', '~<input\b[^>]*\btype\s*=\s*["\']?search\b~i', $match[2], $read) || ws_keeper_reading('match', '~\brole\s*=\s*["\']?search\b~i', $match[1], $read);
+        $other = ws_keeper_reading('match', '~<(textarea|select)\b|<input\b[^>]*\btype\s*=\s*["\']?(password|email|tel|file|number|date|checkbox|radio)\b~i', $match[2], $read);
 
         return (!$posts && $search && !$other) ? '' : $match[0];
-    }, $text);
+    });
+    $form = ws_keeper_reading('match', '~<(form|input|textarea|select)\b~i', $text, $read);
 
-    return preg_match('~<(form|input|textarea|select)\b~i', $text) ? 'form' : '';
+    return !$read ? 'code' : ($form ? 'form' : '');
 }
 
 /**
@@ -111,8 +115,9 @@ function ws_keeper_page_tree_why($node)
 }
 
 /**
- * Whether a page's name says it is a legal page or a step of an order. Pure
- * but for the words of the legal items in the panel's language.
+ * Whether a page's name says it is a legal page or a step of an order. One
+ * that could not be read may be a legal page's. Pure but for the words of the
+ * legal items in the panel's language.
  *
  * @param string $name a page's name, or a title
  * @return string '' | legal | checkout
@@ -122,29 +127,37 @@ function ws_keeper_page_name_why($name)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
 
-    $folded = (string) preg_replace('/-\d+$/', '', pg_site_plan_address((string) $name));
+    $folded = pg_site_plan_address((string) $name);
+    // Folded by a pattern too, which gives an empty name where it gave up.
+    $read = (preg_last_error() === PREG_NO_ERROR) && mb_check_encoding((string) $name, 'UTF-8');
+    $folded = ws_keeper_reading('replace', '/-\d+$/', $folded, $read, '');
     $own = pg_site_legal_names();
 
     foreach (pg_site_legal_items() as $key => $item) {
         foreach (array($item['is'], $item['maybe']) as $pattern) {
-            if (($pattern !== '') && preg_match($pattern, $folded)) {
+            if (($pattern !== '') && ws_keeper_reading('match', $pattern, $folded, $read)) {
                 return 'legal';
             }
         }
 
-        if ($folded === pg_site_plan_address($own[$key] ?? '')) {
+        $said = pg_site_plan_address($own[$key] ?? '');
+        $read = $read && (preg_last_error() === PREG_NO_ERROR);
+
+        if ($folded === $said) {
             return 'legal';
         }
     }
 
-    return preg_match('/^(shopping-)?(cart|basket)$|^(express-)?(checkout|order|payment|pay)(-(page|form|preview|receipt|step|details|information))?$|^(alisveris-)?sepet(im|iniz)?$|^(guvenli-)?(odeme|siparis)(-(sayfasi|formu|onayi|ozeti|adimi|bilgileri))?$|^kasa$/', $folded)
-        ? 'checkout' : '';
+    $step = ws_keeper_reading('match', '/^(shopping-)?(cart|basket)$|^(express-)?(checkout|order|payment|pay)(-(page|form|preview|receipt|step|details|information))?$|^(alisveris-)?sepet(im|iniz)?$|^(guvenli-)?(odeme|siparis)(-(sayfasi|formu|onayi|ozeti|adimi|bilgileri))?$|^kasa$/', $folded, $read);
+
+    return !$read ? 'legal' : ($step ? 'checkout' : '');
 }
 
 /**
  * The parts a template's design is drawn from: its tree, and each shared
  * component in it, nested ones too, with what kind of widget it is. A
- * component that is gone is named, as nobody knows what it held.
+ * component that is gone is named, as nobody knows what it held, and so is a
+ * part that is no whole JSON.
  *
  * @param string $tree_json
  * @return array trees (array[]), kinds (string[]), lost (bool)
@@ -153,30 +166,47 @@ function ws_keeper_page_parts($tree_json)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php');
 
-    $out = array('trees' => array(json_decode((string) $tree_json, true)), 'kinds' => array(), 'lost' => false);
-    $ask = pg_sw_tree_shared_ids($tree_json);
+    $lost = false;
+    $part = function ($json) use (&$lost) {
+        $value = json_decode((string) $json, true);
+        $lost = $lost || (($value === null) && !in_array(trim((string) $json), array('', 'null'), true));
+
+        return $value;
+    };
+    $shared = function ($json) use (&$lost) {
+        // Read here first, so that an error found after is of the list alone.
+        ws_keeper_reading('match', '/"sharedId"/i', $json, $read);
+        $ids = pg_sw_tree_shared_ids($json);
+        $lost = $lost || !$read || (preg_last_error() !== PREG_NO_ERROR);
+
+        return $ids;
+    };
+    $out = array('trees' => array($part($tree_json)), 'kinds' => array(), 'lost' => false);
+    $ask = $shared($tree_json);
     $seen = array();
 
     while ($ask) {
         $rows = (array) db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(', ', array_map('intval', $ask)) . ")");
-        $out['lost'] = $out['lost'] || (count($rows) < count($ask));
+        $lost = $lost || (count($rows) < count($ask));
         $seen = array_merge($seen, $ask);
         $inside = array();
 
         foreach ($rows as $row) {
-            $config = json_decode((string) $row['system_region_config'], true);
-            $out['trees'][] = json_decode((string) $row['tree_json'], true);
+            $config = $part($row['system_region_config']);
+            $out['trees'][] = $part($row['tree_json']);
 
             if (is_array($config) && $config) {
                 $out['trees'][] = $config;
                 $out['kinds'][] = is_string($config['regionType'] ?? null) ? $config['regionType'] : '?';
             }
 
-            $inside = array_merge($inside, pg_sw_tree_shared_ids((string) $row['tree_json']));
+            $inside = array_merge($inside, $shared($row['tree_json']));
         }
 
         $ask = array_values(array_diff(array_unique($inside), $seen));
     }
+
+    $out['lost'] = $lost;
 
     return $out;
 }
