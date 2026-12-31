@@ -11,6 +11,7 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 ## What does a row show?
 - Picture (`ui/agent-marks-drawn.md`), name, `@handle`, one line of kind, the warning under it, one state pill, one action. At most five rows, a failed one first, then those that need something, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
 - Pills (`ws_assistants_list_state()`): Ready, Set-up waits, Seen 2 h ago (late), Not seen yet, Failed, Paused, Off. Off wins over what is missing for Pinegrap AI; Claude half set up and switched off reads Set-up waits.
+- Under the list: "12 of 15 people may use assistants · Choose people", which opens Use by person.
 - The action is "Edit"; "Finish the set-up" while the set-up waits (Claude: its steps `pgset-ws-claude-setup`; the others: their own drawer).
 
 ## How is one added?
@@ -25,8 +26,9 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 - A drawer drawn through `$pg_settings_modals` gets no `data-pgdrawer="open"` from `pg_settings_fragment()`: `ws_settings_assistant_own_drawer()` writes it itself in the settings window.
 
 ## How much does the pane read?
-- The number of queries does not grow with the agents, their open requests or the servers: 113 with none, 153 with 6 or 40 agents (measured with the row "Permissions"). What held it down: `ws_mcp_app_ahead()` (the servers' applications) and `ws_agent_door_asks_ahead()` (the agents' door requests), each one query.
-- The first request still holds every drawer (0.39 MB with none, 1.5 MB with 40 agents); reading a drawer when it is opened is open work of the plan: `ui/settings-late-fields-save-path.md`.
+- `settings_pane.php`, sandbox, PHP 8.6, warm, 2026-12-31 (Performance Log's queries; time without and with OPcache): no agent 86 queries, 0.22 MB, 0.26 and 0.21 s; 40 agents (20 of them models) with 40 open requests and 5 servers 92 queries, 1.38 MB, 0.30 and 0.25 s.
+- 6 agents: 92 queries too. What holds the count down: `ws_mcp_app_ahead()` (the servers' applications) and `ws_agent_door_asks_ahead()` (the agents' door requests), one query each.
+- Every drawer comes with this first answer, about 27 kB an agent. Why, and what reading one later would need: `ui/settings-late-fields-save-path.md`.
 
 Tests: `tests/settings_assistants_list_test.php`, `tests/settings_claude_row_test.php`, `tests/settings_ai_voice_rows_test.php`.
 

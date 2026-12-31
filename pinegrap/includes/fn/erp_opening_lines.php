@@ -383,8 +383,8 @@ function erp_opening_lines_named(array $settlements)
  *
  * @param int    $account_id
  * @param array  $lines    erp_opening_lines_read()['lines'], at least one
- * @param string $day      Y-m-d, the day the books start; an account that has
- *                         lines keeps theirs
+ * @param string $day      Y-m-d, the day the books start; refused where the
+ *                         lines the account has stand on another
  * @param array  $rate     exchange_rate, exchange_rate_date, exchange_rate_source
  * @param int    $user_id
  * @return string  Plain text, '' when done
@@ -423,7 +423,10 @@ function erp_opening_lines_post($account_id, array $lines, $day, array $rate, $u
             return $fail(lang('This account already has an opening balance.'));
         }
 
-        $day = (string) $entry['doc_date'];
+        // The dates and the rate were read for the day the form had.
+        if ((string) $entry['doc_date'] !== (string) $day) {
+            return $fail(lang('The opening day of this account was changed meanwhile. Look at it and save again.'));
+        }
     }
 
     $currency = ((string) $account['currency'] !== '') ? strtoupper((string) $account['currency']) : erp_base_currency();

@@ -49,7 +49,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `data-site-*`: 21 files; start at `data-site-overview.md`.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 7 files; start at `mail-api.md`.
-- `mail-phone-*`: 11 files; start at `mail-phone-overview.md`.
+- `mail-phone-*`: 12 files; start at `mail-phone-overview.md`.
 - `model-assistant-*`: 13 files; start at `model-assistants.md`.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 17 files; start at `pinegrap-ai-overview.md`.

@@ -158,10 +158,21 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
     $posted = array();
     $errors = array();
     $wrong = array('day' => '', 'rate' => '');
+    $moved = array('text' => $day_text, 'error' => '');
 
     if ($_POST) {
         validate_token_field();
+    }
 
+    // The day of the lines has a form of its own above the rows.
+    if ($has && (($_POST['erp_action'] ?? '') === 'opening_day')) {
+        $moved = erp_opening_lines_day_act($account_id, $_POST['opening_day'] ?? '', (int) $user['id']);
+
+        if ($moved['error'] === '') {
+            $liveform->add_notice($moved['notice']);
+            go(PATH . SOFTWARE_DIRECTORY . '/' . $self);
+        }
+    } elseif ($_POST) {
         $posted = is_array($_POST['lines'] ?? null) ? $_POST['lines'] : array();
         $rate_text = is_scalar($_POST['rate'] ?? null) ? trim((string) $_POST['rate']) : '';
         $rate = array('rate' => 1.0, 'rate_date' => $day, 'source' => 'base', 'error' => '');
@@ -172,6 +183,11 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
         }
 
         $wrong['day'] = ($day === '') ? lang('Please enter a valid date.') : erp_lock_refusal($day);
+
+        // The box of the day stands here only before the first line.
+        if ($has && ($wrong['day'] !== '')) {
+            $liveform->mark_error('_error', h($wrong['day']));
+        }
 
         if ($foreign && ($day !== '')) {
             $rate = erp_openings_rate($rate_text, erp_fx_rate_for($currency, $day), $currency, $day);
@@ -223,17 +239,17 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
                         </li>';
     }
 
-    $card = erp_opening_lines_list($has, $account_id, $currency) . '
+    $card = '
                 <div class="card pg-card my-7 overflow-hidden">
-                    <h2 class="card-header bg-reset border-0 pg-title-section text-break">' . h($has ? lang('More lines') : $label) . '</h2>
+                    <h2 class="card-header bg-reset border-0 pg-title-section text-break">' . h($has ? lang('More lines') : $label) . '</h2>' . (($has && !$foreign) ? '' : '
                     <div class="card-body">
-                        <div class="row g-5">
+                        <div class="row g-5">' . ($has ? '' : '
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="opening_date">' . lang('Date') . '</label>
-                                <input type="text" class="form-control' . $day_state['class'] . '" id="opening_date" name="opening_date" data-pg-date value="' . h($day_text) . '" maxlength="10" autocomplete="off"' . $day_state['attributes'] . ($has ? ' disabled' : '') . ' />
+                                <input type="text" class="form-control' . $day_state['class'] . '" id="opening_date" name="opening_date" data-pg-date value="' . h($day_text) . '" maxlength="10" autocomplete="off"' . $day_state['attributes'] . ' />
                                 ' . $day_state['line'] . '
                                 <div class="form-text">' . lang('The last day before you started here.') . '</div>
-                            </div>' . ($foreign ? '
+                            </div>') . ($foreign ? '
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="opening_rate">' . lang('Exchange Rate') . '</label>
                                 <input type="text" class="form-control text-end' . $rate_state['class'] . '" id="opening_rate" name="rate" value="' . h($rate_text) . '" maxlength="20" inputmode="decimal" autocomplete="off"' . $rate_state['attributes'] . ' />
@@ -241,7 +257,7 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
                                 <div class="form-text">' . lang('Left empty, the recorded rate of the date is used.') . '</div>
                             </div>' : '') . '
                         </div>
-                    </div>
+                    </div>') . '
                     <ul class="list-group list-group-flush">' . $rows . '</ul>
                     <div class="card-body text-end">
                         <a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings">' . lang('Cancel') . '</a>
@@ -249,7 +265,8 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
                     </div>
                 </div>';
 
-    erp_opening_lines_page($liveform, lang('Opening balance in lines'), lang('One row for each document that was open on the day you started. The balance is their sum.'), $self, $card);
+    erp_opening_lines_page($liveform, lang('Opening balance in lines'), lang('One row for each document that was open on the day you started. The balance is their sum.'), $self, $card, '',
+        erp_opening_lines_list($has, $account_id, $currency, $has ? erp_opening_lines_day_form($has, $foreign ? $currency : '', $self, $moved) : ''));
 }
 
 /**
@@ -258,9 +275,10 @@ function erp_opening_lines_entry_screen($user, array $account, $currency, $label
  * @param array  $lines  erp_opening_lines_rows()
  * @param int    $account_id
  * @param string $currency
+ * @param string $day       erp_opening_lines_day_form()
  * @return string  HTML, '' without one
  */
-function erp_opening_lines_list(array $lines, $account_id, $currency)
+function erp_opening_lines_list(array $lines, $account_id, $currency, $day = '')
 {
     if (!$lines) {
         return '';
@@ -293,9 +311,63 @@ function erp_opening_lines_list(array $lines, $account_id, $currency)
                     <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <h2 class="pg-title-section text-break mb-0"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . (int) $account_id . '">' . h((string) (erp_account_labels(array((int) $account_id))[(int) $account_id] ?? $lines[0]['title'])) . '</a></h2>
                         <span class="fw-bold">' . $side($sum < 0) . h(erp_money_out_currency(abs($sum), $currency)) . '</span>
-                    </div>
+                    </div>' . $day . '
                     <ul class="list-group list-group-flush">' . $rows . '</ul>
                 </div>';
+}
+
+/**
+ * Change the day of all lines as it was typed.
+ *
+ * @param int   $account_id
+ * @param mixed $typed
+ * @param int   $user_id
+ * @return array  ['text' => as typed, 'error' => plain text, 'notice' => plain text]
+ */
+function erp_opening_lines_day_act($account_id, $typed, $user_id)
+{
+    $text = is_scalar($typed) ? trim((string) $typed) : '';
+
+    if (($text === '') || !validate_date($text)) {
+        return array('text' => $text, 'error' => lang('Please enter a valid date.'), 'notice' => '');
+    }
+
+    $done = erp_opening_change($account_id, array('all_lines' => true, 'doc_date' => prepare_form_data_for_input($text, 'date')), $user_id);
+
+    return array('text' => $text, 'error' => $done['error'], 'notice' => $done['changed'] ? lang('The opening day of all lines was changed.') : lang('Nothing was changed.'));
+}
+
+/**
+ * The day the lines are booked on, with its own form.
+ *
+ * @param array  $lines    erp_opening_lines_rows(), at least one
+ * @param string $foreign  the account's currency where it is not the base
+ *                         currency, else ''
+ * @param string $action   the screen's own address
+ * @param array  $typed    text and error (erp_opening_lines_day_act())
+ * @return string  HTML
+ */
+function erp_opening_lines_day_form(array $lines, $foreign, $action, array $typed)
+{
+    $wrong = erp_openings_box_error('opening_day', $typed['error']);
+    // Told before anything is typed where it cannot change at all.
+    $closed = ($typed['error'] !== '') ? '' : erp_opening_lines_day_held($lines, erp_opening_lines_day_money($lines), $foreign);
+    $held = ($closed !== '') ? ' disabled' : '';
+
+    return '
+                    <div class="card-body">
+                        <form action="' . h($action) . '" method="post">
+                            ' . get_token_field() . '
+                            <input type="hidden" name="erp_action" value="opening_day" />
+                            <label class="form-label" for="opening_day">' . lang('Opening day') . '</label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div><input type="text" class="form-control' . $wrong['class'] . '" id="opening_day" name="opening_day" data-pg-date value="' . h($typed['text']) . '" maxlength="10" autocomplete="off"' . $wrong['attributes'] . $held . ' /></div>
+                                <button type="submit" class="pg-button pg-button-quiet flex-shrink-0"' . $held . '><i class="bi bi-calendar-check" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Change the day') . '</span></button>
+                            </div>
+                            ' . $wrong['line'] . (($closed !== '') ? '<p class="fg-secondary mt-3 mb-0" id="opening_day_closed">' . h($closed) . '</p>' : '') . '
+                            <div class="form-text">' . lang('The last day before you started here. It changes for all lines together; their own dates and amounts stay.') . '</div>
+                        </form>
+                    </div>';
 }
 
 /**
@@ -411,9 +483,10 @@ function erp_opening_line_change_screen($user, $account_id, $line_id, $currency,
  * @param string   $action  The form's own address
  * @param string   $card    HTML
  * @param string   $after   HTML under the form, with forms of its own
+ * @param string   $before  the same above it
  * @return void
  */
-function erp_opening_lines_page($liveform, $title, $description, $action, $card, $after = '')
+function erp_opening_lines_page($liveform, $title, $description, $action, $card, $after = '', $before = '')
 {
     erp_openings_page($liveform, array(
         'title' => $title,
@@ -427,6 +500,7 @@ function erp_opening_lines_page($liveform, $title, $description, $action, $card,
         'placeholder' => '',
         'hidden' => array(),
         'card' => $card,
+        'before' => $before,
         'after' => $after,
         'side' => erp_openings_side_card(lang('What a line does'), array(
             lang('Each line is aged by its own due date. Without one it is due on the date of the document.'),

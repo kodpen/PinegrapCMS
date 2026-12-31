@@ -20,7 +20,7 @@ module: sms_inbox
 
 ## Where does it go?
 - The SMS box: a `ws_mail_boxes` row with transport `sms` (step 11.0.199), written by the SMS card's Channel field (`sms_channel`, saved after the provider: `pg_sms_channel_check()` / `_save()`); name `SMS <number>` from the provider's sender, settings `{"app":"sms","provider":…}`. No channel: kept, switched off.
-- `ws_mail_phone_ingest()` as WhatsApp's (`workspace/mail-phone-conversations.md`): the hash is SHA-256 of `sms:<MessageSid>`, the contact the first one whose mobile is the number, the card's badge "SMS" (`bi-chat-dots`), the customer line "An SMS from …". Nothing is kept with the Workspace off, without a channel, or on a demo site: the SMS lives only as a conversation's item (owner, #9286).
+- `ws_mail_phone_ingest()` as WhatsApp's (`workspace/mail-phone-conversations.md`): the hash is SHA-256 of `sms:<MessageSid>`, the contact the only one whose mobile is the number (`workspace/mail-phone-shared-number.md`), the card's badge "SMS" (`bi-chat-dots`), the customer line "An SMS from …". Nothing is kept with the Workspace off, without a channel, or on a demo site: the SMS lives only as a conversation's item (owner, #9286).
 
 ## What does a stop word do?
 - It writes a marketing refusal for the number's contacts: `sms-incoming-stop-words.md`.

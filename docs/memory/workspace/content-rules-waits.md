@@ -4,7 +4,7 @@ description: A text an assistant writes for visitors waits for a person's press 
 ---
 
 ## What waits?
-- A change that writes a text on a kind visitors read (`ws_content_rules_kinds()`), on a site that has content rules, when its request read private material. It waits whatever would apply it by itself (a talk's "For this job", "Changes without asking", a flow box, an agent's tier): a person presses its card.
+- A change that writes a text on a kind visitors read (`ws_content_rules_kinds()`), on a site that has content rules, when its request read private material. It waits whatever would apply it by itself (a talk's "For this job", the permission window's stop "Without asking", a flow box, an agent's tier): a person presses its card.
 - Any text field of those kinds counts, not only the ones the rules are about. A price or a switch does not. A site without rules works as before.
 
 ## Why?

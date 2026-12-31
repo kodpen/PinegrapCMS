@@ -47,13 +47,13 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
 db('CREATE TABLE orders (id INTEGER, order_number INTEGER, status TEXT, paid_at INTEGER, total INTEGER, gift_card_short INTEGER, erp_invoice_id INTEGER, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT "", follows_order_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER)');
+db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)');
+db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, reverses_id INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT)');
 foreach (array(1 => 12000, 2 => 24000, 3 => 41000, 4 => 5000) as $id => $total) {
 	db("INSERT INTO orders (id, order_number, status, paid_at, total, gift_card_short, erp_invoice_id) VALUES ($id, 100$id, 'complete', 0, $total, 0, " . (($id === 4) ? 6 : 5) . ')');
-	db("INSERT INTO erp_invoice_items VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
+	db("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no) VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
 }
 db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (5, 0, 'PGF5', 77000), (6, 4, 'PGF6', 5000)");
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
@@ -168,10 +168,42 @@ function test_erp_shared_invoice_money_a_part_belongs_to_no_order()
 		$out[] = $read();
 		receipt(5, 57000);
 		$out[] = $read();
-		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 2, \'return\', 9000, 5)");
+		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 4, \'return\', 900, 6)");
 		$out[] = array_map("pg_order_erp_returned", array(1, 2, 3, 4));',
-		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 9000, 0, 0)),
-		'each its own total once the invoice is paid; a return is its own order\'s');
+		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 0, 0, 900)),
+		'each its own total once the invoice is paid; the return of an order\'s own invoice is its own');
+}
+
+// A return of the shared invoice holds 0 on its header, as the writer leaves
+// it: its lines name the orders. Order 2 gives goods back before the payment,
+// orders 1 and 3 after it.
+function test_erp_shared_invoice_money_what_went_back_is_the_orders_own()
+{
+	erp_shared_invoice_money_test_check('
+		$back = function ($id, $at, $lines) {
+			$total = 0;
+			foreach ($lines as $n => $line) {
+				db("INSERT INTO erp_invoice_items VALUES ($id, $line[0], $n, $line[1], $line[2], $line[3], 0)");
+				$total += $line[1] - $line[2] + $line[3];
+			}
+			db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id, created_at) VALUES ($id, 0, \'return\', $total, 5, $at)");
+		};
+		$read = function ($of) { return array_map($of, array(1, 2, 3)); };
+		$back(7, 900, array(array(2, 8000, 500, 1500)));
+		$out = array($read("pg_order_erp_returned"));
+		receipt(5, 68000);
+		db("UPDATE erp_invoices SET status = \'paid\' WHERE id = 5");
+		db("UPDATE orders SET paid_at = 1000 WHERE erp_invoice_id = 5");
+		$out[] = $read("pg_order_erp_received");
+		$back(8, 1100, array(array(1, 12000, 0, 0), array(3, 1000, 0, 200)));
+		$out[] = $read("pg_order_erp_returned");
+		$out[] = $read("pg_order_erp_received");
+		db("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 8");
+		$out[] = $read("pg_order_erp_returned");
+		db("UPDATE orders SET paid_at = 0 WHERE id = 2");
+		$out[] = $read("pg_order_erp_received");',
+		array(array(0, 9000, 0), array(12000, 15000, 41000), array(12000, 9000, 1200), array(12000, 15000, 41000), array(0, 9000, 0), array(12000, 15000, 41000)),
+		'the parts come to the receipt of 680.00; what goes back once it is paid had been paid for');
 }
 
 function test_erp_shared_invoice_money_finds_an_invoice_by_one_of_its_orders()
