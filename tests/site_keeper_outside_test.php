@@ -216,6 +216,39 @@ function test_site_keeper_outside_a_customer_is_told_as_little()
 	}
 }
 
+// What was closed because it could not be read is in the run's record, as it is
+// for the site's own runner: the number alone, and only this answer's.
+function test_site_keeper_outside_what_was_not_read_is_counted()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+
+	if (!class_exists('PgKeeperLeastTest\\S', false)) {
+		$own = '';
+
+		foreach (array('ws_keeper_outside_least', 'ws_keeper_unread_kept') as $function) {
+			$own .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source($function));
+		}
+
+		eval('namespace PgKeeperLeastTest; class S { public static $kept = array(); }
+			function ws_assist_config_change($job, $change) { S::$kept[] = array($job, $change(array("keeper" => array("calls" => 1)))["keeper"]); } ' . $own);
+	}
+
+	$read = function ($type, $notes) {
+		\PgKeeperLeastTest\S::$kept = array();
+		ws_keeper_unread(4);
+		ws_keeper_outside_calling(array('job' => 9, 'request' => 5, 'name' => 'read_record', 'args' => array('type' => $type, 'id' => 7)));
+		$told = \PgKeeperLeastTest\ws_keeper_outside_least(200, array('id' => 7, 'notes' => $notes, 'items' => array(array('name' => $notes))));
+		ws_keeper_outside_calling(array());
+
+		return array($told['notes'], \PgKeeperLeastTest\S::$kept);
+	};
+
+	pg_assert_same(array('[covered]', array(array(9, array('unread' => 2, 'calls' => 1)))), $read('order', "Ring \xFF me"));
+	pg_assert_same(array('Ring me', array()), $read('order', 'Ring me'), 'all read, nothing to keep');
+	pg_assert_same(array('x', array()), $read('product', 'x'), 'the site\'s own');
+	ws_keeper_unread(null);
+}
+
 /**
  * ws_keeper_outside_heard() as it stands in the source: what one call of a
  * run leaves, as job, opened and what the run was told by.

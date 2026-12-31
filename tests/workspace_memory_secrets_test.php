@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
+require_once(__DIR__ . '/helpers/numbers_beside.php');
 
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
@@ -141,6 +143,28 @@ function test_workspace_memory_secrets_cards()
 		'9792 0303 9444 0796',
 		'Paid with the card of the account, 4111111111111111',
 		'٤١١١ ١١١١ ١١١١ ١١١١',
+	), 'card');
+}
+
+// Digits beside a card's number hide it nowhere: the whole list, one by one.
+function test_workspace_memory_secrets_a_card_with_digits_beside_it()
+{
+	$missed = array();
+
+	foreach (pg_test_numbers_beside(array('card', 'groups')) as $what => $text) {
+		if (ws_memory_secret_kind($text) !== 'card') {
+			$missed[] = $what;
+		}
+	}
+
+	pg_assert_same(array(), $missed);
+
+	workspace_memory_secrets_test_rows(array(
+		'4111 1111 1111 1111 123',
+		'3782 822463 10005 1234',
+		'12 3782 822463 10005',
+		'2026 3056 930902 5904 12',
+		'1234 4111 1111 1111 1111 1234 1234',
 	), 'card');
 }
 
@@ -294,7 +318,44 @@ function test_workspace_memory_secrets_fields()
 		pg_assert_true(ws_memory_secret_message($kind) !== '');
 	}
 
-	pg_assert_same(4, count(array_unique(array_map('ws_memory_secret_message', array('password', 'key', 'private_key', 'card', 'email', 'phone')))));
+	pg_assert_same(5, count(array_unique(array_map('ws_memory_secret_message', array('password', 'key', 'private_key', 'card', 'email', 'phone', 'unread')))));
+}
+
+// Where a pattern gave up nobody knows what the text holds: it is not kept.
+function test_workspace_memory_secrets_a_text_not_read_is_not_kept()
+{
+	$texts = array(
+		'password'    => 'Short sentences for the depot, and the password is hunter22',
+		'key'         => 'Short sentences for the depot, API key: 9f8e7d6c5b4a39281706',
+		'private_key' => '-----BEGIN PRIVATE' . " KEY-----\n" . str_repeat('MIIEvQIBADANBgkqhkiG9w0B', 3),
+		'card'        => 'Short sentences for the depot, 4111 1111 1111 1111',
+		'email'       => 'Short sentences for the depot, jo@doe.com',
+		'phone'       => 'Short sentences for the depot, 0532 123 45 67',
+	);
+	$unread = 0;
+
+	foreach ($texts as $kind => $text) {
+		pg_assert_same($kind, ws_memory_secret_kind($text));
+
+		foreach (array(0, 1, 2, 3, 5, 8, 12, 20, 35, 60, 100, 200, 400, 1000) as $steps) {
+			$found = pg_test_patterns_stopped(function () use ($text) {
+				return ws_memory_secret_kind($text);
+			}, $steps);
+			$unread += ($found === 'unread') ? 1 : 0;
+			pg_assert_true(in_array($found, array($kind, 'unread'), true), $kind . ' at ' . $steps . ': "' . $found . '"');
+		}
+	}
+
+	pg_assert_true($unread > 20, 'texts were not read: ' . $unread);
+
+	$clean = array('title' => 'Style', 'text' => 'Short sentences.', 'project' => 'Shop', 'tags' => array('style'));
+	$fault = pg_test_patterns_stopped(function () use ($clean) {
+		return ws_memory_secret_fault($clean, true);
+	});
+	pg_assert_same(array('title', 'unread'), array($fault['field'] ?? null, $fault['kind'] ?? null));
+	pg_assert_same(lang('This text could not be checked for passwords, keys and card numbers, so memory does not keep it. Shorten it and try again.'), $fault['error']);
+	pg_assert_same(null, ws_memory_secret_fault($clean, true), 'read, it is kept');
+	pg_assert_same('', ws_memory_secret_kind("\u{200B}\u{00AD}"), 'a text nobody sees was read');
 }
 
 // A long text is read quickly, whatever it is made of.
@@ -302,12 +363,14 @@ function test_workspace_memory_secrets_speed()
 {
 	$start = microtime(true);
 
+	// A title that names a password is read in one text with the entry's own.
+	$long = WS_MEMORY_TITLE_MAX + 2 + WS_MEMORY_TEXT_MAX;
+
 	foreach (array('password ', 'the password for a ', '4111 ', '0 5 ', 'a@', 'token: a-', '+9 ', 'şifre: ', 'a1.') as $piece) {
-		ws_memory_secret_kind(mb_substr(str_repeat($piece, 4000), 0, 4000));
-		pg_assert_same(PREG_NO_ERROR, preg_last_error(), 'the patterns stay inside their limit');
+		pg_assert_true(ws_memory_secret_kind(mb_substr(str_repeat($piece, $long), 0, $long)) !== 'unread', 'the patterns stay inside their limit');
 	}
 
-	pg_assert_true((microtime(true) - $start) < 2, 'nine hard texts of 4,000 characters');
+	pg_assert_true((microtime(true) - $start) < 2, 'nine hard texts of ' . $long . ' characters');
 }
 
 function test_workspace_memory_secrets_unchanged_words()
