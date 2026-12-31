@@ -72,6 +72,8 @@ function test_contact_merged_tag_is_of_the_day_of_its_text()
 	pg_assert_same(array('contact:7', 'contact:30'), $got['added'], 'a tag the change put in is of today');
 	pg_assert_same(array('contact:7', 'contact:30'), $got['again'], 'and stays so when the text is changed again');
 	pg_assert_same(array('contact:30'), $got['kept'], 'a tag the text had is of its day');
+	pg_assert_same(array('contact:7', 'contact:30'), $got['copy 50'], 'a new copy takes a tag put in later as its message keeps it');
+	pg_assert_same(array('contact:30'), $got['copy 60'], 'and one of the message\'s day as of that day');
 }
 
 // Whoever writes the tags of a text that was there before says when it was
@@ -82,7 +84,7 @@ function test_contact_merged_tag_callers()
 		'ws_message_edit' => array(1, "(int) \$message['created_at'], \$old_tokens)"),
 		'ws_thread_copy_sync' => array(2, "(int) \$message['created_at']"),
 		'ws_task_update' => array(1, "(int) \$task['created_at'], ws_tokens(\$task['description']))"),
-		'_pg_privacy_ws_message_write' => array(1, "(int) \$message['created_at'])"),
+		'_pg_privacy_ws_message_write' => array(1, "(int) (\$at ?? \$message['created_at']))"),
 	);
 
 	foreach ($stores as $function => $expected) {

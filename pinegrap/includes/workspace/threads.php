@@ -2142,7 +2142,13 @@ function ws_thread_copy_sync($message_id)
     db("INSERT INTO ws_thread_copies (channel_message_id, thread_channel_id, thread_message_id, title, created_at)
         VALUES ('" . $copy_id . "', '" . (int) $channel['id'] . "', '" . (int) $message['id'] . "', '" . e((string) $channel['name']) . "', '" . $now . "')");
 
-    ws_refs_store('message', $copy_id, (int) $parent['id'], ws_tokens($message['body']), (int) $message['created_at']);
+    // Which of its contacts are of the message's day, the message's own tags
+    // say; the copy has none yet.
+    $tokens = ws_tokens($message['body']);
+    $dated = ws_ref_contacts_dated('message', (int) $message['id'], $tokens);
+    ws_refs_store('message', $copy_id, (int) $parent['id'], $tokens, (int) $message['created_at'], array_filter($tokens, function ($token) use ($dated) {
+        return ($token['type'] === 'contact') && in_array((int) $token['id'], $dated, true);
+    }));
 
     // A task card: the task's own message is the channel's, which outlives
     // the discussion.
