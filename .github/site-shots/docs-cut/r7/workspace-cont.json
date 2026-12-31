@@ -1,0 +1,11 @@
+{
+"slug": "workspace-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "and Do not touch lists what it never changes.",
+"new": "and Do not touch lists what it never changes, the <a href=\"/site-settings#assistants-and-agents-permissions\">site's own list</a> first."
+}
+]
+}

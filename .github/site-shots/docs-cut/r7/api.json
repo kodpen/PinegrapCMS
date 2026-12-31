@@ -1,0 +1,19 @@
+{
+"slug": "api",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "They are read only: answering, erasing or refusing stays in the Privacy centre. Proof links, export files and IP addresses are never returned. AI assistant keys do not get the scope.",
+"new": "Answering, erasing and refusing stay in the Privacy centre. Proof links, export files and IP addresses are never returned. AI assistant keys get neither this scope nor the next one."
+},
+{
+"op": "part-append",
+"arg": [
+"resources-privacy"
+],
+"html": "<p>From 2026.11.0, <code>POST /privacy/requests</code> (<code>privacy:write</code>, with a dry run) opens a request to erase a person's data. Send <code>email</code> and, if you have them, <code>name</code>, <code>message</code> and <code>received_on</code>, the day the person asked. The call erases nothing and mails nobody: a person checks who asks and decides in the Privacy centre, with 30 days to do it. A new request answers 201. If an erasure request for that address is open already, you get that one back with 200 and nothing is written. Follow it with <code>GET /privacy/requests/{id}</code>; once closed, its <code>result</code> is <code>erased</code>, <code>sent</code> or <code>refused</code>. The owner of the key has to be a manager or above.</p>",
+"ids": []
+}
+]
+}

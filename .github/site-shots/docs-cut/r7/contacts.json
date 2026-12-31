@@ -1,0 +1,14 @@
+{
+"slug": "contacts",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"privacy-centre-requests"
+],
+"html": "<p>From 2026.11.0 a connected system, your help desk for example, can open an erasure request <a href=\"/api#resources-privacy\">over the API</a>. It comes into the same box, marked <strong>Sent by an application, not proven</strong>, and managers see it in the bell. Nothing has been erased at that point. Check who asks and answer it like any other request.</p>",
+"ids": []
+}
+]
+}

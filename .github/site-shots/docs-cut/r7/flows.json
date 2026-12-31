@@ -1,0 +1,11 @@
+{
+"slug": "flows",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Do not touch</strong> lists what it never changes.",
+"new": "<strong>Do not touch</strong> starts with the <a href=\"/site-settings#assistants-and-agents-permissions\">site's own list</a>, locked, and you can add more records under it for this box."
+}
+]
+}

@@ -1,0 +1,14 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"assistants-and-agents-permissions"
+],
+"html": "<p><strong>Do not touch</strong> has a row of its own. Put the pages, forms, products and files there that no <a href=\"/flows#assistant-box\">flow</a> and no duty of the <a href=\"/site-keeper\">Site keeper</a> should ever change; they can still be read. Press <strong>Edit</strong> to search for a record and add it, or untick one to take it off. A flow's box or a duty may add records of its own to your list, but it can't take yours off. Only an administrator changes the list.</p>",
+"ids": []
+}
+]
+}

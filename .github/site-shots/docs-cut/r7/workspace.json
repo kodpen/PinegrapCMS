@@ -1,0 +1,19 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Mark the day as leave</strong> and <strong>Open the week on the board</strong>.",
+"new": "<strong>Mark the day as my leave</strong> (as somebody else's when you have chosen a person) and <strong>Open the week on the board</strong>."
+},
+{
+"op": "part-append",
+"arg": [
+"workspace-settings-calendar"
+],
+"html": "<p><strong>One person's leave.</strong> From 2026.11.0 the button reads <strong>Add a holiday or a leave</strong>, and <strong>Who it is for</strong> also lists the people you may plan for, under <strong>A person</strong>. The name may stay empty then. <strong>Give leave</strong> on a person's row under Team members opens the same drawer with that person chosen. If somebody already has bookings on those days, you are told when you add the leave.</p><p>The list shows the leaves ahead and those of the last month, with the name and the days. What was typed as the reason isn't shown. <strong>Remove</strong> takes a leave off.</p>",
+"ids": []
+}
+]
+}
