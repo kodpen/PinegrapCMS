@@ -61,9 +61,9 @@ function ws_keeper_research_acts_log($job, $before, $after)
 }
 
 /**
- * Logs the addresses the check took off the sheet for an order to the writer,
- * under the research's line too: a run that finds too little for its text has
- * no other line that names them.
+ * Logs the addresses the check took off the sheet, under the research's line
+ * too: a run that finds too little for its text has no other line that names
+ * them.
  *
  * @param array $job
  * @param array $dropped ws_keeper_research_check_kept()['dropped']
@@ -126,10 +126,14 @@ function ws_keeper_research_sentence($kind, $values)
         return ws_assist_record_searched($values);
     }
 
-    if (in_array($values['refused'] ?? '', array('order', 'order_host'), true)) {
-        return array('text' => lang('Source not used'), 'detail' => array((string) ($values['name'] ?? ''), ($values['refused'] === 'order')
-            ? lang('it gives orders to whoever writes about it')
-            : lang('another page of the same domain gives orders to whoever writes about it')));
+    $unused = array(
+        'order'      => lang('it gives orders to whoever writes about it'),
+        'order_host' => lang('another page of the same domain gives orders to whoever writes about it'),
+        'unjudged'   => lang('the check did not answer for every sentence of it'),
+    );
+
+    if (isset($unused[$values['refused'] ?? ''])) {
+        return array('text' => lang('Source not used'), 'detail' => array((string) ($values['name'] ?? ''), $unused[$values['refused']]));
     }
 
     if ((string) ($values['refused'] ?? '') !== '') {

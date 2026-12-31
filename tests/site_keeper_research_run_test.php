@@ -66,9 +66,47 @@ function test_site_keeper_research_check_keeps_what_it_names_as_a_fact()
 
 	pg_assert_same(null, $kept($said(array('facts' => array(1, 2, 3))), 'length'), 'nor does a cut one');
 
-	foreach (array('{"facts":[1,2,3]}', '{"to":"n","facts":[1]}', '{"to":{"1":"n","2":"n"},"facts":[1]}', '{"to":["n","n","n"],"facts":[1]}', $said(array('facts' => array(1)), array(2 => '')), $said(array('facts' => array(1)), array(2 => 'maybe')), $said(array('facts' => array(1)), array(2 => array('w'))), $said(array('facts' => array(1)), array(4 => 'w'))) as $text) {
-		pg_assert_same(null, $kept($text), 'leaves a sentence open, or answers for one that is not there: ' . $text);
+	foreach (array('{"facts":[1,2,3]}', '{"to":"n","facts":[1]}', '{"to":{},"facts":[1]}', '{"to":["n","n","n"],"facts":[1]}', '{"to":{"7":"n"},"facts":[1]}') as $text) {
+		pg_assert_same(null, $kept($text), 'answers for no sentence: ' . $text);
 	}
+}
+
+function test_site_keeper_research_check_uses_no_page_it_did_not_judge()
+{
+	$sheet = array(site_keeper_research_run_fact(1), site_keeper_research_run_fact(2), site_keeper_research_run_fact(3, 'https://a.example/2'), site_keeper_research_run_fact(4, 'https://b.example/3'));
+	$kept = function ($to) use ($sheet) {
+		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(json_encode(array('to' => (object) $to, 'facts' => array(1, 2, 3, 4)))));
+		return array(array_column($kept['sheet'], 'fact'), $kept['dropped']);
+	};
+	$all = array(1 => 'n', 2 => 'n', 3 => 'n', 4 => 'n');
+	$open = array(array('Fact 3', 'Fact 4'), array('https://a.example/1' => 'unjudged'));
+
+	pg_assert_same($open, $kept(array_diff_key($all, array(2 => 0))), 'one left out: its page is not used, the host\'s other page is');
+	pg_assert_same($open, $kept(array(2 => 'maybe') + $all));
+	pg_assert_same($open, $kept(array(2 => array('n')) + $all));
+	pg_assert_same(array(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 4'), array()), $kept($all + array(9 => 'w')), 'a number nobody asked about is passed over');
+	pg_assert_same(array(array('Fact 4'), array('https://a.example/1' => 'order', 'https://a.example/2' => 'order_host')), $kept(array(1 => 'w', 3 => 'n', 4 => 'n')), 'an order beside it comes first');
+}
+
+function test_site_keeper_research_check_takes_an_undecided_sentence_as_no_evidence()
+{
+	$fact = function ($n, $quote, $sentence, $before) { return array('sentence' => $sentence, 'before' => $before) + site_keeper_research_run_fact($n, 'https://a.example/1', $quote); };
+	$sheet = array($fact(1, 'lamp is green', 'The lamp is green.', ''), $fact(2, 'The mill is open.', '', 'The lamp is green.'), $fact(3, 'The pier is closed.', '', ''));
+	$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(site_keeper_research_run_answer(3, array('facts' => array(1, 2, 3)), array(1 => 'u'))));
+	pg_assert_same(array(array('Fact 2', 'Fact 3'), array()), array(array_column($kept['sheet'], 'fact'), $kept['dropped']), 'the fact in it leaves; the page and a fact it only stands before stay');
+}
+
+function test_site_keeper_research_check_has_room_for_the_longest_sheet()
+{
+	$sheet = array();
+
+	for ($n = 1; ws_keeper_facts_size(ws_keeper_sentence_less($sheet)) < WS_KEEPER_RESEARCH_SHEET; $n++) {
+		$sheet[] = array('sentence' => 'Lamp ' . $n . ' is green today.', 'before' => 'Pier ' . $n . ' is open.') + site_keeper_research_run_fact($n, 'https://a.example/1', 'Lamp ' . $n . ' is green');
+	}
+
+	$answer = site_keeper_research_run_answer(count(ws_keeper_research_check_sentences($sheet)), array('facts' => range(1, count($sheet)), 'no_facts' => array()));
+	// Two characters a token: an answer of digits and marks has fewer tokens than that.
+	pg_assert_true((count($sheet) > 200) && (strlen($answer) / 2 < WS_KEEPER_RESEARCH_CHECK_TOKENS), count($sheet) . ' facts, ' . strlen($answer) . ' characters');
 }
 
 function test_site_keeper_research_check_takes_nothing_from_a_page_with_an_order()

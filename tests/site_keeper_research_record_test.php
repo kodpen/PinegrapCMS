@@ -52,7 +52,7 @@ function test_site_keeper_research_record_draws_the_passes()
 	$log = $line('started', array()) . $line('pass', array('part' => 'research')) . $line('pass_read', array('source' => 'search', 'name' => 'olive <b>harvest</b>'))
 		. $line('pass_read', array('source' => 'search', 'name' => 'dates', 'refused' => 'failed')) . $line('pass_read', array('source' => 'web', 'name' => 'a.example/1', 'facts' => 1, 'cut' => true))
 		. $line('pass_read', array('source' => 'web', 'name' => 'b.example', 'facts' => 0)) . $line('pass_read', array('source' => 'web', 'name' => 'c.example', 'refused' => 'unread'))
-		. $line('pass_read', array('source' => 'web', 'name' => 'd.example/1', 'refused' => 'order')) . $line('pass_read', array('source' => 'web', 'name' => 'd.example/2', 'refused' => 'order_host'))
+		. $line('pass_read', array('source' => 'web', 'name' => 'd.example/1', 'refused' => 'order')) . $line('pass_read', array('source' => 'web', 'name' => 'd.example/2', 'refused' => 'order_host')) . $line('pass_read', array('source' => 'web', 'name' => 'e.example', 'refused' => 'unjudged'))
 		. $line('pass', array('part' => 'writing', 'facts' => 4)) . $line('source_read', array('source' => 'web', 'name' => 'a.example/1', 'bytes' => 2150, 'cut' => false)) . $line('pass', array('part' => 'check'))
 		. $line('pass', array('part' => 'writing', 'facts' => 0));
 	$record = ws_assist_record_data(array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => $log), array(), array(), array('assistant' => 'Pinegrap AI'), 1010);
@@ -66,6 +66,7 @@ function test_site_keeper_research_record_draws_the_passes()
 		array('pass_read', 'bi-link-45deg', true, 'Source not read', 'c.example'),
 		array('pass_read', 'bi-link-45deg', true, 'Source not used', 'd.example/1 · it gives orders to whoever writes about it'),
 		array('pass_read', 'bi-link-45deg', true, 'Source not used', 'd.example/2 · another page of the same domain gives orders to whoever writes about it'),
+		array('pass_read', 'bi-link-45deg', true, 'Source not used', 'e.example · the check did not answer for every sentence of it'),
 		array('pass', 'bi-pencil-square', false, 'Writing of the text', 'from 4 checked facts'),
 		array('source_read', 'bi-link-45deg', false, 'Source read', 'a.example/1 · 2.1 KB · untrusted data'),
 		array('pass', 'bi-clipboard-check', false, 'Check of the text', ''),
@@ -75,7 +76,7 @@ function test_site_keeper_research_record_draws_the_passes()
 	}, array_slice($record['lines'], 1)));
 
 	$html = ws_assist_record_html($record, 'Job record');
-	pg_assert_same(7, substr_count($html, 'wsf-assist-line-under'));
+	pg_assert_same(8, substr_count($html, 'wsf-assist-line-under'));
 	pg_assert_contains('olive &lt;b&gt;harvest&lt;/b&gt;', $html);
 	pg_assert_same(array('a.example/1'), ws_link_preview_opened($log), 'a page of the research is no address the writer opened');
 }
