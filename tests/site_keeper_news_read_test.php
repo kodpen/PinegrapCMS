@@ -340,6 +340,7 @@ $load('assist_outside.php', 'ws_assist_outside_job_servers'); $load('site_keeper
 function ws_source_pictures_told($job, $read) { return array(); }
 // The reading call itself has its own test: here, what reaches it.
 function ws_keeper_source_read($job, $duty, $read) { return array('source' => $read['url']); }
+function ws_keeper_research_told($job, $address, $item) { return null; }
 $feed = '<rss><item><title>P</title><link>https://a.example/p/12</link></item><item><title>D</title><link>https://a.example/p/down</link></item><item><title>O</title><link>https://a.example/p/port</link></item><item><title>U</title><link>https://a.example/p/up</link></item><item><title>S</title><link>https://a.example/2026/storm</link></item><item><title>M</title><link>https://a.example/2026/moved</link></item><item><title>C</title><link>https://cdn.example/9</link></item><item><title>H</title><link>http://a.example/2026/plain</link></item></rss>';
 $duty = ws_keeper_job_duty(array());
 $rows['ws_site_keeper_news_a'] = ws_keeper_news_pack(ws_keeper_news_look(array(), $duty['web'], 'none', 1000, function () use ($feed) { return array('ok' => true, 'text' => $feed, 'refused' => ''); }, function () { return 0; })['kept']);
@@ -414,6 +415,7 @@ $load = function ($file, $drop) use ($pg_dir) { eval(preg_replace('/^<\?php|^\s*
 $load('assist_outside.php', 'ws_assist_outside_job_servers'); $load('site_keeper_feed.php', 'none'); $load('site_keeper_news.php', 'none'); $load('site_keeper_news_read.php', 'ws_keeper_source_read'); $load('assist_source_picture.php', 'ws_source_picture_may|ws_source_pictures_job');
 function ws_source_picture_may($job, $url, $page) { return true; }
 function ws_source_pictures_job($job) { return true; }
+function ws_keeper_research_told($job, $address, $item) { return null; }
 function ws_keeper_source_read($job, $duty, $read, $chat, $beside) { return isset($GLOBALS['reader']['error']) ? $GLOBALS['reader'] + array('source' => $read['url']) : array('source' => $read['url']) + $beside(); }
 $ask = function () { $state = array(); return ws_assist_outside_run(array('id' => 5), $state, array('source' => 'web', 'address' => 'https://a.example/news')); };
 foreach (array('news', 'blog', 'mine') as $ready) { $config = array(); $out[$ready] = $ask(); }
