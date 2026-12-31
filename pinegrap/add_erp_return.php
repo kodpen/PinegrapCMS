@@ -69,6 +69,28 @@ if (!$_POST) {
     $lines = erp_returnable_lines($invoice_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
 
+    // Asked from an order that goes on: only what was refunded.
+    $order_preset = null;
+
+    if (($refund_key === '') && ($back_order_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+        $order_preset = erp_return_order_preset($invoice, $back_order_id);
+
+        // No whole piece waits: kept parts that came back later may. Opened
+        // as after their refund, the form knows whose they are.
+        if (($order_preset === array()) || !erp_return_lines_left($lines)) {
+            $waiting = erp_return_later_waiting($invoice, $lines, $back_order_id);
+
+            if ($waiting['return_id'] > 0) {
+                go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
+                    'invoice_id' => $invoice_id,
+                    'back_order' => $back_order_id,
+                    'refund'     => erp_return_hand_off_keep($invoice_id, $waiting['quantities'], $waiting['return_id']),
+                )));
+            }
+        }
+    }
+
     // Kept parts of a set that came back later: the set's own line may have
     // nothing left to return.
     $later = erp_return_later_parts($invoice, $lines, (int) erp_return_hand_off_return($invoice_id, $refund_key));
@@ -105,10 +127,8 @@ if (!$_POST) {
             }
         }
 
-        // Asked from an order that goes on: only what was refunded.
         if (($preset_qty === null) && ($back_order_id > 0)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
-            $preset_qty = erp_return_order_preset($invoice, $back_order_id);
+            $preset_qty = $order_preset;
 
             if ($preset_qty === array()) {
                 $liveform->add_warning(h(lang('The refund does not say which goods came back without a return invoice, so the lines are empty. Enter the quantities that came back.')));

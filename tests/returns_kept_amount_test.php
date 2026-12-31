@@ -232,3 +232,23 @@ function test_returns_kept_amount_is_in_the_profits_basis()
 
 	pg_assert_same(false, erp_order_profit_basis($order) === erp_order_profit_basis($order + array('returns_kept' => array('11:3' => 1))));
 }
+
+// The set was refunded whole and only then somebody said that a part of it was
+// kept: a later return of the part must not give its money a second time.
+function test_returns_kept_amount_said_after_the_refund()
+{
+	$said = array(1 => array('kept_quantity' => 1), 2 => array('kept_quantity' => 0));
+	$worth = array(1 => 1155, 2 => 0);
+	$rows = function ($kept, $amount) {
+		return array(1 => array('kept_quantity' => $kept, 'kept_amount' => $amount), 2 => array('kept_quantity' => 0, 'kept_amount' => 0));
+	};
+
+	pg_assert_same(array(1 => 0, 2 => 0), pg_return_kept_after_refund($worth, $said, array(), 0), 'the refund left nothing out');
+	pg_assert_same(array(1 => 0, 2 => 0), pg_return_kept_after_refund($worth, $said, $rows(0, 0), -5), 'more than the goods went back');
+	pg_assert_same($worth, pg_return_kept_after_refund($worth, $said, array(), 1155), 'staff had typed the lower amount');
+	pg_assert_same(array(1 => 400, 2 => 0), pg_return_kept_after_refund($worth, $said, array(), 400), 'a part of it was left out');
+	pg_assert_same($worth, pg_return_kept_after_refund(array(1 => 1156, 2 => 0), $said, $rows(1, 1155), 0), 'saved again as it was: not a cent moves');
+	pg_assert_same($worth, pg_return_kept_after_refund($worth, $said, $rows(2, 2310), 2310), 'fewer units kept than was said');
+	pg_assert_same(array(1 => 500, 2 => 400), pg_return_kept_after_refund(array(1 => 1000, 2 => 800), array(1 => array('kept_quantity' => 1), 2 => array('kept_quantity' => 1)), array(), 900), 'shared by the parts');
+	pg_assert_same(array(1 => 300, 2 => 0), pg_return_kept_after_refund(array(1 => 1100, 2 => 0), $said, array(), 300, 100), 'a currency without decimals');
+}
