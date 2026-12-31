@@ -148,6 +148,24 @@ function test_order_receipt_member_line_only_under_a_membership()
 	}
 }
 
+// An order's page is read long after its membership ran out.
+function test_order_receipt_member_line_of_an_ended_membership()
+{
+	order_receipt_notes_test_label();
+
+	$lines = array(order_receipt_notes_test_line(5, 365));
+	$sentence = lang(array('string' => 'Your membership ended on {var:1}.', 'vars' => array(prepare_form_data_for_output('2026-12-01', 'date', false))));
+
+	foreach (array('its account' => array('account' => true), 'the page to open it on' => array('account' => false)) as $what => $member) {
+		$notes = array('members' => pg_order_receipt_member_lines($lines, order_receipt_notes_test_member($member + array('ended' => '2026-12-01'))));
+
+		pg_assert_same('  ' . MEMBER_ID_LABEL . ': ABC123 - ' . $sentence . "\n", pg_order_receipt_member_text($notes, 5), $what);
+		pg_assert_same('<div class="pg-order-receipt-member">' . h(MEMBER_ID_LABEL) . ': <strong>ABC123</strong> · ' . h($sentence) . '</div>', pg_order_receipt_member_html($notes, 5), $what);
+	}
+
+	pg_assert_same(array(), pg_order_receipt_member_lines($lines, order_receipt_notes_test_member(array('number_shown' => false, 'ended' => '2026-12-01'))), 'a reader the number is kept from is told nothing');
+}
+
 function order_receipt_notes_test_reader(array $changes)
 {
 	return $changes + array('audience' => 'screen', 'user_id' => 7, 'viewer_id' => 0, 'opened_id' => 0, 'sent_to' => 'ada@example.com', 'account_email' => 'ada@example.com', 'number' => 'M1', 'reference_code' => 'R1');

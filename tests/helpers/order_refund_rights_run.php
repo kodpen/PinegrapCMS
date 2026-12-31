@@ -454,6 +454,21 @@ refund(array(12 => 1, 13 => 1));
 db("UPDATE orders SET status = 'cancelled'");
 $out['cancel_takes'] = array(array_column(pg_order_folder_access_lines(5), 'quantity'), array_column(pg_order_membership_sold(5)['lines'], 'quantity'));
 
+// The membership ended with the line's recurring profile: the order holds none.
+shop();
+db("UPDATE order_items SET recurring_profile_id = 'I-1', recurring_profile_enabled = '1' WHERE id = 13");
+db("UPDATE products SET recurring_profile_disabled_perform_actions = 1, recurring_profile_disabled_expire_membership = 1 WHERE id = 3");
+$out['profile_running'] = is_array(pg_order_membership_sold(5));
+db("UPDATE order_items SET recurring_profile_enabled = '0' WHERE id = 13");
+$out['profile_ended'] = is_array(pg_order_membership_sold(5));
+
+// One of two units refunded after the first one ran out: the row keeps the
+// last day of the unit that stays.
+shop();
+db("UPDATE orders SET order_date = " . strtotime('-40 days'));
+db("UPDATE aclfolder SET expiration_date = '" . day(20) . "' WHERE aclfolder_folder = 20");
+$out['ran_out'] = array('box' => texts(array(12 => 1))) + refund(array(12 => 1));
+
 // No account: the contact's days alone.
 shop(array('user_id' => 0));
 $out['guest'] = refund(array(12 => 1, 13 => 1));
