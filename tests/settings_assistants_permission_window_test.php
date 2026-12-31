@@ -304,3 +304,14 @@ function test_settings_permission_window_any_save_writes_a_moved_stop()
 	unset($asked['ws_permission_asked']);
 	pg_assert_same(array('agent-3'), ws_permission_window_sent($asked, null), 'and off');
 }
+
+// The fourth stop of an assistant that is switched off says so, not that the
+// change is asked for good.
+function test_settings_permission_window_fourth_stop_of_a_paused_assistant()
+{
+	pg_assert_same(array('may' => false, 'line' => lang('This assistant is not switched on.')), ws_permission_window_alone(false, null, false));
+	pg_assert_same(array('may' => true, 'line' => lang('This assistant is not switched on.')), ws_permission_window_alone(true, null, false), 'given before: it can be taken back');
+	pg_assert_same(array('may' => true, 'line' => 'Allowed by Ada'), ws_permission_window_alone(true, array('may' => true, 'line' => 'Allowed by Ada'), true));
+	pg_assert_same(array('may' => false, 'line' => 'Not yours'), ws_permission_window_alone(false, array('may' => false, 'line' => 'Not yours'), true));
+	pg_assert_same(array('may' => false, 'line' => ''), ws_permission_window_alone(false, null, true));
+}
