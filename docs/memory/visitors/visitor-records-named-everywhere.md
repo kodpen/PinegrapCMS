@@ -6,7 +6,11 @@ module: visitor_records
 
 ## Which rule decides whose title is written?
 - Every place that writes a record's title asks `pg_content_named_lists()` (`includes/dashboard/v2/cards/moves.php`; the rule itself: "Which records are named?" in `ui/dashboard-v2-moves-card.md`). No list holds a copy of it (PR #23608, #23629).
-- A list is judged before it is cut, so it stays full; totals and counts are those of every record. Pages and product groups are not judged. Recorded addresses (the saved visitor report, a visit's details, `/reports/visitors`, `/reports/search`) are not titles and stay.
+- A list is judged before it is cut, so it stays full; totals and counts are those of every record. Pages are not judged. Recorded addresses (the saved visitor report, a visit's details, `/reports/visitors`, `/reports/search`) are not titles and stay.
+
+## Which product groups are named?
+- `pg_content_named()` answers them beside articles and products, from one query (`pg_content_named_groups()`): none from the Recycle Bin, none while commerce is off, and a user (role 3) who does not manage the shop is told only a group that is on.
+- The Content tab, Clicks, a group's own view and the designer's Clicks layer ask it as well; none holds a condition of its own.
 
 ## Where is it asked?
 - Lists by item: `pg_visitor_records_told_sql($first, $last, $user)` (`includes/fn/visitor_records.php`) judges the 5,000 most viewed items of the days in one call and gives a condition the list's own query carries; '' for roles 0 to 2, whose queries are unchanged. An item past the 5,000 is not listed.
@@ -20,9 +24,9 @@ module: visitor_records
 - None of these lists is cached: the dashboards keep only the System Status, a chart's later part and an API answer are built per request (looked through 2026-12-29). A cache added here is keyed by the person.
 
 ## What does it cost?
-- Queries for role 3 before and after (sandbox, 2026-12-29, 52 records of two forms, PHP 8.6): Pages and Google 14 and 30, chart notes of 7 days 30 and 55, of one day 4 and 22, "Most read" 10 and 29, the old widget 57 and 82, `/reports/top-content` 6 and 25, `/reports/pages` 10 and 28. The same after with 4,000 more records they are not told.
+- Queries for role 3 before and after (sandbox, 2026-12-29, 52 records of two forms, PHP 8.6): Pages and Google 14 and 30, chart notes of 7 days 30 and 55, of one day 4 and 22, "Most read" 10 and 29, the old widget 57 and 82, `/reports/top-content` 6 and 25, `/reports/pages` 10 and 28.
 - Roles 0 to 2: the same queries, the same output byte for byte.
-- Time 10 to 30 ms more with few records. Memory without opcache 1.5 MB more for the forms and 5 MB for products, whose bin condition (`pg_catalog_bin_live_sql()`) loads the File Manager's files; only for role 3, and only where a list is built. With 4,000 more records the user is told: 11 MB, the same queries (one more by address), up to 80 ms more.
+- Time 10 to 30 ms more with few records. Memory without opcache 1.5 MB more for the forms and 5 MB for products, whose bin condition (`pg_catalog_bin_live_sql()`) loads the File Manager's files; only for role 3, and only where a list is built.
 
 ## How is it tested?
 - `tests/visitor_records_told_test.php`: full lists, the total, the chart notes by hour and day, one call of the rule, reads that do not grow. `tests/content_named_test.php`: the rule and the Content section.
