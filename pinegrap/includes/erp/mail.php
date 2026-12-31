@@ -127,13 +127,59 @@ function erp_mail_invoice($invoice_id)
         $row['order_paid'] = (bool) erp_storefront_paid_ids(array($row), $orders);
     }
 
+    if ((int) $row['order_id'] === 0) {
+        $row = erp_mail_invoice_orders($row, $has_language);
+    }
+
+    return $row;
+}
+
+/**
+ * The invoice's row with its orders, where it stands for several: orders, each
+ * with its part of the total, and the language they were all placed in.
+ *
+ * @param array $row           From erp_mail_invoice()
+ * @param bool  $has_language  orders.legal_acceptance is there
+ * @return array  the row; orders and one_language are set only then
+ */
+function erp_mail_invoice_orders($row, $has_language)
+{
+    $orders = erp_invoice_orders_named($row);
+
+    if (count($orders) < 2) {
+        return $row;
+    }
+
+    $parts = erp_invoice_order_parts($row, (array) db_items("SELECT order_id, line_total, discount_amount, tax_total, withholding_amount
+        FROM erp_invoice_items WHERE invoice_id = '" . (int) $row['id'] . "'"));
+
+    foreach ($orders as $at => $order) {
+        $orders[$at]['part'] = $parts[$order['id']] ?? 0;
+    }
+
+    $row['orders'] = $orders;
+
+    if ($has_language) {
+        $spoken = array();
+
+        foreach ((array) db_values("SELECT legal_acceptance FROM orders WHERE id IN (" . implode(', ', array_column($orders, 'id')) . ")") as $kept) {
+            $spoken[pg_order_legal_acceptance_read($kept, '', 0, pg_tr_served_languages())['language']] = $kept;
+        }
+
+        if (count($spoken) === 1) {
+            $row['legal_acceptance'] = reset($spoken);
+            $row['one_language'] = true;
+        }
+    }
+
     return $row;
 }
 
 /**
  * Runs a builder of a document made out to an account, or of the text it
  * is e-mailed with, in the document's language: for an order's the one the
- * customer ordered in (pg_order_mail_lang()), otherwise the account's
+ * customer ordered in (pg_order_mail_lang()), for one of several orders the
+ * one they were all placed in, otherwise the account's
  * (erp_account_language()) - whoever issues, prints or sends it. The mail
  * and the document attached to it both ask here.
  *
@@ -144,7 +190,7 @@ function erp_mail_invoice($invoice_id)
  */
 function erp_mail_invoice_lang($invoice, callable $build)
 {
-    if ((int) ($invoice['order_id'] ?? 0) > 0) {
+    if (((int) ($invoice['order_id'] ?? 0) > 0) || !empty($invoice['one_language'])) {
         return pg_order_mail_lang($invoice, $build);
     }
 
@@ -583,6 +629,10 @@ function erp_mail_invoice_html($invoice, $message)
 
     if ((string) $invoice['gib_number'] !== '' && erp_mail_invoice_official($invoice)) {
         $rows[] = array(lang('GİB Number'), (string) $invoice['gib_number']);
+    }
+
+    foreach ((array) ($invoice['orders'] ?? array()) as $order) {
+        $rows[] = array(erp_invoice_order_heading($order), erp_money_out_currency((int) $order['part'], $currency));
     }
 
     // As on the attached paper: the part of the total passed on.

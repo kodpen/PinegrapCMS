@@ -55,6 +55,7 @@ function erp_invoice_returned_total($id) { return 0; }
 require $pg_dir . '/includes/fn/erp_settled.php';
 require $pg_dir . '/includes/fn/erp_opening_lines.php';
 require $pg_dir . '/includes/fn/order_currency.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 pg_test_functions_define(array('includes/fn/ecommerce.php' => array('pg_erp_overdue_badge_sql', 'pg_erp_overdue_amount_sql', 'pg_erp_overdue_list_url')), '', null,
 	'function pg_order_cod_on_road_sql() {}');
 pg_test_functions_define(array('includes/dashboard/v2/cards/queue.php' => array('pg_dashboard_v2_queue_overdue')), '', null,

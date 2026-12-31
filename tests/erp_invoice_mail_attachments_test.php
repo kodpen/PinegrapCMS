@@ -90,6 +90,7 @@ function erp_api_log() {}
 function erp_api_owner() { return array('id' => 9); }
 
 require $pg_dir . '/includes/erp/source_line.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/archive.php';
 require $pg_dir . '/includes/erp/mail.php';

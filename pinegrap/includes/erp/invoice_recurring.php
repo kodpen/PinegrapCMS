@@ -81,7 +81,7 @@ function erp_invoice_recurring_refusal($invoice)
         return lang('Only an issued invoice can repeat.');
     }
 
-    if ((int) $invoice['order_id'] > 0) {
+    if (!erp_invoice_is_typed($invoice)) {
         return lang('An order\'s invoice does not repeat: its shipping and fees are not on its lines. Type the invoice in the ERP to repeat it.');
     }
 

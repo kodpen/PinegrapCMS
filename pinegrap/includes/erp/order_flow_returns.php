@@ -96,7 +96,8 @@ function erp_order_flow_return_offered($state)
 /**
  * Why everything still left on an order's invoice is not returned in one go,
  * or ''. A refund of part of the money does not say which lines came back,
- * so that return is written on its form. Pure but for the amounts' text.
+ * so that return is written on its form. On an invoice it shares, the order is
+ * measured by its own part. Reads the database for a shared invoice alone.
  *
  * @param array|null $state  From erp_order_flow_state()
  * @return string
@@ -125,8 +126,8 @@ function erp_order_flow_return_refusal($state)
 /**
  * Writes the return invoice of everything still left on an order's invoice,
  * dated today: the quantities the return form opens with. A line below zero
- * comes back with the goods in proportion, as there. The lines of the other
- * orders an invoice stands for stay.
+ * comes back with the goods in proportion, as there. Of an invoice the order
+ * shares, only its own lines: the other orders' goods stay sold.
  *
  * @param array $state  From erp_order_flow_state()
  * @param int   $user_id

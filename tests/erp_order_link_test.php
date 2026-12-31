@@ -69,8 +69,7 @@ function test_erp_order_link_is_empty_without_an_order()
 function test_erp_order_link_used_by_every_order_cell()
 {
 	$files = array(
-		'erp_invoices.php' => 1,
-		'edit_erp_invoice.php' => 1,
+		'includes/erp/invoice_orders.php' => 1,
 		'includes/fn/erp_waybill_list.php' => 1,
 		'edit_erp_waybill.php' => 1,
 		'includes/erp/drawer.php' => 1,
@@ -81,11 +80,18 @@ function test_erp_order_link_used_by_every_order_cell()
 		pg_assert_true(substr_count($source, 'erp_order_link_html(') === $count, $file . ' draws its order cell with the helper');
 		pg_assert_false(strpos($source, '<a href="view_order.php?id=') !== false, $file . ' links no order by hand');
 	}
+
+	// An invoice may stand for several orders: both screens draw them all.
+	foreach (array('erp_invoices.php', 'edit_erp_invoice.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(substr_count($source, 'erp_invoice_orders_links(') === 1, $file . ' draws its order cell with the helper');
+		pg_assert_false(strpos($source, '<a href="view_order.php?id=') !== false, $file . ' links no order by hand');
+	}
 }
 
 function test_erp_order_queries_read_whether_the_order_exists()
 {
-	$files = array('erp_invoices.php', 'edit_erp_invoice.php', 'includes/fn/erp_waybill_list.php', 'includes/erp/waybills.php');
+	$files = array('includes/fn/erp_waybill_list.php', 'includes/erp/waybills.php');
 
 	foreach ($files as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);

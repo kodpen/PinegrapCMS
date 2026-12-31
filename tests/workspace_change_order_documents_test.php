@@ -386,15 +386,14 @@ function erp_edoc_invoice_cancellable($row) { return array('ok' => true, 'reason
 function erp_invoice_receipt_count($id) { return 0; }
 function erp_order_flow_cancel_refusal($receipts, $cash) { return ''; }
 function erp_order_flow_returned_in_full($grand, $returned, $returns) { return $returned >= $grand; }
-function erp_invoice_shares_order($invoice, $order_id) { return true; }
-function erp_invoice_orders($invoice) { return ($invoice['id'] === 11) ? array(2) : array(1); }
-function erp_invoice_order_sold($invoice_id, $order_id) { return ($order_id === 2) ? 300 : 400; }
-function erp_invoice_order_returned($invoice_id, $order_id) { return ($order_id === 2) ? 300 : 50; }
+function erp_invoice_order_share($invoice, $order_id) { return ($order_id === 2) ? array('total' => 300, 'returned' => 300) : array('total' => 400, 'returned' => 50); }
+function erp_order_flow_own_returns($returns, $order_id) { return array($returns[($order_id === 2) ? 0 : 1]); }
+function erp_order_flow_shared_kept($invoice, $order_id, $share) { return 'also stands for others, ' . ($share['total'] - $share['returned']) . ' left'; }
 require $pg_dir . '/includes/workspace/change_order_documents.php';
 $out = array();
 foreach (array(1, 2) as $id) {
 	$facts = ws_order_document_facts('return_inv', array('order' => array('id' => $id), 'invoice' => array('id' => 9)), array('erp_cash' => true));
-	$out[] = array($facts['left'], $facts['returned']['id'] ?? null);
+	$out[] = array($facts['share']['total'] - $facts['share']['returned'], $facts['returned']['id'] ?? null);
 	$kept = $facts['kept'];
 }
 print json_encode(array_merge($out, array($kept)));
@@ -403,7 +402,7 @@ PHP
 
 	pg_assert_same(array(350, null), $ran[0], 'part of the first order came back');
 	pg_assert_same(array(0, 11), $ran[1], 'the second is returned in full, by its own return invoice');
-	pg_assert_contains('holds other orders too', $ran[2], 'a cancel would take the invoice from the other orders');
+	pg_assert_same('also stands for others, 0 left', $ran[2], 'a cancel would take the invoice from the other orders');
 }
 
 // The screen's step names what it made; nothing it said before changes.

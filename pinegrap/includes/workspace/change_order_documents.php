@@ -371,8 +371,8 @@ function ws_order_document_plan($action, $state, $facts, $values)
  * - addresses, waybills: of a delivery note
  * - kept: why the invoice cannot be cancelled by anybody; cash: why not
  *   without the cash right; edoc: a provider holds it; returned: the last
- *   return invoice of one returned in full; left: what is not returned yet.
- *   Of an invoice of several orders both are the order's own part
+ *   return invoice of one returned in full; share: the order's part of an
+ *   invoice it shares with other orders, which measures it then
  *
  * @param string $action
  * @param array  $state  erp_order_flow_state()
@@ -382,7 +382,7 @@ function ws_order_document_plan($action, $state, $facts, $values)
 function ws_order_document_facts($action, $state, $viewer)
 {
     $order_id = (int) $state['order']['id'];
-    $facts = array('row' => $state['invoice'], 'addresses' => array(), 'waybills' => array(), 'kept' => '', 'cash' => '', 'edoc' => false, 'returned' => null, 'left' => null);
+    $facts = array('row' => $state['invoice'], 'addresses' => array(), 'waybills' => array(), 'kept' => '', 'cash' => '', 'edoc' => false, 'returned' => null, 'share' => null);
 
     if ($action === 'waybill') {
         $facts['addresses'] = array_map('intval', array_column(ws_order_ship_addresses($order_id), 'id'));
@@ -400,23 +400,23 @@ function ws_order_document_facts($action, $state, $viewer)
     }
 
     $returns = erp_invoice_returns((int) $row['id']);
+    $share = $facts['share'] = erp_invoice_order_share($row, $order_id);
+
+    if ($share !== null) {
+        $returns = erp_order_flow_own_returns($returns, $order_id);
+    }
+
+    $total = ($share !== null) ? $share['total'] : (int) $row['grand_total'];
+    $back = ($share !== null) ? $share['returned'] : erp_invoice_returned_total((int) $row['id']);
     $answer = erp_edoc_invoice_cancellable($row);
     $facts['edoc'] = (trim((string) ($row['edoc_external_id'] ?? '')) !== '');
 
-    $shared = erp_invoice_shares_order($row, $order_id);
-    $sold = $shared ? erp_invoice_order_sold((int) $row['id'], $order_id) : (int) $row['grand_total'];
-    $given = $shared ? erp_invoice_order_returned((int) $row['id'], $order_id) : erp_invoice_returned_total((int) $row['id']);
-    $own = $shared ? array_values(array_filter($returns, function ($return) use ($order_id) {
-        return in_array($order_id, erp_invoice_orders(array('id' => (int) $return['id'], 'order_id' => 0)), true);
-    })) : $returns;
-    $facts['left'] = $sold - $given;
-
-    if ($own && erp_order_flow_returned_in_full($sold, $given, count($own))) {
-        $facts['returned'] = end($own);
+    if (erp_order_flow_returned_in_full($total, $back, count($returns))) {
+        $facts['returned'] = end($returns);
     }
 
-    if ($shared) {
-        $facts['kept'] = lang('The invoice holds other orders too, so it is not cancelled for one of them. A return invoice takes back the lines of this order.');
+    if ($share !== null) {
+        $facts['kept'] = erp_order_flow_shared_kept($row, $order_id, $share);
     } elseif ($returns) {
         $facts['kept'] = lang('Return invoices were written against it, so it is not cancelled any more. A return invoice takes back the rest.');
     } elseif (erp_lock_refusal((string) $row['issue_date']) !== '') {
@@ -604,7 +604,12 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
         return ws_order_parasut_warning($action, $read);
     }
 
-    return trim(ws_order_document_named($action, $read) . ' ' . ws_order_document_way_back($action));
+    // Of a shared invoice only this order's lines go back.
+    $way = (($action === 'return_inv') && !empty($read['facts']['share']))
+        ? lang('There is no way back: a return invoice is issued today for what is left of this order on the invoice, and it keeps its number. The lines of the other orders stay.')
+        : ws_order_document_way_back($action);
+
+    return trim(ws_order_document_named($action, $read) . ' ' . $way);
 }
 
 /**
@@ -631,7 +636,8 @@ function ws_order_document_named($action, $read)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    $left = ($action === 'return_inv') ? (int) ($read['facts']['left'] ?? $row['grand_total']) : (int) $row['grand_total'];
+    $share = ($action === 'return_inv') ? ($read['facts']['share'] ?? null) : null;
+    $left = ($share !== null) ? ($share['total'] - $share['returned']) : ((int) $row['grand_total'] - (($action === 'return_inv') ? erp_invoice_returned_total((int) $row['id']) : 0));
     $text = lang(array('string' => 'Invoice {var:1}, {var:2}.', 'vars' => array((string) $row['full_number'], ws_erp_money_out($left, (string) $row['currency']))));
 
     // Paper that reached the customer, or a draft to delete at the provider.

@@ -6,7 +6,7 @@ description: An order's documents proposed by an assistant (order actions invoic
 ## Which actions are there, and what does each run?
 - Kind `order` of `ws_change_types()`; code in `includes/workspace/change_order_documents.php`. Every one runs `erp_order_flow_run()`, the function of the order screen's own buttons, and only while the screen would offer it.
 - `invoice`: the order's sales invoice, numbered at once. `edocument`: that invoice sent as e-Invoice or e-Archive, or a draft at the provider handed to the tax office. `waybill`: the paper delivery note, for one address (`address_id`) where the order has several.
-- `unbill`: cancels the invoice of a cancelled order. `return_inv`: a return invoice for everything still left on the invoice, when the order is cancelled and its invoice can no longer be cancelled, or when all of it was refunded.
+- `unbill`: cancels the invoice of a cancelled order. `return_inv`: a return invoice for everything still left on the invoice, when the order is cancelled and its invoice can no longer be cancelled, or when all of it was refunded. On an invoice shared by several orders `unbill` is always refused and `return_inv` takes this order's lines alone (`invoice-several-orders-screens.md`).
 - A refunded order that is not cancelled gets no `unbill`: the order's flow offers it a return invoice only. A refund of part of the money does not say what came back, so `return_inv` refuses it and points at the return form.
 - An e-Delivery Note is never proposed: `can_now` says so and names the paper note.
 

@@ -607,11 +607,9 @@ function erp_invoice_document_data($invoice_id, $source = null)
                 a.address AS live_address, a.district AS live_district,
                 a.city AS live_city, a.country_code AS live_country_code,
                 " . (waf_table_has_column('erp_accounts', 'state') ? 'a.state AS live_state,' : '') . "
-                a.postcode AS live_postcode, a.email AS live_email, a.phone AS live_phone,
-                o.order_number, o.po_number
+                a.postcode AS live_postcode, a.email AS live_email, a.phone AS live_phone
             FROM erp_invoices i
             LEFT JOIN erp_accounts a ON i.account_id = a.id
-            LEFT JOIN orders o ON i.order_id = o.id
             WHERE i.id = '" . $invoice_id . "' LIMIT 1")
         : null);
 
@@ -699,13 +697,11 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $against_number = (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice['parent_invoice_id'] . "'");
     }
 
-    $order_number = '';
-    if ((int) $invoice['order_id'] > 0) {
-        $order_number = ((string) $invoice['order_number'] !== '') ? (string) $invoice['order_number'] : ('#' . (int) $invoice['order_id']);
-    }
+    $orders = is_array($source) ? array() : erp_invoice_orders_named($invoice);
+    $several = (count($orders) > 1);
 
     // As they were issued. A typed invoice names its note in its Notes.
-    $waybills = (!is_array($source) && ($doc_type === 'invoice') && ((int) $invoice['order_id'] > 0) && ((string) $invoice['direction'] !== 'purchase')
+    $waybills = (!is_array($source) && ($doc_type === 'invoice') && $orders && ((string) $invoice['direction'] !== 'purchase')
         && function_exists('erp_waybills_for_invoice')) ? array_map('strval', array_column(erp_waybills_for_invoice($invoice_id), 'full_number')) : array();
 
     // The payment method is stored as a code. The label map lives with the
@@ -740,12 +736,14 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'status' => (string) $invoice['status'],
         'status_label' => erp_invoice_status_label((string) $invoice['status']),
         'is_cancelled' => ((string) $invoice['status'] === 'cancelled'),
-        'order_number' => $order_number,
+        // The numbers of all its orders; has_orders is set where they are several.
+        'order_number' => erp_invoice_orders_text($orders),
+        'has_orders' => $several,
         // An order's invoice names the delivery notes its goods went with.
         'has_waybills' => ($waybills !== array()),
         'waybills' => erp_template_text_rows($waybills),
         // The buyer's own number for the purchase, by which its books find the invoice.
-        'po_number' => trim((string) ($invoice['po_number'] ?? '')),
+        'po_number' => implode(', ', array_unique(array_filter(array_column($orders, 'po_number'), 'strlen'))),
         // Empty but for a seller in India.
         'place_of_supply' => $in_india ? erp_india_place_of_supply($invoice, $account, $seller) : '',
         'against_number' => $against_number,
@@ -814,7 +812,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'tax2_rate' => ($tax2_rate > 0) ? erp_percent_text($tax2_rate) : '',
             'tax2' => ($tax2_rate > 0) ? $money((int) ($row['tax2_amount'] ?? 0)) : '',
             'total' => $money($base + $tax),
-        );
+        ) + ($several ? array('order_id' => erp_invoice_line_order($invoice, $row)) : array());
     }
 
     // Lines paid on the customer's behalf are printed together at the end,
@@ -827,6 +825,10 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $grouped = erp_on_behalf_paper($lines, $rows, $money);
         $lines = $grouped['lines'];
         $on_behalf = $grouped['group'];
+    }
+
+    if ($several) {
+        $lines = erp_invoice_lines_headed($lines, $orders);
     }
 
     // The taxes by name, where the document keeps names: a row each, and the
