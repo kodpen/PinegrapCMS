@@ -12,6 +12,8 @@ description: A text a stranger wrote is never put into the user message of a Sit
 - So a new part of the brief needs nothing but a data block. A text of others put in without one breaks the rule.
 - It holds the second check's items, facts and names, the digest's sheet, a flow's values and the keeper's lists.
 
+- A line that begins as a block does and could not be read counts as one that never closes: it and all after it go into the answer.
+
 ## Why is that answer never cut?
 - `ws_ai_refusal_shorter()` cuts older tool answers when a request is too long; `read_given` is left whole, as the second check would otherwise judge a change it saw in part.
 
