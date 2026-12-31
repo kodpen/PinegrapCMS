@@ -247,7 +247,7 @@ function pg_form_gives_paid(array $record)
     if (!empty($wait['offer_new']) && ($contact_id > 0) && ((int) db_value(
         "SELECT COUNT(*) FROM forms
         INNER JOIN key_codes ON key_codes.code = forms.reference_code
-        WHERE (forms.contact_id = '" . $contact_id . "') AND (forms.page_id = '" . (int) $record['page_id'] . "') AND (forms.id != '" . $form_id . "')") > 0)) {
+        WHERE (forms.contact_id = '" . $contact_id . "')" . pg_contact_since_sql('forms', $contact_id) . " AND (forms.page_id = '" . (int) $record['page_id'] . "') AND (forms.id != '" . $form_id . "')") > 0)) {
         $form['offer'] = 0;
     }
 

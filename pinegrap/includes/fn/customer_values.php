@@ -989,7 +989,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
         }
 
         mysqli_free_result($result);
-        pg_customer_value_add_rows($state, $rows, $base);
+        pg_customer_value_add_rows($state, pg_contact_since_rows('orders', $rows), $base);
         $read += count($rows);
 
         if (count($rows) < PG_CUSTOMER_VALUE_PAGE) {

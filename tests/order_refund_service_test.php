@@ -43,6 +43,7 @@ function order_refund_service_test_send($case)
 	return pg_test_php_run('$case = json_decode(' . var_export(json_encode($case), true) . ', true);' . <<<'PHP'
 
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $sql = array(); $calls = array(); $lines = $case['log'];
 function lang($t) { if (!is_array($t)) { return (string) $t; } $o = $t['string']; foreach ((array) $t['vars'] as $i => $v) { $o = str_replace('{var:' . ($i + 1) . '}', $v, $o); } return $o; }
 function pg_log_lang($t) { return lang($t); }
@@ -234,6 +235,7 @@ function order_refund_service_test_follow($refunded_total, $cancel_booking)
 	return pg_test_php_run('$total = ' . (int) $refunded_total . '; $booking = ' . var_export($cancel_booking, true) . ';' . <<<'PHP'
 
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('BASE_CURRENCY_CODE', 'USD');
 $given = null;
 function lang($t) { return is_array($t) ? $t['string'] : (string) $t; }

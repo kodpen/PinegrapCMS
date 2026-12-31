@@ -374,8 +374,8 @@ if (!$_POST) {
         }
     }
 
-    // Read before the upgrade adds the column: included.
-    $field['translate_values'] = isset($field['translate_values']) ? (int) $field['translate_values'] : 1;
+    $field = array_merge($field, pg_field_form_translate_columns($field['translate_values'] ?? null, $field['office_use_only'],
+        ($form_type == 'custom') && pg_tr_form_collects($page_id)));
 
     $field['options'] = pg_field_form_options_text($field['id'], $field['type']);
     $field['options_were'] = '';
@@ -595,7 +595,10 @@ if (!$_POST) {
         // translation; other forms keep the column as it is.
         $sql_translate_values = "";
         if (($form_type == 'custom') && pg_schema_has('form_fields', 'translate_values')) {
-            $sql_translate_values = "translate_values = '" . pg_cf_translate_flag(!empty($_POST['translate_values']), $_POST['type'] ?? '') . "',";
+            $translate_stored = db_value("SELECT translate_values FROM form_fields WHERE id = '" . (int) $id . "'");
+            $translate_value = pg_field_form_translate_value($_POST['translate_values'] ?? null, $_POST['translate_values_shown'] ?? null,
+                pg_field_form_translate_columns($translate_stored, $old_office_use_only, pg_tr_form_collects($page_id)), $translate_stored);
+            $sql_translate_values = "translate_values = '" . pg_cf_translate_flag($translate_value, $_POST['type'] ?? '') . "',";
         }
         
         // If this is a file upload field, then check access to selected folder,

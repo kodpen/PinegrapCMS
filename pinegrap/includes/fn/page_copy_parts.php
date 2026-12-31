@@ -365,7 +365,8 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
  * "Include in translation" switch of the draft's own row. The control in the
  * draft's design holds only the value the row began with. A field the live
  * page has keeps its row's switch (pg_cf_translate_flag()) until
- * pg_page_copy_form_switches_onto(). Pure.
+ * pg_page_copy_form_switches_onto(). The value goes over whole, so one nobody
+ * turned keeps following the default (pg_tr_field_on()). Pure.
  *
  * @param array[] $fields pg_page_copy_form_fields()
  * @param array[] $rows   pg_cf_load_page_fields() of the draft
@@ -398,7 +399,10 @@ function pg_page_copy_form_switches($fields, $rows)
  * carried: publishing must not start sending a field's answers to the
  * translation service, so a field open in the draft and closed on the live
  * page stays closed and the activity log names it. The texts of a field
- * closed here leave the store.
+ * closed here leave the store. Both are asked as fields of the live form: a
+ * page keeps its own "Use as a collection" when a draft is written onto it.
+ * A field opened by hand on the live page is closed only by one closed by
+ * hand in the draft, not by the default of a staff-only field.
  *
  * @param int     $draft
  * @param int     $live
@@ -430,16 +434,19 @@ function pg_page_copy_form_switches_onto($draft, $live, $user_id, $drawn)
         return $out;
     };
     $wanted = array_intersect_key($switches($draft), array_flip(array_map($key, $drawn)));
+    $collects = pg_tr_form_collects($live);
     $close = array();
     $page_name = null;
 
     foreach (array_intersect_key($switches($live), $wanted) as $name => $field) {
-        if ($field['translate'] === $wanted[$name]['translate']) {
-            continue;
+        $said = $wanted[$name]['translate'];
+        $on = pg_tr_field_on($said, $wanted[$name]['office_use_only'], $collects);
+
+        if (!$on && ($field['translate'] !== 0) && (($said === 0) || ($field['translate'] === 1 && $field['translate_on']))) {
+            $close[] = (int) $field['id'];
         }
 
-        if ($field['translate']) {
-            $close[] = (int) $field['id'];
+        if (!$on || $field['translate_on']) {
             continue;
         }
 

@@ -1037,7 +1037,7 @@ function pg_course_learner_done_sql(array $lesson_ids)
 /**
  * Where the accounts' first orders are read from: their site orders by
  * user_id, and the counter sales made to their contacts, as
- * pg_order_given_orders_sql() matches one account's. Pure.
+ * pg_order_given_orders_sql() matches one account's.
  *
  * @param string $in       account ids, comma separated integers
  * @param bool   $has_type whether orders.type exists
@@ -1056,7 +1056,7 @@ function pg_course_first_orders_sources($in, $has_type)
         array(
             'account' => 'user.user_id',
             'join'    => 'INNER JOIN user ON user.user_contact = orders.contact_id',
-            'where'   => "(orders.type = 'local') AND (orders.contact_id > 0) AND (user.user_id IN (" . $in . '))',
+            'where'   => "(orders.type = 'local') AND (orders.contact_id > 0) AND (user.user_id IN (" . $in . '))' . pg_contact_since_sql('orders', null),
         ),
     );
 }

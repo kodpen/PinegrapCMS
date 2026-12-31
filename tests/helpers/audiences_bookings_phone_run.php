@@ -19,6 +19,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 
 if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 	echo json_encode(array('skipped' => true));

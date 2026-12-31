@@ -666,7 +666,7 @@ function mailchimp_sync_orders() {
 
         if ($counter_sale) {
 
-            $order = pg_mailchimp_counter_sale_buyer($order, ((int) $order['contact_id'] > 0) ? db_item("
+            $order = pg_mailchimp_counter_sale_buyer($order, (((int) $order['contact_id'] > 0) && pg_contact_since_holds($order['contact_id'], $order['order_date'])) ? db_item("
                 SELECT
                     first_name, last_name, email_address,
                     business_city, business_state, business_zip_code, business_country,
@@ -746,7 +746,7 @@ function mailchimp_sync_orders() {
 
             if (pg_schema_has('orders', 'type')) {
                 $sql_filter = "(($sql_filter) OR ((orders.type = 'local') AND (orders.contact_id IN (
-                    SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $order['billing_email_address']) . "))))";
+                    SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $order['billing_email_address']) . "))" . pg_contact_since_sql('orders', null) . "))";
             }
         }
 

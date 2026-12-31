@@ -377,7 +377,7 @@ function pg_membership_activation_waiting($contact_id)
     pg_membership_activation_follow();
 
     $row = pg_membership_activation_read(db_item(
-        "SELECT * FROM membership_activations WHERE (contact_id = '" . (int) $contact_id . "') AND (user_id > 0) LIMIT 1"));
+        "SELECT * FROM membership_activations WHERE (contact_id = '" . (int) $contact_id . "')" . pg_contact_since_sql('membership_activations', $contact_id) . " AND (user_id > 0) LIMIT 1"));
 
     if ($row === null) {
         return null;

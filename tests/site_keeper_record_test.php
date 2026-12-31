@@ -255,21 +255,15 @@ function test_site_keeper_is_opened_by_its_switch_alone()
 	}
 }
 
-// One calm sentence either way; the contact page only where it is not offered.
-function test_site_keeper_card_says_one_sentence()
+// Where it is not offered: one calm sentence and the contact page.
+function test_site_keeper_sentence_leads_to_the_contact_page_alone()
 {
-	$here = ws_site_keeper_card_html(true);
-	$elsewhere = ws_site_keeper_card_html(false);
+	$html = ws_site_keeper_sentence_html(false);
 
-	pg_assert_same(array(1, 0, 1), array(substr_count($here, '<a '), substr_count($here, 'kodpen.com'), substr_count($elsewhere, '<a href="https://www.kodpen.com/iletisim"')));
-	pg_assert_contains('href="site_keeper.php"', $here, 'and the way to its screen');
-	pg_assert_same(WS_SITE_KEEPER_ALONE, strpos($here, h(lang('The Site keeper does the daily work you give it by itself and writes to you about what it did.'))) !== false, 'says that it works by itself only where it does');
-	pg_assert_same(!WS_SITE_KEEPER_ALONE, strpos($here, h(lang('The Site keeper does the daily work you give it, asks you on a card before each change and writes to you about what it did.'))) !== false);
-	pg_assert_same(false, strpos($elsewhere, 'site_keeper.php'), 'set-up does not open where it is not offered');
-
-	foreach (array($here, $elsewhere) as $html) {
-		pg_assert_same(0, preg_match('/bi-lock|alert|pg-tone-|<button|<input|licen[cs]e/i', $html));
-	}
+	pg_assert_same(array(1, 1), array(substr_count($html, '<a '), substr_count($html, '<a href="https://www.kodpen.com/iletisim"')));
+	pg_assert_same(false, strpos($html, 'site_keeper.php'), 'set-up does not open where it is not offered');
+	pg_assert_same(0, preg_match('/bi-lock|alert|pg-tone-|<button|<input|licen[cs]e/i', $html));
+	pg_assert_same(WS_SITE_KEEPER_ALONE, ws_site_keeper_sentence() === lang('The Site keeper does the daily work you give it by itself and writes to you about what it did.'), 'says that it works by itself only where it does');
 }
 
 // Whether it is offered is asked in one place: no other file of the keeper

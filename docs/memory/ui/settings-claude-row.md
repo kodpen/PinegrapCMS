@@ -1,6 +1,6 @@
 ---
 name: settings-claude-row
-description: Claude's drawer in Site Settings › Assistants and agents: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
+description: Claude's drawer in Site Settings › Assistants and agents: the sentence, the application, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 ---
 
 ## Why was it rebuilt to the drawing?
@@ -10,12 +10,11 @@ description: Claude's drawer in Site Settings › Assistants and agents: the sen
 ## What does Claude's drawer hold?
 - `pgset-ws-claude`, opened from its row of the one list (`ui/settings-assistants-list.md`): `ws_claude_drawer_html()`, values read by `ws_settings_claude_drawer()`. Notices one line each, only when true (not HTTPS; an old prompt, "Show the new prompt" opening the set-up drawer; the last error; "Requests wait until …").
 - `.ws-claude-lead`: the switch, then "When @claude is written in a channel, your routine on claude.ai answers." and the link "How does this work?" (`data-ws-claude-how`), which opens the set-up drawer at `#ws-claude-how-title`. Under it `.ws-claude-makes` (`workspace/channel-tools-list.md`).
-- `.ws-claude-grid`, two columns (one under 576 px): Application (select; help "The record that holds who connects…" with the link Application Access) | Daily digest: its row's line and the link "Set in Daily digest" (`ws_digest_claude_line_html()`); the summary's hour and channel moved there (DD1).
-- Without the digest's line the second cell is empty, so Application keeps its column.
-- Under the grid `.ws-claude-routine`: "Routine address and token", Connected or Not connected, "Manage in Connections" / "Connect in Connections" (`ws_claude_connections_url()`). The fields moved there: `connections-claude-page.md`.
+- Application (select; help "The record that holds who connects…" with the link Application Access). The daily digest is not told here: its own row says it once (`workspace/workspace-daily-digest-setting.md`; pinned by `tests/settings_keeper_row_test.php`).
+- Under it `.ws-claude-routine`: "Routine address and token", Connected or Not connected, "Manage in Connections" / "Connect in Connections" (`ws_claude_connections_url()`). The fields moved there: `connections-claude-page.md`.
 - The drawer's foot (`ws_claude_drawer_foot_html()`): Save, Try (ready, administrator), Set up on claude.ai / Finish the set-up (`ws_claude_setup_button()`), the grey last line opening "The latest requests".
 - Last the fold "Key and secret" (`.pg-gather-toggle`, `ws_claude_fold_script()`): Create Claude's key with no application; else Key with Copy, the secret's last four, Reset secret, the permissions. Open with no application, one lacking a permission, or a new secret.
-- Test: `tests/settings_claude_row_test.php` (counts outside the fold, grid order, sentence, posted names).
+- Test: `tests/settings_claude_row_test.php` (counts outside the fold, sentence, posted names).
 
 ## What does the drawer Set up on claude.ai hold?
 - `ws_settings_claude_setup_drawer($in_dialog, $admin, $form)`: the guide's five parts under the Add window's steps Who, Connection, Try (`settings-assistants-add-window.md`).

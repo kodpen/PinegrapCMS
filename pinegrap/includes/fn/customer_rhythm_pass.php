@@ -1127,6 +1127,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
             }
 
             mysqli_free_result($orders);
+            $rows = pg_contact_since_rows('orders', $rows);
             $items = array();
 
             if ($rows) {
