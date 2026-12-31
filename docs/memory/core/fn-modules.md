@@ -905,7 +905,7 @@ description: Generated from the module field of the memory files: each includes/
 - `panel_favicon`: [[panel-favicon]], [[panel-favicon-visitor-screens]], [[private-label-hunt]], [[visitor-screen-title]]
 - `panel_screens`: [[agent-guide-panel]], [[assistant-screen-rights]], [[command-palette-menu-names]], [[command-palette-own-kinds]], [[release-words-hunt]], [[search-boxes-merge-census]], [[search-boxes-merge-proposal]], [[search-window]], [[workspace-search-screens]]
 - `paper_date`: [[paper-date-month-as-word]]
-- `parasut`: [[connections-accounting-page]], [[disk-full-hunt]], [[erp-parasut-buyer-card-fill]], [[erp-parasut-devhub-connection]], [[erp-parasut-devhub-staging]], [[erp-parasut-hunt]], [[erp-parasut-legacy-buyer-number]], [[erp-parasut-legacy-press-claim]], [[erp-parasut-legacy-shipment-unsure]], [[erp-parasut-legacy-token-401]], [[erp-parasut-overview]], [[erp-parasut-product-card-code]], [[erp-parasut-staging-company]], [[prices-with-tax-parasut-kurus]]
+- `parasut`: [[connections-accounting-page]], [[disk-full-hunt]], [[erp-parasut-buyer-card-fill]], [[erp-parasut-devhub-connection]], [[erp-parasut-devhub-staging]], [[erp-parasut-hunt]], [[erp-parasut-legacy-buyer-number]], [[erp-parasut-legacy-press-claim]], [[erp-parasut-legacy-shipment-unsure]], [[erp-parasut-legacy-token-401]], [[erp-parasut-overview]], [[erp-parasut-product-card-code]], [[erp-parasut-staging-company]], [[invoice-several-orders-edoc]], [[prices-with-tax-parasut-kurus]]
 - `parasut_sheet`: [[parasut-import-sheets]]
 - `passkeys`: [[buyer-on-a-train-hunt]], [[passkey-two-step-hunt]]
 - `password_reset_request`: [[api-storefront-customer-token]]
