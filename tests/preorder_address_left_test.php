@@ -61,6 +61,26 @@ function test_preorder_address_left_waits_once_the_rest_went()
 	), preorder_address_left_test_run()['waits']);
 }
 
+// A line whose units all went back is neither waited for nor to be sent: else
+// a buyer was offered a return of goods that never left.
+function test_preorder_address_left_waits_for_no_refunded_line()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(
+		'both wait' => array('2027-09-01', true),
+		'the later one refunded' => array('2027-05-15', true),
+		'the extra refunded, never sent' => array('2027-05-15', true),
+		'the extra is to be sent' => array('2027-05-15', false),
+		'one of two extras refunded' => array('2027-05-15', false),
+	), preorder_address_left_test_run()['wait']);
+
+	pg_assert_contains("pg_order_line_units_left_sql('order_items')", pg_test_function_source('erp_waybill_addresses_preorder'), 'nor on the delivery notes');
+}
+
 // The place is given back for what was never sent, once for a unit that a
 // return names too.
 function test_preorder_address_left_refund_frees_the_place()
