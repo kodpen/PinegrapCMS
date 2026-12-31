@@ -337,8 +337,11 @@
     padding-top: 2px;
     text-align: right;
   }
+  /* The word over its number, so the sentence keeps its width. */
   .wsf-assist-line-advisor {
     display: block;
+    max-width: 4.5rem;
+    margin-left: auto;
   }
   /* From 768 px the panel of a box with a record is wider, so a line of the
      log reads on one or two lines. */
