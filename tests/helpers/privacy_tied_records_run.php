@@ -64,6 +64,8 @@ foreach (array(
 	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_own_forms_asked'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,
 	'privacy_number_talks.php' => null,
