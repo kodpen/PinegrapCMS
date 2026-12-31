@@ -113,12 +113,19 @@ function pg_order_part_payment_of(array $order)
 function pg_order_cancel_received_sql()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
-    $bill = "(SELECT MAX(last_bill.id) FROM erp_invoices last_bill WHERE (last_bill.order_id = orders.id) AND (last_bill.direction = 'sales') AND (last_bill.doc_type = 'invoice'))";
+    $bill = erp_order_last_invoice_sql('orders.id');
     $spent = pg_erp_settled_receipt_sql('cash.id');
 
     $settled = pg_erp_settled_sql("(orders.erp_invoice_id > 0) AND (e.invoice_id = orders.erp_invoice_id)
             AND EXISTS (SELECT 1 FROM erp_account_transactions entry WHERE (entry.id = e.account_txn_id) AND (entry.doc_type NOT IN ('gift_card', 'remainder', 'return')))");
+
+    // Of an invoice of several orders only what came for this one.
+    if (erp_invoice_line_orders_ready()) {
+        $settled = '(CASE WHEN ' . erp_order_shares_invoice_sql() . ' THEN ' . pg_order_erp_received_amount_sql() . ' ELSE ' . $settled . ' END)';
+    }
+
     $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - " . pg_erp_settled_sql($spent) . "
             ELSE ROUND((cash.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END), 0)
         FROM erp_cash_transactions cash
@@ -154,9 +161,7 @@ function pg_order_credited_unpaid_sql()
     $received = 'CAST(' . pg_order_erp_received_amount_sql() . ' AS SIGNED)';
     $away = pg_order_return_paid_ready() ? ' - CAST(' . pg_order_exchanged_away_sql('orders.id', 1) . ' AS SIGNED)' : '';
     $returned = 'CAST(' . pg_order_erp_returned_amount_sql() . ' AS SIGNED)' . $away;
-    $before = "CAST((SELECT COALESCE(SUM(credited.grand_total), 0) FROM erp_invoices credited
-        WHERE (credited.parent_invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0) AND (credited.doc_type = 'return')
-            AND (credited.status <> 'cancelled') AND (credited.created_at <= orders.paid_at)) AS SIGNED)" . $away;
+    $before = 'CAST(' . pg_order_erp_returned_amount_sql('orders', '(erp_invoices.created_at <= orders.paid_at)') . ' AS SIGNED)' . $away;
 
     $unpaid = 'GREATEST(' . $before . ', ' . $returned . ' - CAST(orders.refunded_amount AS SIGNED))';
 

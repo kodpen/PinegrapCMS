@@ -38,6 +38,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 if (!defined('ERP_LATE_FEE_MAX_RATE')) {
@@ -565,7 +566,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 
     foreach ((array) db_items("SELECT parent_invoice_id, issue_date, grand_total FROM erp_invoices
         WHERE parent_invoice_id IN (" . $ids . ") AND doc_type = 'return' AND status <> 'cancelled'") as $row) {
-        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total']);
+        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total'], 'returned' => true);
     }
 
     foreach ($invoices as $key => $invoice) {
@@ -588,7 +589,8 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
  * before it is delivered: its whole amount is off on the due date and owed
  * again from that day. As reductions they also
  * keep the invoice from taking a share of the money the account holds
- * (erp_held_money_cover()).
+ * (erp_held_money_cover()). Each order of an invoice of several counts by its
+ * own total (erp_overdue_shared_reductions()).
  *
  * @param array $invoices   With order_id, effective_due and reductions
  * @param array $orders     erp_overdue_orders()
@@ -600,13 +602,20 @@ function erp_late_fee_order_facts($invoices, $orders, $owed_from)
     $paid_at = array_column((array) $orders, 'paid_at', 'id');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $unpaid = array_column(erp_overdue_unpaid_documents($invoices, $orders), 'id', 'id');
-    $cancelled = erp_overdue_cancelled_orders($orders);
+    $cancelled = erp_overdue_cancelled_documents($invoices, $orders);
+    $shared = erp_overdue_shared_orders($orders);
     $asked = erp_exchange_orders_asked($orders);
 
     foreach ($invoices as $key => $invoice) {
-        $order_id = (int) $invoice['order_id'];
+        $order_id = erp_invoice_one_order($invoice);
 
-        if (isset($cancelled[$order_id])) {
+        if (($order_id <= 0) && isset($shared[(int) $invoice['id']])) {
+            $invoices[$key]['reductions'] = array_merge($invoice['reductions'],
+                erp_overdue_shared_reductions($shared[(int) $invoice['id']], $invoice['reductions'], (string) $invoice['effective_due']));
+            continue;
+        }
+
+        if (isset($cancelled[erp_overdue_row_key($invoice)])) {
             $invoices[$key]['reductions'][] = array('date' => (string) $invoice['effective_due'], 'amount' => (int) $invoice['grand_total']);
             continue;
         }

@@ -459,8 +459,8 @@ function erp_over_allocated_lower($invoice, $row, $created_by)
         // refund of the order still finds where it went.
         if (((string) $row['source_type'] === 'collection') && erp_overdue_column_exists('erp_cash_transactions', 'order_id')
             && (erp_query("UPDATE erp_cash_transactions c
-                INNER JOIN erp_invoices i ON i.id = '" . (int) $invoice['id'] . "' AND i.order_id > 0
-                SET c.order_id = i.order_id
+                INNER JOIN erp_invoices i ON i.id = '" . (int) $invoice['id'] . "' AND " . erp_invoice_one_order_sql('i') . " > 0
+                SET c.order_id = " . erp_invoice_one_order_sql('i') . "
                 WHERE c.id = '" . (int) $row['cash_id'] . "' AND COALESCE(c.order_id, 0) = 0 AND c.amount = '" . (int) $row['amount'] . "'") === false)) {
             return false;
         }

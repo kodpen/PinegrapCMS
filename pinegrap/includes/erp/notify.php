@@ -442,7 +442,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
     }
 
     $orders = erp_overdue_orders($rows);
-    $cancelled = erp_overdue_cancelled_orders($orders);
+    $cancelled = erp_overdue_cancelled_documents($rows, $orders);
     $rows = erp_overdue_without_counter_paid($rows, $orders);
 
     if (!$rows) {
@@ -491,7 +491,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false
     $deposits = erp_held_deposit_sums(erp_held_deposit_rows($account_ids, 'sales', $today));
 
     foreach ($rows as $row) {
-        $row['order_cancelled'] = isset($cancelled[(int) ($row['order_id'] ?? 0)]);
+        $row['order_cancelled'] = isset($cancelled[erp_overdue_row_key($row)]);
         $row['held_deposits'] = array_map(function ($sum) {
             return $sum['amount'];
         }, $deposits[(int) $row['account_id']] ?? array());
@@ -1307,20 +1307,92 @@ function erp_overdue_notify_customers($rows, $now)
  * The orders behind these documents, as erp_overdue_unpaid_documents() asks
  * them. None on a site without orders.paid_at.
  *
- * @param array $rows  documents with order_id
+ * @param array $rows  documents with id and order_id
  * @return array  orders rows: id, status, paid_at, type, gift_card_short and
- *                follows_kind when they exist
+ *                follows_kind when they exist; an order that shares its
+ *                invoice also has invoices (the ids of those documents that
+ *                name it on their lines), total and returned
  */
 function erp_overdue_orders($rows)
 {
-    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'order_id'))));
-
-    if (!$ids || !pg_schema_has('orders', 'paid_at')) {
+    if (!pg_schema_has('orders', 'paid_at')) {
         return array();
     }
 
-    return (array) db_items("SELECT id, status, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . "
-        FROM orders WHERE id IN (" . implode(',', $ids) . ")");
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'order_id'))));
+    $unnamed = array();
+
+    foreach ((array) $rows as $row) {
+        if (((int) ($row['order_id'] ?? 0) <= 0) && isset($row['id'])) {
+            $unnamed[] = array('id' => erp_overdue_row_key($row), 'order_id' => 0);
+        }
+    }
+
+    $shared = array();
+
+    foreach (erp_invoices_orders($unnamed) as $invoice_id => $order_ids) {
+        foreach ($order_ids as $order_id) {
+            $shared[$order_id][] = $invoice_id;
+        }
+    }
+
+    $orders = $ids ? erp_overdue_orders_read($ids) : array();
+
+    if ($shared) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+
+        foreach (erp_overdue_orders_read(array_keys($shared), ", total, " . pg_order_erp_returned_amount_sql() . " AS returned") as $order) {
+            $orders[] = array('invoices' => $shared[(int) $order['id']]) + $order;
+        }
+    }
+
+    return $orders;
+}
+
+/**
+ * erp_overdue_orders() of given orders.
+ *
+ * @param int[]  $ids
+ * @param string $more  further columns, each after a comma
+ * @return array
+ */
+function erp_overdue_orders_read($ids, $more = '')
+{
+    return (array) db_items("SELECT id, status, paid_at" . (pg_schema_has('orders', 'type') ? ", type" : "") . (pg_schema_has('orders', 'gift_card_short') ? ", gift_card_short" : "") . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : "") . $more . "
+        FROM orders WHERE id IN (" . implode(',', array_map('intval', $ids)) . ")");
+}
+
+/**
+ * The orders behind the documents that stand for several, by document. Pure.
+ *
+ * @param array $orders  erp_overdue_orders()
+ * @return array  invoice id => orders rows
+ */
+function erp_overdue_shared_orders($orders)
+{
+    $shared = array();
+
+    foreach ((array) $orders as $order) {
+        foreach ($order['invoices'] ?? array() as $invoice_id) {
+            $shared[(int) $invoice_id][] = $order;
+        }
+    }
+
+    return $shared;
+}
+
+/**
+ * What an order that shares its invoice still owes: its total less what went
+ * back of it, of a paid one the part it still asks for. The money on the
+ * invoice is not split between the orders. Pure.
+ *
+ * @param array $order  a row of erp_overdue_shared_orders()
+ * @return int minor units
+ */
+function erp_overdue_shared_order_owes($order)
+{
+    return ((int) $order['paid_at'] > 0) ? pg_order_short_asked($order) : max(0, (int) $order['total'] - (int) $order['returned']);
 }
 
 /**
@@ -1332,9 +1404,10 @@ function erp_overdue_orders($rows)
  * of money they had sent. A part the gift cards left unpaid is still owed
  * while the order asks for it (pg_order_short_asked()). Of an exchange order
  * only that is owed: the invoice is open by the return's part too until the
- * return invoice is issued.
+ * return invoice is issued. An invoice of several orders is owed until all of
+ * them are paid, at most what the unpaid ones come to.
  *
- * @param array $rows    documents with order_id (0 for none)
+ * @param array $rows    documents with id and order_id (0 for none)
  * @param array $orders  erp_overdue_orders()
  * @return array  the rows, in their order
  */
@@ -1359,16 +1432,86 @@ function erp_overdue_unpaid_documents($rows, $orders)
     }
 
     $unpaid = array();
+    $shared = erp_overdue_shared_orders($orders);
 
     foreach ((array) $rows as $row) {
         $order_id = (int) ($row['order_id'] ?? 0);
+        $of = ($shared && ($order_id <= 0)) ? ($shared[erp_overdue_row_key($row)] ?? array()) : array();
 
-        if (!isset($paid[$order_id])) {
+        if ($of && max(array_map('intval', array_column($of, 'paid_at'))) > 0) {
+            $owes = array_sum(array_map('erp_overdue_shared_order_owes', $of));
+
+            if ($owes > 0) {
+                $unpaid[] = erp_overdue_document_at_most($row, $owes);
+            }
+        } elseif (!isset($paid[$order_id])) {
             $unpaid[] = isset($rest[$order_id]) ? erp_overdue_document_at_most($row, $rest[$order_id]) : $row;
         }
     }
 
     return $unpaid;
+}
+
+/**
+ * What comes off an invoice of several orders, beside what is booked on it,
+ * for the orders that are paid: each its own total on the day its payment
+ * came. Whether a receipt on the invoice is the money of one of them is not
+ * known, so the two never count together: what is off is the larger. Goods
+ * that went back are off by their return invoice already. Pure.
+ *
+ * @param array  $orders  the invoice's rows of erp_overdue_shared_orders()
+ * @param array  $booked  date, amount and, for a return invoice, returned
+ * @param string $cancelled_on  Y-m-d the cancelled orders are off from, ''
+ *                              for a reader that keeps them
+ * @return array  [[date, amount], ...] by day
+ */
+function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $days = array();
+
+    foreach ($orders as $order) {
+        $total = (int) $order['total'] - (int) $order['returned'];
+
+        if ((string) $order['status'] === 'cancelled' && ($cancelled_on !== '')) {
+            $day = $cancelled_on;
+        } elseif ((int) $order['paid_at'] > 0) {
+            $day = date('Y-m-d', (int) $order['paid_at']);
+            $total -= pg_order_short_asked($order);
+        } else {
+            continue;
+        }
+
+        $days[$day]['off'] = ($days[$day]['off'] ?? 0) + max(0, $total);
+    }
+
+    if (!$days) {
+        return array();
+    }
+
+    foreach ($booked as $row) {
+        if (empty($row['returned'])) {
+            $days[(string) $row['date']]['booked'] = ($days[(string) $row['date']]['booked'] ?? 0) + (int) $row['amount'];
+        }
+    }
+
+    ksort($days);
+    $sum = array('off' => 0, 'booked' => 0);
+    $given = 0;
+    $rows = array();
+
+    foreach ($days as $day => $moved) {
+        $sum['off'] += $moved['off'] ?? 0;
+        $sum['booked'] += $moved['booked'] ?? 0;
+        $more = max(0, $sum['off'] - $sum['booked']) - $given;
+
+        if ($more !== 0) {
+            $rows[] = array('date' => (string) $day, 'amount' => $more);
+            $given += $more;
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -1391,10 +1534,36 @@ function erp_overdue_cancelled_orders($orders)
 }
 
 /**
+ * The documents whose order is cancelled; of several orders, every one. Pure.
+ *
+ * @param array $rows    documents with id and order_id
+ * @param array $orders  erp_overdue_orders()
+ * @return array  erp_overdue_row_key() => true
+ */
+function erp_overdue_cancelled_documents($rows, $orders)
+{
+    $cancelled = erp_overdue_cancelled_orders($orders);
+    $shared = $cancelled ? erp_overdue_shared_orders($orders) : array();
+    $documents = array();
+
+    foreach ($cancelled ? (array) $rows : array() as $row) {
+        $order_id = (int) ($row['order_id'] ?? 0);
+        $of = array_map('intval', array_column(($order_id > 0) ? array(array('id' => $order_id)) : ($shared[erp_overdue_row_key($row)] ?? array()), 'id'));
+
+        if ($of && !array_diff_key(array_flip($of), $cancelled)) {
+            $documents[erp_overdue_row_key($row)] = true;
+        }
+    }
+
+    return $documents;
+}
+
+/**
  * The documents a letter or a text message may ask the customer to pay: what
  * they still have to pay (erp_overdue_unpaid_documents()) without the invoice
  * of a cancelled order, which the shop has to cancel or return, and without
- * what the money on the account pays. Pure.
+ * what the money on the account pays. An invoice of several orders is asked
+ * without its cancelled ones. Pure.
  *
  * My Invoices and the credit limit keep the cancelled order's invoice: it
  * stands in the books until the shop takes it out.
@@ -1405,11 +1574,30 @@ function erp_overdue_cancelled_orders($orders)
  */
 function erp_overdue_asked_of_customer($rows, $orders)
 {
-    $cancelled = erp_overdue_cancelled_orders($orders);
+    $cancelled = erp_overdue_cancelled_documents($rows, $orders);
+    $shared = erp_overdue_shared_orders($orders);
+    $asked = array();
 
-    return erp_overdue_money_owed(array_filter(erp_overdue_unpaid_documents($rows, $orders), function ($row) use ($cancelled) {
-        return !isset($cancelled[(int) ($row['order_id'] ?? 0)]);
-    }));
+    foreach (erp_overdue_unpaid_documents($rows, $orders) as $row) {
+        if (isset($cancelled[erp_overdue_row_key($row)])) {
+            continue;
+        }
+
+        $of = (((int) ($row['order_id'] ?? 0) <= 0) && $shared) ? ($shared[erp_overdue_row_key($row)] ?? array()) : array();
+        $kept = array_filter($of, function ($order) {
+            return (string) $order['status'] !== 'cancelled';
+        });
+
+        if (count($kept) < count($of)) {
+            $row = erp_overdue_document_at_most($row, array_sum(array_map('erp_overdue_shared_order_owes', $kept)));
+        }
+
+        if (!$of || ((int) ($row['open'] ?? 1) > 0)) {
+            $asked[] = $row;
+        }
+    }
+
+    return erp_overdue_money_owed($asked);
 }
 
 /**
@@ -1862,7 +2050,7 @@ function erp_overdue_invoice_state($invoice, $now = 0)
     }
 
     $orders = erp_overdue_orders(array($invoice));
-    $state['order_cancelled'] = (bool) erp_overdue_cancelled_orders($orders);
+    $state['order_cancelled'] = (bool) erp_overdue_cancelled_documents(array($invoice), $orders);
 
     // Said with the reminders off too: the payment is to be recorded.
     if (!erp_overdue_without_counter_paid(array($invoice), $orders)) {

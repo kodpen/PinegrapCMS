@@ -80,3 +80,18 @@ function test_payment_callback_cancelled_order_keeps_the_other_answers()
 	$outcome = pg_payment_notify_outcome('paytr', payment_callback_cancelled_test_answer(), payment_callback_cancelled_test_order(array('status' => 'complete', 'payment_method' => 'PayTR', 'paid_at' => '1761600000')), 'EUR');
 	pg_assert_same('nothing', $outcome['status'], 'placed and paid');
 }
+
+// A service marks a placed order paid only for the payment it left pending
+// there. An order waiting for a bank transfer is never marked by one, so its
+// paid_at is always a payment a person or its invoice recorded.
+function test_payment_callback_marks_only_the_payment_it_left_pending()
+{
+	$answer = payment_callback_cancelled_test_answer();
+	$outcome = function ($changes) use ($answer) {
+		return pg_payment_notify_outcome('paypal', $answer, payment_callback_cancelled_test_order($changes + array('status' => 'complete')), 'EUR')['mark_paid'];
+	};
+
+	pg_assert_true($outcome(array()), 'the pending capture');
+	pg_assert_false($outcome(array('payment_method' => 'Offline Payment')), 'a transfer, though the payment named the order');
+	pg_assert_false($outcome(array('payment_method' => 'Offline Payment', 'transaction_id' => '')), 'a transfer');
+}

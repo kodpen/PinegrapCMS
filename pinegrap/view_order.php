@@ -286,6 +286,18 @@ if (!$_POST) {
             </div>'
         : '';
 
+    // The payment of an order whose unpaid invoice stands for other orders too
+    // is recorded on that invoice: the sentence stands here instead of the
+    // Payment Received button.
+    $order_shared_invoice = $order_awaiting_payment
+        ? pg_order_shared_invoice_refusal_html($id, ((int) $user['role'] < 3) || !empty($user['manage_erp'])) : '';
+    $output_shared_invoice_banner = ($order_shared_invoice !== '')
+        ? '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <div class="flex-grow-1">' . $order_shared_invoice . '</div>
+            </div>'
+        : '';
+
     // An unpaid order on the customer's account is prepared at once; what is
     // wrong with that account is told here and holds nothing back.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_attention.php');
@@ -2491,7 +2503,7 @@ if (!$_POST) {
     // because the button bar sits outside the order form and a nested form
     // would not post.
     $output_mark_paid_button = '';
-    if ($order_awaiting_payment) {
+    if ($order_awaiting_payment && ($order_shared_invoice === '')) {
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
@@ -3369,6 +3381,7 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . $output_payment_pending_banner . '
+                ' . $output_shared_invoice_banner . '
                 ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
                 ' . $output_refund_attempt . $output_refund_banner . '
@@ -3754,6 +3767,10 @@ if (!$_POST) {
 
         if (($paid_refusal === '') && ($paid_total !== '') && ((int) $paid_total !== (int) $paid_row['total'])) {
             $paid_refusal = lang('The total of this order changed since the page was opened, so nothing was recorded. Compare it with what arrived, then record the payment again.');
+        }
+
+        if ($paid_refusal === '') {
+            $paid_refusal = pg_order_shared_invoice_refusal($order_id, ((int) $user['role'] < 3) || !empty($user['manage_erp']));
         }
 
         if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row), ($paid_total === '') ? null : (int) $paid_total)) {

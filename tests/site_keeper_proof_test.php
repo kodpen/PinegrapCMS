@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 function test_site_keeper_proof_a_number_however_it_is_written()
 {
@@ -325,7 +326,116 @@ function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
 	pg_assert_same('See https://nope.example…', $said['what'] ?? null, 'a sentence');
 	pg_assert_same('link', $wrong['about'] ?? null, 'an article');
 	pg_assert_same(array(), $opened, 'a link opens nothing either');
-	pg_assert_same(array('…' => 'found'), $web, 'sources that could not be read are still to be named');
+	pg_assert_same(array(WS_KEEPER_SOURCE_UNREAD => 'found'), $web, 'sources that could not be read are still to be named');
+}
+
+// Wherever a pattern stops, a claim that does not hold is refused, and one the run was told opens no more.
+function test_site_keeper_proof_no_stopped_pattern_lets_a_claim_through()
+{
+	$out = site_keeper_proof_test_run(<<<'PHP'
+define('PG_TEST_RUNNER', true); require PG_FUNCTIONS_DIR . '/../tests/helpers/stopped_patterns.php';
+function pg_site_lang($do) { return $do(); }
+function ws_change_types() { return array('note' => array('tag' => 'note'), 'page_new' => array('tag' => 'page'), 'page' => array('tag' => 'page')); }
+$told = array('web' => array('k88' => 1), 'sources' => array('news.example/a' => 'page', 'news.example/b' => 'found')) + ws_keeper_told_add(array(), '0 5 3 TL 1.250 TL', true);
+$long = str_repeat('Tea is good. ', 50);
+$texts = array('See <#order:55>', 'Tea <script>x()</script>', '<a href="https://nope.example/x">Tea</a>', '<a href="https://nope.example/about">Tea</a>', '[Tea](https://nope.example/x)', 'Write to a@nope.example now',
+	'See www.nope.example/x now', 'See /nothing-here', '["Tea", "[x](https:\/\/nope.example\/x)"]', 'Order no 77 is late', 'Sent as #7777 today', 'It costs 99,00 TL', 'It costs 305 bin lira', 'It costs $1.750 k',
+	'It costs 1 milyon 250 bin TL', 'It costs 88 TL', $long, 'Tea is good. Sources: https://news.example/b');
+$change = function ($text, $type = 'page_new', $fields = array()) use ($told) {
+	return ws_keeper_change_unread(array('id' => 1, 'actor_id' => 1, 'config' => '{}'), $told, array(), array('type' => $type, 'action' => 'create', 'id' => 0, 'fields' => $fields + array('body' => $text))) !== null;
+};
+$claims = array('a field' => function () use ($change) { return $change('Tea', 'note', array('product_ids' => '11, 12')); });
+foreach ($texts as $text) { $claims['change: ' . substr($text, 0, 60)] = function () use ($change, $text) { return $change($text); }; }
+foreach (array('See <#order:55>.', 'See https://nope.example/x now.', 'See https://nope.example/about now.', 'See www.nope.example/x now.', 'See /nothing-here now.', 'The order 77 is late.', 'It costs 99,00 TL.', 'It costs 305 bin lira.', 'There were 88 of them.', 'On 2026-03-10 it was so.') as $said) {
+	$claims['sentence: ' . $said] = function () use ($said, $told) { return ws_keeper_sentence_unread($said, $told, array('calls' => 0, 'opened' => array()), array('order' => 'order')) !== null; };
+}
+$stops = array_merge(range(0, 40), array(50, 65, 80, 100, 130, 160, 200, 300, 500, 1000));
+$told_text = 'On 2026-03-10 at 14:05 it was 305 bin kişi, 1.250 TL, see /tea and <a href="https://news.example/a">x</a>. <code>/no-tea</code>';
+$keys = function () use ($told_text) { $all = ws_keeper_told_add(array(), $told_text, true); return array($all['figures'], $all['links'], $all['paths'], ws_keeper_figure_keys('305 bin')); };
+$whole = $keys();
+$out = array('claims' => count($claims), 'whole' => array(), 'through' => array(), 'more' => array());
+foreach ($claims as $name => $refused) { if (!$refused()) { $out['whole'][] = $name; } }
+pg_test_patterns_stopped(function () use ($claims, $stops, $keys, $whole, &$out) {
+	foreach ($stops as $steps) {
+		ini_set('pcre.backtrack_limit', (string) $steps);
+		foreach ($claims as $name => $refused) { if (!$refused()) { $out['through'][] = $name . ', after ' . $steps; } }
+		foreach ($keys() as $at => $these) { foreach (array_diff_key($these, $whole[$at]) as $key => $one) { $out['more'][] = $key . ', after ' . $steps; } }
+	}
+});
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('claims' => 29, 'whole' => array(), 'through' => array(), 'more' => array()), $out);
+}
+
+// A text that could not be read is said to be one by each check, though nothing is wrong with it.
+function test_site_keeper_proof_each_check_waits_for_a_text_it_could_not_read()
+{
+	$told = ws_keeper_told_add(array(), '', false);
+	$clean = array('type' => 'page_new', 'action' => 'create', 'fields' => array('body' => 'Tea is good'));
+	$checks = array(
+		'change'    => function () use ($clean) { return _site_keeper_proof_unread($clean) !== null; },
+		'sentence'  => function () use ($told) { return ws_keeper_sentence_unread('Tea is good', $told, array('calls' => 0, 'opened' => array()), array()) !== null; },
+		'records'   => function () { return ws_keeper_unopened('note', 'create', 0, array('body' => 'Tea is good'), array(), array()) !== array(); },
+		'field'     => function () { return ws_keeper_unopened('note', 'create', 0, array('product_ids' => ','), array(), array()) !== array(); },
+		'number'    => function () use ($told) { return ws_keeper_number_unread('Tea order is good', $told) !== null; },
+		'path'      => function () use ($told) { return ws_keeper_path_unread('Tea is good', $told, array()) !== ''; },
+		'article'   => function () { return ws_keeper_article_links_wrong('Tea [x](#top)', array()) !== null; },
+		'found'     => function () { return ws_keeper_found_unsaid('Tea [x](#top)', array()) !== ''; },
+		'amount'    => function () { return array_column(ws_keeper_figures_in('Tea is good'), 'amount') === array(true); },
+		'sources'   => function () { $read = true; ws_keeper_sources_part('Tea sources', $read); return !$read; },
+		'texts'     => function () { $read = true; return (ws_keeper_change_texts(array('body' => 'Tea is good'), $read) === 'Tea is good') && !$read; },
+	);
+
+	// Stopped first: a pattern compiled before would go on.
+	$stopped = pg_test_patterns_stopped(function () use ($checks) {
+		return array_map('call_user_func', $checks);
+	});
+	pg_assert_same(array_fill_keys(array_keys($checks), true), $stopped, 'not read');
+	pg_assert_same(array_fill_keys(array_keys($checks), false), array_map('call_user_func', $checks), 'read');
+
+	pg_assert_same('Tea is good', pg_test_patterns_stopped(function () {
+		return ws_keeper_text_replaced('/e/', '', 'Tea is good', $read);
+	}), 'a text not read is no empty one');
+	pg_assert_same('https://www.nope.example/a', pg_test_patterns_stopped(function () {
+		return ws_keeper_link_key('https://www.Nope.example/a/');
+	}), 'nor is an address');
+	pg_assert_same('1250.5', pg_test_patterns_stopped(function () {
+		return ws_keeper_figure_key('1.250,50 TL');
+	}), 'a number needs no pattern');
+}
+
+// A source whose address could not be read is still to be named, and nothing a text says is its address.
+function test_site_keeper_proof_a_source_not_read_is_to_be_named()
+{
+	$told = pg_test_patterns_stopped(function () {
+		return ws_keeper_told_by(array(), 'read_outside_source', array(), array('source' => 'https://news.example/a', 'data' => 'Tea is good'), array());
+	});
+	pg_assert_same(array(WS_KEEPER_SOURCE_UNREAD => 'found'), $told['sources']);
+
+	pg_assert_same('source', _site_keeper_proof_unread(array('type' => 'page_new', 'action' => 'create', 'fields' => array('body' => str_repeat('Tea is good. ', 50))), $told)['about'] ?? null);
+
+	foreach (array('UNREAD', 'https://UNREAD/') as $link) {
+		pg_assert_same(false, isset($told['sources'][ws_keeper_link_key($link)]), $link);
+	}
+}
+
+// The checks read a text with its broken letters mended, the record would get it as it is: a change waits.
+function test_site_keeper_proof_a_change_with_broken_letters_waits()
+{
+	foreach (array('Tea is good', "Tea \xC3 is good", "Tea is good \xE2\x82", "It costs 99,00 \xF0\x9F TL") as $at => $text) {
+		pg_assert_same($at > 0, _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text))) !== null, 'text ' . $at);
+		pg_assert_same($at > 0, ws_keeper_article_links_wrong($text, array()) !== null, 'article ' . $at);
+	}
+
+	$style = ws_keeper_design_change('page_set', array('page_id' => 3, 'style' => array('background' => 'url(https://nope.example/x)', 'content' => "\xC3")));
+	$read = true;
+	pg_assert_contains('nope.example', ws_keeper_change_texts($style['fields'], $read), 'a style is asked about whole');
+	pg_assert_same(false, $read);
 }
 
 function test_site_keeper_proof_the_web_needs_its_source()

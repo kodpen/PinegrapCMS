@@ -38,7 +38,9 @@ function pg_returns_ready() { return false; }
 function ws_order_money_now($id) { return array(); }
 function ws_order_ship_refusal($status, $addresses, $values, $day) { return ""; }
 function erp_invoice_returns($id) { return $GLOBALS["erp"]["returns"]; }
+function erp_invoice_order_share($invoice, $order_id) { return null; }
 function erp_invoice_returned_total($id) { return 0; }
+function erp_invoice_shares_order($invoice, $order_id) { return false; }
 function erp_order_flow_returned_in_full($grand, $returned, $count) { return false; }
 function erp_invoice_receipt_count($id) { return $GLOBALS["erp"]["receipts"]; }
 function erp_order_flow_cancel_refusal($receipts, $cash) { return ($receipts && !$cash) ? "Needs the cash right." : ""; }

@@ -514,6 +514,9 @@
 - decisions-made-product-488.md: Decisions made, product part 488 (2026-12-30, owner): until 2026.11.0 is cut only fixes are new work; which approved steps not yet begun are written before the cut, picked one by one
 - decisions-made-product-489.md: Decisions made, product part 489 (2026-12-31, owner poll 13641): in the Page Design Studio Save and Ctrl+S put only the open page on the site; other live pages' changes wait for Publish
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
+- decisions-made-product-490.md: Decisions made, product part 490 (2026-12-31, owner poll 13735): where an invoice of several orders goes to Paraşüt a few minor units lower, the customer's account asks what the e-invoice says
+- decisions-made-product-491.md: Decisions made, product part 491 (2026-12-31, owner poll 13769): the six frozen card gateways get the guard against a second charge after an unanswered one, lines in two branches of each
+- decisions-made-product-492.md: Decisions made, product part 492 (2026-12-31, owner poll 13808): on a site without a billing page the Order Preview asks the buyer's missing details itself, before the cut
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)
 - decisions-made-product-51.md: Decisions list, product part 51 (2026-11-14 on): a Pinegrap plugin bundle for Claude's directory, so a site's owner connects Claude to the site quickly

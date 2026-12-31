@@ -84,7 +84,11 @@ function erp_tx_rollback() { return true; }
 function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
-function pg_schema_has($table) { return false; }
+// The several-orders cases give the lines their column.
+$line_orders = false;
+function pg_schema_has($table, $column = '') { return $GLOBALS['line_orders'] && ($table === 'erp_invoice_items') && ($column === 'order_id'); }
+function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER, order_id INTEGER)");
 function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
 function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
@@ -219,6 +223,67 @@ function test_order_unmark_paid_counter_sale()
 		erp_txn_unsettle_all(71, 1);
 		$out["after"] = array(invoice_status(), paid_at());
 	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
+}
+
+// A payment its service left pending and then reported (a PayPal capture, a
+// Stripe payment) arrived: no receipt taken back from the invoice, its own or
+// one shared with other orders, has the order wait for it again.
+function test_order_unmark_paid_keeps_what_a_service_reported()
+{
+	order_unmark_paid_test_check('
+		$line_orders = true;
+		$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status, transaction_id) VALUES (10, \'1010\', \'PayPal Checkout\', 0, \'complete\', \'3C679\'),
+			(11, \'1011\', \'Credit/Debit Card\', 0, \'complete\', \'pi_77\'), (12, \'1012\', \'Offline Payment\', 0, \'complete\', \'\')");
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (6, \'A-6\', \'invoice\', \'sales\', 0, 1000, 0, \'issued\', \'TRY\', \'0000-00-00\')");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id) VALUES (6, 1, 10), (6, 2, 11), (6, 3, 12)");
+		function all_paid() { return array_map("intval", db_values("SELECT paid_at FROM orders WHERE id > 9 ORDER BY id")); }
+		pg_order_mark_paid(10);
+		pg_order_mark_paid(11);
+		$out["reported"] = all_paid();
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (9, 6, 81, 1000, 1000, \'2026-11-05\')");
+		erp_invoice_refresh_paid(6);
+		$out["full"] = all_paid();
+		erp_settlement_remove(9, 1, array("invoice_id" => 6));
+		$out["back"] = all_paid();
+	', array('reported' => array(1000, 1000, 0), 'full' => array(1000, 1000, 1000), 'back' => array(1000, 1000, 0)), 'only the transfer waits again');
+}
+
+// An invoice of several orders: paid in full each of them is, by a part none,
+// and all of them wait again. One paid through a card service before it, and
+// one that is cancelled, are left as they were.
+function test_order_unmark_paid_invoice_of_several_orders()
+{
+	order_unmark_paid_test_check('
+		$line_orders = true;
+		$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status) VALUES (10, \'1010\', \'Offline Payment\', 0, \'complete\'), (11, \'1011\', \'Offline Payment\', 0, \'complete\'),
+			(12, \'1012\', \'Credit/Debit Card\', 700, \'complete\'), (13, \'1013\', \'Offline Payment\', 800, \'cancelled\')");
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (6, \'A-6\', \'invoice\', \'sales\', 0, 1000, 0, \'issued\', \'TRY\', \'0000-00-00\')");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id) VALUES (6, 1, 11), (6, 2, 10), (6, 3, 10), (6, 4, 12), (6, 5, 13)");
+		function all_paid() { return db_values("SELECT paid_at FROM orders WHERE id > 9 ORDER BY id"); }
+		function pay_shared($id, $txn, $amount) { $GLOBALS["pdo"]->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (" . $id . ", 6, " . $txn . ", " . $amount . ", " . $amount . ", \'2026-11-05\')"); erp_invoice_refresh_paid(6); }
+		pay_shared(8, 80, 400);
+		$out["part"] = array_map("intval", all_paid());
+		pay_shared(9, 81, 600);
+		$out["full"] = array_map("intval", all_paid());
+		$pdo->exec("UPDATE erp_settlements SET account_txn_id = 81 WHERE id = 2");
+		$named = erp_txn_orders_to_wait(81);
+		$out["named"] = array_column($named, "order_number");
+		$out["of one"] = array_column(erp_orders_to_wait_of($named, 9), "order_number");
+		$out["of the other"] = array_column(erp_orders_to_wait_of($named, 2), "order_number");
+		erp_settlement_remove(9, 1, array("invoice_id" => 6));
+		$out["back"] = array_map("intval", all_paid());
+		$out["put back"] = array_column(erp_orders_put_back(erp_orders_to_wait_of($named, 9)), "order_number");
+		$out["first"] = array(invoice_status(), paid_at());
+	', array(
+		'part' => array(0, 0, 700, 800),
+		'full' => array(1000, 1000, 700, 800),
+		'named' => array('1009', '1011', '1010'),
+		'of one' => array('1011', '1010'),
+		'of the other' => array('1009'),
+		'back' => array(0, 0, 700, 800),
+		'put back' => array('1010', '1011'),
+		'first' => array('paid', 1000),
+	), 'an invoice of several orders');
 }
 
 function test_order_unmark_paid_status_rule()

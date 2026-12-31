@@ -202,7 +202,9 @@ function pg_order_cod_on_road($order_date, $sent_at, $delivered, $cancelled, $da
  * pg_order_cod_on_road() as a condition over an invoice: its order is cash on
  * delivery, not paid and still on its way. Delivered is an order announced as
  * delivered (pg_delivery_told_order_sql()), whatever is sent on it since, and
- * what the orders list calls delivered (pg_order_list_quick_sql()).
+ * what the orders list calls delivered (pg_order_list_quick_sql()). An
+ * invoice of several orders is never on its way: they are on the customer's
+ * account, none is paid at the door.
  *
  * @param string    $invoice  the erp_invoices alias
  * @param string    $day      Y-m-d
@@ -388,11 +390,39 @@ function pg_order_amount_due_sql()
 /**
  * The money received on the ERP invoice of the query's orders row, in minor
  * units of the order's currency (the invoice is in it): its settlements
- * except the gift card's own, which orders.total has off already. Pure.
+ * except the gift card's own, which orders.total has off already. A part of
+ * the money of an invoice of several orders belongs to none of them: nothing
+ * came for the order until that invoice is paid, then its own total, less
+ * what went back of it where the invoice was closed with less money. Pure.
+ *
+ * @return string a scalar expression in parentheses
+ */
+function pg_order_erp_received_amount_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    $settled = pg_order_erp_settled_amount_sql();
+
+    if (!erp_invoice_line_orders_ready()) {
+        return $settled;
+    }
+
+    return "(CASE WHEN " . erp_order_shares_invoice_sql() . " THEN COALESCE((SELECT CASE
+            WHEN own_bill.paid_total >= own_bill.grand_total THEN CAST(orders.total AS SIGNED)
+            WHEN orders.total > " . pg_order_erp_returned_amount_sql() . " THEN CAST(orders.total AS SIGNED) - " . pg_order_erp_returned_amount_sql() . "
+            ELSE 0 END
+            FROM erp_invoices own_bill WHERE (own_bill.id = orders.erp_invoice_id) AND (own_bill.status = 'paid')), 0)
+        ELSE " . $settled . " END)";
+}
+
+/**
+ * What is settled on the invoice of the query's orders row but the gift
+ * card's part, whichever orders the invoice stands for. Pure.
  *
  * @return string a scalar subquery
  */
-function pg_order_erp_received_amount_sql()
+function pg_order_erp_settled_amount_sql()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
@@ -440,17 +470,24 @@ function pg_order_erp_received($order_id)
  * What went back on the return invoices of the ERP invoice of the query's
  * orders row, in minor units of the order's currency; a cancelled return is
  * left out. The invoice asks for that much less
- * (erp_invoice_returned_total()). Pure.
+ * (erp_invoice_returned_total()). Of an invoice of several orders only the
+ * returns that name this order count. Pure.
  *
  * @param string $table the orders table's name or alias
+ * @param string $only  a further condition over erp_invoices, '' for all
  * @return string a scalar subquery
  */
-function pg_order_erp_returned_amount_sql($table = 'orders')
+function pg_order_erp_returned_amount_sql($table = 'orders', $only = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    $own = erp_invoice_line_orders_ready() ? "
+            AND ((" . erp_invoice_one_order_sql('erp_invoices') . " = " . $table . ".id) OR NOT " . erp_order_shares_invoice_sql($table) . ")" : '';
+
     return "(SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
         FROM erp_invoices
         WHERE (erp_invoices.parent_invoice_id = " . $table . ".erp_invoice_id) AND (" . $table . ".erp_invoice_id > 0)
-            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled'))";
+            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled')" . $own . (($only === '') ? '' : ' AND ' . $only) . ")";
 }
 
 /**

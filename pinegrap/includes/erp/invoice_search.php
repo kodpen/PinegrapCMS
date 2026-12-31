@@ -206,7 +206,7 @@ function erp_document_search_where($search, $term_where)
 
 /**
  * The condition of one word: in the invoice itself, in one of its lines, in
- * its account or in its order.
+ * its account or in one of its orders.
  *
  * @param string $term
  * @param array  $labels list of array('expr', 'labels') for
@@ -234,12 +234,15 @@ function erp_invoice_search_term_where($term, array $labels)
     $account = erp_document_search_account_where($term);
     $order = pg_list_search_where(array($term), array('so.order_number'));
 
+    $orders_sql = 'SELECT so.id FROM orders so WHERE ' . $order['sql'];
+
     return array(
         'sql' => '(' . $own['sql']
             . ' OR i.id IN (SELECT sl.invoice_id FROM erp_invoice_items sl WHERE ' . $line['sql'] . ')'
             . ' OR i.account_id IN (' . $account['sql'] . ')'
-            . ' OR i.order_id IN (SELECT so.id FROM orders so WHERE ' . $order['sql'] . '))',
-        'params' => array_merge($own['params'], $line['params'], $account['params'], $order['params']),
+            . ' OR ' . erp_invoice_orders_in_sql('i', $orders_sql) . ')',
+        'params' => array_merge($own['params'], $line['params'], $account['params'],
+            ...array_fill(0, erp_invoice_orders_in_times(), $order['params'])),
     );
 }
 

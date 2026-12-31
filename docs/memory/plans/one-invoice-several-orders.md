@@ -4,8 +4,8 @@ description: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one 
 ---
 
 ## What is asked?
-- Owner (2026-12-28, poll 614): one invoice for several orders of one account; in 2026.11.0 by his words of 2026-12-30 (`workflow/decisions-made-product-415.md`, `-484.md`, `-488.md`). A café buys on account four times a month and gets one invoice.
-- Today an invoice is made from one order: four papers a month, or one typed invoice that takes the goods out of stock again.
+- Owner (2026-12-28, poll 614): one invoice for several orders of one account; in 2026.11.0 by his words of 2026-12-30 (`workflow/decisions-made-product-415.md`, `-484.md`, `-488.md`).
+- Today an invoice is made from one order: four papers a month, or a typed invoice that moves stock again.
 
 ## How is it kept? (Architect, 2026-12-30)
 - Owner (2026-12-30, poll 13562): `erp_invoice_items.order_id` (INT UNSIGNED NOT NULL DEFAULT 0, `KEY idx_order`), a new step of 2026.11.0 (`workflow/decisions-made-schema-145.md`).
@@ -28,19 +28,20 @@ description: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one 
 - Cancelled: every order is free again and waits on Orders without an Invoice.
 - A return of one order finds its own lines; its credit note names that order.
 - Print and mail group the lines under "Order <number>, <day>"; each order's screen shows the shared invoice.
-- An e-document goes out as a typed invoice's does, with every order's delivery notes. Where a paper needs one order's facts and the orders differ, the send is refused and the difference named.
+- An e-document goes out as a typed invoice's does, with every order's delivery notes. Where a paper needs one order's facts and the orders differ, the send is refused and the difference named (which facts: `one-invoice-several-orders-edoc.md`).
 
 ## What are the steps? The architect marks lines `free`.
-- OI1 (M) `free` The column's step and baseline line; the module and its tests; `erp_invoice_from_order_locked()` writes each line's order. Memory `erp/invoice-several-orders.md`.
+- OI1 (M) `free` The column's step and baseline line, the module and its tests. Memory `erp/invoice-several-orders.md`.
 - OI2 (M) `free` after OI1: `erp_invoice_from_orders()` with the refusals above, called by nothing yet; the stock group of `one-invoice-several-orders-readers.md`.
 - OI3 (M) `free` after OI2: the money group.
 - OI4 (M) `free` after OI2: returns and cancel.
 - OI5 (M) `free` after OI2: screens, print, mail.
 - OI6 (M) `free` after OI2: delivery notes.
 - OI7 (M) `free` after OI2: e-documents.
-- OI8 (M) `free` after OI2: the rest. OI3 to OI8 run side by side.
+- OI7b (S) `free` after OI3 and OI7: the minor units of a document issued lower (`one-invoice-several-orders-edoc.md`).
+- OI8 (M) `free` after OI2: the rest.
 - OI9 (M) `free` after OI3-OI8: the door and the source test, as that file says.
-- OI10 (S) after OI9, by the architect: close-out; both files are deleted.
+- OI10 (S) after OI9, by the architect: close-out; its files are deleted.
 
 ## What is left out?
 - An account setting "One invoice a month" that writes the draft itself; an API route that makes one (the API reads it); orders with money received.

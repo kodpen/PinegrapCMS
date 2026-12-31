@@ -330,7 +330,8 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
         return 'ended';
     }
 
-    return (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID') && ((int) USER_ID > 0)) ? 'press' : 'sign_in';
+    // In the designer's Preview, the visitor chosen there.
+    return pg_preview_as_viewer()['signed_in'] ? 'press' : 'sign_in';
 }
 
 /**
@@ -351,8 +352,10 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
  * @param int    $page_id
  * @param bool   $placed  false below a form or a list
  * @param bool   $said    the end of the voting stands in the tree already
+ * @param bool   $own_count the form has a field named record_like_count,
+ *                          which keeps the name
  */
-function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said = false)
+function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said = false, $own_count = false)
 {
     static $marks = 0;
 
@@ -378,12 +381,28 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
         $bindings = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
         $condition = isset($bindings['eo_visible_if']) ? $bindings['eo_visible_if'] : '';
         $form = isset($child['type'], $child['props']['tag']) && ($child['type'] === 'semantic') && (strtolower((string) $child['props']['tag']) === 'form');
-        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child), $said);
+        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child), $said, $own_count);
+
+        // "Show only when the number of likes is not empty" is the condition
+        // "has likes", so the script can follow it too.
+        if (($mode !== '') && !$own_count && ($condition === '') && pg_record_like_count_not_empty($child)) {
+            $condition = 'record_has_likes';
+            unset($child['props']['_bindings']['show_if'], $child['props']['_bindParams']['show_if']);
+        }
 
         $conditional = ($mode !== '') && in_array($condition, array('record_has_likes', 'record_liked_by_me'), true);
 
         if ($conditional) {
             unset($child['props']['_bindings']['eo_visible_if']);
+        }
+
+        // The number, also as the words of a control itself.
+        if (($mode !== '') && !$own_count && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
+            _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
+
+            if (isset($child['props']['cssClass'])) {
+                $child['props']['cssClass'] = trim(preg_replace('/(^|\s)pg-hide-if-empty(?=\s|$)/', '', (string) $child['props']['cssClass']));
+            }
         }
 
         if (isset($bindings['action']) && ($bindings['action'] === 'record_like')) {
@@ -404,12 +423,6 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
             }
 
             $child = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_record_like_ok')), 'children' => array($child));
-        } elseif (($mode !== '') && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
-            _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
-
-            if (isset($child['props']['cssClass'])) {
-                $child['props']['cssClass'] = trim(preg_replace('/(^|\s)pg-hide-if-empty(?=\s|$)/', '', (string) $child['props']['cssClass']));
-            }
         }
 
         if ($conditional) {
@@ -424,6 +437,22 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
     }
 
     $node['children'] = $kept;
+}
+
+/**
+ * Whether a node's one value condition is that the number of likes is not
+ * empty. Pure.
+ *
+ * @param array $node
+ * @return bool
+ */
+function pg_record_like_count_not_empty($node)
+{
+    $props = isset($node['props']) ? $node['props'] : null;
+    $spec = pg_sw_cond_present($props) ? pg_sw_cond_specs($props) : null;
+
+    return is_array($spec) && (count($spec['conds']) === 1)
+        && ($spec['conds'][0]['token'] === 'record_like_count') && ($spec['conds'][0]['op'] === 'not_empty');
 }
 
 /**
@@ -490,7 +519,8 @@ function pg_record_like_drawn($template)
  */
 function pg_record_like_state($record)
 {
-    $user_id = (defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true) && defined('USER_ID')) ? (int) USER_ID : 0;
+    $viewer = pg_preview_as_viewer();
+    $user_id = $viewer['signed_in'] ? $viewer['id'] : 0;
     $result = db_q("SELECT COUNT(*), SUM(user_id = ?) FROM record_likes WHERE form_id = ?", array((string) $user_id, (string) (int) $record['id']));
     $row = $result ? mysqli_fetch_row($result) : null;
 

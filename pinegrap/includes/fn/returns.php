@@ -7227,6 +7227,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             // during the wait has to be counted.
             if (!erp_tx_begin() || (($erp_invoice_id > 0) && (!erp_lock_rows('erp_accounts', array($erp_account_id)) || !erp_store_credit_given(array(
                 'invoice_id' => $erp_invoice_id,
+                'order_id'   => (int) $return['order_id'],
                 'gift_card'  => $split['gift_card'],
                 'payment'    => $split['payment'],
                 'created_by' => (int) $user_id,

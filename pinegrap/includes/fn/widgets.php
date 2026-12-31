@@ -4544,10 +4544,13 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // Members' likes: how this visitor likes, '' while the switch is off.
     $like_page_id = (int)_pg_sw_current_page_id();
     $like_mode    = pg_record_like_mode($cfg, $widget_id, $like_page_id, !empty($_fiv_render_ctx['email']));
+    $like_own     = ($like_mode !== '') && (strpos($tree_json, 'record_like_count') !== false)
+        && (bool)pg_sw_form_yields(array('record_like_count' => true), $custom_form_page_id);
     // The record template (loop_area) and the surround, drawn from a tree.
-    $draw = function ($tree) use ($kb_vote_open, $like_mode, $like_page_id) {
+    $draw = function ($tree) use ($kb_vote_open, $like_mode, $like_page_id, $like_own) {
         // The like's control, count and conditions, before the marks below.
-        pg_record_like_bindings($tree, $like_mode, $like_page_id);
+        $like_said = false;
+        pg_record_like_bindings($tree, $like_mode, $like_page_id, true, $like_said, $like_own);
         // Visibility flag has_new_account, known once the record is read.
         _pg_sw_mark_visibility($tree);
         // The in-browser summary's button and box.

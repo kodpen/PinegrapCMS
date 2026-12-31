@@ -40,8 +40,10 @@ function test_erp_accountant_long_period_reads_only_its_columns()
 		. erp_accountant_long_test_body('erp_accountant_screen_documents')
 		. file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/vat_report.php');
 	preg_match_all("/\\\$(?:document|invoice)\\['([a-z0-9_]+)'\\]/", $readers, $matches);
-	$columns = array_diff(array_unique($matches[1]), array('return_rest'));
+	$columns = array_diff(array_unique($matches[1]), array('return_rest', 'order_number'));
 	pg_assert_true(count($columns) > 20, 'the readers were found');
+
+	pg_assert_contains('erp_invoices_order_numbers(', $query, 'the numbers of the orders');
 
 	foreach ($columns as $column) {
 		pg_assert_true((bool) preg_match('/(\bi\.| AS |o\.)' . $column . '\b/', $query), $column . ' is read');

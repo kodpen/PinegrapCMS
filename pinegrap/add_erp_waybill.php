@@ -14,6 +14,9 @@
  * screen asks which address (&ship_to_id=) and fills that one. An address
  * whose goods go in parts is filled with the units on no note yet.
  *
+ * Opened from an invoice (?invoice_id=) the note is for what it sold. An
+ * invoice of several orders is asked first whose goods leave (&order_id=).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -50,6 +53,38 @@ if (!$_POST) {
     $addresses = null;
     $source_url = 'add_erp_waybill.php?' . (($invoice_id > 0) ? ('invoice_id=' . $invoice_id) : ('order_id=' . $order_id));
 
+    // The page with one question before the form: a card of rows to choose from.
+    $ask = function ($question, $about, $choices) use ($liveform, $list_url) {
+        echo
+        pg_page_shell([
+            'title' => lang('New Delivery Note'),
+            'extra classes' => 'erp erp_waybills pg-measure-edit',
+            'icon' => 'erp',
+            'heading' => lang('New Delivery Note'),
+            'heading_description' => lang('What left, to whom, where, when and with which vehicle. Prices come later, on the invoice.'),
+            'cancel' => array('enable' => 'true', 'url' => 'erp_waybills.php'),
+            'breadcrumb' => array(
+                array('label' => lang('Delivery Notes'), 'url' => $list_url),
+                array('label' => lang('New Delivery Note')),
+            ),
+        ]) . '
+<main id="content" class="container-fluid">
+    ' . $liveform->output_errors() . '
+    <div class="card pg-card my-7">
+        <div class="card-header bg-reset border-0">
+            <h2 class="pg-title-section mb-0">' . h($question) . '</h2>
+            <div class="small fg-secondary">' . h($about) . '</div>
+        </div>
+        <div class="list-group list-group-flush">' . $choices . '
+        </div>
+    </div>
+</main>' .
+        output_footer();
+
+        $liveform->remove_form();
+        exit();
+    };
+
     // Opened from an invoice: the note is for what that invoice sold. An
     // invoice written from an order is the order's note with the invoice
     // attached, so the order path below takes over.
@@ -62,10 +97,50 @@ if (!$_POST) {
             go($list_url);
         }
 
-        // An order's invoice carries the notes of all its addresses, so one
-        // note is no answer there: the addresses below say what is missing.
-        $addresses = ((int) $invoice['order_id'] > 0) ? erp_waybill_addresses_read((int) $invoice['order_id']) : null;
-        $existing_for_invoice = (($addresses !== null) && $addresses['several']) ? array() : erp_waybills_for_invoice($invoice_id);
+        $invoice_orders = erp_invoice_orders($invoice);
+        $shared = (count($invoice_orders) > 1);
+
+        // An invoice of several orders: whose goods leave. Where one order is
+        // left to note there is nothing to ask.
+        if ($shared) {
+            $whose = erp_invoice_waybill_pick((string) $invoice['full_number'], $invoice_orders, $order_id,
+                ($ship_to_id > 0) ? (int) db_value("SELECT order_id FROM ship_tos WHERE id = '" . $ship_to_id . "' LIMIT 1") : 0);
+            $order_id = $whose['order_id'];
+
+            if ($whose['code'] === 'order_required') {
+                $left = erp_invoice_waybill_orders_left($invoice_orders);
+
+                if (count($left) > 1) {
+                    $ask(lang('Which order is the note for?'),
+                        lang(array('string' => 'Invoice {var:1} stands for {var:2} orders, and each takes delivery notes of its own. Orders with goods on no note yet: {var:3}.', 'vars' => array((string) $invoice['full_number'], (string) count($invoice_orders), (string) count($left)))),
+                        erp_invoice_waybill_order_choices($left, $source_url));
+                }
+
+                $order_id = $left ? $left[0]['order_id'] : 0;
+            }
+
+            if ($order_id <= 0) {
+                $noted = ($whose['code'] === 'order_required') ? erp_waybills_for_invoice($invoice_id) : array();
+                $liveform->remove_form();
+
+                if ($noted) {
+                    $liveform_document = new liveform('edit_erp_waybill');
+                    $liveform_document->add_notice(lang(array('string' => 'All goods of the orders on invoice {var:1} are on delivery notes.', 'vars' => h($invoice['full_number']))));
+                    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $noted[0]['id']);
+                }
+
+                $liveform_document = new liveform('edit_erp_invoice');
+                $liveform_document->mark_error('_error', h(($whose['code'] === 'order_required') ? lang('None of the orders on this invoice takes a delivery note: they are cancelled or have no goods to deliver.') : $whose['error']));
+                go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id);
+            }
+
+            $source_url .= '&order_id=' . $order_id;
+        }
+
+        // The invoice of orders carries the notes of all their addresses, so
+        // one note is no answer there: the addresses below say what is missing.
+        $addresses = (count($invoice_orders) === 1) ? erp_waybill_addresses_read($invoice_orders[0]) : null;
+        $existing_for_invoice = ($shared || (($addresses !== null) && $addresses['several'])) ? array() : erp_waybills_for_invoice($invoice_id);
 
         if ($existing_for_invoice) {
             $liveform->remove_form();
@@ -74,9 +149,9 @@ if (!$_POST) {
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_waybill.php?id=' . (int) $existing_for_invoice[0]['id']);
         }
 
-        if ((int) $invoice['order_id'] > 0) {
-            $order_id = (int) $invoice['order_id'];
-        } else {
+        if (count($invoice_orders) === 1) {
+            $order_id = $invoice_orders[0];
+        } elseif (!$shared) {
             $from_invoice = erp_waybill_data_from_invoice($invoice_id, (int) $user['id']);
 
             if (!$from_invoice['success']) {
@@ -124,7 +199,7 @@ if (!$_POST) {
         // method leaves blank; the invoice is attached either way. Without one
         // the order's own invoice, if any, is attached when the note is saved.
         $from_order = ($invoice !== null)
-            ? erp_waybill_data_from_invoice($invoice_id, (int) $user['id'], !$choosing, $read_ship_to_id)
+            ? erp_waybill_data_from_invoice($invoice_id, (int) $user['id'], !$choosing, $read_ship_to_id, $order_id)
             : erp_waybill_data_from_order($order_id, (int) $user['id'], !$choosing, $read_ship_to_id);
 
         if (!$from_order['success']) {
@@ -141,34 +216,9 @@ if (!$_POST) {
                 $liveform->mark_error('_error', h($pick['error']));
             }
 
-            echo
-            pg_page_shell([
-                'title' => lang('New Delivery Note'),
-                'extra classes' => 'erp erp_waybills pg-measure-edit',
-                'icon' => 'erp',
-                'heading' => lang('New Delivery Note'),
-                'heading_description' => lang('What left, to whom, where, when and with which vehicle. Prices come later, on the invoice.'),
-                'cancel' => array('enable' => 'true', 'url' => 'erp_waybills.php'),
-                'breadcrumb' => array(
-                    array('label' => lang('Delivery Notes'), 'url' => $list_url),
-                    array('label' => lang('New Delivery Note')),
-                ),
-            ]) . '
-<main id="content" class="container-fluid">
-    ' . $liveform->output_errors() . '
-    <div class="card pg-card my-7">
-        <div class="card-header bg-reset border-0">
-            <h2 class="pg-title-section mb-0">' . lang('Which address is the note for?') . '</h2>
-            <div class="small fg-secondary">' . h(lang(array('string' => 'The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Addresses with goods on no note yet: {var:3}.', 'vars' => array((string) $order['order_number'], (string) count($addresses['rows']), (string) count($addresses['missing']))))) . '</div>
-        </div>
-        <div class="list-group list-group-flush">' . erp_waybill_address_choices($addresses, $source_url) . '
-        </div>
-    </div>
-</main>' .
-            output_footer();
-
-            $liveform->remove_form();
-            exit();
+            $ask(lang('Which address is the note for?'),
+                lang(array('string' => 'The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Addresses with goods on no note yet: {var:3}.', 'vars' => array((string) $order['order_number'], (string) count($addresses['rows']), (string) count($addresses['missing'])))),
+                erp_waybill_address_choices($addresses, $source_url));
         }
 
         $given_lines = $from_order['data']['lines'];
@@ -284,7 +334,8 @@ if (!$_POST) {
     // Where a refused form goes back to: the address it was opened from.
     $back_url = $self_url;
     if ((int) $liveform->get_field_value('invoice_id') > 0) {
-        $back_url .= '?invoice_id=' . (int) $liveform->get_field_value('invoice_id');
+        $back_url .= '?invoice_id=' . (int) $liveform->get_field_value('invoice_id')
+            . (((int) $liveform->get_field_value('order_id') > 0) ? '&order_id=' . (int) $liveform->get_field_value('order_id') : '');
     } elseif ((int) $liveform->get_field_value('order_id') > 0) {
         $back_url .= '?order_id=' . (int) $liveform->get_field_value('order_id');
     }

@@ -470,16 +470,17 @@ function erp_export_load_invoices($ids)
 {
     $list = implode(',', array_map('intval', $ids));
     $invoices = (array) db_items("SELECT i.*, a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office,
-            a.country_code AS live_country_code, a.is_person, o.order_number
+            a.country_code AS live_country_code, a.is_person
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON i.account_id = a.id
-        LEFT JOIN orders o ON i.order_id = o.id
         WHERE i.id IN (" . $list . ")
         ORDER BY i.issue_date ASC, i.id ASC", 'id');
 
     if (count($invoices) !== count($ids)) {
         return null;
     }
+
+    $invoices = erp_invoices_order_numbers($invoices);
 
     foreach ($invoices as $id => $unused) {
         $invoices[$id]['lines'] = array();

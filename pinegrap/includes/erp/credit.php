@@ -31,6 +31,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(__DIR__ . '/held_deposit.php');
 require_once(__DIR__ . '/credit_paid_orders.php');
+require_once(__DIR__ . '/invoice_orders.php');
 
 /**
  * What an account owes as its limit weighs it: the ledger's balance without
@@ -473,7 +474,7 @@ function erp_credit_issued_warning($invoice_id)
         return '';
     }
 
-    $invoice = db_item("SELECT direction, account_id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $invoice = db_item("SELECT id, direction, account_id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if (!is_array($invoice) || ((string) $invoice['direction'] !== 'sales')) {
         return '';
@@ -481,7 +482,7 @@ function erp_credit_issued_warning($invoice_id)
 
     $account = erp_account((int) $invoice['account_id']);
 
-    return is_array($account) ? erp_credit_invoice_warning($account, 0, (int) $invoice['order_id']) : '';
+    return is_array($account) ? erp_credit_invoice_warning($account, 0, erp_invoice_one_order($invoice)) : '';
 }
 
 /**
@@ -551,5 +552,5 @@ function erp_credit_draft_warning($draft)
         return '';
     }
 
-    return erp_credit_invoice_warning($account, erp_credit_adding($draft, $draft['grand_total'] ?? 0, $adding), (int) ($draft['order_id'] ?? 0));
+    return erp_credit_invoice_warning($account, erp_credit_adding($draft, $draft['grand_total'] ?? 0, $adding), erp_invoice_one_order($draft));
 }

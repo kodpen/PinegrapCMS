@@ -169,12 +169,16 @@ function erp_files_search_sql($table, $query)
     } elseif ($table === 'expense') {
         $columns = array('e.supplier', 'e.supplier_tax_number', 'e.document_no', 'e.description', 'c.name');
     } else {
-        $columns = array('i.full_number', 'i.gib_number', 'i.gib_uuid', 'i.account_title', 'i.account_tax_number', 'i.supplier_invoice_no', 'a.title', 'o.order_number');
+        $columns = array('i.full_number', 'i.gib_number', 'i.gib_uuid', 'i.account_title', 'i.account_tax_number', 'i.supplier_invoice_no', 'a.title');
     }
 
     $parts = array();
     foreach ($columns as $column) {
         $parts[] = $column . ' LIKE ' . $like;
+    }
+
+    if ($table === 'invoice') {
+        $parts[] = erp_invoice_orders_in_sql('i', 'SELECT orders.id FROM orders WHERE orders.order_number LIKE ' . $like);
     }
 
     return ' AND (' . implode(' OR ', $parts) . ')';
@@ -278,11 +282,10 @@ function erp_files_list($folder, $options = array())
     } else {
         $from = "FROM erp_invoices i
             LEFT JOIN erp_accounts a ON a.id = i.account_id
-            LEFT JOIN orders o ON o.id = i.order_id
             LEFT JOIN user u ON u.user_id = i.created_by" . $kept_join . "
             WHERE " . $where;
-        $rows = (array) db_items("SELECT i.*, a.title AS live_account_title, o.order_number, u.user_username" . $kept_columns . " " . $from . "
-            ORDER BY i.issue_date DESC, i.id DESC LIMIT " . $offset . ", " . $limit);
+        $rows = erp_invoices_order_numbers((array) db_items("SELECT i.*, a.title AS live_account_title, u.user_username" . $kept_columns . " " . $from . "
+            ORDER BY i.issue_date DESC, i.id DESC LIMIT " . $offset . ", " . $limit));
         $total = (int) db_value("SELECT COUNT(*) " . $from);
     }
 
