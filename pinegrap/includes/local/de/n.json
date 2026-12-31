@@ -4443,6 +4443,7 @@
     "Nothing in the design refers to it.": "Nichts im Design verweist darauf.",
     "Nothing in the general memory yet.": "Noch nichts im allgemeinen Gedächtnis.",
     "Nothing in the history yet.": "Noch nichts im Verlauf.",
+    "Nothing in the order is left to review, so nothing was sent.": "In der Bestellung ist nichts mehr zu bewerten, daher wurde nichts gesendet.",
     "Nothing in the paste became an element.": "Aus dem Eingefügten ist kein Element entstanden.",
     "Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.": "Im Shop kann nichts versandt werden, bis eine Versandart eine Zone bedient: {var:1}.",
     "Nothing in the shop can be shipped until a shipping zone has a country: {var:1}.": "Im Shop kann nichts versendet werden, bis eine Versandzone ein Land hat: {var:1}.",

@@ -4443,6 +4443,7 @@
     "Nothing in the design refers to it.": "Tasarımda hiçbir şey ona başvurmuyor.",
     "Nothing in the general memory yet.": "Genel bellekte henüz bir şey yok.",
     "Nothing in the history yet.": "Geçmişte henüz bir şey yok.",
+    "Nothing in the order is left to review, so nothing was sent.": "Siparişte değerlendirilecek bir şey kalmadı, bu yüzden hiçbir şey gönderilmedi.",
     "Nothing in the paste became an element.": "Yapıştırılan içerikten bir öğe çıkmadı.",
     "Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.": "Bir nakliye yöntemi bir bölgeye gönderene kadar mağazadan hiçbir ürün gönderilemez: {var:1}.",
     "Nothing in the shop can be shipped until a shipping zone has a country: {var:1}.": "Bir nakliye bölgesine ülke eklenene kadar mağazadaki hiçbir ürün gönderilemez: {var:1}.",

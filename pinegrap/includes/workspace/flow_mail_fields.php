@@ -34,11 +34,17 @@ function ws_flow_mail_families()
         'build' => 'ws_flow_mail_subscription_build',
         'words' => 'ws_flow_mail_subscription_words',
     );
+    $review = array(
+        'file'  => 'flow_mail_fields_review.php',
+        'build' => 'ws_flow_mail_review_build',
+        'words' => 'ws_flow_mail_review_words',
+    );
 
     return array(
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'order.review_due'       => $review,
     );
 }
 
