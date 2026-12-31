@@ -1072,12 +1072,15 @@ function pg_order_view_restore_places($order_id)
 /**
  * What the restore's question says of the event places: how many are taken
  * again, as it says of the stock, and for a date with too few free how many
- * are asked and free, by the date when the order has several. Pure.
+ * are asked and free, by the date when the order has several. The notice
+ * after a restore says only the dates that had too few. Pure.
  *
- * @param array $places pg_order_view_restore_places()
- * @return string plain text, '' when the restore takes none
+ * @param array $places   pg_order_view_restore_places(), read before the
+ *                        restore: after it the order's own places are taken
+ * @param bool  $restored for the notice after the restore
+ * @return string plain text, '' when there is nothing to say
  */
-function pg_order_view_restore_places_text(array $places)
+function pg_order_view_restore_places_text(array $places, $restored = false)
 {
     $asked = array_sum(array_column($places, 'asked'));
     $short = array_filter($places, function ($place) {
@@ -1089,15 +1092,26 @@ function pg_order_view_restore_places_text(array $places)
     }
 
     if ($short && (count($places) === 1)) {
-        return lang(array('string' => 'Event places: {var:1} asked, {var:2} free now.', 'vars' => array($places[0]['asked'], $places[0]['free'])));
+        $vars = array($places[0]['asked'], $places[0]['free']);
+
+        return $restored
+            ? lang(array('string' => 'Event places: {var:1} asked, {var:2} free at the restore.', 'vars' => $vars))
+            : lang(array('string' => 'Event places: {var:1} asked, {var:2} free now.', 'vars' => $vars));
     }
 
-    $texts = array(($asked === 1)
-        ? lang('1 event place is taken again, if it is still free.')
-        : lang(array('string' => '{var:1} event places are taken again, as far as they are free.', 'vars' => array($asked))));
+    $texts = array();
+
+    if (!$restored) {
+        $texts[] = ($asked === 1)
+            ? lang('1 event place is taken again, if it is still free.')
+            : lang(array('string' => '{var:1} event places are taken again, as far as they are free.', 'vars' => array($asked)));
+    }
 
     foreach ($short as $place) {
-        $texts[] = lang(array('string' => '{var:1}: {var:2} asked, {var:3} free now.', 'vars' => array($place['label'], $place['asked'], $place['free'])));
+        $vars = array($place['label'], $place['asked'], $place['free']);
+        $texts[] = $restored
+            ? lang(array('string' => '{var:1}: {var:2} asked, {var:3} free at the restore.', 'vars' => $vars))
+            : lang(array('string' => '{var:1}: {var:2} asked, {var:3} free now.', 'vars' => $vars));
     }
 
     return implode(' ', $texts);

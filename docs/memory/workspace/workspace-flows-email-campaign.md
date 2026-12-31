@@ -11,7 +11,8 @@ description: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.p
 - A marketing mail's BCC is sent as a message of its own without the person's preferences link or List-Unsubscribe headers (`core/campaign-bcc-copy.md`, #16907).
 
 ## Which ^^fields^^ are filled?
-- `ws_flow_mail_fields()`: the run's start values (`$values[WS_STEP_TRIGGER]`, scalar ones with names `[a-z0-9_]`), then `^^name^^`, `^^first_name^^`, `^^last_name^^` from the recipient's contact (`pg_mail_merge_contact_fields()` in fn/mail.php, shared with `email_campaign_job.php`). For one person, a start value of the same name wins, as a profile's action fields are filled first; a group mail never fills those three from start values (`workspace-flows-email-group.md`).
+- First the fields built at send from the run's record ([[workspace-flows-email-record-fields]]).
+- Then `ws_flow_mail_fields()`: the run's start values (`$values[WS_STEP_TRIGGER]`, scalar ones with names `[a-z0-9_]`), then `^^name^^`, `^^first_name^^`, `^^last_name^^` from the recipient's contact (`pg_mail_merge_contact_fields()` in fn/mail.php, shared with `email_campaign_job.php`). For one person, a start value of the same name wins, as a profile's action fields are filled first; a group mail never fills those three from start values (`workspace-flows-email-group.md`).
 - Contact: the record person's `contact_id`, else the first contact holding the address; a typed-address box has none, so the name fields are blank and `[[…||…]]` falls back.
 - Filled with `replace_variables()` in subject and body (plain or page) in `ws_scheduled_do()`, after the `{{…}}` values.
 
@@ -25,5 +26,5 @@ description: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.p
 - A run started by `contact_group.joined`: `ws_flow_mail_group_refusal()` sends nothing to a contact opted out of that group's e-mail (`pg_auto_campaign_group_opted_out()`), the box done with `sent` 0 and the reason; Try says it too.
 
 ## Shared with campaigns?
-- `create_auto_email_campaigns()` calls the same `pg_mail_page_absolute_links()`, `pg_mail_page_tracking_code()`, `pg_mail_page_tracking_codes()`, `pg_mail_commercial_content_html()`; `email_campaign_job.php` `pg_mail_merge_contact_fields()` and `pg_mail_organization_line()`. Behaviour unchanged.
+- `create_auto_email_campaigns()` calls the same `pg_mail_page_absolute_links()`, `pg_mail_page_tracking_code()`, `pg_mail_page_tracking_codes()`, `pg_mail_commercial_content_html()`; `email_campaign_job.php` `pg_mail_merge_contact_fields()` and `pg_mail_organization_line()`.
 - Tests: `tests/workspace_flow_mail_campaign_test.php`; parity line `email.sender`, `email.fields`, `email.data`.

@@ -27,6 +27,7 @@
 - agent-guide-content-recipes.md: The guide's recipe content/translated-picture: a banner or cover with words shown translated, for a person and with the tools; the proposal that sets a cover, what no tool does
 - agent-guide-designer-hunt.md: The bug hunt in the agent guide's designer topic (agent_guide_designer.php), PR #14623: set_props sent to parts that refuse it, stale content kinds, what was read clean and left
 - agent-guide-designer.md: The guide's designer topic: lines shared with the built-in assistant, <pg-keep> kinds, worked lists the test applies, colours and fonts on design_designs_list, the design_change prompt
+- agent-guide-easy-to-miss.md: The register of features easy to miss: the help line under the File Manager's Upload window and the picker's upload panel, who sees it, the guide's topic "Easy to miss", the count behind the first row
 - agent-guide-engine.md: The guide for AI agents (agent_guide.php): topic registry, topic files, GET /guide (guide.read, no scope), MCP guide_read, pinegrap://guide resources, "Guide: <topic>." on tools, size limits
 - agent-guide-hints.md: Hints on API refusals: hint and guide on the error object from pg_agent_guide_hints(), the designer's own refusal codes on design.proposals.create, the hash check (design_page_changed)
 - agent-guide-job-recipes.md: The recipes for an assistant's everyday jobs (variants, work given out, decisions, plans, an open screen filled) in the guide, the skills and Pinegrap AI's tool texts

@@ -51,7 +51,8 @@ function ws_flow_mail_purposes()
  * contact; one started by an event names the event's record
  * (ws_events_record_of()); a received e-mail its conversation; a calendar
  * event's reservation, whose record is the event, its contact, else its
- * order. Pure.
+ * order; a subscription whose customer has no contact, the order it began
+ * with, read from its row. Pure but for that one read.
  *
  * @param string $subject_type the run's subject_type
  * @param int    $subject_id   the run's subject_id
@@ -93,6 +94,12 @@ function ws_flow_mail_person_source($subject_type, $subject_id, $context)
         if (in_array($record[0], array('order', 'form', 'booking', 'contact', 'erp_quote'), true) && ((int) $record[1] > 0)) {
             return array($record[0], (int) $record[1]);
         }
+    }
+
+    if ((strpos($event, 'subscription.') === 0) && function_exists('ws_flow_mail_subscription_order')) {
+        $id = ws_flow_mail_subscription_order($payload);
+
+        return ($id > 0) ? array('order', $id) : array('', 0);
     }
 
     return array('', 0);
@@ -306,12 +313,14 @@ function ws_flow_address_held_line($context)
  * and contact, or none with why not (the buyer of an order a marketplace
  * sold among them). A sales quote's customer comes with the language they
  * are written to in, and gets marketing only through their account's contact.
+ * A subscription's customer is written to at their account's address, in the
+ * language of the subscription's orders.
  *
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array email, contact_id, error ('' when found); a quote's with
- *               language
+ * @return array email, contact_id, error ('' when found); a quote's and a
+ *               subscription's with language
  */
 function ws_flow_mail_person($owner, $run, $marketing = false)
 {
@@ -395,6 +404,13 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
 
         $email = is_array($row) ? (string) $row['email'] : '';
         $contact_id = is_array($row) ? (int) $row['contact_id'] : 0;
+        $context = ws_flow_run_context($run);
+
+        if ((strpos((string) ($context['event'] ?? ''), 'subscription.') === 0) && function_exists('ws_flow_mail_subscription_person')) {
+            $person = ws_flow_mail_subscription_person((array) ($context['event_payload'] ?? array()), $email);
+            $email = $person['email'];
+            $language = array_intersect_key($person, array('language' => true));
+        }
     }
 
     $email = trim($email);

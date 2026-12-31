@@ -37,7 +37,8 @@ function designer_publish_check_test_run($script)
 		. 'var factory = null; var StyleDesigner = { definePart: function (n, f) { factory = f; } };'
 		. file_get_contents($dir . 'pg_publish_findings.js') . "\n"
 		. file_get_contents($dir . 'pg_publish_content.js') . "\n"
-		. 'window.PgPublishFindings = PgPublishFindings; window.PgPublishContent = PgPublishContent;'
+		. file_get_contents($dir . 'pg_publish_queue.js') . "\n"
+		. 'window.PgPublishQueue = PgPublishQueue; window.PgPublishFindings = PgPublishFindings; window.PgPublishContent = PgPublishContent;'
 		. file_get_contents($dir . 'style_designer_publishcheck.js') . "\n"
 		. 'var calls = []; var bodies = []; var reply = { status: "success", checks: [{ code: "title_present", status: "fail", label: "The page has no title" }], findings: [], a11y: [], concepts: [] };'
 		. 'var pages = {'
@@ -58,6 +59,8 @@ function designer_publish_check_test_run($script)
 		. ' _sdSeoCheckBody: function (p) { return { page_id: p.page_id }; },'
 		. ' _pgApiPost: function (what, body) { calls.push(what); bodies.push(body); return what === "seo_check" ? Promise.resolve(reply) : Promise.reject(new Error("x")); } };'
 		. 'var api = factory(K);'
+		// Until then the links could not be read.
+		. 'function linksAnswer() { window.PGProtoHotspots = { design: function () { return {}; }, canvasRequest: function () { return { hrefs: [], page_ids: [] }; }, mark: function () { return { pages: [] }; }, canvasMarks: function () { return []; } }; }'
 		. 'function out(v) { console.log(JSON.stringify(v)); }'
 		. 'function run(keys) { return new Promise(function (r) { var got = {}; api.check(keys, function (k, s) { got[k] = s; if (Object.keys(got).length === keys.length) r(got); }); }); }'
 		. "\n" . $script;
@@ -79,7 +82,8 @@ function test_designer_publish_check_is_a_part()
 {
 	$parts = pg_designer_parts();
 	pg_assert_same('assets/js/style_designer_publishcheck.min.js', $parts['publishcheck']);
-	pg_assert_same(array('assets/js/pg_publish_findings.js', 'assets/js/pg_publish_content.js', 'assets/js/style_designer_publishcheck.js'),
+	pg_assert_same(array('assets/js/pg_publish_findings.js', 'assets/js/pg_publish_content.js', 'assets/js/pg_publish_queue.js',
+		'assets/js/style_designer_publishcheck.js'),
 		pg_js_bundles()['assets/js/style_designer_publishcheck.min.js']);
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
@@ -88,7 +92,7 @@ function test_designer_publish_check_is_a_part()
 	pg_assert_false(strpos($screen, 'style_designer_publishcheck') !== false, 'no script tag');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("_sdPartCall('publishcheck', 'check', [keys, done])", $js, 'the sheet checks through the part');
+	pg_assert_contains("_sdPartCall('publishcheck', 'check', [keys, done, opts])", $js, 'the sheet checks through the part');
 	pg_assert_contains("_pgApiPost('seo_check', _sdSeoCheckBody(p, tree))", $js, 'the audit panel sends the same body');
 }
 
@@ -101,9 +105,10 @@ function test_designer_publish_check_runs_and_keeps()
 	$got = designer_publish_check_test_run('(async function () {'
 		. 'var first = await run(["a", "b"]);'
 		. 'out([first.a, first.b, calls.slice()]);'
-		. 'await run(["a"]); out(calls.length);'
+		. 'var before = calls.length; await run(["a"]); out(calls.length > before);'
+		. 'linksAnswer(); await run(["a"]); before = calls.length; await run(["a"]); out(calls.length - before);'
 		. 'pages.a.page_title = "Home of ACME"; reply = { status: "success", checks: [], findings: [], a11y: [], concepts: [] };'
-		. 'var again = await run(["a"]); out([again.a, calls.length]);'
+		. 'var again = await run(["a"]); out([again.a, calls.length - before]);'
 		. 'var gone = await run(["zz"]); out(gone.zz);'
 		. '})();');
 
@@ -119,10 +124,11 @@ function test_designer_publish_check_runs_and_keeps()
 	pg_assert_same('block', $got[0][1]['state'], 'a new page without a title is blocked at its first publish too');
 	pg_assert_same(1, $got[0][1]['block']);
 	pg_assert_same(array('seo_check'), array_values(array_filter($got[0][2], function ($c) { return $c === 'seo_check'; })), 'one render, for the saved page only');
-	pg_assert_same(count($got[0][2]), $got[1], 'unchanged: no new call');
-	pg_assert_same('look', $got[2][0]['state'], 'checked again once the page changed');
-	pg_assert_true($got[2][1] > $got[1]);
-	pg_assert_same(array('state' => 'failed'), $got[3], 'a page that is gone');
+	pg_assert_true($got[1], 'a check without an answer is asked again');
+	pg_assert_same(0, $got[2], 'unchanged and answered: no new call');
+	pg_assert_same('look', $got[3][0]['state'], 'checked again once the page changed');
+	pg_assert_true($got[3][1] > 0);
+	pg_assert_same(array('state' => 'failed'), $got[4], 'a page that is gone');
 }
 
 // A new page's empty title: the finding of its first publish is the one of
@@ -176,7 +182,7 @@ function test_designer_publish_check_fix_undo_and_ignore()
 		. 'reply.weight = { bytes: { markup: 1, styles: 2, scripts: 3, images: 4, total: 10 }, budget: { markup: 9, styles: 9, scripts: 9, images: 9, total: 9 },'
 		. ' grades: { state: "amber", measures: {} }, unused: [], sizes: { img: [200, 80] },'
 		. ' findings: [{ id: "weight:img_no_size:img:0", source: "weight", code: "img_no_size", group: "weight", level: "look", text: "No size", node: "img", count: 1 }] };'
-		. 'var first = await run(["a"]); out([first.a, bodies[0].weight]);'
+		. 'linksAnswer(); var first = await run(["a"]); out([first.a, bodies[0].weight]);'
 		. 'var ids = {}; api.state("a").shown.forEach(function (f) { ids[f.code] = f.id; });'
 		. 'out(api.fix("a", ids.heading_empty)); var tr = pages.a.tree;'
 		. 'out([tr.children.map(function (c) { return c._id; }), api.state("a").sum.look, api.state("a").fixed.length, K.edits.length]);'
@@ -261,4 +267,152 @@ function test_designer_publish_check_h1_fix()
 	pg_assert_same(array(true, 'h3', 'h1', 1, 1), $got[0], 'the chosen heading is the H1, one edit, a Fixed line');
 	pg_assert_same(array(true, 'h4', 0), $got[1], 'undone: its level is back');
 	pg_assert_same(false, $got[2], 'no heading on the page: nothing to fix');
+}
+
+// The checks below answer seo_check by hand: `held` is the list of the
+// open requests, [page id, answer]; ten saved pages p1 to p10.
+function designer_publish_check_test_queue($script)
+{
+	return designer_publish_check_test_run('var held = []; var most = 0;'
+		. 'for (var i = 1; i <= 10; i++) pages["p" + i] = { key: "p" + i, page_id: 100 + i, page_name: "P" + i, page_title: "P" + i, tree: { _id: "r" + i, type: "root", props: {}, children: [] } };'
+		. 'reply = { status: "success", checks: [], findings: [], a11y: [], concepts: [] };'
+		. 'linksAnswer();'
+		. 'K._pgApiPost = function (what, body) { return new Promise(function (ok, no) { held.push([body.page_id, ok, no]); most = Math.max(most, held.length); }); };'
+		. 'function open() { return held.map(function (h) { return h[0] - 100; }); }'
+		. 'function answer(n, v) { var h = held.filter(function (x) { return x[0] === 100 + n; })[0]; held.splice(held.indexOf(h), 1); if (v === "no") h[2](new Error("x")); else h[1](v || reply); return turn(); }'
+		. 'function turn() { return new Promise(function (r) { setTimeout(r, 0); }); }'
+		// A request left open keeps its timer, which would hold the run.
+		. '(async function () {' . $script . '})().then(function () { process.exit(0); });');
+}
+
+// Ten pages: four are asked about at once, each answer is handed on as it
+// comes and lets the next page begin, and the sheet is told which waits.
+function test_designer_publish_check_four_at_a_time()
+{
+	$got = designer_publish_check_test_queue('var done = []; var told = [];'
+		. 'var keys = Object.keys(pages).filter(function (k) { return k.charAt(0) === "p"; });'
+		. 'api.check(keys, function (k, s) { done.push(k + ":" + s.state); }, { state: function (k, s) { told.push(k + ":" + s); } });'
+		. 'await turn(); out([open(), done, told]);'
+		. 'await answer(3); out([open(), done]);'
+		. 'while (held.length) await answer(open()[0]);'
+		. 'out([done.length, most]);');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 2, 3, 4), array(), array('p1:run', 'p2:run', 'p3:run', 'p4:run')), $got[0], 'four begin');
+	pg_assert_same(array(array(1, 2, 4, 5), array('p3:ready')), $got[1], 'the answer is there at once, the fifth page begins');
+	pg_assert_same(array(10, 4), $got[2], 'every page is answered, never more than four at once');
+}
+
+// A page changed while it is asked about is asked again, and its old answer
+// is written nowhere; one changed while it waits is read at its turn; one
+// closed while it runs or waits is not checked and holds no place.
+function test_designer_publish_check_changed_or_gone_page()
+{
+	$got = designer_publish_check_test_queue('var done = {}; var count = {};'
+		. 'var keys = ["p1","p2","p3","p4","p5","p6"];'
+		. 'api.check(keys, function (k, s) { done[k] = s.state; count[k] = (count[k] || 0) + 1; });'
+		. 'await turn(); pages.p1.tree.children.push({ _id: "e", type: "semantic", props: { tag: "h2", text: "" }, children: [] });'
+		. 'pages.p5.tree.children.push({ _id: "e", type: "semantic", props: { tag: "h2", text: "" }, children: [] });'
+		. 'delete pages.p2; delete pages.p6;'
+		. 'await answer(1); out(done.p1 || "none");'
+		. 'await answer(2); while (held.length) await answer(open()[0]);'
+		. 'out(done); out(count);');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same('none', $got[0], 'the answer of the page as it was is not written');
+	ksort($got[1]);
+	pg_assert_same(array('p1' => 'look', 'p2' => 'failed', 'p3' => 'ready', 'p4' => 'ready', 'p5' => 'look', 'p6' => 'failed'), $got[1]);
+	pg_assert_same(array(1, 1, 1, 1, 1, 1), array_values($got[2]), 'one answer a page');
+}
+
+// A page that changes at every answer ends as not checked instead of being
+// asked about for ever.
+function test_designer_publish_check_keeps_changing()
+{
+	$got = designer_publish_check_test_queue('var done = []; var asked = 0;'
+		. 'api.check(["p1"], function (k, s) { done.push(s.state); });'
+		. 'await turn(); while (held.length && asked < 20) { asked++; pages.p1.page_title = "T" + asked; await answer(1); }'
+		. 'out([done, asked, api.findings("p1") === null]);');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('failed'), 3, true), $got[0]);
+}
+
+// A check started again while one runs joins it: one request a page, both
+// answered. "Check again" (forget()) makes the running one old.
+function test_designer_publish_check_started_again()
+{
+	$got = designer_publish_check_test_queue('var one = []; var two = [];'
+		. 'api.check(["p1", "p2"], function (k) { one.push(k); });'
+		. 'await turn(); api.check(["p1", "p2"], function (k) { two.push(k); });'
+		. 'await turn(); out(open());'
+		. 'await answer(1); out([one, two]);'
+		. 'api.forget(["p2"]); await answer(2); out([one, two, open()]);'
+		. 'await answer(2); out([one, two, open()]);');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 2), $got[0], 'no page is asked about twice');
+	pg_assert_same(array(array('p1'), array('p1')), $got[1], 'both checks are answered');
+	pg_assert_same(array(array('p1'), array('p1'), array(2)), $got[2], 'forgotten while it ran: asked again');
+	pg_assert_same(array(array('p1', 'p2'), array('p1', 'p2'), array()), $got[3]);
+}
+
+// The sheet closed: the waiting pages are not asked about, the running ones
+// end, and the next check begins at once.
+function test_designer_publish_check_nobody_waits()
+{
+	$got = designer_publish_check_test_queue('var up = true; var done = [];'
+		. 'api.check(["p1","p2","p3","p4","p5","p6"], function (k) { done.push(k); }, { wanted: function () { return up; } });'
+		. 'await turn(); up = false; for (var n = 1; n <= 4; n++) await answer(n);'
+		. 'out([open(), done]);'
+		. 'api.check(["p5"], function (k) { done.push(k); }); await turn(); out(open());');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $got[0][0], 'the fifth and the sixth never began');
+	pg_assert_same(array(5), $got[1], 'a page left behind can be checked again');
+}
+
+// A check whose answer did not come (the request failed, or the server
+// answered with something else) is not clean: its page says so and is asked
+// about again by the next check, while an answered page keeps its answer. A
+// draft that did not render is another thing and is not asked again alone.
+function test_designer_publish_check_unanswered_is_not_clean()
+{
+	$got = designer_publish_check_test_queue('var done = {};'
+		. 'var ask = function (o) { api.check(["p1", "p2", "p3", "p4"], function (k, s) { done[k] = [s.state, s.unread, s.unrendered]; }, o); return turn(); };'
+		. 'await ask(); await answer(1, "no"); await answer(2, { status: "error", message: "The server is busy." });'
+		. 'await answer(3, { status: "success", checks: [], findings: [], a11y: null, concepts: [], weight: false }); await answer(4);'
+		. 'out(done);'
+		. 'await ask({ kept: true }); out(open());'
+		. 'await ask(); out(open());'
+		. 'await answer(1); await answer(2); out(done);'
+		. 'api.check(["p3"], function () {}, { fresh: true }); await turn(); out(open());');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('unread', 2, 0), $got[0]['p1'], 'the request failed');
+	pg_assert_same(array('unread', 2, 0), $got[0]['p2'], 'the server refused');
+	pg_assert_same(array('unread', 0, 1), $got[0]['p3'], 'the draft did not render');
+	pg_assert_same(array('ready', 0, 0), $got[0]['p4']);
+	pg_assert_same(array(), $got[1], 'the card over the canvas goes on with what is known');
+	pg_assert_same(array(1, 2), $got[2], 'the next check asks about the unanswered ones only');
+	pg_assert_same(array('ready', 0, 0), $got[3]['p1'], 'answered now');
+	pg_assert_same(array(3), $got[4], '"Check again" asks whatever is kept');
 }

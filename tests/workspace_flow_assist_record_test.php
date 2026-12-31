@@ -306,6 +306,102 @@ function test_workspace_flow_assist_record_item_tokens()
 	pg_assert_contains('ws_assist_request_tokens($row);', workspace_flow_assist_record_test_source('ws_assist_request_failed'));
 }
 
+// The advisor's tokens of a request's calls add up on its job's config, each
+// request by itself; an odd value kept there counts nothing.
+function test_workspace_flow_assist_record_advisor_added()
+{
+	$config = ws_assist_advisor_added(array('box_title' => 'Look'), 31, 12000);
+	$config = ws_assist_advisor_added($config, 31, 5000);
+	$config = json_decode((string) json_encode(ws_assist_advisor_added($config, 32, 24000)), true);
+
+	pg_assert_same(array('box_title' => 'Look', 'advisor_tokens' => array(31 => 17000, 32 => 24000)), $config, 'two calls of a request, then another request');
+	pg_assert_same(array(31 => 17000, 32 => 24000), ws_assist_advisor_tokens((string) json_encode($config)));
+	pg_assert_same(WS_AI_TOKENS_MAX, ws_assist_advisor_added(array('advisor_tokens' => array(31 => WS_AI_TOKENS_MAX)), 31, 5)['advisor_tokens'][31], 'held to the range');
+	pg_assert_same(array(4 => 7), ws_assist_advisor_tokens(array('advisor_tokens' => array(1 => -5, 2 => 'many', 3 => array(9), 4 => '7', 5 => 0))));
+
+	foreach (array('', null, '{}', 'x', array('advisor_tokens' => 'many')) as $none) {
+		pg_assert_same(array(), ws_assist_advisor_tokens($none));
+	}
+
+	$source = workspace_flow_assist_record_test_source('ws_ai_usage_add');
+	pg_assert_contains("ws_assist_advisor_add(\$request_id, \$tokens['advisor'])", $source);
+	pg_assert_true(strpos($source, 'ws_assist_advisor_add') < strpos($source, "\$tokens['in'] + \$tokens['out']"), 'also of a call that counted no other token');
+	pg_assert_contains('ws_assist_config_change($job_id', workspace_flow_assist_record_test_source('ws_assist_advisor_add'), 'two workers both keep theirs');
+	pg_assert_contains('BINARY log = ?', workspace_flow_assist_record_test_source('ws_assist_advisor_put'), 'a line added meanwhile stays');
+	pg_assert_contains('ws_assist_advisor_put($job_id, $item', workspace_flow_assist_record_test_source('ws_assist_request_tokens'));
+}
+
+// They stand on the item's line that shows its tokens, replace what an
+// earlier request of the item left, and leave every other line as it was.
+function test_workspace_flow_assist_record_advisor_line()
+{
+	$l = 'workspace_flow_assist_record_test_line';
+	$lines = array($l(1, 'proposed', array(), 1), $l(2, 'record_read', array(), 1), $l(3, 'question', array(), 2), $l(4, 'waiting'));
+	$put = ws_assist_advisor_on_line(ws_assist_advisor_on_line($lines, 1, 17000), 2, 24000);
+
+	pg_assert_same(array(null, 17000, 24000, null), array_map(function ($line) {
+		return $line['advisor'] ?? null;
+	}, $put), 'its read line, else its first line');
+	pg_assert_same(array(0, 0, 0, 0), array_column($put, 'tokens'), 'the tokens are not touched');
+	pg_assert_same(600, ws_assist_advisor_on_line($put, 1, 600)[1]['advisor'], 'a later request of the item');
+	pg_assert_same($lines, ws_assist_advisor_on_line(ws_assist_advisor_on_line($put, 1, 0), 2, 0), 'none: the line is the one before');
+	pg_assert_same($lines, ws_assist_advisor_on_line($lines, 9, 5), 'an item without a line');
+
+	$folded = array($l(1, 'record_read', array('folded' => 3), 0, 300), $l(2, 'proposed', array(), 1));
+	pg_assert_same($folded, ws_assist_advisor_on_line($folded, 1, 5), 'its read line is in the sum already');
+}
+
+// A folded line carries its records' sum, and the line just added keeps its
+// own; a log where nobody was asked stays as it was.
+function test_workspace_flow_assist_record_advisor_folded()
+{
+	$log = array();
+
+	for ($i = 1; $i <= WS_ASSIST_LOG_LINES + 3; $i++) {
+		$log = ws_assist_log_add($log, 'record_read', array('record_id' => $i), 10, $i, 1000 + $i, array(), ($i === 1) ? 0 : 1000 * $i);
+	}
+
+	pg_assert_same(array('folded' => 4), $log[0]['values']);
+	pg_assert_same(array(40, 9000), array($log[0]['tokens'], $log[0]['advisor']), 'the sum of lines 1 to 4, the first without one');
+	pg_assert_same(1000 * (WS_ASSIST_LOG_LINES + 3), end($log)['advisor']);
+
+	$rows = ws_assist_record_rows($log, array(), 0, array('list' => true), array('page' => true));
+	pg_assert_same(array('folded', 9000), array($rows[0]['kind'], $rows[0]['advisor']));
+	pg_assert_same(false, isset(ws_assist_log_add(array(), 'record_read', array(), 10, 1, 1)[0]['advisor']));
+	pg_assert_contains("(int) (\$last['advisor'] ?? 0)", workspace_flow_assist_record_test_source('ws_assist_log'));
+}
+
+// The record says them apart: under the figures the job's sum, on a line its
+// own, and neither changes the tokens. Without them the record is the one
+// before.
+function test_workspace_flow_assist_record_advisor_shown()
+{
+	$plain = workspace_flow_assist_record_test_job();
+	$lines = ws_assist_log_lines($plain['log']);
+	$lines[2]['advisor'] = 3000;
+	$lines[3]['advisor'] = 4000;
+	$lines = ws_assist_advisor_on_line(ws_assist_advisor_on_line($lines, 1, 17000), 6, 500);
+	$job = array('config' => '{"advisor_tokens":{"31":17000,"32":24000}}', 'log' => implode('', array_map('ws_assist_log_line', $lines))) + $plain;
+	$read = function ($job) {
+		return ws_assist_record_data($job, workspace_flow_assist_record_test_items(), workspace_flow_assist_record_test_changes(), workspace_flow_assist_record_test_reader(), 2000);
+	};
+	$with = $read($job);
+	$without = $read($plain);
+	$sum = lang(array('string' => 'Advisor: {var:1} tokens', 'vars' => ws_assist_card_number(41000)));
+
+	pg_assert_same(array(41000, 0), array($with['advisor'], $without['advisor']));
+	pg_assert_same($without['figures'], $with['figures'], 'in no figure of the record');
+	pg_assert_same(array_column($without['lines'], 'tokens'), array_column($with['lines'], 'tokens'));
+	pg_assert_same(array(2 => 7000, 3 => 17000, 10 => 500), array_filter(array_column($with['lines'], 'advisor')), 'skipped records in a row add theirs');
+	pg_assert_same(array(), array_filter(array_column($without['lines'], 'advisor')));
+
+	$html = ws_assist_record_html($with, 'Job record');
+	pg_assert_contains('wsf-assist-advisor">' . h($sum) . '</p>', $html);
+	pg_assert_same(3, substr_count($html, 'wsf-assist-line-advisor'));
+	pg_assert_contains('title="' . h(lang(array('string' => '{var:1} tokens', 'vars' => ws_assist_card_number(1240)))) . ' · ' . h(lang(array('string' => 'Advisor: {var:1} tokens', 'vars' => ws_assist_card_number(17000)))) . '"', $html);
+	pg_assert_same(false, strpos(ws_assist_record_html($without, 'Job record'), 'advisor'));
+}
+
 // A job that never started says why in place of the log; a box that
 // started no job says its step's reason, or a plain line to who may not
 // see it.

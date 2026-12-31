@@ -50,7 +50,10 @@ function ws_events_catalog() { return array(); }
 function pg_time_format_code() { return 'H:i'; }
 function ws_assist_log_line($line) { return json_encode($line) . "\n"; }
 function ws_assist_counts($items, $changes) { return array('looked' => count($items), 'skipped' => 0, 'applied' => count($changes), 'rejected' => 0); }
-require_once $pg_dir . '/includes/workspace/assist_card.php'; require_once $pg_dir . '/includes/workspace/assist_record.php'; require_once $pg_dir . '/includes/workspace/assist_notes.php';
+require_once $pg_dir . '/includes/workspace/assist_card.php';
+// The change of a job's config is the notebook's own above.
+eval(substr(preg_replace('/^function ws_assist_config_change\(.*?^}$/ms', '', file_get_contents($pg_dir . '/includes/workspace/assist_advisor.php')), 5));
+require_once $pg_dir . '/includes/workspace/assist_record.php'; require_once $pg_dir . '/includes/workspace/assist_notes.php';
 $source = str_replace('mysqli_affected_rows(', 'mysqli_affected(', file_get_contents($pg_dir . '/includes/workspace/site_keeper_removed.php'));
 eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');", '', $source));
 function remove($at = 9000, $by = 4) { db_q("UPDATE ws_site_keepers SET living = NULL, state = 'ended', ended_at = ?, updated_by = ?, updated_at = ? WHERE living = 1", array($at, $by, $at)); }

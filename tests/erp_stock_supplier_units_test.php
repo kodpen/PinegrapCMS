@@ -171,3 +171,30 @@ function test_erp_stock_supplier_units_are_not_dead_stock()
 	pg_assert_contains("isset(\$ctx['supplier_held'][(int) \$row['product_id']]) ? 0 : \$stock", $source);
 	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(0, '2025-01-01', '2024-01-01', '2026-12-24', 90, 33000));
 }
+
+// Two orders on one invoice: their goods left with them, so the moves of the
+// invoice, which names its orders on the lines alone, take nothing more.
+function test_erp_stock_supplier_units_an_invoice_of_several_orders_counts_once()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$shop = array(
+		'products' => array(array('id' => 7, 'inventory_quantity' => 40)),
+		'supplier_feed_items' => array(array('product_id' => 7)),
+		'orders' => array(array('id' => 1), array('id' => 2)),
+		'order_items' => array(array('order_id' => 1, 'product_id' => 7, 'quantity' => 2), array('order_id' => 2, 'product_id' => 7, 'quantity' => 1)),
+		'erp_invoices' => array(array('id' => 1), array('id' => 2)),
+		'erp_invoice_items' => array(array('invoice_id' => 2, 'order_id' => 1), array('invoice_id' => 2, 'order_id' => 2)),
+		'erp_stock_moves' => array(
+			array('product_id' => 7, 'invoice_id' => 1, 'kind' => 'purchase', 'direction' => 'in', 'quantity' => 10),
+			array('product_id' => 7, 'invoice_id' => 2, 'kind' => 'sale', 'direction' => 'out', 'quantity' => 2),
+			array('product_id' => 7, 'invoice_id' => 2, 'kind' => 'sale', 'direction' => 'out', 'quantity' => 1),
+		),
+	);
+	pg_assert_same(7.0, erp_stock_supplier_units_basis($shop)[7], 'ten bought, three sold');
+
+	$shop['erp_invoice_items'] = array(array('invoice_id' => 2, 'order_id' => 0));
+	pg_assert_same(4.0, erp_stock_supplier_units_basis($shop)[7], 'a typed invoice sold three more');
+}
