@@ -500,6 +500,7 @@ function pg_op_place_billing_fields(&$tree)
 function _pg_op_billing_over_details(&$node, $titled, $placed)
 {
     if (empty($node['children']) || !is_array($node['children'])) return $placed;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
     $place = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => PG_ORDER_PREVIEW_BILLING_PLACE, 'cssClass' => ''), 'children' => array());
     $kept = array();
     $before = $titled;
@@ -539,6 +540,7 @@ function _pg_op_billing_over_details(&$node, $titled, $placed)
 function _pg_op_billing_before_payment(&$node)
 {
     if (empty($node['children']) || !is_array($node['children'])) return false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
     $node['children'] = array_values($node['children']);
     foreach ($node['children'] as $i => $child) {
         if ((string)($child['props']['_bindings']['eo_visible_if'] ?? '') === 'has_payment') {
@@ -1323,6 +1325,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         // the form: the totals posted back, the payment method chosen; the
         // checkbox and radio values the visitor posted before. The billing
         // fields come last: what was typed in them is no value name to fill.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
         $rendered = pg_order_preview_billing_into_layout($form->prepare($rendered), pg_order_preview_billing_html($d['billing_asked'], $form, 'widget'));
         // Whether the tree drew the terms checkbox, for submit_order.php.
         pg_checkout_terms_note($page_id, $rendered);
