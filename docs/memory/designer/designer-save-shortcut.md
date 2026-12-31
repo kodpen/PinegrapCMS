@@ -1,10 +1,24 @@
 ---
 name: designer-save-shortcut
-description: Ctrl+S in the visual editor: the one save of the whole design without the Publish sheet, its two listeners, the dialogs that keep their own, and toolbar hints via _sdSetButtonTitle()
+description: Save and Ctrl+S in the visual editor write only the open page to the site and hold the other changed live pages for Publish; who else saves this way, the message, Ctrl+S's listeners, toolbar hints
 ---
 
+## What do Save and Ctrl+S write?
+- To the site only the page of the tab in front (owner 2026-12-31): a draft is saved and stays a draft, a page on the site is written without the Publish sheet. Before, Ctrl+S on any tab and Save on a draft put every changed live page on the site.
+- The other changed live pages go into `saveAjax({ hold })`, the Publish sheet's own way (`designer-publish-sheet.md`): sent as `unchanged`, still unsaved in the editor (dot, leave warning, autosave record), on the site with Publish.
+- `_pgSaveHoldKeys(rows, front)` (pure) says which; `_pgSaveOpenPage(opts)` is the save. It holds a page for its own changes only (`_pgPageDirty()`): one that merely shows a changed shared component is written with it, because the server settles its form fields and page references then.
+- Not held: a page never saved, or picked from another design and not saved here yet. There is no stored row of this design to keep, so the save writes it.
+- As before: every draft of the design is saved off the site; shared components and the design's styles go on the site at once.
+
+## Who saves this way?
+- `_sdSaveShortcut()`, the main button on a draft (`_pgPublishClick()`), the phone preview's Save and Clean up's "Save and look again". The phone's amber line counts only what its Save writes; Clean up needs the whole design stored, so with pages waiting it asks for Publish.
+- Without a sheet (no drafts on the site, a person who cannot change states) the main button reads Publish and writes every changed page, else a held page had no way out.
+
+## What does the message say?
+- What the save did, then "{n} changed pages wait for Publish." (`_pgWaitingText()`), counted after the answer. With nothing of the open page to write it starts with "Saved.", not "Published".
+
 ## What does Ctrl+S do in the editor?
-- The one save of the whole design, `saveAjax()`, on any tab: on a live tab it does not open the Publish sheet (`designer-publish-sheet.md`), it writes every changed page as the main button did before the sheet; nothing while the main button is disabled (`_sdSaveShortcut()`), a message while a save runs (`designer-save-publish-focus.md`). The code view's own save is tried first (`_sdCodeSaveShortcut()`).
+- `_sdSaveShortcut()`: nothing while the main button is disabled, a message while a save runs (`designer-save-publish-focus.md`). The code view's own save is tried first (`_sdCodeSaveShortcut()`).
 - `#style_designer_form` carries `disable_shortcut`, so the panel-wide shortcut leaves it alone (`ui/panel-save-shortcut.md`). The editor listens on the window in the capture phase and on the canvas document (`_sdShortcutKeydown()`: the editor never sees a key pressed in the iframe, and the browser would offer to save the canvas as a file); both call `_sdSaveShortcut()`.
 - A node's note (`.sd-note-overlay`) and the panel's Settings modal (`#pg_settings_modal`) keep their own Ctrl+S: the window listener returns when focus is inside them.
 
