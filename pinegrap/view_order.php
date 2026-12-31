@@ -2197,18 +2197,10 @@ if (!$_POST) {
     // An order whose money went back in full is not restored: the button
     // says why instead (pg_order_restore_refused()).
     $order_restore_refused = ($status === 'cancelled') && pg_order_restore_refused($id);
-    // A restore does not start the order's cancelled subscriptions again; its
-    // question says so.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
-    $order_subscriptions_stopped = ($status === 'cancelled')
-        ? pg_order_subscriptions_stopped_count($id)
-        : 0;
-    // Its place in a pre-order's limit may have been sold since.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-    $order_preorder_over = (($status === 'cancelled') && !$order_restore_refused) ? pg_preorder_restore_over_text($id) : '';
-    // And its event places.
-    $order_event_places = (($status === 'cancelled') && !$order_restore_refused) ? pg_order_view_restore_places_text(pg_order_view_restore_places($id)) : '';
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned ? pg_order_stock_again_units($id) : 0, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over, $order_event_places);
+    // The question names what the restore cannot give back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+    $output_restore_button = pg_order_view_restore_button($status, $order_restore_refused ? pg_order_restore_refused_text($id) : false,
+        (($status === 'cancelled') && !$order_restore_refused) ? pg_order_restore_sentences($id, pg_order_restore_preview($id)) : array());
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -4032,10 +4024,8 @@ if (!$_POST) {
         // money went back in full ($restore_refusal 'refunded'), or when a
         // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-        $restored_over = pg_preorder_restore_over_text($order_id);
-        $restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places($order_id), true);
-        if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
+        $restore_found = array();
+        if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal, $restore_found)) {
             $restore_answers = array('refunded' => pg_order_restore_refused_text($order_id), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
             $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -4053,37 +4043,16 @@ if (!$_POST) {
         ));
 
         $liveform->add_notice(lang('The order has been restored to complete.'));
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
-        $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
-        if ($restored_subscriptions !== '') {
-            $liveform->add_notice(h($restored_subscriptions));
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+        foreach (pg_order_restore_sentences($order_id, $restore_found, true, $user) as $restored_said) {
+            if ($restored_said['warning']) {
+                $liveform->add_warning($restored_said['html']);
+            } else {
+                $liveform->add_notice($restored_said['html']);
+            }
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
-        $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
-        if ($restored_key_code !== '') {
-            $liveform->add_warning(h($restored_key_code));
-        }
-
-        if ($restored_over !== '') {
-            $liveform->add_warning(h(pg_preorder_restore_notice($restored_over)));
-        }
-
-        if ($restored_places !== '') {
-            $liveform->add_warning(h($restored_places));
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
-        $restored_withdrawal = pg_withdrawal_restored_text($order_id);
-        if ($restored_withdrawal !== '') {
-            $liveform->add_warning(h($restored_withdrawal));
-        }
-
-        // The restore stands without the e-mail to the customer; staff tell
-        // them another way.
-        if (pg_order_state_restored_unsent($order_id)) {
-            $liveform->add_warning(h(lang('The e-mail that tells the customer that the order stands could not be sent. Tell the customer yourself.')));
-        }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // "Mark as shipped" on a shipment card: that one address gets what "Mark

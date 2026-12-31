@@ -1135,22 +1135,17 @@ function pg_order_view_restore_places_text(array $places, $restored = false)
 
 /**
  * The Restore Order button of the order screen's save bar: only for a
- * cancelled order, whether or not the order has a shipping address. Its
- * confirm names the units the restore takes from the stock again, and the
- * event places. An order
+ * cancelled order, whether or not the order has a shipping address. An order
  * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
- * @param string $status         orders.status
- * @param int    $stock_returned the units a restore takes from the stock
- *                               again (pg_order_stock_again_units())
- * @param bool|string $refunded  its money went back in full, or why it is refused
- *                               (pg_order_restore_refused())
- * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
- * @param string $preorder_over  pg_preorder_restore_over_text()
- * @param string $event_places   pg_order_view_restore_places_text()
+ * @param string $status        orders.status
+ * @param bool|string $refunded its money went back in full, or why it is refused
+ *                              (pg_order_restore_refused())
+ * @param array  $sentences     what the question says after its first sentence
+ *                              (pg_order_restore_sentences())
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '', $event_places = '')
+function pg_order_view_restore_button($status, $refunded = false, array $sentences = array())
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -1164,24 +1159,7 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
         return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }
 
-    // The restore takes again what the cancel put back
-    // (pg_order_stock_take_again()), as far as the stock holds now.
-    $stock_returned = max(0, (int) $stock_returned);
-    $confirm = lang('Are you sure you want to restore this order to complete?');
-
-    if ($stock_returned === 1) {
-        $confirm .= ' ' . lang('1 unit is taken from the stock again, as far as it holds.');
-    } elseif ($stock_returned > 1) {
-        $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
-    }
-
-    $confirm = trim($confirm . ' ' . $event_places);
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
-    $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-    $confirm = trim($confirm . ' ' . pg_preorder_restore_notice($preorder_over));
+    $confirm = implode(' ', array_merge(array(lang('Are you sure you want to restore this order to complete?')), array_column($sentences, 'text')));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }

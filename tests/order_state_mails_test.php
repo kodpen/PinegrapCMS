@@ -199,5 +199,5 @@ function test_order_state_mails_are_wired()
 	pg_assert_contains('pg_order_state_review_on_payment($order_id)', order_state_mails_test_source('pg_order_paid_steps'));
 	pg_assert_contains("'order_id' => ", order_state_mails_test_source('pg_order_complete_campaigns'), 'Order Completed names its order');
 	pg_assert_contains("'order_id' => ", order_state_mails_test_source('pg_order_complete_line_campaigns'), 'so does Product Ordered');
-	pg_assert_contains('pg_order_state_restored_unsent($order_id)', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'the screen says it did not go');
+	pg_assert_contains('pg_order_state_restored_unsent($order_id)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php'), 'the screen says it did not go');
 }
