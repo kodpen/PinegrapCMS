@@ -264,7 +264,8 @@ function pg_ai_quota_share($used, $limit)
 
 /**
  * What the counter shows at a time. A figure from a day that has ended counts
- * 0 until the gateway is asked again, and its reset moves on by days. Pure.
+ * 0 until the gateway is asked again, and its reset moves on by days; a
+ * campaign whose last day has passed since is gone with what it gave. Pure.
  *
  * @param array|null $quota pg_ai_quota()
  * @param int        $now
@@ -278,6 +279,11 @@ function pg_ai_quota_view($quota, $now)
 {
     if (!is_array($quota) || empty($quota['enabled'])) {
         return null;
+    }
+
+    if (!empty($quota['campaigns'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+        $quota = pg_ai_quota_campaigns_now($quota, $now);
     }
 
     $used = (int) $quota['used'];
