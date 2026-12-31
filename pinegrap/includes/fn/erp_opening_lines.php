@@ -64,11 +64,15 @@ function erp_opening_lines_read(array $typed, $day, $currency)
             $errors[$key] = array('number', lang('Enter the number of the old document.'));
         } elseif (mb_strlen($text('number')) > ERP_OPENING_NUMBER_LENGTH) {
             $errors[$key] = array('number', lang(array('string' => 'The number of an old document has at most {var:1} characters.', 'vars' => ERP_OPENING_NUMBER_LENGTH)));
+        } elseif (array_key_exists('date', $row) && ($row['date'] === null)) {
+            $errors[$key] = array('date', lang('Please enter a valid date.'));
         } elseif ($date === '') {
             $errors[$key] = array('date', lang('Enter the date of the old document.'));
         } elseif ($date > $day) {
             $errors[$key] = array('date', lang('An old document is not dated after the opening balance.'));
-        } elseif ((array_key_exists('due_date', $row) && ($row['due_date'] === null)) || ($due < $date)) {
+        } elseif (array_key_exists('due_date', $row) && ($row['due_date'] === null)) {
+            $errors[$key] = array('due_date', lang('Please enter a valid date.'));
+        } elseif ($due < $date) {
             $errors[$key] = array('due_date', lang('The due date is not before the date of the document.'));
         } elseif (!erp_amount_text_valid($text('amount')) || (erp_kurus($text('amount'), $currency) <= 0)) {
             $errors[$key] = array('amount', lang('Enter an amount greater than zero.'));
