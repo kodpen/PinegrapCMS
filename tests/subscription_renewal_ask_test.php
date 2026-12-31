@@ -81,7 +81,7 @@ function renewal_ask_test_io(array &$rows, array &$events, array &$service)
 				$holds = $of($id, array('confirm_needed', 'renewal_pending', 'renewal_unclear'));
 				$hold = $holds ? end($holds) : null;
 
-				if (($id > $after_id) && $hold && ($hold['kind'] !== 'confirm_needed') && ((int) $row['next_charge_at'] === 0) && in_array($row['status'], array('active', 'past_due'), true)) {
+				if (($id > $after_id) && $hold && ((int) $row['next_charge_at'] === 0) && in_array($row['status'], array('active', 'past_due'), true)) {
 					$found[] = array('id' => $id, 'driver' => $row['driver'], 'card_ref' => $row['card_ref'], 'kind' => $hold['kind'], 'held_at' => $hold['created_at']);
 				}
 			}
@@ -541,6 +541,28 @@ function test_renewal_ask_a_message_of_a_run_cut_short_settles_the_due_row()
 	$message['transaction_id'] = 'pi_2';
 	pg_assert_same('unrecorded', pg_subscription_renewal_confirmed('stripe', 7, $message, $now + 3600, renewal_ask_test_io($rows, $events, $service)));
 	pg_assert_same($row, $rows[7]);
+}
+
+function test_renewal_ask_a_confirmed_payment_nobody_reported_is_found()
+{
+	// The customer confirmed on the service's page and its message never came.
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+	$confirm = array('success' => true, 'status' => 'redirect', 'transaction_id' => 'pi_1', 'redirect_url' => 'https://hooks.stripe.com/x');
+	$rows = array(7 => renewal_ask_test_row());
+	$events = array();
+	$service = array('charge' => $confirm, 'ask' => $confirm, 'orders' => array());
+	renewal_ask_test_day($now, $rows, $events, $service);
+	renewal_ask_test_day($now + 86400, $rows, $events, $service);
+	pg_assert_same(1, count($service['asks']));
+	pg_assert_same(array('renewal_sent', 'confirm_needed'), renewal_ask_test_kinds($events), 'still the customer\'s: nothing is written again, so its 7 days go on');
+	pg_assert_same(array('subscription_failed'), $service['mails'], 'and nothing is mailed again');
+
+	$service['ask'] = renewal_ask_test_paid();
+	renewal_ask_test_day($now + 2 * 86400, $rows, $events, $service);
+	pg_assert_same(array(array(7, 17688, 'pi_1')), $service['orders']);
+	pg_assert_same('active', $rows[7]['status']);
+	pg_assert_same(1, count($service['charges']));
+	pg_assert_false(strpos(pg_subscription_renewal_asked_sql(), '(h.kind IN'), 'the query lists every held row');
 }
 
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()

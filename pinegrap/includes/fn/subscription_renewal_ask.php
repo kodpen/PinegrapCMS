@@ -314,10 +314,10 @@ function pg_subscription_renewal_wait($row, $reason, $detail, $now, array $io)
    --------------------------------------------------------------------------- */
 
 /**
- * The query of the rows held by a pending or an unanswered charge, after the
- * last one read. A row that waits for the customer's confirmation is not
- * asked about: its outcome is the customer's to give. Placeholders: the last
- * id, and how many.
+ * The query of the held rows, after the last one read: a pending or an
+ * unanswered charge, and one the customer has to confirm, as they may have
+ * done so on the service's page without its message reaching this site.
+ * Placeholders: the last id, and how many.
  *
  * @return string
  */
@@ -327,7 +327,7 @@ function pg_subscription_renewal_asked_sql()
         FROM subscriptions AS s
         INNER JOIN subscription_events AS h ON h.id = (SELECT MAX(e.id) FROM subscription_events AS e
             WHERE (e.subscription_id = s.id) AND (e.kind IN ('confirm_needed', 'renewal_pending', 'renewal_unclear')))
-        WHERE (s.status IN ('active', 'past_due')) AND (s.next_charge_at = 0) AND (h.kind IN ('renewal_pending', 'renewal_unclear'))
+        WHERE (s.status IN ('active', 'past_due')) AND (s.next_charge_at = 0)
             AND (s.id > ?)
         ORDER BY s.id ASC
         LIMIT ?";
@@ -377,6 +377,11 @@ function pg_subscription_renewal_ask_row($found, $now, array $io)
     $held_at = (int) $found['held_at'];
     $answer = pg_subscription_renewal_question($row, $driver_row, $open, $io, $held_at);
     $outcome = pg_subscription_renewal_asked_outcome($answer, is_array($open) ? (int) $open['created_at'] : $held_at, $now);
+
+    // The customer has the page and the mail already.
+    if (($outcome === 'confirm') && (($found['kind'] ?? '') === 'confirm_needed')) {
+        $outcome = 'wait';
+    }
 
     if ($outcome === 'none') {
         $parts = is_array($open) ? pg_subscription_renewal_reference_parts($open['detail']) : null;
