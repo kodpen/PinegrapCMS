@@ -290,8 +290,9 @@ function pg_return_later_paid_clear($return_id)
 
 /**
  * What a refunded later return still owes for units that arrived after all,
- * as the sentence its screen says: no return can give it, the order's own
- * refund can where a payment service took the money.
+ * as the sentence its screen says: no return can give it. The order's own
+ * refund can where a payment service took the money, but not with the ERP on:
+ * it is chosen by whole lines there, and a part of a set is none.
  *
  * @param array $return pg_return_load()
  * @return string plain text, '' when nothing is owed or left on the order
@@ -331,7 +332,7 @@ function pg_return_later_unpaid_text(array $return)
 
     $vars = array(pg_return_kept_list($parts), pg_return_money_text(min($amount, (int) $plan['credit_remaining']), $plan['order']));
 
-    return ($plan['driver'] !== '')
+    return (($plan['driver'] !== '') && !(defined('ERP_ENABLED') && ERP_ENABLED))
         ? lang(array('string' => 'Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back with the Refund button on the order\'s screen.', 'vars' => $vars))
         : lang(array('string' => 'Arrived, but not counted in this refund: {var:1}, worth {var:2}. No return can give this amount back any more. If the buyer has not had it yet, give it back another way, such as a bank transfer.', 'vars' => $vars));
 }

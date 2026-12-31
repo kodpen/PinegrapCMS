@@ -9,7 +9,7 @@ module: returns_kept_later
 - How many units can still come back is another question and follows the arrival alone (`open` of `pg_return_later_states()`).
 
 ## Where is the figure kept?
-- `order_return_item_parts.refunded_quantity`, on the rows of a later return. NULL: a set's first return, a return not refunded, or one refunded before the column. The table's creating step 11.0.414 brings it; 11.0.468 adds it where that step had run without it. No row is filled.
+- `order_return_item_parts.refunded_quantity`, on the rows of a later return. NULL: a set's first return, a return not refunded, or one refunded before the column. The table's creating step 11.0.414 brings it; 11.0.468 adds it where that step had run without it. No row is filled. Owner (2026-12-31): the column is added ("Eklensin").
 - Known limit: a later return refunded before the update and then said to miss a unit is read by what arrived, so that unit is suggested again. No published version had later returns.
 
 ## When is it written?
@@ -21,7 +21,7 @@ module: returns_kept_later
 - `paid` of `pg_return_later_states()`: `pg_return_later_worth()`, and through it the suggestion, the return invoice's units and amount, points, the tax report, exchanges. The stock and `open` read `units`, those that arrived.
 
 ## What of a unit refunded as missing that turns out to be here?
-- No return can name it again, so none can give its share. View Return says which units and how much (`pg_return_later_unpaid_text()`), above "Goods in Stock", and links the order. Where a payment service took the money it names the order's Refund button; a cash or bank order has none, so it says to give the money another way.
+- No return can name it again, so none can give its share. View Return says which units and how much (`pg_return_later_unpaid_text()`), above "Goods in Stock", and links the order. Where a payment service took the money it names the order's Refund button. A cash or bank order has none, and with the ERP on that window (the till's too, [[counter-sale-refund-by-lines]]) takes whole lines and no typed sum: there it says to give the money another way.
 - It stays after the order's own refund, which is tied to no return; hence "if the buyer has not had it yet". Gone once no money is left on the order.
 - A unit another refund paid for though it never arrived makes up for one (`pg_return_later_unpaid()`).
 
