@@ -501,9 +501,41 @@ function pg_profile_flow_switch_day_begun($head, $graph)
     $time = ($days > 0) ? (string) db_value("SELECT schedule_time FROM email_campaign_profiles WHERE id = '" . (int) $head . "'") : '';
 
     if (($time !== '') && ($time !== '00:00:00')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
-        pg_access_ending_flow_day_begun($days, $time, time());
+        pg_profile_flow_access_day_begun($days, $time, time());
     }
+}
+
+/**
+ * Tells the flows of the day under way, for a flow that has just taken the
+ * place of a profile with a time of day (pg_profile_flow_switch_day_begun()): the
+ * passes since midnight found no flow waiting, and the profile's time is
+ * still to come. After that time the profile has written, and nothing is
+ * told; a flow told before starts no second run (_key).
+ *
+ * @param int    $days
+ * @param string $time the profile's schedule_time
+ * @param int    $now
+ * @return int how many accesses were told of
+ */
+function pg_profile_flow_access_day_begun($days, $time, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+
+    $last = pg_access_ending_window_start(pg_config_text('access_ending_mails_at'), (int) $now);
+    $midnight = strtotime(date('Y-m-d', (int) $now) . ' 00:00:00');
+    $told = 0;
+
+    if (($last < $midnight) || ($last >= strtotime(date('Y-m-d', (int) $now) . ' ' . $time))) {
+        return 0;
+    }
+
+    foreach (pg_access_ending_rows(pg_access_ending_flow_schedule($days), $midnight - 1, $last) as $row) {
+        if (pg_access_ending_flow_tell($row, $days, $midnight - 1, $last)) {
+            $told++;
+        }
+    }
+
+    return $told;
 }
 
 /**

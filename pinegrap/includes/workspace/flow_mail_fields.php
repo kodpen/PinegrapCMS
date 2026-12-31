@@ -23,11 +23,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The families, each event under one. A family names two functions of its
  * file: `build` ($event, $payload, $owner, $to, $now) answers fields,
  * unless_named and not_due (ws_flow_mail_family()); `words` ($event) answers
- * the names "Add value" offers (ws_flow_mail_family_words()). `fields`
- * ($event) gives the fields it builds, each empty; `copied` says its links go
- * in a mail with a copy too (ws_flow_mail_family_names()). Pure.
+ * the names "Add value" offers (ws_flow_mail_family_words()). Pure.
  *
- * @return array event => array file, build, words, fields, copied
+ * @return array event => array file, build, words
  */
 function ws_flow_mail_families()
 {
@@ -35,46 +33,26 @@ function ws_flow_mail_families()
         'file'  => 'flow_mail_fields_subscription.php',
         'build' => 'ws_flow_mail_subscription_build',
         'words' => 'ws_flow_mail_subscription_words',
-        'fields' => function ($event) {
-            return ws_flow_mail_subscription_empty_fields($event);
-        },
-        'copied' => false,
     );
     $review = array(
         'file'  => 'flow_mail_fields_review.php',
         'build' => 'ws_flow_mail_review_build',
         'words' => 'ws_flow_mail_review_words',
-        'fields' => function ($event) {
-            return ws_flow_mail_review_fields(array());
-        },
-        'copied' => true,
     );
     $access = array(
         'file'  => 'flow_mail_fields_access.php',
         'build' => 'ws_flow_mail_access_build',
         'words' => 'ws_flow_mail_access_words',
-        'fields' => function ($event) {
-            return ws_flow_mail_access_fields(pg_access_ending_fields(array()), array());
-        },
-        'copied' => false,
     );
     $cart = array(
         'file'  => 'flow_mail_fields_cart.php',
         'build' => 'ws_flow_mail_cart_build',
         'words' => 'ws_flow_mail_cart_words',
-        'fields' => function ($event) {
-            return ws_flow_mail_cart_fields(0, '');
-        },
-        'copied' => false,
     );
     $credit = array(
         'file'  => 'flow_mail_fields_credit.php',
         'build' => 'ws_flow_mail_credit_build',
         'words' => 'ws_flow_mail_credit_words',
-        'fields' => function ($event) {
-            return ws_flow_mail_credit_fields(pg_credit_mail_fields(array()), array());
-        },
-        'copied' => false,
     );
 
     return array(
@@ -166,34 +144,4 @@ function ws_flow_mail_family_words()
     }
 
     return $words;
-}
-
-/**
- * The names of the fields an event's family builds, whatever the record says:
- * what a campaign profile's text may hold to read the same in a flow
- * (campaign_profile_flow.php). Pure but for lang().
- *
- * @param string $event
- * @return array name => '' for a plain field, 'person' for a link only the
- *               record's person gets, 'copied' for one a copy of that mail
- *               keeps; a link the event never fills is a plain field
- */
-function ws_flow_mail_family_names($event)
-{
-    $family = ws_flow_mail_families()[(string) $event] ?? null;
-    $names = array();
-
-    if ($family === null) {
-        return $names;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $family['file']);
-    $filled = array_column((array) call_user_func($family['words'], $event), 'key');
-
-    foreach (call_user_func($family['fields'], $event) as $field) {
-        $link = !empty($field['link']) && in_array($field['name'], $filled, true);
-        $names[(string) $field['name']] = $link ? ($family['copied'] ? 'copied' : 'person') : '';
-    }
-
-    return $names;
 }

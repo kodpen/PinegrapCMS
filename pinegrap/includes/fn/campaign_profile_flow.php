@@ -337,12 +337,69 @@ function pg_profile_flow_fields_missing($used, $starts)
 }
 
 /**
+ * The names of the fields the e-mail box builds at send for an event
+ * (ws_flow_mail_families()), whatever the record says: what a profile's text
+ * may hold to read the same in a flow. Pure but for lang().
+ *
+ * @param string $event
+ * @return array name => '' for a plain field, 'person' for a link only the
+ *               record's person gets, 'copied' for one a copy of that mail
+ *               keeps; a link the event never fills is a plain field
+ */
+function pg_profile_flow_family_names($event)
+{
+    $family = ws_flow_mail_families()[(string) $event] ?? null;
+
+    if ($family === null) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $family['file']);
+
+    switch ($family['file']) {
+        case 'flow_mail_fields_subscription.php':
+            $fields = ws_flow_mail_subscription_empty_fields($event);
+            break;
+
+        case 'flow_mail_fields_review.php':
+            $fields = ws_flow_mail_review_fields(array());
+            break;
+
+        case 'flow_mail_fields_access.php':
+            $fields = ws_flow_mail_access_fields(pg_access_ending_fields(array()), array());
+            break;
+
+        case 'flow_mail_fields_cart.php':
+            $fields = ws_flow_mail_cart_fields(0, '');
+            break;
+
+        case 'flow_mail_fields_credit.php':
+            $fields = ws_flow_mail_credit_fields(pg_credit_mail_fields(array()), array());
+            break;
+
+        default:
+            $fields = array();
+    }
+
+    // The review links open the public product page, so a copy keeps them.
+    $link = ($family['file'] === 'flow_mail_fields_review.php') ? 'copied' : 'person';
+    $filled = array_column((array) call_user_func($family['words'], $event), 'key');
+    $names = array();
+
+    foreach ($fields as $field) {
+        $names[(string) $field['name']] = (!empty($field['link']) && in_array($field['name'], $filled, true)) ? $link : '';
+    }
+
+    return $names;
+}
+
+/**
  * Why a flow's e-mail would lack a link the profile's has, '' when it would
  * not: a link made for the customer is filled in the text alone, and only in
  * a mail with no copy to somebody else (ws_flow_mail_family()). Pure.
  *
  * @param string[] $texts  the subject first, then the text or the page's regions
- * @param array    $fields ws_flow_mail_family_names()
+ * @param array    $fields pg_profile_flow_family_names()
  * @param string   $bcc    the profile's BCC address
  * @return array|string a lang() spec, '' for none
  */
@@ -572,7 +629,7 @@ function pg_profile_flow_graph($chain, $profiles, $boxes)
  *                        farthest: minutes from a campaign's making to
  *                        its send time, average and longest);
  *                        outputs (event => start output keys), fields
- *                        (event => ws_flow_mail_family_names()), translated
+ *                        (event => pg_profile_flow_family_names()), translated
  *                        (id => true where another language of the site has
  *                        words of its own), owners
  *                        (head id => pg_profile_flow_owner()), limits
@@ -1016,7 +1073,7 @@ function pg_profile_flow_facts($profiles, $now)
             $facts['outputs'][$event] = array_map(function ($output) {
                 return (string) $output['key'];
             }, ws_flow_trigger_outputs('event', array('event' => $event)));
-            $facts['fields'][$event] = ws_flow_mail_family_names($event);
+            $facts['fields'][$event] = pg_profile_flow_family_names($event);
         }
 
         $user = db_item("SELECT user_id AS id, user_username AS name, user_role AS role FROM user WHERE user_id = '" . (int) $profile['created_user_id'] . "'" . pg_user_enabled_sql());

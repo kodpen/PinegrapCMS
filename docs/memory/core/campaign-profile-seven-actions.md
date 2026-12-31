@@ -10,7 +10,7 @@ module: campaign_profile_flow
 - `access_ending` → `access.ending`; its days are the start box's `days_before`: whole days, 1 to 90, in days or hours. A send time is a Wait box "0 days, then at"; before 01:00 none, as the first job run after midnight may come after it and the box would take the next day.
 
 ## Which fields count as filled?
-- What the e-mail box builds for the event (`ws_flow_mail_family_names()`), so `subscription_renewed` and `credit_issued` convert too.
+- What the e-mail box builds for the event (`pg_profile_flow_family_names()`), so `subscription_renewed` and `credit_issued` convert too.
 
 ## What stays a profile, and says so in the report?
 - A customer's link in the subject, or in the text with a BCC address: the box leaves it out of both. The starter's "Order Assistance" is one (BCC and `^^order_reference_code^^`). Review links go in a copy, so they do not count. An encoded `%5E%5E` field in a page's link is read too.
@@ -23,7 +23,7 @@ module: campaign_profile_flow
 
 ## Never both, never neither?
 - Around the switch the person is read as the box reads it (`pg_profile_flow_event_account()`): an access, a card and a subscription go to the account. Tried with all of them inside the 60 s: one mail each.
-- Access with a send time: the flow starts at midnight, so a switch between midnight and that time told nobody. The switch now tells the flow of the day under way (`pg_access_ending_flow_day_begun()`).
+- Access with a send time: the flow starts at midnight, so a switch between midnight and that time told nobody. The switch now tells the flow of the day under way (`pg_profile_flow_access_day_begun()`).
 
 ## Who owns the flow?
 - For an event about a contact (credit, a subscription's change or price) the creator needs the right to contacts beside the shop's, else the first administrator: the box writes to nobody its owner may not read.

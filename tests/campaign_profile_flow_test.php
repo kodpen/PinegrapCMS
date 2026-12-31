@@ -58,7 +58,7 @@ function campaign_profile_flow_test_facts($profiles, $stats = array())
 			$facts['outputs'][$event] = array_map(function ($output) {
 				return $output['key'];
 			}, ws_flow_trigger_outputs('event', array('event' => $event)));
-			$facts['fields'][$event] = ws_flow_mail_family_names($event);
+			$facts['fields'][$event] = pg_profile_flow_family_names($event);
 			$facts['owners'][$id] = array('id' => 1, 'name' => 'admin', 'changed' => false, 'reason' => '');
 		}
 	}
