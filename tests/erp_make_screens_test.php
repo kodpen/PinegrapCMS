@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once dirname(__DIR__) . '/pinegrap/includes/erp/bootstrap.php';
 require_once dirname(__DIR__) . '/pinegrap/includes/erp/make_screen.php';
 require_once dirname(__DIR__) . '/pinegrap/includes/fn/erp_make_list.php';
+require_once __DIR__ . '/helpers/source_reader.php';
 
 function test_erp_make_form_line_writes_a_stored_quantity_as_the_box_is_read()
 {
@@ -42,6 +43,22 @@ function test_erp_make_form_lines_keep_what_was_typed_over_what_was_given()
 	pg_assert_same('2', erp_make_form_lines('', $given)[0]['quantity']);
 	pg_assert_same('5', erp_make_form_lines(array(4 => array('quantity' => '5')), $given)[0]['quantity']);
 	pg_assert_same(1, count(erp_make_form_lines(null)), 'An empty form has a row to type in');
+}
+
+// The sizes of a set share one name: three equal rows came back.
+function test_erp_make_form_row_carries_the_products_code()
+{
+	$liveform = new class {
+		public function output_field($field)
+		{
+			return '';
+		}
+	};
+	$row = erp_make_form_line_row($liveform, 'in', 0, array('product_id' => 7, 'product_name' => 'Soap', 'quantity' => '2', 'product_code' => 'SOAP-"L"'));
+
+	pg_assert_contains('data-erp-sku="SOAP-&quot;L&quot;"', $row);
+	pg_assert_false(strpos(erp_make_form_line_row($liveform, 'in', '__INDEX__', erp_make_form_line(array())), 'data-erp-sku'), 'an empty row has none');
+	pg_assert_contains('erp_make_form_codes(', pg_test_function_source('erp_make_form_card'));
 }
 
 function test_erp_make_form_refuses_a_name_that_was_not_picked_only_when_it_is_saved()

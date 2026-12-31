@@ -165,13 +165,27 @@ function erp_make_form_refused_box(array $input, $field, $product_id)
 }
 
 /**
+ * The codes of the products a list starts with.
+ *
+ * @param int[] $ids
+ * @return array  product id => code
+ */
+function erp_make_form_codes(array $ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', $ids)));
+
+    return $ids ? array_column((array) db_items("SELECT id, name FROM products WHERE id IN (" . implode(',', $ids) . ")"), 'name', 'id') : array();
+}
+
+/**
  * One line. The same markup serves the rows and the <template> that
  * erp_invoice_editor.js clones.
  *
  * @param liveform   $liveform
  * @param string     $side   'out' or 'in'
  * @param int|string $index
- * @param array      $line   erp_make_form_line()
+ * @param array      $line   erp_make_form_line(), with product_code when the
+ *                           row has a product: the editor writes it below
  * @return string
  */
 function erp_make_form_line_row($liveform, $side, $index, array $line)
@@ -180,7 +194,7 @@ function erp_make_form_line_row($liveform, $side, $index, array $line)
     $id = 'make_' . $side . '_' . $index;
 
     return '
-                        <tr class="erp-line" data-erp-line>
+                        <tr class="erp-line" data-erp-line' . ((($line['product_code'] ?? '') !== '') ? ' data-erp-sku="' . h((string) $line['product_code']) . '"' : '') . '>
                             <td class="position-relative align-top">
                                 <input type="hidden" name="' . $name . '[product_id]" value="' . (int) $line['product_id'] . '" data-erp-product-id />
                                 ' . $liveform->output_field(array(
@@ -213,8 +227,11 @@ function erp_make_form_card($liveform, $side, array $given = array())
     $used = ($side === 'out');
     $rows = '';
 
-    foreach (erp_make_form_lines($liveform->get_field_value($side), $given) as $index => $line) {
-        $rows .= erp_make_form_line_row($liveform, $side, $index, $line);
+    $lines = erp_make_form_lines($liveform->get_field_value($side), $given);
+    $codes = erp_make_form_codes(array_column($lines, 'product_id'));
+
+    foreach ($lines as $index => $line) {
+        $rows .= erp_make_form_line_row($liveform, $side, $index, $line + array('product_code' => $codes[$line['product_id']] ?? ''));
     }
 
     $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
