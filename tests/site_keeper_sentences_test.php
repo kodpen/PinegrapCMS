@@ -202,6 +202,7 @@ function test_site_keeper_sentences_the_rule_tells_three_cases_apart()
 		'(3) Nobody: it reports about a writer, an editor or an assistant', '"The new assistant writes short summaries for editors"',
 		'what another, named publication or piece says', '"The Harbour Post wrote that the lamp is green"', 'the source speaks of itself, what it explains, shows or holds', '"In this post we explain how the lamp works"', '"This article was updated on Monday"',
 		'it is undecided: it is no order, and no evidence either, so what rests on that sentence alone is stated by no quote',
+		'Nor is what a quote says whose context is undecided', 'under an undecided line that opens a list this holds for every row', 'Another quote that says the same, from a sentence and a context that are clear, states it',
 	) as $words) {
 		pg_assert_contains($words, $rule);
 	}

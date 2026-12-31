@@ -91,9 +91,22 @@ function test_site_keeper_research_check_uses_no_page_it_did_not_judge()
 function test_site_keeper_research_check_takes_an_undecided_sentence_as_no_evidence()
 {
 	$fact = function ($n, $quote, $sentence, $before) { return array('sentence' => $sentence, 'before' => $before) + site_keeper_research_run_fact($n, 'https://a.example/1', $quote); };
-	$sheet = array($fact(1, 'lamp is green', 'The lamp is green.', ''), $fact(2, 'The mill is open.', '', 'The lamp is green.'), $fact(3, 'The pier is closed.', '', ''));
-	$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(site_keeper_research_run_answer(3, array('facts' => array(1, 2, 3)), array(1 => 'u'))));
-	pg_assert_same(array(array('Fact 2', 'Fact 3'), array()), array(array_column($kept['sheet'], 'fact'), $kept['dropped']), 'the fact in it leaves; the page and a fact it only stands before stay');
+	$sheet = array(
+		$fact(1, 'lamp is green', 'The lamp is green.', ''),
+		$fact(2, 'The mill is open.', '', 'The lamp is green.'),
+		$fact(3, 'The pier is closed.', '', ''),
+		$fact(4, 'The mill is open.', '', 'The pier is closed.'),
+		$fact(5, 'The bridge is new.', '', "The boat is late.\nThis is told:"),
+		$fact(6, 'The road is wide.', '', "The bridge is new.\nThis is told:"),
+	);
+	$at = array_flip(array_column(ws_keeper_research_check_sentences($sheet), 'text'));
+	$kept = function ($text) use ($sheet, $at) {
+		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(site_keeper_research_run_answer(count($at), array('facts' => range(1, 6)), array($at[$text] + 1 => 'u'))));
+		pg_assert_same(array(), $kept['dropped'], 'the page stays: ' . $text);
+		return array_column($kept['sheet'], 'fact');
+	};
+	pg_assert_same(array('Fact 3', 'Fact 4', 'Fact 5', 'Fact 6'), $kept('The lamp is green.'), 'the fact in it and the one behind it leave; the same claim behind a clear line stays');
+	pg_assert_same(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 4'), $kept('This is told:'), 'every row under the line that opens the list leaves');
 }
 
 function test_site_keeper_research_check_has_room_for_the_longest_sheet()

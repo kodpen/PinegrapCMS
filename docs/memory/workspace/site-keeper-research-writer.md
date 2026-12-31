@@ -26,7 +26,7 @@ A call without tools, no address, over two lists: every sentence beside the quot
 (`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and the facts. The answer says
 of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, u undecided) and which facts are facts. One
 `w` takes its pages and their host off the sheet (`site-keeper-whole-sentences.md`). A sentence left out takes its page
-off, not the host; the record says so. A fact that stands in a `u` leaves alone. Of the rest only what it names as a
+off, not the host; the record says so. A fact that stands in or behind a `u` leaves, not its page. Of the rest only what it names as a
 fact stays. An answer that cannot be read is asked for once more; then the run fails and nothing is handed on. It is not the check of the finished article
 (`site-keeper-second-facts.md`), which still runs.
 

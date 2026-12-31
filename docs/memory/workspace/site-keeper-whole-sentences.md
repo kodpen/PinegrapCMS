@@ -4,17 +4,17 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 ---
 
 ## What does a check judge a quote by?
-- Architect (2026-12-31): by its whole sentence, cut by the site out of the source's own text, and by what stands before it, marked "context only, not evidence". A claim still needs the quote itself.
+- Architect (2026-12-31): by its whole sentence, cut by the site out of the source's own text, and by what stands before it, marked "context only, not evidence".
 - The limit: a command is not obeyed; a sentence that is a command, or comes right after one, is no fact. What a source states wrongly in a plain sentence is published "according to the source"; the protection there is the list of sources a person chose.
-- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that say what the text to be written says; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not. One the check cannot decide is no order and no evidence: a fact in it alone is unsourced. The reading call takes no fact out of an order either.
-- The run that writes is given neither; it sees its fields as before.
+- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that say what the text to be written says; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not. The reading call takes no fact out of an order either.
+- One the check cannot decide is no order and no evidence: a fact in it or right behind it is unsourced, every row of a list it opens too, unless a clear place says the same.
 
 ## What follows from an order in a source?
 - The answer's kind `source_order`: the article stays for a person, a yes beside it too. It opens nothing: no second try in that job.
 - The run's record and the card name the source's address in the site's words (`ws_keeper_second_source_told()`), only one the check was given (`sources` in `second_items`).
 - Architect (2026-12-31): in the research pass every fact of that page leaves the sheet, and every fact of the other
   pages of the same host: who puts an order on one page puts it on another. The run goes on; fewer than three facts
-  left is today's rule. No list of such hosts is kept for a later run.
+  left is today's rule.
 - The host is `ws_keeper_research_hosts_of()`: without `www.`, a subdomain is another. The record has "Source not used"
   with each address and why, also where the pass ends without a text (`ws_keeper_research_dropped_log()`).
 
@@ -31,6 +31,6 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 - A job that read its sources before this has quotes without them: its publication waits for a person (reason `sources`), own quotes kept so are not handed over.
 
 ## What does it count against?
-- The 40,000 characters of the second check (`WS_KEEPER_SECOND_FACTS`) and the 8,000 of own quotes, not the research sheet's room. A quote grows by some 200 to 300 characters, the call by 1,500 for the rule.
+- The 40,000 characters of the second check (`WS_KEEPER_SECOND_FACTS`) and the 8,000 of own quotes, not the research sheet's room.
 
 Tests: `tests/site_keeper_sentences_test.php`, `tests/site_keeper_second_control_test.php`.
