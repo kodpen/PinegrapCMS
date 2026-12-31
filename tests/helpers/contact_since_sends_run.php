@@ -171,7 +171,7 @@ _take('includes/fn/calendar_event_changed.php', array('pg_calendar_event_message
 _take('includes/workspace/flow_no_order.php', array('ws_flow_no_order_scan', 'ws_flow_no_order_last', 'ws_flow_no_order_enabled', 'ws_flow_no_order_pick', 'ws_flow_no_order_budget', 'ws_flow_no_order_start_key', 'ws_flow_no_order_crossed'));
 
 foreach (array(
-	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
+	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json, after_json)',
 	'contacts (id INT, email_address, first_name, last_name, mobile_phone, home_country, business_country, opt_in INT)',
 	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number, follows_kind DEFAULT \'\')',
 	'order_items (id INT, order_id INT, calendar_event_id INT, recurrence_number INT, quantity INT)',
