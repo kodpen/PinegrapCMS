@@ -11,7 +11,7 @@ module: cart_recovery, ad_conversions
 ## Which row says so?
 - An `email_campaigns` row of the order: `action = 'order_abandoned'`, `status = 'cancelled'`. The pass of `job.php` skips every order that has a campaign (`platform/job-abandoned-orders-lock.md`), and its week rule for the contact leaves cancelled ones out, so no other cart is held back (confirmed 1, 2026-12-25).
 - A reminder that waits (ready, paused) is cancelled. An order without a campaign gets one that is born cancelled: `email_campaign_profile_id` 0, so no profile counts it as made; the subject and sender of the shop's profile; the contact as its recipient; no text, and a plain text without a body cannot be saved as Scheduled.
-- A shop with no Order Abandoned profile, switched on or off, gets no row. A first one made within the week after would still remind such a cart.
+- A shop with no Order Abandoned profile gets the row only while an active flow starts on "A cart is left", without a sender; a flow reads it too ([[workspace-flows-cart-credit-starts]]). With neither, a first one made within the week after would still remind such a cart.
 - Deleting the row in Communication › Sends brings the reminder back within the cart's week, as for any cancelled one.
 
 ## Who calls it?

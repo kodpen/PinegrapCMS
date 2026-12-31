@@ -2192,6 +2192,7 @@
     "No flow can be started here. A flow is listed once it is published, started by hand, and its owner may write in this channel.": "Aquí no se puede iniciar ningún flujo. Un flujo aparece en la lista una vez publicado, si se inicia a mano y su propietario puede escribir en este canal.",
     "No flow can be started in this channel.": "En este canal no se puede iniciar ningún flujo.",
     "No flow chosen": "Ningún flujo elegido",
+    "No flow could be told that the store credit of card {var:1} ends soon: {var:2}": "No se pudo avisar a ningún flujo de que el crédito de la tienda de la tarjeta {var:1} vence pronto: {var:2}",
     "No flow goes past this": "Ningún flujo pasa de aquí",
     "No flow matches.": "Ningún flujo coincide.",
     "No flow starts an assistant's job": "Ningún flujo inicia un trabajo de asistente",

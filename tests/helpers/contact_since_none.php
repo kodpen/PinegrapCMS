@@ -20,5 +20,9 @@ function pg_contact_since($contact_id) { return 0; }
 function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_contact_since_holds($contact_id, $at) { return true; }
 function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '') { return ''; }
-function pg_contact_since_rows($table, array $rows) { return $rows; }
 function pg_contact_since_of($table, $id, $contact_id) { return (int) $contact_id; }
+
+// A helper that tries a number given again brings its own.
+if (!function_exists('pg_contact_since_rows')) {
+	function pg_contact_since_rows($table, array $rows) { return $rows; }
+}

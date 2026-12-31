@@ -392,6 +392,17 @@ function pg_credit_mails_run($now)
                     'vars'   => array((int) $card['id'], $exception->getMessage()),
                 )), 'UNKNOWN');
             }
+
+            // A flow's e-mail of the same moment, whatever became of the
+            // profile's.
+            try {
+                pg_credit_expiring_announce((int) $card['id']);
+            } catch (\Throwable $exception) {
+                log_activity(pg_log_lang(array(
+                    'string' => 'No flow could be told that the store credit of card {var:1} ends soon: {var:2}',
+                    'vars'   => array((int) $card['id'], $exception->getMessage()),
+                )), 'UNKNOWN');
+            }
         }
     }
 

@@ -2192,6 +2192,7 @@
     "No flow can be started here. A flow is listed once it is published, started by hand, and its owner may write in this channel.": "Hier kann kein Ablauf gestartet werden. Ein Ablauf wird aufgeführt, sobald er veröffentlicht ist, manuell gestartet wird und sein Eigentümer in diesem Kanal schreiben darf.",
     "No flow can be started in this channel.": "In diesem Kanal kann kein Ablauf gestartet werden.",
     "No flow chosen": "Kein Ablauf ausgewählt",
+    "No flow could be told that the store credit of card {var:1} ends soon: {var:2}": "Keinem Ablauf konnte mitgeteilt werden, dass das Shop-Guthaben der Karte {var:1} bald abläuft: {var:2}",
     "No flow goes past this": "Kein Ablauf geht darüber hinaus",
     "No flow matches.": "Kein Ablauf passt.",
     "No flow starts an assistant's job": "Kein Ablauf startet den Auftrag eines Assistenten",

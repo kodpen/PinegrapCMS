@@ -35,7 +35,7 @@ function workspace_profile_start_events_list()
  */
 function workspace_profile_start_events_unannounced()
 {
-	return array_values(array_diff(workspace_profile_start_events_list(), array('order.review_due', 'order.product_ordered', 'subscription.price_changed', 'subscription.updated', 'access.ending')));
+	return array_values(array_diff(workspace_profile_start_events_list(), array('order.review_due', 'order.product_ordered', 'subscription.price_changed', 'subscription.updated', 'access.ending', 'order.abandoned', 'credit.expiring')));
 }
 
 /**
@@ -106,6 +106,26 @@ function test_workspace_profile_start_events_are_announced_by_nothing_yet()
 		foreach (workspace_profile_start_events_unannounced() as $event) {
 			pg_assert_same(0, preg_match('/pg_event_record\(\s*\'' . preg_quote($event, '/') . '\'/', $source), $path . ' announces ' . $event);
 		}
+	}
+}
+
+// Each announced event has one place that announces it.
+function test_workspace_profile_start_events_are_announced_once()
+{
+	$sources = implode("\n", workspace_profile_start_events_sources());
+
+	// The two of a subscription are told by one call, by the mail's action.
+	$subscription = array('subscription.price_changed', 'subscription.updated');
+
+	foreach (array_diff(workspace_profile_start_events_list(), workspace_profile_start_events_unannounced(), $subscription) as $event) {
+		pg_assert_same(1, preg_match_all('/pg_event_record\(\s*\'' . preg_quote($event, '/') . '\'/', $sources), $event);
+	}
+
+	pg_assert_same(1, preg_match('/^function pg_subscription_flow_announce\(.*?^\}/ms', str_replace("\r\n", "\n", $sources), $announce));
+	pg_assert_same(1, substr_count($announce[0], 'pg_event_record($names[$action], '), 'one call for both');
+
+	foreach ($subscription as $event) {
+		pg_assert_same(1, substr_count($announce[0], "=> '" . $event . "'"), $event);
 	}
 }
 
