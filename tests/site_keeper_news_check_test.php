@@ -305,7 +305,8 @@ function ws_assist_log($id, $kind, $values) { $GLOBALS['logged'][] = array($kind
 require $pg_dir . '/includes/fn/ai_prompts.php';
 require $pg_dir . '/includes/workspace/assist_outside.php';
 require $pg_dir . '/../tests/helpers/site_keeper_check_says.php'; require $pg_dir . '/includes/fn/link_resolve.php';
-eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_plan_ask\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news_read.php')));
+eval(preg_replace('/^<\?php|^\s*require_once\([^;]*(site_keeper_plan_ask|site_keeper_second_facts)\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news_read.php')));
+eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_news_read\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_second_facts.php')));
 $feed = 'https://paper.example/feed'; $calls = 0;
 $text = '<rss><channel>' . implode('', array_map(function ($n) { return '<item><guid>' . $n . '</guid><link>https://paper.example/' . $n . '</link><title>The pier number ' . $n . ' opens.</title></item>'; }, range(1, 3))) . '</channel></rss>';
 $marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($text));
@@ -327,6 +328,15 @@ $config = array(); $told = $run($w($all), $feed, $text, $all);
 $out['none'] = array($told, $config['read_addresses'] ?? null, $config['read_facts'] ?? null, $config['news_given'][$feed] === $marks, count($logged));
 $config = array(); $told = $run(array(), $feed, $text, $all, function () { return false; });
 $out['no room'] = array($told, $calls, $config['news_given'][$feed] ?? null);
+function ws_keeper_held_act($change) { return 'publish'; }
+$behind = function () { $job = array('id' => 5, 'assistant' => 'ai', 'config' => json_encode($GLOBALS['config'])); $new = array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 5);
+    $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($new))); return array(($facts === null) ? null : array_column($facts, 'url'), ws_keeper_facts_why($job, $new)); };
+$config = array(); $run($w($all), $feed, $text, $all);
+$out['its only source refused'] = $behind();
+$config = array(); $run(array('The pier number 1 opens.' => 'u'), $feed, $text, array(1));
+$out['its only fact undecided'] = $behind();
+$config = array(); $run(array(), 'https://other.example/7', 'The pier number 1 opens.', array(1)); $run($w($all), $feed, $text, $all);
+$out['one of two refused'] = $behind();
 echo json_encode($out);
 PHP
 	);
@@ -353,6 +363,10 @@ PHP
 	pg_assert_contains('this is a run without news', $told['note']);
 	pg_assert_same(array(array(), array(), true, 6), array((array) $read, (array) $facts, $given, $lines));
 	pg_assert_same(false, strpos((string) json_encode($told), 'pier'));
+
+	pg_assert_same(array(null, 'sources'), $ran['its only source refused'], 'no source known is not a run without sources: a person looks');
+	pg_assert_same(array(null, 'sources'), $ran['its only fact undecided']);
+	pg_assert_same(array(array('https://other.example/7'), ''), $ran['one of two refused'], 'nothing of the refused one is evidence');
 
 	pg_assert_contains('waits for the next run', $ran['no room'][0]['note']);
 	pg_assert_same(array(0, array()), array($ran['no room'][1], $ran['no room'][2]), 'read only where its check has room too');

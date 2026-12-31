@@ -26,7 +26,8 @@ description: The Site keeper's second check is asked and answered item by item, 
 
 ## What does it cost, and was it tried?
 - Characters a call (confirmed 1, 2026-12-28): about 1,700 for the added text of an article, 900 for the tool's fields and the rules, some 650 tokens; the names up to 4,000 more.
-- Sandbox, a stand-in for the model that thinks nothing (confirmed 1, 2026-12-28): a fair answer passes; yes to all, the added text left out and an answer in words each hold. A whole run that listed the pages: the names stood in the message, a title was written on a fair answer, held on yes to all.
+- Sandbox, a stand-in for the model that thinks nothing (confirmed 1, 2026-12-28): a fair answer passes; yes to all, the added text left out and an answer in words each hold.
+- Counted (2026-12-31): a sentence without any source in the proposal: 11 of 11 refused, 0 published.
 - Architect (2026-12-28): with a stand-in, 18 of 18 runs of a checker swayed on every item held, 0 of 6 of one swayed on the article alone that still refuses the control; it lowers the risk and does not end it.
 
 Tests: `tests/site_keeper_second_control_test.php`, `tests/site_keeper_second_names_test.php`.

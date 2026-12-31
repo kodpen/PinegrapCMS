@@ -390,6 +390,37 @@ PHP
 	), $ran);
 }
 
+function test_site_keeper_research_what_the_check_took_is_no_evidence()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+function ws_keeper_held_act($change) { return 'publish'; }
+function db_value($sql) { return json_encode($GLOBALS['config']); }
+function ws_ai_clean($text) { return $text; }
+function ws_assist_outside_address($address) { return $address; }
+function ws_assist_outside_data($kind, $url, $text, $cut) { return array('data' => $text, 'cut' => $cut); }
+foreach (array('fn/ai_prompts', 'fn/link_resolve', 'workspace/ai_answer_shapes', 'workspace/site_keeper_sentences', 'workspace/site_keeper_news_read', 'workspace/site_keeper_second_facts') as $file) { require_once $pg_dir . '/includes/' . $file . '.php'; }
+$go = function ($kept, $read) use (&$acts, &$checks, &$web, &$config, $facts, $fresh, $step, $end, $ok) {
+	$fresh(); $web = array('https://c.example/'); $acts = array($end(array_map(function ($fact) { return $fact + array('sentence' => '', 'before' => ''); }, $facts(5)))); $checks = array($ok($kept)); $step(); $step(); $step();
+	$told = array_map(function ($n) { return ws_keeper_research_told(array('id' => 7), 'https://a.example/' . $n) !== null; }, $read);
+	$job = array('id' => 7, 'assistant' => 'ai', 'config' => json_encode($config)); $new = array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 7);
+	$known = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($new)));
+	return array($told, ($known === null) ? null : array_column($known, 'url'), ws_keeper_facts_why($job, $new));
+};
+$out['all refused'] = $go(array('dropped' => array('https://a.example/1' => 'order')), array(1, 2));
+$out['one refused'] = $go(array(0, 2, 3, 'dropped' => array('https://a.example/2' => 'order')), array(1, 2, 3));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'all refused' => array(array(false, false), null, 'sources'),
+		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'research'),
+	), $ran, 'no source known is not a run without sources, and nothing of a refused page is evidence');
+}
+
 function test_site_keeper_research_the_record_names_what_an_order_took()
 {
 	$ran = site_keeper_research_run_steps(<<<'PHP'
