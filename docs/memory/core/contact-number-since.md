@@ -21,7 +21,6 @@ module: contact_number_since
 ## What does a record take from its contact's card?
 - Architect (2026-12-31): a record of an earlier holder takes nothing from today's holder's card. Where the record holds an address or name of its own, that is used; where it does not, nothing is sent, and the log or record the place already has says why.
 - `pg_contact_since_of($table, $id, $contact_id)`: the contact a record may be read with, 0 when it is an earlier holder's. No extra query for a number never given again.
-- A query that joins the card puts `pg_contact_since_sql()` in the join's `ON`: the record stays, without the card.
 - `create_auto_email_campaigns()` is told the record in `record`, `array($table, $id)`; it asks once for every caller.
 - A place that reads a card by a record's contact number asks, or stands in the closed list of `tests/contact_card_readers_test.php`; a new one turns the test red.
 
