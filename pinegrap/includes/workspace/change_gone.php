@@ -94,6 +94,8 @@ function ws_change_gone_ids($rows, $types)
                 && ((string) db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . $key . " IN (" . implode(',', $ids) . ")") === '0')) {
                 $gone[(int) $row['id']] = true;
             }
+        } elseif (ws_change_contact_gone($row)) {
+            $gone[(int) $row['id']] = true;
         } elseif ((int) $row['record_id'] > 0) {
             // The site's settings are always there; a room and a service's
             // needs are no row of a table of their own.

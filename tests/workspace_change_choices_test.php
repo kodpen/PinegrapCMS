@@ -218,6 +218,8 @@ function ws_change_types() { return array('thing' => array('fields' => array('ti
 function ws_change_record($type, $id) { return array('id' => 7, 'title' => $GLOBALS['now']); }
 function ws_pf_now($field, $now, $was) { return $now; }
 function ws_change_item_moved($type, $item, $record) { return false; }
+function ws_change_contact_gone($change) { return false; }
+function ws_change_contact_moved($change, $name, $value) { return false; }
 function ws_assist_tr_kinds() { return array(); }
 function ws_change_check($viewer, $type, $action, $record, $values) { return ''; }
 PHP
