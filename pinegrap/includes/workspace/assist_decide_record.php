@@ -93,3 +93,36 @@ function ws_assist_decide_laid($viewer, $change)
 
     return ws_assist_decide_refused($viewer, $job, $change, $laid);
 }
+
+/**
+ * Whom the waiting changes of a job wait for, for the line of its card.
+ *
+ * @param array $job
+ * @param int[] $pending the changes that wait
+ * @return string|null the names of the people the box chose, with "Everyone
+ *                     approves" those who have not approved all of them yet;
+ *                     '' where anybody of the channel decides; null for the
+ *                     person the flow runs for
+ */
+function ws_assist_decide_waits_for($job, $pending)
+{
+    $deciders = ws_step_assist_deciders_normalize(ws_assist_job_settings($job)['deciders']);
+
+    if ($deciders['kind'] !== 'chosen') {
+        return ($deciders['kind'] === 'channel') ? '' : null;
+    }
+
+    $lines = ws_assist_log_lines((string) $job['log']);
+    $left = array();
+
+    foreach ($deciders['ids'] as $id) {
+        foreach ($pending as $change) {
+            if (!in_array($id, ws_assist_approvals_of($lines, (int) $change), true)) {
+                $left[$id] = (string) ws_person_name($id);
+                break;
+            }
+        }
+    }
+
+    return implode(', ', array_filter($left, 'strlen'));
+}

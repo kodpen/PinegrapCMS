@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function workspace_assist_deciders_test_source($function)
 {
@@ -183,4 +184,36 @@ function test_workspace_assist_deciders_time_ends()
 
 	// The flow's own wait closes the job: the hourly look, no new clock.
 	pg_assert_contains('ws_assist_decide_close($job)', workspace_assist_deciders_test_source('ws_assist_recheck'));
+}
+
+// The card's line names the people the box chose, not the person the flow
+// runs for, who may be the one reading it.
+function test_workspace_assist_deciders_card_names_whom_it_waits_for()
+{
+	$job = array('id' => 1, 'status' => 'waiting', 'outcome' => '', 'mode' => 'one', 'config' => '{}', 'log' => '', 'created_at' => 1000, 'started_at' => 1000, 'finished_at' => 0, 'decide_until' => 0);
+	$changes = array(array('id' => 101, 'record_type' => 'page', 'record_id' => 1, 'status' => 'pending', 'error' => ''));
+	$others = function ($waits_for, $can = false) use ($job, $changes) {
+		$reader = array('told' => true, 'sees' => array('page' => true), 'may_stop' => true, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => '') + (($waits_for === null) ? array() : array('waits_for' => $waits_for));
+
+		return ws_assist_card_data($job, array(), $changes, array(101 => array('id' => 101, 'type_label' => 'Page', 'status' => 'pending', 'can_apply' => $can, 'can_dismiss' => $can)), $reader, 2000)['foot']['others'];
+	};
+
+	pg_assert_same('Waiting for Ayşe to decide.', $others(null), 'the person the flow runs for');
+	pg_assert_same('Waiting for Mehmet, Zehra to decide.', $others('Mehmet, Zehra'), 'the people chosen');
+	pg_assert_same('1 of them wait for another person.', $others(''), 'anybody of the channel');
+	pg_assert_same('', $others('Mehmet', true), 'nothing for who decides');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+	$ran = pg_test_php_run('function ws_step_assist_deciders_normalize($deciders) { return $deciders; }
+function ws_assist_job_settings($job) { return array("deciders" => $job["deciders"]); }
+function ws_assist_log_lines($log) { return json_decode($log, true); }
+function ws_person_name($id) { return array(2 => "Mehmet", 4 => "Zehra")[$id] ?? ""; }
+' . pg_test_function_source('ws_assist_approvals_of') . pg_test_function_source('ws_assist_decide_waits_for') . '
+$job = function ($kind, $ids = array(), $by = array()) { return array("deciders" => array("kind" => $kind, "ids" => $ids), "log" => json_encode(array_map(function ($one) { return array("kind" => "approved", "values" => array("change" => $one[0], "by" => $one[1])); }, $by))); };
+echo json_encode(array(ws_assist_decide_waits_for($job("owner"), array(5)), ws_assist_decide_waits_for($job("channel"), array(5)), ws_assist_decide_waits_for($job("chosen", array(2, 4, 9)), array(5)),
+	ws_assist_decide_waits_for($job("chosen", array(2, 4), array(array(5, 2))), array(5)), ws_assist_decide_waits_for($job("chosen", array(2, 4), array(array(5, 2))), array(5, 6))));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(null, '', 'Mehmet, Zehra', 'Zehra', 'Mehmet, Zehra'), $ran);
+	}
 }
