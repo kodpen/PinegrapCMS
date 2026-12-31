@@ -21,6 +21,6 @@ module: payments
 - What the checkout does after an unclear answer is the same for every cause: the API keeps the stock held, the website's way back lets it go (`stock-holds-placing.md`), and a new try is a new charge.
 
 ## Tests?
-- `tests/payment_stripe_webhook_test.php` (`_hold_*`), `tests/payment_stripe_test.php` (`_taken_intent_that_does_not_match_is_unclear`). Walked against a stand-in for Stripe, not the real service: message alone, twice, with the return, after the return, during a charge without 3-D Secure.
+- `tests/payment_held_message_test.php`: the receiver itself, with the message twice, beside the return and not matching. `tests/payment_stripe_webhook_test.php` (`_hold_*`), `tests/payment_stripe_test.php` (`_taken_intent_that_does_not_match_is_unclear`). Walked against a stand-in for Stripe, not the real service: message alone, twice, with the return, after the return, during a charge without 3-D Secure.
 
 Related: docs/memory/commerce/payment-driver-stripe.md, docs/memory/commerce/payment-lost-answers.md, docs/memory/commerce/payment-return-after-message.md
