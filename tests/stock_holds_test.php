@@ -345,6 +345,21 @@ function test_stock_holds_unclear_payment_outlasts_the_cart()
 	pg_assert_contains('pg_stock_hold_unclear($payment_order_id, true);', $busy, 'the other request may be paying');
 }
 
+// A second request that came in between keeps the units only while the first
+// one may still take the money: refused for good, they go at once.
+function test_stock_holds_refused_first_request_frees_them_after_a_second()
+{
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 ' . escapeshellarg(__DIR__ . '/helpers/stock_hold_two_requests_run.php') . ' 2>&1', $out);
+	$run = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(array('second came in between' => 1, 'first refused' => 0, 'unclear' => 1, 'another cart opened' => 1, 'left' => 0), $run['steps'] ?? null, implode("\n", $out));
+	pg_assert_same(0, $run['other'] ?? null, 'the other cart was only left');
+
+	$failed = stock_holds_test_between(stock_holds_test_source('submit_order.php'), "if (!\$payment_answer['success']) {", 'exit();');
+	pg_assert_contains('pg_stock_hold_release($stock_hold_order_id);', $failed, 'a refusal frees them whatever the visit noted');
+}
+
 // Completion deletes the order's holds once every line has taken its stock
 // (a bundle's components through pg_bundle_take_stock() inside the line).
 function test_stock_holds_completion_releases_with_take()

@@ -12,6 +12,7 @@ module: stock_holds
 
 ## When does the visitor's own way release it?
 - `submit_order.php`: every way back to the checkout page after the placing (a refused card in the request or on the 3-D Secure return, a gateway error, a method not available) releases first, and so does the "error or notice" way back before it (a hold left by an earlier submit).
+- Two ways back keep them until they run out: a payment nobody knows the result of, and a request that found another one paying the order. `pg_stock_hold_unclear()` notes it for the visit, and the cart pages then release nothing (`pg_stock_hold_release_left()`). Architect (2026-12-31): the money may have been taken. A refusal releases at once, also when a second request came in between.
 - The return to the cart: `get_shopping_cart()`, `get_express_order()` and the designer's cart and express order widgets (`widgets_cart.php`, only on a real visit, never the designer's Preview) release on render; the next submit places again. The widgets released nothing before #13295: a designer-built shop kept a left payment's units held for 15 minutes.
 - A payment a service reports failed by its own message keeps its rows until they run out (15 minutes).
 - Completion (`pg_order_complete_lines()` after the takes) and the rest: `stock-holds-record.md`. Pins: `tests/stock_holds_test.php` (`test_stock_holds_submit_*`, `_completion_releases_with_take`, `_cart_return_releases`).
