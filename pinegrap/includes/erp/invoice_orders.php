@@ -547,10 +547,8 @@ function erp_invoice_names_order_sql($alias, $order)
  */
 function erp_invoice_line_payable_sql($line)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
-
     return '(' . $line . '.line_total - ' . $line . '.discount_amount + ' . $line . '.tax_total'
-        . (erp_invoice_lines_have_withholding() ? ' - ' . $line . '.withholding_amount' : '') . ')';
+        . (pg_schema_has('erp_invoice_items', 'withholding_amount') ? ' - ' . $line . '.withholding_amount' : '') . ')';
 }
 
 /**

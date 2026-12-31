@@ -393,7 +393,8 @@ function pg_order_amount_due_sql()
  * except the gift card's own, which orders.total has off already. A part of
  * the money of an invoice of several orders belongs to none of them: nothing
  * came for the order until that invoice is paid, then its own total, less
- * what went back of it where the invoice was closed with less money. Pure.
+ * what went back of it before the payment where the invoice was closed with
+ * less money: goods given back later had been paid for. Pure.
  *
  * @return string a scalar expression in parentheses
  */
@@ -408,9 +409,11 @@ function pg_order_erp_received_amount_sql()
         return $settled;
     }
 
+    $before = pg_order_erp_returned_amount_sql('orders', '(erp_invoices.created_at <= orders.paid_at)');
+
     return "(CASE WHEN " . erp_order_shares_invoice_sql() . " THEN COALESCE((SELECT CASE
             WHEN own_bill.paid_total >= own_bill.grand_total THEN CAST(orders.total AS SIGNED)
-            WHEN orders.total > " . pg_order_erp_returned_amount_sql() . " THEN CAST(orders.total AS SIGNED) - " . pg_order_erp_returned_amount_sql() . "
+            WHEN orders.total > " . $before . " THEN CAST(orders.total AS SIGNED) - " . $before . "
             ELSE 0 END
             FROM erp_invoices own_bill WHERE (own_bill.id = orders.erp_invoice_id) AND (own_bill.status = 'paid')), 0)
         ELSE " . $settled . " END)";
@@ -470,8 +473,9 @@ function pg_order_erp_received($order_id)
  * What went back on the return invoices of the ERP invoice of the query's
  * orders row, in minor units of the order's currency; a cancelled return is
  * left out. The invoice asks for that much less
- * (erp_invoice_returned_total()). Of an invoice of several orders only the
- * returns that name this order count. Pure.
+ * (erp_invoice_returned_total()). A return of an invoice of several orders has
+ * no order on its header either: there the returned lines that name this
+ * order count. Pure.
  *
  * @param string $table the orders table's name or alias
  * @param string $only  a further condition over erp_invoices, '' for all
@@ -481,13 +485,21 @@ function pg_order_erp_returned_amount_sql($table = 'orders', $only = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
-    $own = erp_invoice_line_orders_ready() ? "
-            AND ((" . erp_invoice_one_order_sql('erp_invoices') . " = " . $table . ".id) OR NOT " . erp_order_shares_invoice_sql($table) . ")" : '';
-
-    return "(SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
+    $returns = "(erp_invoices.parent_invoice_id = " . $table . ".erp_invoice_id) AND (" . $table . ".erp_invoice_id > 0)
+            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled')" . (($only === '') ? '' : ' AND ' . $only);
+    $whole = "(SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
         FROM erp_invoices
-        WHERE (erp_invoices.parent_invoice_id = " . $table . ".erp_invoice_id) AND (" . $table . ".erp_invoice_id > 0)
-            AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled')" . $own . (($only === '') ? '' : ' AND ' . $only) . ")";
+        WHERE " . $returns . ")";
+
+    if (!erp_invoice_line_orders_ready()) {
+        return $whole;
+    }
+
+    return "(CASE WHEN " . erp_order_shares_invoice_sql($table) . " THEN (SELECT COALESCE(SUM(" . erp_invoice_line_payable_sql('returned_line') . "), 0)
+        FROM erp_invoices
+        INNER JOIN erp_invoice_items returned_line ON returned_line.invoice_id = erp_invoices.id
+        WHERE " . $returns . " AND (returned_line.order_id = " . $table . ".id))
+        ELSE " . $whole . " END)";
 }
 
 /**
