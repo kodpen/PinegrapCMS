@@ -103,7 +103,7 @@ function site_keeper_second_test_why($world, $id = 9)
 			function ws_keeper_held_until() { return S::$w["until"]; }');
 	}
 
-	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'drawn' => false, 'sourceless' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
+	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'drawn' => false, 'sourceless' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true, 'twice' => 1), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']), 'second_given' => array(9 => \PgKeeperSecondTest\S::$w['given']))));
 
 	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
@@ -115,6 +115,8 @@ function test_site_keeper_second_fails_closed()
 	pg_assert_same('second_waits', site_keeper_second_test_why(array('seen' => null)), 'nobody looked yet');
 	pg_assert_same('second', site_keeper_second_test_why(array('seen' => array('ok' => false))));
 	pg_assert_same('second', site_keeper_second_test_why(array('seen' => array())), 'an unclear answer');
+	pg_assert_same('second', site_keeper_second_test_why(array('seen' => array('ok' => true))), 'one yes opens no publication');
+	pg_assert_same('', site_keeper_second_test_why(array('seen' => array('ok' => true), 'act' => array('page', 'update'))), 'and is enough for what is none');
 	pg_assert_same('second', site_keeper_second_test_why(array('stopped' => 'x-1')), 'a faulty version checked it');
 	pg_assert_same('', site_keeper_second_test_why(array('needed' => false, 'seen' => null)));
 	pg_assert_same('sources', site_keeper_second_test_why(array('sourceless' => 'sources')), 'a yes given without the sources it was written from does not count');
@@ -185,7 +187,7 @@ function test_site_keeper_second_what_the_quiet_hours_hold()
 
 function test_site_keeper_second_a_duty_may_publish_in_the_quiet_hours()
 {
-	$why = function ($type, $action, $duty, $seen = array('ok' => true)) {
+	$why = function ($type, $action, $duty, $seen = array('ok' => true, 'twice' => 1)) {
 		return site_keeper_second_test_why(array('until' => 2000, 'act' => array($type, $action), 'night' => $duty, 'seen' => $seen));
 	};
 

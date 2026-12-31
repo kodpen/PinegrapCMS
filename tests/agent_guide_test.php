@@ -66,11 +66,11 @@ function agent_guide_test_listed_all()
 	return pg_agent_guide_listed(pg_agent_guide_registry(), array_keys(agent_guide_test_routes()), array('store', 'workspace', 'erp', 'drawing_3d'));
 }
 
-function test_agent_guide_registry_names_the_nine_topics()
+function test_agent_guide_registry_names_the_ten_topics()
 {
 	$registry = pg_agent_guide_registry();
 
-	pg_assert_same(array('start', 'designer', '3d', 'content', 'forms', 'store', 'workspace', 'erp', 'panel'), array_keys($registry));
+	pg_assert_same(array('start', 'designer', '3d', 'content', 'forms', 'store', 'workspace', 'erp', 'panel', 'easy_to_miss'), array_keys($registry));
 
 	foreach ($registry as $id => $topic) {
 		pg_assert_same(1, preg_match('/^(3d|[a-z_]+)$/', $id), $id . ': id');

@@ -210,7 +210,7 @@ function help_url_test_pages()
 		'commerce-cont', 'erp', 'erp-cont', 'workspace', 'workspace-cont', 'api',
 		'security', 'artifact-canvas', 'claude',
 		'site-keeper', 'assistant', 'flows', 'data-tables', 'store-automation',
-		'storefront-api',
+		'storefront-api', 'translated-pictures',
 	);
 }
 

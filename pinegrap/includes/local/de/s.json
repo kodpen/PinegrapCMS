@@ -7039,6 +7039,7 @@
     "Store credit earned": "Verdientes Shop-Guthaben",
     "Store credit earned by referrals": "Durch Empfehlungen verdientes Shop-Guthaben",
     "Store credit earned: {var:1}": "Erhaltenes Shop-Guthaben: {var:1}",
+    "Store credit ends soon": "Shop-Guthaben läuft bald ab",
     "Store credit expired on {var:1} with {var:2} unused.": "Shop-Guthaben am {var:1} mit {var:2} unverbraucht abgelaufen.",
     "Store credit expires": "Shop-Guthaben läuft ab",
     "Store credit given": "Gewährtes Shop-Guthaben",

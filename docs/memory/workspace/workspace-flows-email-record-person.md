@@ -4,11 +4,11 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 ---
 
 ## What does it do?
-- E-mail box settings `recipient` (`typed` default, `record_person`) and `purpose` (`info` default, `marketing`) in `ws_step_config_normalize()`. The owner's choice (`workflow/decisions-made-product-33.md`, B8): the address is read from the record; typed ones work as before.
+- E-mail box settings `recipient` (`typed` default, `record_person`) and `purpose` (`info` default, `marketing`) in `ws_step_config_normalize()`. The owner's choice (`workflow/decisions-made-product-33.md`, B8).
 - Code: `includes/workspace/flow_mail_person.php`; hooks in `ws_step_run()` and `ws_flow_box_try()` (steps.php), `ws_scheduled_mail()` (scheduled.php).
 
 ## Which person?
-- `ws_flow_mail_person_source()` (pure): a run's `subject_type` contact when its context has no event (started by hand for a contact, or the no-order start); else the event's record by `ws_events_record_of()`: order, form, booking, contact, sales quote ([[workspace-flows-quote-person]]); `workspace.mail.received` its `conversation_id`. Anything else (a schedule, stock.low, a flow started by another) has none.
+- `ws_flow_mail_person_source()` (pure): a run's `subject_type` contact when its context has no event (started by hand for a contact, or the no-order start); else the event's record by `ws_events_record_of()`: order, form, booking, contact, sales quote ([[workspace-flows-quote-person]]); `workspace.mail.received` its `conversation_id`. A subscription: [[workspace-flows-email-record-fields]]. Anything else (a schedule, stock.low) has none.
 - A run an event started keeps the event's contact as its subject (`workspace-flows-leave.md`); its address still comes from the event's record.
 - `ws_flow_mail_person()`: the record read with the owner's rights (`ws_step_record_get_read()`; a mail by `ws_can_read_channel()` on its channel), then the address: `orders.billing_email_address`, `get_submitter_email_address()`, `bookings.email`, `contacts.email_address`, `ws_mail_conversations.customer_email`.
 

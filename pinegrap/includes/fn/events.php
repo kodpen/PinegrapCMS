@@ -392,6 +392,9 @@ function pg_event_workspace_events()
         'order.proof.sent',
         'order.proof.approved',
         'order.proof.changes_requested',
+        'order.abandoned',
+        'order.review_due',
+        'order.product_ordered',
         'cart_quote.created',
         'cart_quote.ordered',
         'marketplace.order.imported',
@@ -407,6 +410,8 @@ function pg_event_workspace_events()
         'subscription.renewed',
         'subscription.cancelled',
         'subscription.skipped',
+        'subscription.price_changed',
+        'subscription.updated',
         'form.paid',
         'application.scored',
         'application.decided',
@@ -425,6 +430,8 @@ function pg_event_workspace_events()
         'calendar_event.reserved',
         'credit.issued',
         'credit.expired',
+        'credit.expiring',
+        'access.ending',
         'referral.rewarded',
         'course.completed',
         'ticket.checked_in',
@@ -495,10 +502,34 @@ function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_
 // customer rhythm pass may announce thousands of customers in one night, and
 // a busy walk-in queue makes four events of each of hundreds of numbers a
 // day; rows nobody waits for would hold up the run's batch for the events
-// people do.
+// people do. So are the e-mails' own events (pg_event_mail_starts()): a pass
+// tells many people at once.
 function pg_event_workspace_on_demand()
 {
-    return array('inventory.changed', 'customer.rhythm_stage_changed', 'customer.reorder_due', 'queue.joined', 'queue.called', 'queue.served', 'queue.no_show');
+    return array_merge(
+        array('inventory.changed', 'customer.rhythm_stage_changed', 'customer.reorder_due', 'queue.joined', 'queue.called', 'queue.served', 'queue.no_show'),
+        pg_event_mail_starts()
+    );
+}
+
+// The events that only start flows, each the moment an automatic e-mail of
+// the shop is due: recorded with pg_event_record() alone, never announced to
+// a webhook or listed by the API. Their payload holds ids and plain facts,
+// never a link or a text made for the customer, and _key, which names the
+// record so that it starts a flow once however often it is told
+// (ws_flow_event_own_key()). A flow's starts over the hourly limit wait in
+// their order (ws_starts_event_waits()). Pure.
+function pg_event_mail_starts()
+{
+    return array(
+        'order.abandoned',
+        'order.review_due',
+        'order.product_ordered',
+        'credit.expiring',
+        'access.ending',
+        'subscription.price_changed',
+        'subscription.updated',
+    );
 }
 
 // Is the event kept, given the rules of the active scheduled actions that
