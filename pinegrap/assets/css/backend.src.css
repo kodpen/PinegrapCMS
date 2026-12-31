@@ -43260,6 +43260,13 @@ select.pg-list-table-field option.private {
   overflow: auto;
   list-style: none;
 }
+/* What the server says under the rows of a stored picture. */
+.pg-picker-uploads > .form-text {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-top: var(--pg-border-width) solid var(--pg-border-color);
+}
 .pg-picker-upload-row {
   display: flex;
   align-items: center;
