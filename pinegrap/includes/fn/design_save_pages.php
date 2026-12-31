@@ -13,6 +13,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 /**
  * The pages of one save with one home page among them: a page set as the
  * homepage in the editor wins over the page that was it, which its own tab
@@ -52,4 +56,23 @@ function pg_page_home_one_of_save($pages, $stored, $left = array())
     }
 
     return $pages;
+}
+
+/**
+ * A posted page with its settings as stored (pure): for a page the editor
+ * left as it is (`unchanged`) that the save writes all the same. What waits
+ * in its tab stays there.
+ *
+ * @param array $page   the page as posted
+ * @param array $stored the page as pg_designer_load_pages() gives it now
+ * @return array
+ */
+function pg_page_base_settings_stored($page, $stored)
+{
+    foreach (array_merge(array_keys(pg_page_base_settings_keys()), array('ai_fields')) as $key) {
+        if (array_key_exists($key, $page) && array_key_exists($key, $stored)) $page[$key] = $stored[$key];
+    }
+    unset($page['page_name_redirect']);
+
+    return $page;
 }

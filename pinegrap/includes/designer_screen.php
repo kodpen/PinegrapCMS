@@ -4076,11 +4076,13 @@ function pg_designer_screen_post($ctx)
     // no longer writes, scores, translates and logs every page of the design
     // each time. The one save that does rewrite every page — folding the old
     // design-wide body classes onto them, below — reads their stored trees
-    // back and takes them like any other page.
+    // back and takes them like any other page, with their stored settings: the
+    // editor may be holding unsaved ones for a later Publish.
     $abc_pending = ($mode === 'edit' && $style_id > 0)
         ? trim((string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1"))
         : '';
     if ($abc_pending === '') $abc_pending = trim((string)$liveform->get_field_value('additional_body_classes'));
+    $left_stored = ($abc_pending !== '' && $style_id > 0) ? array_column(pg_designer_load_pages($style_id), null, 'page_id') : array();
     foreach ($pages as $pi => $pp) {
         if (!is_array($pp) || empty($pp['unchanged'])) continue;
         $upid = isset($pp['page_id']) ? (int)$pp['page_id'] : 0;
@@ -4088,7 +4090,9 @@ function pg_designer_screen_post($ctx)
         unset($pages[$pi]['unchanged']);
         $stored_tree = ($upid > 0) ? pg_page_tree_json($upid) : '';
         if ($stored_tree !== '') $pages[$pi]['tree_json'] = $stored_tree;
+        if (isset($left_stored[$upid])) $pages[$pi] = pg_page_base_settings_stored($pages[$pi], $left_stored[$upid]);
     }
+    unset($left_stored);
 
     // ── Settings somebody else changed meanwhile ──────────────────────────
     // Every setting is posted with every page, also those the person never

@@ -107613,7 +107613,7 @@ const StyleDesigner = (function () {
                 }
                 // The times as the server left them: one that had come was
                 // carried out by the save and cleared.
-                if (p && typeof m.publish_at !== 'undefined') {
+                if (p && typeof m.publish_at !== 'undefined' && !_pgSaveHold[p.key]) {
                     p.page_publish_at   = m.publish_at || '';
                     p.page_unpublish_at = m.unpublish_at || '';
                 }
