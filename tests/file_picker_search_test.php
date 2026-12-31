@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');
+
 function file_picker_search_test_source($path)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);

@@ -2894,6 +2894,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         </div>';
 
     if ($picker_fields) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
         pg_page_form_picker_fields(false);
         $output_page_type_properties .= pg_picker_script();
     }
@@ -2975,6 +2976,7 @@ function pg_page_form_type_lines()
 function pg_page_form_page_field($name, $value, $types = '', $label = '')
 {
     if (pg_page_form_picker_fields()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
         return pg_picker_field(pg_picker_page_kind_for($types), $name, $value);
     }
 
@@ -3044,6 +3046,7 @@ function pg_page_form_group_kept($id, $group, $with_sets)
 function pg_page_form_custom_form_field($name, $value, $user)
 {
     if (pg_page_form_picker_fields()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
         $stored = pg_picker_resolve_answer(array('kind' => 'page_form', 'values' => pg_picker_values(array($value), 'id')), $user);
 
         if (($stored['items'][0]['state'] ?? '') !== 'hidden') {

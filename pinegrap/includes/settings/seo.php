@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_open.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // Each part's card by row key; drawn as rows at the end in
 // pg_seo_fold_order(), each with its line of state.

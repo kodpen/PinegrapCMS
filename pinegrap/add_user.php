@@ -21,6 +21,7 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $user = validate_user();
 validate_area_access($user, 'manager');
 $liveform = new liveform('add_user');

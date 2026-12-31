@@ -1155,6 +1155,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     $words_note = pg_email_campaign_profile_words_note($user);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
     $exclude_ids = pg_email_campaign_profile_follow_picker_left_out($profile_id, pg_email_campaign_profile_follow_map(), pg_profile_flow_converted());
 

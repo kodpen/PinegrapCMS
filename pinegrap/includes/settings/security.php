@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/security_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // One switch with its label and help line, as the Firewall and HTTPS rows
 // draw it.
