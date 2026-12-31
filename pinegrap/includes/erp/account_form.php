@@ -1293,6 +1293,19 @@ function erp_account_contact_choose($account, $choice)
 }
 
 /**
+ * The contact Edit Account shows for an account: the one it is known to be
+ * of, 0 while its number is not known to be its contact's. Such a number is
+ * left as it is by a save that picks nobody.
+ *
+ * @param array $account  erp_accounts row
+ * @return int
+ */
+function erp_account_form_contact_shown($account)
+{
+    return in_array(pg_contact_account_holder((int) $account['id'], (int) $account['contact_id']), array('', 'theirs'), true) ? (int) $account['contact_id'] : 0;
+}
+
+/**
  * Refuses a picked contact that was deleted while the form was open, and
  * puts the account's stored contact back. The card names no deleted contact
  * and has no Unlink for one, so its number left in the form would refuse

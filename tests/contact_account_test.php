@@ -114,11 +114,12 @@ function test_contact_account_has_a_closed_list_of_queries()
 		'add_order.php: add_order_json', // the accounts without a contact
 		'includes/erp/accounts.php: erp_accounts_unlinked_contacts_sql', // with pg_contact_account_earlier_sql()
 		'includes/erp/books_start.php: erp_order_has_buyer_sql', // whether an order had a buyer at all
-		'includes/erp/notify.php: erp_overdue_notify_candidates',
+		'includes/erp/notify.php: erp_overdue_notify_candidates', // joins the contact of pg_contact_accounts_theirs()
 		'includes/fn/contact_account.php: pg_contact_account_earlier_sql',
 		'includes/fn/contact_account.php: pg_contact_account_of_order',
 		'includes/fn/contact_account.php: pg_contact_accounts',
 		'includes/fn/contact_account.php: pg_contact_accounts_all',
+		'includes/fn/contact_account.php: pg_contact_accounts_theirs',
 		'includes/fn/contact_account.php: pg_contact_of_account',
 		'includes/fn/contact_merge_move.php: pg_contact_holder_left', // less what pg_contact_account_held() holds
 		'includes/fn/erp_account_address.php: pg_erp_account_address', // the three of addresses: named by the card too
@@ -166,6 +167,16 @@ function test_contact_account_held_counts_what_nobody_can_tell()
 	_contact_account_run_check(array(array('9' => 3, '23' => 1), array('9' => 3, '23' => 1)), _contact_account_run_rows(23) . '$since = array(1 => 500); ' . $ask);
 }
 
+// From the accounts' side for a list: what each is told alone.
+function test_contact_account_theirs_of_a_list()
+{
+	$ask = 'function db_values($sql) { return array_column(db_items($sql), "contact_id"); } $ids = array(8, 9, 20, 21, 22, 23); $alone = array_values(array_filter($ids, function ($id) { return pg_contact_of_account($id) > 0; })); $list = pg_contact_accounts_theirs($ids); echo json_encode(array($list, $list === $alone, pg_contact_accounts_theirs(array()), pg_contact_accounts_theirs(array(8))));';
+
+	_contact_account_run_check(array(array(9, 22, 23), true, array(), array()), _contact_account_run_rows(23) . '$since = array(1 => 500); ' . $ask, 'the newer ones');
+	_contact_account_run_check(array(array(9, 20, 22, 23), true, array(), array()), _contact_account_run_rows(20) . '$since = array(1 => 500); ' . $ask, 'an older one the card names');
+	_contact_account_run_check(array(array(9), true, array(), array()), _contact_account_run_rows(0) . $ask, 'nobody can tell');
+}
+
 // Lists ask for many contacts at once: one query while every card speaks.
 function test_contact_account_asks_once_for_a_list()
 {
@@ -195,6 +206,23 @@ function test_contact_account_choice_on_the_form()
 		pg_assert_false(strpos($got[1], '<button') !== false, 'a reader is told alone');
 		pg_assert_same('', $got[2], 'nothing to choose');
 	}
+}
+
+// Edit Account draws no contact for a number nobody can tell the holder of,
+// and a refused save draws the form the same way again.
+function test_contact_account_a_refused_save_picks_nobody()
+{
+	$ask = 'echo json_encode(array_map(function ($id) { return erp_account_form_contact_shown(erp_account($id)); }, array(8, 9, 20, 22)));';
+
+	_contact_account_run_check(array(0, 3, 0, 1), _contact_account_run_rows(0) . '$pdo->exec("DELETE FROM erp_accounts WHERE id = 23"); $since = array(1 => 500); ' . $ask, 'no contact, its own, an earlier holder\'s, the newer one');
+	_contact_account_run_check(array(0, 3, 0, 0), _contact_account_run_rows(0) . $ask, 'nobody can tell');
+
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_account.php'));
+	$stored = strpos($source, "\$liveform->assign_field_value(\$column, (string) \$account[\$column]);");
+	$back = strpos($source, "if (\$gone || in_array('contact_id', \$untouched, true)) {\n        \$liveform->assign_field_value('contact_id', (string) erp_account_form_contact_shown(\$account));");
+	$refused = strpos($source, 'if ($liveform->check_form_errors() == true) {', (int) $stored);
+
+	pg_assert_true(($stored !== false) && ($back > $stored) && ($refused > $back), 'the contact goes back before the first refusal');
 }
 
 // Why no account is billed: the notice of an order.

@@ -79,9 +79,7 @@ if (!$_POST) {
         $liveform->assign_field_value('invoice_mail', ((int) ($account['invoice_mail'] ?? 1) === 1) ? '1' : '');
         $liveform->assign_field_value('credit_limit', function_exists('erp_credit_input_value') ? erp_credit_input_value((int) ($account['credit_limit'] ?? 0)) : '');
         $liveform->assign_field_value('currency', strtoupper(trim((string) $account['currency'])));
-        // A number that is not known to be its contact's is shown as no link,
-        // and left as it is by a save that picks nobody.
-        $contact_shown = in_array(pg_contact_account_holder($account_id, (int) $account['contact_id']), array('', 'theirs'), true) ? (int) $account['contact_id'] : 0;
+        $contact_shown = erp_account_form_contact_shown($account);
         $liveform->assign_field_value('contact_id', (string) $contact_shown);
         $liveform->assign_field_value('opened_values', pg_form_opened_text(array('contact_id' => $contact_shown) + $account, erp_account_form_opened_kinds()));
     }
@@ -677,7 +675,7 @@ if (!$_POST) {
     // The contact link is checked before anything is written: a contact that
     // belongs to another card refuses the whole save, with the reason on the
     // field, rather than saving the card and dropping the link quietly.
-    erp_account_form_let_gone_contact_go($liveform, (int) $account['contact_id']);
+    $gone = erp_account_form_let_gone_contact_go($liveform, (int) $account['contact_id']);
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
     if ((($contact_id !== (int) $account['contact_id']) || $picked) && ($liveform->check_form_errors() == false)) {
@@ -686,6 +684,11 @@ if (!$_POST) {
         if (!$linked['success']) {
             $liveform->mark_error('contact_id', h($linked['error']));
         }
+    }
+
+    // A save that is refused goes back to the form as it was drawn.
+    if ($gone || in_array('contact_id', $untouched, true)) {
+        $liveform->assign_field_value('contact_id', (string) erp_account_form_contact_shown($account));
     }
 
     if ($liveform->check_form_errors() == true) {

@@ -21,7 +21,7 @@ module: contact_merge_move
 - What a nightly job recalculates (`customer_rhythm`, scores) is not counted.
 
 ## Which ERP account moves?
-- Architect (2026-12-31): one newer than the day of its number, or one the merged contact's own card names (`contacts.erp_account_id`); the card of the contact that stays is turned to it. An older one no card names stays and is counted.
+- Architect (2026-12-31): one newer than the day of its number, or one the merged contact's own card names (`contacts.erp_account_id`); the card of the contact that stays is turned to it (of several, to the one the merged card named). An older one no card names stays and is counted.
 - `pg_contact_accounts()` (`includes/fn/contact_account.php`) decides it, for the merge as for every reader: `docs/memory/erp/erp-account-contact-holder.md`.
 - One that will move still refuses a merge of two accounts; one of an earlier holder does not, under the merged number or the kept one.
 - An account nobody can tell the owner of refuses the merge, under either number; the refusal names the account, and its form asks whose it is.
