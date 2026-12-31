@@ -7,7 +7,7 @@ module: events
 ## What are they?
 - `pg_event_mail_starts()` (fn/events.php): "A cart is left", "An order is ready to be reviewed", "A product is ordered", "Store credit ends soon", "Bought access ends soon", "A subscription's price changes", "A subscription is changed": each the moment an automatic e-mail is due.
 - For flows alone: recorded with `pg_event_record()`, never `pg_announce()`; no webhook, nothing in `includes/api/`, no line in a watching channel. Kept only while an active flow starts on it (`pg_event_workspace_on_demand()`).
-- #23797 lists them in the start box and announces none. Test: `tests/workspace_profile_start_events_test.php`.
+- Announced: "A cart is left" and "Store credit ends soon" ([[workspace-flows-cart-credit-starts]]). Which are not: the list in `tests/workspace_profile_start_events_test.php`.
 
 ## What may the payload hold?
 - Ids and plain facts, the `ws_flow_event_outputs()` of the event; `order_number` stands beside every `order_id` (`pg_event_number()`). Never a link or a text made for the customer: those are built at send ([[workspace-flows-email-record-fields]]).

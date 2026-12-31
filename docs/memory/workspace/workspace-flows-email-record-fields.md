@@ -29,6 +29,6 @@ module: events
 ## How does another family add its fields?
 - A file `includes/workspace/flow_mail_fields_<family>.php` with a build and a words function, a line per event in `ws_flow_mail_families()`, its `require_once` in `includes/workspace/bootstrap.php`. Nothing in `scheduled.php`, `steps.php` or `workspace_flow.js` changes.
 - A field that opens something for its holder gets `'link' => true` and is empty unless `$to['person']` and not `$to['copied']`.
-- The seven starts it may be for: [[workspace-flows-mail-starts]].
+- A cart and store credit have theirs: [[workspace-flows-cart-credit-starts]]. The seven starts it may be for: [[workspace-flows-mail-starts]].
 
 Tests: `tests/workspace_flow_mail_fields_test.php` (the box really run, `tests/helpers/flow_mail_fields_run.php`).
