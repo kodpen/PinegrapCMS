@@ -432,12 +432,15 @@ function pg_form_answers_keep_losses($losses, $keep)
 }
 
 /**
- * Deletes a field of a designed form with its choices and its answers.
+ * Deletes a field of a designed form with its choices, its answers and the
+ * texts of these in the translation store that nothing else uses.
  *
  * @param int $id
  */
 function pg_form_answers_delete_field($id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    $texts = pg_tr_field_texts($id);
     $of_field = "form_field_id = '" . (int) $id . "'";
     db("DELETE FROM form_field_options WHERE " . $of_field);
     db("DELETE FROM target_options WHERE trigger_form_field_id = '" . (int) $id . "'");
@@ -454,4 +457,5 @@ function pg_form_answers_delete_field($id)
     db("DELETE FROM form_data WHERE " . $of_field);
     pg_record_old_file_delete('form_field_id', (int) $id);
     db("DELETE FROM form_fields WHERE id = '" . (int) $id . "'");
+    pg_tr_texts_drop($texts);
 }

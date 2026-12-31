@@ -41,13 +41,13 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-exchange-*`: 6 files.
 - `order-line-*`: 20 files; start at `order-line-overview.md`.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 34 files; start at `order-returns.md`.
+- `order-returns-*`: 35 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
 - `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
-- `payment-stripe-*`: 6 files.
+- `payment-stripe-*`: 7 files.
 - `pick-pack-*`: 18 files; start at `pick-pack.md`.
 - `prices-with-*`: 7 files.
 - `product-attribute-*`: 13 files; start at `product-attribute-overview.md`.

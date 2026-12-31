@@ -12,7 +12,7 @@ module: collections
 - All three write `custom_form_pages.collection`, and only when `pg_coll_ready()`. No field kind is set: a legacy form made a collection keeps its fields as they are; kinds stay designer-only.
 
 ## Who may turn it from a list or detail widget?
-- A person with edit rights to the folder of the form's page, role 3 or above (`pg_coll_switch_allowed()`, `pg_coll_switch_may_set()`), the rule the form's Fields screen uses. `list_custom_forms` gives each form `may_collection`; the row is drawn only when it is 1.
+- A person with edit rights to the folder of the form's page, role 3 or above (`pg_coll_switch_allowed()`, `pg_coll_switch_may_set()` through `pg_form_person_may_change()`), the rule the form's Fields screen uses. `list_custom_forms` gives each form `may_collection`; the row is drawn only when it is 1.
 
 ## How is it saved?
 - The editor keeps a turned switch in `_swFormColl` (form page id → 1 / 0), which makes the design dirty, and posts it with the design save as the hidden field `form_collections`.

@@ -45,7 +45,7 @@ function test_settings_workspace_calendar_section_lists_and_anchor()
 	$entry = substr($source, (int) $from, (int) $to - (int) $from);
 
 	pg_assert_contains("'pgset-ws-calendar'    => lang('Working calendar'),", $entry, 'the card is a section');
-	pg_assert_contains("'pgset-ws-calendar'    => pg_settings_keywords(lang('workspace, holiday, holidays, days off, working calendar, calendar feed')),", $entry, 'its keywords');
+	pg_assert_contains("'pgset-ws-calendar'    => pg_settings_keywords(lang('workspace, holiday, holidays, days off, leave, give leave, working calendar, calendar feed')),", $entry, 'its keywords');
 	pg_assert_contains("'ws_hol'      => 1,", $entry, 'a holiday\'s fields posted as a list');
 	pg_assert_contains("'ws_feed'     => 1,", $entry, 'a calendar address\'s fields posted as a list');
 	pg_assert_same(array('workspace_team', 'pgset-ws-calendar'), pg_settings_legacy_anchors()['ws-calendar'] ?? null, 'the old anchor lands on the card');
@@ -88,7 +88,7 @@ function test_settings_workspace_calendar_old_and_new_names_read_alike()
 	pg_assert_same(array('feed_day', array('feed_id' => '', 'event_id' => '9', 'skip' => '0')), ws_holidays_settings_request(array('ws_feed_count' => '9')), 'a day counted again');
 	pg_assert_same(null, ws_holidays_settings_request(array('ws_hol' => array('name' => 'x'), 'ws_day_hours' => '8')), 'a plain save asks for nothing');
 	pg_assert_same(null, ws_holidays_settings_request(array('ws_feed_sync' => array('4'))), 'a button posted as a list is no button');
-	pg_assert_same(array('name' => '', 'from' => '', 'to' => '', 'department_id' => '', 'yearly' => ''), ws_holidays_settings_input('holiday_add', array('name' => array('x'))), 'a list reads as empty');
+	pg_assert_same(array('name' => '', 'from' => '', 'to' => '', 'department_id' => '', 'person_id' => '', 'yearly' => ''), ws_holidays_settings_input('holiday_add', array('name' => array('x'))), 'a list reads as empty');
 	pg_assert_same(array(), ws_holidays_settings_input('nothing', $old), 'an unknown action reads nothing');
 }
 

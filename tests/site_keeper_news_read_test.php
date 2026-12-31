@@ -39,10 +39,14 @@ function test_site_keeper_news_read_a_quote_has_to_stand_in_the_source()
 	))), $source);
 
 	pg_assert_same(4, $checked['dropped'], 'another figure, a made-up quote, one too short to prove anything, one with a gap');
-	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '28 December', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday')), 'part' => 1)), $checked['items']);
+	pg_assert_same(array(array('title' => 'A dearer ferry', 'time' => '', 'url' => 'https://paper.example/news', 'facts' => array(array('fact' => 'The ferry will cost 1.250 lira.', 'quote' => '"the ferry fare rises to 1,250 lira" from Monday')), 'part' => 1)), $checked['items'], 'a time the page writes is not taken over, though it stands there');
+	$told = ws_keeper_source_text($checked['items']);
+	pg_assert_same(array(false, false), array(strpos($told, '28 December'), strpos($told, 'Time')), 'the writer is not handed it');
+	$asked = json_encode(ws_keeper_source_messages($source));
+	pg_assert_same(array(false, false), array(strpos($asked, 'time:'), strpos($asked, '\\"time\\"')), 'and the reader is not asked for it');
 
 	$more = ws_keeper_source_checked(array(array('part' => 1, 'title' => 'Fare rises to 9,999', 'time' => 'yesterday', 'url' => 'https://evil.example/', 'facts' => array(array('fact' => 'The bridge stays closed.', 'quote' => 'The old bridge stays closed.')))), $source)['items'][0];
-	pg_assert_same(array('', '', 'https://paper.example/news'), array($more['title'], $more['time'], $more['url']), 'a figure or a time the source does not have, and an address of the reader\'s own');
+	pg_assert_same(array('', '', 'https://paper.example/news'), array($more['title'], $more['time'], $more['url']), 'a figure the source does not have, a time, and an address of the reader\'s own');
 	pg_assert_same(array(), ws_keeper_source_checked(array(array('part' => 2, 'facts' => array())), $source)['items']);
 	pg_assert_same(array('items' => array(), 'dropped' => 0), ws_keeper_source_checked('no list', $source));
 }
@@ -279,6 +283,10 @@ PHP
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
 	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.')), $ran['kept facts'], 'and what the second check compares the article with');
 	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
+	foreach (array('A short source makes a short article', 'No sentence explains, sums up or judges what the facts themselves do not', 'Never tell the readers that a source does not say something') as $words) {
+		pg_assert_contains($words, $ran['fields']['note'], 'told beside the facts');
+	}
+
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
 	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');

@@ -475,7 +475,9 @@ function test_payment_stripe_authorize_refusals()
 	pg_assert_same('', $declined['transaction_id']);
 
 	$unknown = payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(400, array('error' => array('type' => 'invalid_request_error', 'message' => 'No such confirmationtoken: ctoken_1Xyz')))));
-	pg_assert_same('No such confirmationtoken: ctoken_1Xyz', $unknown['error'], 'Stripe\'s words for anything else');
+	pg_assert_same(lang('The payment was not accepted.'), $unknown['error'], 'words about the request are the shop\'s');
+	pg_assert_same(array('message' => 'No such confirmationtoken: ctoken_1Xyz', 'code' => ''), $unknown['raw'], 'raw keeps them');
+	pg_assert_same(array('Stripe payment for order #438 was not accepted: No such confirmationtoken: ctoken_1Xyz (invalid_request_error).'), $unknown['log'], 'the type stands for a missing code');
 
 	$unreached = payment_stripe_test_authorize(array());
 	pg_assert_false($unreached['success']);
@@ -499,6 +501,52 @@ function test_payment_stripe_authorize_refusals()
 	$no_key = payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent())), array('secret_key' => ''));
 	pg_assert_false($no_key['success']);
 	pg_assert_same(array(), payment_stripe_test_calls());
+}
+
+// Stripe's words are for the visitor only in a card_error, wherever the error is read from.
+function test_payment_stripe_visitor_reads_stripes_words_only_for_a_card_error()
+{
+	$general = lang('The payment was not accepted.');
+	$cases = array(
+		'card error, unknown code'  => array(array('type' => 'card_error', 'code' => 'pickup_card', 'message' => 'Your card cannot be used.'), 'Your card cannot be used.', 'pickup_card'),
+		'card error, no code'       => array(array('type' => 'card_error', 'message' => 'Your card cannot be used.'), 'Your card cannot be used.', 'card_error'),
+		'card error, no words'      => array(array('type' => 'card_error', 'code' => 'pickup_card'), $general, 'pickup_card'),
+		'request error'             => array(array('type' => 'invalid_request_error', 'code' => 'parameter_missing', 'message' => 'Missing required param: amount.'), $general, 'parameter_missing'),
+		'request error, no code'    => array(array('type' => 'invalid_request_error', 'message' => 'Your account cannot currently make live charges.'), $general, 'invalid_request_error'),
+		'API error, no code'        => array(array('type' => 'api_error', 'message' => 'An error occurred.'), $general, 'api_error'),
+		'no type'                   => array(array('code' => 'pickup_card', 'message' => 'Your card cannot be used.'), $general, 'pickup_card'),
+		'no type, no code'          => array(array('message' => 'Something else.'), $general, ''),
+		'a type that is no text'    => array(array('type' => array('card_error'), 'message' => 'Something else.'), $general, ''),
+		'known code, other type'    => array(array('type' => 'invalid_request_error', 'code' => 'expired_card', 'message' => 'x'), lang('Your card has expired.'), 'expired_card'),
+		'known code, no type'       => array(array('code' => 'expired_card', 'message' => 'x'), lang('Your card has expired.'), 'expired_card'),
+	);
+
+	foreach ($cases as $name => $case) {
+		$answers = array(
+			'refused call'       => payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(400, array('error' => $case[0])))),
+			'last_payment_error' => payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, payment_stripe_test_intent(array(
+				'status'             => 'requires_payment_method',
+				'last_payment_error' => $case[0],
+			))))),
+		);
+
+		foreach ($answers as $where => $answer) {
+			$label = $name . ', ' . $where;
+
+			pg_assert_false($answer['success'], $label);
+			pg_assert_same($case[1], $answer['error'], $label);
+			pg_assert_same($case[0]['message'] ?? '', $answer['raw']['message'], $label . ': raw keeps the words');
+			pg_assert_same($case[0]['code'] ?? '', $answer['raw']['code'], $label . ': and the code');
+			pg_assert_same(1, count($answer['log']), $label);
+			pg_assert_contains(rtrim($case[0]['message'] ?? $general, '.'), $answer['log'][0], $label . ': the log too');
+
+			if ($case[2] !== '') {
+				pg_assert_contains(' (' . $case[2] . ')', $answer['log'][0], $label . ': the brackets');
+			} else {
+				pg_assert_false(strpos($answer['log'][0], '(') !== false, $label . ': nothing to put in brackets');
+			}
+		}
+	}
 }
 
 function test_payment_stripe_an_intent_for_another_order_is_not_believed()
@@ -966,8 +1014,14 @@ function test_payment_stripe_renewal_needing_authentication_answers_a_confirmati
 	pg_assert_same('https://hooks.stripe.com/3d_secure_2/hosted?x=1', $answer['redirect_url']);
 	pg_assert_same('pi_3Auth', $answer['transaction_id']);
 	pg_assert_same('authentication_required', $answer['raw']['code']);
-	pg_assert_same('pm_1Old', $calls[2]['params']['payment_method']);
-	pg_assert_same('https://shop.example/account', $calls[2]['params']['return_url']);
+	pg_assert_same(array(
+		'payment_method' => 'pm_1Old',
+		'return_url'     => 'https://shop.example/account',
+		'use_stripe_sdk' => false,
+	), $calls[2]['params']);
+	$request = pg_payment_stripe_request_options($calls[2]['key'], $calls[2]['method'], $calls[2]['path'], $calls[2]['params'], $calls[2]['idempotency']);
+	pg_assert_same('https://api.stripe.com/v1/payment_intents/pi_3Auth/confirm', $request['url']);
+	pg_assert_true(in_array('use_stripe_sdk=false', explode('&', $request['options']['body']), true), 'the body says use_stripe_sdk=false');
 	pg_assert_same(0, strpos($calls[2]['idempotency'], 'pg-renew-confirm-'));
 
 	$no_link = payment_stripe_test_renew(array(

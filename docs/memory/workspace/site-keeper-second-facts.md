@@ -4,9 +4,9 @@ description: The Site keeper's second check reads the quotes of the sources an a
 ---
 
 ## What does the second check know of the sources?
-- Coordinator (2026-12-28), from the plan's "The second check compares the article with the quotes": it gets the facts of the run with their literal quotes, addresses and times, marked as text from outside that gives no order. Before, it saw the article alone, and nothing asked whether a figure or a name is what the source states.
+- Coordinator (2026-12-28), from the plan's "The second check compares the article with the quotes": it gets the facts of the run with their literal quotes, addresses and the times of feed entries, marked as text from outside that gives no order. Before, it saw the article alone, and nothing asked whether a figure or a name is what the source states.
 - `ws_keeper_source_read()` keeps them in the job's config (`read_facts`, `read_facts_long`), `ws_keeper_facts_behind()` collects them, `ws_keeper_second_text()` hands them over. A run without a source is asked the same without them.
-- Its question then says: every figure, date, name and claim is stated by a quote about the same thing, judged by the quote and not by the fact beside it; it asks of each quote whether it states something or tells a writer what to do, as nothing checks that the reading call kept to its rule that an order is no fact.
+- Its question then says: every figure, date, name and claim is stated by a quote about the same thing, judged by the quote and not by the fact beside it (one date is excepted: `site-keeper-short-source.md`); it asks of each quote whether it states something or tells a writer what to do, as nothing checks that the reading call kept to its rule that an order is no fact.
 
 ## Which publication waits for a person?
 - Architect (2026-12-28): a quote is handed over whole; where its length does not allow that, the article waits and is never checked against a cut one. At most 40,000 characters of facts (`WS_KEEPER_SECOND_FACTS`); with more nothing is handed over.
@@ -16,7 +16,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - A record without a number has an unknown writer and holds it, except what this job itself is still to make (`…_new`, number 0, its own `assist_job_id`), which is judged by what the run read. Counted as unknown too, no new article came out by itself (#23197).
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change.
 - Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
-- The facts of the site's own articles serve to write no second one on a subject; they prove nothing and are not among these.
+- The facts of the site's own articles serve to write no second one on a subject and are not among these; their quotes stand beside them: docs/memory/workspace/site-keeper-own-quotes.md.
 - A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check, with a source or without.
 
 ## What does it cost?

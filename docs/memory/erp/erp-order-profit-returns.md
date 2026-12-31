@@ -6,7 +6,7 @@ description: A return invoice lowers the revenue and product cost of the order's
 ## What does a return invoice take off an order's profit?
 - `includes/erp/order_profit_returns.php`. Architect (2026-12-25, message 8766): it lowers the revenue without its tax on the Profit card and in Profitability; a cancelled one stops counting (a draft never counts, as in Profit and loss).
 - Its units' cost comes off too, on rows below zero `returned:<order_item_id>`: on an order costed by its invoice at the cost of the return's stock moves (`erp_profit_move_costs()`, the reader of Profit and loss), else the returned part of the line's `item:` row. One unit sold and returned in full reads revenue 0, cost 0, the fees kept.
-- A returned set with a kept part: on the `item:` row what came off is the cost of the parts that came back (`erp_order_profit_returned_by_cost()`, the kept parts from `order_return_item_parts`), by the parts' own cost; the units still fall by the share of the price (#22670).
+- A returned set with a kept part: on the `item:` row what came off is the cost of the parts that came back (`erp_order_profit_returned_by_cost()`, the kept parts from `order_return_item_parts`), by the parts' own cost; the units still fall by the share of the price (#22670). A kept part returned later takes its own share and cost off, once (#23720).
 - The cost comes off whether or not the goods went back on the shelf: the return's move is written either way, and goods that are lost are a line of their own in Profit and loss.
 - A unit refunded before it was sent (`unsent:`) and then put on a return invoice loses its cost once (`erp_order_profit_returned_units()`).
 

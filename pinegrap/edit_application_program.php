@@ -1140,7 +1140,7 @@ echo pg_page_shell(array(
     'title' => $ap_program['name'],
     'extra classes' => 'form pg-measure-edit',
     'icon' => 'form',
-    'help' => 'forms#submitted-forms',
+    'help' => 'forms#application-programmes',
     // output_header() prints the heading as markup; the name is staff text.
     'heading' => h($ap_program['name']) . ' ' . pg_application_program_status_pill($ap_program, time()),
     'heading_description' => lang(array('string' => 'Form: {var:1}. Applications: {var:2}.', 'vars' => array($ap_forms[$ap_program['page_id']]['name'], pg_format_number($ap_entries, 0)))),

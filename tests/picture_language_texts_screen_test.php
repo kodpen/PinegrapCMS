@@ -1,0 +1,162 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the texts written in the Artifact Canvas's Languages list
+ * (pg_image_editor_langtexts.js): the boxes of a language, which of them
+ * changed, a save's answer put into them and into the list, the "Texts"
+ * button, the status line, and that its labels are all there.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once __DIR__ . '/helpers/php_run.php';
+
+// What $script (it fills the object out) made of the editor's model, or null
+// without Node.
+function picture_texts_screen_node($script)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgpictx');
+	file_put_contents($file, 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . "), out = {};\n" . $script . "\nconsole.log(JSON.stringify(out));");
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$read = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($read), implode("\n", $out));
+
+	return is_array($read) ? $read : null;
+}
+
+function test_picture_texts_screen_boxes_and_changes()
+{
+	$r = picture_texts_screen_node('var boxes = M.languageTextBoxes([
+			{ id: "a", field: "text", text: "Yaz", string: 1, source: "Summer", status: "machine" },
+			{ id: "b", field: "text", text: null, string: 2, source: "Only today", status: "" },
+			{ id: "c", field: "text", text: "Yaz", string: 1, source: "Summer", status: "machine" },
+			{ id: "d", field: "label", text: "x", string: 0, source: "", status: "" } ]);
+		out.boxes = JSON.parse(JSON.stringify(boxes));
+		out.none = M.languageTextsChanged(boxes);
+		boxes[0].text = " Yaz\r\n";
+		out.spaces = M.languageTextsChanged(boxes);
+		boxes[0].text = "";
+		boxes[1].text = "Yalnız bugün";
+		out.changed = M.languageTextsChanged(boxes);
+		out.empty = [M.languageTextBoxes(null), M.languageTextsChanged(null)];');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('string' => 1, 'source' => 'Summer', 'nodes' => array('a', 'c'), 'drawn' => 'Yaz', 'text' => 'Yaz', 'note' => ''),
+		array('string' => 2, 'source' => 'Only today', 'nodes' => array('b'), 'drawn' => '', 'text' => '', 'note' => ''),
+	), $r['boxes'], 'a text in two layers is one box; a text with no string has none');
+	pg_assert_same(array(), $r['none']);
+	pg_assert_same(array(), $r['spaces'], 'spaces around a text are no change');
+	pg_assert_same(array(array('string' => 1, 'text' => '', 'drawn' => 'Yaz'), array('string' => 2, 'text' => 'Yalnız bugün', 'drawn' => '')), $r['changed'], 'drawn is always sent');
+	pg_assert_same(array(array(), array()), $r['empty']);
+}
+
+function test_picture_texts_screen_the_answer_goes_into_the_boxes()
+{
+	$r = picture_texts_screen_node('var boxes = M.languageTextBoxes([1, 2, 3, 4, 5, 6].map(function (n) { return { id: "l" + n, text: "old" + n, string: n, source: "s" + n }; }));
+		boxes.forEach(function (box) { if (box.string < 6) { box.text = "typed " + box.string; } });
+		var taken = M.languageTextsTaken(boxes, [
+			{ string: 1, result: "saved", text: "clean 1" }, { string: 2, result: "removed", text: "" }, { string: 3, result: "unchanged", text: "typed 3" },
+			{ string: 4, result: "changed_elsewhere", text: "newer" }, { string: 5, result: "refused", message: "Not so." } ]);
+		out.count = taken.count;
+		out.boxes = taken.boxes.map(function (b) { return [b.text, b.drawn, b.note, b.elsewhere, b.refused]; });
+		out.left = M.languageTextsChanged(taken.boxes);
+		taken.boxes[4].text = "better";
+		out.again = M.languageTextsTaken(taken.boxes, [{ string: 5, result: "saved", text: "better" }]).boxes[4];
+		out.kept = boxes[4].text;
+		out.list = M.languageRowPut([{ code: "de", translated: 1 }, { code: "fr", translated: 2 }], { code: "de", translated: 3 });
+		out.same = M.languageRowPut([{ code: "de" }], null);');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('saved' => 1, 'removed' => 1, 'unchanged' => 1, 'changed_elsewhere' => 1, 'refused' => 1), $r['count']);
+	pg_assert_same(array(
+		array('clean 1', 'clean 1', '', false, false),
+		array('', '', '', false, false),
+		array('typed 3', 'typed 3', '', false, false),
+		array('newer', 'newer', '', true, false),
+		array('typed 5', 'old5', 'Not so.', false, true),
+		array('old6', 'old6', '', false, false),
+	), $r['boxes'], 'the stored words, the newer words of a colleague, a refused text as typed');
+	pg_assert_same(array(array('string' => 5, 'text' => 'typed 5', 'drawn' => 'old5')), $r['left'], 'the refused text alone is still to save');
+	pg_assert_same(array('', false), array($r['again']['note'], $r['again']['refused']), 'its message goes once it is taken');
+	pg_assert_same('typed 5', $r['kept'], 'the boxes given are not written on');
+	pg_assert_same(array(array('code' => 'de', 'translated' => 3), array('code' => 'fr', 'translated' => 2)), $r['list']);
+	pg_assert_same(array(array('code' => 'de')), $r['same']);
+}
+
+function test_picture_texts_screen_button_status_and_names()
+{
+	$r = picture_texts_screen_node('var b = M.languageTextsButton;
+		out.button = [b({ total: 2, translated: 1 }, true), b({ total: 2, translated: 1 }, false), b({ total: 2, translated: 2 }, true), b({ total: 2, translated: 0, rtl: true }, true), b({ total: 0, translated: 0 }, true), b(null, true)];
+		out.said = [M.languageTextsSaid({ saved: 1 }, false), M.languageTextsSaid({ saved: 3 }, true), M.languageTextsSaid({ saved: 2, removed: 1 }, false), M.languageTextsSaid({ removed: 2 }, false), M.languageTextsSaid({ unchanged: 2 }, false), M.languageTextsSaid({ refused: 1 }, false)];
+		var layers = [{ id: "a", type: "text", name: "Headline" }, { id: "r", type: "rect" }, { id: "b", type: "text" }, { id: "s", type: "sticker", name: "x" }];
+		out.names = M.languageTextNames({ layers: layers });
+		out.one = M.languageTextNames({ layers: [{ id: "a", type: "text" }] });
+		out.scenes = Object.keys(M.languageTextNames({ scene: "s1", layers: layers, scenes: [{ id: "s1" }, { id: "s2", layers: [{ id: "a", type: "text" }] }] }));
+		out.none = M.languageTextNames(null);');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('primary' => true), array('primary' => false), array('primary' => false), null, null, null), $r['button'], 'the main button while a text is missing, for who may write it; none for a language read right to left');
+	pg_assert_same(array(
+		array(array('key' => 'langTextsSavedOne', 'n' => 1)),
+		array(array('key' => 'langTextsDrawn', 'n' => 3)),
+		array(array('key' => 'langTextsSaved', 'n' => 2), array('key' => 'langTextsRemovedOne', 'n' => 1)),
+		array(array('key' => 'langTextsRemoved', 'n' => 2)),
+		array(array('key' => 'langTextsKept', 'n' => 2)),
+		array(),
+	), $r['said']);
+	pg_assert_same(array(
+		'a' => array('type' => 'text', 'name' => 'Headline', 'n' => 1),
+		'b' => array('type' => 'text', 'name' => '', 'n' => 2),
+		's' => array('type' => 'sticker', 'name' => '', 'n' => 0),
+	), $r['names']);
+	pg_assert_same(0, $r['one']['a']['n'], 'the only text has no number');
+	pg_assert_same(array('s1:a', 's1:b', 's1:s', 's2:a'), $r['scenes'], 'an animation of scenes names each scene\'s texts');
+	pg_assert_same(array(), $r['none']);
+}
+
+function test_picture_texts_screen_every_label_is_there()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js');
+	preg_match_all("/(?:\\bt|\\bput)\\('(\\w+)'/", $js, $found);
+	$labels = pg_image_editor_strings();
+
+	foreach (array_unique($found[1]) as $key) {
+		if ($key !== 'layer_') {
+			pg_assert_true(isset($labels[$key]), $key);
+		}
+	}
+
+	foreach (array('Saved', 'Drawn', 'Removed') as $kind) {
+		pg_assert_true(isset($labels['langTexts' . $kind], $labels['langTexts' . $kind . 'One']), $kind);
+	}
+
+	pg_assert_true(isset($labels['langTextsKept'], $labels['layer_text'], $labels['layer_sticker']));
+}

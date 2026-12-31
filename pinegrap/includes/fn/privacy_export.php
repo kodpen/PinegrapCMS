@@ -883,7 +883,9 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  * @return array  person (emails, user_ids, contact_ids), users and contacts
  *                (rows keyed by id); with a shared address also people,
  *                choose and meant (pg_privacy_people_narrow()); with a shared
- *                number also number (pg_privacy_people_with_numbers())
+ *                number also number (pg_privacy_people_with_numbers()); with
+ *                records of a contact deleted before also old
+ *                (pg_privacy_old_records())
  */
 function pg_privacy_export_find(array $input)
 {
@@ -932,6 +934,9 @@ function pg_privacy_export_find(array $input)
     // asked about by itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+    // The contacts that had the address and were deleted before: their names
+    // count with the others', their records are found by their old numbers.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     pg_privacy_address_left(null, array(), true);
     pg_privacy_address_left_by(null, true);
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
@@ -940,10 +945,14 @@ function pg_privacy_export_find(array $input)
         $contacts[(int) $row['id']] = $row;
     }
 
-    $kept = pg_privacy_address_kept($found['person']['emails']);
+    // A number they have now may have been somebody else's before.
+    $live = array_intersect($found['person']['contact_ids'], array_keys($contacts));
+    $held = pg_privacy_held_numbers($found['person']['contact_ids'], $live);
+    $lines = pg_privacy_old_lines($found['person']['emails'], array_diff($found['person']['contact_ids'], $live, array_keys($held)));
+    $kept = pg_privacy_old_kept($lines, $contacts, pg_privacy_address_kept($found['person']['emails']));
 
     if (($kept === null) && !pg_privacy_people_shared($contacts)) {
-        return pg_privacy_people_with_numbers($found, $input);
+        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -951,7 +960,9 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    return pg_privacy_people_with_numbers(pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept), $input);
+    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+
+    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
 }
 
 /**
@@ -986,13 +997,23 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $users = array_values($found['users']);
     $contacts = array_values($found['contacts']);
     $user_ids = $person['user_ids'];
-    $contact_ids = $person['contact_ids'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $contact_ids = pg_privacy_scope_plain_contacts(array('contact_ids' => $person['contact_ids']) + pg_privacy_old_scope($found));
     $emails = $person['emails'];
     $limit = pg_privacy_export_row_limit();
     // Who is meant when several people share the address, null otherwise: a
     // record found by an address, a number or a key of one goes through it.
     $meant = isset($found['meant']) ? $found['meant'] : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    // The rows tied to the person's contacts, or to the number of one that
+    // was deleted before.
+    $old = $found['old']['rows'] ?? array();
+    $by_contact = function ($table, $alias = '') use ($contact_ids, $old) {
+        return pg_privacy_contact_rows_where($table, $contact_ids, $old, $alias);
+    };
+    $needs_contact = function ($table) use ($by_contact) {
+        return ($by_contact($table) !== '') ? array(1) : array();
+    };
 
     $sections = array(
         'user'    => array('rows' => $users, 'truncated' => false),
@@ -1048,19 +1069,20 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         FROM contacts_contact_groups_xref AS x
         LEFT JOIN contact_groups AS g ON g.id = x.contact_group_id
         LEFT JOIN opt_in AS o ON (o.contact_id = x.contact_id) AND (o.contact_group_id = x.contact_group_id)
-        WHERE " . _pg_privacy_export_in('x.contact_id', $contact_ids) . "
+        WHERE " . _pg_privacy_export_in('x.contact_id', $person['contact_ids']) . "
         ORDER BY x.contact_id, x.contact_group_id",
-        $contact_ids
+        $person['contact_ids']
     );
 
     if (pg_schema_has('contact_tax_exemptions', 'contact_id')) {
-        $sections['tax_exemptions'] = _pg_privacy_export_select("SELECT id, contact_id, country, state, certificate_number, valid_until, note, created_at FROM contact_tax_exemptions WHERE " . _pg_privacy_export_in('contact_id', $contact_ids) . " ORDER BY contact_id, id", $contact_ids);
+        $sections['tax_exemptions'] = _pg_privacy_export_select("SELECT id, contact_id, country, state, certificate_number, valid_until, note, created_at FROM contact_tax_exemptions WHERE " . $by_contact('contact_tax_exemptions') . " ORDER BY contact_id, id", $needs_contact('contact_tax_exemptions'));
     }
 
     $sections['address_book'] = _pg_privacy_export_select("SELECT * FROM address_book WHERE " . _pg_privacy_export_in('user', $user_ids) . " ORDER BY id", $user_ids);
 
     // Orders, carts and the lines saved for later included, and what hangs off them.
     $order_where = pg_privacy_export_orders_where($user_ids, $contact_ids, $emails, pg_schema_has('orders', 'type'), $meant);
+    $order_where = _pg_privacy_export_any(array($order_where, _pg_privacy_export_in('id', $old['orders'] ?? array())));
 
     $sections['orders'] = _pg_privacy_export_select("SELECT * FROM orders WHERE " . $order_where . " ORDER BY id", ($order_where !== '') ? array(1) : array());
     $order_ids = _pg_privacy_export_column($sections['orders']['rows'], 'id');
@@ -1268,7 +1290,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // Cart quotes made for the person, with their products; the link's token
     // is not kept, and its hint opens nothing.
     if (pg_cart_quotes_ready()) {
-        $sections['cart_quotes'] = _pg_privacy_export_select("SELECT id, contact_id, valid_until, status, order_id, created_at, updated_at FROM cart_quotes WHERE " . _pg_privacy_export_in('contact_id', $contact_ids) . " ORDER BY id", $contact_ids);
+        $sections['cart_quotes'] = _pg_privacy_export_select("SELECT id, contact_id, valid_until, status, order_id, created_at, updated_at FROM cart_quotes WHERE " . $by_contact('cart_quotes') . " ORDER BY id", $needs_contact('cart_quotes'));
         $quote_ids = _pg_privacy_export_column($sections['cart_quotes']['rows'], 'id');
 
         if ($quote_ids) {
@@ -1493,10 +1515,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         // A rhythm is worked out over every order of an address: with a
         // shared one it is several people's.
         $rhythm_shared = is_array($meant) && !$meant['address_only'];
-        $rhythm_keys = pg_privacy_customer_keys($rhythm_shared ? $meant['own'] : $emails, $contact_ids);
+        $rhythm_keys = pg_privacy_customer_keys($rhythm_shared ? $meant['own'] : $emails, $person['contact_ids']);
         $rhythm_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('customer_key', $rhythm_keys),
-            $rhythm_shared ? '' : _pg_privacy_export_in('contact_id', $contact_ids),
+            $rhythm_shared ? '' : $by_contact('customer_rhythm'),
         ));
 
         $sections['customer_rhythm'] = _pg_privacy_export_select("SELECT * FROM customer_rhythm WHERE " . $rhythm_where . " ORDER BY id", ($rhythm_where !== '') ? array(1) : array());
@@ -1548,7 +1570,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // out; a score is given only once answered (pg_feedback_export_row()).
     if (pg_schema_has('feedback_responses', 'person_hash')) {
         $feedback_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('r.contact_id', $contact_ids),
+            $by_contact('feedback_responses', 'r.'),
             pg_privacy_feedback_where($emails, $phones, $meant, $number_meant, 'r.'),
         ));
 
@@ -1564,7 +1586,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // hash or who saw them) and every shift and hours row with the shift's
     // place and times.
     if (pg_schema_has('volunteers', 'contact_id')) {
-        $volunteer_ids = $contact_ids ? _pg_privacy_export_ids(db_values("SELECT id FROM volunteers WHERE " . _pg_privacy_export_in('contact_id', $contact_ids))) : array();
+        $volunteer_ids = $needs_contact('volunteers') ? _pg_privacy_export_ids(db_values("SELECT id FROM volunteers WHERE " . $by_contact('volunteers'))) : array();
         $volunteer_where = _pg_privacy_export_in('v.id', $volunteer_ids);
         $needs = ($volunteer_where !== '') ? array(1) : array();
 
@@ -1587,7 +1609,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // link's hash and the staff columns are left out.
     if (pg_waiting_ready()) {
         $queue_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('t.contact_id', $contact_ids),
+            $by_contact('waiting_tickets', 't.'),
             pg_privacy_address_where('waiting_tickets', 'email', $emails, $meant, 't.'),
             pg_privacy_address_where('waiting_tickets', 'phone', $phones, $number_meant, 't.'),
         ));
@@ -1614,32 +1636,30 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // The visitor journey (lead_journey_store.php): the visits tied to the
     // contact with their pages, the journey's own rows, the score and the
     // browsers tied to it.
-    if (function_exists('pg_lead_ready') && pg_lead_ready() && $contact_ids) {
-        $journey_in = _pg_privacy_export_in('contact_id', $contact_ids);
-
+    if (function_exists('pg_lead_ready') && pg_lead_ready()) {
         $sections['journey_visits'] = _pg_privacy_export_select(
-            "SELECT id, contact_id, started_at, channel, campaign, referrer_host, landing_page, pages FROM lead_visits WHERE " . $journey_in . " ORDER BY started_at",
-            $contact_ids
+            "SELECT id, contact_id, started_at, channel, campaign, referrer_host, landing_page, pages FROM lead_visits WHERE " . $by_contact('lead_visits') . " ORDER BY started_at",
+            $needs_contact('lead_visits')
         );
         $sections['journey'] = _pg_privacy_export_select(
-            "SELECT id, contact_id, kind, at, ref_id, detail FROM contact_journey WHERE " . $journey_in . " ORDER BY at",
-            $contact_ids
+            "SELECT id, contact_id, kind, at, ref_id, detail FROM contact_journey WHERE " . $by_contact('contact_journey') . " ORDER BY at",
+            $needs_contact('contact_journey')
         );
         $sections['interest_score'] = _pg_privacy_export_select(
-            "SELECT contact_id, interest, fit, reasons, topics, hot, hot_at, returned_at, last_visit_at, scored_at FROM contact_scores WHERE " . $journey_in,
-            $contact_ids
+            "SELECT contact_id, interest, fit, reasons, topics, hot, hot_at, returned_at, last_visit_at, scored_at FROM contact_scores WHERE " . $by_contact('contact_scores'),
+            $needs_contact('contact_scores')
         );
         // The browsers whose marketing yes ties them to the contact: when
         // the yes was given, when tied, last seen. The key's hash names the
         // cookie, not the person, and is left out.
         $sections['journey_browsers'] = _pg_privacy_export_select(
-            "SELECT id, contact_id, consent_at, tied_at, last_seen_at, created_at FROM lead_browsers WHERE " . $journey_in . " ORDER BY id",
-            $contact_ids
+            "SELECT id, contact_id, consent_at, tied_at, last_seen_at, created_at FROM lead_browsers WHERE " . $by_contact('lead_browsers') . " ORDER BY id",
+            $needs_contact('lead_browsers')
         );
     }
 
     $campaign_where = _pg_privacy_export_any(array(
-        _pg_privacy_export_in('r.contact_id', $contact_ids),
+        $by_contact('email_recipients', 'r.'),
         pg_privacy_address_where('email_recipients', 'email_address', $emails, $meant, 'r.'),
     ));
 
@@ -1663,7 +1683,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         $consent_where = _pg_privacy_export_any(array(
             pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => pg_person_marks($meant['own'])) + $meant : null),
             _pg_privacy_export_in('user_id', $user_ids),
-            _pg_privacy_export_in('contact_id', $contact_ids),
+            $by_contact('consent_log'),
         ));
 
         $sections['consents'] = _pg_privacy_export_select("SELECT * FROM consent_log WHERE " . $consent_where . " ORDER BY created_at DESC, id DESC", ($consent_where !== '') ? array(1) : array(), array(), array('person_token'));
@@ -1706,12 +1726,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // read: it can carry an offer's key code, and the template's name says
     // what was sent.
     if (pg_schema_has('whatsapp_outbox', 'recipient')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_outbox', 'recipient', $phones, $number_meant), $by_contact('whatsapp_outbox')));
         $sections['whatsapp'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, reference, contact_id, template_name, template_language, category, delivery, delivered_at, read_at FROM whatsapp_outbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
     if (pg_schema_has('whatsapp_inbox', 'from_number')) {
-        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $number_meant), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $whatsapp_where = _pg_privacy_export_any(array(pg_privacy_address_where('whatsapp_inbox', 'from_number', $phones, $number_meant), $by_contact('whatsapp_inbox')));
         $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, wamid, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
@@ -1744,7 +1764,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // the messages in and out: a support box's are support requests. The
     // team's notes under one are channel messages and are never read here.
     if (pg_schema_has('ws_mail_conversations', 'customer_email') && pg_schema_has('ws_mail_boxes', 'settings')) {
-        $sections = array_merge($sections, pg_privacy_export_conversations($user_ids, $contact_ids, $emails, $phones, $limit, $operator_id, $meant, $number_meant));
+        $sections = array_merge($sections, pg_privacy_export_conversations($user_ids, $contact_ids, $emails, $phones, $limit, $operator_id, $meant, $number_meant, $old));
     }
 
     // The messages of those mailboxes that other sections repeat.
@@ -1810,7 +1830,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $workspace = array();
 
     if (pg_schema_has('ws_channels', 'contact_id')) {
-        $workspace[] = _pg_privacy_export_select("SELECT 'channel' AS record, id, name, kind, created_at, last_message_at, archived_at FROM ws_channels WHERE " . _pg_privacy_export_in('contact_id', $contact_ids) . " ORDER BY id", $contact_ids);
+        $workspace[] = _pg_privacy_export_select("SELECT 'channel' AS record, id, name, kind, created_at, last_message_at, archived_at FROM ws_channels WHERE " . $by_contact('ws_channels') . " ORDER BY id", $needs_contact('ws_channels'));
     }
 
     if (pg_schema_has('ws_approval_guests', 'email')) {
@@ -1819,7 +1839,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     }
 
     if (pg_schema_has('ws_events', 'contact_id')) {
-        $workspace[] = _pg_privacy_export_select(pg_privacy_export_visits_sql($contact_ids), $contact_ids);
+        $workspace[] = _pg_privacy_export_select(pg_privacy_export_visits_sql($contact_ids, $old), $needs_contact('ws_events'));
     }
 
     // Workflow table rows with a cell naming the person or their records,
@@ -1828,7 +1848,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if (pg_schema_has('ws_wtables', 'name')) {
         $wtable_scope = array(
             'user_ids'    => $user_ids,
-            'contact_ids' => $contact_ids,
+            'contact_ids' => array_merge($contact_ids, $found['old']['numbers'] ?? array()),
             'account_ids' => isset($sections['erp_accounts']) ? _pg_privacy_export_column($sections['erp_accounts']['rows'], 'id') : array(),
         );
         $read = pg_privacy_wtable_rows($wtable_scope, $limit);
@@ -1871,7 +1891,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
 
-        $workspace[] = ws_personal_plans_export($contact_ids, $limit);
+        $workspace[] = ws_personal_plans_export($contact_ids, $limit, $old);
     }
 
     // The hourly rates kept for the person, the record they are for by number.
@@ -1902,7 +1922,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // An unproven row (its address never confirmed) is not read: it may
     // have been sent by someone else in the person's name.
     if (pg_schema_has('privacy_requests', 'received_at')) {
-        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant, pg_privacy_erase_held_requests());
+        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails, $meant, pg_privacy_erase_held_requests(), $old);
         $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
     }
 
@@ -2145,16 +2165,18 @@ function pg_privacy_export_named_rows(array $cells)
  * @param string[] $emails
  * @param array|null $meant  who is meant when the address is shared
  * @param int[]    $held  requests left out: kept for their answer alone
+ * @param array    $old   rows of pg_privacy_old_records()
  * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
  */
-function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null, array $held = array())
+function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null, array $held = array(), array $old = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
     $where = _pg_privacy_export_any(array(
         is_array($meant) ? pg_privacy_address_where('privacy_requests', 'email', $emails, $meant) : _pg_privacy_export_in('email', $emails),
         // A request is tied to a contact by its address alone.
-        is_array($meant) ? '' : _pg_privacy_export_in('contact_id', _pg_privacy_export_ids($contact_ids)),
+        is_array($meant) ? '' : pg_privacy_contact_rows_where('privacy_requests', $contact_ids, $old),
         _pg_privacy_export_in('user_id', _pg_privacy_export_ids($user_ids)),
     ));
 
@@ -2489,11 +2511,14 @@ function _pg_privacy_export_users($where)
  * Pure.
  *
  * @param int[] $contact_ids
+ * @param array $old  rows of pg_privacy_old_records()
  * @return string  '' when there is nothing to look for
  */
-function pg_privacy_export_visits_sql(array $contact_ids)
+function pg_privacy_export_visits_sql(array $contact_ids, array $old = array())
 {
-    $where = _pg_privacy_export_in('contact_id', array_map('intval', $contact_ids));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
+    $where = pg_privacy_contact_rows_where('ws_events', $contact_ids, $old);
 
     return ($where === '') ? '' : "SELECT 'customer_visit' AS record, id, title, starts_at, ends_at, all_day, created_at FROM ws_events WHERE " . $where . " ORDER BY starts_at, id";
 }

@@ -2894,6 +2894,11 @@ function output_header($properties = false)
         $toolbar = $properties['toolbar'];
     }
 
+    // The guide topic this screen names, for the head's rel="help" link and
+    // for the foot's line; a screen drawn inside a frame has no such line.
+    $agent_guide_topic = isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '';
+    pg_agent_guide_foot_topic((($toolbar == true) || !empty($properties['hide_menu'])) ? false : $agent_guide_topic);
+
     // The documentation for this screen: the topic the screen names in its
     // 'help' property ("page#anchor"), or the one its script maps to in
     // get_help_url.php. '' on a private-labelled site, where no help control
@@ -3625,7 +3630,7 @@ function output_header($properties = false)
         <meta name="application-name" content="' . $output_application . '">
         <meta name="color-scheme" content="light dark">
         ' . $output_software_metanames . '
-        <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url(isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '')) . '">
+        <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url($agent_guide_topic)) . '">
         ' . $output_favicon . '
         <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
@@ -3714,6 +3719,56 @@ function pg_header_phone_name($heading, $breadcrumb, $no_bar = false, $back = ''
 function pg_agent_guide_url($topic = '')
 {
     return PATH . SOFTWARE_DIRECTORY . '/agent_guide.php' . (($topic !== '') ? '?topic=' . rawurlencode($topic) : '');
+}
+
+/**
+ * The guide topic the panel's foot links to. output_header() notes it, and
+ * output_footer() reads it: the foot is printed without the screen's
+ * properties.
+ *
+ * @param string|false|null $topic a topic id ('' for the list), false for a
+ *                                 screen without the line, null to read only
+ * @return string|false false until a header of a panel screen was drawn
+ */
+function pg_agent_guide_foot_topic($topic = null)
+{
+    static $noted = false;
+
+    if ($topic !== null) {
+        $noted = $topic;
+    }
+
+    return $noted;
+}
+
+/**
+ * The line of the panel's foot that names the guide for AI agents: the link
+ * and what it gives, then the documentation's index, which a private label
+ * leaves out. It is text a person reads too: it says what the guide holds and
+ * asks nothing of anybody.
+ *
+ * @param string|false $topic         pg_agent_guide_foot_topic()
+ * @param bool         $signed_in     true in a signed-in session: the guide
+ *                                    answers no other
+ * @param bool         $private_label
+ * @return string the paragraph, or ''
+ */
+function pg_agent_guide_foot($topic, $signed_in, $private_label)
+{
+    if (($topic === false) || !$signed_in) {
+        return '';
+    }
+
+    $guide = '<a href="' . h(pg_agent_guide_url($topic)) . '" target="_blank" rel="noopener"><i class="bi bi-robot me-1" aria-hidden="true"></i>' . lang('AI agent guide') . '</a>';
+
+    $line = lang(array('string' => '{var:1}: what this account can open on this site and the short way to each job, for an assistant working in this browser.', 'vars' => array($guide)));
+
+    if (!$private_label) {
+        $address = 'https://pinegrap.com/llms.txt';
+        $line .= ' ' . lang(array('string' => 'Pinegrap CMS full documentation: {var:1}', 'vars' => array('<a href="' . $address . '" target="_blank" rel="noopener">' . $address . '</a>')));
+    }
+
+    return '<p class="mx-auto small mb-0 fg-secondary text-center">' . $line . '</p>';
 }
 
 /**
@@ -4032,12 +4087,15 @@ function pg_account_menu($user, $options = array())
     // The licence state rides on the picture as a gem in the upper corner,
     // where a presence dot never sits. text-bg-* pairs the ink with the fill,
     // which matters because warning is the one state a white glyph cannot
-    // sit on. '' when no subscription key is configured.
+    // sit on. '' when no subscription key is configured. While a Pinegrap AI
+    // campaign runs the gem is a gift, and the title names the campaign.
     $badge = '';
     $badge_color = license_check(array('output' => 'badge'));
 
     if ($badge_color !== '') {
-        $badge = '<span class="pg-lic-badge no-popover bg-' . h($badge_color) . ' fg-contrast-' . h($badge_color) . '" title="' . h(lang('Premium features access status')) . '"><i class="bi bi-gem" aria-hidden="true"></i></span>';
+        $campaign = license_check(array('output' => 'campaign'));
+        $badge_title = lang('Premium features access status') . (($campaign !== null) ? ' · ' . $campaign['label'] : '');
+        $badge = '<span class="pg-lic-badge no-popover bg-' . h($badge_color) . ' fg-contrast-' . h($badge_color) . '" title="' . h($badge_title) . '"><i class="bi ' . (($campaign !== null) ? 'bi-gift' : 'bi-gem') . '" aria-hidden="true"></i></span>';
     }
 
     return '
@@ -4403,13 +4461,16 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
-    // The foot stands outside <main>: a landmark names it. With a private
-    // label it prints no line, and an empty landmark is not listed.
-    $output_footer_role = ($output_software_labeling !== '') ? ' role="contentinfo"' : '';
+    $output_agent_guide = pg_agent_guide_foot(pg_agent_guide_foot_topic(), defined('USER_LOGGED_IN') && USER_LOGGED_IN, PRIVATE_LABEL == true);
+
+    // The foot stands outside <main>: a landmark names it. An empty landmark
+    // is not listed, and with a private label a screen without the guide's
+    // line prints no line at all.
+    $output_footer_role = (($output_agent_guide . $output_software_labeling) !== '') ? ' role="contentinfo"' : '';
 
     $output = '
         <div id="footer"' . $output_footer_role . ' class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
-            ' . $output_software_labeling . '
+            ' . $output_agent_guide . $output_software_labeling . '
         </div>
         </div>
         </div>
@@ -7032,11 +7093,17 @@ function pg_license_type_name($type)
 }
 
 // The licence card's row: "Pinegrap <type> · <state>" when the type is known,
-// else the product's paid licence name as before. HTML.
-function pg_license_card_title($type, $status_text)
+// else the product's paid licence name as before. $short leaves the product's
+// name out, for the row that names a campaign too. HTML.
+function pg_license_card_title($type, $status_text, $short = false)
 {
     $name = pg_license_type_name($type);
-    $title = ($name === '') ? 'Pinegrap Premium™' : 'Pinegrap ' . $name;
+
+    if ($short) {
+        $title = ($name === '') ? 'Premium' : $name;
+    } else {
+        $title = ($name === '') ? 'Pinegrap Premium™' : 'Pinegrap ' . $name;
+    }
 
     return $title . ' · ' . h((string) $status_text);
 }
@@ -7152,6 +7219,7 @@ function license_check($properties = false)
     // license_check(); // default behavior - may exit() if not licensed
     // license_check(array('output'=>'bar')); // returns the account menu status block, or '' if no key
     // license_check(array('output'=>'badge')); // returns a colour word for the avatar dot, or '' if no key
+    // license_check(array('output'=>'campaign')); // returns the campaigns in force on a valid license (pg_ai_quota_campaign()), or null
     // license_check(array('output'=>'text')); // returns 'licensed' or 'not_licensed'
     global $user;
 
@@ -7210,9 +7278,9 @@ function license_check($properties = false)
         $session_status = isset($_SESSION['software']['settings']['license']['status']) ? (string) $_SESSION['software']['settings']['license']['status'] : '';
         $need_check = pg_license_check_due($force_check, $session_status, $last_check, time(), !empty($_SESSION['software']['settings']['license']['kept']));
 
-        // The account menu asks twice on one page (the licence card and the
-        // avatar dot); only the first call may go to the server, so a forced
-        // re-check is not sent twice either.
+        // The account menu asks more than once on one page (the licence card,
+        // the avatar dot, the campaign); only the first call may go to the
+        // server, so a forced re-check is not sent twice either.
         static $license_asked_this_request = false;
 
         if ($license_asked_this_request) {
@@ -7396,6 +7464,20 @@ function license_check($properties = false)
         $output_notice_title_classes .= ' rounded-4 fg-danger';
     }
 
+    // The Pinegrap AI figures the card shows, and the campaign among them:
+    // only with a valid license, where the card reads the kept counter too.
+    $ai_view = null;
+    $campaign = null;
+
+    if ($license_valid && (($output_information === 'bar') || ($output_information === 'campaign'))) {
+        $ai_view = pg_ai_quota_view(pg_ai_quota(), time());
+        $campaign = pg_ai_quota_campaign($ai_view, lang(array('info' => true)));
+    }
+
+    if ($output_information === 'campaign') {
+        return $campaign;
+    }
+
     // Output according to request
     if ($output_information === 'bar' || $output_information === 'badge') {
         if (defined('SUBSCRIPTION_KEY') && SUBSCRIPTION_KEY != '') {
@@ -7444,7 +7526,7 @@ function license_check($properties = false)
                              style="width:' . h($bar_progress) . '%"
                              aria-valuenow="' . (int) $countdown . '" aria-valuemin="0" aria-valuemax="365"></div>
                     </div>
-                </div>' . pg_ai_quota_card_html(pg_ai_quota_view(pg_ai_quota(), time()));
+                </div>' . pg_ai_quota_card_html($ai_view);
             } elseif ($status === 'success' && $expiration_dt instanceof DateTime) {
                 // expired — show the date it expired
                 $bar_body = '
@@ -7521,14 +7603,22 @@ function license_check($properties = false)
                 $bar_row_meta = '<span class="pg-lic-meta">' . (int) $countdown . ' ' . lang('days') . '</span>';
             }
 
+            // While a campaign runs the gem is a gift and the row names it; the
+            // ids let the script open the card the first time (backend.src.js).
+            $bar_label = '<span class="pg-lic-label">' . pg_license_card_title($_SESSION['software']['settings']['license']['type'] ?? '', $bar_status_text, $campaign !== null) . '</span>';
+
+            if ($campaign !== null) {
+                $bar_label = '<span class="pg-lic-named">' . $bar_label . pg_ai_quota_campaign_pill_html($campaign) . '</span>';
+            }
+
             return '
             <li class="pg-lic-item no-popover pg-lic-' . h($bar_color) . '">
                 <button type="button" class="pg-lic-row" data-bs-toggle="collapse"
                         data-bs-target="#pg_license_panel" aria-expanded="false"
-                        aria-controls="pg_license_panel"
-                        title="' . lang('Premium features access status') . '">
-                    <i class="bi bi-gem"></i>
-                    <span class="pg-lic-label">' . pg_license_card_title($_SESSION['software']['settings']['license']['type'] ?? '', $bar_status_text) . '</span>
+                        aria-controls="pg_license_panel"' . (($campaign !== null) ? ' data-pg-campaigns="' . h(json_encode($campaign['ids'])) . '"' : '') . '
+                        title="' . (($campaign !== null) ? h($campaign['label']) : lang('Premium features access status')) . '">
+                    <i class="bi ' . (($campaign !== null) ? 'bi-gift' : 'bi-gem') . '"></i>
+                    ' . $bar_label . '
                     ' . $bar_row_meta . '
                     <i class="bi bi-chevron-down pg-lic-chev"></i>
                 </button>

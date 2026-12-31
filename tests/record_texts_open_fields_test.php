@@ -98,7 +98,7 @@ function test_record_text_reads_take_open_fields()
 		array('includes/fn/site_push_panel.php', 'pg_site_push_pick_records', 'form_fields'),
 		array('includes/fn/record_edit.php', 'pg_rec_edit_fields', 'form_fields'),
 		array('includes/record_files.php', 'pg_record_file_anonymous_access', 'form_fields'),
-		array('includes/fn/file_open.php', 'pg_file_open_attachment_shown', 'form_fields'),
+		array('includes/fn/file_open.php', 'pg_file_open_facts', 'form_fields'),
 	) as $read) {
 		$source = _record_texts_source($read[0], $read[1]);
 		pg_assert_contains('office_use_only', $source, $read[1]);

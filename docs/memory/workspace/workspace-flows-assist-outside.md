@@ -8,7 +8,7 @@ description: Outside sources of the assistant job box: web addresses of a list, 
 
 ## Which settings?
 - `web`: the addresses a job may read, 10 at most (`WS_ASSIST_OUTSIDE_WEB_MAX`), kept as `ws_assist_outside_address()` (https when none written, host small, a host in its own letters as punycode, the scheme's own port left out, no fragment, no user or password); JS `address()` alike.
-- `mcp`: ids of MCP servers whose reading tools the job gets. `web_search` (off): drawn only for an assistant in `ws_assist_outside_search_assistants()`, empty today; an assistant step that offers its own search (AB22, AB23) adds its key there and reads the flag.
+- `mcp`: ids of MCP servers whose reading tools the job gets. `web_search` (off): drawn only for an assistant in `ws_assist_outside_search_assistants()`: Pinegrap AI, where the site offers its search (`pinegrap-ai-web-search.md`). An assistant that gets its own search adds its key there and reads the flag.
 
 ## What does the Job tab draw?
 - Under Memory, "Sources it may look at": "Site records · As far as the areas of the Permissions tab" with a lock, "Web addresses · n / 10" (chips with ×, an "https://" row with "Add" while there is room, the 64 KB note), "MCP: <name>" switch rows (`.pg-set-switch-row`) for each active server, "Web search", the untrusted-data note. Offer: `ws_step_assist_form()['outside']` (`ws_assist_outside_offer()`).

@@ -721,7 +721,7 @@ function ws_canvas_undo($viewer, $message, $version, $check_only = false)
 
     // Every write goes to the file directory, which the general job takes
     // as the file's bytes (pg_file_storage_reconcile_run()).
-    db_q("UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(strlen($data), $file_id));
+    db_q("UPDATE files SET size = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array(strlen($data), $file_id));
 
     if (function_exists('pg_file_cache_forget')) {
         pg_file_cache_forget($file_id);
@@ -815,7 +815,7 @@ function ws_canvas_picture_take($viewer, $message, $channel, $version, $picture)
 
     // Every write goes to the file directory, which the general job takes
     // as the file's bytes (pg_file_storage_reconcile_run()).
-    db_q("UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(strlen($png['data']), $file_id));
+    db_q("UPDATE files SET size = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array(strlen($png['data']), $file_id));
 
     if (function_exists('pg_file_cache_forget')) {
         pg_file_cache_forget($file_id);

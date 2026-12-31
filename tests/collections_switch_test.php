@@ -62,7 +62,7 @@ function test_collections_switch_wiring()
 	pg_assert_contains("['may_collection']", $list, 'the forms list says who may turn it');
 
 	$js = file_get_contents($root . '/assets/js/style_designer.src.js');
-	pg_assert_contains("field.name = 'form_collections'", $js, 'the editor posts the switches');
+	pg_assert_contains("_sdFillSwitches(form, 'form_collections', _swFormColl)", $js, 'the editor posts the switches');
 	pg_assert_contains('class="sd-sw-form-coll"', $js, 'the list and detail widgets draw the switch');
 	pg_assert_contains('if (Object.keys(_swFormColl).length) return true;', $js, 'a switch turned is a change to save');
 

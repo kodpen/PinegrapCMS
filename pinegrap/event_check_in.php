@@ -258,7 +258,7 @@ if (isset($_GET['csv'])) {
 
     pg_list_excel_capture(($selected['kind'] === 'day')
         ? array(4 => 'number', 5 => 'number', 7 => 'date')
-        : array(3 => 'number', 4 => 'number', 6 => 'date'), lang('Guests'));
+        : array(3 => 'number', 4 => 'number', 6 => 'date'), (lang(array('string' => 'Guests (invited)', 'if_known' => true)) ?? lang('Guests')));
     pg_export_hold_start();
 
     echo "\xEF\xBB\xBF";
@@ -365,7 +365,7 @@ if (!pg_event_tickets_ready()) {
         </section>
         <section class="pg-card p-5 mb-4" aria-labelledby="check_in_list_title">
             <div class="d-flex align-items-center gap-2 mb-3">
-                <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h(lang('Guests')) . '</h2>
+                <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h((lang(array('string' => 'Guests (invited)', 'if_known' => true)) ?? lang('Guests'))) . '</h2>
                 <button type="button" class="pg-icon-button pg-print-none" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
             </div>
             <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone, order or member number')) . '" autocomplete="off">

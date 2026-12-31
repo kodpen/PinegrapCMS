@@ -1282,17 +1282,17 @@ function pg_coll_switch_allowed($role, $folder_edit, $is_form)
 }
 
 /**
- * Whether $user may set the collection switch of the form on $page_id, as
+ * Whether $user may change the custom form on $page_id, as
  * pg_coll_switch_allowed() decides it for the stored page.
  *
  * @param array $user validate_user()'s row (id, role)
  * @param int   $page_id
  * @return bool
  */
-function pg_coll_switch_may_set($user, $page_id)
+function pg_form_person_may_change($user, $page_id)
 {
     $page_id = (int)$page_id;
-    if ($page_id <= 0 || !pg_coll_ready() || !is_array($user) || !isset($user['id'], $user['role'])) return false;
+    if ($page_id <= 0 || !is_array($user) || !isset($user['id'], $user['role'])) return false;
     $row = db_item(
         "SELECT page.page_folder
          FROM page
@@ -1302,6 +1302,18 @@ function pg_coll_switch_may_set($user, $page_id)
     if (!is_array($row)) return false;
     $edit = ((int)$user['role'] <= 3) && pg_page_person_edit_access($page_id, (int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
     return pg_coll_switch_allowed((int)$user['role'], $edit, true);
+}
+
+/**
+ * Whether $user may set the collection switch of the form on $page_id.
+ *
+ * @param array $user validate_user()'s row (id, role)
+ * @param int   $page_id
+ * @return bool
+ */
+function pg_coll_switch_may_set($user, $page_id)
+{
+    return pg_coll_ready() && pg_form_person_may_change($user, $page_id);
 }
 
 /**

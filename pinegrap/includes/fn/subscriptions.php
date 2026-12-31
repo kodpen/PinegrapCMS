@@ -389,6 +389,30 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
 }
 
 /**
+ * The longest confirmation link (a confirm_needed event) that is kept, in
+ * characters.
+ *
+ * @return int
+ */
+function pg_subscription_confirm_link_limit()
+{
+    return 2048;
+}
+
+/**
+ * How long a confirmation link subscription_events.detail holds as the table
+ * stands: never above pg_subscription_confirm_link_limit(), and less on a site
+ * whose column is shorter.
+ *
+ * @param int $width the column's length in characters, 0 when it was not read
+ * @return int
+ */
+function pg_subscription_confirm_link_room($width)
+{
+    return ((int) $width > 0) ? min((int) $width, pg_subscription_confirm_link_limit()) : 255;
+}
+
+/**
  * A subscription_events row, not yet written. A store-side event has no
  * remote id and keeps NULL, which the unique key never compares, so only a
  * service's webhook id is de-duplicated.
@@ -398,11 +422,14 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
  * @param int    $order_id        the renewal order, 0 for none
  * @param int    $amount          minor units
  * @param string $remote_event_id the service's event id, '' for a store-side event
- * @param string $detail          a line for the history
+ * @param string $detail          a line for the history; the link of a
+ *                                confirm_needed event, kept whole or not at
+ *                                all: a cut one would lead nowhere
  * @param int    $now
+ * @param int    $link_room       pg_subscription_confirm_link_room()
  * @return array|null null for no subscription or a kind that is not a name
  */
-function pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, $remote_event_id, $detail, $now)
+function pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, $remote_event_id, $detail, $now, $link_room = 255)
 {
     $subscription_id = (int) $subscription_id;
 
@@ -411,6 +438,13 @@ function pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, 
     }
 
     $remote_event_id = trim((string) $remote_event_id);
+    $detail = trim((string) $detail);
+
+    if ((string) $kind === 'confirm_needed') {
+        $detail = (strlen($detail) <= (int) $link_room) ? $detail : '';
+    } else {
+        $detail = mb_substr($detail, 0, 255);
+    }
 
     return array(
         'subscription_id' => $subscription_id,
@@ -418,7 +452,7 @@ function pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, 
         'order_id'        => max(0, (int) $order_id),
         'amount'          => max(0, (int) $amount),
         'remote_event_id' => ($remote_event_id === '') ? null : substr($remote_event_id, 0, 100),
-        'detail'          => mb_substr(trim((string) $detail), 0, 255),
+        'detail'          => $detail,
         'created_at'      => (int) $now,
     );
 }
@@ -791,17 +825,35 @@ function pg_subscription_card_is_shared($driver, $order_id, $card_ref, $others)
    --------------------------------------------------------------------------- */
 
 /**
- * Writes an event.
+ * Writes an event. A confirmation link the column does not hold is left out,
+ * and the Site Log says how long it was: never the link, whoever has it can
+ * open the payment.
  *
  * @return int the event's id; 0 when it was not written, a webhook id that
  *             is already there included
  */
 function pg_subscription_event_write($subscription_id, $kind, $order_id = 0, $amount = 0, $remote_event_id = '', $detail = '')
 {
-    $row = pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, $remote_event_id, $detail, time());
+    $length = ((string) $kind === 'confirm_needed') ? strlen(trim((string) $detail)) : 0;
+    $link_room = 255;
+
+    // INSERT IGNORE would cut a longer one without a word: the column is asked.
+    if ($length > $link_room) {
+        $link_room = pg_subscription_confirm_link_room((int) db_value("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscription_events' AND COLUMN_NAME = 'detail' LIMIT 1"));
+    }
+
+    $row = pg_subscription_event_row($subscription_id, $kind, $order_id, $amount, $remote_event_id, $detail, time(), $link_room);
 
     if (($row === null) || !pg_subscriptions_ready()) {
         return 0;
+    }
+
+    if ($length > $link_room) {
+        log_activity(pg_log_lang(array(
+            'string' => 'The link where the customer confirms the payment of subscription {var:1} is {var:2} characters long and at most {var:3} can be kept: it is in the failed payment e-mail only, not in My Account.',
+            'vars'   => array((int) $subscription_id, $length, $link_room),
+        )), 'UNKNOWN');
     }
 
     // INSERT IGNORE: the unique key refuses a webhook delivered twice, and

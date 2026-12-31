@@ -76,38 +76,14 @@ function translations_respond($response)
 }
 
 /**
- * Stops a write to a translation changed after its row was drawn
- * (pg_tr_screen_row_changed()) and answers what it reads now, so the screen
- * can show it. A request without "drawn" (the visual editor) goes through.
+ * Answers a write to a translation changed after its row was drawn with what
+ * it reads now, so the screen can show it.
  *
- * @param int         $string_id
- * @param string      $language
- * @param array       $request
- * @param string|null $typed the text about to be saved; null for an approval
+ * @param array|null $stored  text, engine, status, suspicious; null for none
+ * @param string     $message
  */
-function translations_require_unchanged($string_id, $language, $request, $typed = null)
+function translations_respond_changed($stored, $message)
 {
-    if (!isset($request['drawn'])) {
-        return;
-    }
-
-    $stored = db_item("SELECT text, engine, status, suspicious FROM translations WHERE string_id = '" . ((int) $string_id) . "' AND language = '" . e($language) . "' LIMIT 1");
-    $stored = is_array($stored) ? $stored : null;
-
-    if (!pg_tr_screen_row_changed((string) $request['drawn'], $stored, $typed)) {
-        return;
-    }
-
-    if ($typed !== null) {
-        // Isolated, so that a right-to-left wording keeps its own punctuation
-        // inside the sentence.
-        $message = lang(array('string' => 'This translation was changed after this screen was opened. It now reads: “{var:1}”. Your text is not saved; save again to put it in its place.', 'vars' => array("\u{2068}" . (string) $stored['text'] . "\u{2069}")));
-    } elseif ($stored) {
-        $message = lang('This translation was changed after this screen was opened. The box now shows the new wording: read it, then press again.');
-    } else {
-        $message = lang('This translation was deleted after this screen was opened.');
-    }
-
     translations_respond(array(
         'status'  => 'error',
         'message' => $message,
@@ -118,6 +94,33 @@ function translations_require_unchanged($string_id, $language, $request, $typed 
             'suspicious' => $stored ? (int) $stored['suspicious'] : 0,
         ),
     ));
+}
+
+/**
+ * Stops the approval of a translation changed after its row was drawn
+ * (pg_tr_screen_row_changed()); a typed one is asked by pg_tr_hand_save(). A
+ * request without "drawn" (the visual editor) goes through.
+ *
+ * @param int    $string_id
+ * @param string $language
+ * @param array  $request
+ */
+function translations_require_unchanged($string_id, $language, $request)
+{
+    if (!isset($request['drawn'])) {
+        return;
+    }
+
+    $stored = db_item("SELECT text, engine, status, suspicious FROM translations WHERE string_id = '" . ((int) $string_id) . "' AND language = '" . e($language) . "' LIMIT 1");
+    $stored = is_array($stored) ? $stored : null;
+
+    if (!pg_tr_screen_row_changed((string) $request['drawn'], $stored)) {
+        return;
+    }
+
+    translations_respond_changed($stored, $stored
+        ? lang('This translation was changed after this screen was opened. The box now shows the new wording: read it, then press again.')
+        : lang('This translation was deleted after this screen was opened.'));
 }
 
 /**
@@ -394,52 +397,30 @@ if (!$translations_is_import && !$translations_is_export) {
                 translations_require_page_scope($string_id, $translations_page_id, $user);
             }
 
-            if (pg_tr_text_loses_words($text, $string['format'])) {
-                translations_respond(array('status' => 'error', 'message' => lang('Part of the translation reads as an HTML tag, from a “<” sign on, and this text cannot hold tags. Write it without that sign.')));
+            $saved = pg_tr_hand_save($string, $language, $text, (int) $user['id'], array(
+                'drawn'  => isset($request['drawn']) ? (string) $request['drawn'] : null,
+                'words'  => !empty($request['words']),
+                'status' => isset($request['status']) ? $request['status'] : '',
+            ));
+
+            if ($saved['result'] === 'refused') {
+                translations_respond(array('status' => 'error', 'message' => $saved['message']));
             }
 
-            $clean = pg_tr_sanitize_incoming($text, $string['format']);
-
-            translations_require_unchanged($string_id, $language, $request, $clean);
-
-            if (trim($clean) === '') {
-                // An emptied box takes the translation away: the source shows
-                // again and the text is pending once more.
-                db("DELETE FROM translations WHERE string_id = '$string_id' AND language = '" . e($language) . "'");
-                pg_tr_invalidate_pages($language);
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
-                pg_picture_tr_translations_removed($language);
-
-                translations_respond(array('status' => 'success', 'string_id' => $string_id, 'text' => '', 'engine' => '', 'state' => 'pending', 'suspicious' => 0));
+            if ($saved['result'] === 'changed') {
+                // Isolated, so that a right-to-left wording keeps its own
+                // punctuation inside the sentence.
+                translations_respond_changed($saved, lang(array('string' => 'This translation was changed after this screen was opened. It now reads: “{var:1}”. Your text is not saved; save again to put it in its place.', 'vars' => array("\u{2068}" . $saved['text'] . "\u{2069}"))));
             }
 
-            $check = pg_tr_result_check($string['source_text'], $clean, $string['format'], pg_tr_keep_terms($language));
-
-            if (!$check['ok']) {
-                switch ($check['error']) {
-                    case 'placeholders':
-                        $message = lang(array('string' => 'The placeholders of the source text ({var:1}) have to appear in the translation as well.', 'vars' => array(implode(' ', pg_tr_tokens_of($string['source_text'])))));
-                        break;
-                    case 'markup':
-                        // "words": the editor's box that shows words, not tags.
-                        $message = empty($request['words'])
-                            ? lang('The translation has to carry the same inline tags as the source text.')
-                            : lang('The translation has to keep the bold words, links and line breaks of the source text, as many as there. Write over the words part by part.');
-                        break;
-                    case 'empty':
-                        $message = lang('The translation shows nothing: it has only spaces or invisible characters. Write the translation, or empty the box to take it away.');
-                        break;
-                    default:
-                        $message = lang('The translation was not accepted.');
-                }
-
-                translations_respond(array('status' => 'error', 'message' => $message));
-            }
-
-            $status = (isset($request['status']) && ($request['status'] === 'machine')) ? 'machine' : 'reviewed';
-            pg_tr_save_translation($string_id, $language, $clean, 'manual', $status, (int) $user['id'], $check['suspicious'] ? 1 : 0, true);
-
-            translations_respond(array('status' => 'success', 'string_id' => $string_id, 'text' => $clean, 'engine' => 'manual', 'state' => $status, 'suspicious' => $check['suspicious'] ? 1 : 0));
+            translations_respond(array(
+                'status'     => 'success',
+                'string_id'  => $string_id,
+                'text'       => $saved['text'],
+                'engine'     => $saved['engine'],
+                'state'      => ($saved['status'] !== '') ? $saved['status'] : 'pending',
+                'suspicious' => $saved['suspicious'],
+            ));
             break;
 
         // The visual editor's Translate section: the texts of the selected
@@ -448,9 +429,17 @@ if (!$translations_is_import && !$translations_is_export) {
             $node = (isset($request['node']) && is_array($request['node'])) ? $request['node'] : array();
             $targets = pg_tr_target_languages();
             $segments = array();
+            $translations_reach = pg_tr_reach_where(((int) $user['role'] < 3) || !empty($user['manage_forms']), $user);
 
             foreach (array_slice(pg_tr_node_segments($node), 0, 30) as $segment) {
                 $string_id = (int) db_value("SELECT id FROM translation_strings WHERE hash = '" . e($segment['hash']) . "' LIMIT 1");
+
+                // A text only form records use, for somebody who may not
+                // read them, answers as one the store does not know.
+                if (($string_id > 0) && pg_tr_reach_withheld($string_id, $translations_reach)) {
+                    $string_id = 0;
+                }
+
                 $found = array();
 
                 if ($string_id > 0) {

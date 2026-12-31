@@ -5184,6 +5184,144 @@
         });
     }
 
+    // What a text of the Languages list is called, by its node id: its
+    // layer's own name, else its type and its number among the scene's
+    // layers of that type (0 where it is the only one). A sticker's label
+    // is called by its type alone. { type, name, n }. Pure.
+    function languageTextNames(doc) {
+        var names = {};
+
+        if (!doc || (typeof doc !== 'object')) {
+            return names;
+        }
+
+        languageScenes(doc).forEach(function (scene) {
+            var layers = (scene.key === null) ? doc.layers : doc.scenes[scene.key].layers, seen = {}, count = {};
+
+            layers = (Array.isArray(layers) ? layers : []).filter(function (l) { return l && ((l.type === 'text') || (l.type === 'sticker')); });
+            layers.forEach(function (l) { count[l.type] = (count[l.type] || 0) + 1; });
+            layers.forEach(function (l) {
+                var own = ((l.type === 'text') && (typeof l.name === 'string')) ? l.name.trim() : '';
+
+                seen[l.type] = (seen[l.type] || 0) + 1;
+                names[languageNodeId(scene.id, l.id)] = { type: l.type, name: own, n: ((l.type === 'text') && (count[l.type] > 1)) ? seen[l.type] : 0 };
+            });
+        });
+
+        return names;
+    }
+
+    // The boxes of a language's open row, a box a string in the store's
+    // order: a text standing in two layers is one string, so one box, with
+    // both nodes. drawn is the translation the box is drawn with, text what
+    // it holds, note the message under it ('' for none). Pure.
+    function languageTextBoxes(texts) {
+        var boxes = [], by = {};
+
+        (texts || []).forEach(function (text) {
+            var id = Number(text.string) || 0, words = (typeof text.text === 'string') ? text.text : '';
+
+            if (!id) {
+                return;
+            }
+
+            if (by[id]) {
+                by[id].nodes.push(text.id);
+                return;
+            }
+
+            by[id] = { string: id, source: String(text.source || ''), nodes: [text.id], drawn: words, text: words, note: '' };
+            boxes.push(by[id]);
+        });
+
+        return boxes;
+    }
+
+    // A box's words as the save compares them: a text area's line ends and
+    // the spaces around them are no change.
+    function languageTextPlain(text) {
+        return String(text || '').replace(/\r\n?/g, '\n').trim();
+    }
+
+    // The boxes that differ from what they were drawn with, as the action
+    // picture_language_texts takes them. Pure.
+    function languageTextsChanged(boxes) {
+        return (boxes || []).filter(function (box) {
+            return languageTextPlain(box.text) !== languageTextPlain(box.drawn);
+        }).map(function (box) {
+            return { string: box.string, text: box.text, drawn: box.drawn };
+        });
+    }
+
+    // The save's results put into the boxes, and how many there are of
+    // each. A saved, removed or unchanged text is drawn with the stored
+    // words; one changed elsewhere shows the newer words and is marked; a
+    // refused one keeps what was typed, with its message. Pure.
+    function languageTextsTaken(boxes, results) {
+        var count = { saved: 0, removed: 0, unchanged: 0, changed_elsewhere: 0, refused: 0 }, by = {};
+
+        (results || []).forEach(function (r) { by[Number(r.string)] = r; });
+
+        return { boxes: (boxes || []).map(function (box) {
+            var r = by[box.string], out = Object.assign({}, box, { note: '', elsewhere: false, refused: false });
+
+            if (!r || !Object.prototype.hasOwnProperty.call(count, r.result)) {
+                return out;
+            }
+
+            count[r.result]++;
+
+            if (r.result === 'refused') {
+                out.note = String(r.message || '');
+                out.refused = true;
+                return out;
+            }
+
+            out.elsewhere = (r.result === 'changed_elsewhere');
+            out.drawn = out.text = String(r.text || '');
+
+            return out;
+        }), count: count };
+    }
+
+    // The list with one language's row replaced by a newer one. Pure.
+    function languageRowPut(list, row) {
+        return (list || []).map(function (lang) {
+            return (row && (lang.code === row.code)) ? row : lang;
+        });
+    }
+
+    // A row's "Texts" button: none for a language read right to left (its
+    // picture is never drawn) or with no text; the row's main button while
+    // a text is missing and the reader may write it. Pure.
+    function languageTextsButton(lang, mayWrite) {
+        if (!lang || lang.rtl || !(Number(lang.total) > 0)) {
+            return null;
+        }
+
+        return { primary: !!mayWrite && (Number(lang.translated) < Number(lang.total)) };
+    }
+
+    // The list's status after a save: the label and its number, a line a
+    // kind of result; drawn: the picture was drawn too. Pure.
+    function languageTextsSaid(count, drawn) {
+        var said = [];
+
+        if (count.saved) {
+            said.push({ key: (drawn ? 'langTextsDrawn' : 'langTextsSaved') + ((count.saved === 1) ? 'One' : ''), n: count.saved });
+        }
+
+        if (count.removed) {
+            said.push({ key: 'langTextsRemoved' + ((count.removed === 1) ? 'One' : ''), n: count.removed });
+        }
+
+        if (!said.length && count.unchanged) {
+            said.push({ key: 'langTextsKept', n: count.unchanged });
+        }
+
+        return said;
+    }
+
     // The Save animation settings a language's copy of an animation is made
     // with: the animation's own save (animation.save, kept by Save to
     // Files) in its format (the dialog's key: gif, apng, webp, mp4, webm).
@@ -5243,6 +5381,8 @@
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
         languageViewSettle: languageViewSettle, languageViewCorrections: languageViewCorrections,
         languageRowPlan: languageRowPlan, languageRowStatus: languageRowStatus, languagesWaiting: languagesWaiting,
+        languageTextNames: languageTextNames, languageTextBoxes: languageTextBoxes, languageTextsChanged: languageTextsChanged, languageTextsTaken: languageTextsTaken,
+        languageRowPut: languageRowPut, languageTextsButton: languageTextsButton, languageTextsSaid: languageTextsSaid,
         BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset, blankStart: blankStart,
         boardDrag: boardDrag, boardAnchored: boardAnchored, boardAround: boardAround, applyBoard: applyBoard,
         canvasBox: canvasBox, FRAME_OUT: FRAME_OUT, frameOutward: frameOutward, framePads: framePads, saveBox: saveBox,
@@ -10975,6 +11115,23 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // Whether the texts of the open document are translated with the site
+    // once saved (c: { languages: the site has a language pictures are drawn
+    // in, mode: the save's, kind: canvasSaveKind(), artboard, svg }). Only a
+    // save into Files keeps them for the translation, not one posted to the
+    // Workspace (url) or handed to a caller (callback); a photo's copy keeps
+    // no document, and a page shows no presentation or SVG file in another
+    // language.
+    function textsTranslated(c) {
+        c = c || {};
+
+        if (!c.languages || c.svg || (c.kind === 'pptx')) {
+            return false;
+        }
+
+        return (c.mode === 'replace') || (!!c.artboard && ((c.mode === 'new') || (c.mode === 'copy')));
+    }
+
     // What a save of a document nothing was changed in does (c: { mode,
     // blank, reopened, doc }): over its file the canvas stays as it is
     // (stay); one opened for another place (url) closes (close), but a new
@@ -11155,7 +11312,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, textsTranslated: textsTranslated, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

@@ -186,6 +186,14 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
         INNER JOIN products ON products.id = order_item_components.product_id" . $join . $open));
     }
 
+    // Kept parts of a set returned later stand on a line of no units.
+    if (pg_return_stock_parts_ready()) {
+        $rows = array_merge($rows, (array) db_items($head . "(order_return_item_parts.quantity - order_return_item_parts.kept_quantity) AS units, " . $cost . " AS cost" . $came . "
+        INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+        INNER JOIN products ON products.id = order_return_item_parts.product_id" . $join
+            . str_replace("(" . $units . " > 0)", "(order_return_items.quantity = 0) AND (order_return_item_parts.quantity > order_return_item_parts.kept_quantity)", $open)));
+    }
+
     $goods = pg_return_goods_fold(array(), array(), array(), $rows, pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
 
     return array(

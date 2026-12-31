@@ -17,7 +17,8 @@ description: The Site keeper's proposals that wait for a person (site_keeper_wai
 - Asked in the tool, which says so to the run, and once more as the answer is kept (`ws_keeper_away_refused()`). The run's record says so once for each record, by its name, so that a person can do it (`ws_keeper_away_told()`).
 
 ## How many may wait?
-- 20 a duty; the row `ws_site_keeper_waiting_max` of `config_text` changes it (1 to 200, no screen yet). At the most the run only reports, and goes on writing what it may write.
+- 20 a duty; the row `ws_site_keeper_waiting_max` of `config_text` changes it (1 to 200, no screen yet). At the most a change that would have to wait is not kept, and the run goes on writing what it may write (`ws_keeper_rows_kept()`).
+- `ws_keeper_waiting_brief()` tells the run so and does not look at the permission: the site decides for each change. Told to propose nothing more, a duty that may publish fell silent, as a run writes by proposing too.
 
 ## What is the next run told?
 - Kind, number and the names of the fields of what waits, never a value: a value may hold words from outside. Of an article or a page the title too, where the keeper wrote it: `site-keeper-twins.md`.

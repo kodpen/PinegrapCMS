@@ -3214,7 +3214,7 @@ function ws_guests_js_strings()
         'guest_end_confirm'  => lang('End the conversation? The guest\'s link and session are closed and the room is archived. A new link opens it again.'),
         'guest_ended_toast'  => lang('The conversation has ended.'),
         'guest_badge'        => lang('Guest'),
-        'cm_guests'          => lang('Guests'),
+        'cm_guests'          => (lang(array('string' => 'Guests (invited)', 'if_known' => true)) ?? lang('Guests')),
         'share_start'        => lang('Share with a link'),
         'share_help'         => lang('Somebody without an account reads this channel\'s conversation through a link: earlier messages, files and pictures in it, polls and task cards. Nothing else of the workspace opens to them. The agents and assistants still answer the team here, and the guest reads their answers; a guest\'s message asks none of them.'),
         'share_access'       => lang('What they may do'),

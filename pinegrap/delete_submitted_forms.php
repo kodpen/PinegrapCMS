@@ -142,6 +142,10 @@ if ($form_ids) {
 
     $form_contacts = pg_submitted_form_contacts_read($form_ids);
 
+    // Where the translation store uses their texts, read once for all.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_records_ahead($form_ids);
+
     // loop through all forms that were selected for deletion
     foreach ($form_ids as $form_id) {
         // get folder id so we can validate access to this form

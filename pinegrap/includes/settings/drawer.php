@@ -103,6 +103,28 @@ function pg_settings_drawer_refused($id = null)
 
 
 /**
+ * The page a save sent from an open drawer of settings_<key>.php goes back
+ * to, by the key that page names itself with: the pane's own, or that of a
+ * page whose category became one of the pane's tabs. Pure.
+ *
+ * @param mixed  $page the key the request names
+ * @param string $pane the category the save is for
+ * @return string '' for the dialog's own save and for any other key
+ */
+function pg_settings_page_of($page, $pane)
+{
+    if (!is_string($page) || ($page === '')) {
+        return '';
+    }
+
+    $moved = pg_settings_moved_categories();
+    $home = isset($moved[$page]) ? $moved[$page][0] : $page;
+
+    return ($home === (string) $pane) ? pg_settings_url($page) : '';
+}
+
+
+/**
  * Mark every control a settings screen draws as not-to-be-autofilled: the
  * cards, and everything a card hands over beside them in $pg_settings_modals
  * (a drawer, a sheet, a form of its own), in the Settings dialog

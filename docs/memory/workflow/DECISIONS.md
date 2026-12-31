@@ -1206,7 +1206,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-44.md: May a hero video play by itself? (owner, 2026-11-11, #8687)
 - decisions-made-product-44.md: Can a whole design be light, dark or follow the system? (owner, 2026-11-11, #8687)
 - decisions-made-product-440.md: Does an assistant tick a required box that is a person's consent or statement? (architect, 2026-12-28)
-- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, plan record-likes)
+- decisions-made-product-440.md: How does a vote of likes end? (architect, 2026-12-28, record likes, #19378)
 - decisions-made-product-440.md: What may lower the file check's red on a site that runs from a git checkout? (architect, 2026-12-28)
 - decisions-made-product-441.md: May an opening balance typed wrong be corrected? (architect, 2026-12-28, hunt #22797)
 - decisions-made-product-441.md: What do the lines of an opening balance hold, and who reads them? (architect, 2026-12-28; the owner's yes: `decisions-made-schema-140.md`)
@@ -1311,11 +1311,35 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-473.md: Which pages does the gateway's own reading tool open? (owner, 2026-12-30, poll 657)
 - decisions-made-product-473.md: How many articles may the Site keeper publish by itself in a day? (owner, 2026-12-30, poll 660)
 - decisions-made-product-473.md: Is the licence service's mail for a silent site tried live before it ships? (owner, 2026-12-30)
+- decisions-made-product-474.md: Do the Site keeper's working by itself and its publishing after reading the web both land in 2026.11.0? (owner, 2026-12-30, poll 661)
+- decisions-made-product-474.md: How does a person notice a Pinegrap AI campaign? (owner, 2026-12-30, poll 666)
+- decisions-made-product-474.md: What is the default limit of one run of the Site keeper? (owner, 2026-12-30, poll 13355)
+- decisions-made-product-475.md: Where are a picture's texts translated? (owner, 2026-12-30, poll 13371)
+- decisions-made-product-475.md: Is a fix kept for after 1 January? (owner, 2026-12-30, poll 667)
+- decisions-made-product-475.md: When is 2026.11.0 cut? (owner, 2026-12-30, poll 13376)
+- decisions-made-product-476.md: Do sites on 2026.4.10 get a release of their own for the translation store? (owner, 2026-12-30, poll 13461)
+- decisions-made-product-477.md: Do panel screens tell a browser agent of the guide and of features easy to miss? (owner, 2026-12-30, card in the architect's window)
+- decisions-made-product-477.md: How are the lines worded, and who reads them? (owner, 2026-12-30)
+- decisions-made-product-477.md: What does the yes not cover?
+- decisions-made-product-478.md: Are the texts of deleted form records that piled up in the translation store removed? (owner, 2026-12-30, poll 13474)
+- decisions-made-product-478.md: What stays in force beside it?
+- decisions-made-product-479.md: Is the migration file of 2026.11.0 tidied before the cut? (owner, 2026-12-30, poll 13483)
+- decisions-made-product-479.md: What did the scan of `includes/migrations/2026.11.0.php` find? (architect, 2026-12-30)
+- decisions-made-product-479.md: What follows for a PR?
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Do loop bands and condition chips stay on the canvas? (owner, 2026-11-13, #9076)
 - decisions-made-product-48.md: Which consent lets a marketing WhatsApp template go? (owner, 2026-11-13, #9087)
+- decisions-made-product-480.md: Does a field only staff see ("Office use only") go to the translation? (owner, 2026-12-30, poll 13495)
+- decisions-made-product-480.md: What follows for the PR?
+- decisions-made-product-481.md: May a connected system open an erasure request over the API? (owner, 2026-12-30, poll 13513)
+- decisions-made-product-482.md: Where is a form field's translation switch recorded? (architect, 2026-12-30)
+- decisions-made-product-482.md: What holds it?
+- decisions-made-product-483.md: Does the corner box of a site page carry the agent guide's icon? (owner, 2026-12-30, poll 13519)
+- decisions-made-product-484.md: Are the open GitHub issues finished before the cut? (owner, 2026-12-30, agent channel message 13521)
+- decisions-made-product-485.md: How does "Include the contents in translation" come on a collection? (owner, 2026-12-30, poll 13553)
+- decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -1615,6 +1639,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-141.md: Does an order keep the return period it was sold under? (owner, 2026-12-28, agent channel poll 631, message 12521)
 - decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
 - decisions-made-schema-142.md: Which columns become wider? (#23482)
+- decisions-made-schema-143.md: Is `subscription_events.detail` widened? (owner, 2026-12-30, poll 13410)
+- decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
+- decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2132,7 +2159,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-order-shipment-answers.md: answers on each shipment of the API's Order (GET /orders/{id}, MCP orders_get, #18732): what the buyer wrote on the shipping form, a gift note among them, in the shape of a line's answers
 - api/api-panel-coverage-channels.md: The API beside the panel for channels and the agent channel (compared 2026-11-15, #9764, #9761; CA2-CA16 by 2026-11-16): each covered part and its topic file
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
-- api/api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps
+- api/api-privacy-routes.md: The privacy API: GET /privacy/inventory, /privacy/requests, /privacy/requests/{id} (privacy:read), and POST /privacy/requests (privacy:write), which opens an erasure request; views, cursor, steps
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
 - api/api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by
 - api/api-shipping-state.md: shipping_state on GET /orders, GET /orders/{id} and each shipment: the panel's Shipping pill as a fixed value, its values, null, and what it costs on a page of 250 orders
@@ -2177,6 +2204,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch
 - api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 - api/oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used
+- api/translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it
 - commerce/access-ending-mails.md: "Access Ends Soon" campaign profile action (access_ending): the e-mail before the last day of folder access an order gave, who gets it, when, once per end date, its fields and link
 - commerce/account-cart-before-sign-in.md: An account's cart that the pg_cart cookie opens shows products, quantities and prices before the sign-in; recipients, addresses, form answers and billing wait for that account's sign-in
 - commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field
@@ -2388,6 +2416,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-return-keeps-customer.md: A payment return with nobody signed in completes the order for the account and contact it left with (submit_order.php), as the payment service's own message does
 - commerce/payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's and PayTR's payer fields, prefill, no scripts [decision]
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
+- commerce/payment-stripe-key-refusal.md: Which Stripe error a visitor reads in Stripe's own words (card_error; in the browser validation_error too), which in the site's; a refused key (401, 403, other mode); the log keeps Stripe's words
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
@@ -2551,10 +2580,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
+- core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
 - core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision]
+- core/deleted-contact-old-number.md: A personal data export or erasure also takes the records tied to the number of a contact that carried the address and was deleted before; what is left out, how long the link lasts, its speed
 - core/double-opt-in-yes-at-confirmation.md: With double opt-in a form writes the yes to marketing e-mail only at the press on confirm_subscription.php: the contact's start, the form's opt-in question, a later refusal
 - core/email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors
 - core/email-answers-own-contacts.md: Marketing answers are written to the contacts the account speaks for: E-mail Preferences, registration and membership, how a member's own contact is told apart, what is mended backwards
@@ -2600,6 +2631,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one
 - core/pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped
 - core/person-marks-outlive-key-reset.md: A person's marketing answer and erasure outlive a reset of the encryption key: the kept keys (config_text person_mark_keys), the one reader pg_person_marks(), who must use it
+- core/personal-data-erasure.md: privacy_erase.php (#1706): erasing one person after a dry run; what is deleted, what stays with personal fields replaced, the checks, the audit line
 - core/personal-data-export-support-requests.md: The personal data export's conversations of every mailbox (support requests, e-mail, SMS, WhatsApp): whose they are, a row, and a mailbox the maker cannot open
 - core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
@@ -2610,10 +2642,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/picture-text-animation-video.md: A translated MP4 or WebM made by the translation job through the host's ffmpeg (PS4, #14715): PNG frames over runs, the encoding run, the sound and its files, what waits
 - core/picture-text-auto-draw.md: Translated Artifact Canvas pictures drawn by themselves (#10409 to #10448): how rows, text jobs, the waiting mark, the panel's and the server's draw fit; the architect's rules; what is left out
 - core/picture-text-fit-correct.md: A picture text corrected by hand for one language (#11888): the layer's corrections field, the save's check, both draws taking it in place of the fit, the mark, the count, what is left out
-- core/picture-text-overview.md: Picture text translation as a whole (owner 2026-11-16, #10028 to #10448; animations and videos #14677 to #14726): what it does, its binding decisions, what it leaves out, where each part is
+- core/picture-text-overview.md: Picture text translation as a whole (owner 2026-11-16, #10028 to #10448; animations and videos #14677 to #14726): what it does, its decisions, what it leaves out, where each part is
 - core/picture-text-server-layers.md: A translated cover with a picture layer (a 3D drawing, a photo) drawn by the server with nobody there: which files, what waits for a panel, time and size, how near to a browser
 - core/picture-text-translation-draw.md: The Artifact Canvas Languages list (#10208): its rows and states, its notes, drawing only when every text is translated, the browser draw, the fit, the draw after a Save
 - core/picture-text-translation-fit-letters.md: Picture text translation, a translated text's fit and its letters: the owner's words (2026-11-17, 2026-11-25), the floor by a text's size, the face asked per layer text, what is open
+- core/picture-text-translation-page-data.md: On a page in another language the JSON-LD image and og:image:width/height describe the language's drawn picture, else the source's: which blocks, which size, the 1,440 px copy, no added query
 - core/picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do
 - core/privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules
 - core/privacy-copied-texts.md: An erasure and the texts the software copied by itself (bank words on a payment, site log, product audit lines, import reports); the card "Where the name may still stand"
@@ -2636,7 +2669,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/staff-answer-consent-rows.md: A marketing refusal belongs to the address and is kept in the consent log, whoever wrote it down: rows of staff (panel), an application (api) and an erasure, which writers, what stays silent
+- core/submission-file-translation-texts.md: The texts of a picture that belongs to a submission (translation store, owner type file) are read by whoever may read the file, and leave the store when the file is deleted
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
+- core/translation-record-earlier-wordings.md: What the translation store keeps of a form record's answer that is edited several times or emptied: the present wording and the one before it; which function drops the rest, and what it costs
+- core/translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays
 - core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - subscriptions, store credit, points, records still on the site; for disabling also flows, messages, applications, bookings (#19651)
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
@@ -2714,7 +2750,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/custom-form-summary-weighted.md: A choice's card in the Summary of submitted forms counts answers or the sum of a number box of the form ("people, not answers"), picked on the card and kept in the address
 - designer/custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out
 - designer/custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget.
-- designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
+- designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values): the row is the record, how the designer writes it, extraction and render skip, legacy screens
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
 - designer/data-view-overview.md: Start file of the Data widget (kind data_view) cluster: what it is, what binds it, its parts by their labels, which file holds what
 - designer/data-view-widget-canvas.md: The Data widget on the canvas: drawn for the person designing when they read the table, the line saying who sees it on the site, the sample, when the answer is asked again
@@ -2954,6 +2990,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/widget-layout-gallery.md: W5 layout gallery of a system widget: sources (Default, Starters, From the template, On this site), the filters, Try/Keep/Cancel, undo, saves and rights
 - designer/widget-lists-checkout.md: The express order's lists (W24a): applied offers, offer suggestions, applied gift cards, recipients with their cart lines; family checkout, key, tokens, where rows are read, the editor starters
 - designer/widget-switch-in-options.md: The widget switch in the designer's Options panel: from a part inside a system widget to the widget's options and back, the remembered part, when it is forgotten
+- designer/widget-translated-by-default.md: When a new form list or form item view widget comes with "Include the contents in translation" on: the one rule and its designer twin, the places that write the key, what a missing key means
+- designer/widget-translated-fields-list.md: The list of a form's text fields under "Include the contents in translation" of a record widget: each field's own switch, the mark for one that seems not printed and the one for staff-only
 - erp/bank-account-without-iban.md: A bank account without an IBAN on Open a Till and Edit Till: account number, bank code by country, SWIFT code; what is refused and who reads them
 - erp/erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email
 - erp/erp-account-postal-address.md: A person's ERP account whose postal address is not its linked contact's: the notice on Edit Account, Fill in this address, the Accounts filter, how the two addresses are compared
@@ -3429,6 +3467,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/open-screen-follows-assistant.md: An open panel list or edit screen shows what an assistant just changed: the event of kind and id, rows drawn again in place, a form's fields filled or the line "This record has changed." with "Reload"
+- ui/order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
 - ui/panel-account-button-phone.md: Account button of the panel top bar on a phone: the 34px avatar is the button, no second disc at rest, and the licence gem on its rim clear of the initials, at every width
 - ui/panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter
@@ -3509,12 +3548,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/toolbar-tools-row-past-edge.md: A control of a screen toolbar's tools row that starts past the right edge at 390 px is the row scrolling sideways, not a fault; what a phone check of a bar counts as a fault
 - ui/tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119)
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each
+- ui/translations-screen-records-left-out.md: Translations screen: the note naming the collections whose contents no list or page includes in the translation, where it stands, and the one finder it shares with the Site keeper
 - ui/upload-file-retired.md: Upload File (add_file.php) is retired; files are uploaded in the File Manager's Upload window (view_folders.php?view=files&upload=1), which has the cloud buttons; the ways in that moved
 - ui/variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps
 - ui/visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>"
 - ui/visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text
 - ui/visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made
-- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
+- ui/visitors-overview.md: Start file of the Visitors screen (visitors.php): the decisions that bind it, what is counted by record, when a record rises or falls, and which file holds each part
+- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, cards, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
 - visitors/experiment-goals.md: Page experiment goals (PX3, #6230): form, order, click, page; counted for the variant the pg_exp cookie holds, once a day per experiment by a mark in the cookie, into experiment_hourly.goals
 - visitors/lead-customer-order-paths.md: Every path that writes a complete order for a contact asks for the customer row: the counter sale and the marketplace import join the site checkout; why, the row's time, the repair step
 - visitors/lead-earlier-act-own.md: An act that cannot make a lead is no earlier lead act: a staff booking does not stop the person's later form from making one; the fix, the repair step, the form an order made
@@ -3616,7 +3657,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/memory-long-lines.md: The memory index tool refuses a memory line over 500 characters that a branch adds or rewrites; old lines pass; the base from pre_push, CI (PR base or push before) or merge-base; no base
 - workflow/memory-names-no-agent.md: Memory never names a coordinator, an agent or a session by its name, number or @handle: it says "the coordinators", "a coordinator", "the architect", "the merging session"; owner 2026-12-04
 - workflow/merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's
-- workflow/merger-is-coordinator.md: Since 2026-12-29 the merging is done by a coordinator the owner named, not by a session of its own: what binds it as a merger and as a coordinator, and who takes over
+- workflow/merger-is-coordinator.md: When the owner names a coordinator the merger: what binds it as merger and as coordinator, who takes over; so from 2026-12-29, a merging session of its own again since 2026-12-30
 - workflow/merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back
 - workflow/merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on
 - workflow/new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs)
@@ -3649,6 +3690,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft
 - workflow/share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data
 - workflow/test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so
+- workflow/trial-never-waits-for-a-site.md: Working rule (2026-12-30): a PR's trial never waits for a site another job uses; where dev is taken, a second site is opened beside it and the trial runs there
 - workflow/user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
@@ -3806,7 +3848,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893)
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
-- workspace/claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press
+- workspace/claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; an older one until the switch in its permission window; where the state is kept, System Status's line
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift)
 - workspace/claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos
@@ -3835,6 +3877,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
 - workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
+- workspace/job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
 - workspace/job-outside-words-missing-record.md: A read by a number no record has does not mark an assistant's job as knowing outside words (ws_outside_words_missing): what is asked, what still marks, what the answer says of a collection's number
 - workspace/keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it
 - workspace/keeper-older-permission.md: A permission of the Site keeper given before it worked by itself: its duties go on proposing until an administrator says one yes, on the keeper's page or from the summary mail
@@ -3842,6 +3885,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/keeper-security-duty.md: The Site keeper's ready duty "Watch security": the read_watch kinds sign_in_counts, file_integrity and update_state, what each tells and counts, what is never told, which scope it asks
 - workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
+- workspace/licence-card-campaigns.md: How a Pinegrap AI campaign shows on the licence card, its row and the profile picture's badge (a gift for the gem, the first opening); the Site keeper's extra allowance, the advisor's tokens
 - workspace/link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
@@ -3930,7 +3974,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
-- workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; "Not verified" in its report
+- workspace/site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
+- workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report
 - workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
@@ -3939,6 +3984,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-heartbeat-service.md: What the licence service does with the field keeper of POST /licenses/verify and the mail it sends for a silent site, as its side told on 2026-12-30; what the site sends for it
 - workspace/site-keeper-heartbeat.md: What the site tells the licence service in the field keeper (site_keeper_heartbeat.php): when, which addresses are sent, and that no answer other than a refusal touches the licence
 - workspace/site-keeper-languages.md: How a post of the Site keeper gets into the site's other languages (site_keeper_languages.php): its texts are read in when it is published, the next run writes them
+- workspace/site-keeper-left-out-told.md: The step "Permission" of the Site keeper: when "no right to send e-mail" is not shown among what was left out, because the keeper's own report goes by e-mail (site_keeper_left_out.php) [decision]
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
 - workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
@@ -3954,6 +4000,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-person.md: What a person asks of the Site keeper (site_keeper_person.php): "Run now" on a duty and "Tell the keeper", whom the tokens count on, what refuses it
 - workspace/site-keeper-photo.md: "A free photo in a run of the Site keeper: what the run is told of it (number, size, licence), why it no longer makes the article wait for a person, its credit, the mail, when none is taken"
+- workspace/site-keeper-plan-stands.md: A duty of the Site keeper asked about again ("Change", then "Continue"): what stays for the same words, what is offered switched off, how a right that goes is told
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-publish-day.md: The number of articles a duty of the Site keeper publishes by itself in a day (publish_day): no ceiling, starts at 1, how it is stored, what an unreadable or a too large number does
 - workspace/site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on")
@@ -4139,6 +4186,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-guest-link-other-room.md: A guest link opened in a browser already in another guest room (#13632): which link asks, what "Open this conversation" and "Stay in the previous one" do, the link spent only when chosen
 - workspace/workspace-hash-list-drawing.md: Drawing of the # list of Workspace writing boxes and of find and replace as a bar of the box, on the real screen (2026-12-09, 1440 and 390 px): Recent, the kinds as cells, the Message kind
 - workspace/workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16
+- workspace/workspace-holiday-settings.md: The Working calendar card in Site Settings (Team and working hours) and on Workspace Settings: one request reader and one save, button and field names, drawers, old anchors
 - workspace/workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn
 - workspace/workspace-mcp-servers-card.md: Workspace "MCP servers" card (mcp.php, mcp_catalogue.php): ready-made connectors, adding by address, read-only tools on at first read, the form kept after an error, Pinegrap AI failing
 - workspace/workspace-memory-form-drawer.md: The Memory screen's record drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start

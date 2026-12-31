@@ -31,11 +31,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int        $operator_id  who makes the export; 0 opens no mailbox
  * @param array|null $meant        who is meant when the address is shared
  * @param array|null $number_meant the same for a shared number
+ * @param array      $old          rows of pg_privacy_old_records()
  * @return array  support_requests, conversations: rows, truncated each
  */
-function pg_privacy_export_conversations(array $user_ids, array $contact_ids, array $emails, array $phones, $limit, $operator_id, $meant = null, $number_meant = null)
+function pg_privacy_export_conversations(array $user_ids, array $contact_ids, array $emails, array $phones, $limit, $operator_id, $meant = null, $number_meant = null, array $old = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 
     $none = array('rows' => array(), 'truncated' => false);
@@ -51,7 +53,7 @@ function pg_privacy_export_conversations(array $user_ids, array $contact_ids, ar
         pg_privacy_address_where('ws_mail_conversations', 'customer_email', $emails, $meant),
         $has_phone ? pg_privacy_address_where('ws_mail_conversations', 'customer_phone', $phones, $number_meant) : '',
         _pg_privacy_export_in('user_id', $user_ids),
-        _pg_privacy_export_in('contact_id', $contact_ids),
+        pg_privacy_contact_rows_where('ws_mail_conversations', $contact_ids, $old),
     ));
 
     if ($where === '') {

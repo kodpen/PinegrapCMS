@@ -132,3 +132,30 @@ function test_ai_quota_card_prints_the_texts_as_letters()
 	pg_assert_same(2, substr_count($html, h($bad)), 'escaped in the title and the terms');
 	pg_assert_same(false, strpos($html, '<a '), 'an address is no link');
 }
+
+function test_ai_quota_campaign_name_and_the_others()
+{
+	pg_assert_same(null, pg_ai_quota_campaign(null, 'tr'), 'nothing known');
+	pg_assert_same(null, pg_ai_quota_campaign(ai_quota_card_test_view(array()), 'tr'), 'an answer without the fields');
+	pg_assert_same(null, pg_ai_quota_campaign(ai_quota_card_test_view(array('campaigns' => array())), 'tr'), 'no campaign in force');
+
+	$one = ai_quota_card_test_campaign();
+	$view = ai_quota_card_test_view(array('campaigns' => array($one)));
+	pg_assert_same(array('name' => 'Kampanya', 'more' => 0, 'label' => 'Kampanya', 'ids' => array('1')), pg_ai_quota_campaign($view, 'tr'), 'one, Turkish');
+	pg_assert_same('Campaign', pg_ai_quota_campaign($view, 'de')['name'], 'English on every other panel');
+	pg_assert_same(false, strpos(pg_ai_quota_campaign_pill_html(pg_ai_quota_campaign($view, 'tr')), 'pg-lic-more'), 'one alone has no "+N"');
+
+	$first = ai_quota_card_test_campaign(array('id' => 'a-7', 'title' => array('tr' => '', 'en' => 'First')));
+	$three = pg_ai_quota_campaign(ai_quota_card_test_view(array('campaigns' => array($first, $one, $one))), 'tr');
+	pg_assert_same(array('First', 2, 'First +2', array('a-7', '1', '1')), array_values($three), 'the first one, English where the Turkish is empty, and two more');
+	pg_assert_contains('>+2<', pg_ai_quota_campaign_pill_html($three), '"+N" on the row');
+}
+
+function test_ai_quota_campaign_pill_prints_letters()
+{
+	$bad = '"><img src=x onerror=\'alert(1)\'>';
+	$html = pg_ai_quota_campaign_pill_html(array('name' => $bad, 'more' => 0));
+
+	pg_assert_same(false, strpos($html, '<img'), 'no tag of it');
+	pg_assert_contains(h($bad), $html, 'its letters');
+}

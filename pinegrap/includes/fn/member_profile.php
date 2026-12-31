@@ -173,12 +173,14 @@ function pg_member_profile_contact_create($user_email, array $values)
         + $values
         + array_fill_keys(pg_member_profile_columns(), '');
 
-    if (!db_q("INSERT INTO contacts SET " . implode(' = ?, ', array_keys($values)) . " = ?, timestamp = UNIX_TIMESTAMP()",
-        array_map('strval', array_values($values)))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+    $contact_id = pg_contact_insert(implode(' = ?, ', array_keys($values)) . " = ?, timestamp = UNIX_TIMESTAMP()",
+        array_map('strval', array_values($values)));
+
+    if ($contact_id === 0) {
         return 0;
     }
 
-    $contact_id = (int) mysqli_insert_id(db::$con);
     pg_audit_site_record('create', 'contacts', $contact_id);
     pg_announce_contact_created($contact_id, $user_email);
 

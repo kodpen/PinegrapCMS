@@ -28,8 +28,9 @@ module: ws_task_files
 - A card's last line does not wrap; the due text ends in an ellipsis, under 260 px the steps' bar goes.
 
 ## Why does a picture's address end in `?v=`?
-- `files.timestamp` (`pg_file_stamped_address()` in `ws_task_files_list()`): an assistant's canvas is tagged blank and drawn over the same name later; by the bare address it stayed white for a week (#23258). No query more.
-- `ws_task_files_drawn()` moves the tagging tasks' `updated_at` when a canvas is drawn, so an open Board and task cards follow by `ws_sync`; the open drawer follows its assistant part's own poll (`watchDrawn()`). My Tasks' open Board waits for its next load.
+- `files.timestamp` (`pg_file_stamped_address()` in `ws_task_files_list()`): a canvas is tagged blank and drawn over later; by the bare address it stayed white (#23258).
+- `ws_task_files_drawn()` moves the tagging tasks' `updated_at`: the open Board and task cards follow by `ws_sync`, the open drawer by its assistant part's poll (`watchDrawn()`), My Tasks' Board at its next load.
+- Drawn in the second it was attached, both still go one up (`platform/panel-picture-change-stamp.md`).
 
 ## What does the API give?
 - `GET /workspace/tasks/{id}` and the lists: `files` as objects with the message a token fetches each through, and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. `POST /workspace/tasks/{id}/cover` chooses it: `api/workspace-task-files-cover-duplicate-api.md`. Adding one: `workspace-task-parts-assistants.md`.

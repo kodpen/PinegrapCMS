@@ -1401,7 +1401,8 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
     if ($active !== null) {
         $facts['request'] = count(pg_privacy_erase_open_requests($scope));
         $facts['link'] = count(pg_privacy_erase_live_links($scope));
-        $facts['invoice'] = count(pg_contact_orders_to_invoice($scope['contact_ids']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+        $facts['invoice'] = count(pg_contact_orders_to_invoice($scope['contact_ids'], pg_privacy_scope_held_except('orders', $scope, 'orders.')));
         $facts['active'] = _pg_privacy_rule_active($found, $scope, (int) $active);
     }
 
@@ -1427,6 +1428,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  */
 function pg_privacy_rule_activity_checks(array $scope)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $list = function ($key) use ($scope) {
         return isset($scope[$key]) ? (array) $scope[$key] : array();
     };
@@ -1441,12 +1443,12 @@ function pg_privacy_rule_activity_checks(array $scope)
         array('orders', 'order_date', _pg_privacy_export_in('id', $list('order_ids'))),
         array('forms', 'submitted_timestamp', _pg_privacy_export_in('id', $list('form_ids'))),
         array('waiting_tickets', 'joined_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('waiting_tickets', $scope),
             _pg_privacy_export_in('email', $list('emails')),
             _pg_privacy_export_in('phone', $list('phones')),
         ))),
-        array('lead_visits', 'started_at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
-        array('contact_journey', 'at', _pg_privacy_export_in('contact_id', $list('contact_ids'))),
+        array('lead_visits', 'started_at', pg_privacy_scope_contact_rows('lead_visits', $scope)),
+        array('contact_journey', 'at', pg_privacy_scope_contact_rows('contact_journey', $scope)),
         array('bookings', 'created_at', $bookings),
         array('bookings', 'start_at', $bookings),
         array('chat_conversations', 'last_message_at', _pg_privacy_export_any(array(
@@ -1455,18 +1457,18 @@ function pg_privacy_rule_activity_checks(array $scope)
         ))),
         array('whatsapp_inbox', 'received_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('from_number', $list('phones')),
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('whatsapp_inbox', $scope),
         ))),
         array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('customer_email', $list('emails')),
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
             _pg_privacy_export_in('user_id', $list('user_ids')),
         ))),
         array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('contact_id', $list('contact_ids')),
+            pg_privacy_scope_contact_rows('feedback_responses', $scope),
             _pg_privacy_export_in('person_hash', $list('feedback_hashes')),
         ))),
-        array('ws_events', 'ends_at', _pg_privacy_export_in('contact_id', $list('contact_ids')), 'contact_id'),
+        array('ws_events', 'ends_at', pg_privacy_scope_contact_rows('ws_events', $scope), 'contact_id'),
         array('erp_invoices', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
         array('erp_quotes', 'created_at', _pg_privacy_export_in('account_id', $list('account_ids'))),
     );
@@ -1514,7 +1516,7 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
         $answered = _pg_privacy_export_any(array(
             _pg_privacy_export_in('person_token', $scope['tokens']),
             _pg_privacy_export_in('user_id', $scope['user_ids']),
-            _pg_privacy_export_in('contact_id', $scope['contact_ids']),
+            pg_privacy_scope_contact_rows('consent_log', $scope),
         ));
 
         // The refusal an erasure left for the address is nothing they did
@@ -1647,14 +1649,17 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
     if ($key === 'contacts') {
         $input = array('contact_id' => $id);
     } elseif ($key === 'forms') {
-        $row = db_item("SELECT user_id, contact_id, ip_address FROM forms WHERE id = '" . $id . "'");
+        $row = db_item("SELECT user_id, contact_id, ip_address, submitted_timestamp FROM forms WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
+        $contact_id = pg_privacy_number_then($row['contact_id'] ?? 0, $row['submitted_timestamp'] ?? 0);
 
-        if ((int) ($row['contact_id'] ?? 0) > 0) {
-            $input = array('contact_id' => (int) $row['contact_id']);
+        if ($contact_id > 0) {
+            $input = array('contact_id' => $contact_id);
         } elseif ($row) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
             $user_id = pg_privacy_own_form_user_id($row, pg_privacy_member_accounts(pg_privacy_own_forms_asked(array($row)), false));
@@ -1682,9 +1687,9 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         unset($forms['threads']);
         $lists = $forms + array('application_entry_ids' => _pg_privacy_export_ids($entries), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids) + pg_privacy_wtable_form_scope($forms['form_ids']);
     } else {
-        $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
+        $row = db_item("SELECT user_id, contact_id, order_date, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
-        $input = array('contact_id' => (int) ($row['contact_id'] ?? 0), 'email' => (string) ($row['billing_email_address'] ?? ''));
+        $input = array('contact_id' => pg_privacy_number_then($row['contact_id'] ?? 0, $row['order_date'] ?? 0), 'email' => (string) ($row['billing_email_address'] ?? ''));
 
         if (($row['type'] ?? '') !== 'local') {
             $input['user_id'] = (int) ($row['user_id'] ?? 0);

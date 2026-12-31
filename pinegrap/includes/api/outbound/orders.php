@@ -1525,6 +1525,8 @@ function mp_order_write($account, $package, $map_id) {
 
 	pg_order_tax_settle($order_id);
 
+	pg_return_period_keep($order_id);
+
 	// This order never passes the checkout's completion, so each line is
 	// inserted with the proof mark of its product, once: a known package comes
 	// back without this function. One that already left waits for nothing.
@@ -1933,7 +1935,9 @@ function mp_order_contact($customer, $billing) {
 	$lines = mp_order_address_lines(isset($billing['address_1']) ? $billing['address_1'] : '',
 		isset($billing['address_2']) ? $billing['address_2'] : '');
 
-	db("INSERT INTO contacts SET
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+
+	return pg_contact_insert("
 		first_name       = '" . e(mb_substr($first, 0, 50)) . "',
 		last_name        = '" . e(mb_substr($last, 0, 50)) . "',
 		email_address    = '" . e(mb_substr($email, 0, 100)) . "',
@@ -1948,8 +1952,6 @@ function mp_order_contact($customer, $billing) {
 		nickname         = '" . e(mp_order_nickname($customer)) . "',
 		" . pg_contact_opt_in_sql(false, true, 0) . ",
 		timestamp        = UNIX_TIMESTAMP()");
-
-	return (int) mysqli_insert_id(db::$con);
 
 }
 

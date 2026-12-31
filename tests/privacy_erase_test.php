@@ -461,6 +461,8 @@ function test_privacy_erase_continues_from_what_is_kept()
 	$scope += array_fill_keys(array_map(function ($entry) {
 		return 'number_' . $entry . '_ids';
 	}, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables()))), array(14));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+	$scope = array_fill_keys(array_keys(pg_privacy_old_scope(array())), array(15)) + $scope;
 	$kept = array_merge(array('tokens'), array_keys(pg_privacy_erase_scope_ids($scope)));
 	$again = array('emails', 'plain_emails', 'phones', 'customer_keys', 'feedback_hashes', 'bounce_keys', 'public_addresses');
 	$anew = array();
@@ -721,7 +723,7 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 
 	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", pg_test_function_source('pg_privacy_erase_order_ids'), 'orders by account leave counter sales out');
-	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
+	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], pg_privacy_scope_plain_contacts(\$scope), array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", pg_test_function_source('pg_privacy_person_accounts'), 'walk-in account left out');

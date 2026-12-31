@@ -7,7 +7,8 @@
  * prints its result and the writes it made. A process of its own, because
  * the test runner has the real db().
  * Usage: php form_answers_run.php <json: rows (id, name, label, type),
- * answers (field id => count), fields, word, keep, bodies (the stored e-mail bodies)>
+ * answers (field id => count), fields, word, keep, bodies (the stored e-mail bodies),
+ * columns (more columns the database has)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,7 +30,8 @@ class db { public static $con = true; }
 function e($value) { return addslashes((string) $value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($message, $user = '') { }
-function pg_schema_has($table, $column = '') { return in_array($column, array('', 'rules'), true); }
+function pg_schema_has($table, $column = '') { return in_array($column, array_merge(array('', 'rules'), $GLOBALS['pg_fa_input']['columns'] ?? array()), true) && ($table !== 'translation_uses'); }
+function get_standard_fields_for_view() { return array(); }
 function pg_coll_ready() { return false; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
 function pg_record_files_owned($ids, $where) { return array(); }

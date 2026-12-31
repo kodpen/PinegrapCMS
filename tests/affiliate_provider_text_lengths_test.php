@@ -64,7 +64,7 @@ function test_provider_account_is_refused_before_anything_is_written()
 
 	pg_assert_true($check !== false, 'the address is checked');
 	pg_assert_true(($refusal !== false) && ($refusal > $check), 'the person is told on the sign-in screen');
-	pg_assert_true($refusal < strpos($body, 'INSERT INTO contacts'), 'before the contact is written');
+	pg_assert_true($refusal < strpos($body, 'pg_contact_insert('), 'before the contact is written');
 }
 
 // A person cannot change the name on the provider's answer here, so one past

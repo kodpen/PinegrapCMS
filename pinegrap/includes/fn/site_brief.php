@@ -289,7 +289,7 @@ function pg_site_brief_page_names()
     return array(
         'home'      => lang('Home page'),
         'about'     => lang('About'),
-        'services'  => lang('Services'),
+        'services'  => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')),
         'products'  => lang('Products'),
         'portfolio' => lang('Our work'),
         'team'      => lang('Team'),

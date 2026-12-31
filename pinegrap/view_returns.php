@@ -100,6 +100,7 @@ $today = date('Y-m-d');
 $list_rows = array();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 $payments = pg_return_payments_of_returns($rows);
 
 foreach ($rows as $row) {
@@ -108,7 +109,7 @@ foreach ($rows as $row) {
     $quantity = 0;
     $names = array();
 
-    foreach ($row['items'] as $item) {
+    foreach (array_map('pg_return_later_shown', $row['items']) as $item) {
         $quantity += (int) $item['quantity'];
         $names[] = (string) $item['name'] . ' × ' . (int) $item['quantity']
             . (!empty($item['exchange']) ? ' (' . lang(array('string' => 'Wants instead: {var:1}', 'vars' => array($item['exchange']))) . ')' : '');

@@ -95,6 +95,7 @@ function pg_privacy_accounts_alike(array $accounts, array $names, array $emails,
 function pg_privacy_person_accounts(array $found, array $scope)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
     $contact_ids = _pg_privacy_export_ids($scope['contact_ids']);
     $ids = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
@@ -107,7 +108,7 @@ function pg_privacy_person_accounts(array $found, array $scope)
     // meant are nobody's question here: they are neither theirs nor counted.
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('id', _pg_privacy_export_ids($ids)),
-        _pg_privacy_export_in('contact_id', $contact_ids),
+        pg_privacy_scope_contact_rows('erp_accounts', $scope),
         pg_privacy_address_where('erp_accounts', 'email', $scope['emails'], $scope['meant']),
     ));
     $out = array('own' => array(), 'left' => array());
@@ -118,6 +119,12 @@ function pg_privacy_person_accounts(array $found, array $scope)
 
     $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
     $accounts = (array) db_items("SELECT * FROM erp_accounts WHERE (id <> '" . $walkin . "') AND " . $where . " ORDER BY id");
+
+    // One an earlier holder of the number left is linked to no contact.
+    foreach ($accounts as $index => $account) {
+        $accounts[$index]['contact_id'] = pg_privacy_held_contact('erp_accounts', $account, pg_privacy_held_meant(array(), $found));
+    }
+
     $live = _pg_privacy_people_live('contacts', 'id', array_column($accounts, 'contact_id'));
     $loose = array_filter($accounts, function ($account) use ($live) {
         return !empty($account['is_person']) && !in_array((int) $account['contact_id'], $live, true);
@@ -178,11 +185,13 @@ function pg_privacy_accounts_loose(array $accounts, array $found, array $scope)
  * lang().
  *
  * @param int $count  accounts left out
+ * @param int $old    records of a deleted contact's number left out
  * @return string  markup
  */
-function pg_privacy_accounts_none_html($count)
+function pg_privacy_accounts_none_html($count, $old = 0)
 {
-    $left = pg_privacy_accounts_left_text($count);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $left = trim(pg_privacy_accounts_left_text($count) . ' ' . pg_privacy_old_left_text($old));
 
     return ($left !== '')
         ? '<div class="alert theme-warning">' . h(lang('Nothing was found that is surely this person\'s.') . ' ' . $left) . '</div>'

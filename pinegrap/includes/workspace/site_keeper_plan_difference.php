@@ -248,6 +248,16 @@ function ws_keeper_named($about)
 }
 
 /**
+ * The levels of an area by the name a person knows, without "Off".
+ *
+ * @return string[]
+ */
+function ws_keeper_level_names()
+{
+    return array('read' => lang('Reads'), 'propose' => lang('Proposes'), 'apply' => lang('Applies'));
+}
+
+/**
  * A note of a duty's card in words.
  *
  * @param array $note code, about
@@ -429,9 +439,7 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
             return lang('The duty\'s text has changed');
 
         case 'level':
-            $levels = array('read' => lang('Reads'), 'propose' => lang('Proposes'), 'apply' => lang('Applies'));
-
-            return $about . ': ' . ($levels[$item['to']] ?? $item['to']);
+            return $about . ': ' . (ws_keeper_level_names()[$item['to']] ?? $item['to']);
 
         case 'scope':
             return lang(array('string' => '{var:1}: in more places than before', 'vars' => $about));

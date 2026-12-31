@@ -6,7 +6,7 @@ module: page_clicks, page_clicks_count, page_trouble
 
 ## Which record is counted?
 - The one the page reports with `pg_track_content()` (`form`, `product`, `product_group`); the first report wins, as for its views (`visitors-content.md`). None when the asked record is missing (`pg_sw_item_missing()`).
-- Owner (2026-12-29): counted beside the page, in the open version (`plans/visitors-by-record.md`). No past: records count from the update on.
+- Owner (2026-12-29): counted beside the page, in 2026.11.0 (`ui/visitors-overview.md`). No past: records count from the update on.
 
 ## How is it stored?
 - (#23534, step 11.0.458) `item_type` and `item_id` last in `page_click_daily`; '' and 0 on a page's own row. One key, `idx_item_kind_day` (`item_type`, `item_id`, `kind`, `day`, `page_id`): it serves a record and the page's own rows alike.

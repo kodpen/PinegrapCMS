@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_left_out.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
@@ -52,17 +53,22 @@ function ws_keeper_allow_html($viewer, $keeper)
     $cards = '';
     $not = '';
     $rehearsed = ws_keeper_rehearsal_last($viewer, $plan);
+    // Without the switches nothing could be turned on, and nothing is done alone.
+    $unticked = WS_SITE_KEEPER_ALONE ? ws_keeper_plan_unticked($permission['allowed'], $plan) : array('duties' => array());
 
     foreach ($plan['duties'] as $duty) {
+        $duty = ws_keeper_left_out_shown($duty, $plan['report_to']);
+
         if ($duty['can']) {
-            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE);
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE, $unticked['duties'][$duty['key']] ?? array());
         } else {
             $not .= ws_keeper_allow_not_html($duty);
         }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
-    $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_asks_shown(ws_keeper_plan_difference($permission['allowed'], $plan), !WS_SITE_KEEPER_ALONE), $name) : '')
+    $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_asks_shown(ws_keeper_plan_difference($permission['allowed'], ws_keeper_plan_narrow($plan, $unticked)), !WS_SITE_KEEPER_ALONE), $name)
+            . ws_keeper_allow_lost_html($viewer, $permission['allowed'], $plan, !WS_SITE_KEEPER_ALONE) : '')
         . ($can ? ws_keeper_lacking_plan_html($viewer, $plan) : '')
         . ($can ? ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE) : '')
         . ws_keeper_allow_agent_html($plan['assistant'], $can)
@@ -180,26 +186,28 @@ function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $mark
  * person turns on. Reads the catalogues.
  *
  * @param array $duty ws_keeper_duty()
+ * @param array $off  the duty's of ws_keeper_plan_unticked()
  * @return string HTML, '' for a duty that does nothing by itself
  */
-function ws_keeper_allow_changes_html($duty)
+function ws_keeper_allow_changes_html($duty, $off = array())
 {
     $id = 'ws-keeper-may-' . $duty['key'] . '-';
-    $quoted = function ($about, $line) use ($duty) {
+    $off = array_fill_keys(array_merge(array_keys($off['areas'] ?? array()), $off['tier3'] ?? array(), array_keys(array_intersect_key($off, array('publish' => 1, 'after_web' => 1, 'at_night' => 1)))), true);
+    $quoted = function ($about, $line) use ($duty, $off) {
         $words = (string) ($duty['because'][$about] ?? '');
 
-        return (($words !== '') ? lang(array('string' => 'You wrote: “{var:1}”.', 'vars' => $words)) . ' ' : '') . $line;
+        return (isset($off[$about]) ? lang('Not allowed until now, so it is off.') . ' ' : '') . (($words !== '') ? lang(array('string' => 'You wrote: “{var:1}”.', 'vars' => $words)) . ' ' : '') . $line;
     };
     $rows = '';
 
     foreach (array_keys($duty['areas'], 'apply', true) as $area) {
         $rows .= ws_keeper_allow_switch_html($id . $area, 'blue', 'bi-pencil', ws_keeper_named($area),
-            $quoted($area, lang('I change them at once, without asking you. Off: I propose and you decide.')), true, ' data-off="areas" data-name="' . h($area) . '"');
+            $quoted($area, lang('I change them at once, without asking you. Off: I propose and you decide.')), !isset($off[$area]), ' data-off="areas" data-name="' . h($area) . '"');
     }
 
     if ($duty['publish']) {
         $rows .= ws_keeper_allow_switch_html($id . 'publish', 'amber', 'bi-globe', ws_keeper_named('publish'),
-            $quoted('publish', lang('I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.')), true, ' data-off="publish"', true);
+            $quoted('publish', lang('I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.')), !isset($off['publish']), ' data-off="publish"', true);
     }
 
     foreach ($duty['tier3'] as $at => $name) {
@@ -212,22 +220,22 @@ function ws_keeper_allow_changes_html($duty)
                 return ws_assist_pn_form_name($form);
             }, $duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
             $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', 'bi-globe', ws_keeper_named('publish') . ': ' . implode(', ', array_filter($places, 'strlen')),
-                $quoted($name, lang('I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+                $quoted($name, lang('I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.')), !isset($off[$name]), ' data-off="tier3" data-name="' . h($name) . '"', true);
             continue;
         }
 
         $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', $delete ? 'bi-trash' : 'bi-exclamation-triangle', ws_keeper_named($name),
-            $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+            $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), !isset($off[$name]), ' data-off="tier3" data-name="' . h($name) . '"', true);
     }
 
     if ($duty['after_web']) {
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
-            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')), true, ' data-off="after_web"', true);
+            $quoted('after_web', lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')), !isset($off['after_web']), ' data-off="after_web"', true);
     }
 
     if ($duty['at_night']) {
         $rows .= ws_keeper_allow_switch_html($id . 'at-night', 'blue', 'bi-moon', ws_keeper_named('at_night'),
-            $quoted('at_night', lang('Off: what would go on the site in the quiet hours waits for you.')), true, ' data-off="at_night"');
+            $quoted('at_night', lang('Off: what would go on the site in the quiet hours waits for you.')), !isset($off['at_night']), ' data-off="at_night"');
     }
 
     $person = ws_keeper_person_switch($duty);
@@ -252,7 +260,7 @@ function ws_keeper_allow_publishing_html($duty)
     if (ws_keeper_duty_publishes($duty)) {
         $html .= '<div class="ws-keeper-share"><label class="pg-field-label" for="' . h($id) . '">' . h(lang('How many I publish by myself in a day')) . '</label>'
             . '<div class="ws-keeper-share-row"><input type="number" class="pg-input" id="' . h($id) . '" min="1" step="1" inputmode="numeric" value="' . (int) $duty['publish_day'] . '" aria-describedby="' . h($id) . '-line" data-ws-keeper-day></div>'
-            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
+            . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('Whatever the duty\'s words say, this number holds.')) . '<br>' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
     if (in_array('apply', $duty['areas'], true)) {
@@ -271,16 +279,18 @@ function ws_keeper_allow_publishing_html($duty)
  * each, under a line that says what they are. Reads the catalogues.
  *
  * @param array $duty ws_keeper_duty()
+ * @param array $off  the duty's of ws_keeper_plan_unticked()
  * @return string HTML, '' for a duty without any
  */
-function ws_keeper_allow_alone_html($duty)
+function ws_keeper_allow_alone_html($duty, $off = array())
 {
     $rows = '';
 
     foreach ($duty['alone'] as $at => $entry) {
-        $words = ($entry['words'] !== '') ? lang(array('string' => 'You wrote: “{var:1}”.', 'vars' => $entry['words'])) . ' ' : '';
+        $new = in_array($entry['name'], $off['alone'] ?? array(), true);
+        $words = ($new ? lang('Not allowed until now, so it is off.') . ' ' : '') . (($entry['words'] !== '') ? lang(array('string' => 'You wrote: “{var:1}”.', 'vars' => $entry['words'])) . ' ' : '');
         $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-a' . $at, 'amber', 'bi-chat-left-quote', ws_keeper_alone_text($entry),
-            $words . lang('Off: this change waits for you as well.'), true, ' data-off="alone" data-name="' . h($entry['name']) . '"', true);
+            $words . lang('Off: this change waits for you as well.'), !$new, ' data-off="alone" data-name="' . h($entry['name']) . '"', true);
     }
 
     return ($rows === '') ? '' : '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I also do after reading from outside')) . '</div>'
@@ -455,15 +465,17 @@ function ws_keeper_allow_news_html($duty)
  * @param string $assistant its name
  * @param array|null $job   the person's last rehearsal of it
  * @param bool   $proposes  the keeper does nothing by itself: no switch asks about that
+ * @param array  $off       the duty's of ws_keeper_plan_unticked()
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $proposes = false)
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $proposes = false, $off = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
+    $duty['notes'] = ws_keeper_notes_left($duty);
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $shown = $proposes ? ws_keeper_duty_proposing($duty) : $duty;
-    $changes = $proposes ? '' : ws_keeper_allow_changes_html($duty);
+    $changes = $proposes ? '' : ws_keeper_allow_changes_html($duty, $off);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
     $held = ws_keeper_allow_held($duty['notes']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
@@ -479,7 +491,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $pro
         . ws_keeper_allow_facts_html($viewer, $shown, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_services_html($duty)
-        . ws_keeper_allow_alone_html($shown)
+        . ws_keeper_allow_alone_html($shown, $off)
         . ws_keeper_allow_touch_html($duty, function_exists('ws_assist_site_never_named') ? ws_assist_site_never_named($viewer) : array())
         . ($proposes ? '' : ws_keeper_allow_publishing_html($duty))
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
@@ -530,6 +542,36 @@ function ws_keeper_allow_new_html($viewer, $asks, $assistant)
     }
 
     return ($lines !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('New since you last allowed it')) . '</div><ul class="pg-card-inner pg-effects">' . $lines . '</ul></div>' : '';
+}
+
+/**
+ * What is allowed now and goes once the plan is allowed, said before the
+ * duties: a note among the others would be missed.
+ *
+ * @param array $viewer
+ * @param array $allowed  ws_keeper_plan()
+ * @param array $plan     the proposal
+ * @param bool  $proposes the keeper does nothing by itself
+ * @return string HTML
+ */
+function ws_keeper_allow_lost_html($viewer, $allowed, $plan, $proposes)
+{
+    foreach ($proposes ? array_keys($plan['duties']) : array() as $at) {
+        $plan['duties'][$at] = ws_keeper_duty_proposing($plan['duties'][$at]);
+    }
+
+    foreach ($proposes ? array_keys($allowed['duties']) : array() as $at) {
+        $allowed['duties'][$at] = ws_keeper_duty_proposing($allowed['duties'][$at]);
+    }
+
+    $lines = array();
+
+    foreach (ws_keeper_plan_lost($allowed, $plan) as $item) {
+        $lines[] = '<li class="pg-effect pg-effect-go"><i class="bi bi-dash-circle-fill" aria-hidden="true"></i><div>' . h(ws_keeper_lost_text($viewer, $item, ws_keeper_plan_duty($plan, $item['key'])))
+            . '<span class="pg-effect-line">' . h($item['duty']) . '</span></div></li>';
+    }
+
+    return $lines ? '<div data-ws-keeper-lost><div class="pg-group-label mb-3">' . h(lang('Allowed now, and gone with this plan')) . '</div><ul class="pg-card-inner pg-effects">' . implode('', array_unique($lines)) . '</ul></div>' : '';
 }
 
 /**

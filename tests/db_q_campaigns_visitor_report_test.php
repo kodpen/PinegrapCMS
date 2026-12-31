@@ -133,7 +133,7 @@ function db_q_campaigns_visitor_report_test_files()
 		'edit_email_campaign.php' => 7,
 		'send_email_campaign.php' => 8,
 		'email_campaign_job.php' => 5,
-		'view_visitor_report.php' => 10,
+		'view_visitor_report.php' => 9,
 	);
 }
 

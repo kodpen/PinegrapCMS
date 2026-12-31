@@ -782,22 +782,45 @@ function ws_checks_remap_in($table, $column, $owner_id, $old_body, $new_body)
         return;
     }
 
-    db("DELETE FROM " . $table . " WHERE " . $column . " = '" . $owner_id . "'");
+    // Who gave the tick goes with it: the guest of the room or the
+    // application, where the table keeps them (ws_checks does).
+    $columns = array('checked', 'user_id', 'updated_at');
+
+    foreach (array('guest_id', 'app_id') as $who) {
+        if (array_key_exists($who, reset($rows))) {
+            $columns[] = $who;
+        }
+    }
+
+    $values = array();
 
     foreach (ws_checks_remap_rows($rows, $old_body, $new_body) as $row) {
-        // Who gave the tick goes with it: the guest of the room or the
-        // application, where the table keeps them (ws_checks does).
-        $extra = '';
+        $item = (int) $row['item'];
 
-        foreach (array('guest_id', 'app_id') as $who) {
-            if (array_key_exists($who, $row)) {
-                $extra .= ", " . $who . " = '" . (int) $row[$who] . "'";
-            }
+        if (isset($values[$item])) {
+            continue;
         }
 
-        db("INSERT IGNORE INTO " . $table . " SET " . $column . " = '" . $owner_id . "', item = '" . (int) $row['item'] . "', checked = '" . (int) $row['checked'] . "',
-            user_id = '" . (int) $row['user_id'] . "', updated_at = '" . (int) $row['updated_at'] . "'" . $extra);
+        $values[$item] = "('" . $owner_id . "', '" . $item . "'";
+
+        foreach ($columns as $name) {
+            $values[$item] .= ", '" . (int) $row[$name] . "'";
+        }
+
+        $values[$item] .= ')';
     }
+
+    // The ticks take their new places in one statement before the places left
+    // go, so a refused write leaves them as they were.
+    if ($values) {
+        db("INSERT INTO " . $table . " (" . $column . ", item, " . implode(', ', $columns) . ")
+            VALUES " . implode(', ', $values) . "
+            ON DUPLICATE KEY UPDATE " . implode(', ', array_map(function ($name) {
+                return $name . ' = VALUES(' . $name . ')';
+            }, $columns)));
+    }
+
+    db("DELETE FROM " . $table . " WHERE " . $column . " = '" . $owner_id . "'" . ($values ? " AND item NOT IN (" . implode(', ', array_keys($values)) . ")" : ''));
 }
 
 /**

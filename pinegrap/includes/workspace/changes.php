@@ -5869,7 +5869,30 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
  */
 function ws_change_plain_text($value)
 {
-    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(ws_change_blocks_apart($value)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+}
+
+/**
+ * A text whose blocks stay apart when its tags go: a new line before each
+ * tag that begins or ends a block (a paragraph, a heading, a list and its
+ * items, a table's row) and before a line break, a space around a table's
+ * cell, however the source breaks its lines there. The tags stay, and one
+ * inside a word (<strong>, <a>) adds nothing. Pure.
+ *
+ * @param mixed $html
+ * @return string
+ */
+function ws_change_blocks_apart($html)
+{
+    $html = (string) $html;
+    $cell = '<\s*/?\s*t[dh](?=[\s/>])[^<>]*>';
+    $block = '<\s*/?\s*(?:p|div|br|hr|h[1-6]|ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|blockquote|pre|section|article|aside|header|footer|main|nav|figure|figcaption|address|details|summary)(?=[\s/>])[^<>]*>';
+
+    return preg_replace(
+        array('~(' . $cell . ')\s+~i', '~(?<!\s)\s*+(?=' . $cell . ')~i', '~(?=' . $block . ')~i'),
+        array('$1 ', ' ', "\n"),
+        $html
+    ) ?? $html;
 }
 
 /**
@@ -6559,9 +6582,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
 
-        // The undo of a new page would be refused: the reason stands under
-        // the change in place of the button.
+        // The undo of a new page or of a draft would be refused: the reason
+        // stands under the change in place of the button.
         $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+        $undo_held = ($can_undo && ($undo_held === '')) ? ws_agent_undo_draft_stays($viewer, $row) : $undo_held;
 
         if ($undo_held !== '') {
             $can_undo = false;
@@ -9276,12 +9300,8 @@ function ws_change_write_contact($viewer, $action, $record, $values)
             $set[] = pg_contact_opt_in_sql(false, true, 0);
         }
 
-        db("INSERT INTO contacts SET " . implode(', ', $set));
-        $id = (int) mysqli_insert_id(db::$con);
-
-        if ($id <= 0) {
-            return array('ok' => false, 'error' => lang('The contact could not be saved.'), 'id' => 0);
-        }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+        $id = pg_contact_insert(implode(', ', $set));
 
         // Before it is announced and recorded, with the opt-in it keeps.
         $answer = ws_change_contact_address_kept($id, array(), $values);
@@ -9938,7 +9958,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
         // The cover is a column of the group, the others rows of their own.
         if ($name === 'images') {
             $set[] = "image_name = '" . e((string) ($value[0] ?? '')) . "'";
-            pg_product_group_pictures_more_save($id, $value);
+            pg_product_group_pictures_save($id, $value);
             continue;
         }
 
@@ -10229,6 +10249,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
     $id = (int) $record['id'];
@@ -10253,12 +10274,9 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
             // A choice of several has a row for each answer, or an empty one.
             if (!empty($field['several'])) {
-                db("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "'");
-
-                foreach (ws_answer_lines($answer) ?: array('') as $line) {
-                    db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                        VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($line) . "', '" . e($name) . "', 'standard')");
-                }
+                pg_form_answer_replace($id, $field['id'], array_map(function ($line) use ($name) {
+                    return array('data' => (string) $line, 'name' => (string) $name, 'type' => 'standard');
+                }, array_values(ws_answer_lines($answer) ?: array('')))) or output_error('Query failed.');
 
                 continue;
             }

@@ -2819,10 +2819,12 @@ CREATE TABLE `erp_invoice_items` (
   `source_line` varchar(16) NOT NULL DEFAULT '',
   `unit_price_fine` bigint(20) NOT NULL DEFAULT 0,
   `on_behalf` tinyint(1) NOT NULL DEFAULT 0,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_invoice` (`invoice_id`,`line_no`),
   KEY `idx_product` (`product_id`),
-  KEY `idx_parent_line` (`parent_line_id`)
+  KEY `idx_parent_line` (`parent_line_id`),
+  KEY `idx_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_invoice_recurrences` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -4906,6 +4908,7 @@ CREATE TABLE `orders` (
   `tax_office` varchar(100) NOT NULL DEFAULT '',
   `staff_note` text DEFAULT NULL,
   `return_paid` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `return_period_days` smallint(5) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -6439,7 +6442,7 @@ CREATE TABLE `subscription_events` (
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `amount` bigint(20) unsigned NOT NULL DEFAULT 0,
   `remote_event_id` varchar(100) DEFAULT NULL,
-  `detail` varchar(255) NOT NULL DEFAULT '',
+  `detail` varchar(2048) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_subscription_event_remote` (`remote_event_id`),

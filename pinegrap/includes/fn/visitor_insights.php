@@ -233,49 +233,6 @@ function pg_visitor_insight_figure_cell($metric, $value)
 // ── Shared markup ──────────────────────────────────────────────────────────
 
 /**
- * A row of figure tiles, drawn as the Visitors overview's tiles. Each tile:
- * label, text, note, tone.
- *
- * @param array $tiles
- * @return string
- */
-function pg_visitor_insight_tiles(array $tiles)
-{
-    $out = '';
-
-    foreach ($tiles as $tile) {
-        $tone = pg_visitor_insight_tone_class(isset($tile['tone']) ? $tile['tone'] : '');
-        $out .= '
-            <div class="pg-visitors-tile">
-                <div class="pg-visitors-tile-label">' . h($tile['label']) . '</div>
-                <div class="pg-visitors-tile-value' . (($tone !== '') ? ' ' . $tone : '') . '">' . h($tile['text']) . '</div>'
-            . ((isset($tile['note']) && ($tile['note'] !== '')) ? '<div class="pg-visitors-tile-note">' . h($tile['note']) . '</div>' : '') . '
-            </div>';
-    }
-
-    return '<div class="pg-visitors-tiles">' . $out . '</div>';
-}
-
-/**
- * A block with a small heading over the overview's table
- * (pg_visitors_table()), or a line when there are no rows.
- *
- * @param string $title    text, also the table's name
- * @param array  $headings pg_visitors_table() headings
- * @param array  $rows     pg_visitors_table() rows
- * @param string $empty    plain text
- * @param string $after    markup under the table
- * @param array  $opts     more pg_visitors_table() options (limit, hide_first)
- * @return string
- */
-function pg_visitor_insight_card($title, array $headings, array $rows, $empty, $after = '', array $opts = array())
-{
-    return pg_visitors_block($title, ($rows
-        ? pg_visitors_table($headings, $rows, array_merge(array('caption' => $title), $opts))
-        : pg_visitors_empty($empty)) . $after);
-}
-
-/**
  * A page's name as a link to the page when it has an address.
  *
  * @param string $label
@@ -324,24 +281,28 @@ function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
     $labels = pg_vitals_metric_labels();
 
     if ($site['views'] <= 0) {
-        return '<p class="pg-visitors-empty">' . h(lang('No page speed was measured in this period. Visitors\' browsers send it from public pages; signed-in staff, Preview and the designer are not measured.')) . '</p>';
+        return '<div class="pg-card pg-visitors-card">' . pg_visitors_empty(lang('No page speed was measured in this period. Visitors\' browsers send it from public pages; signed-in staff, Preview and the designer are not measured.')) . '</div>';
     }
 
+    $looks = array('lcp' => array('bi-image', 'blue'), 'inp' => array('bi-hand-index', 'violet'), 'cls' => array('bi-arrows-move', 'amber'));
     $tiles = array();
 
     foreach ($labels as $metric => $label) {
         $figure = $site[$metric];
         $tiles[] = array(
             'label' => $label,
-            'text'  => pg_vitals_display($metric, $figure['p75']),
-            'tone'  => pg_vitals_tone($metric, $figure['p75']),
-            'note'  => ($figure['samples'] > 0)
+            'icon'  => $looks[$metric][0],
+            'tone'  => $looks[$metric][1],
+            'value' => pg_vitals_display($metric, $figure['p75']),
+            'class' => pg_visitor_insight_tone_class(pg_vitals_tone($metric, $figure['p75'])),
+            'note'  => '',
+            'under' => ($figure['samples'] > 0)
                 ? lang(array('string' => '{var:1} good of {var:2} measured', 'vars' => array(pg_visitor_insight_percent($figure['good_share']), pg_format_number($figure['samples'], 0))))
                 : lang('Not measured'),
         );
     }
 
-    $tiles[] = array('label' => lang('Measured views'), 'text' => pg_format_number($site['views'], 0), 'note' => lang('75th percentile shown'), 'tone' => '');
+    $tiles[] = array('label' => lang('Measured views'), 'icon' => 'bi-speedometer2', 'tone' => 'teal', 'value' => pg_format_number($site['views'], 0), 'note' => '', 'under' => lang('75th percentile shown'));
 
     // The slowest pages, with their addresses from the content labeller.
     $pages = pg_vitals_pages($window['from'], $window['to'], $order, 25, $device);
@@ -373,11 +334,9 @@ function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
 
     $headings[] = array('label' => lang('Good LCP'), 'end' => true);
 
-    return pg_visitor_insight_tiles($tiles) . '
-    <div class="pg-visitors-grid">
-        ' . pg_visitor_speed_trend($figures['days']) . '
-        ' . pg_visitor_insight_card(lang('Slowest pages'), $headings, $rows, lang('No page was measured in this period.'), '', array('limit' => PG_VISITORS_LIST_ROWS)) . '
-    </div>';
+    return pg_visitors_overview_figures($tiles, array('compare' => false))
+        . pg_visitor_speed_trend($figures['days'])
+        . pg_visitors_card_table(lang('Slowest pages'), $headings, $rows, array('limit' => PG_VISITORS_LIST_ROWS), '', array('empty' => lang('No page was measured in this period.')));
 }
 
 /**
@@ -438,7 +397,7 @@ function pg_visitor_speed_trend(array $trend)
             . lang('Measured views') . ': ' . pg_format_number($day['views'], 0);
     }
 
-    return pg_visitors_block(lang('Trend'), pg_visitors_chart('speed_chart', array(
+    return pg_visitors_card(lang('Trend'), pg_visitors_chart('speed_chart', array(
         'labels'  => $days,
         'series'  => array(
             array('label' => $labels['lcp'], 'data' => $lcp, 'unit' => 's'),
@@ -446,8 +405,9 @@ function pg_visitor_speed_trend(array $trend)
         ),
         'notes'   => $notes,
         'caption' => lang('Page speed by day'),
-        'height'  => '12rem',
-    )));
+        'headed'  => true,
+        'height'  => '176px',
+    )), '', 3, pg_visitors_card_legend($labels['lcp'], lang('Good limit')));
 }
 
 // ── AI visibility ──────────────────────────────────────────────────────────
@@ -516,13 +476,13 @@ function pg_visitor_ai_section(array $window, array $user)
     $waf_mode = function_exists('waf_mode') ? waf_mode() : 'off';
 
     $tiles = array(
-        array('label' => lang('AI fetches'), 'text' => pg_format_number($summary['fetches'], 0), 'note' => lang(array('string' => '{var:1} bots fetched pages', 'vars' => array(pg_format_number($summary['bots'], 0)))), 'tone' => ''),
-        array('label' => lang('Visits from AI assistants'), 'text' => pg_format_number($totals['visits'], 0), 'note' => lang(array('string' => '{var:1} page views', 'vars' => array(pg_format_number($totals['page_views'], 0)))), 'tone' => ''),
-        array('label' => lang('Forms submitted'), 'text' => pg_format_number($totals['forms_submitted'], 0), 'note' => lang('by those visitors'), 'tone' => ''),
+        array('label' => lang('AI fetches'), 'icon' => 'bi-robot', 'tone' => 'violet', 'value' => pg_format_number($summary['fetches'], 0), 'note' => '', 'under' => lang(array('string' => '{var:1} bots fetched pages', 'vars' => array(pg_format_number($summary['bots'], 0))))),
+        array('label' => lang('Visits from AI assistants'), 'icon' => 'bi-people', 'tone' => 'blue', 'value' => pg_format_number($totals['visits'], 0), 'note' => '', 'under' => lang(array('string' => '{var:1} page views', 'vars' => array(pg_format_number($totals['page_views'], 0))))),
+        array('label' => lang('Forms submitted'), 'icon' => 'bi-ui-checks', 'tone' => 'teal', 'value' => pg_format_number($totals['forms_submitted'], 0), 'note' => '', 'under' => lang('by those visitors')),
     );
 
     if ($shop) {
-        $tiles[] = array('label' => lang('Orders completed'), 'text' => pg_format_number($totals['orders_completed'], 0), 'note' => html_entity_decode(strip_tags(prepare_amount($totals['order_total'] / 100)), ENT_QUOTES, 'UTF-8'), 'tone' => '');
+        $tiles[] = array('label' => lang('Orders completed'), 'icon' => 'bi-bag-check', 'tone' => 'amber', 'value' => pg_format_number($totals['orders_completed'], 0), 'note' => '', 'under' => html_entity_decode(strip_tags(prepare_amount($totals['order_total'] / 100)), ENT_QUOTES, 'UTF-8'));
     }
 
     // The bots, each with what the site tells it.
@@ -545,12 +505,12 @@ function pg_visitor_ai_section(array $window, array $user)
     $policy_line = '<p class="pg-visitors-note">'
         . (($waf_mode === 'off')
             ? h(lang('The firewall is off, so no AI fetch is counted.'))
-                . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_firewall.php#pgset-waf') . '">' . h(lang('Firewall settings')) . '</a>' : '')
+                . (((int) $user['role'] < 3) ? ' <a class="pg-visitors-link" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_firewall.php#pgset-waf') . '">' . h(lang('Firewall settings')) . '</a>' : '')
                 . '</p><p class="pg-visitors-note">'
             : '')
         . h(!empty($settings['rules']) ? lang('robots.txt carries the AI section.') : lang('robots.txt carries no AI section.')) . ' '
         . h(!empty($settings['llms']) ? lang('llms.txt is served.') : lang('llms.txt is not served.'))
-        . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_seo.php#pgset-ai') . '">' . h(lang('AI crawler settings')) . '</a>' : '')
+        . (((int) $user['role'] < 3) ? ' <a class="pg-visitors-link" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_seo.php#pgset-ai') . '">' . h(lang('AI crawler settings')) . '</a>' : '')
         . '</p>';
 
     // The fetches by day, every bot together, each day of the window.
@@ -571,11 +531,12 @@ function pg_visitor_ai_section(array $window, array $user)
     }
 
     $chart = ($summary['fetches'] + $summary['unverified'] > 0)
-        ? pg_visitors_block(lang('Fetches by day'), pg_visitors_chart('ai_chart', array(
+        ? pg_visitors_card(lang('Fetches by day'), pg_visitors_chart('ai_chart', array(
             'labels'  => $labels,
             'series'  => array(array('label' => lang('AI fetches'), 'data' => $line)),
             'caption' => lang('Fetches by day'),
-            'height'  => '12rem',
+            'headed'  => true,
+            'height'  => '176px',
         )))
         : '';
 
@@ -629,25 +590,20 @@ function pg_visitor_ai_section(array $window, array $user)
         ? '<p class="pg-visitors-note">' . h(lang(array('string' => 'The first {var:1} of {var:2} pages by name.', 'vars' => array(pg_format_number(count($unfetched['pages']), 0), pg_format_number($unfetched['total'], 0))))) . '</p>'
         : '';
 
-    return pg_visitor_insight_tiles($tiles) . '
-    <div class="pg-visitors-grid is-split">
-        ' . $chart . '
-        <div class="is-half">
-            ' . pg_visitor_insight_card(lang('AI bots'),
-                array(lang('Bot'), lang('Firewall'), array('label' => lang('Fetches'), 'end' => true)),
-                $bot_rows, lang('No AI bot is known.'), $policy_line) . '
-        </div>
-        <div class="is-half">
-            ' . pg_visitor_insight_card(lang('Most-read pages per bot'),
-                array(lang('Bot'), lang('Most read')),
-                $page_rows, lang('No AI bot fetched a page in this period.')) . '
-        </div>
-        ' . pg_visitor_insight_card(lang('Visits from AI assistants'), $referral_head, $referral_rows,
-            lang('No visit came from an AI assistant\'s answer in this period.'), $referral_note) . '
-        ' . pg_visitor_insight_card(lang(array('string' => 'Sitemap pages no AI fetched ({var:1})', 'vars' => array(pg_format_number($unfetched['total'], 0)))),
-            array(lang('Page')), $unfetched_rows, lang('Every sitemap page was fetched by an AI bot in this period.'), $unfetched_note,
-            array('limit' => PG_VISITORS_LIST_ROWS, 'hide_first' => true)) . '
-    </div>';
+    $rows = array('limit' => PG_VISITORS_LIST_ROWS, 'hide_first' => true);
+    $unfetched_title = lang(array('string' => 'Sitemap pages no AI fetched ({var:1})', 'vars' => array(pg_format_number($unfetched['total'], 0))));
+
+    return pg_visitors_overview_figures($tiles, array('compare' => false)) . $chart . '
+        <div class="pg-visitors-pair">'
+        . pg_visitors_card_table(lang('AI bots'), array(lang('Bot'), lang('Firewall'), array('label' => lang('Fetches'), 'end' => true)),
+            $bot_rows, array(), '', array('empty' => lang('No AI bot is known.'), 'foot' => $policy_line))
+        . pg_visitors_card_table(lang('Most-read pages per bot'), array(lang('Bot'), lang('Most read')),
+            $page_rows, array('class' => 'is-last-wide'), '', array('empty' => lang('No AI bot fetched a page in this period.')))
+        . '</div>'
+        . pg_visitors_card_table(lang('Visits from AI assistants'), $referral_head, $referral_rows, array(), '',
+            array('empty' => lang('No visit came from an AI assistant\'s answer in this period.'), 'foot' => $referral_note))
+        . pg_visitors_card_table($unfetched_title, array(lang('Page')), $unfetched_rows, $rows, '',
+            array('empty' => lang('Every sitemap page was fetched by an AI bot in this period.'), 'foot' => $unfetched_note));
 }
 
 /**

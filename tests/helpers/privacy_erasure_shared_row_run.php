@@ -78,6 +78,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
 
 foreach (array(
 	'privacy.php'        => array('pg_privacy_erase_form_scope', 'pg_privacy_linked_row_ids', '_pg_privacy_erase_apply_shared_rows', '_pg_privacy_erase_write', 'pg_privacy_erase_set'),
+	'privacy_old_numbers.php' => array('pg_privacy_old_tables', 'pg_privacy_scope_plain_contacts', 'pg_privacy_contact_rows_where', 'pg_privacy_scope_contact_rows'),
 	'privacy_export.php' => array('_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids'),
 ) as $run_file => $run_names) {
 	$run_source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $run_file));

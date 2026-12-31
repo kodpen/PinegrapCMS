@@ -4,7 +4,7 @@ description: How a poll's vote is written: one writer under the poll's named loc
 ---
 
 ## Why is there one writer?
-- A vote replaces the voter's earlier one: delete, then insert. Two devices of one person voting at the same moment both deleted and both inserted, so a poll of one answer held two or three votes of one voter (15 of 60 tries on a sandbox).
+- A vote replaces the voter's earlier one: the chosen options are written in one statement, then the ones no longer chosen go, so a refused write leaves the earlier vote. Without the lock two devices of one person voting at the same moment both wrote theirs: a poll of one answer held two or three votes of one voter (15 of 60 tries on a sandbox).
 - A vote that had read the poll open could be stored after the closing had counted.
 
 ## What does it do now?

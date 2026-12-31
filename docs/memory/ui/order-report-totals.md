@@ -15,6 +15,7 @@ module: order_report
 - A cart (incomplete order) reads its active lines (`pg_order_item_active_sql()`), as the orders list's Cart total does: subtotal, tax and shipping from the lines, the discount from `orders.discount` (written only when the cart was sent to pay), Total = subtotal - discount + tax + shipping, the gift card and charges 0. A cart with no active line reads 0.
 - Every figure is in base minor units: a placed order's and a market cart's (priced in `charged_currency`) go through `pg_order_base_amount()`; before the 2026-12-01 hunt a market cart was summed in its own currency.
 - The cart query always runs; the report's own filters leave no cart when they exclude carts.
+- An order in another currency: each figure is converted by itself with the order's `charged_rate` and rounded, and Total is the converted `orders.total`. Its columns can so differ from Total by a minor unit or two (rate 40.3: 1.01 + 0.21 = 1.22 reads 40.70 + 8.46 against 49.17). Architect (2026-12-30): kept; Total wins, as the dashboard and `GET /reports/sales` sum the same converted total. Groups and the Grand Total are plain sums of the orders' figures. Read in the code, not run.
 
 ## What was wrong before?
 - The three charges had no column: a 3-installment iyzico order read Subtotal 1.000,00, Tax 200,00, Total 1.236,00; a gift-card order read 100,00 + 20,00 + 10,00 = Total 80,00.

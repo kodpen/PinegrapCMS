@@ -18,7 +18,7 @@ description: Decisions made, product part 461 (2026-12-28): a cut keeper's run g
 
 ## Can a kept part of a returned set be returned later? (owner, 2026-12-28, agent channel poll 630, message 12520)
 - Asked: a buyer returned a set and kept parts of it (`decisions-made-schema-125.md`); inside the return period a kept part comes back. Owner: "Sonradan iade edilebilsin". Not chosen: stays refused.
-- Up to its kept units, for the share taken off the first refund, as a return of its own with its own return invoice; the last day by `pg_return_period_days_of()` alone. Until it has landed the refusal says the shop can refund by hand.
+- Up to its kept units, for the share taken off the first refund, as a return of its own with its own return invoice; the last day by `pg_return_period_days_of()` alone. Built in #23720 (`commerce/order-returns-set-kept-part-later.md`).
 
 ## Does a pre-order sold at the counter wait for its goods? (owner, 2026-12-28, agent channel poll 634, message 12587)
 - Asked: a counter sale counted as handed over at the sale, so a pre-order sold there was owed to nobody. Owner: "Tezgâhta satılsın, teslimi beklesin". Not chosen: the counter refuses pre-orders for good.

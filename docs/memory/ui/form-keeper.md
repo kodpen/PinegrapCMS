@@ -8,7 +8,7 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 - After a refused save the form that was sent, and no other (`form-keeper-refused-form.md`), counts as unsaved, on the same screen with its error or on the way back from the error page; after a save nothing asks.
 - "Refused" is read from an error box on the page that has text and is not put away (`tellsError()`, `form-keeper-saved-mark.md`).
 - Save of a changed form asks `session_state.php` first. Signed in: the form is posted. The same person signed in again: the form token is renewed (`pgPanelToken.renew()`) and the form is posted. Signed out, somebody else signed in, no connection, or a 503 (database away): nothing is sent, every field stays, and "Not saved yet" says why ("Sign in in a new tab" / "Try again" / "Back to the form"). No answer within 6 s: the form is posted.
-- A second Save of the same form is held for 30 s, not only the 3 s of `button-busy-state.md`: on a slow server a second press made a second record.
+- A second Save of the same form is held for 30 s, not only the 3 s of `button-busy-state.md`: a second press made a second record.
 - That hold is for typed work, whichever button sends it. A form nobody had changed is held for the same button only (`holds()`): in Backup Manager, Download of one backup swallowed the Download of another, and Delete, for 30 s (#21221).
 - Once the file of such a form begins, the same button is free too, of the 3 s guard as well (`pgSubmitGuardForget()`): the leaving bar sees the `pg_download` cookie and sends `pg:file-came`. Typed work stays held, as a download in another tab leaves the same cookie (#21334).
 - Ticked rows count as typed work (the list's `selection` field), so a posted button of such a form whose answer is a file carries `data-pg-file` (Orders, Download ZPL Labels).
@@ -18,8 +18,8 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 - A form a screen's own script takes over (submit prevented) counts as saved unless a field is marked `is-invalid` / `aria-invalid`; typing makes it unsaved again.
 
 ## How does a screen with its own save join?
-- `pgFormKeeper.saved(form)` once stored; `pgFormKeeper.maySend(retry)` before its request (true: send), with `know()` when the person comes to it, as Site Settings does.
-- A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window, but for those of a posted form just sent (before, Change type in a Data table's Columns drawer asked "leave the page?" on its own send).
+- `pgFormKeeper.saved(form)` once stored; `pgFormKeeper.maySend(retry, says)` before its request (true: send; `says(text)`: why not), with `know()` when the person comes to it, as Site Settings does.
+- A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window, but for those of a posted form just sent (before, Change type in a Data table's Columns drawer asked on its own send).
 - A panel drawer whose button empties it calls it too (Queue's, a programme's Override note); one that keeps its fields needs none.
 - The Workspace: `offcanvas()` in `workspace.js` guards the ids in `OFFCANVAS_FORMS`, `hideOffcanvas()` calls `windowDone()`. A new form drawer goes into that list.
 

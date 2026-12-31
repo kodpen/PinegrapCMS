@@ -98,9 +98,10 @@
 - database-answer-time.md: Plan (2026-12-21): the site says when its database server answers slowly; steps DA1 the Database Engine figure and findings, DA2 the hourly record, DA3 the Performance Log
 - design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
+- easy-to-miss-lines-screens.md: Plan easy-to-miss-lines, the screens in words: the panel foot's line, the register and its first row, its two places of upload, the guide's topic, the button box's icon
+- easy-to-miss-lines.md: Plan (owner 2026-12-30): a browser agent meets the site's guide and the features easy to miss on the screen itself, as lines that say what a thing gives; rules, count, steps ETM1-ETM4
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
-- erp-make-entry.md: Plan (owner 2026-12-28, polls 614 and 617, #20547): a "Make" entry in the ERP without a recipe: goods used leave at their average cost, goods made enter with that sum shared; steps MK1-MK6
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
 - features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
@@ -139,8 +140,13 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
+- one-invoice-several-orders-readers.md: Plan one-invoice-several-orders, steps OI2-OI9: the files each reader step converts, what every step proves, the door's screen in words
+- one-invoice-several-orders.md: Plan (#20545; owner 2026-12-28, into 2026.11.0 on 2026-12-30): one sales invoice for several orders of one account, made on Orders without an Invoice; the model, the rules, steps OI1-OI10
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
+- picture-texts-in-place-screen.md: Plan picture-texts-in-place, PLT2: the Languages list's "Texts" button and the open row in words: buttons, source beside translation, "Same", the save, keys, a phone
+- picture-texts-in-place-server.md: Plan picture-texts-in-place, PLT1: the one function of a translation's hand save, the fields the Languages list gets, the editor action picture_language_texts and its tests
+- picture-texts-in-place.md: Plan (owner 2026-12-30): a picture's texts are translated in the Artifact Canvas's Languages list, a language's row opened with source and translation side by side; steps PLT1-PLT4
 - pinegrap-ai-campaigns.md: Plan pinegrap-ai-campaigns (PC1, PC2): the Site keeper's gateway calls are marked and its day counts the extra allowance; the licence card shows a campaign apart from the licence's own allowance
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
@@ -160,14 +166,13 @@
 - pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.pinegrap.com answered on 2026-12-30 (search, the advisor's fields, the running code) and what is still open
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
 - pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
+- privacy-request-by-api.md: Plan (owner 2026-12-30, poll 13513): a connected system opens a personal data erasure request over the API and a person decides it in the Privacy centre; the route's rules, steps PRA1-PRA2
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
 - product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
 - product-attribute-kinds-steps.md: Steps AK1-AK11 of the plan product-attribute-kinds: the model, the attribute form, the two product pages, the list, Edit Product, the view switch, what leaves the shop, pictures
 - product-attribute-kinds.md: Plan (owner 2026-12-25): product attributes get a kind (colour, swatch, buttons), a use (choice, quality, a way to look at the product) and a meaning; pictures get an order and an alt text
-- product-unit-price.md: Plan (owner 2026-12-28, poll 614, #19491): a product's content amount and unit, and the price per kilo, litre, metre or piece beside its price; steps UP1-UP7
 - qr-reader-own.md: Plan (owner 2026-12-24, poll 433): a QR reader of our own in JavaScript, no library, first for the event door on iPhone Safari, made so other screens can use it; steps QR1-QR4
-- record-likes.md: Plan (owner 2026-12-28, polls 614 and 615, #19378): a signed-in member likes a record once; the count on the record page and in lists, a list ordered by likes; steps RL1-RL4
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - release-trial.md: Plan (owner 2026-12-25, poll 538): the trial before the release: the update run twice beside a new install, the open version's features walked by area; what a fault becomes
@@ -232,8 +237,6 @@
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19; after the launch, a release of its own): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat
-- visitors-by-record-screens.md: Plan visitors-by-record, its screens in words: the one row of controls, the six tabs, the Overview and Content tabs, a record's own view, the dashboard card, the phone width; the drawing they follow
-- visitors-by-record.md: Plan (owner 2026-12-29): Visitors counts clicks by record (an article, a product), shows what rises and falls, and opens in six tabs with one row of controls; steps CI1-CI8
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
 - workspace-assistant-column.md: Plan (owner 2026-12-26): in the Workspace an assistant's row opens the Assistant column on the right, the talk in the centre goes, and the flow card opens the column too; AC1-AC2

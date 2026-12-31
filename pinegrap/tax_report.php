@@ -177,7 +177,7 @@ pg_page_shell([
     'heading' => lang('Tax Report'),
     'heading_description' => h(lang('The tax your orders charged and your refunds gave back, by country, tax name and rate.')),
     'cancel' => false,
-    'help' => 'commerce-cont',
+    'help' => 'commerce-cont#tax-report',
 ]) . '
 <main id="content" class="container-fluid">
     <div class="row">

@@ -163,7 +163,7 @@ function test_privacy_erase_waits_for_the_invoice()
 {
 	$erase = pg_test_function_source('pg_privacy_erase');
 
-	pg_assert_contains("(\$work->id === '') ? pg_contact_orders_to_invoice(\$scope['contact_ids']) : array()", $erase);
+	pg_assert_contains("(\$work->id === '') ? pg_contact_orders_to_invoice(\$scope['contact_ids'], pg_privacy_scope_held_except('orders', \$scope, 'orders.')) : array()", $erase);
 	pg_assert_true(strpos($erase, "'link';") < strpos($erase, "'invoice';"), 'after the live link');
 	pg_assert_true(strpos($erase, "'invoice';") < strpos($erase, 'pg_privacy_erase_run($scope, false)'), 'before the dry run, so before the apply');
 

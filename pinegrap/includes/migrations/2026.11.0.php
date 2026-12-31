@@ -447,6 +447,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_translation_attribution(); // 11.0.459
 	upgrade_2026_11_0_waited_columns();         // 11.0.460
 	upgrade_2026_11_0_order_amounts();          // 11.0.461
+	upgrade_2026_11_0_subscription_link_room(); // 11.0.462
+	upgrade_2026_11_0_order_return_period();    // 11.0.463
+	upgrade_2026_11_0_contact_number();         // 11.0.464
+	upgrade_2026_11_0_invoice_line_orders();    // 11.0.465
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -4281,7 +4285,7 @@ function upgrade_2026_11_0_subscriptions() {
 		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
 		amount           BIGINT UNSIGNED NOT NULL DEFAULT 0,
 		remote_event_id  VARCHAR(100) NULL DEFAULT NULL,
-		detail           VARCHAR(255) NOT NULL DEFAULT '',
+		detail           VARCHAR(2048) NOT NULL DEFAULT '',
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_subscription_event_remote (remote_event_id),
@@ -16696,6 +16700,125 @@ function upgrade_2026_11_0_order_amounts() {
 	}
 
 	install_note(lang('Every amount of an order has room for more than 21,474,836.47: its lines, tax, shipping, discounts, refunds, returns, gift cards and commissions. The company on an order holds up to 255 characters. No record is changed.'));
+
+}
+
+// 11.0.462 - subscription_events.detail: room for the whole address on which a
+// buyer confirms the payment of a renewal, which a payment service may make
+// longer than 255 characters (pg_subscription_confirm_link_limit(),
+// includes/fn/subscriptions.php). The table's own step (11.0.128) creates it so;
+// a database that ran that step while the column held 255 gets it here. No row
+// is changed and the column is in no index.
+function upgrade_2026_11_0_subscription_link_room() {
+
+	$detail = install_column_info('subscription_events', 'detail');
+
+	if (!is_array($detail)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'subscription_events.detail')));
+
+	} elseif (strtolower((string) $detail['Type']) === 'varchar(2048)') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'subscription_events.detail (varchar(2048))')));
+
+	} else {
+
+		install_modify_column('subscription_events', 'detail', "VARCHAR(2048) NOT NULL DEFAULT ''");
+
+	}
+
+	install_note(lang('Subscriptions: the link on which a buyer confirms the payment of a renewal is kept whole, up to 2,048 characters. No record is changed.'));
+
+}
+
+// 11.0.463 - The return period an order was sold under:
+// orders.return_period_days, the shop's own period in days on the day the order
+// was completed (pg_return_period_keep(), includes/fn/return_period.php). NULL
+// is not kept: no period of its own that day, or an order from before the
+// column, which follows the setting as it is now; no row is filled. The column
+// goes in place where the server can, else it copies the table, as 11.0.380
+// does.
+function upgrade_2026_11_0_order_return_period() {
+
+	$definition = "SMALLINT UNSIGNED NULL DEFAULT NULL";
+
+	if (!install_add_columns_instant('orders', array('return_period_days' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'return_period_days')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.return_period_days')));
+
+		}
+
+		install_add_column('orders', 'return_period_days', $definition);
+
+	}
+
+	install_note(lang('Returns: an order keeps the return period of the day it was placed, so a shorter period no longer applies to it. The orders already there follow the setting.'));
+
+}
+
+// 11.0.464 - The highest contact number ever given, kept in config_text
+// (contact_number_highest), so that a new contact never takes the number of a
+// deleted one (includes/fn/contact_number.php). It is found once: the highest
+// of the contacts table, its counter, the audit trail and the tables that keep
+// a deleted contact's number. No contact is touched; a value already kept
+// stays, for pg_contact_insert() raises it from then on.
+function upgrade_2026_11_0_contact_number() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+
+	if (pg_contact_number_kept() > 0) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_CONTACT_NUMBER_ROW)));
+
+		return;
+
+	}
+
+	// The tables are read whole on a large site, so in a pass of its own.
+	if (install_pass_spent()) {
+		install_pause(lang('The highest contact number is read in the next pass'));
+	}
+
+	$found = pg_contact_number_found();
+
+	if (($found > 0) && pg_config_text_save(PG_CONTACT_NUMBER_ROW, (string) $found)) {
+		install_ran(lang('A new contact never takes a number used before. No contact is changed.'));
+	}
+
+}
+
+// 11.0.465 - The order an invoice's line came from, erp_invoice_items.order_id,
+// so one invoice can stand for several orders (includes/erp/invoice_orders.php),
+// and a key on it. No row is filled: a line with 0 is read through its
+// invoice's header, which names the order. The column goes in place where the
+// server can, else it copies the table, as 11.0.399 does; the key is one
+// statement built over the table, so it waits for the next pass once this
+// one's budget is spent.
+function upgrade_2026_11_0_invoice_line_orders() {
+
+	$definition = "INT UNSIGNED NOT NULL DEFAULT 0";
+
+	if (!install_add_columns_instant('erp_invoice_items', array('order_id' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('erp_invoice_items', 'order_id')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_invoice_items.order_id')));
+
+		}
+
+		install_add_column('erp_invoice_items', 'order_id', $definition);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('erp_invoice_items', 'idx_order')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_invoice_items.idx_order')));
+
+	}
+
+	install_add_index('erp_invoice_items', 'idx_order', 'INDEX idx_order (order_id)');
 
 }
 

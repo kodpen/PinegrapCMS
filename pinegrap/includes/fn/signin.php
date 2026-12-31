@@ -2390,16 +2390,13 @@ function pg_signin_create_member($identity)
 
     // The provider sign-up asks no e-mail question: the new contact starts
     // unsubscribed, and other contacts with this address keep their opt_in.
-    db(
-        "INSERT INTO contacts
-        SET
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+    $contact_id = pg_contact_insert("
             first_name = '" . e($identity['first_name']) . "',
             last_name = '" . e($identity['last_name']) . "',
             email_address = '" . e($email) . "',
             " . pg_contact_opt_in_sql(false, true, 0) . ",
             timestamp = UNIX_TIMESTAMP()");
-
-    $contact_id = (int) mysqli_insert_id(db::$con);
 
     pg_audit_site_record('create', 'contacts', $contact_id);
     pg_announce_contact_created($contact_id);

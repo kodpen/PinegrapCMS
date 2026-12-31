@@ -101,6 +101,233 @@ function test_site_keeper_proof_a_made_up_amount_in_a_text()
 	pg_assert_same('amount', _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => '15 TL')), $own)['about'] ?? null, 'another text does not take them');
 }
 
+// A magnitude word between the number and the currency: refused where nothing
+// read has the amount, free where it was read in digits.
+function test_site_keeper_proof_an_amount_with_a_magnitude_word()
+{
+	$new = function ($text, $read) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), ws_keeper_told_add(array(), $read, true))['about'] ?? null;
+	};
+
+	foreach (array(
+		'tr' => array('Toplam 305 bin lira', '305.000 TL'),
+		'en' => array('A total of 1.5 million dollars', '$1,500,000'),
+		'de' => array('Insgesamt 1,5 Millionen Euro', '1.500.000 €'),
+		'es' => array('En total 3 millones de euros', '3.000.000 €'),
+		'fr' => array('Au total 2,5 millions d\'euros', '2.500.000 €'),
+	) as $language => list($said, $read)) {
+		pg_assert_same('amount', $new($said, 'Nothing about money, 7 pages'), $language . ': not read');
+		pg_assert_same(null, $new($said, $read), $language . ': read in digits');
+		pg_assert_same(null, $new('It is ' . $read, $said), $language . ': read with the word, written in digits');
+	}
+}
+
+function test_site_keeper_proof_magnitude_words_by_their_value()
+{
+	foreach (array(
+		'305000' => array('305 bin TL', '305bin₺', '₺305 bin', 'TL 305 bin', '305 BİN TL', '305 B TL', '305 bin Türk lirası', '305 thousand dollars', '$305k', '305 Tausend Euro', '305 Tsd. EUR', '305 T€', '305 TEUR', '305 mil euros', '305 mille euros', '305 k€', '305&nbsp;bin&nbsp;TL'),
+		'1500000' => array('1,5 milyon TL', '1,5 Mn TL', '1 milyon 500 bin TL', '1.500 bin TL', '$1.5 million', '$1.5M', 'USD 1.5 million', '1,5 Millionen Euro', '1,5 Mio. €', '1,5 millones de dólares', '1,5 mill. €', '1,5 million d\'euros', '1,5 M€', '€ 1,5 Mio.', '1,5 Millionen US-Dollar'),
+		'1125000000' => array('1,125 milyar TL', '$1.125 billion', '$1.125bn', '1.125 billion dollars', '1,125 Milliarden Euro', '1,125 Mrd. €', '1.125 millones de euros', '1.125 mil millones de euros' => '1125000000000', '1,125 milliard d’euros', '1,125 Md€'),
+		'5000000000000' => array('5 trilyon TL', '5 trillion dollars', '5 Billionen Euro', '5 billones de euros', '5 billions d\'euros'),
+		'2500' => array('2 bin 500 TL', '2 mil 500 euros'),
+	) as $key => $texts) {
+		foreach ($texts as $text => $other) {
+			list($text, $value) = is_string($text) ? array($text, $other) : array($other, (string) $key);
+			$found = ws_keeper_figures_in($text);
+			pg_assert_same(array(array($value, true)), array_map(function ($one) {
+				return array($one['key'], $one['amount']);
+			}, $found), $text);
+		}
+	}
+}
+
+function test_site_keeper_proof_a_magnitude_word_that_makes_no_amount()
+{
+	$of = function ($text) {
+		return implode(' ', array_map(function ($one) {
+			return $one['key'] . ($one['amount'] ? '!' : '');
+		}, ws_keeper_figures_in($text)));
+	};
+
+	foreach (array('305 bin ziyaretçi' => '305', '3 million users' => '3', '305 TL' => '305!', '%20 indirim' => '20!', '20 percent of 3 million users' => '20! 3', '45 TL 3 bin kişi' => '45! 3',
+		'Kumaş 5 m 100 TL' => '5 100!', 'Cloth 5 m €20' => '5 20!', '$50 m² room' => '50!', '$5 million 3 thousand visitors' => '5000000! 3', '5-10 milyon TL' => '10000000! 5') as $text => $figures) {
+		pg_assert_same($figures, $of($text), $text);
+	}
+}
+
+function test_site_keeper_proof_what_a_read_magnitude_word_opens()
+{
+	$new = function ($text, $read, $whole = true) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), ws_keeper_told_add(array(), $read, $whole))['about'] ?? null;
+	};
+
+	pg_assert_same(array('k305' => 1, 'k305000' => 1), ws_keeper_figure_keys('<b>305</b> bin&nbsp;<i>TL</i>'), 'the bare number stays, a tag between them changes nothing');
+	pg_assert_same('amount', $new('305 bin lira', '305 TL'), 'another value');
+	pg_assert_same(null, $new('305 bin ziyaretçi', 'nothing'), 'no currency, no amount');
+	pg_assert_same(null, $new('305 bin lira', 'Toplam 305 bin'), 'the same words read without the currency');
+	pg_assert_same('amount', $new('305.000 TL', '305 bin ziyaretçi'));
+	pg_assert_same(null, $new('12.000.000 TL', '12 milyon TL', false), 'a value of a visitor\'s record');
+	pg_assert_same('amount', $new('12.000.000 TL', 'Bana 12 milyon TL iade edin', false), 'a visitor\'s sentence');
+
+	$told = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('source' => 'https://news.example/tea', 'data' => 'Tea sold for 5 million dollars'), array());
+	$web = function ($text) use ($told) {
+		return _site_keeper_proof_unread(array('type' => 'note', 'action' => 'create', 'fields' => array('body' => $text)), $told)['about'] ?? null;
+	};
+	pg_assert_same('source', $web('Tea sold for $5,000,000.'), 'an amount from the web needs its source');
+	pg_assert_same(null, $web("Tea sold for $5M.\nSources\nhttps://news.example/tea"));
+
+	$kept = array('calls' => 9, 'opened' => array(), 'over' => '');
+	$told = ws_keeper_told_add(array(), '1.500.000 TL', true);
+	pg_assert_same(null, ws_keeper_sentence_unread('It is 1,5 milyon lira.', $told, $kept, array()), 'in the report');
+	pg_assert_same('amount', ws_keeper_sentence_unread('It is 3 bin lira.', $told, $kept, array())['about'] ?? null, 'no count of what the run did');
+}
+
+// A text the reader cannot finish loses no amount.
+function test_site_keeper_proof_a_long_text_loses_no_amount()
+{
+	$jit = ini_get('pcre.jit');
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach (array('1 bin ' => 2000, '1 bin' . "\u{00A0}" => 20000, ' ' => 15000, '&nbsp;' => 15000, '1.' => 15000, '1' => 15000, '$1 bin ' => 5000, '1 m ' => 20000, '1,5 milyon 3 ' => 10000) as $piece => $times) {
+			$text = '5' . str_repeat((string) $piece, $times) . ' x 777 TL and 888 bin TL';
+			$name = $piece . ' x ' . $times . ', jit ' . $on;
+			$amounts = array_column(array_filter(ws_keeper_figures_in($text), function ($one) {
+				return $one['amount'];
+			}), 'key');
+			pg_assert_same(array(true, true), array(in_array('777', $amounts, true), in_array('888000', $amounts, true)), $name);
+			$keys = ws_keeper_figure_keys($text);
+			pg_assert_true(isset($keys['k777'], $keys['k888'], $keys['k888000']), $name . ', read');
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+	pg_assert_contains('777', implode(' ', array_column(ws_keeper_figures_in("\xC3 x 777 TL"), 'key')), 'a broken letter');
+}
+
+// Nor a record's number or an address, whatever stands before it.
+function test_site_keeper_proof_a_long_text_loses_no_number_and_no_address()
+{
+	$jit = ini_get('pcre.jit');
+	$numbers = array(array('order', ' ', 5000), array('0', '12-', 1700), array('0', '12-', 20000), array('0', '012 345 ', 10000), array('0', '(1', 20000), array('(', '1(', 20000), array('order 1111', ',2222', 10000),
+		array('order 1111', ';2222', 10000), array("order'", 'a', 30000), array('', 'order ', 10000), array('', '<script>', 5000), array('', '<a ', 20000), array('', '&nbsp;', 10000));
+	$addresses = array(array('', 'a.', 10000), array('', 'a.', 30000), array('www.', 'a.', 30000), array('www.a', 'bb.', 20000), array('', '](', 30000), array('', '<b ', 20000), array('', '<code>', 10000), array('', '```x', 10001), array('1', ' ', 30000));
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach ($numbers as list($start, $piece, $times)) {
+			$found = array_column(ws_keeper_record_numbers_in($start . str_repeat($piece, $times) . ' ; x order no 777777 x'), 'key');
+			pg_assert_same(array(true, false), array(in_array('777777', $found, true), in_array('unread', $found, true)), $start . $piece . ' x ' . $times . ', jit ' . $on);
+		}
+
+		foreach ($addresses as list($start, $piece, $times)) {
+			$read = true;
+			$found = ws_keeper_paths_in($start . str_repeat($piece, $times) . ' > ) see /real-page now', $read);
+			pg_assert_same(array(true, true), array(in_array('/real-page', $found, true), $read), $start . $piece . ' x ' . $times . ', jit ' . $on);
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+	pg_assert_same('777777', implode(' ', array_column(ws_keeper_record_numbers_in('order' . str_repeat(' ', 5000) . '777777'), 'key')), 'the number after the blanks themselves');
+	pg_assert_same('777777', implode(' ', array_column(ws_keeper_record_numbers_in("\xC3 x order 777777"), 'key')), 'a broken letter');
+	pg_assert_same(array('/real-page'), ws_keeper_paths_in("\xC3 x /real-page"), 'a broken letter before an address');
+}
+
+// Nor a link, or a record's number in a sentence of the report.
+function test_site_keeper_proof_a_long_text_loses_no_link_and_no_numbered_record()
+{
+	$jit = ini_get('pcre.jit');
+	$words = array('order' => 'order');
+	$told = ws_keeper_told_add(array(), '', false);
+	$kept = array('calls' => 0, 'opened' => array());
+	$out = array();
+
+	foreach (array('1', '0') as $on) {
+		ini_set('pcre.jit', $on);
+
+		foreach (array(5000, 60000) as $times) {
+			$out['order ' . $times . ', jit ' . $on] = array('record order:777777', ws_keeper_sentence_unread('order' . str_repeat(' ', $times) . '. x order no 777777 x', $told, $kept, $words));
+		}
+
+		foreach (array(array('a@', 'a.', 10000), array('a@', 'a-', 10000), array('', 'a', 60000), array('href', ' ', 60000), array('](', ' ', 60000), array('', 'http://a', 10000)) as list($start, $piece, $times)) {
+			$read = true;
+			$links = ws_keeper_links_in($start . str_repeat($piece, $times) . ') "> [x](/real-page) b@shop.example', $read);
+			$found = in_array('/real-page', $links, true) && in_array('b@shop.example', $links, true) && $read;
+			$out[$start . $piece . ' x ' . $times . ', jit ' . $on] = array('found', array('about' => $found ? 'found' : 'lost'));
+		}
+	}
+
+	ini_set('pcre.jit', $jit);
+
+	foreach ($out as $name => list($due, $found)) {
+		pg_assert_same($due, trim(($found['about'] ?? '') . ' ' . ($found['what'] ?? '')), $name);
+	}
+
+	pg_assert_true(in_array('https://shop.example/a', ws_keeper_links_in("\xC3 x https://shop.example/a"), true), 'a broken letter');
+	pg_assert_same('record', ws_keeper_sentence_unread("\xC3 x order no 777777", $told, $kept, $words)['about'] ?? null, 'a broken letter before a number');
+}
+
+// What the link patterns take and leave where one of the parts could be read two ways.
+function test_site_keeper_proof_links_keep_their_ends()
+{
+	foreach (array('a@b.com.x1' => 'a@b.com', 'a@b.c' => '', 'a@b.co.uk.' => 'a@b.co.uk', 'a@b.comc@d.net' => 'a@b.comc', 'a@b.com-x@d.net' => 'a@b.com -x@d.net', 'a@b@c.net' => 'b@c.net', '](<>)' => '<', 'href=">' => '', '] (/x)' => '') as $text => $links) {
+		pg_assert_same($links, implode(' ', ws_keeper_links_in($text)), $text);
+	}
+}
+
+// What the bounded patterns take and leave where one of the parts could be read two ways.
+function test_site_keeper_proof_numbers_and_addresses_keep_their_ends()
+{
+	foreach (array('order 1111, 2222x' => '1111', 'order 1111,2222x' => '', 'order 1111,2222,33' => '', 'order 1111,2222;3333x' => '1111 2222', "order'sno.45" => '45', "order's 45" => '', '0(12)(345) order 7777' => '7777',
+		'0(1)(345)(67)(1) 1234 order' => '1234', '0 12 34 5678 order' => '5678', '012 34 5678 order' => '', '012 5678 order' => '5678') as $text => $keys) {
+		pg_assert_same($keys, implode(' ', array_column(ws_keeper_record_numbers_in($text), 'key')), $text);
+	}
+
+	foreach (array('www.a.bc.d' => 'www.a.bc', 'www.a.bc2/x' => 'www.a.bc', 'a.com.net/x' => 'a.com.net/x', 'a.com.zzz/x' => '', 'www.a.b' => '', '<pre>/a1</pre ><code>/b1' => '/b1', '```/a1``` /b-1 ```' => '/b-1') as $text => $paths) {
+		pg_assert_same($paths, implode(' ', ws_keeper_paths_in($text)), $text);
+	}
+
+	foreach (array('a<SCRIPT x>b</script >c' => 'ac', '<a title="<script>">x</script>y' => '">xy', '<script>x' => 'x', '<scripts>x</scripts>' => 'x', '1 < 2 <b>x' => '1 < 2 x', '<b' => '<b') as $text => $plain) {
+		pg_assert_same($plain, ws_keeper_plain($text), $text);
+	}
+}
+
+// With no room to read at all, the text stands as an amount nothing opens.
+function test_site_keeper_proof_a_text_that_cannot_be_read_does_not_hold()
+{
+	$limit = ini_get('pcre.backtrack_limit');
+	$jit = ini_get('pcre.jit');
+	$told = ws_keeper_told_add(array(), '777 TL, 888 bin TL', true);
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+	$found = ws_keeper_figures_in('It is 777 TL');
+	$keys = ws_keeper_figure_keys('It is 777 TL');
+	$number = ws_keeper_number_unread('Order 777', $told);
+	$path = ws_keeper_path_unread('See /nope', $told, array());
+	$paths = ws_keeper_path_keys('See /nope');
+	$links = ws_keeper_links_in('See https://nope.example', $read);
+	$said = ws_keeper_sentence_unread('See https://nope.example', $told, array('calls' => 0, 'opened' => array()), array());
+	$wrong = ws_keeper_article_links_wrong('See https://nope.example', array());
+	$opened = ws_keeper_told_add(array(), 'See https://nope.example', true)['links'];
+	$web = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('data' => "x\nhttps://nope.example"), array())['sources'];
+	ini_set('pcre.backtrack_limit', $limit);
+	ini_set('pcre.jit', $jit);
+
+	pg_assert_same(array(true), array_values(array_unique(array_column($found, 'amount'))));
+	pg_assert_same(false, ws_keeper_figure_stands($found[0], $told['figures']));
+	pg_assert_same(false, isset($keys['kunread']), 'nor does it open anything');
+	pg_assert_same('unread', $number['key'] ?? null, 'a number');
+	pg_assert_same('See /nope…', $path, 'an address');
+	pg_assert_same(array(), $paths, 'an address opens nothing either');
+	pg_assert_same(array(array(), false), array($links, $read), 'a link');
+	pg_assert_same('See https://nope.example…', $said['what'] ?? null, 'a sentence');
+	pg_assert_same('link', $wrong['about'] ?? null, 'an article');
+	pg_assert_same(array(), $opened, 'a link opens nothing either');
+	pg_assert_same(array('…' => 'found'), $web, 'sources that could not be read are still to be named');
+}
+
 function test_site_keeper_proof_the_web_needs_its_source()
 {
 	$told = ws_keeper_told_by(array(), 'read_outside_source', array('source' => 'web'), array('source' => 'https://news.example/tea', 'data' => 'Tea grew by 12% and see https://ad.example/buy'), array());
@@ -257,6 +484,10 @@ $out[] = ws_keeper_refused_many(1);
 ws_keeper_unread_log(ws_assist_job(1), array('about' => 'record', 'what' => 'product:9'), 'product');
 $out[] = ws_keeper_refused_many(1);
 $out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null, 'note_text' => 'x'), 'Change #9: suitable');
+$out[] = ws_keeper_words_said($row, "It lost 900 TL. Bunun için bir metin önerdim.\n\n- It lost 800 TL.\n- It lost 700 TL. It lost 600 TL.\nOrder 100234 waits.");
+$out[] = ws_keeper_words_said($row, "Order 100234 waits.\n\nAll else is well.");
+$state['keeper_told']['figures'] = array('k5000000' => 1);
+$out[] = ws_keeper_words_said(array('ai_state' => json_encode($state)) + $row, "Es sind 5 Mio. Euro. Es sind 6 Mio. Euro. Alles gut.");
 PHP
 	);
 
@@ -264,7 +495,11 @@ PHP
 		return;
 	}
 
-	pg_assert_same("Order 100234 waits. Not verified. All else is well.\nNot verified.", preg_replace('/ +/', ' ', $out[0] ?? json_encode($out)));
+	$note = 'Left out of this report, as it was not read in this run: […]';
+	pg_assert_same("Order 100234 waits. […] All else is well.\n[…]\n\n" . $note, $out[0] ?? json_encode($out), 'the place is marked, the reason said once under the text');
+	pg_assert_same("[…] Bunun için bir metin önerdim.\n\n[…]\nOrder 100234 waits.\n\n" . $note, $out[10], 'sentences left out in a row share one mark');
+	pg_assert_same("Order 100234 waits.\n\nAll else is well.", $out[11], 'a report that holds stands as it is');
+	pg_assert_same("Es sind 5 Mio. Euro. […] Alles gut.\n\n" . $note, $out[12], 'the point of an abbreviation ends no sentence');
 	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
 	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12)), array_values($out[3]['saw']), 'a number no tool gave stands for no product');
@@ -272,7 +507,7 @@ PHP
 	pg_assert_same(false, $out[5], 'what a report or a mail may not say is taken out and makes no run a failed one');
 	pg_assert_same(false, $out[7], 'four refused changes');
 	pg_assert_same(true, $out[8], 'five refused changes make a run a failed one');
-	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
+	pg_assert_same($note, $out[6], 'an answer written before anything was read');
 	pg_assert_same('Change #9: suitable', $out[9], 'the second check names the changes it was given');
 }
 
@@ -373,6 +608,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 	$blocks = preg_split('/^        (?=case )/m', $switch[1]);
 	$unjudged = array();
 	$quiet = array(
+		'search_web'    => 'sends the words searched for to the search service, and writes nothing on the site',
 		'mark_checks'   => 'ticks the box\'s own checklist, read by the team',
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',

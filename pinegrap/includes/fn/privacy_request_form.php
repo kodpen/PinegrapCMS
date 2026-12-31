@@ -460,7 +460,7 @@ function pg_privacy_request_proof_row($id)
         return null;
     }
 
-    $row = db_item("SELECT id, kind, status, source, email, received_at, due_at FROM privacy_requests WHERE id = '" . (int) $id . "'");
+    $row = db_item("SELECT id, kind, status, source, email, contact_id, received_at, due_at FROM privacy_requests WHERE id = '" . (int) $id . "'");
 
     return is_array($row) ? $row : null;
 }
@@ -481,7 +481,12 @@ function pg_privacy_request_prove(array $request)
     $now = time();
     $changes = array('status' => 'open', 'received_at' => $now, 'due_at' => pg_privacy_request_due_at($now));
 
-    if (db_q("UPDATE privacy_requests SET status = 'open', received_at = ?, due_at = ? WHERE (id = ?) AND (status = 'unproven') AND (received_at = 0)", array($now, $changes['due_at'], (int) $request['id'])) === false) {
+    // The contact is the one of the day the request was sent, not of today.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $sent_at = (int) $request['due_at'] - (pg_privacy_request_limits()['sweep_days'] * 86400);
+    $changes['contact_id'] = pg_privacy_number_then($request['contact_id'], $sent_at);
+
+    if (db_q("UPDATE privacy_requests SET status = 'open', received_at = ?, due_at = ?, contact_id = ? WHERE (id = ?) AND (status = 'unproven') AND (received_at = 0)", array($now, $changes['due_at'], $changes['contact_id'], (int) $request['id'])) === false) {
         return false;
     }
 

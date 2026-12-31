@@ -318,8 +318,9 @@ function test_workspace_assist_reading_pick()
 function test_workspace_assist_reading_first_step_small()
 {
 	// read_watch is offered to a job whose box names watchers, read_stuck_pages
-	// to the duty "Mend the pages", no other.
-	$groups = array_diff_key(ws_assist_reading_groups(), array('watch' => 0, 'stuck' => 0));
+	// to the duty "Mend the pages", no other. The web is offered to Pinegrap AI
+	// alone, on a site whose licence carries searches.
+	$groups = array_diff_key(ws_assist_reading_groups(), array('watch' => 0, 'stuck' => 0, 'web' => 0));
 	$size = function ($given) use ($groups) {
 		return strlen(json_encode(ws_ai_load_tools_tool(array_map(function ($group) {
 			return $group['named'] ?? $group['tools'];

@@ -244,6 +244,7 @@ function pg_panel_shared_component($request, $action)
                     ? ', system_region_config = NULL'
                     : ", system_region_config = '" . e($sc_src_cfg) . "'";
             }
+            $sc_cfg_before = db_value("SELECT system_region_config FROM shared_components WHERE id = '$sc_id' LIMIT 1");
             $sc_before = pg_audit_fetch('shared_components', $sc_id);
             db("UPDATE shared_components
                     SET tree_json = '" . e($sc_tree) . "'" . $sc_cfg_clause . ", updated_at = " . time() . "
@@ -253,6 +254,9 @@ function pg_panel_shared_component($request, $action)
             if ($sc_src_cfg !== false) {
                 // Site health reads the widgets' settings.
                 pg_system_status_forget();
+                // Records a widget includes in the translation no more.
+                require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+                pg_tr_widget_records_saved($sc_cfg_before);
             }
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
@@ -388,6 +392,7 @@ function pg_panel_shared_component($request, $action)
                 respond(array('status' => 'error', 'message' => pg_shared_component_gone_message()));
             }
             $sc_cfg_val = ($sc_src_cfg === null) ? 'NULL' : "'" . e($sc_src_cfg) . "'";
+            $sc_cfg_before = db_value("SELECT system_region_config FROM shared_components WHERE id = '$sc_id' LIMIT 1");
             $sc_before = pg_audit_fetch('shared_components', $sc_id);
             db("UPDATE shared_components
                     SET system_region_config = $sc_cfg_val, updated_at = " . time() . "
@@ -395,6 +400,9 @@ function pg_panel_shared_component($request, $action)
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
             // Site health reads the widgets' settings.
             pg_system_status_forget();
+            // Records a widget includes in the translation no more.
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+            pg_tr_widget_records_saved($sc_cfg_before);
             respond(array('status' => 'success'));
             break;
 
@@ -539,8 +547,11 @@ function pg_panel_shared_component($request, $action)
                 if (!isset($sc_folder_edit[$sc_folder])) {
                     $sc_folder_edit[$sc_folder] = ((int)$user['role'] <= 3) && pg_folder_edit_access($sc_folder, (int)$user['id'], (int)$user['role']);
                 }
-                $sc_form_rows[$sc_i]['may_collection'] = (pg_coll_ready()
-                    && pg_coll_switch_allowed((int)$user['role'], $sc_folder_edit[$sc_folder], $sc_form_row['form_name'] !== null)) ? 1 : 0;
+                $sc_form_may = pg_coll_switch_allowed((int)$user['role'], $sc_folder_edit[$sc_folder], $sc_form_row['form_name'] !== null);
+                $sc_form_rows[$sc_i]['may_collection'] = (pg_coll_ready() && $sc_form_may) ? 1 : 0;
+                // Whether this person may change the form's fields, so also
+                // each field's "Include in translation" switch.
+                $sc_form_rows[$sc_i]['may_fields'] = $sc_form_may ? 1 : 0;
             }
             respond(array('status' => 'success', 'forms' => _sc_flag_binned_pages($sc_form_rows)));
             break;

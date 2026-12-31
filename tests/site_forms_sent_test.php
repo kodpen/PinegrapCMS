@@ -143,7 +143,7 @@ function test_site_forms_sent_every_address_form_asks_for_places()
 		'express_order.php' => array("pg_address_liveform_places(\$liveform, 'billing_');", 'fn/order_billing.php'),
 		'my_account_profile.php' => array("pg_address_liveform_places(\$liveform, 'business_');", 'pg_member_profile_save('),
 		'update_address_book.php' => array('pg_address_liveform_places($liveform);', 'pg_address_book_save('),
-		'affiliate_sign_up_form.php' => array('pg_address_liveform_places($liveform);', 'INSERT INTO contacts'),
+		'affiliate_sign_up_form.php' => array('pg_address_liveform_places($liveform);', 'pg_contact_insert('),
 	);
 
 	foreach ($forms as $file => $parts) {

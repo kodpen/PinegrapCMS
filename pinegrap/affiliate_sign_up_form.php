@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_link.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 pg_widget_load('affiliate_sign_up');
 
 // With the program switched off nobody applies: the form would approve an
@@ -337,70 +338,44 @@ if (!isset($_POST['submit'])) {
             }
             
             // The form asks for no opt-in, so the contact starts off, marked.
-            $opt_in_columns = pg_contact_opt_in_columns(false, true, 0);
-
-            // create contact
-            $query = "INSERT INTO contacts (
-                         " . implode(', ', array_keys($opt_in_columns)) . ",
-                         first_name,
-                         last_name,
-                         business_address_1,
-                         business_address_2,
-                         business_city,
-                         business_state,
-                         business_zip_code,
-                         business_country,
-                         business_phone,
-                         business_fax,
-                         email_address,
-                         affiliate_name,
-                         company,
-                         website,
-                         affiliate_approved,
-                         affiliate_code,
-                         user,
-                         timestamp)
-                     VALUES (
-                         '" . implode("', '", $opt_in_columns) . "',
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         ?,
-                         UNIX_TIMESTAMP())";
-            $result = db_q($query, array(
-                (string) $liveform->get_field_value('first_name'),
-                (string) $liveform->get_field_value('last_name'),
-                (string) $liveform->get_field_value('address_1'),
-                (string) $liveform->get_field_value('address_2'),
-                (string) $liveform->get_field_value('city'),
-                (string) $liveform->get_field_value('state'),
-                (string) $liveform->get_field_value('zip_code'),
-                (string) $liveform->get_field_value('country'),
-                (string) $liveform->get_field_value('phone_number'),
-                (string) $liveform->get_field_value('fax_number'),
-                (string) $liveform->get_field_value('email_address'),
-                (string) $liveform->get_field_value('affiliate_name'),
-                pg_aff_company($liveform->get_field_value('affiliate_name'), '', ''),
-                (string) $liveform->get_field_value('affiliate_website'),
-                (string) $affiliate_approved,
-                (string) $liveform->get_field_value('affiliate_code'),
+            $contact_id = pg_contact_insert(
+                pg_contact_opt_in_sql(false, true, 0) . ",
+                first_name = ?,
+                last_name = ?,
+                business_address_1 = ?,
+                business_address_2 = ?,
+                business_city = ?,
+                business_state = ?,
+                business_zip_code = ?,
+                business_country = ?,
+                business_phone = ?,
+                business_fax = ?,
+                email_address = ?,
+                affiliate_name = ?,
+                company = ?,
+                website = ?,
+                affiliate_approved = ?,
+                affiliate_code = ?,
+                user = ?,
+                timestamp = UNIX_TIMESTAMP()",
+                array(
+                    (string) $liveform->get_field_value('first_name'),
+                    (string) $liveform->get_field_value('last_name'),
+                    (string) $liveform->get_field_value('address_1'),
+                    (string) $liveform->get_field_value('address_2'),
+                    (string) $liveform->get_field_value('city'),
+                    (string) $liveform->get_field_value('state'),
+                    (string) $liveform->get_field_value('zip_code'),
+                    (string) $liveform->get_field_value('country'),
+                    (string) $liveform->get_field_value('phone_number'),
+                    (string) $liveform->get_field_value('fax_number'),
+                    (string) $liveform->get_field_value('email_address'),
+                    (string) $liveform->get_field_value('affiliate_name'),
+                    pg_aff_company($liveform->get_field_value('affiliate_name'), '', ''),
+                    (string) $liveform->get_field_value('affiliate_website'),
+                    (string) $affiliate_approved,
+                    (string) $liveform->get_field_value('affiliate_code'),
                 (string) $user_id)) or output_error('Query failed.');
-
-            // get contact id so we can connect user to contact
-            $contact_id = mysqli_insert_id(db::$con);
 
             // An opt-out of the address holds for the new contact as well; its
             // own 0 is none.

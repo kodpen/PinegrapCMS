@@ -2125,20 +2125,20 @@ function pg_cf_rich_text_flag($wanted, $type, $stored = null)
  * 0 when they are left as they were typed (icon names, codes, JSON).
  *
  * Only a text box or a text area has its answers translated, so any other
- * field is 1. $wanted is the control's `_cf.translate`: true or false once
- * the designer's switch has been used. null means the control does not say
- * (a tree drawn before the switch existed, a field set on the classic field
- * screen): the stored row ($stored, with `translate_values` when the column
- * was read) keeps its flag, and a new field is included.
+ * field is 1. The row is the record: $stored, with `translate_values` when
+ * the column was read, keeps its flag whatever the design says, so an open
+ * tab or an earlier version of the page never puts a switch back
+ * (pg_tr_field_switch_set() writes it). $wanted, the control's
+ * `_cf.translate`, is the first value of a new row; null means the control
+ * does not say, and the field is included.
  */
 function pg_cf_translate_flag($wanted, $type, $stored = null)
 {
     if (!in_array((string)$type, array('text box', 'text area'), true)) return 1;
-    if ($wanted === null) {
-        return (is_array($stored) && isset($stored['translate_values'])
-                && (string)$stored['translate_values'] === '0') ? 0 : 1;
+    if (is_array($stored) && isset($stored['translate_values'])) {
+        return ((string)$stored['translate_values'] === '0') ? 0 : 1;
     }
-    return $wanted ? 1 : 0;
+    return ($wanted === null || $wanted) ? 1 : 0;
 }
 
 /**
@@ -2283,9 +2283,9 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
             $set['validation_message'] = mb_substr((string)(isset($f['regex_message']) ? $f['regex_message'] : ''), 0, 255);
         }
         if ($has_translate) {
-            // Three-state like `wysiwyg`: a text field whose control does not
-            // say keeps the row's flag, so a save never resets it. A field
-            // saved as another type is written as 1 and comes back included.
+            // A row that is there keeps its flag; the control's is the first
+            // value of a new one. A field saved as another type is written
+            // as 1 and comes back included.
             $set['translate_values'] = pg_cf_translate_flag(
                 array_key_exists('translate', $f) ? $f['translate'] : null, $type,
                 ($id > 0 && isset($existing[$id])) ? $existing[$id] : null);
@@ -2374,6 +2374,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $result['lost_values'] += $count;
         pg_form_answers_delete_field((int)$id);
     }
+
+    // Fields taken out of the translation, or no text fields any more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_form_fields_saved($page_id);
 
     // The pretty URL state before the settings are written: turning it on,
     // or moving the Title role or a slug kind to another field, renames the
@@ -5647,8 +5651,8 @@ function _pg_cf_legend_names($fieldset)
  * `wysiwyg` (rich text) is read for a text area only and stays null when
  * the control's `_cf` has no such key: the writer then keeps the row's own
  * flag (pg_cf_rich_text_flag()). The editor's twin is _cfFieldsOf().
- * `translate` (include the answers in translation) is three-state the same
- * way (pg_cf_translate_flag()).
+ * `translate` (include the answers in translation) is null in the same way,
+ * and only the first value of a new row (pg_cf_translate_flag()).
  * `url_param` (the page-address parameter the field starts with) is read
  * from the field's first control, like every `_cf` key, and is never written
  * to a row: the renderer reads it (pg_cf_url_prefill_values()).

@@ -26,7 +26,7 @@ The plan's holder marks lines `free`; a line without the word waits.
 - SS4 (M) after SS3: "Change" in My Account with the quote; the quote equals the charge. New `includes/fn/subscription_change.php`.
 - SS5a (S) after SS4: the mail `subscription_updated` after the customer's own change. No migration step: the action columns are plain text.
 - SS5b (M) after SS5a: the change for staff, the API and the assistant. Ready by 30 December 12:00Z, else the next version.
-- SS6 (M) after SS5b, next version: skip one delivery, or change the product, for all subscriptions of a product: run in pieces, each under its own lock, a refused one named with its reason and stopping no other, a list at the end. Screen check.
+- SS6 (M) `free` after SS5b: skip one delivery, or change the product, for all subscriptions of a product: run in pieces, each under its own lock, a refused one named with its reason and stopping no other, a list at the end. Screen check.
 - SS7 (S) after all, by the architect: the lasting lines to `commerce/`, this file deleted.
 
 ## What is left out?

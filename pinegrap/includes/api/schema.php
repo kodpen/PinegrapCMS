@@ -1570,7 +1570,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in, from the shipments block of GET /orders/{id}. Optional while the order\'s goods went to one address; required when they went to several; left out for lines that went to no address.'),
-				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {order_item_id, quantity}: lines of that delivery, each once - the lines in items of GET /orders/{id} whose ship_to_id is the delivery\'s (or, without ship_to_id, lines whose ship_to_id is null, each a ticket or goods sold at the counter) - and how many of each go back, at most what is left on the line after the order\'s other returns. pieces names which units of the line come back, by the unit of its answers or of its tickets; the refund ends exactly the tickets named, the ones not checked in first where none is. exchange_product_id is what the customer wants instead of the money: another product of the line\'s variant group that can be bought now (422 on items otherwise); null or left out is money back. It is a wish: it reserves no stock and changes nothing in the order.'),
+				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?', 'parts' => 'object[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Objects of {order_item_id, quantity}: lines of that delivery, each once - the lines in items of GET /orders/{id} whose ship_to_id is the delivery\'s (or, without ship_to_id, lines whose ship_to_id is null, each a ticket or goods sold at the counter) - and how many of each go back, at most what is left on the line after the order\'s other returns. pieces names which units of the line come back, by the unit of its answers or of its tickets; the refund ends exactly the tickets named, the ones not checked in first where none is. exchange_product_id is what the customer wants instead of the money: another product of the line\'s variant group that can be bought now (422 on items otherwise); null or left out is money back. It is a wish: it reserves no stock and changes nothing in the order. parts, a list of {product_id, quantity}, returns parts of a set the buyer kept when the set came back (kept_quantity in parts of that return), with quantity 0 or left out: the refund is the share those parts took off the first one.'),
 				array('name' => 'reason',     'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_return_reasons()), 'required' => true, 'description' => 'Why the goods go back.'),
 				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The customer\'s words. Required with reason other.'),
 				array('name' => 'notify',     'in' => 'body', 'type' => 'bool', 'description' => 'true sends the customer the "we received your return request" mail My Account sends. Left out it does not.'),
@@ -2145,7 +2145,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a customer',
-			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates, as the contact screen does - for an erasure request received outside the panel. It cannot be undone. Orders keep their own copy of the billing and shipping details. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), one whose finished order has no invoice yet (customer_has_order_to_invoice).',
+			'description' => 'Removes the address-book record with its contact groups, opt-in rows and tax exemption certificates. It cannot be undone. What stays: the forms they submitted, the order\'s own copy of the billing and shipping details, site chats and the line in the audit trail. An erasure request (open it with POST /privacy/requests) is finished in the panel, under Personal data erasure. Refused with 409: a user account\'s own contact (customer_has_account), one linked to an ERP account (customer_has_erp_account), a finished order without an invoice (customer_has_order_to_invoice).',
 			'details' => 'An order without an invoice holds its contact only while accounting is on; invoice or cancel the order first. Sends customer.deleted. POST /customers/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
@@ -5665,12 +5665,33 @@ function api_schema() {
 			'handler' => 'api_privacy_requests_list',
 			'returns' => array('list' => 'PrivacyRequest'),
 			'summary' => 'Requests about personal data',
-			'description' => 'The Privacy centre\'s request box: requests of a person about their personal data, newest first. view: open (the default), ending (open and due within 7 days), answered (answered or refused), all. Only requests whose sender proved the address are listed. days_left counts whole days to due_at while open (negative when overdue). message and answer come only with GET /privacy/requests/{id}. Read only: answering, erasing and refusing stay in the panel.',
-			'details' => 'kind is information, correction, erasure, objection or other; source form, account, staff or marketplace (an eBay notice that its member closed their account); result sent, erased or refused once closed. due_at is 30 days after received_at. email, name, contact_id and user_id are the person\'s; assigned_user_id is the panel user who handles it. 503 service_unavailable before the database update that adds requests.',
+			'description' => 'The Privacy centre\'s request box: requests of a person about their personal data, newest first. view: open (the default), ending (open and due within 7 days), answered (answered or refused), all. A request from the site\'s form is listed once its sender proved the address. days_left counts whole days to due_at while open (negative when overdue). message and answer come only with GET /privacy/requests/{id}. Read only: answering, erasing and refusing stay in the panel.',
+			'details' => 'kind is information, correction, erasure, objection or other; source form, account, staff, marketplace (an eBay notice that its member closed their account) or api (an application opened it; nobody proved the address); result sent, erased or refused once closed. due_at is 30 days after received_at. email, name, contact_id and user_id are the person\'s; assigned_user_id is the panel user who handles it. 503 service_unavailable before the database update that adds requests.',
 			'params'  => array(
 				array('name' => 'view',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'ending', 'answered', 'all'), 'default' => 'open', 'description' => 'open (the default), ending, answered or all.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same view.')
+			)
+		),
+
+		array(
+			'id'      => 'privacy.requests.create',
+			'method'  => 'POST',
+			'path'    => '/privacy/requests',
+			'scope'   => 'privacy:write',
+			'handler' => 'api_privacy_request_open',
+			'dry_run' => true,
+			'returns' => 'PrivacyRequest',
+			'status'  => array(201, 200),
+			'summary' => 'Open a personal data erasure request',
+			'description' => 'Opens a request to erase a person\'s data and tells the managers. It erases nothing and mails nobody: a person checks who asks and decides it in the panel\'s Privacy centre, within 30 days of received_on. While an erasure request for the same address is open, whatever its source, nothing is written and that request is answered with 200; a new one is 201.',
+			'details' => 'The request has the source api and no verified_at: the address counts as not proven until staff checks it. Follow it with GET /privacy/requests/{id} (scope privacy:read): once closed, its result is erased, sent or refused. Only erasure requests can be opened; another kind is 422. 503 service_unavailable before the database update that adds requests, or while another call opens one for the same address.',
+			'params'  => array(
+				array('name' => 'email',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The person\'s e-mail address.'),
+				array('name' => 'name',        'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The person\'s name.'),
+				array('name' => 'message',     'in' => 'body', 'type' => 'string', 'max_length' => 10000, 'description' => 'What the person wrote, for who decides.'),
+				array('name' => 'received_on', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'Y-m-d, in the site\'s time: the day the person asked, never in the future. Left out: now.'),
+				array('name' => 'kind',        'in' => 'body', 'type' => 'enum', 'values' => array('erasure'), 'default' => 'erasure', 'description' => 'erasure, the only kind.')
 			)
 		),
 

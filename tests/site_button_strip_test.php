@@ -92,3 +92,74 @@ function test_site_button_box_goes_under_an_open_editor_dialog()
 	pg_assert_same(1, preg_match('/z-index: (\d+) !important;/', $panel, $match), 'the editor\'s drop-downs are lifted');
 	pg_assert_true(isset($match[1]) && ((int) $match[1] > 99999999), 'over the pencils and the arrow');
 }
+
+function site_button_strip_guide()
+{
+	if (!function_exists('pg_site_box_guide_html')) {
+		$file = dirname(__DIR__) . '/pinegrap/includes/fn/site_button_box.php';
+
+		if (is_file($file)) {
+			require_once($file);
+		}
+	}
+
+	return function_exists('pg_site_box_guide_html');
+}
+
+// The guide's link: named and described for a screen reader and a mouse, in a
+// new tab.
+function test_site_button_box_guide_link_has_a_name_and_an_address()
+{
+	pg_assert_true(site_button_strip_guide(), 'pg_site_box_guide_html() exists');
+	$html = pg_site_box_guide_html('/panel/agent_guide.php?a=1&b=2');
+
+	pg_assert_same(1, substr_count($html, '<a '), 'one link');
+	pg_assert_true(strpos($html, 'id="software_agent_guide_link"') !== false, 'with its own id');
+	pg_assert_true(strpos($html, 'href="/panel/agent_guide.php?a=1&amp;b=2"') !== false, 'to the address it is given');
+	pg_assert_true(strpos($html, 'target="_blank" rel="noopener"') !== false, 'in a new tab');
+	pg_assert_true(strpos($html, 'title="' . h(lang('AI agent guide')) . '"') !== false, 'a tooltip');
+	pg_assert_true(strpos($html, 'aria-label="' . h(lang('AI agent guide')) . '"') !== false, 'a name');
+}
+
+// On a page of another language the name stays in the panel's: staff read it.
+function test_site_button_box_guide_link_is_worded_for_staff()
+{
+	$source = site_button_strip_source('includes/fn/site_button_box.php');
+
+	pg_assert_true((bool) preg_match('/pg_staff_lang\(function \(\) \{\s*return lang\(\'AI agent guide\'\);/', $source), 'worded inside pg_staff_lang()');
+}
+
+// Inside the branch only the toolbar's viewers reach, between the full-screen
+// button and the collapse arrow.
+function test_site_button_box_guide_link_stands_before_the_arrow()
+{
+	$page = site_button_strip_source('get_page.php');
+	$staff = strpos($page, "if (\$toolbar == true)\n");
+	$full = strpos($page, 'id="software_fullscreen_toggle"');
+	$link = strpos($page, 'pg_site_box_guide_html(pg_agent_guide_url())');
+	$arrow = strpos($page, 'id="softwareminimizebuttons"');
+
+	pg_assert_same(1, substr_count($page, 'pg_site_box_guide_html(pg_agent_guide_url())'), 'drawn once');
+	pg_assert_true($staff !== false && $staff < $link, 'only with the toolbar');
+	pg_assert_true($full !== false && $full < $link && $link < $arrow, 'after full screen, before the arrow');
+	pg_assert_true(strpos($page, 'pg_site_box_guide_css()') !== false, 'with its rules');
+}
+
+// A site's theme writes rules for every link; none may reach this one. It
+// folds away with the box and shows where the keyboard is.
+function test_site_button_box_guide_link_keeps_its_own_look()
+{
+	pg_assert_true(site_button_strip_guide(), 'pg_site_box_guide_css() exists');
+	$css = pg_site_box_guide_css();
+	$rule = site_button_strip_block($css, '#software_pinegrap_button_container #software_agent_guide_link{');
+
+	pg_assert_true(strpos($rule, 'all: initial !important;') !== false, 'the theme\'s link rules are dropped');
+	pg_assert_true(strpos($rule, 'width: 32px !important;') !== false && strpos($rule, 'height: 40px !important;') !== false, 'the size of the other buttons');
+	pg_assert_same(substr_count($rule, ";\n"), substr_count($rule, " !important;\n"), 'over a theme\'s own !important');
+	pg_assert_true(strpos($css, '#software_agent_guide_link::after{') !== false && strpos($css, 'content: none !important;') !== false, 'no mark a theme adds to outside links');
+	pg_assert_true((bool) preg_match('/\.collapsed #software_agent_guide_link\{\s*display: none !important;/', $css), 'folded with the box');
+
+	$ring = site_button_strip_block($css, '#software_pinegrap_button_container button:focus-visible,');
+	pg_assert_true(strpos($ring, '#software_agent_guide_link:focus-visible{') !== false && strpos($ring, 'outline: 2px solid #1976d2 !important;') !== false, 'the keyboard\'s place is seen on every button, over a theme\'s ring');
+	pg_assert_true(strpos($css, "'") === false, 'no quote: the page\'s style block is a quoted string');
+}

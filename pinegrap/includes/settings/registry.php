@@ -578,7 +578,7 @@ function pg_settings_categories()
                 'pgset-ws-people'      => pg_settings_keywords(lang('workspace, team, team members, job title, hours a day, working days, not in the team')),
                 'pgset-ws-labels'      => pg_settings_keywords(lang('workspace, label, labels, task labels, tone, colour, archive')),
                 'pgset-ws-defaults'    => pg_settings_keywords(lang('workspace, working day, working days, hours, week, estimate, planning board, default')),
-                'pgset-ws-calendar'    => pg_settings_keywords(lang('workspace, holiday, holidays, days off, working calendar, calendar feed')),
+                'pgset-ws-calendar'    => pg_settings_keywords(lang('workspace, holiday, holidays, days off, leave, give leave, working calendar, calendar feed')),
             ),
             'lists' => array(
                 'ws_workdays' => 1,

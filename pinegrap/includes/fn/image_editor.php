@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu', 'lock');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'langtexts', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu', 'lock');
 }
 
 /**
@@ -133,6 +133,7 @@ function pg_image_editor_strings_core()
         'colorPurple'    => lang('Purple'),
         'loading'        => lang('Opening the image…'),
         'loadError'      => lang('The image could not be opened.'),
+        'tryAgain'       => lang('Try again'),
         'unsavedTitle'   => lang('Close without saving?'),
         'unsavedText'    => lang('Your changes to this image will be lost.'),
         'keepEditing'    => lang('Keep editing'),
@@ -195,6 +196,25 @@ function pg_image_editor_decimal()
 }
 
 /**
+ * Whether the texts of a picture saved into Files are translated here: the
+ * versions and the translation's tables are in place and the site has a
+ * target language written left to right, the only ones a picture is drawn in.
+ * A site of one language is answered from pg_tr_languages() alone.
+ *
+ * @return bool
+ */
+function pg_image_editor_text_languages()
+{
+    if (count(pg_tr_languages()) === 0) {
+        return false;
+    }
+
+    pg_picture_load();
+
+    return pg_file_versions_ready() && pg_picture_tr_ready() && pg_picture_tr_store_ready() && (count(pg_picture_tr_languages()) > 0);
+}
+
+/**
  * What the loader and the editor read from window.pgImageEditorConfig.
  *
  * @return array
@@ -217,6 +237,9 @@ function pg_image_editor_config()
         'serverColor' => class_exists('Imagick'),
         // The Sticker tool's icons: the font and its name => code point map.
         'icons'   => pg_image_editor_icon_urls(),
+        // Whether the site draws pictures in other languages: the Text
+        // tool's note says so (M.textsTranslated()).
+        'textLanguages' => pg_image_editor_text_languages(),
         // The Text panel's font pairs, read when the panel first opens.
         'fontPairs' => pg_image_editor_font_pairs_url(),
         // The Sticker tool's element sets, read when the panel first opens.
@@ -1259,8 +1282,8 @@ function pg_image_editor_record($mode, $name, $folder, $type, $replaced, $user)
         $id = (int) $replaced['id'];
         $before = pg_audit_fetch('files', $id);
         $saved = $dimensions
-            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
-            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($bytes, (int) $user['id'], $id));
+            ? db_q("UPDATE files SET size = ?, image_width = ?, image_height = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, $width, $height, (int) $user['id'], $id))
+            : db_q("UPDATE files SET size = ?, optimized = 0, user = ?, timestamp = " . pg_file_next_stamp_sql() . " WHERE id = ?", array($bytes, (int) $user['id'], $id));
 
         if (!$saved) {
             return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
@@ -2216,6 +2239,7 @@ function pg_image_editor_strings_text()
         'textPlaceholder'     => lang('Type here'),
         'textNoteAdd'         => lang('Click anywhere on the image to add text.'),
         'textNoteEdit'        => lang('Text stays a layer; double-click it to change it later.'),
+        'textNoteLanguages'   => lang('Text layers are translated into the site\'s other languages.'),
         'textAdd'             => lang('Add text'),
         'textColor'           => lang('Text color'),
         'textFont'            => lang('Font'),
@@ -3838,6 +3862,36 @@ function pg_image_editor_strings_langview()
 }
 
 /**
+ * A language's texts in the Languages list (pg_image_editor_langtexts.js):
+ * labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_langtexts()
+{
+    return array(
+        'langTexts'           => lang('Texts'),
+        'langTextsSource'     => lang('{language} (source)'),
+        'langTextSame'        => lang('Same'),
+        'langTextSameTitle'   => lang('Keep the source word'),
+        'langTextsShared'     => lang('A text that also stands on a page is one text: its translation changes there too.'),
+        'langTextsRole'       => lang('Translations are written by a manager of the site.'),
+        'langTextsSave'       => lang('Save texts'),
+        'langTextsSaving'     => lang('Saving…'),
+        'langTextsLeave'      => lang('Leave the texts without saving?'),
+        'langTextsError'      => lang('The texts could not be saved. What you wrote is still in the boxes.'),
+        'langTextElsewhere'   => lang('This text was changed elsewhere meanwhile: these are the newer words.'),
+        'langTextsSaved'      => lang('{language}: {n} texts saved.'),
+        'langTextsSavedOne'   => lang('{language}: 1 text saved.'),
+        'langTextsDrawn'      => lang('{language}: {n} texts saved, picture drawn.'),
+        'langTextsDrawnOne'   => lang('{language}: 1 text saved, picture drawn.'),
+        'langTextsRemoved'    => lang('{language}: {n} translations removed.'),
+        'langTextsRemovedOne' => lang('{language}: 1 translation removed.'),
+        'langTextsKept'       => lang('{language}: these texts were saved already.'),
+    );
+}
+
+/**
  * Action picture_languages: the Languages list of a canvas file
  * (pg_picture_tr_languages_answer()).
  *
@@ -3846,6 +3900,17 @@ function pg_image_editor_strings_langview()
 function pg_image_editor_action_picture_languages($request, $user)
 {
     return pg_picture_tr_languages_answer($request, $user);
+}
+
+/**
+ * Action picture_language_texts: a picture's texts in a language typed in
+ * the Languages list (pg_picture_tr_texts_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_picture_language_texts($request, $user)
+{
+    return pg_picture_tr_texts_answer($request, $user);
 }
 
 /**
@@ -9287,7 +9352,7 @@ function pg_image_editor_strings_elements()
         'elementsError'          => lang('The elements could not be loaded.'),
         'elementColor'           => lang('Color'),
         'elementWidth'           => lang('Width'),
-        'elementSet_lines'       => lang('Lines'),
+        'elementSet_lines'       => (lang(array('string' => 'Lines (drawn)', 'if_known' => true)) ?? lang('Lines')),
         'elementSet_badges'      => lang('Badges'),
         'elementSet_ribbons'     => lang('Ribbons'),
         'elementSet_blobs'       => lang('Blobs'),
