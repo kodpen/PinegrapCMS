@@ -9,7 +9,8 @@ description: The Site API and MCP give the number beside every id of an order, i
 - `string?`, null for none: a cart and an order not completed have no number (stored NULL or 0), nor has a draft invoice. `came_back_order_number` is an integer, as `last_order_number` beside it.
 
 ## Who gets the number?
-- A key that may read that record: without `orders:read` the number is null on a gift card and its uses, a campaign, a subscription, a form submission, an ERP invoice and an order's profit; without `erp:read` on a refund's return invoice and a time entry. The id stays as it was.
+- A key that may read that record: without `orders:read` the number is null on a gift card and its uses, a campaign, a subscription, a form submission, a booking's deposit order, a commission (`exchange_for_order_number` too) and a recurring commission profile, an event reservation, an ERP invoice and an order's profit; without `erp:read` on a refund's return invoice and a time entry. The id stays as it was.
+- A booking's `deposit_state`, `paid_at` and `deposit_refunded` are the booking's own facts: `bookings:read` is enough for them.
 - Where the route itself asks for `orders:read` (returns, proofs, packs, cart quotes, the rhythm report) or `erp:read`, nothing more is asked.
 
 ## How is it read?
