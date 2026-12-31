@@ -141,6 +141,8 @@ function erp_overdue_column_exists() { return true; }
 function erp_base_currency() { return 'USD'; }
 function erp_store_credit_posted() { return array('amount' => 0, 'base' => 0); }
 function erp_held_deposit_position() { return 0; }
+// The invoice is of one order.
+function erp_invoice_order_share($invoice, $order_id) { return null; }
 function erp_invoice_returned_total() { return 0; }
 function erp_fx_day_rate() { return 1.0; }
 function erp_fx_money_sum($rows) { return array('amount' => array_sum(array_column($rows, 'amount'))); }

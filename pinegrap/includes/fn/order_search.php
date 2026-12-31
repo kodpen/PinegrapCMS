@@ -91,9 +91,14 @@ function pg_order_search_papers_sql($text)
     }
 
     $is = " = '" . escape($number) . "'";
+    $numbered = ' AND ((erp_invoices.full_number' . $is . ') OR (erp_invoices.gib_number' . $is . '))';
 
-    return 'orders.id IN (SELECT erp_invoices.order_id FROM erp_invoices WHERE (erp_invoices.order_id > 0)'
-        . ' AND ((erp_invoices.full_number' . $is . ') OR (erp_invoices.gib_number' . $is . ')))'
+    // The lines name the orders of an invoice that stands for several.
+    return 'orders.id IN (SELECT erp_invoices.order_id FROM erp_invoices WHERE (erp_invoices.order_id > 0)' . $numbered . ')'
+        . (pg_schema_has('erp_invoice_items', 'order_id')
+            ? ' OR orders.id IN (SELECT erp_invoice_items.order_id FROM erp_invoice_items INNER JOIN erp_invoices ON erp_invoices.id = erp_invoice_items.invoice_id'
+                . ' WHERE (erp_invoice_items.order_id > 0)' . $numbered . ')'
+            : '')
         . ' OR orders.id IN (SELECT erp_waybills.order_id FROM erp_waybills WHERE (erp_waybills.order_id > 0)'
         . ' AND (erp_waybills.full_number' . $is . '))';
 }

@@ -41,10 +41,9 @@ $self_action = h('edit_erp_invoice.php' . (($send_to !== '') ? '?send_to=' . url
 $invoice_id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 
 $invoice = ($invoice_id > 0)
-    ? db_item("SELECT i.*, a.title AS live_account_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office, o.order_number, o.id AS order_exists
+    ? db_item("SELECT i.*, a.title AS live_account_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON i.account_id = a.id
-        LEFT JOIN orders o ON i.order_id = o.id
         WHERE i.id = '" . $invoice_id . "' LIMIT 1")
     : null;
 
@@ -511,6 +510,11 @@ if ($_POST) {
     }
 }
 
+// The orders the invoice stands for: none on a typed one, or several.
+$invoice_orders = erp_invoice_orders_named($invoice);
+$has_orders = (count($invoice_orders) > 1);
+$only_order_id = (count($invoice_orders) === 1) ? (int) $invoice_orders[0]['id'] : 0;
+
 $lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
     FROM erp_invoice_items i
     LEFT JOIN products p ON p.id = i.product_id
@@ -623,7 +627,22 @@ $status_labels = erp_invoice_status_labels();
 // says, and sorting it away would show something the customer never received.
 $output_lines = '';
 
+if ($has_orders) {
+    foreach ($lines as $line_key => $line) {
+        $lines[$line_key]['order_id'] = erp_invoice_line_order($invoice, $line);
+    }
+
+    $lines = erp_invoice_lines_headed($lines, $invoice_orders);
+}
+
 foreach ($lines as $line) {
+    if (($line['order_heading'] ?? '') !== '') {
+        $output_lines .= '
+        <tr>
+            <th colspan="' . $output_line_columns . '" scope="colgroup" class="align-middle fg-secondary">' . h($line['order_heading']) . '</th>
+        </tr>';
+    }
+
     $discount = (int) $line['discount_amount'];
 
     // How the discount was made up: the store's campaign on the product and
@@ -694,7 +713,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
     $stock_note = '';
 
     if ($stock_rows === '') {
-        if (((string) $invoice['direction'] === 'sales') && ((int) $invoice['order_id'] > 0)) {
+        if (((string) $invoice['direction'] === 'sales') && $invoice_orders) {
             $stock_note = lang('Raised from an order: the order took the goods out of stock, so this document does not move it.');
         } elseif ((int) db_value("SELECT COUNT(*) FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' AND product_id > 0") === 0) {
             $stock_note = lang('No line is linked to a product, so stock and cost are unchanged.');
@@ -886,8 +905,8 @@ if ($can_record_receipt && (erp_remainder_refusal($invoice, $open_amount, erp_re
                             </form>';
 }
 
-$output_order = ((int) $invoice['order_id'] > 0)
-    ? erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null)
+$output_order = $invoice_orders
+    ? erp_invoice_orders_links($invoice_orders)
     : '<span class="fg-secondary">&mdash;</span>';
 
 // The quote the invoice was made from (8.58), when it is still there.
@@ -1173,9 +1192,10 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 $output_waybill_button = '';
 $output_waybill_card = '';
+$toolbar_waybills = array();
 if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelled && ((string) $invoice['status'] !== 'draft') && function_exists('erp_waybills_for_invoice')) {
-    $invoice_waybills = erp_waybills_for_invoice($invoice_id);
-    $waybill_order_id = (int) $invoice['order_id'];
+    $invoice_waybills = array_column(erp_waybills_for_invoice($invoice_id), null, 'id');
+    $waybill_order_id = $only_order_id;
     $waybill_addresses = ($waybill_order_id > 0) ? erp_waybill_addresses_read($waybill_order_id) : null;
 
     if (($waybill_addresses !== null) && $waybill_addresses['several']) {
@@ -1188,11 +1208,25 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
         $invoice_waybills = array_column(array_merge($invoice_waybills, erp_waybills_for_order($waybill_order_id)), null, 'id');
     }
 
+    // Goods of several orders leave with a note each, listed in the menu.
+    foreach ($has_orders ? $invoice_orders : array() as $waybill_order) {
+        $order_notes = erp_waybills_for_order($waybill_order['id']);
+
+        foreach ($order_notes as $order_note) {
+            $toolbar_waybills[] = '<a class="menu-item pg-link-body-emphasis" href="edit_erp_waybill.php?id=' . (int) $order_note['id'] . '"><i class="bi bi-truck me-3" aria-hidden="true"></i>' . h($order_note['full_number'] . ' (' . erp_invoice_orders_text(array($waybill_order)) . ')') . '</a>';
+            unset($invoice_waybills[(int) $order_note['id']]);
+        }
+
+        if (!$order_notes && $waybill_order['exists'] && !$erp_readonly && (erp_waybill_order_address($waybill_order['id'])['code'] !== 'no_goods')) {
+            $toolbar_waybills[] = '<a class="menu-item pg-link-body-emphasis" href="add_erp_waybill.php?order_id=' . $waybill_order['id'] . '"><i class="bi bi-truck me-3" aria-hidden="true"></i>' . h(lang(array('string' => 'Issue the delivery note of order {var:1}', 'vars' => erp_invoice_orders_text(array($waybill_order))))) . '</a>';
+        }
+    }
+
     foreach ($invoice_waybills as $invoice_waybill) {
         $output_waybill_button .= '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybill['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybill['full_number']) . '</a>';
     }
 
-    $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
+    $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly && !$has_orders) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
 
     if (($waybill_read !== null) && in_array($waybill_read['code'] ?? '', array('proof_waits', 'goods_wait'), true)) {
         $output_waybill_card = erp_waybill_invoice_card('', $waybill_read['error']);
@@ -1376,9 +1410,9 @@ if (((string) $invoice['direction'] === 'sales')
         // customer often never filled in, while the order has the address
         // the customer typed at checkout. Offered, not saved, until the
         // operator presses the button.
-        $edoc_fix_order = ((int) ($invoice['order_id'] ?? 0) > 0)
+        $edoc_fix_order = ($only_order_id > 0)
             ? (array) db_item("SELECT billing_address_1 AS address, billing_zip_code AS postcode, billing_state AS city, billing_city AS district
-                FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1")
+                FROM orders WHERE id = '" . $only_order_id . "' LIMIT 1")
             : array();
         // The document's own fields answer for themselves.
         $edoc_fix_party['carrier_title'] = (string) ($invoice['carrier_title'] ?? '');
@@ -1456,8 +1490,8 @@ if (((string) $invoice['direction'] === 'sales')
             // The shipping method is where a carrier is written once for
             // every order that ships with it: the method of the recipient
             // the invoice's carrier is read from, not of the first one.
-            $edoc_fix_method = ((int) $invoice['order_id'] > 0)
-                ? erp_order_shipment_pick(erp_order_shipment_recipients((int) $invoice['order_id']))['carrier']
+            $edoc_fix_method = ($only_order_id > 0)
+                ? erp_order_shipment_pick(erp_order_shipment_recipients($only_order_id))['carrier']
                 : null;
             $edoc_fix_method_note = (is_array($edoc_fix_method) && ((string) $edoc_fix_method['name'] !== '') && (trim((string) $edoc_fix_method['carrier_vkn']) === ''))
                 ? ' <a href="edit_shipping_method.php?id=' . (int) $edoc_fix_method['shipping_method_id'] . '" class="pg-link-body-emphasis">' . h(lang(array('string' => 'Write the carrier on the "{var:1}" shipping method once and the next orders bring it along.', 'vars' => (string) $edoc_fix_method['name']))) . '</a>'
@@ -1825,9 +1859,11 @@ if ($has_own_pdf) {
     $toolbar_more[] = '<a class="menu-item pg-link-body-emphasis" href="get_erp_invoice_pdf.php?id=' . $invoice_id . '&amp;download=1"><i class="bi bi-download me-3" aria-hidden="true"></i>' . lang('Download') . '</a>';
 }
 
-if (((string) $invoice['doc_type'] === 'invoice') && ((int) $invoice['order_id'] === 0) && !$erp_readonly) {
+if (((string) $invoice['doc_type'] === 'invoice') && !$invoice_orders && !$erp_readonly) {
     $toolbar_more[] = '<a class="menu-item pg-link-body-emphasis" href="add_erp_manual_invoice.php?copy=' . $invoice_id . '"><i class="bi bi-files me-3" aria-hidden="true"></i>' . lang('Copy') . '</a>';
 }
+
+$toolbar_more = array_merge($toolbar_more, $toolbar_waybills);
 
 if ($output_workspace_button !== '') {
     $toolbar_more[] = $output_workspace_button;
@@ -1910,7 +1946,7 @@ pg_page_shell([
                     ' . lang('Lines') . '
                 </div>
                 <div class="card-body p-0 position-relative table-responsive">
-                    <table class="table table-hover align-middle mb-0" data-pg-sort>
+                    <table class="table table-hover align-middle mb-0"' . ($has_orders ? '' : ' data-pg-sort') . '>
                         <thead>
                             <tr>
                                 <th style="width:3rem">#</th>
@@ -2071,7 +2107,7 @@ pg_page_shell([
                             <dt>' . lang('Date') . '</dt><dd>' . h(prepare_form_data_for_output($invoice['issue_date'], 'date')) . '</dd>
                             <dt>' . lang('Due Date') . '</dt><dd>' . h(prepare_form_data_for_output(((string) $invoice['due_date'] !== '0000-00-00') ? $invoice['due_date'] : $invoice['issue_date'], 'date')) . '</dd>
                             <dt>' . lang('Status') . '</dt><dd>' . h($status_labels[$invoice['status']] ?? $invoice['status']) . '</dd>
-                            <dt>' . lang('Order') . '</dt><dd>' . $output_order . '</dd>
+                            <dt>' . ($has_orders ? lang('Orders') : lang('Order')) . '</dt><dd>' . $output_order . '</dd>
                             ' . ($is_return
                                 ? '<dt>' . lang('Against Invoice') . '</dt><dd><a href="edit_erp_invoice.php?id=' . (int) $invoice['parent_invoice_id'] . '">' . h((string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice['parent_invoice_id'] . "'")) . '</a></dd>'
                                 : '') . '

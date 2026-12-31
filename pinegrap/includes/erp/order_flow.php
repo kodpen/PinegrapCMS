@@ -152,7 +152,8 @@ function erp_order_flow_buyer_card($buyer, $order_id)
  *
  * @param int $order_id
  * @return array|null  null for an order that is not there; otherwise
- *                     ['order', 'account', 'invoice', 'waybill', 'provider',
+ *                     ['order', 'account', 'invoice', 'shared' (the invoice stands for
+ *                      other orders too), 'waybill', 'provider',
  *                      'steps' => key => [label, state, title, facts, action, reason, links,
  *                                         warn (optional: offered, but read as held),
  *                                         rows (optional: a delivery step's addresses),
@@ -187,6 +188,9 @@ function erp_order_flow_state($order_id)
         $invoice = null;
     }
 
+    // What of the invoice is this order's, where it stands for others too.
+    $share = is_array($invoice) ? erp_invoice_order_share($invoice, $order_id) : null;
+
     $account_id = is_array($invoice) ? (int) $invoice['account_id'] : (int) $order['erp_account_id'];
     $account = ($account_id > 0) ? db_item("SELECT * FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1") : null;
 
@@ -214,6 +218,11 @@ function erp_order_flow_state($order_id)
         $step['state'] = 'done';
         $step['title'] = ((string) $invoice['status'] === 'draft') ? lang('Draft') : (string) $invoice['full_number'];
         $step['facts'][] = erp_money_out_currency((int) $invoice['grand_total'], strtoupper(trim((string) $invoice['currency'])));
+
+        if ($share !== null) {
+            $step['facts'][] = array('text' => erp_order_flow_shared_text($invoice, $order_id, $share));
+        }
+
         $step['links'][] = array('label' => lang('View'), 'url' => (((string) $invoice['status'] === 'draft') ? 'edit_erp_invoice_draft.php?id=' : 'edit_erp_invoice.php?id=') . (int) $invoice['id']);
         if ((string) $invoice['status'] !== 'draft') {
             $step['links'][] = array('label' => lang('PDF'), 'url' => 'get_erp_invoice_pdf.php?id=' . (int) $invoice['id'], 'blank' => true);
@@ -495,7 +504,7 @@ function erp_order_flow_state($order_id)
             . ((is_array($delivery['units']) && ($delivery['units']['waits'] || $delivery['units']['absent'])) ? ' ' . erp_waybill_units_waits_text($delivery['units']) : '')
             . ((is_array($delivery['units']) && !$delivery['units']['waits'] && !$delivery['units']['absent'] && ($delivery['units']['offered'] < $delivery['units']['left']))
                 ? ' ' . lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($delivery['units']['offered']), erp_quantity_text($delivery['units']['left'])))) : '');
-        $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
+        $step['links'][] = array('label' => lang('Write it on the form'), 'url' => (is_array($invoice) && ($share === null)) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }
     $steps['waybill'] = erp_waybill_addresses_step($step, $addresses, $complete);
 
@@ -623,6 +632,7 @@ function erp_order_flow_state($order_id)
         'order' => $order,
         'account' => $account,
         'invoice' => $invoice,
+        'shared' => ($share !== null),
         'waybill' => $waybill,
         'provider' => $provider,
         'steps' => $steps,
@@ -631,9 +641,9 @@ function erp_order_flow_state($order_id)
 }
 
 /**
- * The order's sales invoice: the one it points at, or - once that has been
- * cancelled, which unlinks it so the order can be invoiced again - the last
- * one written for it.
+ * The order's sales invoice, its own or one it shares: the one it points at,
+ * or - once that has been cancelled, which unlinks it so the order can be
+ * invoiced again - the last one written for it.
  *
  * @param array $order  id, erp_invoice_id
  * @return array|null
@@ -644,9 +654,39 @@ function erp_order_flow_invoice_row($order)
         return db_item("SELECT * FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1");
     }
 
-    return db_item("SELECT * FROM erp_invoices
-        WHERE order_id = '" . (int) $order['id'] . "' AND direction = 'sales' AND doc_type = 'invoice'
-        ORDER BY id DESC LIMIT 1");
+    $invoice_id = erp_invoice_last_of_order((int) $order['id']);
+
+    return ($invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1") : null;
+}
+
+/**
+ * What the invoice step says of an invoice the order shares.
+ *
+ * @param array $invoice
+ * @param int   $order_id
+ * @param array $share  From erp_invoice_order_share()
+ * @return string
+ */
+function erp_order_flow_shared_text($invoice, $order_id, $share)
+{
+    return lang(array('string' => 'It also stands for {var:1}; this order\'s part is {var:2}.', 'vars' => array(
+        erp_order_flow_shared_with($invoice, $order_id),
+        erp_money_out_currency($share['total'], strtoupper(trim((string) $invoice['currency']))),
+    )));
+}
+
+/**
+ * The numbers of the other orders on an invoice.
+ *
+ * @param array $invoice
+ * @param int   $order_id
+ * @return string
+ */
+function erp_order_flow_shared_with($invoice, $order_id)
+{
+    return erp_invoice_orders_text(array_filter(erp_invoice_orders_named($invoice), function ($order) use ($order_id) {
+        return $order['id'] !== (int) $order_id;
+    }));
 }
 
 /**
@@ -722,10 +762,24 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $refunded = erp_order_flow_refunded($order);
     $steps = array();
 
+    // On an invoice it shares, the order is measured by its own lines.
+    $share = erp_invoice_order_share($invoice, $order_id);
+
+    if ($share !== null) {
+        $returned = $share['returned'];
+        $grand = $share['total'];
+    }
+
     // ------------------------------------------------------ the document
     $step = array('label' => lang('Return or cancellation'), 'state' => 'ready', 'title' => '', 'facts' => array(), 'action' => '', 'reason' => '', 'links' => array());
 
     $returns = erp_invoice_returns($invoice_id);
+
+    if ($share !== null) {
+        $returns = array_filter($returns, function ($return) use ($order_id) {
+            return in_array($order_id, erp_invoice_orders(array('id' => $return['id'], 'order_id' => 0)), true);
+        });
+    }
 
     foreach ($returns as $return) {
         $step['links'][] = array('label' => (string) $return['full_number'], 'url' => 'edit_erp_invoice.php?id=' . (int) $return['id']);
@@ -755,6 +809,13 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (erp_order_flow_returned_in_full($grand, $returned, count($returns))) {
         $step['state'] = 'done';
         $step['title'] = lang('Returned in full');
+    } elseif ($cancelled_order && ($share !== null)) {
+        // Cancelling the invoice would take the other orders' sale back too.
+        $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
+        $step['reason'] = lang(array('string' => 'The invoice also stands for {var:1}, so it is not cancelled from here; a return invoice takes this order\'s lines back ({var:2} left).', 'vars' => array(
+            erp_order_flow_shared_with($invoice, $order_id),
+            erp_money_out_currency($grand - $returned, $currency),
+        )));
     } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
@@ -1052,14 +1113,25 @@ function erp_order_flow_money($order, $invoice)
 
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
+    $rate_of = function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
+    };
 
     // What a return paid of an exchange order is not owed back here.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice) + erp_order_exchange_given($order_id);
 
-    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
-        return erp_fx_day_rate($code, $date, $currency, $rate);
-    });
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, $rate_of);
+    $share = erp_invoice_order_share($invoice, $order_id);
+
+    if ($share !== null) {
+        $money = erp_order_flow_money_shared($money, $receipts, $refunds, array(
+            'worth' => $worth,
+            'back' => $cancelled ? $share['total'] : $share['returned'],
+            'settled' => $settled,
+        ), erp_order_flow_money_beside($invoice, $order_id), $currency, $rate_of);
+    }
+
     $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false, 'return_paid' => pg_order_return_paid(array('id' => $order_id)));
 
     // A cancelled invoice has no allocations left to count. If nothing tied
@@ -1073,7 +1145,8 @@ function erp_order_flow_money($order, $invoice)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
             WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
         $owed = 0;
-        $grand = (int) $invoice['grand_total'];
+        $grand = ($share !== null) ? $share['total'] : (int) $invoice['grand_total'];
+        $grand_base = ($share !== null) ? (int) round((int) $invoice['grand_total_base'] * $grand / (int) $invoice['grand_total']) : (int) $invoice['grand_total_base'];
 
         // The account's credit is the first order's as far as a return paid
         // this one, and that order offers it itself.
@@ -1093,8 +1166,8 @@ function erp_order_flow_money($order, $invoice)
         } else {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'") - erp_held_deposit_position((int) $invoice['account_id']);
-            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']
-                - (int) round((int) $invoice['grand_total_base'] * $exchanged / $grand));
+            $owed = erp_order_flow_guessed_owed($balance, $grand_base - $store_credit['base']
+                - (($grand !== 0) ? (int) round($grand_base * $exchanged / $grand) : 0));
             $money['currency'] = ($owed > 0) ? $base : $currency;
         }
 
@@ -1106,6 +1179,66 @@ function erp_order_flow_money($order, $invoice)
     }
 
     return $money;
+}
+
+/**
+ * The money of the other orders on an invoice an order shares: receipts of
+ * theirs that are not allocated to it, what was paid back to their customers,
+ * and what of it was settled another way.
+ *
+ * @param array $invoice
+ * @param int   $order_id  the order it is read for, left out
+ * @return array receipts, refunds, settled
+ */
+function erp_order_flow_money_beside($invoice, $order_id)
+{
+    $beside = array('receipts' => array(), 'refunds' => array(), 'settled' => 0);
+
+    foreach (erp_invoice_orders($invoice) as $other_id) {
+        if ($other_id === (int) $order_id) {
+            continue;
+        }
+
+        $rows = erp_order_money_rows($invoice, $other_id);
+
+        // The invoice's own receipts come with every order; the order's have an id.
+        foreach ($rows['receipts'] as $receipt) {
+            if (isset($receipt['id'])) {
+                $beside['receipts'][] = $receipt;
+            }
+        }
+
+        $beside['receipts'] = array_merge($beside['receipts'], pg_refund_elsewhere_gone($other_id, true)['takes']);
+        $beside['refunds'] = array_merge($beside['refunds'], $rows['refunds']);
+        $beside['settled'] += erp_store_credit_posted($other_id)['amount'] + erp_order_exchange_owed_off($other_id, $invoice) + erp_order_exchange_given($other_id);
+    }
+
+    return $beside;
+}
+
+/**
+ * erp_order_flow_money_count() of an order on an invoice it shares. A receipt
+ * pays the invoice and not one of its orders, so the money is counted over all
+ * of them, and the order is owed no more than its own lines that came back.
+ *
+ * @param array    $money     counted with this order's rows alone
+ * @param array    $receipts  the invoice's and this order's
+ * @param array    $refunds   this order's
+ * @param array    $own       worth: the whole invoice's; back: this order's lines given
+ *                            back; settled: this order's; invoice currency
+ * @param array    $beside    erp_order_flow_money_beside()
+ * @param string   $currency  the invoice's
+ * @param callable $rate_of   (code, date) => home units per unit
+ * @return array currency, in, worth, owed
+ */
+function erp_order_flow_money_shared(array $money, array $receipts, array $refunds, array $own, array $beside, $currency, $rate_of)
+{
+    $receipts = array_merge($receipts, $beside['receipts']);
+    $in = erp_fx_money_sum($receipts, $currency, $rate_of)['amount'];
+    $all = erp_order_flow_money_count($receipts, array_merge($refunds, $beside['refunds']), $own['worth'], $own['settled'] + $beside['settled'], $currency, $rate_of);
+    $alone = erp_order_flow_money_count($receipts, $refunds, $in - $own['back'], $own['settled'], $currency, $rate_of);
+
+    return array('owed' => min($all['owed'], $alone['owed'])) + $all + $money;
 }
 
 /**
@@ -1435,7 +1568,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             break;
 
         case 'waybill':
-            $read = ($invoice_id > 0) ? erp_waybill_data_from_invoice($invoice_id, (int) $user_id, true, (int) $target_id) : erp_waybill_data_from_order((int) $order_id, (int) $user_id, true, (int) $target_id);
+            $read = (($invoice_id > 0) && !$state['shared']) ? erp_waybill_data_from_invoice($invoice_id, (int) $user_id, true, (int) $target_id) : erp_waybill_data_from_order((int) $order_id, (int) $user_id, true, (int) $target_id);
             if (!$read['success']) {
                 return array('success' => false, 'messages' => array(), 'error' => $read['error']);
             }

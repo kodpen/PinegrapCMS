@@ -138,7 +138,7 @@ if (!$_POST) {
         ? '<div class="alert theme-warning"><i class="bi bi-speedometer2 me-3" aria-hidden="true"></i>' . h($output_credit_warning) . '</div>'
         : '') . '
     ' . $output_stock_short . '
-    ' . ((((string) $invoice['doc_type'] === 'invoice') && ((int) $invoice['order_id'] === 0) && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) ? '
+    ' . ((((string) $invoice['doc_type'] === 'invoice') && erp_invoice_is_typed($invoice) && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) ? '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
         <a class="btn btn-sm btn-outline theme-secondary" href="add_erp_manual_invoice.php?copy=' . $invoice_id . '"><i class="bi bi-files me-1" aria-hidden="true"></i>' . lang('Copy') . '</a>
     </nav>' : '') . '
