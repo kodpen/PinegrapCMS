@@ -165,7 +165,7 @@ function test_visitors_overview_attention_card()
 	pg_assert_same(1, substr_count($html, 'pg-visitors-extra'), 'three rows show, the rest wait');
 	pg_assert_contains('data-pg-more="pg_visitors_attention"', $html);
 	pg_assert_contains('pg-tone-rose', $html);
-	pg_assert_contains('href="visitors.php?tab=content&amp;p=30d#content_section"', $html);
+	pg_assert_contains('href="visitors.php?tab=content&amp;p=30d&amp;content_kind=landing&amp;content_sort=change_up#content_records"', $html, 'the list that holds the landing pages, the largest losses first');
 	pg_assert_contains('href="visitors.php?tab=visitors&amp;p=30d#traffic"', $html);
 	pg_assert_contains('a&lt;b', $html);
 

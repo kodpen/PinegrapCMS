@@ -115,13 +115,15 @@ function pg_visitors_overview_google(array $period)
  *
  * @param string $section a key of pg_visitors_sections()
  * @param array  $period  pg_visitor_period()
+ * @param string $url     a closer address in that tab, '' for the section
  * @return string HTML
  */
-function pg_visitors_overview_link($section, array $period)
+function pg_visitors_overview_link($section, array $period, $url = '')
 {
     $tabs = pg_visitors_tabs();
+    $url = ($url !== '') ? $url : pg_visitors_section_url($section, pg_visitor_period_query($period));
 
-    return '<a class="pg-visitors-link" href="' . h(pg_visitors_section_url($section, pg_visitor_period_query($period))) . '">'
+    return '<a class="pg-visitors-link" href="' . h($url) . '">'
         . h(lang(array('string' => 'Open in the {var:1} tab', 'vars' => array($tabs[pg_visitors_section_tab($section)]['label'])))) . '</a>';
 }
 
@@ -140,12 +142,16 @@ function pg_visitors_overview_attention(array $alerts, array $period)
 
     $rows = '';
 
+    // The Content tab opens on the articles: a landing page's alert names the
+    // list that holds it, the largest losses first.
+    $landing = pg_visitors_tab_url('content', pg_visitor_period_query($period) . '&content_kind=landing&content_sort=change_up') . '#content_records';
+
     foreach (array_values($alerts) as $index => $alert) {
         $rows .= '<li' . (($index >= PG_VISITORS_ATTENTION_ROWS) ? ' class="pg-visitors-extra"' : '') . '>'
             . (($alert['rule'] === 'quiet')
                 ? '<span class="pg-pill pg-tone-amber">' . h(lang('No visits')) . '</span>'
                 : '<span class="pg-pill pg-tone-rose">' . h(lang('Drop')) . '</span>')
-            . '<span class="pg-visitors-attention-text">' . h(pg_visitors_alerts_text($alert)) . '</span>' . pg_visitors_overview_link($alert['section'], $period) . '</li>';
+            . '<span class="pg-visitors-attention-text">' . h(pg_visitors_alerts_text($alert)) . '</span>' . pg_visitors_overview_link($alert['section'], $period, ($alert['rule'] === 'landing') ? $landing : '') . '</li>';
     }
 
     $more = (count($alerts) > PG_VISITORS_ATTENTION_ROWS);
