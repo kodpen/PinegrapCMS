@@ -28,7 +28,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 25 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 26 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 7 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
@@ -40,7 +40,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-exchange-*`: 6 files.
 - `order-line-*`: 20 files; start at `order-line-overview.md`.
-- `order-preview-*`: 6 files.
+- `order-preview-*`: 7 files.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 36 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
@@ -48,7 +48,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 7 files.
-- `payment-stripe-*`: 8 files.
+- `payment-stripe-*`: 9 files.
 - `pick-pack-*`: 18 files; start at `pick-pack.md`.
 - `prices-with-*`: 7 files.
 - `product-attribute-*`: 13 files; start at `product-attribute-overview.md`.

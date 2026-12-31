@@ -170,7 +170,7 @@ function test_api_sign_in_gift_cards_every_route_that_pays_an_order_asks_the_gat
 		. "and mark the route 'moves_money_path' => true; or mark it 'moves_money' => true; or, when no call of it pays an order, name it with the reason in api_sign_in_gift_cards_test_reviewed()");
 
 	sort($gated);
-	pg_assert_same(array('erp.invoices.return', 'erp.orders.invoice', 'erp.receipts.allocate', 'erp.waybills.invoice', 'orders.payment.record'), $gated, 'the routes that ask the gate');
+	pg_assert_same(array('erp.invoices.edocument.refresh', 'erp.invoices.return', 'erp.orders.invoice', 'erp.receipts.allocate', 'erp.waybills.invoice', 'orders.payment.record'), $gated, 'the routes that ask the gate');
 	pg_assert_same(array(), array_values(array_diff(array_keys($reviewed), $reached)), 'a reviewed route that reaches no payment any more is taken off the list');
 
 	foreach (array('erp.receipts.create', 'erp.cheques.create', 'erp.cheques.step', 'orders.create') as $id) {

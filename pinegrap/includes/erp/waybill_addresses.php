@@ -337,7 +337,7 @@ function erp_waybill_open_orders($limit)
                 COALESCE(contacts.company, '') AS contact_company,
                 " . $noted . " AS noted
             FROM orders
-            LEFT JOIN contacts ON contacts.id = orders.contact_id
+            LEFT JOIN contacts ON contacts.id = orders.contact_id" . pg_contact_since_sql('orders', null) . "
             WHERE " . erp_order_billable_sql('orders.status') . "
               AND orders.contact_id > 0
               AND (SELECT 1 FROM order_items

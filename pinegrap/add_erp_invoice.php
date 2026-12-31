@@ -59,7 +59,7 @@ if (!$_POST) {
             COALESCE(contacts.company, '') AS contact_company,
             COALESCE(erp_accounts.title, '') AS account_title
         FROM orders
-        LEFT JOIN contacts ON contacts.id = orders.contact_id
+        LEFT JOIN contacts ON contacts.id = orders.contact_id" . pg_contact_since_sql('orders', null) . "
         LEFT JOIN erp_accounts ON erp_accounts.id = orders.erp_account_id
         WHERE " . $where . "
         ORDER BY orders.order_date DESC
@@ -75,7 +75,6 @@ if (!$_POST) {
                 SUM(CASE WHEN (((orders.payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . " OR " . pg_order_card_uncharged_sql() . ")
                     AND COALESCE(orders.paid_at, 0) = 0 AND orders.total > 0" . (($unknown_transfer !== '') ? ' AND NOT ' . $unknown_transfer : '') . ")" . (pg_order_gift_card_short_ready() ? ' OR ' . pg_order_gift_card_short_waits_sql('orders') : '') . " THEN 1 ELSE 0 END) AS awaiting
             FROM orders
-            LEFT JOIN contacts ON contacts.id = orders.contact_id
             WHERE " . $where);
     }
 

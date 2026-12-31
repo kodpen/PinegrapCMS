@@ -674,3 +674,34 @@ function pg_install_order_shipped_write($language, $user_id)
 
     return 'keep';
 }
+
+// The tables of another program that a new installation would replace: they have
+// a name the software uses ($system, get_tables()), and the database holds no
+// site ($live names neither config nor page nor user), which has a question of
+// its own. Pure.
+function pg_install_replaced_tables(array $live, array $system)
+{
+    if (count(array_intersect(array('config', 'page', 'user'), $live)) > 0) {
+        return array();
+    }
+
+    $tables = array_values(array_intersect($live, $system));
+    sort($tables);
+
+    return $tables;
+}
+
+// Their names for a sentence, the first eight and the number of the rest. Pure.
+function pg_install_table_names_text(array $tables)
+{
+    $more = count($tables) - 8;
+
+    return implode(', ', array_slice($tables, 0, 8)) . (($more > 0) ? ' (+' . $more . ')' : '');
+}
+
+// What is said of them where the Summary's question cannot be shown. Plain text.
+function pg_install_replaced_tables_text(array $tables)
+{
+    return lang('This database holds tables of another program') . ': ' . pg_install_table_names_text($tables) . '. '
+        . lang('Pinegrap uses the same names, so the installation would delete them. Use an empty database.');
+}

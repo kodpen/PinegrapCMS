@@ -8,7 +8,7 @@ module: ai_quota
 - Under the day's figure, only while the kept licence answer holds a campaign: "Licence's own allowance" with `base_daily_tokens`, then one row a campaign: its title, a "Site keeper" badge when it is for the Site keeper's work, "until 19.01.2027" when it has an end, its terms as secondary text (#23684).
 - While `site_keeper` was sent: "Site keeper's extra allowance", the tokens used of the whole.
 - The figure of the day stays as it was: the gateway's `daily_tokens` already holds the campaign, nothing is multiplied on the site.
-- No campaign, no extra row: the card is the one before. The card promises no day by itself; what ends early is said in the terms.
+- No campaign, no extra row. The card promises no day by itself; what ends early is said in the terms.
 - `pg_ai_quota_campaigns_html()`, `includes/workspace/ai_quota_card.php`, loaded only when the kept counter holds one of the newer fields.
 
 ## How is a campaign noticed before the card is opened?
@@ -32,7 +32,9 @@ module: ai_quota
 - A job's record names the advisor's tokens of its own calls: `ai-advisor-tokens-of-a-job.md`.
 
 ## What happens when the day ends?
-- The advisor's and the extra allowance's used figures count 0 with the day's own (`pg_ai_quota_view_more()`); the campaigns stay until the next licence answer.
+- The advisor's and the extra allowance's used figures count 0 with the day's own (`pg_ai_quota_view_more()`).
+- A campaign whose `ends_on` has passed on Istanbul's calendar since the answer was read is gone (`pg_ai_quota_campaigns_now()`, #23921): with the last one for all the limit is `base_daily_tokens` again, with the last one for the Site keeper its extra allowance goes. One with no end stays until the next licence answer.
+- An answer read after `ends_on` that still names the campaign is the vendor's word and shown.
 
 ## Tests
 - `tests/ai_quota_card_test.php`; the drawer's line in `tests/settings_ai_voice_rows_test.php`.

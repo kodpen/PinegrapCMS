@@ -253,7 +253,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     // turned down is otherwise never asked about again.
     if (($subscription_key !== pg_license_key_normalize((string) SUBSCRIPTION_KEY))
         && function_exists('waf_table_has_column') && waf_table_has_column('config', 'ws_ai_license_state')) {
-        db("UPDATE config SET ws_ai_license_state = '', ws_ai_license_checked = 0, ws_ai_license_expires = 0, ws_ai_error = ''");
+        db("UPDATE config SET ws_ai_license_state = '', ws_ai_license_checked = 0, ws_ai_license_expires = 0, ws_ai_error = '', ws_ai_hold_until = 0");
 
         // The old licence's Pinegrap AI count of the day goes with it.
         if (function_exists('pg_ai_quota_forget')) {

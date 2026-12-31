@@ -33,6 +33,20 @@ if ((version_compare(PHP_VERSION, '7.1.0', '<')) || (count($install_lacking) > 0
 
 }
 
+// A file that did not reach the server ends the request with a page that says so, in place of an
+// empty 500: here for what is loaded before functions.php, which asks the same for what follows.
+register_shutdown_function(function () {
+
+	$install_error = error_get_last();
+
+	if ((is_array($install_error)) && ($install_error['type'] & (E_ERROR | E_PARSE | E_COMPILE_ERROR)) && (@include_once(PG_FUNCTIONS_DIR . '/includes/files_incomplete.php'))) {
+
+		pg_files_incomplete_answer($install_error);
+
+	}
+
+});
+
 // The second request of an installation made with a design template. It runs as the site does
 // (init.php), which this screen never is, so it is handed over before anything of the installer
 // is defined. See includes/install_design_template.php.
@@ -158,15 +172,19 @@ define('URL_SCHEME', $protocol);
 if (!file_exists(dirname(__FILE__) . '/../data/config.php')) {
     // create data directory if it does not exist
     if (!is_dir(dirname(__FILE__) . '/../data')) {
-        mkdir(dirname(__FILE__) . '/../data', 0755, true);
+        @mkdir(dirname(__FILE__) . '/../data', 0755, true);
     }
-    $file_config = fopen(dirname(__FILE__) . '/../data/config.php','w');
+    $file_config = @fopen(dirname(__FILE__) . '/../data/config.php','w');
     if ($file_config !== false) {
         fwrite($file_config, '<?php ?>');
         fclose($file_config);
     }
 }
-require (dirname(__FILE__) . '/../data/config.php');
+// Where it could not be created the screen opens all the same, and its server check says that
+// the folder cannot be written to.
+if (is_file(dirname(__FILE__) . '/../data/config.php')) {
+    require (dirname(__FILE__) . '/../data/config.php');
+}
 
 // The installation from the command line reads its variables now: the language, the address
 // and the database a data/config.php names are needed by what follows.
@@ -355,7 +373,16 @@ if(defined('EDITION')){
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
 pg_memory_limit_raise();
 
+// A shown error would send the path and the headers before that page.
+$install_display_errors = pg_ini_set('display_errors', '0');
+
 require (dirname(__FILE__) . '/../functions.php');
+
+if ($install_display_errors !== false) {
+
+	pg_ini_set('display_errors', $install_display_errors);
+
+}
 
 // The "Site name" field of the Administrator step.
 require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
@@ -1935,7 +1962,7 @@ if ($automated_upgrade == false) {
 }
 
 // create liveform object for form handling
-include_once (dirname(__FILE__) . '/../liveform.class.php');
+require_once (dirname(__FILE__) . '/../liveform.class.php');
 
 $liveform = new liveform('install');
 
@@ -2501,6 +2528,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						}
 
+						if (install_step_missing($upgrade_version['number'])) {
+
+							$upgrade_version_icon = 'bi-x-circle-fill';
+
+							$upgrade_version_state = 'error';
+
+							$upgrade_version_note = install_step_file_text($upgrade_version['number']);
+
+						}
+
 						$output_upgrade_versions .= pg_install_ui_upgrade_row($upgrade_version_icon, $upgrade_version_state, $upgrade_version['number'], $upgrade_version_note);
 
 					}
@@ -2639,7 +2676,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		'id' => 'reinstall_software',
 		'value' => '1',
 		'class' => 'no-bs pg-checkbox'
-	)));
+	)), (!empty($_SESSION['software']['install']['reinstall_tables'])) ? (array) $_SESSION['software']['install']['reinstall_tables'] : array());
 
 	// The starter sites that ship with the software are offered separately from the backups that an
 	// administrator has made, so the person who is installing can tell the two apart.
@@ -3856,11 +3893,20 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			if (status === "timeout") { what = "' . escape_javascript(lang('timeout')) . '"; }
 			if ((xhr) && (xhr.status)) { what += (what ? " · " : "") + "HTTP " + xhr.status; }
 			if (!what) { what = status || ""; }
+			// An answer that says why (the database cannot be reached) is told in its own words:
+			// the server did answer, and nothing is at work on it.
+			var reason = ((xhr) && (xhr.responseJSON) && (xhr.responseJSON.state === "error") && (typeof xhr.responseJSON.error === "string")) ? xhr.responseJSON.error : "";
+			if (reason) { what = reason; }
 			if (pg_upgrade_failures <= 3) {
 				if (pg_upgrade_failures === 1) {
-					pg_upgrade_add_line("' . escape_javascript(lang('The server did not answer')) . '", what + " · ' . escape_javascript(lang('asking again')) . '", "warning");
+					pg_upgrade_add_line(reason ? "' . escape_javascript(lang('The database of this site cannot be reached')) . '" : "' . escape_javascript(lang('The server did not answer')) . '", what + " · ' . escape_javascript(lang('asking again')) . '", "warning");
 				}
 				pg_upgrade_timer = setTimeout(pg_upgrade_step, 5000);
+				return;
+			}
+			if (reason) {
+				pg_upgrade_add_line("' . escape_javascript(lang('The database of this site cannot be reached')) . '", "", "error");
+				pg_upgrade_stop(reason + " ' . escape_javascript(lang('What was done is kept: the upgrade goes on from here.')) . '", false);
 				return;
 			}
 			pg_upgrade_add_line("' . escape_javascript(lang('The server did not answer')) . '", what, "error");
@@ -4048,6 +4094,20 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			return problems;
 		}
 
+		// The question of the Summary about what the entered database holds: a site, tables of another
+		// program that would be replaced, or nothing. What was agreed to for one is asked again
+		// for the other.
+		function pg_install_show_reinstall(answer) {
+			var box = $("#pg_reinstall_box");
+			var tables = answer.tables || "";
+			var asked = (answer.state === "warning");
+			if ((!asked) || ($("#pg_reinstall_tables").text() !== tables)) { $("#reinstall_software").prop("checked", false); }
+			$("#pg_reinstall_tables").text(tables);
+			box.find("[data-kind=site]").toggleClass("d-none", tables !== "");
+			box.find("[data-kind=tables]").toggleClass("d-none", tables === "");
+			box.toggleClass("d-none", !asked);
+		}
+
 		// As soon as the database step is left we ask the server whether a site is already in that
 		// database, so the question about replacing it is asked here instead of after the install
 		// button was pressed.
@@ -4061,12 +4121,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				db_password: $("#db_password").val(),
 				db_database: $("#db_database").val()
 			}, null, "json").done(function(answer) {
-				if (answer.state === "warning") {
-					$("#pg_reinstall_box").removeClass("d-none");
-				} else if (answer.state === "ok") {
-					$("#pg_reinstall_box").addClass("d-none");
-					$("#reinstall_software").prop("checked", false);
-				}
+				if ((answer.state === "ok") || (answer.state === "warning")) { pg_install_show_reinstall(answer); }
 			});
 		}
 
@@ -4098,8 +4153,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				db_database: $("#db_database").val()
 			}, null, "json").done(function(answer) {
 				if ((answer) && ((answer.state === "ok") || (answer.state === "warning"))) {
-					$("#pg_reinstall_box").toggleClass("d-none", answer.state !== "warning");
-					if (answer.state === "ok") { $("#reinstall_software").prop("checked", false); }
+					pg_install_show_reinstall(answer);
 					next();
 					return;
 				}
@@ -5380,8 +5434,21 @@ else {
 
 					}
 
+					// So is a user without the rights the installation needs.
+					require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
+
+					$install_grants_problem = pg_install_grants_refusal(install_check_grants($liveform->get_field_value('db_database'), pg_install_grants_needed()), $liveform->get_field_value('db_username'), $liveform->get_field_value('db_database'));
+
+					if ($install_grants_problem != '') {
+
+						$liveform->mark_error('db_username', h($install_grants_problem));
+
+					}
+
 					// initialize variable
 					$software_installed = false;
+
+					$install_live_tables = array();
 
 					// get all tables in database in order to determine if software is already installed in new database
 					$query = "SHOW TABLES";
@@ -5390,6 +5457,8 @@ else {
 
 					while ($row = mysqli_fetch_row($result)) {
 
+						$install_live_tables[] = $row[0];
+
 						if (($row[0] == 'config') || ($row[0] == 'page') || ($row[0] == 'user')) {
 
 							$software_installed = true;
@@ -5397,6 +5466,11 @@ else {
 						}
 
 					}
+
+					// Tables of another program that the installation would replace.
+					$install_replaced_tables = pg_install_replaced_tables($install_live_tables, get_tables());
+
+					$_SESSION['software']['install']['reinstall_tables'] = $install_replaced_tables;
 
 					// if software is already installed in new database (the installation's own site,
 					// whose versions this request continues, is not one to confirm again)
@@ -5422,6 +5496,17 @@ else {
 
 						// else software is not already installed
 						
+					}
+					elseif (count($install_replaced_tables) > 0) {
+
+						$_SESSION['software']['install']['reinstall'] = true;
+
+						if ($liveform->get_field_value('reinstall_software') != '1') {
+
+							$liveform->mark_error('reinstall_software', h(pg_install_replaced_tables_text($install_replaced_tables)));
+
+						}
+
 					}
 					else {
 
@@ -5686,14 +5771,23 @@ else {
 			}
 
 			// Update the charset for the db so that when future tables are created,
-			// they will have the correct charset.
-			db(
+			// they will have the correct charset. A server that refuses it says why: db() would
+			// end the request without an answer for the screen.
+			$install_database_quoted = '`' . str_replace('`', '``', $liveform->get_field_value('db_database')) . '`';
 
-			"ALTER DATABASE `" . e($liveform->get_field_value('db_database')) . "`
+			if (!db_q(
+
+			"ALTER DATABASE " . $install_database_quoted . "
 
 				CHARACTER SET = " . $character_set . "
 
-				COLLATE = " . $character_set . "_unicode_ci");
+				COLLATE = " . $character_set . "_unicode_ci")) {
+
+				$liveform->mark_error('db_database', h(lang('The database could not be prepared for the installation. MySQL error') . ': ' . mysqli_error(db::$con)));
+
+				return_to_form();
+
+			}
 
 			add_install_step(lang('Set the character set'), $character_set . '_unicode_ci');
 
@@ -7853,10 +7947,31 @@ function output_install_database_test() {
 
 	}
 
+	// so is a user without the rights the installation needs, which would stop it half way
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
+
+	db::$con = $connection;
+
+	$grants_problem = pg_install_grants_refusal(install_check_grants($test_database, pg_install_grants_needed()), $test_username, $test_database);
+
+	if ($grants_problem != '') {
+
+		$response['message'] = $grants_problem;
+
+		@mysqli_close($connection);
+
+		print json_encode($response);
+
+		exit();
+
+	}
+
 	// see whether a site is already in there, because that is what the installation would replace
 	$site_found = false;
 
 	$table_count = 0;
+
+	$live_tables = array();
 
 	$result = @mysqli_query($connection, "SHOW TABLES");
 
@@ -7865,6 +7980,8 @@ function output_install_database_test() {
 		while ($row = mysqli_fetch_row($result)) {
 
 			$table_count++;
+
+			$live_tables[] = $row[0];
 
 			if (($row[0] == 'config') || ($row[0] == 'page') || ($row[0] == 'user')) {
 
@@ -7878,7 +7995,18 @@ function output_install_database_test() {
 
 	@mysqli_close($connection);
 
-	if ($site_found == true) {
+	$replaced_tables = pg_install_replaced_tables($live_tables, get_tables());
+
+	if (count($replaced_tables) > 0) {
+
+		$response['state'] = 'warning';
+
+		$response['tables'] = pg_install_table_names_text($replaced_tables);
+
+		$response['message'] = pg_install_replaced_tables_text($replaced_tables);
+
+	}
+	elseif ($site_found == true) {
 
 		$response['state'] = 'warning';
 

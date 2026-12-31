@@ -171,3 +171,18 @@ function test_signature_in_record_widget_stays_out_of_title_and_translation()
 		pg_assert_same('', $values[$key], "no file name in the record's $role");
 	}
 }
+
+// A designed page sent as an e-mail: a mail program asks for the picture
+// with no session, so it never loads.
+function test_signature_in_record_widget_is_said_in_words_in_an_email()
+{
+	$custom = _test_sirw_custom(array(_test_sirw_row('sign', 'signature', 'sig-a.png')));
+	$before = pg_sw_render_context(array('email' => true));
+	$mail = pg_sw_apply_tokens('<p>^^sign^^</p><a href="^^sign^^">x</a>', array(), $custom);
+	$none = pg_sw_apply_tokens('<p>^^sign^^</p>', array(), _test_sirw_custom(array(_test_sirw_row('sign', 'signature'))));
+	pg_sw_render_context($before);
+
+	pg_assert_same('<p>' . h(lang('Signed')) . '</p><a href="' . _test_sirw_url('sig-a.png') . '">x</a>', $mail, 'the word, and the address for a link');
+	pg_assert_same('<p></p>', $none, 'nothing for one that is not signed');
+	pg_assert_contains('<img src="', pg_sw_apply_tokens('<p>^^sign^^</p>', array(), $custom), 'the page shows the picture');
+}

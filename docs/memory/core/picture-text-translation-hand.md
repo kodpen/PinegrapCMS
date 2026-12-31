@@ -20,7 +20,7 @@ module: picture_translation
 
 ## What refuses the whole request, with nothing written?
 - "Invalid request.": a language that is not a target language or is right to left (its picture is never drawn), no texts, a malformed one, or more texts than the file has.
-- 409 "This picture or its translations changed meanwhile. Open the Languages list again.": a string that is no use of this file, or a file with no live document. Without it the action would write any text of the site by its id.
+- 409 "This picture or its translations changed meanwhile. Open the Languages list again.": a string that is no use of this file, or a file with no live document; the answer carries `changed: true`, at which the list reads the texts again (`picture-text-languages-fresh.md`). Without it the action would write any text of the site by its id.
 
 ## What does it answer?
 - `results`, one a text, in the order sent: `saved`, `unchanged` (the same words already reviewed, no write; a machine translation sent back as it is becomes reviewed), `removed` (emptied box), `changed_elsewhere` with the text stored now, `refused` with the check's sentence in `message`. One refused text does not stop the others.

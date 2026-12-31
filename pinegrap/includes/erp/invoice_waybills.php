@@ -133,6 +133,11 @@ function erp_invoice_waybill_orders_left(array $order_ids)
         } else {
             $delivery = erp_waybill_order_deliveries($items[$order_id] ?? array(), $recipients[$order_id] ?? array());
             $goods = $units[$order_id] ?? array();
+
+            if (($delivery['code'] === '') && ($delivery['recipient'] === null)) {
+                $delivery = erp_waybill_units_counter_delivery($delivery, $goods);
+            }
+
             $state = (($delivery['code'] === '') && ($delivery['recipient'] !== null)) ? erp_waybill_units_state($delivery['items'], $goods, array()) : null;
 
             // No goods, or all of them given back before they were sent.

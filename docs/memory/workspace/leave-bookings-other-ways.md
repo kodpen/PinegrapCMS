@@ -9,7 +9,7 @@ module: booking_settings, user_left_behind
 - `/away` (`/izin`): under "Leave written on the plan", seen by the writer alone, with the link "Open the bookings".
 - Site Settings, Team and working hours, Working calendar, adding a day off or a person's leave: a warning beside "The holiday was added" or "The leave was added", without a link, as that dialog draws a message as plain text.
 - `POST /workspace/plan-items` and `/workspace/plan-items/{id}`: a sentence in `warnings`, in a dry run too.
-- A plan item card of Pinegrap AI: the calendar's notice to the person who presses Apply. It is `bookings` in the writer's answer, not `notice`: a notice also goes into the channel's decision, which people without a right to the bookings read. Applied by "Apply all" or under a leave given for the job, it is not said.
+- A plan item card of Pinegrap AI: the calendar's notice to the person who presses Apply. It is `bookings` in the writer's answer, not `notice`: a notice also goes into the channel's decision, which people without a right to the bookings read. The Assistant says it on the applied card, after "Apply all" too; "Approve all" on a job's work card and a leave given for the job do not ([[workspace-change-applied-said]]).
 - A holiday calendar read from an address says nothing: nobody is there to read it.
 
 ## Who says that a switched-off account has bookings ahead?

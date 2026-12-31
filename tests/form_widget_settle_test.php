@@ -43,7 +43,8 @@ function _test_fws_run($script)
 			"CREATE TABLE style (style_id INT, style_tree_json TEXT DEFAULT \'\')",
 			"CREATE TABLE shared_components (id INT, name TEXT DEFAULT \'\', tree_json TEXT, system_region_config TEXT, updated_at INT DEFAULT 0)",
 			"CREATE TABLE custom_form_pages (id INTEGER PRIMARY KEY, page_id INT, form_name TEXT, enabled INT,
-				administrator_email_body TEXT DEFAULT \'\', submitter_email_body TEXT DEFAULT \'\')",
+				administrator_email_body TEXT DEFAULT \'\', submitter_email_body TEXT DEFAULT \'\', administrator_email_subject TEXT DEFAULT \'\',
+				submitter_email_subject TEXT DEFAULT \'\', confirmation_message TEXT DEFAULT \'\', return_message TEXT DEFAULT \'\')",
 			"CREATE TABLE log (log_description TEXT)",
 			"CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT, file_id INT DEFAULT 0)",
 			"CREATE TABLE form_field_options (id INTEGER PRIMARY KEY, page_id INT, form_field_id INT, label TEXT, value TEXT,
@@ -107,8 +108,6 @@ function _test_fws_run($script)
 		function pg_record_old_file_delete($column, $id) { }
 		function pg_tr_field_on($type, $name, $value = null) { return true; }
 		function pg_email_one_spelling($address) { return (string) $address; }
-		function pg_form_field_renames($before, $after) { return array(); }
-		function pg_form_fields_renamed($page_id, $renames) { return 0; }
 		function pg_multi_page_design_ready() { return true; }
 		function pg_page_tree_sql_expr() { return "COALESCE(page.page_tree_json, style.style_tree_json)"; }
 		function pg_page_tree_json($page_id) { return db_value("SELECT page_tree_json FROM page WHERE page_id = " . (int) $page_id); }
@@ -128,6 +127,7 @@ function _test_fws_run($script)
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_widget_settle.php\');",
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_answers.php\');"), "", test_list_rows_source("includes/fn/" . $file . ".php")));
 		}
+		require $pg_dir . "/includes/fn/form_field_rename.php";
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";
 		require $pg_dir . "/includes/fn/form_date_order.php";
@@ -769,6 +769,120 @@ function test_fws_a_row_that_holds_its_values()
 	pg_assert_same(true, pg_cf_row_holds(array('name' => 'a', 'required' => '1', 'rules' => null, 'x' => 2), array('name' => 'a', 'required' => 1, 'rules' => null)));
 	pg_assert_same(false, pg_cf_row_holds(array('rules' => null), array('rules' => '')), 'NULL is not empty');
 	pg_assert_same(false, pg_cf_row_holds(array('name' => 'a'), array('size' => 0)), 'a column that was not read');
+}
+
+function test_fws_a_renamed_group_with_a_new_first_choice_keeps_its_row()
+{
+	$radio = function ($id, $name, $value, $ids) {
+		return array('_id' => $id, 'type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'type', 'value' => 'radio'), array('name' => 'name', 'value' => $name), array('name' => 'value', 'value' => $value)))
+			+ ($ids ? array('_cf' => array('ids' => $ids)) : array()), 'children' => array());
+	};
+	$tree = function ($controls) { return array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => $controls); };
+
+	$group = _pg_cf_controls($tree(array($radio('a', 'subject', 'New', array()), $radio('b', 'subject', 'Sales', array('3' => 41)))), 3);
+	pg_assert_same(41, $group['subject']['id'], 'the row its other choices name');
+	$group = _pg_cf_controls($tree(array($radio('a', 'subject', 'New', array()), $radio('b', 'subject', 'Sales', array('3' => 41)), $radio('c', 'topic', 'Old', array('3' => 41)))), 3);
+	pg_assert_same(array(0, 41), array($group['subject']['id'], $group['topic']['id']), 'not the row of a question that is still there');
+}
+
+// ── A name taken by another question ───────────────────────────────────
+
+function test_fws_a_question_renamed_to_the_name_of_one_taken_off()
+{
+	_test_fws_same(array(
+		array_fill(1, 5, 'phone* phone_2-'),
+		array(true, true),
+		array_fill(1, 5, 'name* phone_2-'),
+	), '
+		test_answer("phone");
+		$asked = db_values("SELECT id FROM form_fields WHERE name = \'name\' ORDER BY id");
+		$off = db_values("SELECT id FROM form_fields WHERE name = \'phone\' ORDER BY id");
+		$all = array("session_key" => "other", "form_answers_keep" => $off);
+		$first = array("id" => "n1", "required" => true);
+		test_write(array("name" => $first), $all);
+		test_write(array("phone" => $first), $all);
+		$out = array(test_fields());
+		$tree = json_decode(db_value("SELECT tree_json FROM shared_components WHERE id = 9"), true);
+		$out[] = array(array_map("strval", array_values($tree["children"][0]["props"]["_cf"]["ids"])) === array_map("strval", $asked),
+			$off === db_values("SELECT form_field_id FROM form_data ORDER BY form_field_id"));
+		test_write(array("name" => $first), $all);
+		$out[] = test_fields();
+		echo json_encode($out);', 'each keeps its own row and answers: no form has two fields of one name');
+}
+
+function test_fws_the_mails_of_two_questions_that_swap_their_names()
+{
+	_test_fws_same(array(
+		array('name: ^^phone^^ phone: ^^name^^', 'Of ^^phone^^, ^^name^^', '^^phone^^'),
+		array('name: ^^mobile^^ phone: ^^name^^ phone: ^^phone^^', 'Of ^^mobile^^, ^^name^^', '^^mobile^^'),
+	), '
+		// Labels stay what they were: the controls carry them.
+		$write = function ($names) {
+			$tree = test_tree(array_combine($names, array_slice(array(array("id" => "n1"), array("id" => "n2"), array("id" => "n3")), 0, count($names))));
+			foreach (array("name", "phone", "phone") as $i => $label) if (isset($tree["children"][$i])) $tree["children"][$i]["props"]["_cf"] = array("label" => $label);
+			$before = pg_form_widget_before(9, json_encode($tree), false, array("session_key" => "other"), array());
+			db("UPDATE shared_components SET tree_json = \'" . e(json_encode(pg_form_widget_carry_ids($tree, $before["tree"]))) . "\' WHERE id = 9");
+			pg_form_widget_settle(9, 1, $before["opts"]);
+			$row = db_item("SELECT * FROM custom_form_pages WHERE page_id = 1");
+			return array(preg_replace("/\s+/", " ", $row["administrator_email_body"]), $row["submitter_email_body"], $row["administrator_email_subject"]);
+		};
+		$write(array("name", "phone"));
+		db("UPDATE custom_form_pages SET submitter_email_body = \'Of ^^name^^, ^^phone^^\', administrator_email_subject = \'^^name^^\'");
+		$out = array($write(array("phone", "name")));
+		$out[] = $write(array("mobile", "name", "phone"));
+		echo json_encode($out);', 'the list made from the fields is not renamed a second time, a text of the operator once');
+}
+
+function test_fws_a_free_name_is_not_taken_twice()
+{
+	pg_assert_same('phone_2', pg_form_answers_free_name('phone', array('phone' => true)));
+	pg_assert_same('Phone_3', pg_form_answers_free_name('Phone', array('phone' => true, 'phone_2' => true)), 'in small letters');
+	pg_assert_same(100, mb_strlen(pg_form_answers_free_name(str_repeat('ş', 100), array(str_repeat('ş', 100) => true))), 'within the column');
+}
+
+// ── A page written by a door that writes no form itself ───────────────
+
+function test_fws_a_page_that_gets_its_form_back()
+{
+	_test_fws_same(array('city* name phone', '555'), '
+		// Page 2 shows the form no more, and the form changes meanwhile.
+		test_answer("phone");
+		$places = db_value("SELECT page_tree_json FROM page WHERE page_id = 2");
+		db("UPDATE page SET page_tree_json = \'{}\' WHERE page_id = 2");
+		test_write(array("city" => array("id" => "n3", "required" => true)), array("session_key" => "other", "form_answers_keep" => db_values("SELECT id FROM form_fields WHERE name = \'phone\'")));
+		db("UPDATE page SET page_tree_json = \'" . e($places) . "\' WHERE page_id = 2");
+		pg_form_page_settle(2, 1);
+		$fields = explode(" ", test_fields()[2]);
+		sort($fields);
+		echo json_encode(array(implode(" ", $fields), db_value("SELECT data FROM form_data WHERE form_field_id = (SELECT id FROM form_fields WHERE page_id = 2 AND name = \'phone\')")));',
+		'the new field takes answers, what is drawn no more is not required, and no field is deleted');
+}
+
+function test_fws_a_page_that_gets_a_form_for_the_first_time()
+{
+	_test_fws_same(array('name phone*', '1', false), '
+		db("UPDATE page SET page_tree_json = \'" . e($places) . "\' WHERE page_id = 6");
+		pg_form_page_settle(6, 1);
+		$out = array(test_fields()[6], (string) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = 6"));
+		db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES (7, \'page-7\', 7, 1, \'{}\')");
+		pg_form_page_settle(7, 1);
+		echo json_encode(array_merge($out, array((bool) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = 7"))));', 'a page without a form gets none');
+}
+
+function test_fws_every_writer_of_a_page_settles_its_form()
+{
+	foreach (array(
+		'includes/designer_ai.php' => 'pg_design_ai_write_page',
+		'includes/fn/page_revisions.php' => 'pg_page_rewrite',
+		'includes/api/resources/design.php' => 'api_design_pages_create',
+		'includes/fn/collection_pages.php' => 'pg_coll_pages_make',
+		'includes/import/write_page.php' => 'pg_import_write_page',
+		'includes/fn/feature_pages.php' => 'pg_feature_pages_write',
+	) as $file => $function) {
+		preg_match('/^function ' . $function . '\(.*?^\}/ms', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $body);
+		pg_assert_true(!empty($body[0]) && (strpos($body[0], 'pg_form_page_settle(') > strpos($body[0], 'pg_designer_save_page(')), $function);
+	}
 }
 
 // ── The doors ──────────────────────────────────────────────────────────

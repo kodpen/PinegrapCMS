@@ -14,7 +14,7 @@ description: A customer's WhatsApp message as a Workspace conversation (WA13, #9
 
 ## How does a message become a conversation?
 - `pg_whatsapp_inbox_to_channel()` after WA4 kept the `whatsapp_inbox` row: only with the Workspace and the box on. `ws_mail_phone_ingest()`: duplicate by hash; `WS_MAIL_SENDER_HOURLY` (20) an hour per number (`held`); a user known only by a username (no number) is not threaded.
-- It joins the newest conversation of that number in the box that is not closed (status open, `mail_customer` to the holder), else opens one in the box's channel, the card first. One in an archived or gone channel is not joined: a new one opens in the box's channel (#13626); an archived box channel refuses (`no_channel`).
+- It joins the number's newest conversation not closed, while its contact has the number (`mail-phone-number-holder.md`), else opens one in the box's channel, the card first. One in an archived or gone channel is not joined: a new one opens in the box's channel (#13626); an archived box channel refuses (`no_channel`).
 - `last_in_at` is the message's own time (`ws_mail_phone_received_at()`), never moved back: the 24 hours and 7 days run from the customer's message, not a late webhook or inbox poll (#13626).
 - A new conversation of a known contact writes "A WhatsApp message from {name} came into <#channel>: {first words}" into their channels (`ws_mail_customer_lines(..., 'whatsapp')`).
 - A message without text shows its kind ("[A picture]"); its file comes under the card by the general job (`mail-phone-media.md`).

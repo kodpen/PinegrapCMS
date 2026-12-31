@@ -166,9 +166,10 @@ function pg_privacy_person_numbers(array $found)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
-    $meant = $found['meant'] ?? null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+    $meant = pg_privacy_whose($found);
     $scope = array('meant' => $meant, 'contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'emails' => $found['person']['emails'])
-        + pg_privacy_old_scope($found) + (is_array($meant) ? array('own' => array('emails' => $meant['own'])) : array());
+        + pg_privacy_old_scope($found) + array('own' => array('emails' => $meant['own']));
     $where = _pg_privacy_export_in('id', pg_privacy_erase_order_ids($scope));
 
     return pg_privacy_export_phones(array_merge(
@@ -285,7 +286,8 @@ function pg_privacy_people_with_numbers(array $found, array $input)
  *
  * @param array    $found
  * @param string[] $phones  the person's
- * @return array|null  null when neither an address nor a number is shared
+ * @return array  of one person when neither an address nor a number is
+ *                shared (pg_privacy_whose())
  */
 function pg_privacy_number_meant(array $found, array $phones)
 {
@@ -295,7 +297,9 @@ function pg_privacy_number_meant(array $found, array $phones)
     $number = $found['number'] ?? null;
 
     if (!is_array($number)) {
-        return is_array($meant) ? array('own' => pg_privacy_people_own($phones, $meant['others_phones'])) + $meant : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+
+        return array('own' => is_array($meant) ? pg_privacy_people_own($phones, $meant['others_phones']) : array_values(array_unique(array_map('strval', $phones)))) + pg_privacy_whose($found);
     }
 
     $own = pg_privacy_people_own($phones, array_merge($number['shared'], $meant['others_phones'] ?? array()));

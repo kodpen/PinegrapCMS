@@ -104,13 +104,15 @@ function test_order_preview_billing_stands_in_a_layout_files_billing_block()
 	pg_assert_true(strpos($without, 'FIELDS<button') !== false, 'a layout without the block: before the purchase button');
 }
 
-function test_order_preview_billing_only_the_classic_page_draws_it()
+function test_order_preview_billing_is_opened_for_every_order_preview()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_preview.php');
 	$open = strpos($source, 'pg_order_preview_billing_open(');
 
 	pg_assert_true(($open !== false) && ($open < strpos($source, 'update_order_item_taxes();')), 'before the tax is taken');
-	pg_assert_contains("if (!\$layout_data_only) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');", $source);
+	pg_assert_false(strpos($source, "if (!\$layout_data_only) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');") !== false, 'the widget is asked for too');
+	pg_assert_contains("'billing_asked' => \$billing_asked,", $source, 'and told what is asked');
+	pg_assert_true(pg_order_preview_billing_page_asks(0), 'no page is let through without them');
 }
 
 // Instalments skip the check of the total, but not for an address that moved.

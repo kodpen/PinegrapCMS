@@ -484,8 +484,9 @@ function erp_waybill_units_notes(array $waybills)
  * @param array $order_ids
  * @return array  order id => pg_units_to_send(), with proof_waits on each line
  *                that waits for its proof and stock_waits on each line with
- *                units not in the shop; of a counter sale only those lines
- *                (known false, counter true)
+ *                units not in the shop; of a counter sale only those lines and
+ *                the ones with units given back before they were handed over
+ *                (known false, counter true, refunded)
  */
 function erp_waybill_units_of_orders(array $order_ids)
 {
@@ -511,8 +512,10 @@ function erp_waybill_units_of_orders(array $order_ids)
     }
 
     foreach ($counter_ids ? pg_orders_units_to_send($counter_ids) : array() as $order_id => $lines) {
-        foreach (array_intersect_key($waiting, $lines) as $item_id => $waits) {
-            $units[$order_id][$item_id] = array('known' => false, 'counter' => true, 'stock_waits' => $waits);
+        foreach ($lines as $item_id => $line) {
+            if (isset($waiting[$item_id]) || ($line['refunded'] > 0)) {
+                $units[$order_id][$item_id] = array('known' => false, 'counter' => true, 'stock_waits' => $waiting[$item_id] ?? 0, 'refunded' => $line['refunded']);
+            }
         }
     }
 
@@ -528,6 +531,39 @@ function erp_waybill_units_of_orders(array $order_ids)
     }
 
     return $units;
+}
+
+/**
+ * The one note of a counter sale without the units that were given back
+ * before they were handed over: they never leave the shop. Pure.
+ *
+ * @param array $delivery  erp_waybill_order_deliveries() without a recipient
+ * @param array $units     erp_waybill_units_of_orders() of the order
+ * @return array  $delivery; with the code no_goods where nothing is left
+ */
+function erp_waybill_units_counter_delivery(array $delivery, array $units)
+{
+    foreach ($delivery['items'] as $i => $item) {
+        $line = $units[(int) ($item['id'] ?? 0)] ?? array();
+        $refunded = empty($line['counter']) ? 0 : (int) ($line['refunded'] ?? 0);
+
+        if ($refunded <= 0) {
+            continue;
+        }
+
+        if ($refunded >= (int) $item['quantity']) {
+            unset($delivery['items'][$i], $delivery['lines'][$i]);
+            continue;
+        }
+
+        $delivery['lines'][$i]['quantity'] = (int) $item['quantity'] - $refunded;
+    }
+
+    $delivery['items'] = array_values($delivery['items']);
+    $delivery['lines'] = array_values($delivery['lines']);
+
+    return $delivery['items'] ? $delivery
+        : array('code' => 'no_goods', 'error' => erp_waybill_units_none_text(array('numbers' => array()))) + $delivery;
 }
 
 /**

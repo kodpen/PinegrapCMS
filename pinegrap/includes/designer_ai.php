@@ -5329,6 +5329,10 @@ function pg_design_ai_write_page($user, $page, $tree, $details = array())
         return array('ok' => false, 'error' => implode(' ', $saved['errors']), 'code' => 'failed', 'hash' => '');
     }
 
+    // The change may have put a form on the page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+    pg_form_page_settle($page['page_id'], (int) $user['id']);
+
     $after = pg_design_ai_page($page['page_id']);
     $stored = $after ? pg_design_ai_tree($after['tree_json']) : null;
 

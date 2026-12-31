@@ -3883,6 +3883,7 @@ function pg_image_editor_strings_langtexts()
         'langTextsSaving'     => lang('Saving…'),
         'langTextsLeave'      => lang('Leave the texts without saving?'),
         'langTextsError'      => lang('The texts could not be saved. What you wrote is still in the boxes.'),
+        'langTextsChanged'    => lang('The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.'),
         'langTextElsewhere'   => lang('This text was changed elsewhere meanwhile: these are the newer words.'),
         'langTextsSaved'      => lang('{language}: {n} texts saved.'),
         'langTextsSavedOne'   => lang('{language}: 1 text saved.'),

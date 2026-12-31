@@ -198,6 +198,10 @@ function pg_import_write_page($item, $import)
         return $fail(implode(' ', (array) ($saved['errors'] ?? array())) ?: lang('The page could not be saved.'));
     }
 
+    // The design's header or footer may hold a form.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+    pg_form_page_settle((int) $saved['page_id'], $user['id']);
+
     return array('result' => 'made', 'id' => (int) $saved['page_id'], 'reason' => pg_import_media_notes_line($media['notes']));
 }
 

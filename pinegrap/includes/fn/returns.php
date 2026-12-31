@@ -6667,9 +6667,11 @@ function pg_return_refund_plan($return)
         $money = pg_return_part_received($order);
 
         if ($money !== null) {
-            $back = pg_return_refunded_quantities((int) $order['id'], (int) $return['id']);
+            // What was given back before, the units of refunds by lines too,
+            // and of this return what none of those gave.
+            $back = pg_credit_points_units_back(pg_credit_points_lines_counted((int) $order['id'], (int) $return['id']));
 
-            foreach ($quantities as $item_id => $count) {
+            foreach ($open as $item_id => $count) {
                 $back[$item_id] = ($back[$item_id] ?? 0) + $count;
             }
 

@@ -380,6 +380,16 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
 
     if (($status !== 'cancelled') && ($status !== 'draft')) {
         $status = erp_invoice_paid_status($paid, $due, (int) $invoice['grand_total']);
+
+        // What the e-document was issued lower for is no payment: an invoice
+        // with that alone is as unpaid as before it.
+        if ($status === 'partially_paid') {
+            $lowered = (int) db_value("SELECT COALESCE(SUM(s.amount), 0)
+                FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
+                INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
+                WHERE t.doc_type = 'remainder' AND t.created_by = 0");
+            $status = ($lowered === $paid) ? 'issued' : $status;
+        }
     }
 
     $closing_date = '';
@@ -1750,8 +1760,10 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
 /**
  * How many allocations on an invoice came from money somebody collected.
  *
- * The gift card allocation the invoice posted for itself is left out: it is
- * not a decision anyone took, so it is not a reason to refuse a cancellation.
+ * The gift card allocation the invoice posted for itself is left out, and so
+ * is what its e-document was issued lower for (erp_remainder_lowered()):
+ * neither is a decision anyone took, so neither is a reason to refuse a
+ * cancellation, which takes both back.
  *
  * @param int $invoice_id
  * @return int
@@ -1761,7 +1773,7 @@ function erp_invoice_receipt_count($invoice_id)
     return (int) db_value("SELECT COUNT(*)
         FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE (t.id IS NULL OR t.doc_type <> 'gift_card')");
+        WHERE (t.id IS NULL OR (t.doc_type <> 'gift_card' AND NOT (t.doc_type = 'remainder' AND t.created_by = 0)))");
 }
 
 /**
@@ -1855,7 +1867,7 @@ function erp_invoice_settlements($invoice_id)
     // The till is only reached through a receipt: a movement of another kind
     // (a gift card credit, say) has a doc_id of its own that is not a till row.
     return (array) db_items("SELECT s.*, t.description, t.kind, t.doc_type AS source_type,
-            t.doc_id AS cash_id, c.name AS cash_account_name
+            t.created_by AS source_by, t.doc_id AS cash_id, c.name AS cash_account_name
         FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'", true) . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         LEFT JOIN erp_cash_transactions ct ON t.doc_id = ct.id AND t.doc_type = ct.doc_type

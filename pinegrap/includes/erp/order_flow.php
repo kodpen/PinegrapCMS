@@ -890,7 +890,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
     } elseif (($refunded === 0) && erp_order_flow_credit_open($order_id, $returned)) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
-        $step['reason'] = lang('Goods came back with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.');
+        $step['reason'] = erp_order_taken_off_unpaid($order_id)
+            ? lang('Goods were taken off this order with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.')
+            : lang('Goods came back with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');

@@ -15,13 +15,17 @@ module: counter_handover
 
 ## What happens when the goods come in?
 - They are set aside for the waiting orders, oldest first (`arrived-goods-waiting-orders.md`): `stock_taken` rises, the stock on sale does not. The notice and the log name the counter's orders too.
-- View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`).
+- View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`). It waits for a return or a refund being saved for the order, as the take-back does (`pg_counter_locked()`).
 - One recorded by mistake is taken back: `counter-sale-take-back.md`.
 - A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
 
+## What if the buyer does not want a unit that waits?
+- Refund on View Order, by lines, with the ERP on: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
+
 ## What do the other screens say?
 - The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.
-- Pick list and packing slip hold no counter sale: it has no recipient. Its one delivery note waits until all of it is in the shop (`erp/erp-waybill-goods-not-in-shop.md`).
+- Pick list and packing slip hold no counter sale: it has no recipient. Its one delivery note waits until all of it is in the shop (`erp/erp-waybill-goods-not-in-shop.md`), and leaves off units refunded before the hand-over.
+- The day of the pre-order goes from View Order and the receipt once nothing of the line is left to hand over, the rest refunded too.
 - The buyer gets no message when the goods come in: the core sends none for a counter sale.
 
 ## Which sales hold goods to hand over?

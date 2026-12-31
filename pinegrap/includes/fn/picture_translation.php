@@ -2318,6 +2318,24 @@ function pg_picture_tr_untranslated($texts)
 }
 
 /**
+ * How many texts a language's row counts: the same words in two layers are
+ * one string, translated once, so one text. Pure.
+ *
+ * @param array $texts pg_picture_tr_language_texts()
+ * @return array array(total, translated)
+ */
+function pg_picture_tr_text_counts($texts)
+{
+    $one = array();
+
+    foreach ($texts as $text) {
+        $one[$text['string'] ? $text['string'] : $text['id'] . ' ' . $text['field']] = $text;
+    }
+
+    return array(count($one), count($one) - pg_picture_tr_untranslated($one));
+}
+
+/**
  * The name a language's picture is first given: its source's stem and the
  * language, in the picture's format (a canvas is a PNG, a photo keeps its
  * own or its export's). Made unique by the caller; found only through
@@ -2637,7 +2655,7 @@ function pg_picture_tr_language_rows($file_id, $codes, $canvas)
     foreach ($codes as $code) {
         $code = (string) $code;
         $texts = pg_picture_tr_language_texts($file_id, $code);
-        $translated = count($texts) - pg_picture_tr_untranslated($texts);
+        list($total, $translated) = pg_picture_tr_text_counts($texts);
         $row = isset($rows[$code]) ? $rows[$code] : null;
         $picture = ($row && ((string) $row['name'] !== '')) ? (string) $row['name'] : '';
 
@@ -2645,9 +2663,9 @@ function pg_picture_tr_language_rows($file_id, $codes, $canvas)
             'code'       => $code,
             'name'       => pg_tr_language_label($code),
             'rtl'        => pg_picture_tr_rtl($code),
-            'state'      => pg_picture_tr_list_state($row, count($texts), $translated),
+            'state'      => pg_picture_tr_list_state($row, $total, $translated),
             'queued'     => ($row !== null) && ((int) $row['state'] !== 1),
-            'total'      => count($texts),
+            'total'      => $total,
             'translated' => $translated,
             'corrected'  => pg_picture_tr_corrected($canvas['doc'], $code),
             'texts'      => $texts,
@@ -2684,7 +2702,8 @@ function pg_picture_tr_may_write($user)
  * so a reviewed translation is never written over unseen. result: saved,
  * unchanged, removed, changed_elsewhere (text is the newer one) or refused
  * (with message). A string the file does not use refuses the whole request
- * before anything is written.
+ * before anything is written; the refusal carries changed: true, at which
+ * the list reads the picture's texts again.
  *
  * @return array array(payload, HTTP status)
  */
@@ -2728,7 +2747,10 @@ function pg_picture_tr_texts_answer($request, $user)
 
     // A picture saved again since the list was opened may have other texts.
     if (!$canvas || array_diff(array_column($sent, 'string'), array_keys($strings))) {
-        return pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+        $refusal = pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+        $refusal[0]['changed'] = true;
+
+        return $refusal;
     }
 
     if (count($sent) > count($uses)) {

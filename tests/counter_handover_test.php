@@ -156,3 +156,49 @@ function test_counter_order_ready_quick_filter()
 	pg_assert_contains($late, pg_order_list_quick_late_html('', array('n_all' => 9), 'abc', true), 'hidden until one is counted');
 	pg_assert_false(strpos(pg_order_list_quick_late_html('hand_over', array('n_all' => 9), 'abc', true), $late) !== false, 'shown while it is on');
 }
+
+// A refund sent at the same moment may be of the units on the counter: the
+// hand-over waits for it, as taking one back does.
+function test_counter_hand_over_waits_for_a_refund()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$held = true;
+$asked = array();
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function e($text) { return $text; }
+function pg_schema_has($table, $column = null) { return true; }
+function pg_order_item_preorder_ready() { return false; }
+function db_item($sql) { global $asked; $asked[] = 'read'; return array(); }
+function db_value($sql) {
+	global $held, $asked;
+
+	if (preg_match("/(GET|RELEASE)_LOCK\('([a-z_]+)/", $sql, $found)) {
+		$asked[] = $found[1] . ' ' . $found[2];
+		return ($held && (strpos($found[2], 'refund') !== false)) ? '0' : '1';
+	}
+
+	return (strpos($sql, 'DATABASE()') !== false) ? 'shop@host' : '9';
+}
+require PG_FUNCTIONS_DIR . '/includes/fn/returns.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/payments.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php';
+$busy = array(pg_counter_hand_over(5, 1, 0, 'x'), $asked);
+$held = false;
+$asked = array();
+echo json_encode(array($busy, array(pg_counter_hand_over(5, 1, 0, 'x'), $asked)));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($run['error']), (string) ($run['error'] ?? ''));
+	pg_assert_contains('Try again in a moment', $run[0][0]);
+	pg_assert_true(!in_array('read', $run[0][1], true), 'nothing is read, nothing is written while the refund runs');
+	pg_assert_contains('The order changed', $run[1][0]);
+	pg_assert_same(array('GET', 'GET', 'read', 'RELEASE', 'RELEASE'), array_map(function ($word) { return strtok($word, ' '); }, $run[1][1]), 'read between the locks');
+}

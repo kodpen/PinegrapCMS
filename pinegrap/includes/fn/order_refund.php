@@ -6,7 +6,9 @@
  * payment: "Refund" > "Confirm Refund" on View Order and POST
  * /orders/{id}/refund with method service. What is checked, the call to the
  * service, what is booked, and what follows: the cancellation of an order
- * refunded in full, the audit line and the buyer's e-mail.
+ * refunded in full, the audit line and the buyer's e-mail. A counter sale no
+ * service took money for goes the same way, with a record in place of the
+ * call (order_refund_till.php).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -28,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_till.php');
 
 /**
  * Whether a person refunds by line and quantity instead of by amount: with
@@ -99,7 +102,11 @@ function pg_order_refund_closed(array $order)
  *                   that came in minor units),
  *                   quantities (refund line id => quantity, null for an
  *                   amount), user (who refunds, for
- *                   pg_order_refund_source()), refunded_was (the refunded
+ *                   pg_order_refund_source()), till (true: money given from
+ *                   the till of a counter sale, by quantities alone, which is
+ *                   recorded and never sent), given_was
+ *                   (pg_order_refund_till_given() as the caller saw it, null
+ *                   when it said none), refunded_was (the refunded
  *                   amount the caller saw, null when it said none),
  *                   money_elsewhere
  *                   (pg_refund_elsewhere_asks()'s $confirmed); for the send:
@@ -116,12 +123,13 @@ function pg_order_refund_closed(array $order)
  *               (order item id => units the lines stand for), put_stock_back
  *               (as asked, null for an amount), attempt (the
  *               open one that holds this refund back, with the code
- *               refund_unclear)
+ *               refund_unclear), till (null, or pg_order_refund_till_money():
+ *               the money is given by hand, and cents may be 0)
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
     $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
-        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null);
+        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null, 'till' => null);
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
     };
@@ -135,7 +143,8 @@ function pg_order_refund_plan($order_id, array $ask)
 
     $plan['order'] = $order;
     $plan['remaining'] = pg_order_refund_remaining($order);
-    $closed = pg_order_refund_closed($order);
+    $by_till = !empty($ask['till']);
+    $closed = $by_till ? pg_order_refund_till_closed($order, (array) ($ask['user'] ?? array())) : pg_order_refund_closed($order);
 
     if ($closed !== null) {
         return $refuse($closed['code'], $closed['error']);
@@ -158,18 +167,24 @@ function pg_order_refund_plan($order_id, array $ask)
         return $refuse('refund_changed', $moved);
     }
 
-    if (isset($ask['quantities'])) {
+    if (isset($ask['quantities']) || $by_till) {
         // Worked out here, never taken from the caller, by the function the
         // return invoice uses, on the lines as they stand now.
-        $plan['source'] = pg_order_refund_source($order_id, (array) ($ask['user'] ?? array()));
+        $plan['source'] = $by_till ? pg_order_refund_till_source($order_id) : pg_order_refund_source($order_id, (array) ($ask['user'] ?? array()));
         if (is_array($plan['source'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
         }
 
         $plan['by_lines'] = is_array($plan['source'])
-            ? erp_order_refund_amount($plan['source'], $ask['quantities'])
+            ? erp_order_refund_amount($plan['source'], (array) ($ask['quantities'] ?? array()))
             : array('error' => lang('Order not found.'));
+
+        $moved = ($by_till && is_array($plan['source'])) ? pg_order_refund_till_moved($ask['given_was'] ?? null, $plan['source']) : '';
+
+        if ($moved !== '') {
+            return $refuse('refund_changed', $moved);
+        }
 
         if ($plan['by_lines']['error'] !== '') {
             return $refuse('lines_refused', $plan['by_lines']['error'], 'lines');
@@ -191,6 +206,12 @@ function pg_order_refund_plan($order_id, array $ask)
         // back; the card refund stops at what is left on it.
         $plan['cents'] = min((int) $plan['by_lines']['amount'], $plan['remaining']);
 
+        if ($by_till) {
+            $plan['till'] = pg_order_refund_till_money($order, $plan['source'], (array) $plan['by_lines']['quantities'], (int) $plan['by_lines']['amount']);
+            $plan['cents'] = $plan['till']['cents'];
+            $plan['remaining'] = $plan['till']['remaining'];
+        }
+
         if (isset($ask['cents']) && ((int) $ask['cents'] !== $plan['cents'])) {
             return $refuse('amount_mismatch', lang(array(
                 'string' => 'The chosen lines come to {var:1} ({var:2} in hundredths), another amount than the one sent. Nothing was refunded.',
@@ -210,7 +231,8 @@ function pg_order_refund_plan($order_id, array $ask)
         }
     }
 
-    if ($plan['cents'] <= 0) {
+    // Units of a sale nobody paid come off it with 0.
+    if (($plan['cents'] <= 0) && !$by_till) {
         return $refuse('amount_refused', lang('The refund amount must be greater than 0.'), is_array($plan['by_lines']) ? 'lines' : 'amount');
     }
 
@@ -279,8 +301,12 @@ function pg_order_refund_send($order_id, array $ask, $log_user = '')
         $make = function () use ($order_id, $ask, $none) {
             return pg_order_refund_plan($order_id, $ask) + $none;
         };
+        // Given by hand from the till, no service is asked: there is no answer
+        // to wait for and no attempt to settle.
         $send = function (array $plan) use ($ask, $log_user) {
-            return pg_order_refund_send_locked($plan, $ask, $log_user);
+            return ($plan['till'] !== null)
+                ? pg_order_refund_book($plan, '', array('by' => '', 'user_id' => 0, 'message' => ''), $log_user)
+                : pg_order_refund_send_locked($plan, $ask, $log_user);
         };
         $plan = $make();
 
@@ -414,6 +440,10 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
 
     db($written ? 'COMMIT' : 'ROLLBACK');
 
+    if (!$written && (($plan['till'] ?? null) !== null)) {
+        return array('ok' => false, 'code' => 'not_written', 'error' => lang('The refund could not be recorded. Nothing was changed; try again.')) + $plan;
+    }
+
     if (!$written) {
         return array('ok' => false, 'code' => 'unclear', 'unclear' => true, 'error' => trim(lang('The refund was made, but it could not be recorded.') . ' ' . (is_array($plan['attempt']) ? pg_refund_attempt_held_text($plan['order'], $plan['attempt']) : ''))) + $plan;
     }
@@ -545,7 +575,7 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
 
     $settled = (string) ($done['settled'] ?? '');
 
-    log_activity(lang(array(
+    log_activity((($done['till'] ?? null) !== null) ? pg_order_refund_till_log_text($done) : lang(array(
         'string' => ($settled === 'person')
             ? 'Recorded {var:1} {var:2} as refunded for order #{var:3}: that refund had got no clear answer and staff found that the money went out. Nothing was sent to the payment service.'
             : (($settled === 'service')
@@ -567,10 +597,11 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
     pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
     // The buyer is told last, and an e-mail that does not go changes nothing
-    // above. One e-mail a refund: none when the cancellation wrote to them.
+    // above. One e-mail a refund: none when the cancellation wrote to them, and
+    // none when no money went back.
     $told = null;
 
-    if ((pg_order_refund_mail_refusal($order, pg_order_mail_address($order_id)) === '')
+    if (((int) $done['cents'] > 0) && (pg_order_refund_mail_refusal($order, pg_order_mail_address($order_id)) === '')
         && pg_order_refund_mail_due($mail['send'], is_array($cancelled) ? $cancelled['status'] : null, pg_order_refund_cancel_mails())) {
         $told = pg_order_refund_mail_send($order, $done['cents'],
             is_array($done['by_lines']) ? pg_order_refund_mail_lines($done['source']['lines'], (array) $done['by_lines']['quantities']) : array(),

@@ -1922,6 +1922,8 @@
     "Pinegrap photo search": "Pinegrap fotoğraf araması",
     "Pinegrap problem report": "Pinegrap sorun raporu",
     "Pinegrap reads and answers this mailbox. Your password is not written to the site.": "Pinegrap bu posta kutusunu okur ve yanıtlar. Parolanız siteye yazılmaz.",
+    "Pinegrap uses the same names, so the installation deletes these tables and everything in them:": "Pinegrap aynı adları kullanır; bu yüzden kurulum şu tabloları ve içlerindeki her şeyi siler:",
+    "Pinegrap uses the same names, so the installation would delete them. Use an empty database.": "Pinegrap aynı adları kullanır; kurulum onları silerdi. Boş bir veritabanı kullanın.",
     "Pinegrap {var:1} is installed and your administrator account is ready.": "Pinegrap {var:1} kuruldu ve yönetici hesabınız hazır.",
     "Pinegrap: Installation Complete for {var:1}": "Pinegrap: {var:1} için Kurulum Tamamlandı",
     "Pines": "Çamlar",

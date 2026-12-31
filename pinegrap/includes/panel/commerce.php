@@ -337,7 +337,9 @@ function pg_panel_delete_order($request, $action)
  * priced one by one. With them what the lines take back from the buyer
  * (pg_order_refund_back_texts()) and the units that go back to the stock
  * (pg_order_refund_stock_texts()); with recordable, for a box that also records a
- * refund that went out, a used gift card is told beside them. Read only; open to whoever the dialog is shown to.
+ * refund that went out, a used gift card is told beside them. With till, the
+ * window of a counter sale's refund given by hand: also what is given and why
+ * (pg_order_refund_till_texts()). Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
 {
@@ -352,6 +354,10 @@ function pg_panel_erp_refund_preview($request, $action)
     }
     $user = validate_user();
     validate_ecommerce_access($user);
+
+    if (!empty($request['till'])) {
+        pg_panel_till_refund_preview($request, $user);
+    }
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !(((int) $user['role'] < 3) || !empty($user['manage_erp']))
         || !waf_table_has_column('orders', 'erp_invoice_id')) {
@@ -392,6 +398,37 @@ function pg_panel_erp_refund_preview($request, $action)
     $stock = pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($order, (int) $order['refunded_amount'] + $plan['cents']));
 
     respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'stock' => $stock, 'refusal' => $back['refusal'])));
+}
+
+// pg_panel_erp_refund_preview() of money given from the till: the refund's own
+// plan, which also says who may record it.
+function pg_panel_till_refund_preview($request, $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+
+    $order_id = (int) ($request['order_id'] ?? 0);
+    $plan = pg_order_refund_plan($order_id, array(
+        'till'       => true,
+        'quantities' => is_array($request['quantities'] ?? null) ? $request['quantities'] : array(),
+        'user'       => $user,
+    ));
+
+    // Money that pays another invoice by now is asked about after the press.
+    if (!$plan['ok'] && ($plan['code'] !== 'money_elsewhere')) {
+        respond(array('status' => 'error', 'message' => $plan['error']));
+    }
+
+    $back = pg_order_refund_back_texts($order_id, $plan['source'], (array) $plan['by_lines']['quantities']);
+
+    respond(array('status' => 'success', 'data' => array(
+        'amount'  => (int) $plan['by_lines']['amount'],
+        'given'   => (int) $plan['cents'],
+        'notes'   => pg_order_refund_till_texts($plan['order'], $plan['till'], (int) $plan['by_lines']['amount']),
+        'lines'   => $plan['by_lines']['lines'],
+        'back'    => $back['texts'],
+        'stock'   => pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($plan['order'], (int) $plan['order']['refunded_amount'] + $plan['cents'])),
+        'refusal' => $back['refusal'],
+    )));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)

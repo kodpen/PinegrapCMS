@@ -518,6 +518,7 @@
 - decisions-made-product-491.md: Decisions made, product part 491 (2026-12-31, owner poll 13769): the six frozen card gateways get the guard against a second charge after an unanswered one, lines in two branches of each
 - decisions-made-product-492.md: Decisions made, product part 492 (2026-12-31, owner poll 13808): on a site without a billing page the Order Preview asks the buyer's missing details itself, before the cut
 - decisions-made-product-493.md: Decisions made, product part 493 (2026-12-31): the Site keeper's later shape and the store's order by what is viewed together go on the roadmap; today's work keeps them open
+- decisions-made-product-494.md: Decisions made, product part 494 (2026-12-31, architect): a unit of a counter sale that was never handed over is refunded by lines on View Order, given from the till and recorded
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)
 - decisions-made-product-51.md: Decisions list, product part 51 (2026-11-14 on): a Pinegrap plugin bundle for Claude's directory, so a site's owner connects Claude to the site quickly

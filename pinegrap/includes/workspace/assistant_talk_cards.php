@@ -1432,7 +1432,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
 
     foreach ($cards as $one) {
         if ((int) $one['id'] === (int) $row['id']) {
-            $card = $one;
+            $card = in_array($decision, array('apply', 'for_good'), true) ? ws_talk_card_said($one, (array) ($done['data'] ?? array())) : $one;
         }
     }
 
@@ -1475,6 +1475,34 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
     }
 
     return $out;
+}
+
+/**
+ * An applied card with what its write had to say beside the change, for the
+ * person who pressed (ws_change_apply()'s warnings): said, a list of text,
+ * the bookings a leave falls on with their label and url. What the card says
+ * already (its choices, what was found, the account's ways in) is left out;
+ * with nothing left the card has no said. Pure.
+ *
+ * @param array $card   ws_talk_change_card()
+ * @param array $answer the data of ws_ai_change_apply: warnings, bookings
+ * @return array the card
+ */
+function ws_talk_card_said($card, $answer)
+{
+    $there = array_merge((array) ($card['chosen'] ?? array()), (array) ($card['found']['lines'] ?? array()), array_column((array) ($card['ways_in']['pieces'] ?? array()), 'text'));
+    $bookings = $answer['bookings'] ?? null;
+    $said = array();
+
+    foreach (array_unique(array_map('strval', (array) ($answer['warnings'] ?? array()))) as $line) {
+        if (!in_array($line, $there, true)) {
+            $said[] = (is_array($bookings) && ($line === (string) $bookings['text']))
+                ? array('text' => $line, 'label' => (string) $bookings['label'], 'url' => (string) $bookings['url'])
+                : array('text' => $line);
+        }
+    }
+
+    return $said ? array('said' => $said) + $card : $card;
 }
 
 /**
@@ -1884,6 +1912,10 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
     foreach ($cards as $index => $card) {
         if (is_int($card['id'] ?? null) && isset($outcome['troubles'][$card['id']])) {
             $cards[$index]['trouble'] = $outcome['troubles'][$card['id']];
+        }
+
+        if (($decision === 'apply') && is_int($card['id'] ?? null) && isset($answers[$card['id']])) {
+            $cards[$index] = ws_talk_card_said($cards[$index], (array) ($answers[$card['id']]['data'] ?? array()));
         }
     }
 

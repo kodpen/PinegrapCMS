@@ -1483,14 +1483,17 @@ function ws_change_value($field, $value)
 
         case 'lines':
             // [at most, longest]. A list, or lines in one text; the empty list
-            // takes them all away.
+            // takes them all away. An entry said twice is one, except in a
+            // field marked 'each', whose own check tells of it; there a comma
+            // before a digit is a quantity's, not the end of an entry.
             if (is_object($value) || (!is_array($value) && !is_scalar($value) && ($value !== null))) {
                 return null;
             }
 
             $lines = array();
+            $ends = (($field[4] ?? '') === 'each') ? '/[\r\n]+|,(?!\d)/' : '/[\r\n,]+/';
 
-            foreach ((is_array($value) ? $value : preg_split('/[\r\n,]+/', (string) $value)) as $line) {
+            foreach ((is_array($value) ? $value : preg_split($ends, (string) $value)) as $line) {
                 if (!is_scalar($line)) {
                     return null;
                 }
@@ -1505,7 +1508,7 @@ function ws_change_value($field, $value)
                     return null;
                 }
 
-                if (!in_array($line, $lines, true)) {
+                if ((($field[4] ?? '') === 'each') || !in_array($line, $lines, true)) {
                     $lines[] = $line;
                 }
             }
@@ -6410,7 +6413,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry['to'] = empty($entry['ids']) ? lang('None of your calendars') : ws_change_calendar_names($entry['ids']);
             } elseif (($type === 'erp_account') && ws_change_reader_field($type, $name)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_account.php');
-                $entry = ws_change_ea_entry($viewer, $name, $item, $entry, $refs);
+                $entry = ws_change_ea_entry($viewer, $name, $item, $entry, $refs, $row);
             } elseif (ws_change_reader_field($type, $name)) {
                 $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
                 $entry['from'] = ($entry['from'] !== '') ? ws_ai_cn_groups_show($viewer, $item['from'] ?? array()) : '';

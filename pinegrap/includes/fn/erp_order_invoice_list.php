@@ -133,6 +133,21 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
 }
 
 /**
+ * The tables the list reads: an order with the contact it was made for and its
+ * account, both joined by their key, so an order stays one row. An order older
+ * than the day its contact number became today's holder's has no contact here
+ * and shows its own billing name.
+ *
+ * @return string SQL
+ */
+function pg_erp_order_invoice_list_from()
+{
+    return "orders
+        LEFT JOIN contacts ON contacts.id = orders.contact_id" . pg_contact_since_sql('orders', null) . "
+        LEFT JOIN erp_accounts ON erp_accounts.id = orders.erp_account_id";
+}
+
+/**
  * The list as the driver's source, for the screen, the rows action, the
  * export and the bulk mark. It is the screen's gate too, asked on every
  * batch.
@@ -162,10 +177,7 @@ function pg_erp_order_invoice_list_source($user, $params)
     return pg_list_table_source(array(
         'list' => 'erp_orders_to_invoice',
         'columns' => $columns,
-        // Both joined by their key, so an order stays one row.
-        'from' => 'orders
-            LEFT JOIN contacts ON contacts.id = orders.contact_id
-            LEFT JOIN erp_accounts ON erp_accounts.id = orders.erp_account_id',
+        'from' => pg_erp_order_invoice_list_from(),
         // A marked order is listed with or without a buyer: somebody marked it.
         'where' => erp_order_to_invoice_sql($group) . (($group === 'outside') ? '' : ' AND ' . erp_order_has_buyer_sql()),
         'id' => 'orders.id',

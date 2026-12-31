@@ -162,8 +162,10 @@ function test_applied_change_hands_its_sentences_to_who_applied_it()
 	pg_assert_contains("'warnings' => \$result['warnings'] ?? array()", $actions, 'the screen is told');
 
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_delegate.js');
-	pg_assert_contains('answer.warnings', $panel, 'the task\'s panel shows them');
-	pg_assert_contains("h.el('li', '', line)", $panel, 'as text, never as markup');
+	pg_assert_contains("applied: h.t('dg_change_done')", $panel, 'the task\'s panel says them under its own word');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains('changeApplied(answer, change.agent', $screen, 'by the screen\'s one function');
+	pg_assert_contains("el('li', '', line)", $screen, 'as text, never as markup');
 }
 
 // Always a list, empty when there is nothing to say; a change read, set aside

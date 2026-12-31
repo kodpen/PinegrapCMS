@@ -254,16 +254,16 @@ function erp_order_to_invoice_sql($group = 'waiting', $table = 'orders', $facts 
 }
 
 /**
- * The condition of an order that can be billed at all, over orders with
- * contacts joined on orders.contact_id: it belongs to a contact that still
- * exists or already has an account, or to an account named on the order, the
- * way a counter sale does. erp_invoice_from_order() refuses any other.
+ * The condition of an order that can be billed at all, over orders: it belongs
+ * to a contact that still exists or already has an account, or to an account
+ * named on the order, the way a counter sale does. erp_invoice_from_order()
+ * refuses any other.
  *
  * @return string
  */
 function erp_order_has_buyer_sql()
 {
-    return "(contacts.id IS NOT NULL
+    return "((SELECT buyer.id FROM contacts buyer WHERE buyer.id = orders.contact_id) IS NOT NULL
         OR COALESCE(orders.erp_account_id, 0) > 0
         OR EXISTS (SELECT 1 FROM erp_accounts linked WHERE linked.contact_id = orders.contact_id AND orders.contact_id > 0))";
 }
@@ -286,7 +286,6 @@ function erp_order_to_invoice_counts()
 
     $row = db_item('SELECT ' . implode(', ', $sums) . '
         FROM orders
-        LEFT JOIN contacts ON contacts.id = orders.contact_id
         WHERE ' . erp_order_billable_sql('orders.status') . ' AND COALESCE(orders.erp_invoice_id, 0) = 0');
 
     return array(
