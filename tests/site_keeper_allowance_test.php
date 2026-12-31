@@ -626,6 +626,7 @@ function site_keeper_allowance_test_writes($script)
 			"ws_keeper_pictures_unread", "ws_keeper_second_made", "ws_keeper_leave", "ws_keeper_hold", "ws_keeper_held_now") as $name) { if (!function_exists($name)) { eval("function " . $name . "() { return false; }"); } }
 		foreach (array("ws_agent_undo_ready" => "true", "ws_keeper_second_needed" => "true", "ws_keeper_duty_of" => "array(\"key\" => \"a\")", "ws_keeper_job_duty" => "array()", "ws_change_types" => "array()", "ws_flow_run_open" => "true", "ws_site_keeper_assistant_refusal" => "\"\"", "ws_keeper_permission" => "array(\"trial_until\" => 0)", "ws_keeper_why_whose" => "\"\"",
 			"ws_keeper_facts_why" => "\"\"", "ws_keeper_facts_mark" => "\"f\"", "ws_keeper_held_act" => "\"publish\"", "ws_keeper_held_until" => "\$GLOBALS[\"night\"]", "ws_keeper_second_assistant" => "\$GLOBALS[\"checks\"]", "ws_keeper_words_pages" => "array()") as $name => $gives) { if (!function_exists($name)) { eval("function " . $name . "() { return " . $gives . "; }"); } }
+		function ws_keeper_research_check_log($job) { }
 		function ws_keeper_as_run($job, $work) { return $work(); }
 		function ws_keeper_words_within($job, $pages, $work) { return $work(); }
 		function ws_keeper_held_more($job, $change, $duty, $now) { return ws_keeper_held_why($job, $change, array(), $now); }

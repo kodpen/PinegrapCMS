@@ -3963,6 +3963,7 @@
     "A run on a task is answered with text only: it is written on the task.": "Une exécution sur une tâche ne reçoit que du texte : il est écrit sur la tâche.",
     "A run on the routine owner's claude.ai subscription answers the requests; each run counts against that account's daily allowance. Public channels are open to Claude, private ones only when their manager allows it.": "Une exécution sur l’abonnement claude.ai du propriétaire de la routine répond aux demandes ; chaque exécution compte dans le quota quotidien de ce compte. Les canaux publics sont ouverts à Claude, les privés seulement si leur gestionnaire l’autorise.",
     "A run spends {var:1} tokens on average, more than the {var:2} it was planned with": "Une exécution consomme {var:1} tokens en moyenne, plus que les {var:2} prévus",
+    "A run that searched the web first has a line of its own for the research, the writing and the check; what the research searched and read stands under it.": "Une exécution qui a d’abord cherché sur le web a une ligne à part pour la recherche, la rédaction et la vérification ; ce que la recherche a cherché et lu figure en dessous.",
     "A running app's interval screen": "L’écran d’intervalles d’une application de course",
     "A running coach that listens to your legs": "Un coach de course qui écoute vos jambes",
     "A running coach that listens to your legs.": "Un coach de course qui écoute vos jambes.",

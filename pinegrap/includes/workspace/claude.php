@@ -2833,7 +2833,7 @@ function ws_claude_settings_post($viewer, $action, $liveform, $user, $after_save
         return;
     }
 
-    $saved = ws_claude_settings_save(ws_claude_settings_input($_POST));
+    $saved = ws_claude_settings_save(ws_claude_settings_input($_POST), $viewer);
 
     foreach ($saved['refused'] as $sentence) {
         $liveform->add_error($sentence);
@@ -2845,6 +2845,10 @@ function ws_claude_settings_post($viewer, $action, $liveform, $user, $after_save
 
     log_activity(lang('the Claude connection of the workspace was changed'), $username);
     $liveform->add_notice(lang('The Claude settings were saved.'));
+
+    if ($saved['standing'] !== '') {
+        $liveform->add_notice($saved['standing']);
+    }
 }
 
 /**
@@ -2916,10 +2920,12 @@ function ws_claude_settings_app_checked($input)
  * the routine's address and token. Everything is checked before anything is
  * written; a refusal names its field.
  *
- * @param array $input ws_claude_settings_input()
- * @return array refused: field (app_id, routine_url, token) => sentence
+ * @param array $input  ws_claude_settings_input()
+ * @param array $viewer who saves
+ * @return array refused: field (app_id, routine_url, token) => sentence;
+ *               standing: ws_standing_site_moved()'s sentence, once written
  */
-function ws_claude_settings_save($input)
+function ws_claude_settings_save($input, $viewer)
 {
     $refused = array();
 
@@ -2976,10 +2982,13 @@ function ws_claude_settings_save($input)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    $standing = ws_standing_site_apps();
+
     db("UPDATE config SET " . implode(', ', $sets));
     ws_claude_config(true);
 
-    return array('refused' => array());
+    return array('refused' => array(), 'standing' => ws_standing_site_moved($viewer, $standing));
 }
 
 /**
@@ -3063,8 +3072,16 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
             return;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+        $standing = ws_standing_site_apps();
+
         db("UPDATE config SET ws_claude_app_id = '" . (int) $made['id'] . "', ws_claude_error = '', ws_claude_hold_until = 0");
         ws_claude_config(true);
+        $standing = ws_standing_site_moved($user, $standing);
+
+        if ($standing !== '') {
+            $liveform->add_notice($standing);
+        }
 
         log_activity(lang('the Claude connection of the workspace was changed'), $username);
 

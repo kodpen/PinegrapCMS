@@ -296,9 +296,10 @@ function ws_agents_settings_check($viewer, $id, $input)
  *
  * @param array $viewer
  * @param array $checked ws_agents_settings_check(), ok
+ * @param string $standing gets ws_standing_site_moved()'s sentence
  * @return int the agent's id, 0 when its application could not be made
  */
-function ws_agents_settings_write($viewer, $checked)
+function ws_agents_settings_write($viewer, $checked, &$standing = '')
 {
     // An outside agent's application comes with a key: its secret is handed to
     // the pane drawn next, once the agent is saved.
@@ -322,7 +323,7 @@ function ws_agents_settings_write($viewer, $checked)
         }
     }
 
-    $saved_id = (int) ws_agent_save($viewer, $checked['values'], $checked['current'], $checked['key'], $checked['door']);
+    $saved_id = (int) ws_agent_save($viewer, $checked['values'], $checked['current'], $checked['key'], $checked['door'], $standing);
 
     if ($made && ($saved_id > 0)) {
         ws_assistants_add_hand_over($saved_id, $checked['values']['name'], $made);

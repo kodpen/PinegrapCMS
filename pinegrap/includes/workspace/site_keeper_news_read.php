@@ -456,6 +456,23 @@ function ws_keeper_source_short()
 }
 
 /**
+ * The addresses of a feed's entries the reader was given, where none of them
+ * proved a fact: those the duty may read, the feed's own left out. A page has
+ * none, as its one part stands at its own address.
+ *
+ * @param array $duty   ws_keeper_duty()
+ * @param array $read   ws_assist_outside_fetch()
+ * @param array $source ws_keeper_source_parts()
+ * @return string[]
+ */
+function ws_keeper_source_unproved($duty, $read, $source)
+{
+    return array_values(array_filter(array_unique(array_column($source['parts'], 'url')), function ($url) use ($duty, $read) {
+        return ($url !== $read['url']) && (ws_keeper_news_named_by($duty, $url) !== '');
+    }));
+}
+
+/**
  * Reads a source for a run of the duty: the answer of read_outside_source
  * with the checked fields in place of the text. The job keeps what the
  * reader was given; what it was not, or could not read, waits on.
@@ -514,7 +531,8 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
     $all = ws_keeper_source_checked($raw, $source)['items'];
     $source = ws_keeper_source_reached($source, $raw, $all);
     $beside = ($all && $beside) ? $beside() : array();
-    $answer = function ($items) use ($duty, $read, $source, $all, $wait, $fell, $beside) {
+    $unproved = $all ? array() : ws_keeper_source_unproved($duty, $read, $source);
+    $answer = function ($items) use ($duty, $read, $source, $all, $wait, $fell, $beside, &$unproved) {
         $given = ws_keeper_source_given($source, $all, $items);
         $waits = count($source['given']) - count($given);
         // Nothing waits where a person started the run: the entries it was not given are counted for them.
@@ -522,6 +540,11 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
             : $source['left'] + count(array_unique(array_column($all, 'part'))) - count(array_unique(array_column($items, 'part')));
         $more = (($wait && ($left || $waits)) ? ' More that is new stands there; the next run is given it.' : '')
             . ((!$wait && $left) ? ' Entries that stand in this source too and were not given to you: ' . $left . '. Say so with this number in your closing words.' : '') . $fell;
+
+        // Told without data, these addresses are no source yet (ws_keeper_told_by()).
+        if (!$items && $unproved) {
+            return array('ok' => true, 'source' => $read['url'], 'note' => 'Nothing in the entries of this list could be proved by their own words. To know a matter, read its address, one of those under addresses, in the same way. Write nothing that no quote proves.' . $more, 'addresses' => $unproved);
+        }
 
         if (!$items) {
             return array('ok' => true, 'source' => $read['url'], 'note' => 'Nothing in this source could be proved by its own words. Write nothing about it.' . $more);
@@ -545,6 +568,11 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
     $items = $all ? ws_keeper_source_fitted($all, function ($items) use ($answer, $room) {
         return ws_keeper_source_length($answer($items)) <= $room;
     }) : array();
+
+    while ($unproved && (ws_keeper_source_length($answer($items)) > $room)) {
+        array_pop($unproved);
+    }
+
     $told = $answer($items);
     $given = ws_keeper_source_given($source, $all, $items);
     $length = ws_keeper_source_length($told);

@@ -1642,6 +1642,7 @@
     "{var:1} expired payment records": "{var:1} abgelaufene Zahlungsdatensätze",
     "{var:1} expiring within 7 days": "{var:1} laufen innerhalb von 7 Tagen ab",
     "{var:1} extra H1 heading{suffix:1}": "{var:1} zusätzliche H1-Überschrift(en)",
+    "{var:1} fact{suffix:1}": "{var:1} Fakt(en)",
     "{var:1} failed": "{var:1} fehlgeschlagen",
     "{var:1} failed attempts": "{var:1} fehlgeschlagene Versuche",
     "{var:1} failed in 1 hour": "{var:1} in 1 Stunde fehlgeschlagen",
