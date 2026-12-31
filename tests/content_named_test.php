@@ -21,22 +21,22 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
 
 // The run's answer; null where the run is not possible.
-function content_named_test_run()
+function content_named_test_run($shop = '')
 {
-	static $answer = null;
+	static $answers = array();
 
 	if (!function_exists('exec') || !extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	if ($answer === null) {
+	if (!isset($answers[$shop])) {
 		$lines = array();
-		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/content_named_run.php') . ' 2>&1', $lines);
-		$answer = json_decode(implode("\n", $lines), true);
-		pg_assert_true(is_array($answer), 'the run answers: ' . mb_substr(implode(' ', $lines), 0, 600));
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/content_named_run.php') . ' ' . $shop . ' 2>&1', $lines);
+		$answers[$shop] = json_decode(implode("\n", $lines), true);
+		pg_assert_true(is_array($answers[$shop]), 'the run answers: ' . mb_substr(implode(' ', $lines), 0, 600));
 	}
 
-	return is_array($answer) ? $answer : null;
+	return is_array($answers[$shop]) ? $answers[$shop] : null;
 }
 
 function test_content_named_keep_leaves_out_what_is_not_named()
@@ -47,9 +47,10 @@ function test_content_named_keep_leaves_out_what_is_not_named()
 	$product = array('page_id' => 5, 'item_type' => 'product', 'item_id' => 3);
 	$rows = array($record, $page, $product, $group);
 
-	pg_assert_same(array($page, $group), pg_content_named_keep($rows, array('form' => array(), 'product' => array())), 'a page and a group are no record');
-	pg_assert_same(array($record, $page, $group), pg_content_named_keep($rows, array('form' => array(3 => array()), 'product' => array(4 => array()))), 'by its kind and id');
-	pg_assert_same(array($page, $group), pg_content_named_keep($rows, array()), 'nothing named');
+	pg_assert_same(array($page), pg_content_named_keep($rows, array('form' => array(), 'product' => array(), 'product_group' => array())), 'a page is no record');
+	pg_assert_same(array($record, $page), pg_content_named_keep($rows, array('form' => array(3 => array()), 'product' => array(4 => array()), 'product_group' => array(4 => array()))), 'by its kind and id');
+	pg_assert_same(array($page, $group), pg_content_named_keep($rows, array('product_group' => array(3 => array()))), 'a group as the others');
+	pg_assert_same(array($page), pg_content_named_keep($rows, array()), 'nothing named');
 }
 
 function test_content_named_who_is_told_what()
@@ -58,11 +59,75 @@ function test_content_named_who_is_told_what()
 		return;
 	}
 
-	pg_assert_same(array('form' => array(1, 11, 21), 'product' => array(1, 2)), $run['staff']['named'], 'complete articles, never another form\'s record');
-	pg_assert_same(array('form' => array(1, 11), 'product' => array(1)), $run['folder_1']['named'], 'their folder; a product on sale');
-	pg_assert_same(array('form' => array(1, 21), 'product' => array(1)), $run['folder_2']['named'], 'their folder and what a record page shows');
-	pg_assert_same(array('form' => array(1), 'product' => array(1)), $run['nothing']['named'], 'what a record page shows');
+	pg_assert_same(array('form' => array(1, 11, 21), 'product' => array(1, 2), 'product_group' => array(2, 6)), $run['staff']['named'], 'complete articles, never another form\'s record');
+	pg_assert_same(array('form' => array(1, 11), 'product' => array(1), 'product_group' => array(2)), $run['folder_1']['named'], 'their folder; a product on sale');
+	pg_assert_same(array('form' => array(1, 21), 'product' => array(1), 'product_group' => array(2)), $run['folder_2']['named'], 'their folder and what a record page shows');
+	pg_assert_same(array('form' => array(1), 'product' => array(1), 'product_group' => array(2)), $run['nothing']['named'], 'what a record page shows');
 	pg_assert_same(array(1, 2), $run['shop']['named']['product'], 'any product for who manages the shop');
+}
+
+// A product group is judged by the same function wherever it is named: one in
+// the recycle bin or no longer there is told to nobody, one off sale only to
+// who manages the shop.
+function test_content_named_a_group_is_judged_in_every_place()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	foreach (array('folder_1' => array(2), 'nothing' => array(2), 'shop' => array(2, 6)) as $person => $groups) {
+		foreach (array('rule', 'lists', 'record', 'layer') as $place) {
+			pg_assert_same($groups, $run[$person]['told'][$place][0], $person . ': ' . $place);
+			pg_assert_same(1, count($run[$person]['told'][$place][1]), $person . ': ' . $place . ' asks once');
+		}
+	}
+
+	pg_assert_same(array('product:1', 'product_group:2'), $run['nothing']['told']['content'][0]);
+}
+
+// Who is told every group is asked for as before: the same query, and no
+// query where a list is not judged for them.
+function test_content_named_groups_ask_the_same_for_others()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	$staff = $run['staff']['told'];
+
+	foreach (array('rule', 'record', 'layer') as $place) {
+		pg_assert_same(array(array(2, 6), array('SELECT id FROM product_groups WHERE id IN (2,4,5,6) AND product_groups.id <> 4')), $staff[$place], $place);
+	}
+
+	pg_assert_same(array(array(2, 4, 5, 6), array()), $staff['lists'], 'their lists stay as they came');
+	pg_assert_same(array(array('product:1', 'product:2', 'product_group:2', 'product_group:6'), array('SELECT id FROM product_groups WHERE id IN (2,4,5,6) AND product_groups.id <> 4')), $staff['content']);
+}
+
+function test_content_named_no_group_without_the_shop()
+{
+	if (($run = content_named_test_run('off')) === null) {
+		return;
+	}
+
+	foreach (array('staff', 'nothing', 'shop') as $person) {
+		foreach (array('rule', 'record', 'layer', 'content') as $place) {
+			pg_assert_same(array(array(), array()), $run[$person][$place], $person . ': ' . $place);
+		}
+	}
+
+	pg_assert_same(array(), $run['shop']['lists'][0], 'not in a list either');
+}
+
+// The records under a page in Clicks: forty groups off sale are viewed more.
+function test_content_named_clicks_are_judged_before_the_cut()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('product_group.2'), 'Other products: {var:1}'), $run['clicks']['nothing'], 'the one they are told');
+	pg_assert_same(5, count($run['clicks']['shop'][0]));
+	pg_assert_same(array(array('product_group.201', 'product_group.202', 'product_group.203', 'product_group.204', 'product_group.205'), 'Other products: {var:1}'), $run['clicks']['staff'], 'the most viewed for others');
 }
 
 function test_content_named_the_card_and_the_section_agree()
@@ -72,14 +137,14 @@ function test_content_named_the_card_and_the_section_agree()
 	}
 
 	foreach (array('folder_1', 'folder_2', 'nothing', 'shop') as $person) {
-		pg_assert_same(array_values($run[$person]['named']), $run[$person]['card'], 'the card: ' . $person);
+		pg_assert_same(array($run[$person]['named']['form'], $run[$person]['named']['product']), $run[$person]['card'], 'the card: ' . $person);
 	}
 
 	pg_assert_same(array('form:1', 'form:11'), $run['folder_1']['shown'], 'the thirty before them take no place');
 	pg_assert_same(array('form:1'), $run['nothing']['lists']['article']);
 	pg_assert_same(32, count($run['folder_2']['lists']['article']), 'their folder and what a record page shows');
-	pg_assert_same(array('product:1', 'product_group:2'), $run['nothing']['lists']['product'], 'a group stands among the products, judged by no one');
-	pg_assert_same(array('product:1', 'product:2', 'product_group:2'), $run['shop']['lists']['product']);
+	pg_assert_same(array('product:1', 'product_group:2'), $run['nothing']['lists']['product'], 'a group stands among the products, judged as one');
+	pg_assert_same(array('product:1', 'product:2', 'product_group:2', 'product_group:6'), $run['shop']['lists']['product']);
 	pg_assert_same(array('page:50'), $run['nothing']['lists']['page'], 'another form\'s record is told to nobody of them');
 	pg_assert_same(array('form:2', 'form:31', 'page:50'), $run['staff']['lists']['page'], 'others see all but a record no longer there');
 	pg_assert_same(33, count($run['staff']['lists']['article']), 'and every article');
@@ -109,9 +174,10 @@ function test_content_named_groups_of_the_products()
 		return;
 	}
 
-	$all = array('product:1', 'product:2', 'product_group:2');
+	$group = array('product:1', 'product:2', 'product_group:2');
+	$all = array_merge($group, array('product_group:6'));
 
-	pg_assert_same(array(array('3' => 'Chairs', '2' => 'Lamps'), array('0' => $all, '2' => $all, '3' => array('product:2'), '4' => $all)), $run['shop']['groups'], 'a group shows its products and itself; one off sale is no choice');
+	pg_assert_same(array(array('3' => 'Chairs', '2' => 'Lamps'), array('0' => $all, '2' => $group, '3' => array('product:2'), '4' => $all)), $run['shop']['groups'], 'a group shows its products and itself; one off sale is no choice');
 	pg_assert_same(array(array('2' => 'Lamps'), array('0' => array('product:1', 'product_group:2'), '2' => array('product:1', 'product_group:2'), '3' => array('product:1', 'product_group:2'), '4' => array('product:1', 'product_group:2'))), $run['nothing']['groups'], 'a group none of whose products is told is no choice');
 }
 

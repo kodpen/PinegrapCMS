@@ -44,10 +44,9 @@ function pg_visitors_record_asked(array $request)
 }
 
 /**
- * Of the records asked, those the Content tab lists for the person: articles
- * and products told by name (pg_content_named()), other forms' records for a
- * manager and up, product groups not in the recycle bin, the shop's only with
- * commerce on.
+ * Of the records asked, those the Content tab lists for the person: articles,
+ * products and product groups told by name (pg_content_named()), other forms'
+ * records for a manager and up.
  *
  * @param array $user id, role, manage_ecommerce
  * @param array $ids  form, product, product_group => ids
@@ -62,8 +61,8 @@ function pg_visitors_records_told(array $user, array $ids)
     $ids = array_map(function ($list) {
         return array_filter(array_map('intval', $list));
     }, $ids);
-    $named = pg_content_named($user, array('form' => $ids['form'], 'product' => $ids['product']));
-    $told = array('form' => array(), 'product' => array_fill_keys(array_keys($named['product']), 0), 'product_group' => array());
+    $named = pg_content_named($user, $ids);
+    $told = array('form' => array(), 'product' => array_fill_keys(array_keys($named['product']), 0), 'product_group' => array_fill_keys(array_keys($named['product_group']), 0));
 
     foreach ($named['form'] as $id => $record) {
         $told['form'][(int) $id] = (int) $record['form_page_id'];
@@ -73,10 +72,6 @@ function pg_visitors_records_told(array $user, array $ids)
 
     if ($rest) {
         $told['form'] += array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM forms WHERE id IN (" . implode(',', $rest) . ")")), 0);
-    }
-
-    if ($ids['product_group'] && defined('ECOMMERCE') && (ECOMMERCE === true)) {
-        $told['product_group'] = array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")" . pg_catalog_bin_live_sql('product_groups'))), 0);
     }
 
     return $told;

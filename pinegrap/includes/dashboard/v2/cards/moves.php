@@ -215,22 +215,25 @@ function pg_content_moves_candidates(array $views)
  * every list that names a record by its title. Articles are the complete
  * records of the blog's form and of the collections, never of another form:
  * a user (role 3) is told one in a folder they may edit or one its record
- * page shows them. Products only with commerce on: a user is told one on
- * sale, any one when they manage the shop. The rights are read once however
- * many records are asked; a failed read names none.
+ * page shows them. Products and product groups only with commerce on and out
+ * of the recycle bin: a user is told one on sale, any one when they manage
+ * the shop. The rights are read once however many records are asked; a failed
+ * read names none.
  *
  * @param array $user id, role, manage_ecommerce
- * @param array $ids  form => record ids, product => product ids
+ * @param array $ids  form => record ids, product => product ids,
+ *                    product_group => group ids
  * @return array form => id => array(form_page_id, submitted), product => id
- *               => array(created)
+ *               => array(created), product_group => id => array()
  */
 function pg_content_named($user, array $ids)
 {
     $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
 
     return array(
-        'form'    => empty($ids['form']) ? array() : pg_content_named_articles($ids['form'], $user),
-        'product' => (!$shop || empty($ids['product'])) ? array() : pg_content_named_products($ids['product'], $user),
+        'form'          => empty($ids['form']) ? array() : pg_content_named_articles($ids['form'], $user),
+        'product'       => (!$shop || empty($ids['product'])) ? array() : pg_content_named_products($ids['product'], $user),
+        'product_group' => (!$shop || empty($ids['product_group'])) ? array() : pg_content_named_groups($ids['product_group'], $user),
     );
 }
 
@@ -301,12 +304,28 @@ function pg_content_named_products(array $ids, $user)
 }
 
 /**
+ * The product groups of pg_content_named().
+ *
+ * @param int[] $ids
+ * @param array $user role, manage_ecommerce
+ * @return array group id => array()
+ */
+function pg_content_named_groups(array $ids, $user)
+{
+    $all = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
+
+    return array_fill_keys(array_map('intval', (array) db_values(
+        "SELECT id FROM product_groups WHERE id IN (" . implode(',', array_map('intval', $ids)) . ")"
+        . ($all ? '' : " AND enabled = '1'") . pg_catalog_bin_live_sql('product_groups'))), array());
+}
+
+/**
  * Lists of content rows without the records a user (role 3) is not told by
  * name; any other person's lists are answered as they came. Judge a list
  * before it is cut, so it stays full. All the lists are judged together.
  *
- * @param array $lists name => rows with item_type (form, product; any other
- *                     is no record) and item_id
+ * @param array $lists name => rows with item_type (form, product,
+ *                     product_group; any other is no record) and item_id
  * @param array $user  id, role, manage_ecommerce
  * @return array
  */
@@ -316,7 +335,7 @@ function pg_content_named_lists(array $lists, $user)
         return $lists;
     }
 
-    $ids = array('form' => array(), 'product' => array());
+    $ids = array('form' => array(), 'product' => array(), 'product_group' => array());
 
     foreach ($lists as $rows) {
         foreach ($rows as $row) {
@@ -345,7 +364,7 @@ function pg_content_named_lists(array $lists, $user)
 function pg_content_named_keep(array $rows, array $named)
 {
     return array_values(array_filter($rows, function ($row) use ($named) {
-        return !in_array($row['item_type'], array('form', 'product'), true) || isset($named[$row['item_type']][(int) $row['item_id']]);
+        return !in_array($row['item_type'], array('form', 'product', 'product_group'), true) || isset($named[$row['item_type']][(int) $row['item_id']]);
     }));
 }
 

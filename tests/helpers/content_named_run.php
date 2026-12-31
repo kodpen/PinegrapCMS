@@ -6,7 +6,8 @@
  * database, in a PHP of its own so its stubs meet no other test's functions:
  * the rule of the dashboard's Content moves card, the card itself and the
  * lists of the Content tab of Visitors, all the product's own code.
- * Prints one JSON object for tests/content_named_test.php.
+ * With "off" the shop is switched off. Prints one JSON object for
+ * tests/content_named_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,7 +28,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
-define('ECOMMERCE', true);
+define('ECOMMERCE', !in_array('off', $argv, true));
 
 require __DIR__ . '/sqlite.php';
 
@@ -59,10 +60,10 @@ for ($id = 101; $id <= 130; $id++) {
 // alone.
 $pdo->exec("INSERT INTO products VALUES (1, 1, 100, 'LAMP-01', 'Desk Lamp', 'desk-lamp'), (2, 0, 100, 'CHAIR-02', ' ', 'chair'), (3, 0, 100, '', 'Stool', 'stool')");
 
-// Product 1 stands in group 2, product 2 in groups 2 and 3; group 4 is off
-// sale and in the recycle bin, and group 5 is no longer there.
+// Product 1 stands in group 2, product 2 in groups 2 and 3; group 4 is in
+// the recycle bin, group 5 is no longer there and group 6 is off sale.
 $pdo->exec('CREATE TABLE product_groups (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, enabled INTEGER, address_name TEXT)');
-$pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', 'All our lamps', 1, 'lamps'), (3, '', 'Chairs', 1, 'chairs'), (4, 'Old', '', 0, 'old')");
+$pdo->exec("INSERT INTO product_groups VALUES (2, 'Lamps', 'All our lamps', 1, 'lamps'), (3, '', 'Chairs', 1, 'chairs'), (4, 'Old', '', 1, 'old'), (6, 'Closed', '', 0, 'closed')");
 $pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER, sort_order INTEGER)');
 $pdo->exec('INSERT INTO products_groups_xref VALUES (1, 2, 1), (2, 2, 1), (2, 3, 2), (2, 4, 3)');
 
@@ -70,7 +71,7 @@ foreach (array(1, 2, 11, 21, 31, 99) as $id) {
 	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 2, 21, 'a/r-" . $id . "', 'form', " . $id . ", 40)");
 }
 
-$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 5, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 4, 30)");
+$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 3, 50, 'about', '', 0, 5), ('2026-12-20', 3, 60, 'shop', 'product', 1, 30), ('2026-12-20', 3, 60, 'shop', 'product', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 2, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 5, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 4, 30), ('2026-12-20', 3, 60, 'shop', 'product_group', 6, 20)");
 
 // The two days before: record 1 rose, record 11 and product 1 fell, and what
 // nobody but some may see rose the most.
@@ -119,6 +120,26 @@ function escape_like($text) { return $text; }
 function pg_row_own_name($name, $id) { return $name; }
 function pg_visitor_pages_home_names() { return array('home'); }
 function pg_content_moves_published($form_page_id, array $submitted) { return $submitted; }
+function pg_page_clicks_records_ready() { return true; }
+function pg_visitors_record_url($period, $type, $id) { return $type . '.' . $id; }
+function pg_format_number($number, $decimals) { return (string) $number; }
+
+// The counter knows every record it is asked about, viewed as its id says.
+function pg_page_clicks_records_on(array $ids, array $page_ids)
+{
+	$out = array();
+
+	foreach ($page_ids as $page_id) {
+		foreach ($ids as $type => $list) {
+			foreach ($list as $id) {
+				$out[$page_id][$type . '.' . $id] = array('views' => 1000 - $id, 'clicks' => 0);
+			}
+		}
+	}
+
+	return $out;
+}
+
 function pg_visitor_records_read(array $ids) { $out = array(); foreach ($ids as $id) { $out[$id] = array('title' => 'Record ' . $id, 'form_name' => '', 'reference_code' => ''); } return $out; }
 
 foreach (array(
@@ -127,8 +148,11 @@ foreach (array(
 	'includes/fn/widget_helpers.php' => array('pg_product_store_name'),
 	'includes/fn/seo.php' => array('pg_visitor_label_content_rows'),
 	'includes/api/resources/visitors.php' => array('api_top_content_present'),
-	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_names', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
+	'includes/dashboard/v2/cards/moves.php' => array('pg_content_named', 'pg_content_named_keep', 'pg_content_named_articles', 'pg_content_named_products', 'pg_content_named_groups', 'pg_content_named_lists', 'pg_content_moves_shown', 'pg_content_move', 'pg_content_moves_candidates', 'pg_content_moves_pick', 'pg_content_moves_names', 'pg_content_moves_articles', 'pg_content_moves_products', 'pg_content_move_is_new'),
 	'includes/visitors/shell.php' => array('pg_visitors_change_data'),
+	'includes/visitors/record.php' => array('pg_visitors_records_told'),
+	'includes/visitors/clicks.php' => array('pg_visitors_clicks_records', 'pg_visitors_clicks_rest'),
+	'includes/panel/designer_clicks.php' => array('pg_designer_clicks_told'),
 	'includes/visitors/content.php' => array('pg_visitors_content_window', 'pg_visitors_content_choice', 'pg_visitors_content_read', 'pg_visitors_content_split', 'pg_visitors_content_sort', 'pg_visitors_content_ids', 'pg_visitors_content_search', 'pg_visitors_content_members', 'pg_visitors_content_groups', 'pg_visitors_content_names', 'pg_visitors_content_data', 'pg_visitors_content_moves', 'pg_visitors_content_lower_names', 'pg_visitors_content_landing_records'),
 	'includes/visitors/alerts.php' => array('pg_visitors_alerts_fall', 'pg_visitors_alerts_fold', 'pg_visitors_alerts_page_losses', 'pg_visitors_alerts_landing', 'pg_visitors_alerts_landing_told'),
 ) as $file => $functions) {
@@ -161,7 +185,7 @@ $people = array(
 	'nothing'  => array('id' => 9, 'role' => 3, 'manage_ecommerce' => 0),
 	'shop'     => array('id' => 9, 'role' => 3, 'manage_ecommerce' => 1),
 );
-$ids = array('form' => array(1, 2, 11, 21, 31, 99), 'product' => array(1, 2));
+$ids = array('form' => array(1, 2, 11, 21, 31, 99), 'product' => array(1, 2), 'product_group' => array(2, 4, 5, 6));
 $window = array('first' => '2026-12-20', 'last' => '2026-12-21', 'last_hour' => 23);
 $period = array('from_ts' => 50, 'to_ts' => 200);
 $days = array('compare' => true, 'from_ts' => strtotime('2026-12-20'), 'to_ts' => strtotime('2026-12-22'), 'previous_from_ts' => strtotime('2026-12-18'), 'previous_to_ts' => strtotime('2026-12-20'));
@@ -181,11 +205,35 @@ $count = function ($does) use (&$queries, &$folders_read) {
 	return array($out, count($queries), $folders_read);
 };
 
+// The groups each place names, and what it asks of their table.
+$groups_told = function ($user) use ($count, $days, $ids, $told, &$queries) {
+	$asked = array('product_group' => $ids['product_group']);
+	$rows = array_map(function ($id) { return array('item_type' => 'product_group', 'item_id' => $id); }, $asked['product_group']);
+	$places = array(
+		'rule'    => function () use ($user, $asked) { return array_keys(pg_content_named($user, $asked)['product_group'] ?? array()); },
+		'lists'   => function () use ($user, $rows) { return array_column(pg_content_named_lists(array('rows' => $rows), $user)['rows'], 'item_id'); },
+		'record'  => function () use ($user, $asked) { return array_keys(pg_visitors_records_told($user, $asked)['product_group']); },
+		'layer'   => function () use ($user, $asked) { return pg_designer_clicks_told($user, $asked)['product_group']; },
+		'content' => function () use ($user, $days, $told) { return $told(pg_visitors_content_data($days, $user, array())['lists']['product']); },
+	);
+
+	return array_map(function ($does) use ($count, &$queries) {
+		$out = $count($does)[0];
+
+		return array($out, array_values(array_filter($queries, function ($sql) { return strpos($sql, 'SELECT id FROM product_groups') === 0; })));
+	}, $places);
+};
+
+if (!ECOMMERCE) {
+	echo json_encode(array_map($groups_told, $people));
+	exit;
+}
+
 foreach ($people as $name => $user) {
 	$named = pg_content_named($user, $ids);
 	$rows = array('form' => array(), 'product' => array());
 
-	foreach ($ids as $type => $list) {
+	foreach (array_intersect_key($ids, $rows) as $type => $list) {
 		foreach ($list as $id) {
 			$rows[$type][$id] = array('type' => $type, 'id' => $id, 'now' => 50, 'before' => 60);
 		}
@@ -216,6 +264,7 @@ foreach ($people as $name => $user) {
 
 	$answer[$name] = array(
 		'named'   => array_map('array_keys', $named),
+		'told'    => $groups_told($user),
 		'card'    => array(
 			array_column(pg_content_moves_articles($rows['form'], $named['form'], $period), 'id'),
 			array_column(pg_content_moves_products($rows['product'], $named['product'], $period), 'id'),
@@ -261,5 +310,18 @@ $answer['twice'] = array_slice($count(function () use ($days, $people) {
 
 	return pg_visitors_content_moves($data, $days);
 }), 1);
+
+// Forty groups off sale, each viewed more than the one on sale, on one page.
+for ($id = 201; $id <= 240; $id++) {
+	$pdo->exec("INSERT INTO product_groups VALUES (" . $id . ", 'Closed " . $id . "', '', 0, 'closed-" . $id . "')");
+	$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 4, 70, 'groups', 'product_group', " . $id . ", 90)");
+}
+
+$pdo->exec("INSERT INTO visitor_content_hourly (stat_date, stat_hour, page_id, page_name, item_type, item_id, views) VALUES ('2026-12-20', 4, 70, 'groups', 'product_group', 2, 9)");
+
+foreach (array('staff', 'nothing', 'shop') as $name) {
+	$page = pg_visitors_clicks_records(array(array('page_id' => 70)), array('from' => '2026-12-20', 'to' => '2026-12-20'), '', $people[$name])[70] ?? array('rows' => array(), 'rest' => '');
+	$answer['clicks'][$name] = array(array_column($page['rows'], 'url'), $page['rest']);
+}
 
 echo json_encode($answer);

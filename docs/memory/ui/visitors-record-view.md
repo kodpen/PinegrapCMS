@@ -13,7 +13,7 @@ module: page_clicks_record
 - The Content tab's cards and table and the records in the Clicks list lead here in the same tab. Rows of pages and landing pages open the page itself.
 
 ## Who may open it?
-- `pg_visitors_records_told()`: what the Content tab lists for the person (`pg_content_named()`), another form's record for role 2 and up, a product group not in the recycle bin, with commerce on. A record that is gone and one not told get the same words: "This record cannot be shown".
+- `pg_visitors_records_told()`: what the Content tab lists for the person: articles, products and product groups by the one rule (`pg_content_named()`), another form's record for role 2 and up. A record that is gone and one not told get the same words: "This record cannot be shown".
 
 ## Where do the figures come from?
 - Views without a device: the hourly rollup `visitor_content_hourly`. Clicks, depth and problem clicks: `page_click_daily` through `includes/fn/page_clicks_record.php`.
