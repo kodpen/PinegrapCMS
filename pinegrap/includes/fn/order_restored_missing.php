@@ -84,6 +84,7 @@ function pg_order_restored_subscriptions($order_id, $cancelled_at)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
     $names = array();
 
     foreach ((array) db_items("SELECT " . pg_order_line_title_sql() . " AS title, products.name
