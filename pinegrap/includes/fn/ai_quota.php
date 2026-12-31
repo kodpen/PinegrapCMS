@@ -73,8 +73,9 @@ function pg_ai_quota_more_names()
 /**
  * The counter a gateway licence answer gives (its ai block: enabled,
  * daily_tokens with 0 for no limit, used, used_cached, resets_at). An answer without the
- * block, or with AI off, gives a counter that is not shown, so the gateway is
- * not asked again before PG_AI_QUOTA_TTL. Pure.
+ * block, with AI off, or without a figure for the limit or the use, gives a
+ * counter that is not shown, so the gateway is not asked again before
+ * PG_AI_QUOTA_TTL. Pure.
  *
  * @param mixed $json the decoded answer
  * @param int   $now  when it was read
@@ -92,7 +93,8 @@ function pg_ai_quota_from($json, $now)
     }
 
     return array(
-        'enabled'   => !empty($ai['enabled']),
+        // 0 is "no daily limit", so a figure that did not come is not read as 0.
+        'enabled'   => !empty($ai['enabled']) && is_numeric($ai['daily_tokens'] ?? null) && is_numeric($ai['used'] ?? null),
         'limit'     => max(0, (int) ($ai['daily_tokens'] ?? 0)),
         'used'      => max(0, (int) ($ai['used'] ?? 0)),
         'resets_at' => pg_ai_quota_time($ai['resets_at'] ?? 0),
