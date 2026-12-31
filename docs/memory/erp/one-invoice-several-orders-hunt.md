@@ -25,7 +25,6 @@ module: cash_on_delivery, order_tax_edit, refund_money_elsewhere
 - The review window, the invoice and the order's screen at 1,440 and 390 px, light and dark.
 
 ## What was left?
-- The cancel window of View Order says the document card will offer to cancel the invoice; for a shared one it offers the return alone (issue #23953).
 - The review window does not say that an order goes by another tax number than the account's; only the order's own screen does.
 - Not tried: a real e-document service.
 
