@@ -510,11 +510,12 @@ function ws_keeper_facts_behind($jobs)
 /**
  * The facts the check is given for the changes of one request. Only what is
  * put on the site counts: any other change is asked whatever its record was
- * written from, and must not take the quotes from an article beside it.
+ * written from, and must not take the quotes from an article beside it. A
+ * draft whose sources gave nothing alone is not (ws_keeper_facts_none()).
  *
  * @param array   $job
  * @param array[] $changes ws_ai_changes rows
- * @return array facts (array[], null for a run without them), ask (false: a publication would be judged without its quotes)
+ * @return array facts (array[], null for a run without them), ask (false: a publication, or a draft whose sources gave nothing, would be judged without quotes)
  */
 function ws_keeper_facts_given($job, $changes)
 {
@@ -522,8 +523,28 @@ function ws_keeper_facts_given($job, $changes)
         return ws_keeper_held_act($change) === 'publish';
     });
     $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, $put));
+    $none = array_filter($changes, function ($change) use ($job) {
+        return ws_keeper_facts_none($job, $change);
+    });
 
-    return array('facts' => $facts, 'ask' => !$put || ($facts !== null));
+    return array('facts' => $facts, 'ask' => !$none && (!$put || ($facts !== null)));
+}
+
+/**
+ * Is a change a new article or page of a run that asked its sources, or
+ * researched, and was left without one fact? The check would judge it as if
+ * the run had had no source. Pure.
+ *
+ * @param array $job
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_facts_none($job, $change)
+{
+    $config = json_decode((string) $job['config'], true);
+
+    return in_array((string) $change['record_type'], array('record_new', 'page_new'), true) && empty($config['read_facts']) && empty($config['read_facts_long'])
+        && (!empty($config['read_apart']) || (isset($config['research']) && empty($config['research']['sheet'])));
 }
 
 /**
@@ -640,7 +661,8 @@ function ws_keeper_facts_unseen($assistant)
 
 /**
  * Why a change waits before the check is asked, by what it was written from.
- * Asked of what puts an article or a page on the site.
+ * Asked of what puts an article or a page on the site; of a draft, whether its
+ * sources gave a fact at all.
  *
  * @param array $job
  * @param array $change ws_ai_changes row
@@ -649,7 +671,7 @@ function ws_keeper_facts_unseen($assistant)
 function ws_keeper_facts_why($job, $change)
 {
     if (ws_keeper_held_act($change) !== 'publish') {
-        return '';
+        return ws_keeper_facts_none($job, $change) ? 'sources' : '';
     }
 
     $jobs = ws_keeper_facts_jobs($job, array($change));

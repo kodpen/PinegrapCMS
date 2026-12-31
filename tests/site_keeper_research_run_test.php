@@ -393,7 +393,7 @@ PHP
 function test_site_keeper_research_what_the_check_took_is_no_evidence()
 {
 	$ran = site_keeper_research_run_steps(<<<'PHP'
-function ws_keeper_held_act($change) { return 'publish'; }
+function ws_keeper_held_act($change) { return $GLOBALS['draft'] ? '' : 'publish'; }
 function db_value($sql) { return json_encode($GLOBALS['config']); }
 function ws_ai_clean($text) { return $text; }
 function ws_assist_outside_address($address) { return $address; }
@@ -403,8 +403,9 @@ $go = function ($kept, $read) use (&$acts, &$checks, &$web, &$config, $facts, $f
 	$fresh(); $web = array('https://c.example/'); $acts = array($end(array_map(function ($fact) { return $fact + array('sentence' => '', 'before' => ''); }, $facts(5)))); $checks = array($ok($kept)); $step(); $step(); $step();
 	$told = array_map(function ($n) { return ws_keeper_research_told(array('id' => 7), 'https://a.example/' . $n) !== null; }, $read);
 	$job = array('id' => 7, 'assistant' => 'ai', 'config' => json_encode($config)); $new = array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 7);
+	$why = function ($is) use ($job, $new) { $GLOBALS['draft'] = $is; return ws_keeper_facts_why($job, $new); };
 	$known = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($new)));
-	return array($told, ($known === null) ? null : array_column($known, 'url'), ws_keeper_facts_why($job, $new));
+	return array($told, ($known === null) ? null : array_column($known, 'url'), $why(false), $why(true));
 };
 $out['all refused'] = $go(array('dropped' => array('https://a.example/1' => 'order')), array(1, 2));
 $out['one refused'] = $go(array(0, 2, 3, 'dropped' => array('https://a.example/2' => 'order')), array(1, 2, 3));
@@ -416,8 +417,8 @@ PHP
 	}
 
 	pg_assert_same(array(
-		'all refused' => array(array(false, false), null, 'sources'),
-		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'research'),
+		'all refused' => array(array(false, false), null, 'sources', 'sources'),
+		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'research', ''),
 	), $ran, 'no source known is not a run without sources, and nothing of a refused page is evidence');
 }
 
