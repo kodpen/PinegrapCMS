@@ -421,7 +421,8 @@ function pg_privacy_revised_not_tied(array $form_ids, array $whose)
 /**
  * The ERP accounts that carry one person's address as their own and are
  * linked to another contact that still exists: a document or a letter sent
- * to it is of that account's holder.
+ * to it is of that account's holder. An account of an earlier holder of the
+ * number (pg_contact_account_holder()) is linked to nobody.
  *
  * @param array $scope  meant (pg_privacy_whose()), emails
  * @return int[]  none where several people share the address
@@ -439,7 +440,9 @@ function pg_privacy_tied_accounts(array $scope)
     $rows = array_map(function ($row) {
         return $row + array('user_id' => 0, 'name' => '');
     }, (array) db_items("SELECT id, contact_id FROM erp_accounts WHERE (contact_id > 0) AND " . $where));
-    $rows = pg_privacy_tied_since('erp_accounts', $rows);
+    $rows = array_filter($rows, function ($row) {
+        return pg_contact_account_holder($row['id'], $row['contact_id']) !== 'earlier';
+    });
     $live = array('contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')), 'users' => array());
 
     return _pg_privacy_export_column(array_filter($rows, function ($row) use ($scope, $live) {

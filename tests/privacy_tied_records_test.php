@@ -91,7 +91,7 @@ function test_privacy_tied_records_keep_their_own_fields()
 	pg_assert_same(array(302, 303, 305), $got['bora']['cells'], 'a field naming a further person is about them; the sender\'s own is not');
 	pg_assert_same(array(102, 103), $got['bora']['revised'], 'so are the revisions');
 	pg_assert_same(array(3, 4), $got['lines'], 'the lines of contacts that have the number now');
-	pg_assert_same(array(401), $got['accounts'], 'an account with the address that another contact is linked to');
+	pg_assert_same(array(401, 407), $got['accounts'], 'an account with the address that another contact is linked to, an earlier holder\'s not');
 }
 
 // A name on a record of the address without a contact and an account counts

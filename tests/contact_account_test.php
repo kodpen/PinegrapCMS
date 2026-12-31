@@ -127,6 +127,7 @@ function test_contact_account_has_a_closed_list_of_queries()
 		'includes/fn/erp_account_postal.php: pg_erp_postal_rows',
 		'includes/fn/local_order.php: pg_local_order_account_open', // asks pg_contact_account_holder() next
 		'includes/fn/outside_mail_language.php: pg_outside_mail_language',
+		'includes/fn/privacy_tied_records.php: pg_privacy_tied_accounts', // asks pg_contact_account_holder() next
 		'includes/fn/subscription_customer_price.php: pg_subscription_agreed_price',
 		'includes/local_sale.php: local_sale_account_or_sql', // named by the card too
 	), _contact_account_own_queries(), 'a reader asks includes/fn/contact_account.php whose an account is, never the number alone');

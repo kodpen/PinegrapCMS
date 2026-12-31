@@ -63,6 +63,7 @@ foreach (array(
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => null,
+	'contact_account.php' => null,
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_tied_records.php' => null,
@@ -112,7 +113,7 @@ state::$pdo = pg_test_sqlite(array(
 $source = '{"to":"x","source":"order:%d"}';
 
 foreach (array(
-	'CREATE TABLE contacts (id INT, first_name TEXT, last_name TEXT, email_address TEXT, mobile_phone TEXT, home_phone TEXT DEFAULT \'\', business_phone TEXT DEFAULT \'\', home_country TEXT DEFAULT \'DE\', business_country TEXT DEFAULT \'\')',
+	'CREATE TABLE contacts (id INT, first_name TEXT, last_name TEXT, email_address TEXT, mobile_phone TEXT, home_phone TEXT DEFAULT \'\', business_phone TEXT DEFAULT \'\', home_country TEXT DEFAULT \'DE\', business_country TEXT DEFAULT \'\', erp_account_id INT DEFAULT 0)',
 	'CREATE TABLE user (user_id INT, user_username TEXT, user_email TEXT, user_contact INT)',
 	'CREATE TABLE orders (id INT, billing_first_name TEXT, billing_last_name TEXT, billing_email_address TEXT, billing_phone_number TEXT, billing_country TEXT, contact_id INT, user_id INT, order_date INT)',
 	'CREATE TABLE sms_outbox (id INT, created_at INT, recipient TEXT, reference TEXT)',
@@ -129,10 +130,12 @@ foreach (array(
 	'CREATE TABLE form_data (id INT, form_id INT, order_id INT, form_field_id INT, data TEXT)',
 	'CREATE TABLE record_revisions (id INT, form_id INT, values_json TEXT)',
 	'CREATE TABLE erp_accounts (id INT, email TEXT, contact_id INT, created_at INT)',
-	"INSERT INTO erp_accounts VALUES (401, 'line@example.com', 1, 300), (402, 'line@example.com', 2, 300), (403, 'line@example.com', 0, 300), (404, 'line@example.com', 99, 300), (405, 'ayla@example.com', 1, 300)",
+	"INSERT INTO erp_accounts VALUES (401, 'line@example.com', 1, 300), (402, 'line@example.com', 2, 300), (403, 'line@example.com', 0, 300), (404, 'line@example.com', 99, 300), (405, 'ayla@example.com', 1, 300), (406, 'line@example.com', 3, 300), (407, 'line@example.com', 3, 300)",
 	'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT DEFAULT \'\', action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT DEFAULT \'\', after_json TEXT DEFAULT \'\')',
 	// Contact 3 was somebody else's number until the day 500; 99 is gone.
 	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (1, 'Ayla', 'Kaya', 'ayla@example.com', '0171 9999999'), (2, 'Bora', 'Ak', 'line@example.com', '0171 1234567'), (3, 'Cem', 'Su', 'cem@example.com', ''), (4, 'Emre', 'Or', 'name@example.com', ''), (5, 'Gul', 'Ay', 'same@example.com', '')",
+	// Both opened before Cem had the number; Cem's card names one.
+	'UPDATE contacts SET erp_account_id = 407 WHERE id = 3',
 	"INSERT INTO user VALUES (9, 'ayla', 'ayla@example.com', 1), (10, 'bora', 'bora@example.com', 2)",
 	"INSERT INTO audit_log (id, created_at, action, entity_type, entity_id, label) VALUES (1, 400, 'update', 'contact', 3, 'line@example.com'), (2, 500, 'delete', 'contact', 3, 'line@example.com'),
 		(3, 600, 'update', 'contact', 3, 'line@example.com'), (4, 600, 'update', 'contact', 1, 'line@example.com'), (5, 600, 'update', 'contact', 2, 'line@example.com'), (6, 600, 'delete', 'contact', 99, 'line@example.com')",
