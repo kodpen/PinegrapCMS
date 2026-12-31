@@ -172,15 +172,19 @@ define('URL_SCHEME', $protocol);
 if (!file_exists(dirname(__FILE__) . '/../data/config.php')) {
     // create data directory if it does not exist
     if (!is_dir(dirname(__FILE__) . '/../data')) {
-        mkdir(dirname(__FILE__) . '/../data', 0755, true);
+        @mkdir(dirname(__FILE__) . '/../data', 0755, true);
     }
-    $file_config = fopen(dirname(__FILE__) . '/../data/config.php','w');
+    $file_config = @fopen(dirname(__FILE__) . '/../data/config.php','w');
     if ($file_config !== false) {
         fwrite($file_config, '<?php ?>');
         fclose($file_config);
     }
 }
-require (dirname(__FILE__) . '/../data/config.php');
+// Where it could not be created the screen opens all the same, and its server check says that
+// the folder cannot be written to.
+if (is_file(dirname(__FILE__) . '/../data/config.php')) {
+    require (dirname(__FILE__) . '/../data/config.php');
+}
 
 // The installation from the command line reads its variables now: the language, the address
 // and the database a data/config.php names are needed by what follows.

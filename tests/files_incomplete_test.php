@@ -275,3 +275,38 @@ function test_files_incomplete_is_loaded_only_after_an_error()
 	pg_assert_true(strpos($head, 'error_get_last()') < strpos($head, 'files_incomplete.php'), 'after the error is seen');
 	pg_assert_true(strpos($head, 'register_shutdown_function(') < strpos($head, 'require_once('), 'before the first module');
 }
+
+// A server that lets nothing be written into data/ and has no config.php there: the installer
+// opens and its server check says so. The folder is a file here, which refuses root too.
+function test_files_incomplete_the_installer_opens_without_a_config_it_cannot_write()
+{
+	if (!function_exists('proc_open') || (DIRECTORY_SEPARATOR === '\\')) {
+		return;
+	}
+
+	$folder = sys_get_temp_dir() . '/pg_install_unwritable_' . bin2hex(random_bytes(6));
+	$files = array('install/index.php', 'includes/files_incomplete.php', 'includes/fn/ini_set.php', 'includes/fn/software_languages.php', 'includes/fn/memory_limit.php');
+
+	foreach (array('/install', '/includes/fn') as $under) {
+		mkdir($folder . $under, 0700, true);
+	}
+
+	foreach ($files as $file) {
+		copy(PG_FUNCTIONS_DIR . '/' . $file, $folder . '/' . $file);
+	}
+
+	file_put_contents($folder . '/data', '');
+	file_put_contents($folder . '/functions.php', "<?php echo 'reached'; exit;");
+
+	$body = _files_incomplete_serve($folder, '/install/index.php', '1', true)[1];
+
+	foreach (array_merge($files, array('data', 'functions.php', 'log')) as $file) {
+		@unlink($folder . '/' . $file);
+	}
+
+	foreach (array('/install', '/includes/fn', '/includes', '') as $under) {
+		@rmdir($folder . $under);
+	}
+
+	pg_assert_same('reached', $body);
+}
