@@ -363,23 +363,6 @@ function ws_mail_phone_number_left($conversation)
 }
 
 /**
- * The contact of a conversation opened because the earlier one's contact no
- * longer has the number: the only one that has it as its mobile number, 0 for
- * none or several, as nothing says which of them wrote.
- *
- * @param string $digits E.164 digits
- * @return int
- */
-function ws_mail_phone_new_contact($digits)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
-    $contacts = pg_sms_number_contacts((string) $digits);
-
-    return (count($contacts) === 1) ? (int) $contacts[0] : 0;
-}
-
-/**
  * Two messages of one number that arrive at the same moment are taken one
  * after the other, so the second joins the conversation the first opened.
  * GET_LOCK names belong to the whole database server, hence the database. A
@@ -400,9 +383,9 @@ function ws_mail_phone_turn($box_id, $digits, $take = true)
  * Brings a received WhatsApp message into the box's channel: it joins the
  * newest conversation of the number that is not closed, or opens one, also
  * when that conversation's contact no longer has the number
- * (ws_mail_phone_number_left()). The
- * whatsapp_inbox row stays as it is (the contact's history); this adds the
- * conversation, whose people are told by it (mail_notice.php).
+ * (ws_mail_phone_number_left()). The conversation's people are told by it
+ * (mail_notice.php). contact_id answers whose the conversation is, 0 for
+ * nobody; the row kept of the message goes by it (pg_phone_row_contact()).
  *
  * status answers what happened: stored, duplicate (the wamid is in the box
  * already), held (WS_MAIL_SENDER_HOURLY from one number this hour), refused
@@ -413,7 +396,8 @@ function ws_mail_phone_turn($box_id, $digits, $take = true)
  *                       contact_id, at; stop: the provider took it as an
  *                       unsubscribe
  * @param int   $now
- * @return array status, reason, item_id, conversation_id, message_id
+ * @return array status, reason, item_id, conversation_id, message_id,
+ *               contact_id (stored only)
  */
 function ws_mail_phone_ingest($box, $message, $now)
 {
@@ -493,6 +477,7 @@ function ws_mail_phone_ingest($box, $message, $now)
     if ($conversation) {
         ws_mail_phone_turn($box_id, $digits, false);
         $conversation_id = (int) $conversation['id'];
+        $contact_id = (int) $conversation['contact_id'];
         $card = ws_message((int) $conversation['message_id']);
         $parent_id = ($card && ((int) $card['channel_id'] === (int) $channel['id']) && ((int) $card['deleted_at'] === 0)) ? (int) $card['id'] : 0;
         $message_id = ws_mail_message_write($channel['id'], $parent_id, $item_id, $body, 0, '', $now);
@@ -510,7 +495,7 @@ function ws_mail_phone_ingest($box, $message, $now)
             db("UPDATE ws_mail_conversations SET message_id = '" . (int) $message_id . "' WHERE id = '" . $conversation_id . "'");
         }
     } else {
-        $contact_id = $left ? ws_mail_phone_new_contact($digits) : max(0, (int) $message['contact_id']);
+        $contact_id = $left ? pg_phone_number_contact($digits, $name) : max(0, (int) $message['contact_id']);
 
         db_q("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, customer_phone, contact_id, user_id,
                 status, first_in_at, last_in_at, created_at, updated_at)
@@ -560,6 +545,7 @@ function ws_mail_phone_ingest($box, $message, $now)
         'item_id'         => $item_id,
         'conversation_id' => $conversation_id,
         'message_id'      => (int) $message_id,
+        'contact_id'      => $contact_id,
     ));
 }
 
