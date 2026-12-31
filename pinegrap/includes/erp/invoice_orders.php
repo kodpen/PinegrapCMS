@@ -195,17 +195,22 @@ function erp_invoice_of_orders_sql($order_ids, $alias = 'i')
 }
 
 /**
- * The condition that an invoice stands for the order another table of the
- * statement names.
+ * The rows of another table that name an order, each with the invoices that
+ * stand for it: a derived table of id and invoice_id. The orders of the
+ * headers and of the lines are read apart, so that each has the key of its
+ * order_id; a condition with OR would have none.
  *
- * @param string $order  The other table's column, 'c.order_id'
- * @param string $alias  The name erp_invoices has in the statement
+ * @param string $table  A table with id and order_id
+ * @param string $where  The condition of its rows, the table named r
  * @return string
  */
-function erp_invoice_has_order_sql($order, $alias = 'i')
+function erp_invoices_of_rows_sql($table, $where)
 {
-    return '(' . $order . ' > 0 AND (' . $alias . '.order_id = ' . $order . (erp_invoice_line_orders_ready()
-        ? ' OR EXISTS (SELECT 1 FROM erp_invoice_items order_line WHERE order_line.invoice_id = ' . $alias . '.id AND order_line.order_id = ' . $order . ')' : '') . '))';
+    $rows = " AND r.order_id > 0 AND " . $where;
+
+    return "(SELECT r.id, order_header.id AS invoice_id FROM " . $table . " r INNER JOIN erp_invoices order_header ON order_header.order_id = r.order_id" . $rows
+        . (erp_invoice_line_orders_ready()
+            ? " UNION SELECT r.id, order_line.invoice_id FROM " . $table . " r INNER JOIN erp_invoice_items order_line ON order_line.order_id = r.order_id" . $rows : '') . ")";
 }
 
 /**

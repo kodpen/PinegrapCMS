@@ -21,6 +21,9 @@ Every reader below asks `includes/erp/invoice_orders.php`; none reads the header
 - Xero's Reference and QuickBooks' private note name every order's number (`pg_accounting_sync_order_numbers()`: "9001, 9002 +3" when the text would be too long; 200 characters for Xero, 3900 for QuickBooks). One order reads as before.
 - Money paid back on an order (`accounting_sync_payout.php`) goes to a return invoice that names the order on its header or on a line. What is still open on a note is its total less what was paid back on all of its orders.
 
+## How does a statement join another table's orders to their invoices?
+- With `erp_invoices_of_rows_sql($table, $where)`, a UNION of the headers' orders and the lines'. A join on `order_id = … OR EXISTS (a line)` has no key: with 20,000 synced invoices and 2,000 payments out of one account it was stopped after 40 s, the UNION took 34 ms.
+
 ## What does the personal data export show?
 - The person's invoices are those of their customer account. On a shared one `order_ids` lists only the orders that are the person's own; another person's order on the same account is not named.
 - The VAT number erasure keeps the number of every order whose issued paper is stored, shared or not (`pg_privacy_vat_kept_orders()`).

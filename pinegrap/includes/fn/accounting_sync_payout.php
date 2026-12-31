@@ -277,7 +277,8 @@ function pg_accounting_sync_payouts_past_sql()
         SELECT DISTINCT ?, ?, 'payment', 'erp_cash_transactions', c.id, 'failed', ?, ?, ?, ?
         FROM accounting_sync s
         INNER JOIN erp_invoices i ON i.id = s.local_id
-        INNER JOIN erp_cash_transactions c ON " . erp_invoice_has_order_sql('c.order_id') . " AND c.account_id = i.account_id AND c.direction = 'out' AND c.doc_type = 'payment'
+        INNER JOIN " . erp_invoices_of_rows_sql('erp_cash_transactions', "r.direction = 'out' AND r.doc_type = 'payment'") . " o ON o.invoice_id = i.id
+        INNER JOIN erp_cash_transactions c ON c.id = o.id AND c.account_id = i.account_id
         WHERE s.service = ? AND s.company = ? AND s.kind = 'sale' AND s.local_table = 'erp_invoices' AND c.id <= ?
             AND " . pg_accounting_sync_payout_unsettled_sql('c') . "
             AND " . pg_accounting_sync_payout_stands_sql('c');

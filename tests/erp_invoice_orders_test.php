@@ -177,9 +177,9 @@ foreach (array(11, 12, 21, 23, array(11, 22), array(12, 24, 24), 99, 0, -1, arra
 	$out["of"][] = array_map("intval", db_values("SELECT i.id FROM erp_invoices i WHERE " . erp_invoice_of_orders_sql($orders) . " ORDER BY i.id"));
 }
 $out["named"] = array_map("intval", db_values("SELECT id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql(21, "erp_invoices") . " ORDER BY id"));
-$pdo->exec("CREATE TABLE c (order_id INT)");
-$pdo->exec("INSERT INTO c VALUES (0), (12), (21), (23)");
-$out["joined"] = array_map("array_values", db_items("SELECT c.order_id + 0 AS a, i.id + 0 AS b FROM c INNER JOIN erp_invoices i ON " . erp_invoice_has_order_sql("c.order_id") . " ORDER BY c.order_id, i.id"));
+$pdo->exec("CREATE TABLE c (id INT, order_id INT, kind TEXT)");
+$pdo->exec("INSERT INTO c VALUES (70, 0, \'out\'), (71, 12, \'out\'), (72, 21, \'out\'), (73, 23, \'out\'), (74, 21, \'in\')");
+$out["joined"] = array_map("array_values", db_items("SELECT o.id + 0 AS a, o.invoice_id + 0 AS b FROM " . erp_invoices_of_rows_sql("c", "r.kind = \'out\'") . " o ORDER BY o.id, o.invoice_id"));
 $out["lines"] = count(preg_grep("/erp_invoice_items/", $asked));';
 	$run = erp_invoice_orders_test_run(true, $script);
 	$before = erp_invoice_orders_test_run(false, $script);
@@ -190,9 +190,9 @@ $out["lines"] = count(preg_grep("/erp_invoice_items/", $asked));';
 
 	pg_assert_same(array(array(1), array(2, 7), array(3), array(5, 9), array(1, 3), array(2, 5, 7), array(), array(), array(), array()), $run['of'], 'by the header or by a line, returns and cancelled ones too; no order has none');
 	pg_assert_same(array(3), $run['named'], 'on the table by its own name');
-	pg_assert_same(array(array(12, 2), array(12, 7), array(21, 3), array(23, 5), array(23, 9)), $run['joined'], 'the order of another table; 0 joins no typed invoice');
+	pg_assert_same(array(array(71, 2), array(71, 7), array(72, 3), array(73, 5), array(73, 9)), $run['joined'], 'the rows of another table, once each; 0 joins no typed invoice');
 	pg_assert_same(array(array(1), array(2, 7), array(), array(9), array(1), array(2, 7), array(), array(), array(), array()), $before['of'], 'before the step the header alone');
-	pg_assert_same(array(array(12, 2), array(12, 7), array(23, 9)), $before['joined']);
+	pg_assert_same(array(array(71, 2), array(71, 7), array(73, 9)), $before['joined']);
 	pg_assert_same(0, $before['lines'], 'no statement reads the lines');
 }
 
