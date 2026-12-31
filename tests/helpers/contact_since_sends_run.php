@@ -171,7 +171,7 @@ _take('includes/fn/calendar_event_changed.php', array('pg_calendar_event_message
 _take('includes/workspace/flow_no_order.php', array('ws_flow_no_order_scan', 'ws_flow_no_order_last', 'ws_flow_no_order_enabled', 'ws_flow_no_order_pick', 'ws_flow_no_order_budget', 'ws_flow_no_order_start_key', 'ws_flow_no_order_crossed'));
 
 foreach (array(
-	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
+	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json, after_json)',
 	'contacts (id INT, email_address, first_name, last_name, mobile_phone, home_country, business_country, opt_in INT)',
 	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number, follows_kind DEFAULT \'\')',
 	'order_items (id INT, order_id INT, calendar_event_id INT, recurrence_number INT, quantity INT)',
@@ -200,9 +200,9 @@ foreach (array(
 	$pdo->exec('CREATE TABLE ' . $table);
 }
 
-$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', '+905550000007', 'TR', '', 1)");
-$pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}')");
+$pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts (id, email_address) VALUES (8, 'eight@example.test'), (9, 'nine@example.test')");
 $pdo->exec("INSERT INTO user VALUES (1, 'staff@example.test', 1, 'yes', 0, 1)");
 // 1: the earlier holder's with an address of its own, 2: without, 3: today's.
