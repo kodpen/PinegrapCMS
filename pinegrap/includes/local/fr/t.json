@@ -17980,6 +17980,7 @@
     "the relay's secret cannot be read: enter it again": "le secret du serveur relais ne peut pas être lu : saisissez-le à nouveau",
     "the request ended before it was done.": "la demande s’est arrêtée avant la fin.",
     "the request of the agent @{var:1} for a push door was dismissed": "la demande de porte push de l’agent @{var:1} a été rejetée",
+    "the research found too few facts": "la recherche a trouvé trop peu d’infos",
     "the rest did not fit": "le reste n’a pas tenu",
     "the return label was created": "l’étiquette de retour a été créée",
     "the room or device the booking took, where it is named to the customer": "la salle ou l’appareil pris par la réservation, là où le client en lit le nom",

@@ -54,4 +54,4 @@ two yeses of the second check; one press publishes it. The draft is saved by its
 8 pages of 6,000 tokens a run more (`ws_keeper_plan_estimate()`), as each could be a listed address.
 
 Tests: `tests/site_keeper_research_run_test.php`.
-Related: docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-after-web.md
+Related: docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md

@@ -1642,6 +1642,7 @@
     "{var:1} expired payment records": "{var:1} süresi dolmuş ödeme kaydı",
     "{var:1} expiring within 7 days": "7 gün içinde süresi dolacak: {var:1}",
     "{var:1} extra H1 heading{suffix:1}": "{var:1} fazladan H1 başlığı",
+    "{var:1} fact{suffix:1}": "{var:1} bilgi",
     "{var:1} failed": "{var:1} hatalı",
     "{var:1} failed attempts": "{var:1} başarısız deneme",
     "{var:1} failed in 1 hour": "1 saatte {var:1} başarısız",
