@@ -44,6 +44,7 @@ function paypal_express_current_token_return($case)
 	// Loaded on the way; the run below declares what is used of them.
 	file_put_contents($dir . '/liveform.class.php', "<?php\n");
 	file_put_contents($dir . '/includes/fn/order_under_payment.php', "<?php\n");
+	copy(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php', $dir . '/includes/fn/payment_unanswered.php');
 	file_put_contents($dir . '/run.php', <<<'PHP'
 <?php
 define("PG_FUNCTIONS_DIR", __DIR__);
@@ -71,7 +72,9 @@ function pg_order_under_payment_note($text) { $GLOBALS["seen"]["note"] = $text; 
 function pg_payment_return_modes() { return array("paypal" => "paypal_return"); }
 function pg_payment_answer($operation, $answer) { return $answer + array("log" => array(), "unclear" => false); }
 function pg_payment_unclear_line($key, $order_id, $answer) { return ""; }
-function pg_payment_unclear_alert($line, $order, $return) {}
+function pg_payment_unclear_alert($line, $order, $return) { $GLOBALS["seen"]["alert"] = $line; }
+function get_absolute_time($what) { return "31 December"; }
+function pg_payment_return_unanswered($service, $order_id, $message, $state) { return array("success" => false, "unclear" => true, "error" => "do not pay again", "log" => array($service . " #" . $order_id)); }
 function pg_payment_log_name($key) { return ""; }
 function pg_payment_express_order_due($order_id) { return true; }
 function pg_payment_order_lock($order_id) { $GLOBALS["seen"]["locked"] = $order_id; return true; }
@@ -105,6 +108,7 @@ PHP
 	unlink($dir . '/run.php');
 	unlink($dir . '/liveform.class.php');
 	unlink($dir . '/includes/fn/order_under_payment.php');
+	unlink($dir . '/includes/fn/payment_unanswered.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);
@@ -174,6 +178,26 @@ function test_paypal_express_return_of_an_older_tab_keeps_the_cart()
 
 	pg_assert_same(array(false, 7, ''), array($answer['asked'], $answer['cart'], $answer['note']));
 	pg_assert_same('The payment could not be verified. Please try again.', $answer['error']);
+}
+
+// The charge had no answer: the way back from PayPal opened again charges
+// nothing and never says so, also after the cart changed.
+function test_paypal_express_return_of_a_charge_without_an_answer_says_so()
+{
+	foreach (array(
+		'its own token'            => 'unanswered-EC-1-1798700000',
+		'the token of another tab' => 'unanswered-EC-2-1798700000',
+		'a card charge'            => 'unanswered-sage-1798700000',
+	) as $label => $mark) {
+		$answer = paypal_express_current_token_return(paypal_express_current_token_case(array('transaction_id' => $mark)));
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(false, 'do not pay again', 7), array($answer['asked'], $answer['error'], $answer['cart']), $label . ': the cart stays with the visit that paid');
+		pg_assert_contains('#7', $answer['alert'] ?? '', $label . ': the staff are told');
+	}
 }
 
 // The visit's own list stays the second check.

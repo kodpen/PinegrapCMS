@@ -410,6 +410,20 @@ function pg_payment_return_hold($type_value, $mode)
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
     $order = is_array($order) ? $order : null;
 
+    // The charge this order was marked for had no answer. PayPal takes nothing
+    // for an Express return any more, whatever the cart totals now, and no
+    // sentence may say that nothing was charged.
+    if ($express && is_array($order) && ((string) ($order['status'] ?? '') === 'incomplete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php');
+
+        if (pg_payment_unanswered_read($order['transaction_id'] ?? '') !== null) {
+            $answer = pg_payment_unanswered_met($order);
+            log_activity($answer['log'][0]);
+            pg_payment_unclear_alert($answer['log'][0], $order, false);
+            pg_payment_return_stop($type_value, $answer['error']);
+        }
+    }
+
     if (pg_payment_return_stands($order, $reference)) {
         return;
     }
