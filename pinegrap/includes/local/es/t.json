@@ -6135,7 +6135,7 @@
     "The flow keeps the draft with these differences:": "El flujo conserva el borrador con estas diferencias:",
     "The flow leaves on an event the site does not offer ({var:1}).": "El flujo sale en un evento que el sitio no ofrece ({var:1}).",
     "The flow reached its end.": "El flujo llegó a su fin.",
-    "The flow starts this many days before the customer's bought access ends, once for each last day; access that goes on by a new purchase, another right or a subscription starts nothing. For a time of day, put a Wait box after the start.": "El flujo se inicia estos días antes de que termine el acceso comprado por el cliente, una vez por cada último día; el acceso que continúa por una nueva compra, otro derecho o una suscripción no inicia nada. Para una hora del día, ponga un cuadro «Esperar» después del inicio.",
+    "The flow starts this many days before the customer's bought access ends, once for each last day; access that goes on by a new purchase, another right or a subscription starts nothing. For a time of day, put a Wait box after the start.": "El flujo se inicia estos días antes de que termine el acceso comprado por el cliente, una vez por cada último día; el acceso que continúa por una nueva compra, otro derecho o una suscripción no inicia nada. Para una hora del día, ponga un cuadro Esperar después del inicio.",
     "The flow starts when its web address is called.": "El flujo se inicia cuando se llama a su dirección web.",
     "The flow starts when somebody runs it.": "El flujo se inicia cuando alguien lo ejecuta.",
     "The flow stopped waiting for this request and asks again.": "El flujo dejó de esperar esta solicitud y pregunta de nuevo.",
