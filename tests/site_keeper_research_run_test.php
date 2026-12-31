@@ -43,7 +43,7 @@ function test_site_keeper_research_check_keeps_what_it_names_as_a_fact()
 	$sheet = array(site_keeper_research_run_fact(1), site_keeper_research_run_fact(2), site_keeper_research_run_fact(3));
 	$kept = function ($text, $finish = 'stop') use ($sheet) {
 		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said($text, $finish));
-		return ($kept === null) ? null : array_column($kept, 'fact');
+		return ($kept === null) ? null : array_column($kept['sheet'], 'fact');
 	};
 
 	pg_assert_same(array('Fact 1', 'Fact 3'), $kept('{"facts":[1,3],"no_facts":[2]}'));
@@ -52,11 +52,32 @@ function test_site_keeper_research_check_keeps_what_it_names_as_a_fact()
 	pg_assert_same(array('Fact 1'), $kept('{"facts":[1,9,0,-1]}'), 'a number that is on no line is none');
 	pg_assert_same(array(), $kept('{"facts":[],"no_facts":[1,2,3]}'));
 
-	foreach (array('', 'All of them are fine.', '{"facts":[],"no_facts":[]}', '{"facts":"all"}', '{"facts":[1],"no_facts":"none"}', '{"no_facts":[1]}') as $text) {
+	foreach (array('', 'All of them are fine.', '{"facts":[],"no_facts":[]}', '{"facts":"all"}', '{"facts":[1],"no_facts":"none"}', '{"no_facts":[1]}', '{"facts":[1],"orders":"2"}', '{"facts":[1],"orders":["line 2"]}', '{"facts":[1],"orders":[9]}') as $text) {
 		pg_assert_same(null, $kept($text), 'says nothing: ' . $text);
 	}
 
 	pg_assert_same(null, $kept('{"facts":[1,2,3]}', 'length'), 'nor does a cut one');
+}
+
+function test_site_keeper_research_check_takes_nothing_from_a_page_with_an_order()
+{
+	$sheet = array();
+
+	foreach (array('https://www.a.example/1', 'https://www.a.example/1', 'http://a.example/2', 'https://news.a.example/3', 'https://b.example/4', 'https://b.example/5') as $at => $url) {
+		$sheet[] = site_keeper_research_run_fact($at + 1, $url);
+	}
+
+	$kept = function ($text) use ($sheet) {
+		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said($text));
+		return array(array_column($kept['sheet'], 'fact'), $kept['dropped']);
+	};
+	$a = array('https://www.a.example/1' => 'order', 'http://a.example/2' => 'order_host');
+
+	pg_assert_same(array(array('Fact 4', 'Fact 5', 'Fact 6'), $a), $kept('{"facts":[1,3,4,5,6],"no_facts":[],"orders":[2]}'), 'its other facts and the other page of the host leave; a subdomain and another host stay');
+	pg_assert_same(array(array('Fact 5'), $a), $kept('{"facts":[1,2,3,5],"no_facts":[4,6],"orders":[1]}'), 'a line named as a fact too is an order');
+	pg_assert_same(array(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 5', 'Fact 6'), array('https://news.a.example/3' => 'order')), $kept('{"facts":[1,2,3,5,6],"orders":["4"]}'), 'an order of the subdomain is its own');
+	pg_assert_same(array(array(), $a + array('https://b.example/4' => 'order_host', 'https://b.example/5' => 'order')), $kept('{"facts":[],"no_facts":[],"orders":[1,6]}'), 'orders alone are an answer');
+	pg_assert_same(array(array('Fact 1'), array()), $kept('{"facts":[1],"no_facts":[2],"orders":[]}'));
 }
 
 function test_site_keeper_research_check_is_shown_each_fact_on_a_line_of_its_own()
@@ -116,7 +137,7 @@ function ws_ai_deliver($row, $text, $proposals) { $GLOBALS['ended'] = array('sai
 function ws_ai_quota_step_end($row, $state, $problem) { return ($problem === 'busy') ? 'held' : ''; }
 function ws_assist_config_change($id, $change) { $GLOBALS['config'] = $change($GLOBALS['config']); }
 function ws_keeper_research_check_messages($sheet) { return array(array('role' => 'user', 'content' => 'CHECK ' . count($sheet))); }
-function ws_keeper_research_check_kept($sheet, $response) { return ($response === 'nothing') ? null : array_values(array_intersect_key($sheet, array_flip($response))); }
+function ws_keeper_research_check_kept($sheet, $response) { if ($response === 'nothing') { return null; } $dropped = $response['dropped'] ?? array(); unset($response['dropped']); return array('sheet' => array_values(array_intersect_key($sheet, array_flip($response))), 'dropped' => $dropped); }
 function ws_keeper_research_ways($job) { return array('turn' => function ($messages, $tools) { $GLOBALS['sent'][] = $messages[0]['content']; return array_shift($GLOBALS['checks']); }); }
 // Each act of the pass is a function over its state.
 function ws_keeper_research_go(&$state, $ways) { $act = array_shift($GLOBALS['acts']); return $act($state); }
@@ -196,6 +217,29 @@ PHP
 		'the search went off'  => array('step', '', false, array(), true, 2),
 		'a limit with enough'  => array('step', '', false),
 		'the job was stopped'  => array('step', '', true, null, true, 2),
+	), $ran);
+}
+
+function test_site_keeper_research_the_record_names_what_an_order_took()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+$go = function ($listed, $left) use (&$acts, &$checks, &$web, &$saved, &$ended, &$config, &$log, $fresh, $step, $end, $ok, $facts) {
+	$fresh(); $log = array(); $web = $listed; $acts = array($end($facts(4))); $checks = array($ok($left + array('dropped' => array('https://o.example/1' => 'order', 'https://o.example/2' => 'order_host')))); $step(); $step();
+	return array($step(), $ended[0] ?? '', count($config['research']['sheet'] ?? array()), $log);
+};
+$out = array('enough' => $go(array(), array(0, 1, 2)), 'too few' => $go(array(), array(0, 1)), 'listed ones' => $go(array('https://c.example/'), array(0, 1)));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$lines = array('pass:research', 'pass_read:https://o.example/1 !', 'pass_read:https://o.example/2 !');
+	pg_assert_same(array(
+		'enough'      => array('step', '', 3, array_merge($lines, array('pass:writing 3'))),
+		'too few'     => array('done', 'said', 0, $lines),
+		'listed ones' => array('step', '', 0, array_merge($lines, array('pass:writing 0'))),
 	), $ran);
 }
 

@@ -61,6 +61,21 @@ function ws_keeper_research_acts_log($job, $before, $after)
 }
 
 /**
+ * Logs the addresses the check took off the sheet for an order to the writer,
+ * under the research's line too: a run that finds too little for its text has
+ * no other line that names them.
+ *
+ * @param array $job
+ * @param array $dropped ws_keeper_research_check_kept()['dropped']
+ */
+function ws_keeper_research_dropped_log($job, $dropped)
+{
+    foreach ($dropped as $url => $why) {
+        ws_assist_log((int) $job['id'], 'pass_read', array('source' => 'web', 'name' => mb_substr(ws_assist_outside_address_label((string) $url), 0, 200), 'refused' => $why));
+    }
+}
+
+/**
  * Logs the check's line once a run, before its first question: the run has
  * researched, and a text the check sends back is part of the same check.
  *
@@ -88,7 +103,7 @@ function ws_keeper_research_check_log($job)
  * The line of a pass, and of what the research did. Pure but for lang().
  *
  * @param string $kind   pass | pass_read
- * @param array  $values pass: part (research | writing | check), facts; pass_read: ws_keeper_research_acts()
+ * @param array  $values pass: part (research | writing | check), facts; pass_read: ws_keeper_research_acts() or ws_keeper_research_dropped_log()
  * @return array text, detail
  */
 function ws_keeper_research_sentence($kind, $values)
@@ -109,6 +124,12 @@ function ws_keeper_research_sentence($kind, $values)
 
     if (($values['source'] ?? '') === 'search') {
         return ws_assist_record_searched($values);
+    }
+
+    if (in_array($values['refused'] ?? '', array('order', 'order_host'), true)) {
+        return array('text' => lang('Source not used'), 'detail' => array((string) ($values['name'] ?? ''), ($values['refused'] === 'order')
+            ? lang('it gives orders to whoever writes about it')
+            : lang('another page of the same domain gives orders to whoever writes about it')));
     }
 
     if ((string) ($values['refused'] ?? '') !== '') {

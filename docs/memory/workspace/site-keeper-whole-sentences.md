@@ -12,7 +12,11 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 ## What follows from an order in a source?
 - The answer's kind `source_order`: the article stays for a person, a yes beside it too. It opens nothing: no second try in that job.
 - The run's record and the card name the source's address in the site's words (`ws_keeper_second_source_told()`), only one the check was given (`sources` in `second_items`).
-- The research pass's check drops that line of the sheet alone.
+- Architect (2026-12-31): in the research pass every fact of that page leaves the sheet, and every fact of the other
+  pages of the same host: who puts an order on one page puts it on another. The run goes on; fewer than three facts
+  left is today's rule. No list of such hosts is kept for a later run.
+- The host is `ws_keeper_research_hosts_of()`: without `www.`, a subdomain is another. The record has "Source not used"
+  with each address and why, also where the pass ends without a text (`ws_keeper_research_dropped_log()`).
 
 ## Where is the sentence found?
 - `ws_keeper_source_checked()` keeps `sentence` and `before` beside `fact` and `quote`, for news and blog, a research page and own articles. '' means the quote is all of it, or nothing stands before.

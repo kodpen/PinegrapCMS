@@ -96,12 +96,15 @@ function ws_keeper_research_step($row, $state, $steps)
     $before = $state['research'];
     $check = ($state['research']['phase'] === 'check');
     $off = false;
+    $dropped = array();
 
     if ($check) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
         $answer = $ways['turn'](ws_keeper_research_check_messages($state['research']['sheet']), array(), '', WS_KEEPER_RESEARCH_CHECK_TOKENS);
         $problem = (string) $answer['problem'];
-        $sheet = ($problem === '') ? ws_keeper_research_check_kept($state['research']['sheet'], $answer['response']) : array();
+        $kept = ($problem === '') ? ws_keeper_research_check_kept($state['research']['sheet'], $answer['response']) : array('sheet' => array(), 'dropped' => array());
+        $sheet = $kept ? $kept['sheet'] : null;
+        $dropped = $kept ? $kept['dropped'] : array();
         $going = false;
     } else {
         do {
@@ -150,6 +153,7 @@ function ws_keeper_research_step($row, $state, $steps)
     }
 
     ws_keeper_research_acts_log($job, $before, $state['research']);
+    ws_keeper_research_dropped_log($job, $dropped);
 
     // An answer of the check that says nothing is asked for once more.
     if ($sheet === null) {

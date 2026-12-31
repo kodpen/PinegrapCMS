@@ -23,7 +23,8 @@ none of the three.
 
 Kind `pass_read`, logged after each step from the difference of the pass's state (`ws_keeper_research_acts()`):
 "Searched the web · <words>", "The web was not searched · <words>" when that search got no answer, "Page read ·
-<address> · 4 facts" and "Source not read · <address>". A page of the site itself has no line.
+<address> · 4 facts" and "Source not read · <address>". "Source not used · <address>" is one the check of the sheet
+took off for an order to the writer (`site-keeper-whole-sentences.md`). A page of the site itself has no line.
 
 It is a kind of its own because the writer did not read them: `ws_link_preview_opened()` counts `source_read` alone.
 The words searched for are for people; nothing hands them to the writer.
