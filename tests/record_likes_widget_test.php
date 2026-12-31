@@ -324,3 +324,24 @@ function test_record_likes_widget_a_button_that_carries_the_number_follows_it()
 	pg_assert_same(array('<P><STRONG>13</></>', '<P><STRONG></></>', '<P><STRONG>1</></>'), $result['strong']);
 	pg_assert_same(array('<SPAN>1</>', '<SPAN></>'), $result['plain']);
 }
+
+function test_record_likes_widget_a_count_shown_when_not_empty_comes_with_the_first_like()
+{
+	$line = record_likes_widget_test_el('p', 'line', array('show_if' => 'record_like_count'), array(
+		record_likes_widget_test_el('span', 'number', array('text' => 'record_like_count')),
+	));
+
+	pg_assert_same(1, preg_match('/<!--pg-like:has:(\d+)--><template>.*class="line".*<\/template><!--\/pg-like:\1-->/s', record_likes_widget_test_one($line, 0)), 'it waits for the first like');
+	pg_assert_false(strpos(record_likes_widget_test_one($line, 2), '<template>') !== false);
+
+	// Another test of the number is the widget's own to decide.
+	$line['props']['_bindParams'] = array('show_if' => array('op' => 'gt', 'value' => '9'));
+	pg_assert_false(strpos(record_likes_widget_test_one($line, 0), 'pg-like:has') !== false);
+
+	// A form's own field of that name is no number of likes.
+	unset($line['props']['_bindParams']);
+	$html = record_likes_widget_test_one($line, 0, true);
+	pg_assert_false(strpos($html, 'pg-like:has') !== false);
+	pg_assert_false(strpos($html, 'data-pg-record-like-count') !== false, 'the script leaves the field alone');
+	pg_assert_contains("pg_sw_form_yields(array('record_like_count' => true), \$custom_form_page_id)", pg_test_function_source('_render_system_widget_form_item_view'));
+}

@@ -351,8 +351,10 @@ function pg_record_like_mode($cfg, $widget_id, $page_id, $email)
  * @param int    $page_id
  * @param bool   $placed  false below a form or a list
  * @param bool   $said    the end of the voting stands in the tree already
+ * @param bool   $own_count the form has a field named record_like_count,
+ *                          which keeps the name
  */
-function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said = false)
+function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said = false, $own_count = false)
 {
     static $marks = 0;
 
@@ -378,7 +380,14 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
         $bindings = (isset($child['props']['_bindings']) && is_array($child['props']['_bindings'])) ? $child['props']['_bindings'] : array();
         $condition = isset($bindings['eo_visible_if']) ? $bindings['eo_visible_if'] : '';
         $form = isset($child['type'], $child['props']['tag']) && ($child['type'] === 'semantic') && (strtolower((string) $child['props']['tag']) === 'form');
-        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child), $said);
+        pg_record_like_bindings($child, $mode, $page_id, $placed && !$form && !pg_sw_list_is_sourced($child), $said, $own_count);
+
+        // "Show only when the number of likes is not empty" is the condition
+        // "has likes", so the script can follow it too.
+        if (($mode !== '') && !$own_count && ($condition === '') && pg_record_like_count_not_empty($child)) {
+            $condition = 'record_has_likes';
+            unset($child['props']['_bindings']['show_if'], $child['props']['_bindParams']['show_if']);
+        }
 
         $conditional = ($mode !== '') && in_array($condition, array('record_has_likes', 'record_liked_by_me'), true);
 
@@ -387,7 +396,7 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
         }
 
         // The number, also as the words of a control itself.
-        if (($mode !== '') && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
+        if (($mode !== '') && !$own_count && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
             _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
 
             if (isset($child['props']['cssClass'])) {
@@ -427,6 +436,22 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
     }
 
     $node['children'] = $kept;
+}
+
+/**
+ * Whether a node's one value condition is that the number of likes is not
+ * empty. Pure.
+ *
+ * @param array $node
+ * @return bool
+ */
+function pg_record_like_count_not_empty($node)
+{
+    $props = isset($node['props']) ? $node['props'] : null;
+    $spec = pg_sw_cond_present($props) ? pg_sw_cond_specs($props) : null;
+
+    return is_array($spec) && (count($spec['conds']) === 1)
+        && ($spec['conds'][0]['token'] === 'record_like_count') && ($spec['conds'][0]['op'] === 'not_empty');
 }
 
 /**
