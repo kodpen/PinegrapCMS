@@ -90,6 +90,10 @@ function test_installer_states_reinstall_question()
 	pg_assert_contains('<label for="reinstall_software">', $question, 'the box has its label');
 	pg_assert_contains('id="pg_reinstall_message" role="alert"', $question, 'the refusal is read out');
 	pg_assert_contains('id="pg_reinstall_box">', pg_install_ui_reinstall(false, ''));
+	$tables = pg_install_ui_reinstall(false, '', array('orders', '<b>'));
+	pg_assert_contains('orders, &lt;b&gt;', $tables, 'the tables of another program are named');
+	pg_assert_contains('data-kind="site" class="d-none"', $tables, 'and the question about a site gives way');
+	pg_assert_contains('data-kind="tables" class="d-none"', pg_install_ui_reinstall(false, ''));
 	pg_assert_true(strpos(pg_install_ui_reinstall(false, ''), 'd-none" id="pg_reinstall_box"') === false, 'shown when asked again');
 }
 

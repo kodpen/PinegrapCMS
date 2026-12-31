@@ -1922,6 +1922,8 @@
     "Pinegrap photo search": "Búsqueda de fotos de Pinegrap",
     "Pinegrap problem report": "Informe de problema de Pinegrap",
     "Pinegrap reads and answers this mailbox. Your password is not written to the site.": "Pinegrap lee y responde este buzón. Su contraseña no se escribe en el sitio.",
+    "Pinegrap uses the same names, so the installation deletes these tables and everything in them:": "Pinegrap usa los mismos nombres, por lo que la instalación elimina estas tablas y todo su contenido:",
+    "Pinegrap uses the same names, so the installation would delete them. Use an empty database.": "Pinegrap usa los mismos nombres, por lo que la instalación las eliminaría. Use una base de datos vacía.",
     "Pinegrap {var:1} is installed and your administrator account is ready.": "Pinegrap {var:1} está instalado y su cuenta de administrador está lista.",
     "Pinegrap: Installation Complete for {var:1}": "Pinegrap: instalación completada para {var:1}",
     "Pines": "Pinos",

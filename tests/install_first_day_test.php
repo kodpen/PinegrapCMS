@@ -490,3 +490,21 @@ function test_install_restore_keeps_the_settings_of_config()
 
 	pg_assert_contains('$config_data = pg_install_config_content($install_new_site_language,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'the installer writes it');
 }
+
+// Tables of another program that carry a name the software uses are replaced by an
+// installation, so they are named before it. Without a site's own tables nothing else says so.
+function test_install_replaced_tables()
+{
+	$system = array('config', 'orders', 'page', 'products', 'user');
+
+	pg_assert_same(array(), pg_install_replaced_tables(array(), $system));
+	pg_assert_same(array(), pg_install_replaced_tables(array('wp_posts', 'pgr_new_orders'), $system), 'another name is left alone');
+	pg_assert_same(array('orders', 'products'), pg_install_replaced_tables(array('products', 'wp_posts', 'orders'), $system));
+	pg_assert_same(array(), pg_install_replaced_tables(array('config', 'orders'), $system), 'a site has its own question');
+}
+
+function test_install_table_names_text()
+{
+	pg_assert_same('orders, products', pg_install_table_names_text(array('orders', 'products')));
+	pg_assert_same('t1, t2, t3, t4, t5, t6, t7, t8 (+2)', pg_install_table_names_text(array('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10')));
+}
