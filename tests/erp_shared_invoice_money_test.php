@@ -389,7 +389,7 @@ $list = function () {
 	foreach (erp_storefront_documents(11) as $row) { $seen[$row['id']] = array($row['open'], $row['open_base'], $row['days'], $row['state']); }
 	$aged = erp_aging_invoices('sales', '');
 	$staff = array_column(erp_overdue_unpaid_documents($aged, erp_overdue_orders($aged)), 'open', 'id');
-	return array($seen[5], ($staff[5] ?? 0) === $seen[5][0], $seen[6], $seen[8], $seen[9][0], count($seen));
+	return array($seen[5], (int) ($staff[5] ?? 0) === $seen[5][0], $seen[6], $seen[8], $seen[9][0], count($seen));
 };
 $out = array($list());
 db('UPDATE orders SET paid_at = 1000 WHERE id = 2');
