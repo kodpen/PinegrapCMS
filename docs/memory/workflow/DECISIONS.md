@@ -1340,6 +1340,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-484.md: Are the open GitHub issues finished before the cut? (owner, 2026-12-30, agent channel message 13521)
 - decisions-made-product-485.md: How does "Include the contents in translation" come on a collection? (owner, 2026-12-30, poll 13553)
 - decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
+- decisions-made-product-487.md: How are the seven automatic e-mails without a flow start set up? (owner, 2026-12-30, poll 13602)
+- decisions-made-product-488.md: What new work comes before 2026.11.0 is cut? (owner, 2026-12-30)
+- decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30, one card each)
+- decisions-made-product-488.md: What binds a session until the cut?
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
