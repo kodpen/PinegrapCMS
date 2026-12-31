@@ -153,3 +153,13 @@ function test_visitors_record_counter_is_compared_from_its_start()
 	pg_assert_same(false, pg_visitors_record_counted_before($views, array($day('2026-10-14', 'element')), $period, $since('')), 'never counted');
 	pg_assert_same(false, pg_visitors_record_counted_before(array(), array(), $period, $since('2026-08-01')), 'nothing before');
 }
+
+// The Clicks layer knows articles, products and their groups; of another
+// form's record it would only say that it could not be shown.
+function test_visitors_record_clicks_button_leads_to_a_record_the_layer_knows()
+{
+	pg_assert_same(true, pg_visitors_record_on_layer('form', true));
+	pg_assert_same(false, pg_visitors_record_on_layer('form', false), 'another form\'s record');
+	pg_assert_same(true, pg_visitors_record_on_layer('product', false));
+	pg_assert_same(true, pg_visitors_record_on_layer('product_group', false));
+}

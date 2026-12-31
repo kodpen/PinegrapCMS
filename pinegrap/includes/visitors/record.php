@@ -348,6 +348,20 @@ function pg_visitors_record_depth(array $depths)
 }
 
 /**
+ * Whether the designer's Clicks layer can open on a record: it names
+ * articles, products and product groups (pg_designer_clicks_told()), never
+ * another form's record. Pure.
+ *
+ * @param string $type    form, product or product_group
+ * @param bool   $article pg_visitors_record_find()'s
+ * @return bool
+ */
+function pg_visitors_record_on_layer($type, $article)
+{
+    return ($type !== 'form') || (bool) $article;
+}
+
+/**
  * The address of the designer's Clicks layer open on the record, for a page
  * with a visual design the person may edit; '' for any other.
  *
@@ -570,7 +584,7 @@ function pg_visitors_record(array $period, array $user, array $asked)
     $note = $by_device ? '<p class="pg-visitors-rule"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . h(lang('By device, views are counted together with the clicks: signed-in members and visitors who refused statistics are left out, so the devices add up to less than all views.')) . '</span></p>' : '';
 
     return array(
-        'head' => pg_visitors_record_head($period, $asked, $record, $on ? pg_visitors_record_designer($user, $asked, $page_id) : ''),
+        'head' => pg_visitors_record_head($period, $asked, $record, ($on && pg_visitors_record_on_layer($asked['type'], $record['article'])) ? pg_visitors_record_designer($user, $asked, $page_id) : ''),
         'body' => $figures . $chart . ($on ? pg_visitors_record_cards($asked, $period, $sums, $page_id) . $note : $off),
         'name' => $record['label'],
     );
