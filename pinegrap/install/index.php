@@ -33,6 +33,20 @@ if ((version_compare(PHP_VERSION, '7.1.0', '<')) || (count($install_lacking) > 0
 
 }
 
+// A file that did not reach the server ends the request with a page that says so, in place of an
+// empty 500: here for what is loaded before functions.php, which asks the same for what follows.
+register_shutdown_function(function () {
+
+	$install_error = error_get_last();
+
+	if ((is_array($install_error)) && ($install_error['type'] & (E_ERROR | E_PARSE | E_COMPILE_ERROR)) && (@include_once(PG_FUNCTIONS_DIR . '/includes/files_incomplete.php'))) {
+
+		pg_files_incomplete_answer($install_error);
+
+	}
+
+});
+
 // The second request of an installation made with a design template. It runs as the site does
 // (init.php), which this screen never is, so it is handed over before anything of the installer
 // is defined. See includes/install_design_template.php.
@@ -355,7 +369,16 @@ if(defined('EDITION')){
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
 pg_memory_limit_raise();
 
+// A shown error would send the path and the headers before that page.
+$install_display_errors = pg_ini_set('display_errors', '0');
+
 require (dirname(__FILE__) . '/../functions.php');
+
+if ($install_display_errors !== false) {
+
+	pg_ini_set('display_errors', $install_display_errors);
+
+}
 
 // The "Site name" field of the Administrator step.
 require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
@@ -1935,7 +1958,7 @@ if ($automated_upgrade == false) {
 }
 
 // create liveform object for form handling
-include_once (dirname(__FILE__) . '/../liveform.class.php');
+require_once (dirname(__FILE__) . '/../liveform.class.php');
 
 $liveform = new liveform('install');
 
