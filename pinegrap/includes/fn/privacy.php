@@ -449,7 +449,9 @@ function pg_consent_log_person_where(array $person)
 }
 
 /**
- * A person's consent rows, newest first.
+ * A person's consent rows, newest first. Of a contact number given again, a
+ * yes of the one who had it before is left out, as every reader of the log
+ * does; a no stays.
  *
  * @param array $person  see pg_consent_log_person_where()
  * @param int   $limit
@@ -461,6 +463,14 @@ function pg_consent_log_rows(array $person, $limit = 1000)
 
     if (($where === '') || !pg_consent_log_ready()) {
         return array();
+    }
+
+    $contact_id = isset($person['contact_id']) ? (int) $person['contact_id'] : 0;
+
+    if ($contact_id > 0) {
+        // What the address or the account finds is the person's whatever the number.
+        $others = pg_consent_log_person_where(array('contact_id' => 0) + $person);
+        $where .= pg_contact_since_sql('consent_log', $contact_id, '', "consent_log.status = 'refused'" . (($others !== '') ? ' OR ' . $others : ''));
     }
 
     $rows = db_items(

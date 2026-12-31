@@ -1,0 +1,85 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs readers of a contact number that was given again over an in-memory
+ * SQLite database and prints what they answer as JSON. A process of its own,
+ * because the test runner has the real db() family.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+	exit(json_encode(array('skipped' => true)));
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('ENCRYPTION_KEY', 'a key of the test');
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$asked = 0;
+
+function _run($sql) { global $pdo, $asked; $asked++; return $pdo->query($sql); }
+function db_items($sql) { return _run($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_values($sql) { return _run($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_value($sql) { return _run($sql)->fetchColumn(); }
+function e($text) { return str_replace("'", "''", (string) $text); }
+function pg_audit_ready() { return true; }
+function pg_config_text($name) { return ''; }
+function pg_config_text_save($name, $value) { return true; }
+function pg_schema_has($table, $column = null) { return true; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_email_one_spelling($email) { return (string) $email; }
+function pg_consent_category_letters() { return array(); }
+
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+require(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
+
+$pdo->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, action TEXT, label TEXT, before_json TEXT, after_json TEXT)");
+$pdo->exec("CREATE TABLE contacts (id INT, email_address TEXT, first_name TEXT, last_name TEXT)");
+$pdo->exec("CREATE TABLE consent_log (id INTEGER PRIMARY KEY, created_at INT, person_token TEXT, user_id INT, contact_id INT, channel TEXT, purpose TEXT, status TEXT, source TEXT, ip TEXT, user_agent TEXT)");
+
+// 7 was Ada's until 500 and is Bora's since; 8 has been Cem's all along.
+$pdo->exec("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json) VALUES (500, 'contact', 7, 'delete', 'ada@example.test', '{\"first_name\":\"Ada\"}')");
+$pdo->exec("INSERT INTO contacts VALUES (7, 'bora@example.test', 'Bora', 'New'), (8, 'cem@example.test', 'Cem', 'Same')");
+
+$row = $pdo->prepare('INSERT INTO consent_log (created_at, person_token, user_id, contact_id, channel, purpose, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+
+foreach (array(
+	array(100, pg_privacy_person_token('ada@example.test'), 0, 7, 'sms', 'marketing', 'granted', 'form'),
+	array(110, '', 0, 7, 'email', 'group:3', 'refused', 'form'),
+	array(120, pg_privacy_person_token('bora@example.test'), 0, 7, 'email', 'marketing', 'granted', 'form'),
+	array(130, '', 9, 7, 'contract', 'terms', 'granted', 'checkout'),
+	array(100, '', 0, 8, 'sms', 'marketing', 'granted', 'form'),
+) as $values) {
+	$row->execute($values);
+}
+
+$answers = function (array $person) {
+	return array_map(function ($one) {
+		return $one['status'];
+	}, pg_consent_log_current(pg_consent_log_rows($person)));
+};
+$bora = array('email' => 'bora@example.test', 'user_id' => 9, 'contact_id' => 7);
+$out = array(
+	'bora'    => $answers($bora),
+	'by_id'   => $answers(array('contact_id' => 7)),
+	'changes' => pg_consent_log_changes(pg_consent_log_current(pg_consent_log_rows($bora)), array('sms:marketing' => true)),
+	'cem'     => $answers(array('contact_id' => 8)),
+);
+
+$row->execute(array(600, '', 0, 7, 'sms', 'marketing', 'granted', 'form'));
+$out['since'] = $answers(array('contact_id' => 7));
+$asked = 0;
+pg_consent_log_rows(array('contact_id' => 8));
+$out['asked'] = $asked;
+
+echo json_encode($out);
