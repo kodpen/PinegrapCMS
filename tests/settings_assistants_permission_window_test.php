@@ -283,3 +283,24 @@ function test_settings_permission_window_old_row()
 	pg_assert_contains("'pgset-ws-standing' => array('workspace_assistants', 'pgset-ws-permissions')", $source);
 	pg_assert_false(in_array('ws-standing', ws_assistants_fold_order(), true));
 }
+
+// A window shut with its X keeps what was moved in it, as every drawer of the
+// pane does: whichever Save comes next writes it, or says why not.
+function test_settings_permission_window_any_save_writes_a_moved_stop()
+{
+	$post = array(
+		'ws_permission_was' => array('ai' => array('products' => 'alone', 'offers' => ''), 'claude' => array('products' => 'read'), 'agent-3' => array('orders' => 'read')),
+		'ws_permission'     => array('ai' => array('products' => 'write', 'offers' => ''), 'claude' => array('products' => 'read'), 'agent-3' => array('orders' => 'read')),
+	);
+
+	pg_assert_same(array('ai'), ws_permission_window_sent($post, null), 'the pane\'s own Save, a stop moved in one window');
+	pg_assert_same(array('claude', 'ai'), ws_permission_window_sent($post, 'claude'), 'another window\'s Save, that window first');
+	pg_assert_same(array('ai'), ws_permission_window_sent($post, 'ai'), 'its own, once');
+	pg_assert_same(array(), ws_permission_window_sent(array(), null), 'no window was opened');
+	pg_assert_same(array(), ws_permission_window_sent(array('ws_permission_was' => 'x', 'ws_permission' => array('ai' => 'x')), null), 'not a window\'s fields');
+
+	$asked = array('ws_permission_asked_was' => array('claude' => '0', 'agent-3' => '1'), 'ws_permission_asked' => array('claude' => '1', 'agent-3' => '1'));
+	pg_assert_same(array('claude'), ws_permission_window_sent($asked, null), 'the switch turned on');
+	unset($asked['ws_permission_asked']);
+	pg_assert_same(array('agent-3'), ws_permission_window_sent($asked, null), 'and off');
+}
