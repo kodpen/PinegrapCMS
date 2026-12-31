@@ -361,6 +361,7 @@ function site_keeper_after_web_test_calls($script)
 		$pdo->exec("ALTER TABLE forms ADD COLUMN address_name TEXT DEFAULT \'\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN reference_code TEXT DEFAULT \'R\'"); $pdo->exec("ALTER TABLE forms ADD COLUMN complete INTEGER DEFAULT 1"); $pdo->exec("ALTER TABLE forms ADD COLUMN submitted_timestamp INTEGER DEFAULT 86400");
 		$pdo->exec("INSERT INTO forms (id, page_id, contact_id) VALUES (53, 12, 0)");
 		foreach (array("orders", "contacts", "comments") as $table) { $pdo->exec("CREATE TABLE " . $table . " (id INTEGER)"); $pdo->exec("INSERT INTO " . $table . " VALUES (5)"); }
+		$pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN log TEXT DEFAULT \'\'");
 		function ws_assist_config_change($id, $change) { $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $GLOBALS["knows"]($change($now)); }
 		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
 		function ws_assist_gate() { return "apply"; }
@@ -371,6 +372,9 @@ function site_keeper_after_web_test_calls($script)
 		function pg_site_content_folders() { return array(); } function pg_site_content_at($folders, $address, $end = false) { return $end ? array("url" => "/a") : null; } function pg_site_content_present($row) { return $row; }
 		function pg_site_content_narrow($rows) { $GLOBALS["narrow"] = $rows; }
 		function pg_ai_data_block($name, $text) { return $text; }
+		$searched = array(); function ws_assist_log_lines($log) { return $GLOBALS["searched"]; }
+		function ws_assist_log($id, $kind, $values) { $GLOBALS["searched"][] = array("kind" => $kind, "values" => $values); }
+		if (!function_exists("ws_tag_type_keys")) { function ws_tag_type_keys() { return array("form", "contact", "order", "product", "page", "file"); } }
 		function ws_keeper_run_clean($job) { return empty(json_decode(db_value("SELECT config FROM ws_assist_jobs"), true)["outside_words"]); }
 		$bare = function ($file, $from, $to) use ($pg_dir) { $s = file_get_contents($pg_dir . "/includes/workspace/" . $file); $at = strpos($s, $from); return preg_replace("~require_once\\([^;]*\\);~", "", substr($s, $at, strpos($s, $to, $at) - $at)); };
 		eval($bare("outside_words.php", "function ws_outside_words_inside()", "/**\n * Whether a job begins"));
@@ -439,6 +443,53 @@ function test_site_keeper_after_web_tells_nothing_typed_into_a_record_of_another
 	pg_assert_contains('Lamp 53', $out['ours'][0]['articles'], 'the same record once it is proved to be the site\'s own');
 }
 
+// A search of all kinds, or of none named, is one of the duty's articles while
+// the right is open: the same titles as with type form, and it says what it
+// looked through. Which kind was searched is kept, one that closes the right too.
+function test_site_keeper_after_web_a_search_of_all_kinds_is_one_of_its_articles()
+{
+	$calls = array(
+		'all'       => array('type' => 'all', 'query' => 'lamp'),
+		'in capitals' => array('type' => ' ALL ', 'query' => 'lamp'),
+		'none'      => array('query' => 'lamp'),
+		'empty'     => array('type' => '', 'query' => 'lamp'),
+	);
+	$out = site_keeper_after_web_test_calls('
+		$pdo->exec("UPDATE forms SET address_name = \'marker-address\', reference_code = \'MARKERCODE\' WHERE id IN (52, 53)");
+		$knows(array()); $source(); $out["form"] = $call("search_records", array("type" => "form", "query" => "lamp"));
+		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $args) { $knows(array()); $source(); $before = $open(); $said = $call("search_records", $args); $now = json_decode(db_value("SELECT config FROM ws_assist_jobs"), true); $out["of"][$name] = array($before, $said, $open(), !empty($now["outside_else"])); }
+		$GLOBALS["searched"] = array(); $knows(array()); $source();
+		$call("search_records", array("query" => "lamp")); $call("search_records", array("type" => "form")); $call("read_posts", array("home" => 12)); $call("search_records", array("type" => "Comment", "query" => "lamp")); $out["after"] = $open();
+		$out["closed"] = $call("search_records", array("type" => "all", "query" => "lamp")); $out["searched"] = $searched;
+		$knows(array()); $GLOBALS["searched"] = array(); $source(); $call("search_records", array("type" => "<b>a stranger\'s words</b>", "query" => "lamp")); $out["not a kind"] = $searched;
+		$GLOBALS["searched"] = array(); $duty["after_web"] = false; $call("search_records", array("type" => "all", "query" => "lamp")); $out["never held"] = $searched; $duty["after_web"] = true;
+		$knows(array()); $source(); $out["pages"] = array($call("search_records", array("type" => "page", "query" => "lamp")), $open());
+		$knows(array()); $source(); $duty["scope"]["records"]["forms"] = array(); $out["no collection"] = $call("search_records", array("type" => "all", "query" => "lamp"));');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($out['of'] as $name => $one) {
+		list($before, $said, $after, $else) = $one;
+		pg_assert_same(array(true, true, false), array($before, $after, $else), $name);
+		pg_assert_same(array_diff_key($out['form'], array('note' => 1)), array_diff_key((array) $said, array('note' => 1)), $name . ': as with type form');
+		pg_assert_contains('Only the articles of this duty were searched, by title', $said['note'] ?? '', $name);
+		pg_assert_same(0, preg_match('/Lamp 5[23]|marker/i', json_encode($said)), $name);
+	}
+
+	$kept = function ($lines) {
+		return array_map(function ($line) { return array($line['kind'], $line['values']['tool'], $line['values']['reading']); }, $lines);
+	};
+	pg_assert_same(false, strpos($out['form']['note'], 'Only the articles of this duty'), 'who asked for them knows it');
+	pg_assert_same(array(false, null), array($out['after'], $out['closed']), 'a kind by its name closes it, and then this one is a search as any other');
+	pg_assert_same(array(array('looked', 'search_records', 'all'), array('looked', 'search_records', 'form'), array('looked', 'search_records', 'comment')), $kept($out['searched']), 'each kind once');
+	pg_assert_same(array(array('looked', 'search_records', 'other')), $kept($out['not a kind']), 'no words of the call in the record');
+	pg_assert_same(array(), $out['never held'], 'a duty without the right has none to explain');
+	pg_assert_same(array(null, true), $out['pages'], 'the team\'s own pages, searched by their kind as before');
+	pg_assert_same(null, $out['no collection'], 'as with type form');
+}
+
 // Every other reading closes it, whatever came before.
 function test_site_keeper_after_web_each_other_reading_closes_it()
 {
@@ -446,7 +497,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 		'an article\'s text'     => array('read_record', array('type' => 'form', 'id' => 50)),
 		'a visitor\'s record'     => array('read_record', array('type' => 'form', 'id' => 52)),
 		'another form\'s posts'  => array('read_posts', array('home' => 13)),
-		'a search of all kinds'  => array('search_records', array('type' => 'all', 'query' => 'lamp')),
+		'a kind that is not'     => array('search_records', array('type' => 'everything', 'query' => 'lamp')),
 		'a search of comments'   => array('search_records', array('type' => 'comment', 'query' => 'lamp')),
 		'a search of contacts'   => array('search_records', array('type' => 'contact', 'query' => 'lamp')),
 		'a comment'              => array('read_record', array('type' => 'comment', 'id' => 5)),
