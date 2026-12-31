@@ -251,20 +251,35 @@ function ws_mail_missed_seen($item, $reader_id = null)
 }
 
 /**
- * The line under a sent mail: "Not delivered to a@x.test (550 No such user),
- * b@x.test."; '' when everybody the reader may see has it.
+ * What this reader is told of who did not get a sent mail: "Not delivered to
+ * a@x.test (550 No such user), b@x.test."; '' when everybody they may see has
+ * it. Not escaped.
+ *
+ * @param array    $item      ws_mail_items row
+ * @param int|null $reader_id ws_mail_missed_is_writer()
+ * @return string
+ */
+function ws_mail_missed_line_text($item, $reader_id = null)
+{
+    $names = array_map(function ($one) {
+        return $one['address'] . (($one['reason'] !== '') ? ' (' . $one['reason'] . ')' : '');
+    }, ws_mail_missed_seen($item, $reader_id));
+
+    return $names ? lang(array('string' => 'Not delivered to {var:1}.', 'vars' => implode(', ', $names))) : '';
+}
+
+/**
+ * ws_mail_missed_line_text() as the line under the mail.
  *
  * @param array $item ws_mail_items row, with reader_id
  * @return string HTML
  */
 function ws_mail_missed_line_html($item)
 {
-    $names = array_map(function ($one) {
-        return $one['address'] . (($one['reason'] !== '') ? ' (' . $one['reason'] . ')' : '');
-    }, ws_mail_missed_seen($item));
+    $text = ws_mail_missed_line_text($item);
 
-    return $names ? '<div class="ws-card-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="text-break">'
-        . h(lang(array('string' => 'Not delivered to {var:1}.', 'vars' => implode(', ', $names)))) . '</span></div>' : '';
+    return ($text !== '') ? '<div class="ws-card-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="text-break">'
+        . h($text) . '</span></div>' : '';
 }
 
 /**

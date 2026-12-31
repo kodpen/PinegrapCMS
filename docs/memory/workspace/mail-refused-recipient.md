@@ -12,6 +12,7 @@ module: mail, mail_queue
 
 ## Who sees it?
 - Everybody who reads the conversation. An address in Bcc is named to the writer alone (`ws_mail_missed_seen()`, the item's `user_id` against `reader_id`); when only a Bcc missed the mail the others see no line. The reason of a failed mail leaves a Bcc address out for them too (`ws_mail_missed_reason_shown()`).
+- One function each: `ws_mail_missed_is_writer($item, $reader_id)` says who the writer is, `ws_mail_missed_line_text($item, $reader_id)` gives the line's text, not escaped.
 - A reader whose answer other people read counts as somebody else (`ws_api_mail_read_by()`, `ws_viewer_answers_others()`).
 
 ## Who is told, and how often?

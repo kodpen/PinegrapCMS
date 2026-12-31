@@ -197,6 +197,11 @@ function test_mail_missed_bcc_is_for_the_writer()
 		pg_assert_same('', ws_mail_missed_line_html($only + $reader), 'nothing said of a Bcc');
 	}
 
+	$marked = _mail_missed_after(_mail_missed_item(), array('hidden@example.com' => '550 <b>No</b>'));
+	pg_assert_same('Not delivered to hidden@example.com (550 <b>No</b>).', ws_mail_missed_line_text($marked, 5), 'the text is not escaped');
+	pg_assert_same('', ws_mail_missed_line_text($marked, 6));
+	pg_assert_same('', ws_mail_missed_line_text($marked), 'nobody in particular');
+
 	$seen = function ($item, $viewer) {
 		return ws_api_mail_present(ws_api_mail_read_by($item, $viewer))['not_delivered'];
 	};
