@@ -242,7 +242,20 @@ function test_contact_since_line_ties()
 	$nobody = array('kind' => 'public', 'name' => 'a', 'topic' => '', 'customer' => array('', 0), 'department_id' => 0, 'watch' => null);
 	$tied = array('customer' => array('contact', 7)) + $nobody;
 
+	$written = array(
+		'en' => '<@user:5> tied this channel to <#contact:7>.',
+		'tr' => '<@user:5> bu kanalı <#contact:7> ile bağladı.',
+		'de' => '<@user:5> hat diesen Kanal mit <#contact:7> verknüpft.',
+		'es' => '<@user:5> vinculó este canal a <#contact:7>.',
+		'fr' => '<@user:5> a lié ce canal à <#contact:7>.',
+	);
+
 	foreach (array_keys(pg_software_languages()) as $code) {
+		pg_assert_true(isset($written[$code]), $code . ': a new panel language, add its sentence to this list');
+		pg_assert_same($written[$code] ?? '', lang(array('string' => '{var:1} tied this channel to {var:2}.', 'vars' => array('<@user:5>', '<#contact:7>'), 'language' => $code)),
+			$code . ': the sentence was reworded, and the lines already in the channels prove a tie by the old words: keep the old wording as a second one in pg_contact_since_line_ties() and add the new one here');
+		pg_assert_true(pg_contact_since_line_ties($written[$code] ?? '', 7), $code . ': the words in the channels today');
+
 		$sentence = function ($text) use ($code) {
 			return lang(array('string' => $text, 'vars' => array('<@user:5>', '<#contact:7>'), 'language' => $code));
 		};

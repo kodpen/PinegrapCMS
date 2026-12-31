@@ -18,7 +18,7 @@ module: contact_number_since
 - The lists take it through `pg_contact_since_sql('ws_channels', …)`, an opened channel through `ws_channel_as_held()` (`ws_channel_brief()`, `ws_channel_customer_of()`).
 - The line writer compares the rows as written (`ws_channel_customer_written()`), else a rename would say "tied"; only a save that chose the customer takes the old tie as nobody's, so the same contact chosen again writes its line.
 - A kind that takes no such line (`ws_channel_state_line_due()`) has only its own day.
-- Change the sentence's words in no language: an old line would stop being a proof.
+- Change the sentence's words in no language: an old line would stop being a proof. When it has to be, the old wording stays as a second one in `pg_contact_since_line_ties()`; `tests/contact_number_since_test.php` holds each language's words and turns red.
 
 ## How fast is it?
 - 300,000 orders and 100,000 contacts (MariaDB 10.11), without and with the condition: the list joined and searched by name 0.49 and 0.50 s, the search by tables 0.64 and 0.68 s, the customers 0.22 and 0.24 s. (confirmed 1, 2026-12-31)
