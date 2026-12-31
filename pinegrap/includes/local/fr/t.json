@@ -13855,7 +13855,7 @@
     "This correction holds for this order alone: the next orders of subscription #{var:1} keep the earlier answers. Change them on the subscription's page too.": "Cette correction ne vaut que pour cette commande : les prochaines commandes de l’abonnement n° {var:1} gardent les réponses précédentes. Modifiez-les aussi sur la page de l’abonnement.",
     "This correction was given up: {var:1} of {var:2} line(s) are done.": "Cette correction a été abandonnée : {var:1} ligne(s) sur {var:2} sont faites.",
     "This could not be done: the shift changed meanwhile. Please check it and try again.": "Cela n’a pas pu être fait : le créneau a changé entre-temps. Vérifiez-le et réessayez.",
-    "This could not be read to its end, so it is not kept. Shorten it and try again.": "Cela n'a pas pu être lu jusqu'au bout et n'est donc pas conservé. Raccourcissez-le et réessayez.",
+    "This could not be read to its end, so it is not kept. Shorten it and try again.": "Cela n’a pas pu être lu jusqu’au bout et n’est donc pas conservé. Raccourcissez-le et réessayez.",
     "This could not be read. Write it like this: {var:1}": "Impossible de lire ceci. Écrivez-le ainsi : {var:1}",
     "This count is open; you can view it but not change it. The stock column is what the store has now.": "Cet inventaire est ouvert ; vous pouvez le voir mais pas le changer. La colonne du stock est ce que la boutique a maintenant.",
     "This count was cancelled; no stock was changed.": "Cet inventaire a été annulé ; aucun stock n’a changé.",
