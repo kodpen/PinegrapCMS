@@ -3962,6 +3962,7 @@
     "A run on a task is answered with text only: it is written on the task.": "Una ejecución sobre una tarea se responde solo con texto: se escribe en la tarea.",
     "A run on the routine owner's claude.ai subscription answers the requests; each run counts against that account's daily allowance. Public channels are open to Claude, private ones only when their manager allows it.": "Una ejecución con la suscripción de claude.ai del dueño de la rutina responde las solicitudes; cada ejecución cuenta para el límite diario de esa cuenta. Los canales públicos están abiertos a Claude; los privados, solo cuando su gestor lo permite.",
     "A run spends {var:1} tokens on average, more than the {var:2} it was planned with": "Una ejecución gasta {var:1} tokens de media, más que los {var:2} previstos",
+    "A run that searched the web first has a line of its own for the research, the writing and the check; what the research searched and read stands under it.": "Una ejecución que primero buscó en la web tiene una línea propia para la investigación, la redacción y la comprobación; lo que la investigación buscó y leyó aparece debajo.",
     "A running app's interval screen": "La pantalla de intervalos de una aplicación de carrera",
     "A running coach that listens to your legs": "Un entrenador de carrera que escucha a sus piernas",
     "A running coach that listens to your legs.": "Un entrenador de carrera que escucha a sus piernas.",
