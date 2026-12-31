@@ -33,6 +33,7 @@ function pg_test_flow_mail_fields_run(array $world)
 {
 	return pg_test_php_run('$world = ' . var_export($world, true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 define('ENCRYPTION_KEY', 'invented-key');
 define('URL_SCHEME', 'https://');
 define('HOSTNAME_SETTING', 'shop.example');
