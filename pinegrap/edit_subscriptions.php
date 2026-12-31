@@ -380,7 +380,7 @@ if ($run) {
                     <p class="mb-2">' . h(lang('Not possible now, and left as they are:')) . '</p>
                     <ul class="mb-3">' . $refusals . '
                     </ul>' : '') . (($seen['can'] > 0) ? '
-                    ' . ($startable ? '<p class="mb-2">' . h(lang('On the others:')) . '</p>
+                    ' . ($startable ? ((pg_subscription_bulk_lead_text($seen) !== '') ? '<p class="mb-2">' . h(pg_subscription_bulk_lead_text($seen)) . '</p>' : '') . '
                     <ul class="mb-0"><li>' . implode('</li><li>', array_map('h', $words)) . '</li></ul>' : '<p class="fg-secondary mb-0">' . h(implode(' ', $words)) . '</p>') : '') . ($startable ? '
                     <form method="post" action="edit_subscriptions.php" class="disable_shortcut mt-5">
                         ' . get_token_field() . '

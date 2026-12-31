@@ -301,6 +301,12 @@ function test_subscription_bulk_counts_only_those_the_new_product_fits()
 	pg_assert_same(1, $seen['refused']['currency']);
 }
 
+function test_subscription_bulk_speaks_of_others_only_where_some_are_left()
+{
+	pg_assert_same('', pg_subscription_bulk_lead_text(array('total' => 3, 'can' => 3, 'refused' => array())), 'all of them: there are no others');
+	pg_assert_same(lang('On the others:'), pg_subscription_bulk_lead_text(array('total' => 3, 'can' => 2, 'refused' => array('paused' => 1))));
+}
+
 function test_subscription_bulk_says_who_is_mailed_about_a_change()
 {
 	$all = pg_subscription_bulk_mail_text(true, false);

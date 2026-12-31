@@ -224,6 +224,18 @@ function pg_subscription_bulk_state($move, $product_id, $target, $price, array $
 }
 
 /**
+ * The words over what the move does, which follow the list of those it is not
+ * made on. Pure but for lang().
+ *
+ * @param array $seen pg_subscription_bulk_preview()
+ * @return string plain text, '' when it is made on all of them
+ */
+function pg_subscription_bulk_lead_text(array $seen)
+{
+    return $seen['refused'] ? lang('On the others:') : '';
+}
+
+/**
  * Which customers hear of a change by mail, in words: the mail about a price
  * stands in for the missing one about a change only where the amount goes up
  * (pg_subscription_change_set()). Pure but for lang().
