@@ -35,6 +35,22 @@ function pg_order_opt_in_answered($box, $ticked)
 }
 
 /**
+ * An order whose checkout has no page that asks: it says what the billing page
+ * writes when it shows no box, not the 1 a cart starts with. Only the order's
+ * column is written, no answer of the contact.
+ *
+ * @param int $order_id
+ * @param int $contact_id the signed-in buyer's own contact, 0 for a guest
+ * @return void
+ */
+function pg_order_opt_in_unasked_write($order_id, $contact_id)
+{
+    $subscribed = ((int) $contact_id > 0) && ((int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'") !== 0);
+
+    db("UPDATE orders SET opt_in = '" . pg_order_opt_in_answered(pg_consent_checkout_box($subscribed), '') . "' WHERE id = '" . (int) $order_id . "'");
+}
+
+/**
  * What an order made from another one says: the first order's answer, and no
  * where the buyer's address has refused since.
  *

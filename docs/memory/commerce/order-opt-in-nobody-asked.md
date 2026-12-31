@@ -12,7 +12,7 @@ module: order_opt_in, order_follow, subscription_renewal, local_order
 
 ## What does an order sent from the order preview say where the site has no billing page?
 - Architect (2026-12-31): what the billing page writes when it shows no box: Yes when the signed-in buyer's own contact is subscribed already, else No. Staff who act as the customer are asked no box either, so they never turn a No into a Yes.
-- `submit_order()` writes it where it lets such an order through with `billing_complete` 0, before the buyer leaves for a payment page. An order whose billing was completed keeps the answer given there.
+- `submit_order()` writes it (`pg_order_opt_in_unasked_write()`) where it lets such an order through with `billing_complete` 0, before the buyer leaves for a payment page. An order whose billing was completed keeps the answer given there.
 - Only the order's column is written; the contact and the consent log stay as they are.
 - Which function: `pg_order_opt_in_answered($box, $ticked)`, the one rule of the billing page, Express Order and this path; `$box` is `pg_consent_checkout_box()`'s value.
 - Earlier orders of this kind are left as they are: nothing tells them from an order whose buyer was asked.

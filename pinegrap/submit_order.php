@@ -68,9 +68,6 @@ function submit_order($type) {
 
     check_banned_ip_addresses('complete order');
     
-    // The order is let through although no page took its billing details.
-    $billing_not_asked = false;
-
     // If the customer came from the order preview screen or PayPal, then verify that shipping &
     // billing info is complete.  We don't have to do this if the customer just submitted the
     // express order page because it already does that by validating all the fields on the screen.
@@ -174,7 +171,9 @@ function submit_order($type) {
             && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
         ) {
             $billing_complete = 1;
-            $billing_not_asked = true;
+            // Nor did a page ask this buyer about marketing mail.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+            pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
         }
         
         // If billing info is not complete, show error.
@@ -220,15 +219,6 @@ function submit_order($type) {
             $user_id = $return_customer['user_id'];
             $contact_id = $return_customer['contact_id'];
         }
-    }
-
-    // No page asked this buyer about marketing mail: the order says what the
-    // billing page writes when it shows no box, not the 1 a cart starts with.
-    if ($billing_not_asked) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
-        $subscribed = ((int) $contact_id > 0) && ((int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'") !== 0);
-        db("UPDATE orders SET opt_in = '" . pg_order_opt_in_answered(pg_consent_checkout_box($subscribed), '') . "'
-            WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
     }
 
     // The contact of the order, taken even when the submit is refused below.
