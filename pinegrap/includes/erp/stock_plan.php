@@ -7,8 +7,8 @@
  * Per stock-tracked product and site day, one row when it sold or its stock
  * was 0 at the night pass: the units sold and that stock (NULL = unknown).
  * Units come from complete and exported orders of every type (web,
- * marketplace, counter), from sales invoices with order_id = 0 (an order's
- * own invoice is the order and is not counted again) and from makes: goods
+ * marketplace, counter), from typed sales invoices (an invoice of one order
+ * or of several is those orders and is not counted again) and from makes: goods
  * used in one are gone from the shelf as sold goods are. A bundle's units go
  * to its components and a bundle has no row of its own. Carts, cancelled
  * orders, drafts, cancelled invoices and undone makes never count; a return
@@ -37,6 +37,8 @@
 if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 // Days counted again every night, before today.
 define('ERP_STOCK_PLAN_RECOUNT_DAYS', 14);
@@ -133,8 +135,8 @@ function erp_stock_plan_day_bounds($day)
 
 /**
  * Whether a line counts: a complete or exported order of any type, an issued
- * sales invoice not raised from an order, or what went into a make that is
- * not undone. Pure.
+ * sales invoice (erp_stock_plan_invoices_sql() reads the typed ones alone), or
+ * what went into a make that is not undone. Pure.
  *
  * @param array $line
  * @return bool
@@ -148,7 +150,6 @@ function erp_stock_plan_line_counts(array $line)
     if (($line['source'] ?? '') === 'invoice') {
         return (($line['direction'] ?? '') === 'sales')
             && (($line['doc_type'] ?? '') === 'invoice')
-            && ((int) ($line['order_id'] ?? 0) === 0)
             && in_array((string) ($line['status'] ?? ''), array('issued', 'partially_paid', 'paid'), true);
     }
 
@@ -421,12 +422,12 @@ function erp_stock_plan_orders_sql($start, $end)
  */
 function erp_stock_plan_invoices_sql($from, $to)
 {
-    return "SELECT ii.id AS line_id, ii.product_id, ii.quantity, i.issue_date, i.status, i.direction, i.doc_type, i.order_id
+    return "SELECT ii.id AS line_id, ii.product_id, ii.quantity, i.issue_date, i.status, i.direction, i.doc_type
         FROM erp_invoices i
         JOIN erp_invoice_items ii ON ii.invoice_id = i.id
         WHERE i.direction = 'sales'
         AND i.doc_type = 'invoice'
-        AND i.order_id = 0
+        AND " . erp_invoice_typed_sql('i') . "
         AND i.status IN ('issued', 'partially_paid', 'paid')
         AND i.issue_date >= '" . erp_stock_plan_shift_day($from, 0) . "'
         AND i.issue_date <= '" . erp_stock_plan_shift_day($to, 0) . "'";
@@ -654,7 +655,6 @@ function erp_stock_plan_units($from, $to)
             'status'     => $row['status'],
             'direction'  => $row['direction'],
             'doc_type'   => $row['doc_type'],
-            'order_id'   => (int) $row['order_id'],
             'date'       => (string) $row['issue_date'],
             'product_id' => (int) $row['product_id'],
             'quantity'   => $row['quantity'],
