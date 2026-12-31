@@ -1905,7 +1905,7 @@ function pg_order_view_contact_orders_count($contact_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
-    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'" . pg_order_own_sale_sql());
+    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'" . pg_order_own_sale_sql() . pg_contact_since_sql('orders', $contact_id));
 }
 
 /**

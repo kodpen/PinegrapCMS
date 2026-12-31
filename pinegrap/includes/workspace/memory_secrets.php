@@ -6,8 +6,9 @@
  * sentence, a token or an API key, a private key and a card number; in the
  * memories others read an e-mail address and a phone number too.
  * ws_memory_secret_kind() names the kind of thing found and never the value,
- * so that no answer, log line or test repeats it. Loaded by its callers with
- * require_once.
+ * so that no answer, log line or test repeats it. A text a pattern gave up on
+ * is refused as one that holds a secret (kind unread): every reading here goes
+ * through ws_keeper_reading(). Loaded by its callers with require_once.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /**
  * The words a password stands after, in the panel's languages and a few
@@ -65,42 +67,59 @@ define('WS_MEMORY_SECRET_NOT_A_PASSWORD',
  * @param string $text
  * @param bool   $contacts an e-mail address and a phone number too: true for
  *                         a memory others read, false for a person's own
- * @return string '' | private_key | key | password | card | email | phone
+ * @return string '' | private_key | key | password | card | email | phone |
+ *                unread: a pattern gave up, so nobody knows
  */
 function ws_memory_secret_kind($text, $contacts = true)
 {
-    $text = ws_memory_secret_plain($text);
+    $read = true;
+    $kind = ws_memory_secret_kind_read($text, $contacts, $read);
 
-    if (trim($text) === '') {
+    return $read ? $kind : 'unread';
+}
+
+/**
+ * ws_memory_secret_kind() of what the patterns could read of a text. Pure.
+ *
+ * @param string $text
+ * @param bool   $contacts
+ * @param bool   $read     ws_keeper_reading()
+ * @return string
+ */
+function ws_memory_secret_kind_read($text, $contacts, &$read)
+{
+    $text = ws_memory_secret_plain($text, $read);
+
+    if (!$read || (trim($text) === '')) {
         return '';
     }
 
     // The key itself, not a sentence that names its first line.
-    if (preg_match('/-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,400}?[A-Za-z0-9+\/=]{32}|PuTTY-User-Key-File-\d:/', $text)) {
+    if (ws_keeper_reading('match', '/-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,400}?[A-Za-z0-9+\/=]{32}|PuTTY-User-Key-File-\d:/', $text, $read)) {
         return 'private_key';
     }
 
-    if (ws_memory_secret_key_found($text)) {
+    if (ws_memory_secret_key_found($text, $read)) {
         return 'key';
     }
 
-    if (ws_memory_secret_password_found($text)) {
+    if (ws_memory_secret_password_found($text, $read)) {
         return 'password';
     }
 
     // The digits of an address are an id of a record there, not a card or a
     // phone; one that dials says so itself.
-    $numbers = (string) preg_replace('~\b(?:https?|ftp)://(?!wa\.me/|api\.whatsapp\.com/)\S+~i', ' ', $text);
+    $numbers = ws_keeper_reading('replace', '~\b(?:https?|ftp)://(?!wa\.me/|api\.whatsapp\.com/)\S+~i', $text, $read, ' ');
 
-    if (ws_memory_secret_card_found($numbers)) {
+    if (ws_memory_secret_card_found($numbers, $read)) {
         return 'card';
     }
 
-    if ($contacts && ws_memory_secret_email_found($text)) {
+    if ($contacts && ws_memory_secret_email_found($text, $read)) {
         return 'email';
     }
 
-    return ($contacts && ws_memory_secret_phone_found($numbers)) ? 'phone' : '';
+    return ($contacts && ws_memory_secret_phone_found($numbers, $read)) ? 'phone' : '';
 }
 
 /**
@@ -109,19 +128,20 @@ function ws_memory_secret_kind($text, $contacts = true)
  * dotted capital I as i, which a case-insensitive pattern does not fold. Pure.
  *
  * @param mixed $text
+ * @param bool   $read ws_keeper_reading()
  * @return string
  */
-function ws_memory_secret_plain($text)
+function ws_memory_secret_plain($text, &$read = null)
 {
     $text = mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8');
     $text = str_replace(array("\u{0130}", "i\u{0307}", "\r\n"), array('i', 'i', "\n"), $text);
-    $text = (string) preg_replace('/[\x{00AD}\x{200B}-\x{200F}\x{2060}\x{FEFF}]+/u', '', $text);
-    $text = (string) preg_replace('/[\x{00A0}\x{2000}-\x{200A}\x{202F}\x{3000}]/u', ' ', $text);
-    $text = (string) preg_replace('/[\x{2010}-\x{2015}\x{2212}]/u', '-', $text);
+    $text = ws_keeper_reading('replace', '/[\x{00AD}\x{200B}-\x{200F}\x{2060}\x{FEFF}]+/u', $text, $read, '');
+    $text = ws_keeper_reading('replace', '/[\x{00A0}\x{2000}-\x{200A}\x{202F}\x{3000}]/u', $text, $read, ' ');
+    $text = ws_keeper_reading('replace', '/[\x{2010}-\x{2015}\x{2212}]/u', $text, $read, '-');
 
     // Arabic, Persian and full width digits.
     foreach (array('٠١٢٣٤٥٦٧٨٩', '۰۱۲۳۴۵۶۷۸۹', '０１２３４５６７８９') as $digits) {
-        $text = str_replace(preg_split('//u', $digits, -1, PREG_SPLIT_NO_EMPTY), range('0', '9'), $text);
+        $text = str_replace(str_split($digits, (int) (strlen($digits) / 10)), range('0', '9'), $text);
     }
 
     return $text;
@@ -132,9 +152,10 @@ function ws_memory_secret_plain($text)
  * letters and digits after a word that says it is one. Pure.
  *
  * @param string $text ws_memory_secret_plain()
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_key_found($text)
+function ws_memory_secret_key_found($text, &$read = null)
 {
     $shapes = array(
         // This software's own: an application's key, its secret, its token.
@@ -159,21 +180,23 @@ function ws_memory_secret_key_found($text)
         'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}',
     );
 
-    if (preg_match('/(?<![A-Za-z0-9])(?:' . implode('|', $shapes) . ')/', $text)
+    if (ws_keeper_reading('match', '/(?<![A-Za-z0-9])(?:' . implode('|', $shapes) . ')/', $text, $read)
         // An address that is itself the permission to post.
-        || preg_match('~hooks\.slack\.com/services/T\w+/B\w+/\w{16,}|discord(?:app)?\.com/api/webhooks/\d+/[\w-]{40,}~i', $text)) {
+        || ws_keeper_reading('match', '~hooks\.slack\.com/services/T\w+/B\w+/\w{16,}|discord(?:app)?\.com/api/webhooks/\d+/[\w-]{40,}~i', $text, $read)) {
         return true;
     }
 
     $said = '/(?<![\p{L}\p{N}])(?:(?:' . WS_MEMORY_SECRET_KEY_WORDS . ')["\'`*]{0,3}\s*(?::|=>?|\bis\b|\bist\b|\best?\b)\s*["\'`*]{0,3}(?:(?:Bearer|Basic|Token)\s+)?'
         . '|authorization["\']?\s*[:=]\s*["\']?(?:(?:Bearer|Basic|Token)\s+)?|Bearer\s+)([A-Za-z0-9._~+\/=-]{16,})/iu';
 
-    if (preg_match_all($said, $text, $found)) {
-        foreach ($found[1] as $value) {
+    $found = ws_keeper_reading('all', $said, $text, $read);
+
+    if ($found) {
+        foreach (array_column($found, 1) as $value) {
             // Words and numbers joined by dashes or dots name something (a
             // design token, a release); an address or a path is where to look.
-            if (preg_match('/[A-Za-z]/', $value) && preg_match('/\d/', $value)
-                && !preg_match('/^(?:[A-Za-z]+|\d+)(?:[-_.\/](?:[A-Za-z]+|\d+))+$/', $value)
+            if (ws_keeper_reading('match', '/[A-Za-z]/', $value, $read) && ws_keeper_reading('match', '/\d/', $value, $read)
+                && !ws_keeper_reading('match', '/^(?:[A-Za-z]+|\d+)(?:[-_.\/](?:[A-Za-z]+|\d+))+$/', $value, $read)
                 && (strpos($value, '/') !== 0)) {
                 return true;
             }
@@ -189,13 +212,16 @@ function ws_memory_secret_key_found($text)
  * Also the one inside an address (scheme://user:password@host). Pure.
  *
  * @param string $text ws_memory_secret_plain()
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_password_found($text)
+function ws_memory_secret_password_found($text, &$read = null)
 {
-    if (preg_match_all('~\b[a-z][a-z0-9+.-]*://[^\s/:@]*:([^\s/@]{3,})@~i', $text, $found)) {
-        foreach ($found[1] as $value) {
-            if (!ws_memory_secret_placeholder($value) && !preg_match('/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . '|pass)$/iu', $value)) {
+    $found = ws_keeper_reading('all', '~\b[a-z][a-z0-9+.-]*://[^\s/:@]*:([^\s/@]{3,})@~i', $text, $read);
+
+    if ($found) {
+        foreach (array_column($found, 1) as $value) {
+            if (!ws_memory_secret_placeholder($value, $read) && !ws_keeper_reading('match', '/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . '|pass)$/iu', $value, $read)) {
                 return true;
             }
         }
@@ -208,7 +234,9 @@ function ws_memory_secret_password_found($text)
     $pattern = '/(?<![\p{L}\p{N}])(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . '|(?<pin>pin))' . $quote . '(?:(?<of>' . $of . ')'
         . '(?:(?<colon>\s*(?::|=>?|->|→)(?:\*\*)?\s*)|(?<is>\s+(?:' . $is . ')[ \t]+))|(?<bare>[ \t]+(?:\|[ \t]*)?))(?<open>' . $quote . ')(?=(?<value>\S{1,200}))/iu';
 
-    if (!preg_match_all($pattern, $text, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+    $found = ws_keeper_reading('all', $pattern, $text, $read, PREG_OFFSET_CAPTURE);
+
+    if (!$found) {
         return false;
     }
 
@@ -219,14 +247,14 @@ function ws_memory_secret_password_found($text)
 
         if (($match['pin'][1] ?? -1) >= 0) {
             // "PIN" is also a word for a pinned thing and a postal code.
-            if (($how !== 'bare') && (($match['of'][0] ?? '') === '') && preg_match('/^\d{4,8}["\'`*.,;!)]*$/', $value)) {
+            if (($how !== 'bare') && (($match['of'][0] ?? '') === '') && ws_keeper_reading('match', '/^\d{4,8}["\'`*.,;!)]*$/', $value, $read)) {
                 return true;
             }
 
             continue;
         }
 
-        if (ws_memory_secret_password_value($value, $after, $how, ($match['of'][0] ?? '') !== '', (bool) preg_match('/["\'`“„«‘]/u', $match['open'][0]))) {
+        if (ws_memory_secret_password_value($value, $after, $how, ($match['of'][0] ?? '') !== '', (bool) ws_keeper_reading('match', '/["\'`“„«‘]/u', $match['open'][0], $read), $read)) {
             return true;
         }
     }
@@ -242,38 +270,39 @@ function ws_memory_secret_password_found($text)
  * @param string $how    colon | is | bare: what stands between the two
  * @param bool   $far    other words stand between them
  * @param bool   $quoted the value opens with a quotation mark
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
+function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted, &$read = null)
 {
-    if (ws_memory_secret_placeholder($raw)) {
+    if (ws_memory_secret_placeholder($raw, $read)) {
         return false;
     }
 
     // An address or a path says where, a call or a variable is code, an
     // attribute or a parameter of its own follows its own name.
-    if (preg_match('~^(?:[a-z][a-z0-9+.-]*://|www\.|/|!?\$\w+(?:$|[`\[;,)\-]))~i', $raw) || preg_match('/^!?[\w\\\\>:$-]+\(/', $raw)
-        || (($how !== 'colon') && preg_match('/^[\w-]+=|^\p{L}{0,5}#\d+/u', $raw))) {
+    if (ws_keeper_reading('match', '~^(?:[a-z][a-z0-9+.-]*://|www\.|/|!?\$\w+(?:$|[`\[;,)\-]))~i', $raw, $read) || ws_keeper_reading('match', '/^!?[\w\\\\>:$-]+\(/', $raw, $read)
+        || (($how !== 'colon') && ws_keeper_reading('match', '/^[\w-]+=|^\p{L}{0,5}#\d+/u', $raw, $read))) {
         return false;
     }
 
-    $value = (string) preg_replace('/["\'`*_”’»).,;:!?|\]}]+$/u', '', $raw);
-    $closed = ($quoted && preg_match('/["\'`”’»“]/u', substr($raw, strlen($value))));
+    $value = ws_keeper_reading('replace', '/["\'`*_”’»).,;:!?|\]}]+$/u', $raw, $read, '');
+    $closed = ($quoted && ws_keeper_reading('match', '/["\'`”’»“]/u', substr($raw, strlen($value)), $read));
     // A suffix written after an apostrophe is not a part of the word.
-    $word = (string) preg_replace('/[\'’]\p{L}{1,5}$/u', '', $value);
+    $word = ws_keeper_reading('replace', '/[\'’]\p{L}{1,5}$/u', $value, $read, '');
     $length = mb_strlen($word);
 
-    if (($length < 4) || preg_match(WS_MEMORY_SECRET_NOT_A_PASSWORD, $word)
-        || preg_match('/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . ')\p{L}*$/iu', $word)
+    if (($length < 4) || ws_keeper_reading('match', WS_MEMORY_SECRET_NOT_A_PASSWORD, $word, $read)
+        || ws_keeper_reading('match', '/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . ')\p{L}*$/iu', $word, $read)
         // A length, a term: 8-20, 90-day, 12char.
-        || preg_match('/^\d{1,3}(?:[-+]\d{0,3}|-\p{L}+|(?:hrs?|min|char\p{L}*|karakter\p{L}*|zeichen|gün\p{L}*|saat\p{L}*))$/iu', $word)) {
+        || ws_keeper_reading('match', '/^\d{1,3}(?:[-+]\d{0,3}|-\p{L}+|(?:hrs?|min|char\p{L}*|karakter\p{L}*|zeichen|gün\p{L}*|saat\p{L}*))$/iu', $word, $read)) {
         return false;
     }
 
-    $digit = (bool) preg_match('/\d/', $word);
-    $letter = (bool) preg_match('/\p{L}/u', $word);
-    $sign = (bool) preg_match('/[!@#$%^*+=~?<>\\\\§€]/u', $word);
-    $date = (bool) preg_match('/^\d{1,4}([.\/-])\d{1,2}\1\d{1,4}$/', $word);
+    $digit = (bool) ws_keeper_reading('match', '/\d/', $word, $read);
+    $letter = (bool) ws_keeper_reading('match', '/\p{L}/u', $word, $read);
+    $sign = (bool) ws_keeper_reading('match', '/[!@#$%^*+=~?<>\\\\§€]/u', $word, $read);
+    $date = (bool) ws_keeper_reading('match', '/^\d{1,4}([.\/-])\d{1,2}\1\d{1,4}$/', $word, $read);
 
     if ($how === 'bare') {
         return ($length >= 6) && !$date && $digit && ($letter || $sign || ctype_digit($word));
@@ -298,10 +327,10 @@ function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
     // A word alone: the password itself where nothing goes on after it, or
     // only the next thing said ("password: sunshine, user: ali").
     $tail = substr($raw, strlen($value));
-    $ends = preg_match('/[.;!|)]/', $tail) || preg_match('/^[ \t]*(?:$|\n|[|\/;)])/', $after)
-        || ((strpos($tail, ',') !== false) && preg_match('/^\s*[^\s:=,]+(?: [^\s:=,]+)?\s*[:=]/', $after));
+    $ends = ws_keeper_reading('match', '/[.;!|)]/', $tail, $read) || ws_keeper_reading('match', '/^[ \t]*(?:$|\n|[|\/;)])/', $after, $read)
+        || ((strpos($tail, ',') !== false) && ws_keeper_reading('match', '/^\s*[^\s:=,]+(?: [^\s:=,]+)?\s*[:=]/', $after, $read));
 
-    return $ends && (($how === 'colon') || preg_match('/\p{Ll}\p{Lu}/u', $word));
+    return $ends && (($how === 'colon') || ws_keeper_reading('match', '/\p{Ll}\p{Lu}/u', $word, $read));
 }
 
 /**
@@ -309,49 +338,55 @@ function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
  * %s, $PASSWORD. Pure.
  *
  * @param string $value
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_placeholder($value)
+function ws_memory_secret_placeholder($value, &$read = null)
 {
-    return (bool) preg_match('/^(?:[*•.…?_-]{3,}|x{3,}|<\p{L}|\{+\s*[\p{L}$]|\[\p{L}|%\w*%?$|\$\{?[A-Za-z_]+\}?[.,;]?$)/iu', $value);
+    return (bool) ws_keeper_reading('match', '/^(?:[*•.…?_-]{3,}|x{3,}|<\p{L}|\{+\s*[\p{L}$]|\[\p{L}|%\w*%?$|\$\{?[A-Za-z_]+\}?[.,;]?$)/iu', $value, $read);
 }
 
 /**
  * A payment card's number: the length and first digits of a card scheme, the
- * check digit, in one piece or in the groups a card is written in. Pure.
+ * check digit, in one piece or in the groups a card is written in. Other
+ * digits beside it do not hide it: every place it may begin at is tried. Pure.
  *
  * @param string $text ws_memory_secret_plain(), without addresses
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_card_found($text)
+function ws_memory_secret_card_found($text, &$read = null)
 {
     // An account number is written in groups of four too.
-    $text = (string) preg_replace_callback('/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){3,8}(?![A-Za-z0-9])/', function ($match) {
+    $text = ws_keeper_reading('replace', '/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){3,8}(?![A-Za-z0-9])/', $text, $read, function ($match) {
         return pg_bank_iban_valid(pg_bank_iban_letters($match[0])) ? ' ' : $match[0];
-    }, $text);
+    });
 
-    $groups = '\d{4}(?:[ .-]{1,3}\d{4}){3}(?:[ .-]{1,3}\d{3})?|\d{4}[ .-]{1,3}\d{6}[ .-]{1,3}\d{4,5}';
+    $four = '\d{4}(?:[ .-]{1,3}\d{4}){3}';
 
-    if (!preg_match_all('/(?<![\p{L}\d#_\/]|\d[ .,-])(?:\d{14,19}|' . $groups . ')(?![\p{L}\d_]|[ .-]\d{4}(?![\d\/]))/u', $text, $found, PREG_OFFSET_CAPTURE)) {
-        return false;
-    }
+    // Each shape for itself: a security code after a card reads as a longer one.
+    foreach (array('\d{14,19}', $four, $four . '[ .-]{1,3}\d{3}', '\d{4}[ .-]{1,3}\d{6}[ .-]{1,3}\d{4,5}') as $shape) {
+        // Looked ahead at, so that the next one may begin inside this one.
+        $found = ws_keeper_reading('all', '/(?<![\p{L}\d#_\/])(?=(' . $shape . ')(?![\p{L}\d_]))/u', $text, $read, PREG_OFFSET_CAPTURE);
 
-    foreach ($found[0] as $match) {
-        $written = $match[0];
-        $number = (string) preg_replace('/\D/', '', $written);
+        foreach (array_column($found, 1) as $match) {
+            $written = $match[0];
+            $number = ws_keeper_reading('replace', '/\D/', $written, $read, '');
 
-        if (!ws_memory_secret_card_scheme($number) || !ws_memory_secret_card_check($number)) {
-            continue;
+            if (!ws_memory_secret_card_scheme($number, $read) || !ws_memory_secret_card_check($number)) {
+                continue;
+            }
+
+            // Four round numbers in a row are prices; a GTIN-14 has a check
+            // digit of its own; one piece said to be an order's or a parcel's
+            // is that.
+            if ((ctype_digit($written) && ws_memory_secret_other_number($text, $match[1], $read))
+                || ws_keeper_reading('match', '/^(?:\d{3}0\D+){3}\d{3}0$/', $written, $read) || (ctype_digit($written) && (strlen($written) === 14) && ws_memory_secret_gtin_check($written))) {
+                continue;
+            }
+
+            return true;
         }
-
-        // Four round numbers in a row are prices; a GTIN-14 has a check digit
-        // of its own; one piece said to be an order's or a parcel's is that.
-        if ((ctype_digit($written) && ws_memory_secret_other_number($text, $match[1]))
-            || preg_match('/^(?:\d{3}0\D+){3}\d{3}0$/', $written) || (ctype_digit($written) && (strlen($written) === 14) && ws_memory_secret_gtin_check($written))) {
-            continue;
-        }
-
-        return true;
     }
 
     return false;
@@ -362,11 +397,12 @@ function ws_memory_secret_card_found($text)
  * American Express, Troy, Discover, JCB, Diners Club, UnionPay, Mir. Pure.
  *
  * @param string $number digits
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_card_scheme($number)
+function ws_memory_secret_card_scheme($number, &$read = null)
 {
-    return (bool) preg_match('/^(?:4(?:\d{15}|\d{18})|(?:5[1-5]\d\d|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720|220[0-4]|9792|6011|64[4-9]\d|65\d\d|35(?:2[89]|[3-8]\d))\d{12}|62(?:\d{14}|\d{17})|3[47]\d{13}|3(?:0[0-5]|[689]\d)\d{11})$/', $number);
+    return (bool) ws_keeper_reading('match', '/^(?:4(?:\d{15}|\d{18})|(?:5[1-5]\d\d|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720|220[0-4]|9792|6011|64[4-9]\d|65\d\d|35(?:2[89]|[3-8]\d))\d{12}|62(?:\d{14}|\d{17})|3[47]\d{13}|3(?:0[0-5]|[689]\d)\d{11})$/', $number, $read);
 }
 
 /**
@@ -409,16 +445,19 @@ function ws_memory_secret_gtin_check($number)
  * its density (logo@2x.png), not the address of a code repository. Pure.
  *
  * @param string $text ws_memory_secret_plain()
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_email_found($text)
+function ws_memory_secret_email_found($text, &$read = null)
 {
-    if (!preg_match_all('/(?<![\p{L}\p{N}._%+-])([\p{L}\p{N}._%+-]{1,64})@((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,62})\.)+(?:\p{L}{2,24}|xn--[a-z0-9-]{2,60}))(?![\p{L}\p{N}])(:?)/iu', $text, $found, PREG_SET_ORDER)) {
+    $found = ws_keeper_reading('all', '/(?<![\p{L}\p{N}._%+-])([\p{L}\p{N}._%+-]{1,64})@((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,62})\.)+(?:\p{L}{2,24}|xn--[a-z0-9-]{2,60}))(?![\p{L}\p{N}])(:?)/iu', $text, $read);
+
+    if (!$found) {
         return false;
     }
 
     foreach ($found as $match) {
-        if (!preg_match('/(?:^|\.)example\.(?:com|net|org)$|\.(?:example|test|invalid|localhost)$|\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|json)$/i', $match[2])
+        if (!ws_keeper_reading('match', '/(?:^|\.)example\.(?:com|net|org)$|\.(?:example|test|invalid|localhost)$|\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|json)$/i', $match[2], $read)
             && !((strtolower($match[1]) === 'git') && ($match[3] === ':'))) {
             return true;
         }
@@ -433,15 +472,16 @@ function ws_memory_secret_email_found($text)
  *
  * @param string $text ws_memory_secret_plain()
  * @param int    $at   where the number begins, in bytes
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_other_number($text, $at)
+function ws_memory_secret_other_number($text, $at, &$read = null)
 {
     // Cut at a letter's start, so that the pattern reads valid UTF-8.
-    $before = (string) preg_replace('/^[\x80-\xBF]+/', '', substr($text, max(0, $at - 40), min(40, $at)));
+    $before = ws_keeper_reading('replace', '/^[\x80-\xBF]+/', substr($text, max(0, $at - 40), min(40, $at)), $read, '');
 
-    return (bool) preg_match('/(?<!\p{L})(?:order|invoice|sku|gtin|ean|upc|isbn|barcode|vat|tax|iban|serial|tracking|account|ref|sipariş|fatura|barkod|vergi|vkn|seri|takip|hesap|stok|ürün|bestell|rechnung|ust-?id|steuer|pedido|factura|commande|facture|tva|iva)[^\d\n]{0,20}$/iu', $before)
-        && !preg_match('/card|kart|tarjeta|carte|\btel|phone|gsm|mobil/iu', $before);
+    return (bool) ws_keeper_reading('match', '/(?<!\p{L})(?:order|invoice|sku|gtin|ean|upc|isbn|barcode|vat|tax|iban|serial|tracking|account|ref|sipariş|fatura|barkod|vergi|vkn|seri|takip|hesap|stok|ürün|bestell|rechnung|ust-?id|steuer|pedido|factura|commande|facture|tva|iva)[^\d\n]{0,20}$/iu', $before, $read)
+        && !ws_keeper_reading('match', '/card|kart|tarjeta|carte|\btel|phone|gsm|mobil/iu', $before, $read);
 }
 
 /**
@@ -451,18 +491,21 @@ function ws_memory_secret_other_number($text, $at)
  * begins with 05 or 07; an order, a product or a tax number is left. Pure.
  *
  * @param string $text ws_memory_secret_plain(), without addresses
+ * @param bool   $read ws_keeper_reading()
  * @return bool
  */
-function ws_memory_secret_phone_found($text)
+function ws_memory_secret_phone_found($text, &$read = null)
 {
     // Said to be one, 7 to 15 digits.
     $said = '/(?:(?<![\p{L}\p{N}])(?:tel(?:efon(?:u|um|umuz|lar[ıi])?|éfono|éphone|efono|ephone)?|phone|fax|faks|gsm|cep|mobile|mobil|handy|móvil|whatsapp|whats app)'
         . '(?:\s*(?:no|nr|num|number|numaras[ıi]|numara|nummer|numéro|número|hatt[ıi]|line|n°))?\.?["\'*]{0,3}\s*(?:[:=]|\bis\b|\bist\b)?\s*["\'*]{0,3}|wa\.me\/|whatsapp\.com\/send\S*phone=)'
         . '(\+?\(?\d(?:[ ().\/-]{0,3}\d){6,14})(?!\d)(?!\s*(?:TL|TRY|EUR|USD|GBP|[₺€$£%]))/iu';
 
-    if (preg_match_all($said, $text, $found)) {
-        foreach ($found[1] as $number) {
-            if (!preg_match('/^\(?\d{1,2}([.\/-])\d{1,2}\1\d{4}|^\(?\d{4}-\d{2}-\d{2}|^\d{1,3}(?:\.\d{3})+$/', $number)) {
+    $found = ws_keeper_reading('all', $said, $text, $read);
+
+    if ($found) {
+        foreach (array_column($found, 1) as $number) {
+            if (!ws_keeper_reading('match', '/^\(?\d{1,2}([.\/-])\d{1,2}\1\d{4}|^\(?\d{4}-\d{2}-\d{2}|^\d{1,3}(?:\.\d{3})+$/', $number, $read)) {
                 return true;
             }
         }
@@ -470,9 +513,11 @@ function ws_memory_secret_phone_found($text)
 
     // With the country's code: +90 532 …, 0049 171 …. An amount with a plus
     // before it has points between its thousands or its currency after it.
-    if (preg_match_all('/(?<![\p{L}\d+])(?:\+[1-9]|(?<!\d[ .,:-])00 ?[1-9](?=\d?\d?[ ().\/-]))(?:[ ().\/-]{0,3}\d){7,14}(?!\d)(?!\s*(?:TL|TRY|EUR|USD|GBP|[₺€$£%]))/u', $text, $found, PREG_OFFSET_CAPTURE)) {
-        foreach ($found[0] as $match) {
-            if (!preg_match('/^\+\d{1,3}(?:\.\d{3})+$/', $match[0]) && (($match[0][0] === '+') || !ws_memory_secret_other_number($text, $match[1]))) {
+    $found = ws_keeper_reading('all', '/(?<![\p{L}\d+])(?:\+[1-9]|(?<!\d[ .,:-])00 ?[1-9](?=\d?\d?[ ().\/-]))(?:[ ().\/-]{0,3}\d){7,14}(?!\d)(?!\s*(?:TL|TRY|EUR|USD|GBP|[₺€$£%]))/u', $text, $read, PREG_OFFSET_CAPTURE);
+
+    if ($found) {
+        foreach (array_column($found, 0) as $match) {
+            if (!ws_keeper_reading('match', '/^\+\d{1,3}(?:\.\d{3})+$/', $match[0], $read) && (($match[0][0] === '+') || !ws_memory_secret_other_number($text, $match[1], $read))) {
                 return true;
             }
         }
@@ -491,14 +536,16 @@ function ws_memory_secret_phone_found($text)
         '\([2-9]\d{2}\) ?[2-9]\d{2}[ -]\d{4}', '[2-9]\d{2}([-.])[2-9]\d{2}\2\d{4}',
     );
 
-    if (!preg_match_all('/(?<![\p{L}\d#_\/+]|\d[ .,:-]|[\p{L}\d]-|\b[A-Z]{2} )(?:' . implode('|', $national) . ')(?![\p{L}\d_\/]|[ .,:-]\d|-\p{L})/u', $text, $found, PREG_OFFSET_CAPTURE)) {
+    $found = ws_keeper_reading('all', '/(?<![\p{L}\d#_\/+]|\d[ .,:-]|[\p{L}\d]-|\b[A-Z]{2} )(?:' . implode('|', $national) . ')(?![\p{L}\d_\/]|[ .,:-]\d|-\p{L})/u', $text, $read, PREG_OFFSET_CAPTURE);
+
+    if (!$found) {
         return false;
     }
 
-    foreach ($found[0] as $match) {
-        $digits = strlen((string) preg_replace('/\D/', '', $match[0]));
+    foreach (array_column($found, 0) as $match) {
+        $digits = strlen(ws_keeper_reading('replace', '/\D/', $match[0], $read, ''));
 
-        if (($digits >= 10) && ($digits <= 11) && !ws_memory_secret_other_number($text, $match[1])) {
+        if (($digits >= 10) && ($digits <= 11) && !ws_memory_secret_other_number($text, $match[1], $read)) {
             return true;
         }
     }
@@ -526,7 +573,8 @@ function ws_memory_secret_fault($entry, $person)
         array('project', (string) ($entry['project'] ?? '')),
     );
 
-    if (preg_match('/(?<![\p{L}\p{N}])(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . '|' . WS_MEMORY_SECRET_KEY_WORDS . ')$/iu', ws_memory_secret_plain($title))) {
+    // Of a title that was not read nobody knows how it ends.
+    if (ws_keeper_reading('match', '/(?<![\p{L}\p{N}])(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . '|' . WS_MEMORY_SECRET_KEY_WORDS . ')$/iu', ws_memory_secret_plain($title, $read), $read)) {
         $parts[] = array('text', $title . ': ' . $text);
     }
 
@@ -535,7 +583,7 @@ function ws_memory_secret_fault($entry, $person)
     }
 
     foreach ($parts as $part) {
-        $kind = ws_memory_secret_kind($part[1], !$person);
+        $kind = $read ? ws_memory_secret_kind($part[1], !$person) : 'unread';
 
         if ($kind !== '') {
             return array('field' => $part[0], 'kind' => $kind, 'error' => ws_memory_secret_message($kind));
@@ -560,6 +608,9 @@ function ws_memory_secret_message($kind)
 
         case 'email':
             return lang('This looks like an e-mail address. A memory that others read does not keep these.');
+
+        case 'unread':
+            return lang('This text could not be checked for passwords, keys and card numbers, so memory does not keep it. Shorten it and try again.');
 
         case 'phone':
             return lang('This looks like a phone number. A memory that others read does not keep these.');

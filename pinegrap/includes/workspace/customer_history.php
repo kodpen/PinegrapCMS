@@ -462,7 +462,7 @@ function ws_customer_history_cart_quote_rows($identity, $before, $limit)
     $rows = (array) db_items("SELECT q.id, q.status, q.valid_until, q.created_at,
             (SELECT COUNT(*) FROM cart_quote_items AS i WHERE i.cart_quote_id = q.id) AS line_count
         FROM cart_quotes AS q
-        WHERE q.contact_id = '" . $contact_id . "'" . (($before > 0) ? " AND q.created_at < '" . (int) $before . "'" : '') . "
+        WHERE q.contact_id = '" . $contact_id . "'" . pg_contact_since_sql('cart_quotes', $contact_id, 'q') . (($before > 0) ? " AND q.created_at < '" . (int) $before . "'" : '') . "
         ORDER BY q.created_at DESC, q.id DESC
         LIMIT " . max(1, (int) $limit));
     $now = time();
@@ -563,7 +563,7 @@ function ws_customer_history_form_rows($viewer, $identity, $before, $limit)
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-        WHERE f.contact_id = '" . $contact_id . "'" . (($before > 0) ? " AND f.submitted_timestamp < '" . (int) $before . "'" : '') . "
+        WHERE f.contact_id = '" . $contact_id . "'" . pg_contact_since_sql('forms', $contact_id, 'f') . (($before > 0) ? " AND f.submitted_timestamp < '" . (int) $before . "'" : '') . "
         ORDER BY f.submitted_timestamp DESC, f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 
@@ -787,7 +787,7 @@ function ws_customer_history_visit_rows($identity, $before, $limit)
     }
 
     return (array) db_items("SELECT id, title, starts_at FROM ws_events
-        WHERE contact_id = '" . $contact_id . "' AND kind = 'visit'" . (($before > 0) ? " AND starts_at < '" . (int) $before . "'" : '') . "
+        WHERE contact_id = '" . $contact_id . "' AND kind = 'visit'" . pg_contact_since_sql('ws_events', $contact_id) . (($before > 0) ? " AND starts_at < '" . (int) $before . "'" : '') . "
         ORDER BY starts_at DESC, id DESC
         LIMIT " . max(1, (int) $limit));
 }

@@ -159,8 +159,9 @@ if ($_GET['r']) {
          WHERE id = ?";
     $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
 
-    // A recipient whose contact was deleted since the send has no name to merge.
-    $contact = mysqli_fetch_assoc($result);
+    // A recipient whose contact was deleted since the send, or whose number is
+    // somebody else's now, has no name to merge.
+    $contact = pg_contact_since_holds($contact_id, $created_timestamp) ? mysqli_fetch_assoc($result) : null;
 
     // What the send filled in this kind of campaign: an abandoned cart's
     // mail names the order.

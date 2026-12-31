@@ -537,6 +537,7 @@ function update_order($request, $locked = false) {
             'order_id' => (int) $order['id'],
             'ending' => pg_withdrawal_shipping_mail_ending((int) $order['id']),
             'contact_id' => $order['contact_id'],
+            'record' => array('orders', (int) $order['id']),
             'email_address' => $order['billing_email_address'],
             'fields' => $fields,
             'data' => array('order' => $order)));

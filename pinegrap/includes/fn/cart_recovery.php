@@ -282,7 +282,7 @@ function pg_cart_staff_unreminded($order_id)
         SELECT ?, 'automatic', contacts.email_address, contacts.id
         FROM orders
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        WHERE (orders.id = ?) AND (contacts.email_address <> '')",
+        WHERE (orders.id = ?) AND (contacts.email_address <> '')" . pg_contact_since_sql('orders', null),
         array((int) mysqli_insert_id(db::$con), $order_id));
 }
 

@@ -389,6 +389,8 @@ function test_ws_saved_reply_conversation_place()
 	pg_assert_same(7, (int) $by_contact['id'], 'the conversation\'s channel');
 	pg_assert_same(array('contact', 9), ws_channel_customer_of($by_contact), 'the sender\'s contact first');
 
+	pg_assert_same(500, ws_saved_reply_conversation_place(array('created_at' => 100) + $box, array('contact_id' => 9, 'created_at' => 500))['created_at'], 'the day of the conversation, not of the channel');
+
 	$by_user = ws_saved_reply_conversation_place($box, array('channel_id' => 7, 'contact_id' => 0, 'user_id' => 3));
 	pg_assert_same(array('user_account', 3), ws_channel_customer_of($by_user), 'else the sender\'s account');
 
@@ -401,5 +403,5 @@ function test_ws_saved_reply_conversation_place()
 
 	$reader = ws_saved_replies_test_source('ws_saved_reply_conversation_channel');
 	pg_assert_contains('ws_mail_can_answer($viewer, $channel)', $reader, 'only for a reader who may answer it');
-	pg_assert_contains('ws_saved_reply_conversation_place($channel, $conversation)', $reader);
+	pg_assert_contains('ws_saved_reply_conversation_place($channel, pg_contact_since_rows(\'ws_mail_conversations\', array($conversation))[0])', $reader);
 }

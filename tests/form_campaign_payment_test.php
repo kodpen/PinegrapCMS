@@ -29,7 +29,7 @@ function _form_campaign_payment(array $case)
 function test_form_campaign_starts_at_the_payment_once()
 {
 	$paid = 'UPDATE orders SET paid_at = 1700000000';
-	$campaign = 'campaign de {"action":"custom_form_submitted","action_item_id":4,"contact_id":9}';
+	$campaign = 'campaign de {"action":"custom_form_submitted","action_item_id":4,"contact_id":9,"record":["forms",31]}';
 	$all = array('gives', 'form.paid', 'mails', $campaign, 'account');
 
 	foreach (array(

@@ -1379,3 +1379,77 @@ JS
 	pg_assert_true($out['failed'], 'a check that failed is said');
 	pg_assert_true($out['empty'], 'a check that could not be loaded answers no page: said');
 }
+
+/**
+ * A page the check got no answer for is not one without findings: the last
+ * line counts it, beside what the other pages have left.
+ */
+function test_site_run_counts_pages_without_an_answer()
+{
+	$out = site_run_test_held(<<<'JS'
+var res = { words: [
+	part.pure.unreadLine([]),
+	part.pure.unreadLine([{ name: 'Home', unread: false }, { name: 'About' }]),
+	part.pure.unreadLine([{ name: 'Home', unread: true }, { name: 'About', unread: false }]),
+	part.pure.unreadLine([{ name: 'Home', unread: true }, { name: 'About', unread: true }])
+] };
+host.review = held('review');
+part.start(host, plan());
+later([
+	function () { hold.review([{ key: 't1', name: 'home', fixed: 0, found: [{ id: 'a', code: 'link_empty' }], unread: false }, { key: 'k1', name: 'Sign in', fixed: 0, found: [], unread: true }]); },
+	function () { res.line = line(); console.log(JSON.stringify(res)); }
+]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	$one = '1 page could not be checked: run the Publish check before you publish.';
+	pg_assert_same(array('', '', $one, '2 pages could not be checked: run the Publish check before you publish.'), $out['words'], 'the pages without an answer are counted');
+	pg_assert_true(strpos($out['line'], 'Check before you publish: Home: 1 link leads nowhere. ' . $one) !== false, 'after what the other pages have left');
+	pg_assert_true(strpos($out['line'], 'The pages were not checked') === false, 'the others were checked');
+}
+
+/**
+ * The run's review over the Publish check's own state and summary(): a
+ * check that got no answer, or a page whose check gave up, is `unread`; an
+ * answered page and one closed meanwhile are not.
+ */
+function test_site_run_review_marks_pages_without_an_answer()
+{
+	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($core, '    function _sdSiteRunReview(keys) {');
+	$to = $from === false ? false : strpos($core, "\n    }\n", $from);
+	pg_assert_true($to !== false, 'the review is in the core');
+
+	$code = substr($core, $from, $to - $from + 6);
+	$findings = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_publish_findings.js');
+	$out = site_run_test_node($findings . "\n" . $code . "\n" . <<<'JS'
+var F = PgPublishFindings;
+var found = {
+	clean: [],
+	links: [{ id: 'l', level: 'failed', group: 'links', code: 'link_failed' }],
+	both: [{ id: 'e', level: 'look', group: 'links', code: 'link_empty' }, { id: 'a', level: 'failed', group: 'a11y', code: 'audit_failed' }]
+};
+var _sdPartApis = { publishcheck: {
+	forget: function () {},
+	check: function (keys, done) { Promise.resolve().then(function () { done(keys[0]); }); },
+	state: function (key) { return found[key] ? { shown: found[key], sum: F.summary(found[key]) } : { shown: [], sum: { state: 'failed' } }; },
+	fix: function () { return false; }
+} };
+function _sdPartLoad() { return Promise.resolve(); }
+function _pgPageByKey(key) { return key === 'closed' ? null : { page_name: key }; }
+_sdSiteRunReview(['clean', 'links', 'both', 'gaveup', 'closed']).then(function (rows) {
+	console.log(JSON.stringify(rows.map(function (r) { return [r.key, r.unread, r.found.length]; })));
+});
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('clean', false, 0), array('links', true, 1), array('both', true, 2), array('gaveup', true, 0), array('closed', false, 0)), $out, 'no answer is not a clean page');
+}

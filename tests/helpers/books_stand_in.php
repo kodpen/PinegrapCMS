@@ -347,7 +347,7 @@ class books_stand_in
 		}
 
 		$tax = (int) round(($body['TxnTaxDetail']['TotalTax'] ?? 0) * 100);
-		$record = array('type' => $names[$entity], 'total' => $tax, 'tax' => $tax, 'side' => in_array($entity, array('salesreceipt', 'invoice'), true) ? 1 : -1,
+		$record = array('type' => $names[$entity], 'note' => $body['PrivateNote'] ?? '', 'total' => $tax, 'tax' => $tax, 'side' => in_array($entity, array('salesreceipt', 'invoice'), true) ? 1 : -1,
 			'account' => $body['DepositToAccountRef']['value'] ?? '', 'lines' => array());
 
 		foreach ($body['Line'] as $line) {

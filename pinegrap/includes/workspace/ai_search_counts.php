@@ -57,7 +57,7 @@ function ws_search_count_records($asker, $type, $query)
         return null;
     }
 
-    $total = db_value("SELECT COUNT(*) FROM " . ws_record_kinds()[$type]['search']['from'] . " WHERE " . ws_ref_search_where($asker, $type, trim((string) $query)));
+    $total = db_value("SELECT COUNT(*) FROM " . ws_record_search_from($type) . " WHERE " . ws_ref_search_where($asker, $type, trim((string) $query)));
 
     return is_numeric($total) ? (int) $total : null;
 }

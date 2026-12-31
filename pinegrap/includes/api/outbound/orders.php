@@ -1320,8 +1320,8 @@ function mp_order_tracked($order_id) {
 }
 
 // Whether an invoice or e-document exists for the order: a Paraşüt invoice
-// kept on the order, or a sales invoice of the ERP not cancelled (the
-// e-document of every provider hangs off it).
+// kept on the order, or a sales invoice of the ERP not cancelled, its own or
+// one it shares with other orders (the e-document of every provider hangs off it).
 function mp_order_invoiced($order_id) {
 
 	if (pg_schema_has('orders', 'parasut_invoice_id')
@@ -1337,9 +1337,9 @@ function mp_order_invoiced($order_id) {
 
 	}
 
-	return (bool) db_value("SELECT COUNT(*) FROM erp_invoices
-		WHERE (order_id = '" . e((int)$order_id) . "') AND (direction = 'sales') AND (doc_type = 'invoice')
-		  AND (status <> 'cancelled')");
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+	return erp_invoice_of_order($order_id) > 0;
 
 }
 

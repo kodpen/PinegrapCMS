@@ -449,7 +449,7 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
 $orders_filtered_select = "SELECT DISTINCT orders.id, " . pg_order_revenue_base_sql() . " AS total, orders.order_date, orders.payment_method, " . (pg_schema_has('orders', 'type') ? 'orders.type' : "'' AS type") . "
     FROM orders
     LEFT JOIN user ON orders.user_id = user.user_id
-    LEFT JOIN contacts on orders.contact_id = contacts.id
+    LEFT JOIN contacts on orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
     $join_order_items
     $join_ship_tos
     $join_billing_states
