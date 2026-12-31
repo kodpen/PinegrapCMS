@@ -727,7 +727,7 @@ function pg_contact_list_view($filter)
 
         case 'my_customers':
             // Read as a set of ids: joined, a contact had one row per order.
-            $view['condition'] = "(contacts.id IN (SELECT orders.contact_id FROM orders WHERE orders.status != 'incomplete'))";
+            $view['condition'] = "(contacts.id IN (SELECT orders.contact_id FROM orders WHERE orders.status != 'incomplete'" . pg_contact_since_sql('orders', null) . "))";
             $view['heading'] = lang('My Customers');
             $view['subheading'] = lang('All my contacts who have submitted orders.');
             break;

@@ -29,6 +29,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 $case = json_decode((string) $argv[1], true);
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('AFFILIATE_PROGRAM', false);
 
 $pdo = new PDO('sqlite::memory:');

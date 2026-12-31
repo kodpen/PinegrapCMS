@@ -63,7 +63,7 @@ function ws_channel_state_facts($channel)
         'kind'          => $kind,
         'name'          => (string) ($channel['name'] ?? ''),
         'topic'         => (string) ($channel['topic'] ?? ''),
-        'customer'      => ws_channel_customer_of($channel),
+        'customer'      => ws_channel_customer_written($channel),
         'department_id' => (int) ($channel['department_id'] ?? 0),
         'watch'         => $watch,
     );
@@ -145,11 +145,14 @@ function ws_channel_update_line($before, $after, $actor_id, $department_names)
  * department or watch switch: reads the channel as the save left it and
  * lays it against the row from before.
  *
- * @param array $before   the channel row before the save
- * @param int   $actor_id who saved
+ * @param array $before         the channel row before the save
+ * @param int   $actor_id       who saved
+ * @param bool  $customer_given the save chose the customer: a channel whose
+ *                              contact number was somebody else's was about
+ *                              nobody, so the same number is a new tie
  * @return bool a line was written
  */
-function ws_channel_state_lines_write($before, $actor_id)
+function ws_channel_state_lines_write($before, $actor_id, $customer_given = false)
 {
     if (!ws_channel_state_line_due($before) || ((int) $actor_id <= 0)) {
         return false;
@@ -169,6 +172,10 @@ function ws_channel_state_lines_write($before, $actor_id)
         if (is_array($department)) {
             $names[$id] = (string) $department['name'];
         }
+    }
+
+    if ($customer_given) {
+        $before = ws_channel_as_held($before);
     }
 
     $line = ws_channel_update_line(ws_channel_state_facts($before), ws_channel_state_facts($after), $actor_id, $names);

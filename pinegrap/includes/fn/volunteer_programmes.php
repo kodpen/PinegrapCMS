@@ -810,7 +810,7 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id, $progr
         db_value("SELECT GET_LOCK(" . $lock . ", 5)");
         $volunteer_id = 0;
 
-        if (((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'") === 0)
+        if (((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('volunteers', $contact_id)) === 0)
             && db_q("INSERT INTO volunteers (programme_id, contact_id, form_id, state, skills, hours, applied_at, updated_at) VALUES (?, ?, ?, 'applied', ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", array(
                 $programme['id'], (int) $contact_id, (int) $form_id, json_encode($values['skills'], JSON_UNESCAPED_UNICODE), json_encode((object) $values['hours']),
             ))) {
@@ -981,5 +981,5 @@ function pg_volunteer_account_ids($contact_id)
         return array();
     }
 
-    return array_map('intval', (array) db_values("SELECT id FROM volunteers WHERE contact_id = '" . (int) $contact_id . "' AND state <> 'left' ORDER BY applied_at, id"));
+    return array_map('intval', (array) db_values("SELECT id FROM volunteers WHERE contact_id = '" . (int) $contact_id . "' AND state <> 'left'" . pg_contact_since_sql('volunteers', $contact_id) . " ORDER BY applied_at, id"));
 }

@@ -226,7 +226,7 @@ function pg_contact_order_list_source($user, $params)
         'records' => 'order',
         'columns' => $columns,
         'from' => 'orders',
-        'where' => "orders.contact_id = ? AND orders.status != 'incomplete'",
+        'where' => "orders.contact_id = ? AND orders.status != 'incomplete'" . pg_contact_since_sql('orders', $contact_id),
         'params' => array($contact_id),
         'id' => 'orders.id',
         'select' => pg_order_contact_list_columns_sql($charged, $paid_known, pg_order_gift_card_short_ready()),

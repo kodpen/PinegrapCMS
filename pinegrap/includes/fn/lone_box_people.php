@@ -352,7 +352,8 @@ function pg_lone_box_said(array $addresses)
                 (" . $column . " IN ('" . implode("', '", $values) . "'))
                 AND (channel = 'email')
                 AND (purpose = 'marketing')
-                AND (status IN ('granted', 'refused'))") : array() as $row) {
+                AND (status IN ('granted', 'refused'))"
+            . (($column === 'contact_id') ? pg_contact_since_sql('consent_log', $values, '', "status = 'refused'") : '')) : array() as $row) {
             foreach (array($of_token[$row['person_token']] ?? '', $of_contact[(int) $row['contact_id']] ?? '') as $address) {
                 if ($address !== '') {
                     $rows[$address][(int) $row['id']] = $row;

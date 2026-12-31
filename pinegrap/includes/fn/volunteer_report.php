@@ -306,7 +306,7 @@ function pg_volunteer_report_load(array $programme, array $period)
 
     foreach ((array) db_items("SELECT volunteer_signups.shift_id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.outcome, volunteer_signups.cancelled_at, volunteer_signups.offered_at, volunteer_signups.swap_from,
             volunteer_signups.worked_on, volunteer_signups.minutes, volunteer_signups.approved_at, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
-        FROM volunteer_signups INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        FROM volunteer_signups INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id" . pg_contact_since_sql('volunteers', null) . "
         LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         WHERE volunteer_signups.programme_id = '" . $id . "' AND ((volunteer_signups.shift_id IS NULL AND volunteer_signups.worked_on >= '" . escape($period['from']) . "' AND volunteer_signups.worked_on <= '" . escape($period['to']) . "')
             OR (volunteer_shifts.start_time >= '" . escape($period['from']) . "' AND volunteer_shifts.start_time < '" . escape($end) . "'))") as $row) {

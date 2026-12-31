@@ -134,7 +134,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     }
 
     if (preg_match('/\bcontacts\./', $joins . ' ' . $where)) {
-        $from .= ' LEFT JOIN contacts ON orders.contact_id = contacts.id';
+        $from .= ' LEFT JOIN contacts ON orders.contact_id = contacts.id' . pg_contact_since_sql('orders', null);
     }
 
     $orders = ($joins === '')

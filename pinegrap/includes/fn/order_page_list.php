@@ -474,7 +474,7 @@ function pg_order_page_list_filter(array $state, $user)
 /** The orders with their user, contact and the joins of the advanced filters. */
 function pg_order_page_list_from(array $joins)
 {
-    return 'orders LEFT JOIN user ON orders.user_id = user.user_id LEFT JOIN contacts ON orders.contact_id = contacts.id ' . implode(' ', array_filter($joins));
+    return 'orders LEFT JOIN user ON orders.user_id = user.user_id LEFT JOIN contacts ON orders.contact_id = contacts.id' . pg_contact_since_sql('orders', null) . ' ' . implode(' ', array_filter($joins));
 }
 
 /**
@@ -554,6 +554,7 @@ function pg_order_page_list_search_looked_up()
 function pg_order_page_list_search_tables()
 {
     $order_name = pg_order_page_list_order_name_sql();
+    $since = pg_contact_since_sql('orders', null);
 
     // The product the Products cell names is the first line's, by
     // pg_order_line_name_sql(): the stored title, else the product's name of
@@ -590,10 +591,10 @@ function pg_order_page_list_search_tables()
         pg_name_search_column($order_name),
         // The contact's name shows only on an order without a name of its own.
         pg_name_search_column(pg_order_page_list_name_sql('search_contact.first_name', 'search_contact.last_name'),
-            '(' . $order_name . ') IS NULL AND orders.contact_id IN (SELECT search_contact.id FROM contacts AS search_contact WHERE 1 = 1'),
+            '(' . $order_name . ') IS NULL' . $since . ' AND orders.contact_id IN (SELECT search_contact.id FROM contacts AS search_contact WHERE 1 = 1'),
         array(
             'expr' => 'search_member.member_id',
-            'in' => 'orders.contact_id IN (SELECT search_member.id FROM contacts AS search_member WHERE 1 = 1',
+            'in' => (($since === '') ? '' : '(1 = 1' . $since . ') AND ') . 'orders.contact_id IN (SELECT search_member.id FROM contacts AS search_member WHERE 1 = 1',
         ),
         pg_name_search_column('search_user.user_username', 'orders.user_id IN (SELECT search_user.user_id FROM user AS search_user WHERE 1 = 1'),
         array(

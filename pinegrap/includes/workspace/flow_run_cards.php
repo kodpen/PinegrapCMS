@@ -177,6 +177,8 @@ function ws_flow_channel_contact_id($channel)
         return 0;
     }
 
+    $channel = ws_channel_as_held($channel);
+
     if (((string) ($channel['customer_type'] ?? '') === 'contact') && ((int) ($channel['customer_id'] ?? 0) > 0)) {
         return (int) $channel['customer_id'];
     }

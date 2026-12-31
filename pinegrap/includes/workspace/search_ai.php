@@ -624,8 +624,11 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
         ? 'orders DESC, spent DESC, o.contact_id DESC'
         : 'spent DESC, orders DESC, o.contact_id DESC';
 
+    // What a number brought in before it was this customer's is not theirs.
+    $since = pg_contact_since_sql('orders', null, 'o');
+
     return "SELECT o.contact_id AS id, " . (($own === '') ? 'COUNT(*)' : 'SUM(CASE WHEN 1 = 1' . $own . ' THEN 1 ELSE 0 END)') . " AS orders, SUM(" . $total . ") AS spent FROM orders o" . $join . "
-        WHERE " . implode(' AND ', $where) . "
+        WHERE " . implode(' AND ', $where) . $since . "
         GROUP BY o.contact_id
         ORDER BY " . $order . "
         LIMIT " . ws_search_ai_limit_sql($limit, $offset);
