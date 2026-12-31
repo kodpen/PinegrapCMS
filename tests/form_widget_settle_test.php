@@ -771,6 +771,38 @@ function test_fws_a_row_that_holds_its_values()
 	pg_assert_same(false, pg_cf_row_holds(array('name' => 'a'), array('size' => 0)), 'a column that was not read');
 }
 
+// ── A name taken by another question ───────────────────────────────────
+
+function test_fws_a_question_renamed_to_the_name_of_one_taken_off()
+{
+	_test_fws_same(array(
+		array_fill(1, 5, 'phone* phone_2-'),
+		array(true, true),
+		array_fill(1, 5, 'name* phone_2-'),
+	), '
+		test_answer("phone");
+		$asked = db_values("SELECT id FROM form_fields WHERE name = \'name\' ORDER BY id");
+		$off = db_values("SELECT id FROM form_fields WHERE name = \'phone\' ORDER BY id");
+		$all = array("session_key" => "other", "form_answers_keep" => $off);
+		$first = array("id" => "n1", "required" => true);
+		test_write(array("name" => $first), $all);
+		test_write(array("phone" => $first), $all);
+		$out = array(test_fields());
+		$tree = json_decode(db_value("SELECT tree_json FROM shared_components WHERE id = 9"), true);
+		$out[] = array(array_map("strval", array_values($tree["children"][0]["props"]["_cf"]["ids"])) === array_map("strval", $asked),
+			$off === db_values("SELECT form_field_id FROM form_data ORDER BY form_field_id"));
+		test_write(array("name" => $first), $all);
+		$out[] = test_fields();
+		echo json_encode($out);', 'each keeps its own row and answers: no form has two fields of one name');
+}
+
+function test_fws_a_free_name_is_not_taken_twice()
+{
+	pg_assert_same('phone_2', pg_form_answers_free_name('phone', array('phone' => true)));
+	pg_assert_same('Phone_3', pg_form_answers_free_name('Phone', array('phone' => true, 'phone_2' => true)), 'in small letters');
+	pg_assert_same(100, mb_strlen(pg_form_answers_free_name(str_repeat('ş', 100), array(str_repeat('ş', 100) => true))), 'within the column');
+}
+
 // ── The doors ──────────────────────────────────────────────────────────
 
 function test_fws_every_door_settles()

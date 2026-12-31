@@ -2406,6 +2406,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $answers = pg_form_answers_counts(array_keys($gone));
     $stay    = pg_form_answers_word(isset($settings['__keep_answers']) ? $settings['__keep_answers'] : null);
     $may_go  = array_diff(pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null), $stay);
+    $stays   = array_diff_key($existing, $kept);
     foreach ($gone as $id => $row) {
         $count = isset($answers[$id]) ? $answers[$id] : 0;
         if (($count > 0 || !empty($settings['__hold_fields'])) && !in_array((int)$id, $may_go, true)) {
@@ -2421,7 +2422,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $result['deleted']++;
         $result['lost_values'] += $count;
         pg_form_answers_delete_field((int)$id);
+        unset($stays[(int)$id]);
     }
+    // The name of a row that stays may be a drawn field's by now.
+    $moved = pg_form_answers_yield_names($stays, $seen_names);
 
     // The pretty URL state before the settings are written: turning it on,
     // or moving the Title role or a slug kind to another field, renames the
@@ -2441,7 +2445,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
     pg_form_fields_renamed($page_id, pg_form_field_renames(array_map(function ($row) {
         return $row['name'];
-    }, $existing), $kept));
+    }, $existing), $kept + $moved));
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
 
