@@ -208,7 +208,9 @@ function test_order_state_mails_restore_missing_read()
 	pg_assert_same(array('items' => array(array('name' => 'tr:Lamp', 'units' => 2)), 'sentences' => array()), $seen['stock'], 'the units missing, not what the shop has; no location');
 	pg_assert_same(array(array('name' => 'tr:Harvest 3 May 10:00 – 12:00', 'units' => 3)), $seen['places']['items']);
 	pg_assert_same(array('Your booking stays cancelled: tr:Fitting · 3 May.'), $seen['booking']['sentences']);
-	pg_assert_same(array('1 not started again'), $seen['subscription']['sentences']);
+	pg_assert_same(array('Your subscription to tr:Wax club is not started again.'), $seen['subscription']['sentences']);
+	pg_assert_same(array('Your subscriptions to tr:Wax club, tr:Tea club are not started again.'), $seen['two of them']['sentences'], 'one sentence');
+	pg_assert_same($whole, $seen['ended before'], 'stopped before this cancellation: nothing said');
 	pg_assert_same(array(2, 2), array(count($seen['all']['items']), count($seen['all']['sentences'])), 'all of them, each once');
 }
 

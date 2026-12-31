@@ -6,7 +6,8 @@ module: order_restored_missing
 
 ## What does the customer read when a restore could not give everything back?
 - Architect (2026-12-31, channel message 14000): an order that came back whole keeps its text. With something missing, "You do not need to order again." goes and what is missing stands in its place; the e-mail still goes at once and promises nothing.
-- "These are missing from your order at the moment:" with a list, product or event date × the number missing; "Your booking stays cancelled: <service · time>."; the subscription that is not started again.
+- "These are missing from your order at the moment:" with a list, product or event date × the number missing; "Your booking stays cancelled: <service · time>."; "Your subscription to <product> is not started again."
+- The subscription's sentence is an addition to the ruling's list (its coordinator, 2026-12-31): only one this order started and this cancellation stopped (`subscriptions.cancelled_at` from the order's on); one that ended or was cancelled before is not named.
 - Before, a customer whose units were sold meanwhile, or whose booking stayed cancelled, was told that nothing was left to do.
 
 ## What does it never say?

@@ -1796,6 +1796,8 @@
     "Your subscription renews by itself each month or each year. Pause it or cancel it in My Account, under My Subscriptions.": "Aboneliğiniz her ay ya da her yıl kendiliğinden yenilenir. Hesabım'da Aboneliklerim altından duraklatın ya da iptal edin.",
     "Your subscription to {var:1} costs {var:2} from {var:3} on.": "{var:1} aboneliğinizin yeni tutarı {var:2}, başlangıç tarihi {var:3}.",
     "Your subscription to {var:1} has changed. This is how it stands now:": "{var:1} aboneliğiniz değişti. Şu anki durumu:",
+    "Your subscription to {var:1} is not started again.": "{var:1} aboneliğiniz yeniden başlatılmaz.",
+    "Your subscriptions to {var:1} are not started again.": "{var:1} abonelikleriniz yeniden başlatılmaz.",
     "Your suppliers' product lists, read on a schedule to keep prices and stock in step.": "Tedarikçilerinizin ürün listeleri; fiyat ve stoku uyumlu tutmak için düzenli olarak okunur.",
     "Your support requests": "Destek talepleriniz",
     "Your support requests, their status and my answers, newest first.": "Destek talepleriniz, durumları ve yanıtlarım, en yenisi önce.",

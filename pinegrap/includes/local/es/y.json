@@ -1796,6 +1796,8 @@
     "Your subscription renews by itself each month or each year. Pause it or cancel it in My Account, under My Subscriptions.": "Su suscripción se renueva sola cada mes o cada año. Páusela o cancélela en Mi cuenta, en Mis suscripciones.",
     "Your subscription to {var:1} costs {var:2} from {var:3} on.": "Su suscripción a {var:1} cuesta {var:2} a partir del {var:3}.",
     "Your subscription to {var:1} has changed. This is how it stands now:": "Su suscripción a {var:1} ha cambiado. Así queda ahora:",
+    "Your subscription to {var:1} is not started again.": "Su suscripción a {var:1} no se reactiva.",
+    "Your subscriptions to {var:1} are not started again.": "Sus suscripciones a {var:1} no se reactivan.",
     "Your suppliers' product lists, read on a schedule to keep prices and stock in step.": "Las listas de productos de sus proveedores, leídas según una programación para mantener al día precios y existencias.",
     "Your support requests": "Sus solicitudes de soporte",
     "Your support requests, their status and my answers, newest first.": "Sus solicitudes de soporte, su estado y mis respuestas, las más recientes primero.",

@@ -163,7 +163,7 @@ function pg_order_state_mails_restored($order_id, $cancelled_at, array $found = 
             return;
         }
 
-        $sent = pg_order_state_restored_mail_send($order, $to, $found);
+        $sent = pg_order_state_restored_mail_send($order, $to, $found, $cancelled_at);
     } catch (Throwable $error) {
         pg_order_state_mails_error('Restore e-mail of order ' . $order_id, $error);
         $sent = false;
@@ -318,9 +318,10 @@ function pg_order_state_restored_mail_body(array $data)
  * @param array  $order orders row
  * @param string $to    pg_order_mail_address()
  * @param array  $found what the restore met (pg_order_restore_cancelled())
+ * @param int    $cancelled_at the orders.cancelled_at the restore cleared
  * @return bool sent or queued
  */
-function pg_order_state_restored_mail_send(array $order, $to, array $found = array())
+function pg_order_state_restored_mail_send(array $order, $to, array $found, $cancelled_at)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restored_missing.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
@@ -330,7 +331,7 @@ function pg_order_state_restored_mail_send(array $order, $to, array $found = arr
         ? ORGANIZATION_NAME
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
 
-    $mail = pg_order_mail_lang($order, function () use ($order, $customer, $from_name, $found) {
+    $mail = pg_order_mail_lang($order, function () use ($order, $customer, $from_name, $found, $cancelled_at) {
         $order_number = pg_order_log_number($order);
 
         return array(
@@ -339,7 +340,7 @@ function pg_order_state_restored_mail_send(array $order, $to, array $found = arr
                 'customer'     => $customer,
                 'order_number' => $order_number,
                 'from_name'    => $from_name,
-                'missing'      => pg_order_restored_missing((int) $order['id'], $found),
+                'missing'      => pg_order_restored_missing((int) $order['id'], $found, $cancelled_at),
             )),
         );
     });
