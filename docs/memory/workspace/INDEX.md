@@ -1397,6 +1397,7 @@
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
+- workspace-change-applied-said.md: What a change's write has to say beside the change (warnings) is shown to the person who pressed Apply: in a channel, a task, a job's work card and the Assistant; where it is not said [decision: here]
 - workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions [decision: here]
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
 - workspace-change-card-warning-told.md: A waiting change card's warning is told to the assistant with propose_change's answer (card_warns), made by the card's own function; who is told, contact values, the limit, what has none
