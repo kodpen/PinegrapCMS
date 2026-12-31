@@ -482,6 +482,13 @@ function pg_booking_pay_settle(array $pending, array $order, $pay)
 function pg_booking_pay_charge($method, $token, $now)
 {
     $pending = pg_booking_pay_pending();
+
+    // Held to the end of the request, as a form's fee holds it: the service's
+    // message waits, or this request finds the order it completed.
+    if (($pending !== null) && !pg_payment_order_lock($pending['order_id'])) {
+        return array('outcome' => 'failed', 'error' => pg_payment_wait_busy_sentence());
+    }
+
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
     if (!is_array($order)) {
