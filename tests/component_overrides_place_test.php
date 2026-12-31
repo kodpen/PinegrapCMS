@@ -141,6 +141,43 @@ function test_component_overrides_place_part_rules()
 
 // The core: "This place" first in the panel of a placed component with an
 // open field, its elements read-only until "Edit the component".
+// Ctrl+S while an open text is typed in place: the words so far are this
+// place's before the key goes on to the page's save, the text stays open,
+// and Escape goes back to them.
+function test_component_overrides_place_save_key_takes_the_words()
+{
+	$kit = "var log = [];\n"
+		. "kit.sharedCache[5] = { tree: { _id: 'r', type: 'root', props: {}, children: [{ _id: 't', type: 'semantic', props: { text: 'Hello', _open: [{ id: 'of_t', kind: 'text', label: 'Title' }] }, children: [] }] } };\n"
+		. "kit.saveState = function () { log.push('step ' + JSON.stringify(ref.props._place || null)); };\n"
+		. "kit.render = function () { log.push('render'); }; kit.renderProperties = function () { log.push('panel'); };\n"
+		. "kit._sdIsSaveKey = function (e) { return !!e.ctrlKey && e.key === 's'; };\n"
+		. "var ref = { props: {} }, on = {};\n"
+		. "var el = { innerHTML: 'Hello', get textContent() { return this.innerHTML; }, isContentEditable: false, attr: {}, classList: { add: function () {}, remove: function () {} },\n"
+		. " setAttribute: function (k, v) { this.attr[k] = v; }, removeAttribute: function (k) { delete this.attr[k]; }, focus: function () {},\n"
+		. " addEventListener: function (t, f) { on[t] = f; }, removeEventListener: function (t) { delete on[t]; } };\n"
+		. "function key(k, ctrl) { var e = { key: k, ctrlKey: !!ctrl, stopped: false, preventDefault: function () {}, stopPropagation: function () { e.stopped = true; } }; on.keydown(e); return e.stopped; }\n"
+		. "function took() { var l = log; log = []; return l; }\n"
+		. "function now() { return JSON.parse(JSON.stringify(ref.props)); }\n";
+	$out = component_overrides_place_node(
+		"part.typeIn(el, ref, 5, 'of_t'); out = {};\n"
+		. "key('s', true); out.idle = [took(), now()];\n"
+		. "el.innerHTML = 'One'; out.stopped = key('s', true); out.first = [took(), now(), el.attr.contenteditable];\n"
+		. "key('s', true); out.again = took();\n"
+		. "el.innerHTML = 'Two'; key('Escape'); out.escape = [took(), now(), el.innerHTML, el.attr.contenteditable === undefined];\n"
+		. "part.typeIn(el, ref, 5, 'of_t'); el.innerHTML = 'Three'; key('s', true); took(); el.innerHTML = 'Four'; on.blur(); out.left = [took(), now()];",
+		$kit
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(array(), array()), $out['idle'], 'nothing typed: no step, no value');
+	pg_assert_same(false, $out['stopped'], 'the key goes on to the page\'s save');
+	pg_assert_same(array(array('step null', 'panel'), array('_place' => array('of_t' => 'One')), 'true'), $out['first'], 'the words are kept as one undo step, without a redraw that would end the typing');
+	pg_assert_same(array(), $out['again'], 'the same words are not kept twice');
+	pg_assert_same(array(array('render'), array('_place' => array('of_t' => 'One')), 'One', true), $out['escape'], 'Escape goes back to the saved words');
+	pg_assert_same(array(array('step {"of_t":"Three"}', 'render'), array('_place' => array('of_t' => 'Four'))), $out['left'], 'what is typed after the save is a step of its own');
+}
+
 function test_component_overrides_place_core_entry_points()
 {
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
