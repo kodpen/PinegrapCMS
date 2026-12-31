@@ -359,3 +359,17 @@ function test_translation_record_texts_last_list_deleted()
 	pg_assert_true(preg_match('/^function pg_tr_extract_forms\(.*?\n\}\n/ms', (string) $forms, $match) === 1, 'the reading of the forms');
 	pg_assert_contains('pg_tr_forms_records_left($record_forms)', $match[0], 'asked by it');
 }
+
+// The share card's picture says the record's title when it has no text of its
+// own: on a translated page in the page's language, as the card's title does.
+function test_translation_record_texts_share_card_picture()
+{
+	pg_tr_load();
+
+	$lookup = function ($text) {
+		return ($text === 'Red kite') ? array('Uçurtma "kırmızı"', 'text') : null;
+	};
+	$html = '<head><meta property="og:title" content="Red kite"><meta property="og:image" content="/a.jpg"><meta property="og:image:alt" content="Red kite"><meta property="og:image:alt" content="A lake"></head>';
+
+	pg_assert_same(str_replace('"Red kite"', '"Uçurtma &quot;kırmızı&quot;"', $html), pg_tr_render_db_words($html, $lookup), 'the title twice, another text as it is');
+}
