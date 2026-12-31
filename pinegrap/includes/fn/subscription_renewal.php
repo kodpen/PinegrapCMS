@@ -2791,13 +2791,13 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
     }
 
     try {
-        $data = pg_subscription_event_data($id, $event, $status_before, $order_id);
+        $row = pg_subscription_row_for_event($id, $order_id);
 
-        if ($data === null) {
+        if ($row === null) {
             return false;
         }
 
-        pg_announce($name, $data + (array) $beside);
+        pg_announce($name, pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id) + (array) $beside);
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
             'string' => 'The webhook of subscription {var:1} could not be prepared: {var:2}',
@@ -2811,16 +2811,14 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
 }
 
 /**
- * What an event says of a subscription as it stands now
- * (pg_subscription_webhook_data()).
+ * The subscription as it stands now, as an event about it is written from
+ * (pg_subscription_webhook_data()), with its contact_id.
  *
- * @param int    $id
- * @param string $event
- * @param string $status_before
- * @param int    $order_id
+ * @param int $id
+ * @param int $order_id the order the event is about, 0 for none
  * @return array|null null when the subscription is gone
  */
-function pg_subscription_event_data($id, $event, $status_before, $order_id)
+function pg_subscription_row_for_event($id, $order_id)
 {
     $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
             COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
@@ -2836,7 +2834,7 @@ function pg_subscription_event_data($id, $event, $status_before, $order_id)
     $row['order_number'] = ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '';
     $row['price_pending'] = pg_subscription_price_pending($row);
 
-    return pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id);
+    return $row;
 }
 
 /**
@@ -2871,11 +2869,13 @@ function pg_subscription_flow_announce($id, $event_id, $event, $action, $status_
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'skip_taken_back')");
         }
 
-        $data = ((int) $event_id > 0) ? pg_subscription_event_data($id, $event, $status_before, $order_id) : null;
+        $row = ((int) $event_id > 0) ? pg_subscription_row_for_event($id, $order_id) : null;
 
-        if ($data === null) {
+        if ($row === null) {
             return;
         }
+
+        $data = pg_subscription_webhook_data($row, (int) $row['contact_id'], $event, $status_before, $order_id);
 
         // The amount this notice tells; another one may come before it.
         if ($action === 'subscription_price_changed') {

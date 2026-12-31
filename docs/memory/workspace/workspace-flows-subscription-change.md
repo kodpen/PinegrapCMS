@@ -6,7 +6,7 @@ module: subscription_renewal
 
 ## Where are the two announced?
 - `pg_subscription_flow_announce()`, called by `pg_subscription_mail_send()` alone, just before the campaign profile is asked: a `price_notice` event is `subscription.price_changed`; `changed` and `charge_moved` are `subscription.updated`. A failure is logged and never stops the mail.
-- The data is the webhook's (`pg_subscription_event_data()`), recorded for flows alone ([[workspace-flows-mail-starts]]). `new_amount`, `new_amount_date` and `new_amount_reason` of a price change are the notice's own, not the next one to come.
+- The data is the webhook's (`pg_subscription_webhook_data()`), recorded for flows alone ([[workspace-flows-mail-starts]]). `new_amount`, `new_amount_date` and `new_amount_reason` of a price change are the notice's own, not the next one to come.
 - `_key` is the subscription event's id. The mail about a skip taken back (`charge_moved`) is asked for with a stand-in id of 1, so its key is the newest `skip_taken_back` event; `moved_from_date` holds the day told before.
 
 ## What does the e-mail box fill?
