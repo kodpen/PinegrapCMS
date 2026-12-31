@@ -285,3 +285,22 @@ function test_mail_bad_reply_address_is_told_as_one()
 		'vars'   => array('Order', 'nobody', 'Invalid address'),
 	)), $lines[1]);
 }
+
+// Communication › Sends shows a message left for the rest beside those it is
+// for, not beside the buyer, who has it.
+function test_mail_sends_list_names_who_a_row_is_for()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php';
+
+	$message = array('to' => 'buyer@example.com', 'bcc' => 'shop@example.com');
+
+	pg_assert_same(array(7 => 'shop@example.com'), pg_mail_queue_missed_of(array(
+		array('id' => '7', 'properties' => json_encode($message + array('delivered' => array('buyer@example.com')))),
+		array('id' => '8', 'properties' => json_encode($message)),
+		array('id' => '9', 'properties' => 'no JSON'),
+	)));
+	pg_assert_same(array(), pg_mail_queue_missed(array()));
+	pg_assert_contains('pg_mail_queue_missed(', pg_test_function_source('pg_messages_sends_list_source'));
+}
