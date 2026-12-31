@@ -3998,6 +3998,7 @@ function pg_designer_screen_post($ctx)
     // about below, before anything is written.
     require_once(dirname(__FILE__) . '/designer_access.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_save_pages.php');
     $design_posted = array();
     foreach (pg_design_base_fields() as $field => $kind) {
         if ($kind !== 'text' || strncmp($field, 'style_', 6) === 0) {
@@ -4443,6 +4444,9 @@ function pg_designer_screen_post($ctx)
     }
     $page_events = array();   // page_id => event, name: told once every page and its form are stored
     $cf_jobs = array();   // page_id => form settings, reconciled once every page has its id
+    // The page just set as the homepage stays it, also when the page that was
+    // it is saved with it.
+    $pages = pg_page_home_one_of_save($pages, (array)db_values("SELECT page_id FROM page WHERE page_home = 'yes'"), $locked_pages);
     // Only this save may be held for a designer's approval
     // (includes/fn/content_proposals.php); the API and the assistant are not.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
