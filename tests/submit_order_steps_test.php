@@ -230,7 +230,7 @@ function test_submit_steps_a_pages_own_code_finds_its_variables()
 {
 	$kept = array(
 		'type_value', 'page_id', 'payment_blik_code', 'posted_page_id', 'settings_page_id', 'liveform', 'ghost', 'payment_return_method', 'go_to_step',
-		'ask_shipping_again', 'shipping_changes', 'incomplete_recipient_id', 'billing_complete', 'user_id', 'contact_id', 'contact_made_here',
+		'ask_shipping_again', 'shipping_changes', 'incomplete_recipient_id', 'billing_complete', 'billing_block', 'user_id', 'contact_id', 'contact_made_here',
 		'return_customer', 'gift_card_balance', 'credit_balance', 'applied_gift_cards', 'gift_card_plural_suffix', 'key', 'card_rate',
 		'applied_gift_card', 'gift_card', 'balance', 'error_message', 'custom_field_1_label', 'custom_field_1_required', 'custom_field_2_label',
 		'custom_field_2_required', 'form', 'opt_in', 'tax_exempt', 'vat_id_shown', 'vat_notices', 'address_verified', 'opt_in_written', 'billing_salutation',

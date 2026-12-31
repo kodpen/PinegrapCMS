@@ -249,9 +249,9 @@ function submit_order($type) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
     // $contact_made_here: this submit made it, so it starts unsubscribed when the e-mail box was not
     // drawn.
-    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, $billing_block !== null);
+    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, !empty($billing_block));
 
-    if ($billing_block !== null) {
+    if (!empty($billing_block)) {
         pg_order_preview_billing_contact((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $ghost);
     }
 
