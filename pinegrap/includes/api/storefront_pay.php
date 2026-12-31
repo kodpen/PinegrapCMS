@@ -120,7 +120,7 @@ function api_storefront_pay_return_param() {
 function api_storefront_pay_away() {
 
 	return array('202' => array(
-		'description' => 'The bank asks the shopper, or the payment is made on the service\'s own page: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again; 200, nothing was paid and the checkout is open.',
+		'description' => 'The bank asks the shopper, or the payment is made on the service\'s own page: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again, unless its message asks to wait for the shop; 200, nothing was paid and the checkout is open.',
 		'returns'     => array('id' => 'integer', 'payment_status' => 'string', 'next_action' => array('type' => 'string', 'url' => 'string'))
 	));
 

@@ -129,6 +129,7 @@ function test_storefront_cart_is_closed_once_ordered_and_while_it_is_paid()
 	pg_assert_same('410 cart_closed', $got['cancelled']);
 	pg_assert_same('410 cart_closed', $got['counter']);
 	pg_assert_same(array('409 cart_being_paid', '409 cart_being_paid', 0), $got['being_paid'], 'and the customer is not written');
+	pg_assert_same(array('own unanswered-sage-1 now', 'other unanswered-sage-1 now'), $got['paid_said'], 'the website\'s own sentence, a customer\'s for the customer alone');
 	pg_assert_same('409 cart_being_paid', $got['found_paid'], 'a payment found taken completes no order from here');
 	pg_assert_same('409 cart_busy', $got['busy']);
 	pg_assert_same('410 cart_closed 8124', $got['ordered_meanwhile'], 'read again after the wait');

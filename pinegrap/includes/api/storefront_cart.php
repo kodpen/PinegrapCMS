@@ -247,7 +247,7 @@ function api_storefront_cart_open($required = true, $places = false) {
 
 	}
 
-	$order = api_storefront_cart_hold($order, $places);
+	$order = api_storefront_cart_hold($order, $places, (int)$shopper['user_id']);
 	$joined = false;
 
 	if ($guest && ($shopper['kind'] === 'customer') && !api_storefront_cart_rehearsed()) {
@@ -300,7 +300,10 @@ function api_storefront_cart_payment_look() {
 // earlier payment found taken completes the order, as a second press does on
 // the website: the first confirm may have got no answer. Not in a rehearsal,
 // and not with a gift card among the lines, which no application makes.
-function api_storefront_cart_hold($order, $places = false) {
+//
+// The refusal says what the website says of such a cart: $user_id is the
+// customer who asks, 0 for a guest.
+function api_storefront_cart_hold($order, $places = false, $user_id = 0) {
 
 	$order_id = (int)$order['id'];
 
@@ -324,7 +327,9 @@ function api_storefront_cart_hold($order, $places = false) {
 
 	if ($state !== 'free') {
 
-		api_fail(409, 'cart_being_paid', lang('This cart is being paid for right now, so it cannot be opened. Please try again later.'));
+		$own = ($user_id > 0) && ($user_id === (int)$held['user_id']);
+
+		api_fail(409, 'cart_being_paid', pg_order_under_payment_sentence($own, api_value("SELECT transaction_id FROM orders WHERE id = '" . $order_id . "'"), time()));
 
 	}
 

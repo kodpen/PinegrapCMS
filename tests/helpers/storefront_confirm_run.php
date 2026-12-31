@@ -122,6 +122,7 @@ function pg_order_under_payment($order_id, $io, $ask_again = false)
 
 	return 'taken';
 }
+function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0) { return 'paid for'; }
 function api_storefront_checkout_unsupported($order_id) { return S::$says['gift card line'] ?? array(); }
 function pg_buyer($set = null) { return array('id' => 0); }
 function pg_market_cart_place($set) {}
@@ -226,7 +227,7 @@ foreach (array('storefront_cart', 'resources/storefront_pay_fields', 'resources/
 function fresh(array $says = array())
 {
 	S::$pdo = pg_test_sqlite();
-	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT DEFAULT 0, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0)");
+	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT DEFAULT 0, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0, transaction_id TEXT)");
 	S::$pdo->exec("INSERT INTO orders (id, reference_code) VALUES (1, 'AAA')");
 	S::$steps = array();
 	S::$says = $says;
