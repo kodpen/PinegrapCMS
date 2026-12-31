@@ -197,6 +197,23 @@ function test_contact_account_choice_on_the_form()
 	}
 }
 
+// Edit Account draws no contact for a number nobody can tell the holder of,
+// and a refused save draws the form the same way again.
+function test_contact_account_a_refused_save_picks_nobody()
+{
+	$ask = 'echo json_encode(array_map(function ($id) { return erp_account_form_contact_shown(erp_account($id)); }, array(8, 9, 20, 22)));';
+
+	_contact_account_run_check(array(0, 3, 0, 1), _contact_account_run_rows(0) . '$pdo->exec("DELETE FROM erp_accounts WHERE id = 23"); $since = array(1 => 500); ' . $ask, 'no contact, its own, an earlier holder\'s, the newer one');
+	_contact_account_run_check(array(0, 3, 0, 0), _contact_account_run_rows(0) . $ask, 'nobody can tell');
+
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_account.php'));
+	$stored = strpos($source, "\$liveform->assign_field_value(\$column, (string) \$account[\$column]);");
+	$back = strpos($source, "if (\$gone || in_array('contact_id', \$untouched, true)) {\n        \$liveform->assign_field_value('contact_id', (string) erp_account_form_contact_shown(\$account));");
+	$refused = strpos($source, 'if ($liveform->check_form_errors() == true) {', (int) $stored);
+
+	pg_assert_true(($stored !== false) && ($back > $stored) && ($refused > $back), 'the contact goes back before the first refusal');
+}
+
 // Why no account is billed: the notice of an order.
 function test_contact_account_an_order_says_why_nobody_is_billed()
 {
