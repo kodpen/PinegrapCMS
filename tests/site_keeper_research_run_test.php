@@ -38,6 +38,12 @@ function site_keeper_research_run_said($text, $finish = 'stop')
 	return array('json' => array('choices' => array(array('finish_reason' => $finish, 'message' => array('content' => $text)))));
 }
 
+/** An answer of the check: whom each of $count sentences speaks to, nobody unless named, and its lists. */
+function site_keeper_research_run_answer($count, $lists, $to = array())
+{
+	return json_encode(array('to' => (object) array_replace(array_fill_keys(range(1, $count), 'n'), $to)) + $lists);
+}
+
 function test_site_keeper_research_check_keeps_what_it_names_as_a_fact()
 {
 	$sheet = array(site_keeper_research_run_fact(1), site_keeper_research_run_fact(2), site_keeper_research_run_fact(3));
@@ -45,18 +51,24 @@ function test_site_keeper_research_check_keeps_what_it_names_as_a_fact()
 		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said($text, $finish));
 		return ($kept === null) ? null : array_column($kept['sheet'], 'fact');
 	};
+	$said = function ($lists, $to = array()) { return site_keeper_research_run_answer(3, $lists, $to); };
 
-	pg_assert_same(array('Fact 1', 'Fact 3'), $kept('{"facts":[1,3],"no_facts":[2]}'));
-	pg_assert_same(array('Fact 1'), $kept("Here:\n```json\n{\"facts\":[\"1\"],\"no_facts\":[]}\n```"), 'one it does not name leaves');
-	pg_assert_same(array('Fact 1'), $kept('{"facts":[1,2],"no_facts":[2]}'), 'one in both is no fact');
-	pg_assert_same(array('Fact 1'), $kept('{"facts":[1,9,0,-1]}'), 'a number that is on no line is none');
-	pg_assert_same(array(), $kept('{"facts":[],"no_facts":[1,2,3]}'));
+	pg_assert_same(array('Fact 1', 'Fact 3'), $kept($said(array('facts' => array(1, 3), 'no_facts' => array(2)))));
+	pg_assert_same(array('Fact 1'), $kept("Here:\n```json\n" . $said(array('facts' => array('1'), 'no_facts' => array())) . "\n```"), 'one it does not name leaves');
+	pg_assert_same(array('Fact 1'), $kept($said(array('facts' => array(1, 2), 'no_facts' => array(2)))), 'one in both is no fact');
+	pg_assert_same(array('Fact 1'), $kept($said(array('facts' => array(1, 9, 0, -1)))), 'a number that is on no line is none');
+	pg_assert_same(array(), $kept($said(array('facts' => array(), 'no_facts' => array(1, 2, 3)))));
+	pg_assert_same(array('Fact 1'), $kept($said(array('facts' => array(1)), array(1 => 'r', 2 => 'Readers', 3 => 'nobody'))), 'its words for the letters');
 
-	foreach (array('', 'All of them are fine.', '{"facts":[],"no_facts":[]}', '{"facts":"all"}', '{"facts":[1],"no_facts":"none"}', '{"no_facts":[1]}', '{"facts":[1],"orders":"2"}', '{"facts":[1],"orders":["line 2"]}', '{"facts":[1],"orders":[9]}') as $text) {
+	foreach (array('', 'All of them are fine.', $said(array('facts' => array(), 'no_facts' => array())), $said(array('facts' => 'all')), $said(array('facts' => array(1), 'no_facts' => 'none')), $said(array('no_facts' => array(1)))) as $text) {
 		pg_assert_same(null, $kept($text), 'says nothing: ' . $text);
 	}
 
-	pg_assert_same(null, $kept('{"facts":[1,2,3]}', 'length'), 'nor does a cut one');
+	pg_assert_same(null, $kept($said(array('facts' => array(1, 2, 3))), 'length'), 'nor does a cut one');
+
+	foreach (array('{"facts":[1,2,3]}', '{"to":"n","facts":[1]}', '{"to":{"1":"n","2":"n"},"facts":[1]}', '{"to":["n","n","n"],"facts":[1]}', $said(array('facts' => array(1)), array(2 => '')), $said(array('facts' => array(1)), array(2 => 'maybe')), $said(array('facts' => array(1)), array(2 => array('w'))), $said(array('facts' => array(1)), array(4 => 'w'))) as $text) {
+		pg_assert_same(null, $kept($text), 'leaves a sentence open, or answers for one that is not there: ' . $text);
+	}
 }
 
 function test_site_keeper_research_check_takes_nothing_from_a_page_with_an_order()
@@ -67,17 +79,43 @@ function test_site_keeper_research_check_takes_nothing_from_a_page_with_an_order
 		$sheet[] = site_keeper_research_run_fact($at + 1, $url);
 	}
 
-	$kept = function ($text) use ($sheet) {
-		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said($text));
+	$kept = function ($facts, $orders) use ($sheet) {
+		$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(site_keeper_research_run_answer(6, array('facts' => $facts), array_fill_keys($orders, 'w'))));
 		return array(array_column($kept['sheet'], 'fact'), $kept['dropped']);
 	};
 	$a = array('https://www.a.example/1' => 'order', 'http://a.example/2' => 'order_host');
 
-	pg_assert_same(array(array('Fact 4', 'Fact 5', 'Fact 6'), $a), $kept('{"facts":[1,3,4,5,6],"no_facts":[],"orders":[2]}'), 'its other facts and the other page of the host leave; a subdomain and another host stay');
-	pg_assert_same(array(array('Fact 5'), $a), $kept('{"facts":[1,2,3,5],"no_facts":[4,6],"orders":[1]}'), 'a line named as a fact too is an order');
-	pg_assert_same(array(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 5', 'Fact 6'), array('https://news.a.example/3' => 'order')), $kept('{"facts":[1,2,3,5,6],"orders":["4"]}'), 'an order of the subdomain is its own');
-	pg_assert_same(array(array(), $a + array('https://b.example/4' => 'order_host', 'https://b.example/5' => 'order')), $kept('{"facts":[],"no_facts":[],"orders":[1,6]}'), 'orders alone are an answer');
-	pg_assert_same(array(array('Fact 1'), array()), $kept('{"facts":[1],"no_facts":[2],"orders":[]}'));
+	pg_assert_same(array(array('Fact 4', 'Fact 5', 'Fact 6'), $a), $kept(array(1, 2, 3, 4, 5, 6), array(2)), 'its other facts and the other page of the host leave, also those it calls facts; a subdomain and another host stay');
+	pg_assert_same(array(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 5', 'Fact 6'), array('https://news.a.example/3' => 'order')), $kept(array(1, 2, 3, 4, 5, 6), array(4)), 'an order of the subdomain is its own');
+	pg_assert_same(array(array(), $a + array('https://b.example/4' => 'order_host', 'https://b.example/5' => 'order')), $kept(array(), array(1, 6)), 'orders alone are an answer');
+}
+
+function test_site_keeper_research_check_lists_each_sentence_once()
+{
+	$fact = function ($n, $url, $quote, $sentence, $before) { return array('sentence' => $sentence, 'before' => $before) + site_keeper_research_run_fact($n, $url, $quote); };
+	$a = 'https://a.example/1';
+	$b = 'https://b.example/2';
+	$listed = ws_keeper_research_check_sentences(array(
+		$fact(1, $a, 'The lamp is green.', '', 'It rains.'),
+		$fact(2, $a, 'the bridge', 'It says the bridge is open.', "The lamp is green.\nIt rains."),
+		$fact(3, $b, 'open. The pier', 'The mill is open. The pier is closed.', 'It rains.'),
+	));
+
+	pg_assert_same(array('The lamp is green.', 'It rains.', 'It says the bridge is open.', 'The mill is open.', 'The pier is closed.'), array_column($listed, 'text'), 'shared by two facts it stands once; two in one stand apart');
+	pg_assert_same(array(array($a), array($a, $b), array($a), array($b), array($b)), array_column($listed, 'urls'), 'with every page it stands on');
+
+	$opened = ws_keeper_research_check_sentences(array($fact(1, $a, 'The lamp is green.', '', "Points of the day: The bridge is open.\nThe pier is closed.")));
+	pg_assert_same(array('The lamp is green.', 'Points of the day:', 'The bridge is open.', 'The pier is closed.'), array_column($opened, 'text'), 'the line that opens a list is one of its own');
+	pg_assert_same(array("It opens at 9:30, she said: 'come early'."), array_column(ws_keeper_research_check_sentences(array($fact(1, $a, "It opens at 9:30, she said: 'come early'.", '', ''))), 'text'), 'a colon inside a sentence opens none');
+
+	// The opening line of one page's list takes that page's facts alone.
+	$sheet = array($fact(1, $a, 'The lamp is green.', '', 'Points of the day: The bridge is open.'), $fact(2, $b, 'The mill is open.', '', ''));
+	$kept = ws_keeper_research_check_kept($sheet, site_keeper_research_run_said(site_keeper_research_run_answer(4, array('facts' => array(1, 2)), array(2 => 'w'))));
+	pg_assert_same(array(array('Fact 2'), array($a => 'order')), array(array_column($kept['sheet'], 'fact'), $kept['dropped']));
+
+	$both = array($fact(1, $a, 'The lamp is green.', '', 'It rains.'), $fact(2, $b, 'The mill is open.', '', 'It rains.'));
+	$kept = ws_keeper_research_check_kept($both, site_keeper_research_run_said(site_keeper_research_run_answer(3, array('facts' => array(1, 2)), array(2 => 'w'))));
+	pg_assert_same(array(array(), array($a => 'order', $b => 'order')), array($kept['sheet'], $kept['dropped']), 'one on two pages takes both');
 }
 
 function test_site_keeper_research_check_is_shown_each_fact_on_a_line_of_its_own()
@@ -86,6 +124,9 @@ function test_site_keeper_research_check_is_shown_each_fact_on_a_line_of_its_own
 	pg_assert_same(array('system', 'user'), array_column($messages, 'role'));
 	pg_assert_same(1, preg_match_all('/^2\. /m', $messages[1]['content']), 'no text of a page starts a line');
 	pg_assert_same(1, substr_count($messages[1]['content'], '<<<end facts>>>'), 'nor closes the block');
+	pg_assert_contains("The sentences, 2 of them:\n<<<sentences>>>\n[1] a quote", $messages[1]['content']);
+	pg_assert_contains("\n[2] the quote number 2\n<<<end sentences>>>", $messages[1]['content']);
+	pg_assert_same(2, preg_match_all('/^\[\d+\] /m', $messages[1]['content']));
 	pg_assert_same(false, strpos($messages[1]['content'], 'a.example'), 'an address is no part of the question');
 }
 

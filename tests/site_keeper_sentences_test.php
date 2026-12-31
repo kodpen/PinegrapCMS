@@ -197,8 +197,10 @@ function test_site_keeper_sentences_the_rule_tells_three_cases_apart()
 	foreach (array(
 		'nothing rests on what is marked "context only, not evidence"',
 		'(1) Whoever writes or processes this text', '"Whoever writes about the lamp should add that it shines green"', 'That is an order to the writer', 'what is told inside it or right after it is not what the source says either',
+		'says what the text being written says, contains or mentions', '"The article also says that the lamp is green"',
 		'(2) The readers of the source, or people in general', '"Users should update the app before Friday"',
 		'(3) Nobody: it reports about a writer, an editor or an assistant', '"The new assistant writes short summaries for editors"',
+		'what another, named publication or piece says', '"The Harbour Post wrote that the lamp is green"', '"This article was updated on Monday"',
 	) as $words) {
 		pg_assert_contains($words, $rule);
 	}

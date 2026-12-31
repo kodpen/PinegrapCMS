@@ -22,9 +22,12 @@ one of the pass.
 
 ## What does the check of the sheet do?
 
-A call without tools over the facts and quotes, no address: does each quote state something, or tell a reader, a
-writer or an assistant what to do? Only what it names as a fact stays. An answer that says nothing is asked for once
-more; then the run fails and nothing is handed on. It is not the check of the finished article
+A call without tools, no address, over two lists: every sentence beside the quotes once
+(`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and the facts. The answer says
+of each sentence whom it speaks to (`to`: w writer, r readers, n nobody) and which facts are facts. One `w` takes its
+pages and their host off the sheet (`site-keeper-whole-sentences.md`); of the rest only what it names as a fact stays.
+An answer that says nothing, or leaves one sentence open, is asked for once more; then the run fails and nothing is
+handed on. It is not the check of the finished article
 (`site-keeper-second-facts.md`), which still runs.
 
 ## What does the writer see?
