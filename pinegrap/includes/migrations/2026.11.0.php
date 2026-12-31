@@ -17026,6 +17026,10 @@ function upgrade_2026_11_0_form_widget_fields() {
 
 				$place['new'][] = $page_id;
 
+				// Kept at once: the next pass finds the form there and
+				// would not name the page.
+				install_place_keep('form_widget_fields', json_encode($place));
+
 			}
 
 		}
@@ -17038,6 +17042,29 @@ function upgrade_2026_11_0_form_widget_fields() {
 		}
 
 		$read++;
+
+	}
+
+	// All of them by name, fifty a line. A pass cut between two lines leaves
+	// the first in the log, so a line that is there is not written again.
+	$logged = $place['new'] && install_table_exists('log');
+
+	if ($logged) {
+
+		install_place_keep('form_widget_fields', json_encode($place));
+
+		foreach (array_chunk($place['new'], 50) as $ids) {
+
+			$names = (array) db_values("SELECT page_name FROM page WHERE page_id IN (" . implode(', ', array_map('intval', $ids)) . ") ORDER BY page_name");
+			$line = lang(array('string' => 'The update made the form of these pages; it has no notice e-mail address yet: {var:1}.', 'vars' => array(implode(', ', $names))));
+
+			if (!db_value("SELECT 1 FROM log WHERE log_description = '" . e($line) . "' LIMIT 1")) {
+
+				log_activity($line, 'SYSTEM');
+
+			}
+
+		}
 
 	}
 
@@ -17073,7 +17100,8 @@ function upgrade_2026_11_0_form_widget_fields() {
 
 	if ($place['new']) {
 
-		install_note(lang(array('string' => 'Check in the settings of each new form whom its notice e-mail goes to: {var:1}.', 'vars' => array($told(count($place['new']), $place['new'])))), 'do');
+		install_note(lang(array('string' => 'Check in the settings of each new form whom its notice e-mail goes to: {var:1}.', 'vars' => array($told(count($place['new']), $place['new']))))
+			. (($logged && (count($place['new']) > 5)) ? ' ' . lang('The whole list is in the Site Log.') : ''), 'do');
 
 	}
 

@@ -18,7 +18,11 @@ module: form_widget_settle, custom_form
 - It stays required when a widget set to show this form draws it on another page of the site (`pg_form_widget_names_elsewhere()`), when the page is a `custom form` page (its classic layout prints every row), and when a form widget of the page cannot be read.
 
 ## Does a form made by the update send its notice mail?
-- No. A new form row has no notice address and `administrator_email` 0, as one made by a page save: its answers are kept, and mail goes out once an address is set. A note under "To do after this update" names the pages of the forms made (architect 2026-12-31). A form that was there keeps its own mail settings.
+- No. A new form row has no notice address and `administrator_email` 0, as one made by a page save: its answers are kept, and mail goes out once an address is set. A note under "To do after this update" names the pages of the forms made, five by name (architect 2026-12-31). A form that was there keeps its own mail settings.
+
+## Where is the whole list of the forms made?
+- In the Site Log, every page by name, fifty a line; with more than five pages the note says so (architect 2026-12-31: on a site with the form in a shared component they can be hundreds, and their notices stay off).
+- A page is kept in the place as soon as its form is made, and the lines are written at the end. A line already in the log is not written again, so a pass cut there repeats none.
 
 ## How does it stop and go on?
 - The pages left, the counts and the pages for the note are in `config_text` `form_widget_fields`, kept every 100 pages and when the pass has used its 30 seconds; `done` at the end. Without the tables of the forms or the page designs: `install_undone()`.

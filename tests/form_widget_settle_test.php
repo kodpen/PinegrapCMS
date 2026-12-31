@@ -44,6 +44,7 @@ function _test_fws_run($script)
 			"CREATE TABLE shared_components (id INT, name TEXT DEFAULT \'\', tree_json TEXT, system_region_config TEXT, updated_at INT DEFAULT 0)",
 			"CREATE TABLE custom_form_pages (id INTEGER PRIMARY KEY, page_id INT, form_name TEXT, enabled INT,
 				administrator_email_body TEXT DEFAULT \'\', submitter_email_body TEXT DEFAULT \'\')",
+			"CREATE TABLE log (log_description TEXT)",
 			"CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT, file_id INT DEFAULT 0)",
 			"CREATE TABLE form_field_options (id INTEGER PRIMARY KEY, page_id INT, form_field_id INT, label TEXT, value TEXT,
 				email_address TEXT DEFAULT \'\', default_selected INT, sort_order INT, target_form_field_id INT DEFAULT 0, upload_folder_id INT DEFAULT 0)",
@@ -91,7 +92,11 @@ function _test_fws_run($script)
 		function db_value($sql) { $value = db($sql)->fetchColumn(); return ($value === false) ? "" : $value; }
 		function db_item($sql) { $row = db($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : array(); }
 		function test_insert_id() { global $pdo; return $pdo->lastInsertId(); }
-		function log_activity($message, $user = "") { }
+		function log_activity($message, $user = "") {
+			global $pdo, $log_cut;
+			$pdo->prepare("INSERT INTO log (log_description) VALUES (?)")->execute(array($message));
+			if (!empty($log_cut)) { $log_cut = false; throw new TestPause("cut"); }
+		}
 		function pg_schema_has($table, $column = "") { return ($column === "") || (($table === "form_fields") && ($column === "rules")); }
 		function pg_schema_text_length($table, $column, $before, $wide) { return $before; }
 		function get_standard_fields_for_view() { return array(); }
@@ -643,6 +648,60 @@ function test_fws_update_goes_on_where_it_stopped()
 		$second = test_step(false);
 		echo json_encode(array($first["said"][0][0], $left, count(preg_grep("/^INSERT INTO form_fields/", $second["writes"])), $second["said"][1][0], $second["said"][1][1], $kept, test_step(false)["writes"]));',
 		'the note tells the pages of both passes');
+}
+
+// Sixty pages with a nested form widget, p-100 to p-159, and what the log says.
+function _test_fws_update_many($script)
+{
+	return '
+		test_component(20, test_places(array(9)));
+		for ($i = 100; $i < 160; $i++) db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES ($i, \'p-$i\', 7, 2, \'" . test_places(array(20)) . "\')");
+		function test_logged() {
+			$lines = db_values("SELECT log_description FROM log");
+			preg_match_all("/p-\d+/", implode(" ", $lines), $names);
+			sort($names[0]);
+			return array(count($lines), $names[0] === array_map(function ($i) { return "p-$i"; }, range(100, 159)));
+		}' . $script;
+}
+
+function test_fws_update_logs_every_page_whose_form_it_made()
+{
+	_test_fws_update_same(array(array(2, true), 'do',
+		'Check in the settings of each new form whom its notice e-mail goes to: 60 (p-100, p-101, p-102, p-103, p-104 and 55 more). The whole list is in the Site Log.',
+		array(2, true), array(2, true)), _test_fws_update_many('
+		$said = test_step()["said"];
+		$note = end($said);
+		$first = test_logged();
+		test_step(false);
+		$again = test_logged();
+		test_step();
+		echo json_encode(array($first, $note[0], $note[1], $again, test_logged()));'),
+		'in two lines, and a second run adds none');
+}
+
+function test_fws_update_logs_a_page_once_when_a_pass_stops()
+{
+	_test_fws_update_same(array(array(0, false), array(1, false), array(2, true), 'done'), _test_fws_update_many('
+		$slice = 40;
+		test_step();
+		$paused = test_logged();
+		$slice = 1000;
+		$log_cut = true;
+		test_step(false);
+		$cut = test_logged();
+		test_step(false);
+		echo json_encode(array($paused, $cut, test_logged(), $kept));'),
+		'after its thirty seconds, and between two lines of the log');
+}
+
+function test_fws_update_remembers_a_form_made_before_a_cut()
+{
+	_test_fws_update_same(array(array(100), 59), _test_fws_update_many('
+		$states = array();
+		function test_keep($name, $value) { global $states; $states[] = json_decode($value, true); }
+		eval(str_replace(array("upgrade_2026_11_0_form_widget_fields(", "install_place_keep("), array("test_step_kept(", "test_keep("), $step));
+		test_step_kept();
+		echo json_encode(array($states[0]["new"], count($states[0]["left"])));'), 'kept with the form, not a hundred pages later');
 }
 
 function test_fws_update_says_when_it_could_not()
