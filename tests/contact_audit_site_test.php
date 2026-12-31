@@ -80,11 +80,11 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 	}
 }
 
-function test_contact_audit_site_merge_writes_its_lines_in_both_branches()
+function test_contact_audit_site_merge_writes_its_lines()
 {
 	$source = contact_audit_site_test_source('includes/fn/contacts.php');
 
-	pg_assert_same(2, substr_count($source, 'pg_contact_merge_write($child[\'id\'],') + substr_count($source, 'pg_contact_merge_write($remaining_orphan[\'id\'],'), 'both branches write through one function');
+	pg_assert_same(1, substr_count($source, 'pg_contact_merge_write($keep[\'id\'],'), 'every group is written through one function');
 	pg_assert_same(1, substr_count($source, '$audit_before = pg_contact_merge_audit_before('), 'which reads the rows before it writes');
 	pg_assert_same(1, substr_count($source, 'pg_contact_merge_audit($keep_id, $audit_before);'), 'and writes the lines');
 	pg_assert_true(strpos($source, "pg_audit('merge', 'contact'") !== false, 'one merge line for the contact that stays');
