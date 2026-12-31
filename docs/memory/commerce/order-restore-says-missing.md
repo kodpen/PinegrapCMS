@@ -1,6 +1,6 @@
 ---
 name: order-restore-says-missing
-description: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences, what the Workspace lacks
+description: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences for View Order and the Workspace
 module: order_restore_said, order_restore_stock, stock_sales
 ---
 
@@ -25,7 +25,8 @@ module: order_restore_said, order_restore_stock, stock_sales
 - No. It goes inside the restore, with its text unchanged; the question before it is where staff read the shortage.
 
 ## What of the Workspace?
-- `ws_change_write_order()` still builds its own notice (key code, withdrawal, pre-order limit, event places): it does not name the missing stock, the booking or the subscription. It has to read `pg_order_restore_sentences()`, each sentence with the kind of record it speaks of (`workspace-change-said-by-right.md`, #23938).
+- The order's change out of Cancelled says the same list, a sentence a line (`ws_change_write_order()`, #23933). `names` of a row gives the records it names beside the order: product, calendar event, booking, subscription; each reader reads it by their own right (`workspace-change-said-by-right.md`), else one general line.
+- Before, it had a list of its own, without the missing stock, the booking, the subscription and the e-mail that could not be sent.
 
 ## What does the ERP do at a restore?
 - Nothing; tried with it on (2026-12-31). Clean with the invoice untouched, and with the invoice cancelled first (invoiced again, its receipt closes the new one). An invoice returned in full, or money paid back from the ERP card, is not seen by the restore: issue #23946.
