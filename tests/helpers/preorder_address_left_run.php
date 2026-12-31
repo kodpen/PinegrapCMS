@@ -51,7 +51,7 @@ foreach (array(
 	$pdo->exec($sql);
 }
 
-/** An order of lines: product, quantity, sent, refunded, returned units. */
+/** An order of lines: product, quantity, sent, refunded, returned units, units taken from the stock (a set's: of its part). */
 function left_order(array $lines)
 {
 	global $pdo;
@@ -62,13 +62,13 @@ function left_order(array $lines)
 	$pdo->exec("INSERT INTO ship_tos VALUES ($id)");
 
 	foreach ($lines as $line) {
-		list($product, $quantity, $sent, $refunded, $returned) = $line + array(0, 0, 0, 0, 0);
+		list($product, $quantity, $sent, $refunded, $returned, $taken) = $line + array(0, 0, 0, 0, 0, ($line[0] === 2) ? $line[1] : 0);
 		$pdo->exec("INSERT INTO order_items (order_id, ship_to_id, product_id, quantity, shipped_quantity, stock_taken, preorder_date)
-			VALUES ($id, $id, $product, $quantity, $sent, " . (($product === 2) ? $quantity : 0) . ", " . (($product === 2) ? 'NULL' : "'2027-05-15'") . ")");
+			VALUES ($id, $id, $product, $quantity, $sent, " . (($product === 3) ? 0 : $taken) . ", " . (($product === 2) ? 'NULL' : "'2027-05-15'") . ")");
 		$item = (int) $pdo->lastInsertId();
 
 		if ($product === 3) {
-			$pdo->exec("INSERT INTO order_item_components VALUES ($item, 1, 2, 0, NULL)");
+			$pdo->exec("INSERT INTO order_item_components VALUES ($item, 1, 2, $taken, NULL)");
 		}
 
 		if ($refunded) {
@@ -97,6 +97,13 @@ foreach (array(
 	'a sent extra came back, one is left' => array($game, array(2, 2, 1, 0, 1)),
 	'extra alone' => array(array(2, 1)),
 	'both sent' => array(array(1, 1, 1), array(2, 1, 1)),
+	'one of three refunded, two came' => array(array(1, 3, 0, 1, 0, 2)),
+	'one of three refunded, one came' => array(array(1, 3, 0, 1, 0, 1)),
+	'one sent, one refunded, the last is here' => array(array(1, 3, 1, 1, 0, 2)),
+	'one sent and returned, two to come' => array(array(1, 3, 1, 0, 1, 1)),
+	'refunded and returned unsent, two came' => array(array(1, 3, 0, 1, 1, 2)),
+	'one of two sets refunded, the other is here' => array(array(3, 2, 0, 1, 0, 2)),
+	'one of two sets refunded, half of the other came' => array(array(3, 2, 0, 1, 0, 1)),
 ) as $name => $lines) {
 	$answer['waits'][$name] = (bool) $pdo->query('SELECT ' . pg_preorder_address_waits_sql('2027-01-10', '') . ' FROM ship_tos WHERE id = ' . left_order($lines))->fetchColumn();
 }

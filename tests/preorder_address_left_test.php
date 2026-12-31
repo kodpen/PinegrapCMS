@@ -51,6 +51,13 @@ function test_preorder_address_left_waits_once_the_rest_went()
 		'a sent extra came back, one is left' => false,
 		'extra alone' => false,
 		'both sent' => true,
+		'one of three refunded, two came' => false,
+		'one of three refunded, one came' => true,
+		'one sent, one refunded, the last is here' => false,
+		'one sent and returned, two to come' => true,
+		'refunded and returned unsent, two came' => false,
+		'one of two sets refunded, the other is here' => false,
+		'one of two sets refunded, half of the other came' => true,
 	), preorder_address_left_test_run()['waits']);
 }
 

@@ -809,8 +809,8 @@ function pg_preorder_address_ready()
  * last of the products it was sold with, whatever the bundle holds today. A
  * line that was given all of its units (stock_taken, stock_waiting.php) does
  * not wait: goods that came early and were all owed leave the stock at 0.
- * Never NULL, so it can be negated: a line whose product was deleted does not
- * wait.
+ * Units refunded before they were sent are not among them. Never NULL, so it
+ * can be negated: a line whose product was deleted does not wait.
  *
  * @param  string    $today YYYY-MM-DD in the site's time zone.
  * @param  bool|null $parts null reads whether the sale keeps a bundle's contents
@@ -833,17 +833,26 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
             : $has . " >= " . $asked;
     };
 
+    // Nor are units refunded before they came: the line has its goods once the
+    // others are here. A caller that names $taken counts them itself.
+    $has_rest = function ($product, $table, $asked, $each) use ($taken) {
+        $rest = ($taken === null) ? pg_order_line_has_rest_sql('order_items', $table . '.stock_taken', $asked, $each) : '';
+
+        return ($rest === '') ? '' : "
+                    AND CASE WHEN " . $product . ".inventory = 1 AND " . $table . ".stock_taken > 0 THEN " . $rest . " ELSE 0 END = 0";
+    };
+
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
                     AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0)" . ($line_taken ? "
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND " . $has_all('order_items', 'order_items.quantity') . ")" : '') . ")" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND " . $has_all('order_items', 'order_items.quantity') . ")" . $has_rest('products', 'order_items', 'order_items.quantity', '1') : '') . ")" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
                             AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0)" . ($part_taken ? "
-                            AND NOT (sold_part.inventory = 1 AND " . $has_all('order_item_components', 'order_item_components.quantity * order_items.quantity') . ")" : '') . ")" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . $has_all('order_item_components', 'order_item_components.quantity * order_items.quantity') . ")" . $has_rest('sold_part', 'order_item_components', 'order_item_components.quantity * order_items.quantity', 'order_item_components.quantity') : '') . ")" : '') . "))";
 }
 
 /**
