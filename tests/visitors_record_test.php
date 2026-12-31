@@ -163,3 +163,11 @@ function test_visitors_record_clicks_button_leads_to_a_record_the_layer_knows()
 	pg_assert_same(true, pg_visitors_record_on_layer('product', false));
 	pg_assert_same(true, pg_visitors_record_on_layer('product_group', false));
 }
+
+// A name with one long word breaks: its column keeps to a phone's width.
+function test_visitors_record_long_name_breaks_on_a_phone()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_visitors.src.css');
+
+	pg_assert_true(preg_match('/#button_bar\.pg-visitors-record-head \.pg-title-screen \{\s*overflow-wrap: anywhere;/', $css) === 1);
+}

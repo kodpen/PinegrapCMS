@@ -969,6 +969,11 @@
     margin-bottom: 12px;
   }
 
+  /* One long word must not hold the name's column wider than a phone. */
+  #button_bar.pg-visitors-record-head .pg-title-screen {
+    overflow-wrap: anywhere;
+  }
+
   /* What the record is: a quiet tag without a dot, as it is no state. */
   .pg-visitors-kind {
     display: inline-flex;
