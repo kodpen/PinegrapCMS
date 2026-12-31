@@ -565,6 +565,26 @@ function test_renewal_ask_a_confirmed_payment_nobody_reported_is_found()
 	pg_assert_false(strpos(pg_subscription_renewal_asked_sql(), '(h.kind IN'), 'the query lists every held row');
 }
 
+function test_renewal_ask_a_service_that_answers_nothing_gets_no_more_charges()
+{
+	$now = mktime(4, 0, 0, 3, 31, 2027);
+
+	foreach (array('unreached' => 3, 'curl_28' => 3, 'some_code' => 5) as $code => $sent) {
+		$rows = array();
+		$events = array();
+
+		for ($id = 1; $id <= 5; $id++) {
+			$rows[$id] = renewal_ask_test_row(array('id' => (string) $id));
+		}
+
+		$service = array('charge' => array('success' => false, 'unclear' => true, 'raw' => array('code' => $code)), 'ask' => null);
+		$counts = renewal_ask_test_day($now, $rows, $events, $service);
+		pg_assert_same($sent, count($service['charges']), $code);
+		pg_assert_same($sent, $counts['unclear'], $code);
+		pg_assert_same(5 - $sent, $counts['waiting'], $code . ': due as they were');
+	}
+}
+
 function test_renewal_ask_a_charge_that_cannot_be_written_down_is_not_sent()
 {
 	$rows = array(7 => renewal_ask_test_row());

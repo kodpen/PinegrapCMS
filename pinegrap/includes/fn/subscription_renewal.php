@@ -2135,8 +2135,8 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
  * a key stays due and is the oldest at every run: it is passed over without
  * counting towards the limit, and the walk goes on past the limit so that
  * every one of them is counted. A service that refused the site's keys once,
- * or was not reached three times in a row, is not asked again in this run.
- * The rows held without an answer come first: the service is asked about
+ * or was not reached or gave no answer three times in a row, is not asked
+ * again in this run. The rows held without an answer come first: the service is asked about
  * their charge before anything else is charged.
  *
  * @param int   $now
@@ -2158,6 +2158,7 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
     $keys = '';
     $waited = array();
     $unreached = array();
+    $silent = false;
     $charge = $io['charge'];
 
     if (isset($io['held'])) {
@@ -2168,8 +2169,9 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
         $waited = array($reason, $again);
     };
 
-    $io['charge'] = function ($driver, $driver_row) use ($charge, &$refused, &$keys) {
+    $io['charge'] = function ($driver, $driver_row) use ($charge, &$refused, &$keys, &$silent) {
         $answer = call_user_func($charge, $driver, $driver_row);
+        $silent = pg_subscription_renewal_silent($answer);
         $keys = pg_subscription_renewal_keys_refused($answer);
 
         if ($keys === 'refused') {
@@ -2213,13 +2215,15 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
 
             $keys = '';
             $waited = array();
+            $silent = false;
             $outcome = pg_subscription_renewal_run_row($after_id, $now, $io);
 
             if ($outcome === 'closed') {
                 break 2;
             }
 
-            $unreached[$driver] = (($waited[0] ?? '') === 'unreached') ? ($unreached[$driver] ?? 0) + 1 : 0;
+            // Charges sent into the silence would each be held for an answer.
+            $unreached[$driver] = ($silent || (($waited[0] ?? '') === 'unreached')) ? ($unreached[$driver] ?? 0) + 1 : 0;
 
             if ($waited !== array()) {
                 $wait($driver, $waited[0]);

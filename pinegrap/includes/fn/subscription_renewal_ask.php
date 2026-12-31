@@ -111,6 +111,21 @@ function pg_subscription_renewal_asked_outcome($answer, $sent_at, $now)
 }
 
 /**
+ * Whether a charge was sent and nothing at all came back: the driver's code
+ * for a service it did not hear from. A service that answers with an error of
+ * its own is there. Pure.
+ *
+ * @param array $answer pg_payment_answer() of charge_renewal()
+ * @return bool
+ */
+function pg_subscription_renewal_silent($answer)
+{
+    $code = (is_array($answer) && is_scalar($answer['raw']['code'] ?? null)) ? (string) $answer['raw']['code'] : '';
+
+    return (pg_subscription_renewal_outcome($answer) === 'unclear') && (($code === 'unreached') || (strpos($code, 'curl_') === 0));
+}
+
+/**
  * Which charge an answer is about. A renewal message is taken only for the
  * subscription it belongs to: it carries the reference of the charge and the
  * first order's own. A message about a charge sent without them, before the
