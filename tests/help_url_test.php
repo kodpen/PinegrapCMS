@@ -198,8 +198,7 @@ function test_help_url_connected_accounts_and_calendar_subscription_rows()
 	}
 }
 
-// The documentation pages pinegrap.com serves (workflow/user-docs-pages.md),
-// and translated-pictures, which is published with 2026.11.0.
+// The documentation pages pinegrap.com serves (workflow/user-docs-pages.md).
 // A topic naming any other page opens a missing page, not the top of one.
 function help_url_test_pages()
 {
