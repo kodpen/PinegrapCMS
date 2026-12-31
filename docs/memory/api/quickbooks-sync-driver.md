@@ -10,7 +10,7 @@ module: accounting_sync_quickbooks
 
 ## What does each row become?
 - Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef charged currency, into the bank (`Offline Payment`) or clearing account, cards' part a negative line (`accounting-sync-gift-cards.md`); PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
-- Sale, ERP on: an Invoice of `erp_invoice_items`, DocNumber `full_number` when it fits 21 characters (else in PrivateNote), its currency and due date. Withholding or a second tax is refused.
+- Sale, ERP on: an Invoice of `erp_invoice_items`, DocNumber `full_number` when it fits 21 characters (else in PrivateNote), its orders' numbers there, its currency and due date. Withholding or a second tax is refused.
 - Payment, ERP on: one Payment with a `Line` per invoice the receipt settled (`accounting-sync-erp-receipt.md`). An order's refund paid out: `accounting-sync-refund-payout.md`.
 - Refund, ERP off: once the sale is sent (else waits), a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Exchanged goods: `accounting-sync-exchange.md`. Refund, ERP on: the return invoice as a CreditMemo.
 - A currency the company lacks: the row fails with QuickBooks' words.

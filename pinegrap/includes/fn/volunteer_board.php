@@ -414,9 +414,9 @@ function pg_volunteer_shift_get($programme_id, $shift_id)
 
     foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.offered_at, volunteer_signups.swap_from, volunteer_signups.check_in, volunteer_signups.approved_at, volunteer_signups.created_at, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteer_signups
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
-        LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteer_signups.shift_id = '" . $shift['id'] . "' ORDER BY volunteer_signups.created_at, volunteer_signups.id") as $signup) {
-        $signup['name'] = _pg_volunteer_row_name($signup);
+        $signup['name'] = _pg_volunteer_row_name($signup) ?: lang('No name');
         $shift['signups'][] = $signup;
 
         if (in_array($signup['state'], array('signed', 'waiting'), true)) {
@@ -614,7 +614,7 @@ function pg_volunteer_call_people(array $programme, array $shift)
     $people = array();
 
     foreach ((array) db_items("SELECT volunteers.id, volunteers.contact_id, volunteers.state, volunteers.skills, volunteers.hours, volunteers.calls, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
-        LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteers.programme_id = '" . (int) $programme['id'] . "' AND volunteers.state = 'active'") as $row) {
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));
         $row['hours'] = pg_booking_hours_clean($row['hours']);

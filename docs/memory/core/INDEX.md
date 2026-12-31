@@ -157,7 +157,8 @@
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names, a shared phone), why, and the one notice of both merge screens
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
 - contact-merged-into.md: pg_contact_merged_into(): the contact a merged contact became, read from the audit trail; who asks it (a subscription link, a Workspace tag, an old contact link) and its limits
-- contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records by contact number leaves out what was made before that day, through one function; its list, limits, speed [decision: here]
+- contact-number-since-lists.md: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, a Workspace channel tied by hand, speed
+- contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed [decision: here]
 - contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464) [decision: here]
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
 - contact-of-person-names.md: How pg_contact_of_person() reads a name when several contacts share an e-mail address: family name first, one name alone, a company, another script, accents left out; when it answers the oldest

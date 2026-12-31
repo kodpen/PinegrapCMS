@@ -71,6 +71,20 @@ function test_application_repeats_a_staff_account_joins_nobody()
 	pg_assert_same(array('desk@example.org', 1, 6), array($member['address'], $member['user_id'], $member['contact_id']));
 }
 
+function test_application_repeats_an_earlier_holder_takes_nothing_from_the_contact()
+{
+	$row = array('id' => '4', 'form_id' => '9', 'reference_code' => 'R', 'decision' => '0', 'mailed_at' => '0', 'user_id' => '1', 'contact_id' => '7', 'user_email' => 'desk@example.test', 'user_role' => '0', 'user_manage_forms' => 'no', 'user_contact' => '6', 'contact_email' => 'ada@example.test');
+	$read = function (array $row, array $answers = array()) {
+		$entry = pg_application_repeat_row($row, $answers, array());
+
+		return array($entry['email'], $entry['address'], $entry['contact_id']);
+	};
+
+	pg_assert_same(array('ada@example.test', 'ada@example.test', 7), $read($row + array('contact_earlier' => '0')), 'today\'s holder');
+	pg_assert_same(array('', '', 0), $read($row + array('contact_earlier' => '1')), 'no address of its own: nobody\'s');
+	pg_assert_same('cem@example.test', $read($row + array('contact_earlier' => '1'), array('cem@example.test'))[1], 'its own address');
+}
+
 function test_application_repeats_three_entries_of_one_address()
 {
 	$repeats = pg_application_repeats(array(

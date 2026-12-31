@@ -219,7 +219,7 @@ function ws_step_sms_person($owner, $run, $marketing = false)
         }
 
         $kind = 'contact';
-        $id = (int) $row['contact_id'];
+        $id = pg_contact_since_of('ws_mail_conversations', $id, $row['contact_id']);
     } elseif ($kind === 'erp_quote') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quote_person.php');
         $person = ws_flow_quote_person($owner, $id);
@@ -238,7 +238,7 @@ function ws_step_sms_person($owner, $run, $marketing = false)
 
         if ($kind === 'form') {
             $kind = 'contact';
-            $id = (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'");
+            $id = pg_contact_since_of('forms', $id, (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'"));
         }
     }
 

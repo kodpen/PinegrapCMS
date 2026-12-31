@@ -164,7 +164,7 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN user ON (orders.user_id > 0) AND (user.user_id = orders.user_id)
-        " . ($counter ? "LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)" : "") . "
+        " . ($counter ? "LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)" . pg_contact_since_sql('orders', null) : "") . "
         WHERE (order_items.calendar_event_id = '" . (int) $event_id . "')
             AND (orders.status <> 'incomplete')" . pg_order_item_active_sql() . $where . "
         ORDER BY orders.id, order_items.id");

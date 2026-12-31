@@ -817,7 +817,8 @@ function pg_form_finish_send($page_id, $form_id, array $finish)
         create_auto_email_campaigns(array(
             'action' => 'custom_form_submitted',
             'action_item_id' => (int) $page_id,
-            'contact_id' => $finish['contact_id']));
+            'contact_id' => $finish['contact_id'],
+            'record' => array('forms', (int) $form_id)));
     }
 
     return true;

@@ -10,7 +10,7 @@ module: accounting_sync, accounting_sync_payout
 - Code: `includes/fn/accounting_sync_payout.php`, tests `accounting_sync_payout_test.php`. A row is written when the order's sales invoice of the same account has a sale row in the service.
 
 ## Which credit note does a payout pay?
-- The order's return invoices of the same account and currency, not draft or cancelled. Open = total less the ERP's allocations and the order's other standing payouts already given to it.
+- The order's return invoices of the same account and currency, not draft or cancelled. Open = total less the ERP's allocations and the other standing payouts of the orders on it already given to it.
 - `pg_accounting_sync_payout_choose()`: the one with exactly that much open (the oldest of two alike), else the only one it fits. Fits none alone or several: fails as unclear; more than what is open: fails with that reason.
 - The choice is kept before sending: pairing kind `payment`, local_table `erp_payouts`, local_id the payout, `remote_id` the return invoice's id (ours). Never listed or counted as a send.
 - Parts of a refund each become a payment of the same note. A gift card's part is no cash movement, so nothing goes for it and that much of the note stays open.

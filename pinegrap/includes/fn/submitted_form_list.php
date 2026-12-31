@@ -1102,7 +1102,7 @@ function pg_submitted_form_list_filter($user)
     $tables = 'forms
             LEFT JOIN page ON forms.page_id = page.page_id
             LEFT JOIN custom_form_pages ON forms.page_id = custom_form_pages.page_id
-            LEFT JOIN contacts ON forms.contact_id = contacts.id
+            LEFT JOIN contacts ON forms.contact_id = contacts.id' . pg_contact_since_sql('forms', null) . '
             LEFT JOIN user AS submitted_user ON forms.user_id = submitted_user.user_id
             LEFT JOIN user AS last_modified_user ON forms.last_modified_user_id = last_modified_user.user_id
             LEFT JOIN user AS form_editor_user ON forms.form_editor_user_id = form_editor_user.user_id';

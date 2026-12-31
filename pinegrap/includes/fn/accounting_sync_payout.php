@@ -83,7 +83,9 @@ function pg_accounting_sync_payout_is(array $target, array $cash)
         return false;
     }
 
-    foreach ((array) db_items("SELECT id FROM erp_invoices WHERE order_id = '" . (int) $cash['order_id'] . "' AND account_id = '" . (int) $cash['account_id'] . "'
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    foreach ((array) db_items("SELECT id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql((int) $cash['order_id'], 'erp_invoices') . " AND account_id = '" . (int) $cash['account_id'] . "'
         AND direction = 'sales' AND doc_type = 'invoice'") as $invoice) {
         if (pg_accounting_sync_pair($target, 'sale', 'erp_invoices', (int) $invoice['id']) !== null) {
             return true;
@@ -115,7 +117,7 @@ function pg_accounting_sync_payout_note(array $target, array $cash, $valid, $ser
     $open = array();
     $currency = erp_fx_money_currency($cash);
 
-    foreach ((array) db_items("SELECT * FROM erp_invoices WHERE order_id = '" . (int) $cash['order_id'] . "' AND account_id = '" . (int) $cash['account_id'] . "'
+    foreach ((array) db_items("SELECT * FROM erp_invoices WHERE " . erp_invoice_of_orders_sql((int) $cash['order_id'], 'erp_invoices') . " AND account_id = '" . (int) $cash['account_id'] . "'
         AND direction = 'sales' AND doc_type = 'return' AND status NOT IN ('draft', 'cancelled') ORDER BY id") as $note) {
         $notes[(int) $note['id']] = $note;
 
@@ -137,12 +139,15 @@ function pg_accounting_sync_payout_note(array $target, array $cash, $valid, $ser
 
     if (!isset($open[$id])) {
 
-        // What the order's other payments and the ERP's own allocations took.
+        // What the ERP's own allocations and the other payments of the notes'
+        // orders took: a note of several orders is paid by each of them.
         foreach ((array) db_items("SELECT s.invoice_id, s.amount FROM " . pg_erp_settlements_sql("e.invoice_id IN (" . implode(', ', array_keys($open)) . ")") . " s") as $settled) {
             $open[(int) $settled['invoice_id']] -= (int) $settled['amount'];
         }
 
-        foreach ((array) db_items("SELECT c.id, c.amount FROM erp_cash_transactions c WHERE c.order_id = '" . (int) $cash['order_id'] . "' AND c.id <> '" . (int) $cash['id'] . "'
+        $orders = array_unique(array_merge(array((int) $cash['order_id']), ...array_values(erp_invoices_orders($notes))));
+
+        foreach ((array) db_items("SELECT c.id, c.amount FROM erp_cash_transactions c WHERE c.order_id IN (" . implode(', ', $orders) . ") AND c.id <> '" . (int) $cash['id'] . "'
             AND c.direction = 'out' AND c.doc_type = 'payment' AND " . pg_accounting_sync_payout_stands_sql('c')) as $other) {
             $taken = pg_accounting_sync_pair($target, 'payment', PG_ACCOUNTING_SYNC_PAYOUTS, (int) $other['id']);
 
@@ -266,11 +271,14 @@ function pg_accounting_sync_payout_unsettled_sql($alias, $order_id = 0)
  */
 function pg_accounting_sync_payouts_past_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
     return "INSERT IGNORE INTO accounting_sync (service, company, kind, local_table, local_id, status, last_error, next_try_at, created_at, updated_at)
         SELECT DISTINCT ?, ?, 'payment', 'erp_cash_transactions', c.id, 'failed', ?, ?, ?, ?
         FROM accounting_sync s
-        INNER JOIN erp_invoices i ON i.id = s.local_id AND i.order_id > 0
-        INNER JOIN erp_cash_transactions c ON c.order_id = i.order_id AND c.account_id = i.account_id AND c.direction = 'out' AND c.doc_type = 'payment'
+        INNER JOIN erp_invoices i ON i.id = s.local_id
+        INNER JOIN " . erp_invoices_of_rows_sql('erp_cash_transactions', "r.direction = 'out' AND r.doc_type = 'payment'") . " o ON o.invoice_id = i.id
+        INNER JOIN erp_cash_transactions c ON c.id = o.id AND c.account_id = i.account_id
         WHERE s.service = ? AND s.company = ? AND s.kind = 'sale' AND s.local_table = 'erp_invoices' AND c.id <= ?
             AND " . pg_accounting_sync_payout_unsettled_sql('c') . "
             AND " . pg_accounting_sync_payout_stands_sql('c');

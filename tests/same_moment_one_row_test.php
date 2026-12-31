@@ -59,6 +59,7 @@ function test_same_moment_a_volunteer_applies_once()
 {
 	$answers = same_moment_run(array('pg_volunteer_application_record'), '
 		function pg_volunteer_ready() { return true; }
+		function pg_contact_since_sql($table, $contacts, $alias = "", $keep = "") { return ""; }
 		function pg_volunteer_programme_decode($row) { return $row; }
 		function pg_volunteer_application_values($answers, $fields) { return array("skills" => array(), "hours" => array()); }
 		function pg_application_entry_answers($rows) { return array(); }

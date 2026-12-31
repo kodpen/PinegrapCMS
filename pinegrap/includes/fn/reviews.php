@@ -1455,6 +1455,7 @@ function pg_review_request_start($order_id)
             'action'        => 'order_review_request',
             'order_id'      => $order_id,
             'contact_id'    => $order['contact_id'],
+            'record'        => array('orders', $order_id),
             'email_address' => $order['billing_email_address'],
             'fields'        => function () use ($order, $targets, $detail_page) {
                 return pg_review_request_fields($order['order_number'], pg_review_request_links($targets, $detail_page));
