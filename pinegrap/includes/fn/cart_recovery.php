@@ -55,6 +55,9 @@ const PG_CART_RECOVERY_LEFT_HORIZON = 2592000;
  * whose contact is the operator's own: it holds no line the mail would bring
  * back, so the operator gets no mail for a sale left open at the till.
  *
+ * Nor is a cart whose payment had no answer invited to pay again
+ * (includes/fn/payment_unanswered.php).
+ *
  * @param string    $active_sql pg_order_item_active_sql() of order_items ('' before the column exists)
  * @param bool|null $has_type   whether orders.type exists; null asks the schema
  * @return string SQL over the outer query's `orders`
@@ -65,7 +68,8 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
         $has_type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
     }
 
-    return "EXISTS (
+    return "(" . pg_payment_unanswered_none_sql() . "
+            AND EXISTS (
                 SELECT 1
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
@@ -73,7 +77,7 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                     (order_items.order_id = orders.id)
                     AND " . pg_abandoned_order_product_sql() . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
-                LIMIT 1)";
+                LIMIT 1))";
 }
 
 /**

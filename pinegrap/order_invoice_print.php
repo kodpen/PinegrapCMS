@@ -70,6 +70,7 @@ $order = db_item(
 // The order is its buyer's: the user_id of a counter sale is the cashier.
 if ($order) {
     $order['user_id'] = pg_order_rights_user_id($order);
+    $order['transaction_id'] = pg_payment_unanswered_shown($order['transaction_id']);
 }
 
 // Order ids are sequential: another customer's order answers as a missing

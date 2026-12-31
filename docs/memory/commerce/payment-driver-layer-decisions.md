@@ -6,6 +6,7 @@ description: Decisions of the finished payment driver layer plan (2026-10-19 to 
 ## What did the owner decide (2026-10-19)?
 - Build a driver layer (`payment-drivers.md`) and move only iyzico, Stripe and PayPal onto it; Authorize.Net, First Data, ClearCommerce/PayFuse, Payflow Pro, Payments Pro and Sage stay exactly where they are in `submit_order.php` and `recurring_payment_job.php`: frozen, no refactor, no removal. Express-order totals (`get_express_order.php`, `get_order_preview.php`) never change.
 - Owner (2026-12-31): the six get the guard against a second charge after an unanswered one, as lines in the no-answer and the refusal branch of each and nothing else (`workflow/decisions-made-product-491.md`).
+- Architect (2026-12-31): the freeze protects the six bodies; the owner's decision covers a charge nobody answered, and an unreadable page is that case. So a "paid" answer without a transaction number is held by one check in the shared part, for Payflow Pro, Payments Pro and PayPal Express only (`payment-unanswered-mark.md`).
 - Why: all eight gateways were inline in `submit_order.php`; classic Stripe took raw card fields (no SCA, Elements or wallets). PayTR, Sipay, Param and bank vPOS are standard at Turkish competitors.
 
 ## What else is fixed?
