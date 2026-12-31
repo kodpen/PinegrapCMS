@@ -167,15 +167,15 @@ function ws_keeper_source_figures($text)
 
 /**
  * The fields the site lets through: a fact whose quote stands in its part of
- * the source, in whole sentences the site could cut out of it, and holds the
- * fact's figures; a matter with such a fact, and of
+ * the source and holds the fact's figures, kept with its whole sentence
+ * (ws_keeper_sentence_of(), none without one); a matter with such a fact, and of
  * a page with new lines only one whose quote is of such a line. The address
  * and the time are the site's own, never the reader's: a page has no time, as
  * one in its text can be of anything, and goes on in a quote alone. Pure.
  *
  * @param mixed $items  the reader's answer
  * @param array $source ws_keeper_source_parts()
- * @return array items (title, time, url, facts: fact, quote, sentence (ws_keeper_sentence_of()); part; dated: 1 where the site itself has the time,
+ * @return array items (title, time, url, facts: fact, quote; part; dated: 1 where the site itself has the time,
  *               which is '' without it), dropped (facts left out)
  */
 function ws_keeper_source_checked($items, $source)
@@ -194,9 +194,9 @@ function ws_keeper_source_checked($items, $source)
         }
 
         $text = ws_keeper_source_plain($part['text']);
-        $index = ws_keeper_sentence_index($part['text'], !empty($part['cut']));
         $facts = array();
         $new = empty($fresh);
+        $index = ws_keeper_sentence_index($part['text'], !empty($part['cut']));
 
         foreach (is_array($item['facts'] ?? null) ? array_slice($item['facts'], 0, WS_KEEPER_SOURCE_FACTS) : array() as $given) {
             $fact = is_array($given) ? $line($given['fact'] ?? '', WS_KEEPER_SOURCE_FACT) : '';
@@ -204,7 +204,14 @@ function ws_keeper_source_checked($items, $source)
             $plain = ws_keeper_source_plain($quote);
 
             if (($fact === '') || (mb_strlen($plain) < 8) || (mb_strlen($quote) > WS_KEEPER_SOURCE_QUOTE) || (strpos($text, $plain) === false)
-                || array_diff(ws_keeper_source_figures($fact), ws_keeper_source_figures($quote)) || (($sentence = ws_keeper_sentence_of($index, $quote)) === null)) {
+                || array_diff(ws_keeper_source_figures($fact), ws_keeper_source_figures($quote))) {
+                $out['dropped']++;
+                continue;
+            }
+
+            $sentence = ws_keeper_sentence_of($index, $quote);
+
+            if ($sentence === null) {
                 $out['dropped']++;
                 continue;
             }

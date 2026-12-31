@@ -174,19 +174,23 @@ function ws_keeper_sentence_of($index, $quote)
     $found = array();
     $at = ($plain === '') ? false : strpos($index['plain'], $plain);
 
+    $first = 0;
+
     while ($at !== false) {
         $texts = array();
         $plains = array();
 
-        foreach ($index['sentences'] as $one) {
-            if (($one['at'] < $at + strlen($plain)) && ($one['at'] + strlen($one['plain']) > $at)) {
-                if (!$one['whole']) {
-                    return null;
-                }
+        while ($index['sentences'][$first]['at'] + strlen($index['sentences'][$first]['plain']) <= $at) {
+            $first++;
+        }
 
-                $texts[] = $one['text'];
-                $plains[] = $one['plain'];
+        for ($n = $first; ($n < count($index['sentences'])) && ($index['sentences'][$n]['at'] < $at + strlen($plain)); $n++) {
+            if (!$index['sentences'][$n]['whole']) {
+                return null;
             }
+
+            $texts[] = $index['sentences'][$n]['text'];
+            $plains[] = $index['sentences'][$n]['plain'];
         }
 
         $found[implode(' ', $plains)] = implode(' ', $texts);
