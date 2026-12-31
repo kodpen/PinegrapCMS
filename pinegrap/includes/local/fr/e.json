@@ -3153,7 +3153,7 @@
     "eBay (sandbox)": "eBay (sandbox)",
     "eBay account deletion": "Suppression de compte eBay",
     "eBay account deletion verification token": "Token de vérification de suppression de compte eBay",
-    "eBay asks for the data of its member {var:1} to be erased. No request could be opened, because there is no e-mail address it can be answered at: look for their orders and erase what is no longer needed.": "eBay demande l’effacement des données de son membre {var:1}. Aucune demande n’a pu être ouverte, faute d’adresse e-mail à laquelle répondre : recherchez ses commandes et effacez ce qui n’est plus nécessaire.",
+    "eBay asks for the data of its member {var:1} to be erased. No request could be opened, because there is no e-mail address it can be answered at: look for their orders and erase what is no longer needed.": "eBay demande l’effacement des données de son membre {var:1}. Aucune demande n’a pu être ouverte, faute d’adresse e-mail à laquelle répondre : recherchez ses commandes et effacez ce qui n’est plus nécessaire.",
     "eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.": "eBay demande l’effacement des données de la personne. La demande cite ses commandes : répondez-y depuis Contacts › Centre de confidentialité › Demandes de données.",
     "eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Requests.": "eBay demande l’effacement des données de la personne. La demande cite ses commandes : répondez-y depuis Contacts › Centre de confidentialité › Demandes.",
     "eBay created the offer but named no offer id.": "eBay a créé l’offre mais n’a donné aucun identifiant d’offre.",
