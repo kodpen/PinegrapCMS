@@ -1882,7 +1882,7 @@ function ws_contact_channels($viewer, $contact_id)
 {
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_channels WHERE contact_id = '" . (int) $contact_id . "' ORDER BY archived_at, last_message_at DESC") as $channel) {
+    foreach ((array) db_items("SELECT * FROM ws_channels WHERE contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('ws_channels', $contact_id) . " ORDER BY archived_at, last_message_at DESC") as $channel) {
         if (ws_can_read_channel($viewer, $channel)) {
             $out[] = ws_channel_brief($channel);
         }

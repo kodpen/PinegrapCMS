@@ -65,7 +65,12 @@ function pg_order_certificate_covers_sql()
         return 'CASE WHEN certificate_lines.ship_to_id > 0 THEN certificate_address.' . $name . ' ELSE ' . $without . ' END';
     };
 
-    return "(certificate.contact_id = orders.contact_id) AND (certificate.contact_id > 0)
+    // The order and the certificate are one person's: both of the contact's
+    // holder, or both from before.
+    $order_since = pg_contact_since_sql('orders', null);
+    $holder = ($order_since === '') ? '' : ' AND ((1 = 1' . $order_since . ') = (1 = 1' . pg_contact_since_sql('contact_tax_exemptions', null, 'certificate') . '))';
+
+    return "(certificate.contact_id = orders.contact_id) AND (certificate.contact_id > 0)" . $holder . "
         AND ((certificate.valid_until IS NULL) OR (certificate.valid_until >= DATE(" . pg_site_datetime_sql('orders.order_date') . ")))
         AND ((certificate.country = '') OR EXISTS (SELECT 1 FROM order_items AS certificate_lines
             LEFT JOIN ship_tos AS certificate_address ON certificate_address.id = certificate_lines.ship_to_id

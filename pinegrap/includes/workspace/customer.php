@@ -410,7 +410,7 @@ function ws_customer_channels($type, $id)
     $contact_id = ws_customer_contact_of($type, $id);
 
     if ($contact_id > 0) {
-        $where[] = "contact_id = '" . $contact_id . "'";
+        $where[] = "(contact_id = '" . $contact_id . "'" . pg_contact_since_sql('ws_channels', $contact_id) . ")";
     }
 
     if (ws_customer_ready() && ($type !== 'contact')) {
@@ -1463,7 +1463,8 @@ function ws_customer_order_where($identity, $with_accounts, $with_type)
     $account_ids = $with_accounts ? ws_customer_ids($identity['erp_account_ids'] ?? array()) : array();
 
     if ($contact_id > 0) {
-        $where[] = "contact_id = '" . $contact_id . "'";
+        $since = pg_contact_since_sql('orders', $contact_id);
+        $where[] = ($since === '') ? "contact_id = '" . $contact_id . "'" : "(contact_id = '" . $contact_id . "'" . $since . ")";
     }
 
     if (!empty($user_ids)) {
@@ -1601,7 +1602,7 @@ function ws_customer_cart_quote_rows($identity, $limit)
         return array('count' => 0, 'rows' => array());
     }
 
-    $where = "q.contact_id = '" . $contact_id . "' AND q.status = 'open' AND (q.valid_until = 0 OR q.valid_until >= '" . time() . "')";
+    $where = "q.contact_id = '" . $contact_id . "' AND q.status = 'open' AND (q.valid_until = 0 OR q.valid_until >= '" . time() . "')" . pg_contact_since_sql('cart_quotes', $contact_id, 'q');
 
     return array(
         'count' => (int) db_value("SELECT COUNT(*) FROM cart_quotes AS q WHERE " . $where),
@@ -1633,7 +1634,7 @@ function ws_customer_form_rows($viewer, $identity, $limit)
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-        WHERE f.contact_id = '" . $contact_id . "'
+        WHERE f.contact_id = '" . $contact_id . "'" . pg_contact_since_sql('forms', $contact_id, 'f') . "
         ORDER BY f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 

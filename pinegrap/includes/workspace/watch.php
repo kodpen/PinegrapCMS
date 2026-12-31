@@ -1797,7 +1797,7 @@ function ws_events_fill_values($viewer, $event, $payload)
 
         case 'form':
             $values['{{form_fields}}'] = ws_events_form_text($id);
-            $contact_id = (int) db_value("SELECT contact_id FROM forms WHERE id = '" . $id . "'");
+            $contact_id = (int) (pg_contact_since_rows('forms', (array) db_items("SELECT contact_id, submitted_timestamp FROM forms WHERE id = '" . $id . "'"))[0]['contact_id'] ?? 0);
 
             if (($contact_id > 0) && !empty($viewer['contacts'])) {
                 $contact = ws_refs_resolve($viewer, array(array('sigil' => '#', 'type' => 'contact', 'id' => $contact_id)))['contact:' . $contact_id] ?? null;
@@ -2179,10 +2179,10 @@ function ws_watch_order_customer($order_id)
 {
     $erp = function_exists('pg_schema_has') && pg_schema_has('orders', 'erp_account_id');
     $type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
-    $row = db_item("SELECT contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $row = db_item("SELECT id, order_date, contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return array(
-        'contact_id'     => is_array($row) ? (int) $row['contact_id'] : 0,
+        'contact_id'     => is_array($row) ? (int) pg_contact_since_rows('orders', array($row))[0]['contact_id'] : 0,
         'user_id'        => is_array($row) ? pg_order_rights_user_id($row) : 0,
         'erp_account_id' => (is_array($row) && $erp) ? (int) $row['erp_account_id'] : 0,
     );
@@ -2219,7 +2219,7 @@ function ws_watch_channels($type, $id)
     }
 
     if ($customer['contact_id'] > 0) {
-        $where[] = "contact_id = '" . $customer['contact_id'] . "'";
+        $where[] = "(contact_id = '" . $customer['contact_id'] . "'" . pg_contact_since_sql('ws_channels', $customer['contact_id']) . ")";
     }
 
     if (function_exists('ws_customer_ready') && ws_customer_ready()) {
