@@ -1,7 +1,7 @@
 ---
 name: order-restore-says-missing
 description: What Restore Order says it could not give back, before and after: units missing in stock, the booking that stays cancelled, the subscription; one list of sentences, what the Workspace lacks
-module: order_restore_said, stock_sales
+module: order_restore_said, order_restore_stock, stock_sales
 ---
 
 ## Which sentences does a restore say, and who builds them?
@@ -11,6 +11,7 @@ module: order_restore_said, stock_sales
 
 ## Where do the figures come from?
 - `pg_order_restore_preview()` reads what the restore would meet now: the question's figures. `pg_order_restore_cancelled()` reads it under the order's lock before it writes and hands it on as its fourth argument, `$found`; the stock in it is then what `pg_order_stock_take_again()` really got (`products`), so a unit sold between the question and the click is named.
+- The stock's part stands in `includes/fn/order_restore_stock.php`, which `order_restore_said.php` loads: only a restore needs it, and `functions.php` has no room left (`platform/request-memory-limit.md`).
 
 ## What is said of the stock?
 - Question: "5 units are taken from the stock again, as far as it holds." and, for each product with too few, "Lamp: 3 asked, 1 in stock now."; the only product short: that sentence alone. Answer: "Lamp: 3 asked, 1 in stock at the restore."; stock enough: nothing.

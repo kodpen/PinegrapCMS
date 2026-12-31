@@ -856,6 +856,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_report_rows`: [[order-report-rows-in-parts]]
 - `order_report_saved_filters`: [[card-number-filter-last-four]]
 - `order_restore_said`: [[order-restore-says-missing]]
+- `order_restore_stock`: [[order-restore-says-missing]]
 - `order_return_paid`: [[erp-exchange-receipt-follows]], [[erp-exchange-refund-once]], [[order-exchange-press]], [[order-exchange-revenue]], [[order-rest-goods-back]]
 - `order_search`: [[order-search-own-address]], [[papers-a-year-later-hunt]]
 - `order_send_again`: [[order-sent-again]], [[toy-shop-returns-hunt]]

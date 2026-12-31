@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_stock.php');
+
 /**
  * What a restore of a cancelled order would meet now. Read it before the
  * restore: after it the order's own units and places count as sold.
