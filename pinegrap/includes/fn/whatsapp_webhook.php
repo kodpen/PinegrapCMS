@@ -460,10 +460,12 @@ function pg_whatsapp_contact_by_user_id($user_id)
         return 0;
     }
 
-    return (int) db_value("SELECT contact_id FROM whatsapp_inbox
+    $row = db_item("SELECT contact_id, received_at FROM whatsapp_inbox
         WHERE from_user_id = '" . e($user_id) . "' AND contact_id > 0
         ORDER BY received_at DESC, id DESC
         LIMIT 1");
+
+    return $row ? (int) pg_contact_since_rows('whatsapp_inbox', array($row))[0]['contact_id'] : 0;
 }
 
 /**
@@ -822,7 +824,7 @@ function pg_whatsapp_inbox_contact_rows($contact_id, $before, $limit)
     }
 
     return (array) db_items("SELECT id, received_at, contact_id, from_number, profile_name, type, body FROM whatsapp_inbox
-        WHERE contact_id = '" . (int) $contact_id . "'" . (((int) $before > 0) ? " AND received_at < '" . (int) $before . "'" : '') . "
+        WHERE contact_id = '" . (int) $contact_id . "'" . (((int) $before > 0) ? " AND received_at < '" . (int) $before . "'" : '') . pg_contact_since_sql('whatsapp_inbox', $contact_id) . "
         ORDER BY received_at DESC, id DESC
         LIMIT " . max(1, (int) $limit));
 }

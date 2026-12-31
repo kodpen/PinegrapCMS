@@ -107,7 +107,13 @@ function test_erp_no_tax_mark_is_written_where_an_invoice_is_issued()
 {
 	$order = erp_no_tax_body_for_test('includes/erp/order_bridge.php', 'erp_invoice_from_order_locked');
 	pg_assert_contains('erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features()', $order, 'an order\'s invoice');
-	pg_assert_contains('erp_no_tax_charged_sql($no_tax_charged)', $order, 'in its row');
+	pg_assert_contains("'no_tax_charged' => \$no_tax_charged,", $order, 'handed to the row\'s writer');
+
+	$several = erp_no_tax_body_for_test('includes/erp/invoice_from_orders.php', 'erp_invoice_from_orders_locked');
+	pg_assert_contains("'no_tax_charged' => erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features()", $several, 'an invoice for several orders');
+
+	$row = erp_no_tax_body_for_test('includes/erp/order_bridge.php', 'erp_order_invoice_write');
+	pg_assert_contains("erp_no_tax_charged_sql(\$head['no_tax_charged'])", $row, 'in the row of both');
 
 	$typed = erp_no_tax_body_for_test('includes/erp/invoice_manual.php', 'erp_invoice_issue');
 	pg_assert_contains('erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features()', $typed, 'a typed invoice');

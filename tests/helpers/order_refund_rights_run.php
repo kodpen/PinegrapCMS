@@ -35,6 +35,7 @@ function date($format, $at = null) { return \date($format, ($at === null) ? time
 function strtotime($text, $from = null) { return \strtotime($text, ($from === null) ? time() : (int) $from); }
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('BASE_CURRENCY_CODE', 'USD');
 define('ERP_ENABLED', true);
 define('ECOMMERCE_REWARD_PROGRAM', false);

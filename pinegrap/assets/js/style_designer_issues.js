@@ -260,6 +260,9 @@ StyleDesigner.definePart('issues', function (K) {
             state.waiting--;
             if (state.waiting <= 0) settle();
             else _isDraw();
+        }, {
+            // A window closed or checked again leaves the queue's places.
+            wanted: function () { return run === state.run && !!state.el; }
         }]).catch(_isFailed);
     }
 

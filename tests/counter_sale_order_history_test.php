@@ -48,6 +48,7 @@ function _csoh_run($script)
 
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE form_data (order_id INTEGER, order_item_id INTEGER, file_id INTEGER, form_id INTEGER)");

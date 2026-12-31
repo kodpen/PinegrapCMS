@@ -304,7 +304,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.page_id AS field_page_id,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                     . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
-                    . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
+                    . pg_tr_field_on_column() . "
                     files.name          AS file_name
                  FROM form_data
                  LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -1331,7 +1331,13 @@ function pg_coll_switch_set($user, $page_id, $on)
     $page_id = (int)$page_id;
     if (!pg_coll_switch_may_set($user, $page_id)) return false;
     $flag = !empty($on) ? '1' : '0';
-    return (bool)db("UPDATE custom_form_pages SET collection = '$flag' WHERE page_id = '$page_id'");
+    $done = (bool)db("UPDATE custom_form_pages SET collection = '$flag' WHERE page_id = '$page_id'");
+    // A field only staff see is in the translation of a collection alone.
+    if ($done) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_form_fields_saved($page_id);
+    }
+    return $done;
 }
 
 // The duration kind: how a length is read, stored, shown, sorted and filtered.

@@ -372,6 +372,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_periods.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');

@@ -1342,8 +1342,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-486.md: Which orders may stand on one invoice? (owner, 2026-12-30, poll 13573)
 - decisions-made-product-487.md: How are the seven automatic e-mails without a flow start set up? (owner, 2026-12-30, poll 13602)
 - decisions-made-product-488.md: What new work comes before 2026.11.0 is cut? (owner, 2026-12-30)
-- decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30, one card each)
+- decisions-made-product-488.md: Which approved steps did he pick? (owner, 2026-12-30 and 31, one card each)
 - decisions-made-product-488.md: What binds a session until the cut?
+- decisions-made-product-489.md: What do Save and Ctrl+S put on the site in the Page Design Studio? (owner, 2026-12-31, poll 13641)
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
@@ -2294,6 +2295,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it
 - commerce/eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096
 - commerce/eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096)
+- commerce/event-places-restore-note.md: How a restored order knows whether its cancel gave the event places back (note event_places_back_<order id>), orders without it, a date's bound, and what the Restore Order question says
 - commerce/event-ticket-changes-api.md: The API writes on an order reservation (move to another date, fewer pieces), what they ask, a call sent twice, a dry run, and the events reservation moved, reduced and day closed
 - commerce/event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets
 - commerce/event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say
@@ -2378,6 +2380,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out
 - commerce/order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
+- commerce/order-opt-in-nobody-asked.md: What orders.opt_in (Opt-In on View Order) holds on an order whose buyer was not at a checkout: exchange, resend, renewal, counter sale, form fee, marketplace; the update step 11.0.466
 - commerce/order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
@@ -2386,6 +2389,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left
 - commerce/order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
+- commerce/order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
 - commerce/order-returns-after-a-repair.md: A return of an old order: a repaired piece sent back and returned again (Goods went back to the customer), the return period after a later parcel, the address its e-mails use, an issued gift card
 - commerce/order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing()
 - commerce/order-returns-exempt-lines.md: What a customer may ask back, in My Account and over the API, of a product marked as having no right of withdrawal: a fault only, until the same last day; what the form says; staff not limited
@@ -2584,6 +2588,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
+- core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records by contact number leaves out what was made before that day, through one function; its list, limits, speed
 - core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
 - core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
@@ -2657,6 +2662,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip
 - core/privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer
 - core/privacy-gift-recipients.md: Personal data erasure and export: other people's orders whose recipient has the person's name with their phone number or full address; how they are matched, ticked and what an erasure replaces on them
+- core/privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays
 - core/privacy-order-places.md: Personal data erasure and export: places of other people's orders (product form answers) that carry the person's e-mail address; how they are found, ticked, emptied and exported, and what stays
 - core/privacy-person-accounts.md: Which ERP accounts the personal data export and the erasure take as the person's own (pg_privacy_person_accounts()), what is left out and counted, and the sentence staff read
 - core/privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link
@@ -2851,6 +2857,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-prototype-comments-rules.md: Prototype comments: what a later change must keep (a deleted link takes its comments, a deleted page's comments stay, personal data erase), and the architect's schema answer
 - designer/designer-prototype-overview.md: Start file of the designer-prototype-* cluster: the prototype viewer (prototype.php), its share links and the comments on them; which file holds which part
 - designer/designer-publish-check-drawing.md: The two drawings of the Publish sheet and its Publish check (PC4/PC5 boards P1-P7, plan designer-publish-ease boards A-G): where they are in git, what the owner said, what was built differently
+- designer/designer-publish-check-queue.md: How many pages the Publish check asks the server about at once (four), what a waiting page shows, and what a page shows whose check got no answer (503, 403, network)
 - designer/designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them (made easier 2026-12-12), their parts by label, which file holds each part
 - designer/designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway
 - designer/designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state
@@ -2974,6 +2981,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
 - designer/sketch-read-picture.md: "Read the picture" of the Sketch tool (SK7b): the reference picture read into proposed boxes by the browser's model, nothing sent; row, first use, busy, Keep, Discard
 - designer/staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer
+- designer/staff-field-translation-default.md: A staff-only form field comes with "Include in translation" off unless the form is a collection: values 0 / 1 / 2 of form_fields.translate_values and the one function that answers
 - designer/start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids
 - designer/studio-assistant-calls.md: The calls of the Studio's Assistant tab (ai_*): who may read a request and who may act on its proposal, the one list with the ids each call takes, how a new call is added
 - designer/style-predictor.md: The smart completion predictor assets/js/pg_style_predict.js: its API, the context object, suggestion fields, reason codes, how classes are ranked, the hand-kept hint tables, tests
@@ -3512,7 +3520,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-assistants-list.md: Site Settings › Assistants and agents, the one list "Assistants and agents" (Pinegrap AI, Claude, agents, named MCP servers): rows, state pills, "+ Add", "Try", old anchors, reads
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Assistants and agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
-- ui/settings-claude-row.md: Claude's drawer in Site Settings › Assistants and agents: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
+- ui/settings-claude-row.md: Claude's drawer in Site Settings › Assistants and agents: the sentence, the application, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 - ui/settings-crossings-rule.md: The rule for a hand-over between a Site Settings card and its Connections page (owner, poll 232): one trip, the page finishes it, it returns by itself, nothing lost, no empty page
 - ui/settings-deletion-gates.md: Site Settings › Accounts and sign-in › Deleting many at once: its two switches ("Delete everything a filter matches", the assistants' bulk deletes), what each opens, the old place
 - ui/settings-ecommerce-lines-to-homes.md: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer
@@ -3974,6 +3982,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-article-wake.md: The one wake the site sets for an article the Site keeper wrote and may publish by itself (site_keeper_article_wake.php), so that an article of a weekly duty is not a week late
 - workspace/site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject
 - workspace/site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand
+- workspace/site-keeper-before.md: What the site looks at by code before an article of the Site keeper goes live (site_keeper_before.php): no script, form or embed, living links, no second article by now; what is judged as it writes
 - workspace/site-keeper-brief-apart.md: A text a stranger wrote is never put into the user message of a Site keeper call that carries tools; how the start of its conversation, a PDF and a picture's name keep to it (#23668)
 - workspace/site-keeper-carried-on.md: The site carries on a Site keeper's run that a ceiling cut (site_keeper_carry_on.php): one single wake of its duty, when none is set, ten in a row, what each turn is told it has left
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
@@ -3988,7 +3997,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-heartbeat-service.md: What the licence service does with the field keeper of POST /licenses/verify and the mail it sends for a silent site, as its side told on 2026-12-30; what the site sends for it
 - workspace/site-keeper-heartbeat.md: What the site tells the licence service in the field keeper (site_keeper_heartbeat.php): when, which addresses are sent, and that no answer other than a refusal touches the licence
 - workspace/site-keeper-languages.md: How a post of the Site keeper gets into the site's other languages (site_keeper_languages.php): its texts are read in when it is published, the next run writes them
-- workspace/site-keeper-left-out-told.md: The step "Permission" of the Site keeper: when "no right to send e-mail" is not shown among what was left out, because the keeper's own report goes by e-mail (site_keeper_left_out.php) [decision]
+- workspace/site-keeper-left-out-told.md: The step "Permission" of the Site keeper: why what was left out does not deny the right to send e-mail; the question defines `report` (site_keeper_plan_ask.php) [decision]
 - workspace/site-keeper-licence-answer.md: What the licence's daily answer may carry for the Site keeper: ai.unattended_stop, the model versions that must not run unattended, and how the site compares them (site_keeper_model.php)
 - workspace/site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo
 - workspace/site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice
@@ -4018,6 +4027,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
+- workspace/site-keeper-short-source.md: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the feed's own "Time:" line), why a page's time is handed to nobody; #23679
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list

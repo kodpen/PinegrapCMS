@@ -14,6 +14,7 @@
  * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
  * Staff change its product, quantity and form answers on edit_subscription.php.
+ * The same two moves for every subscription of a product: edit_subscriptions.php.
  * Staff also see and choose the address the renewals are delivered to
  * (includes/fn/subscription_address_shop.php).
  *
@@ -503,6 +504,7 @@ if ($subscription_id > 0) {
 
     $output_content = '
             ' . pg_screen_toolbar(array(
+                'secondary' => (!$ready || !pg_subscription_line_ready()) ? '' : '<a class="pg-button pg-button-quiet" href="edit_subscriptions.php"><i class="bi bi-collection" aria-hidden="true"></i>' . h(lang('Skip or change for a product')) . '</a>',
                 // Below 768 px the search field is the head row and the
                 // filter form the tools row, which scrolls sideways.
                 'search'    => array(

@@ -28,6 +28,7 @@ ini_set('display_errors', '1');
 date_default_timezone_set('America/New_York');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/contact_since_none.php');
 define('ECOMMERCE_PRIVATE_FOLDER_ID', 90);
 define('MEMBERSHIP_CONTACT_GROUP_ID', 5);
 define('ECOMMERCE_GIFT_CARD_VALIDITY_DAYS', 100);

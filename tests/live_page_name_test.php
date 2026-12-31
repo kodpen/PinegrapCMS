@@ -38,6 +38,7 @@ function live_page_name_run($urls, $body)
 
 	file_put_contents($file, '<?php' . "\n"
 		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. 'require_once(PG_FUNCTIONS_DIR . "/../tests/helpers/contact_since_none.php");' . "\n"
 		. 'define("PATH", "/");' . "\n"
 		. '$GLOBALS["urls"] = ' . var_export($urls, true) . ';' . "\n"
 		. <<<'PHP'

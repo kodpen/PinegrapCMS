@@ -793,7 +793,36 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
         ORDER BY consent_log.id
         LIMIT " . (int) $limit);
 
-    return is_array($rows) ? array_map('pg_iys_push_row_read', $rows) : $rows;
+    return is_array($rows) ? array_map('pg_iys_push_row_read', pg_iys_push_rows_held($rows)) : $rows;
+}
+
+/**
+ * The rows of the push without the address and the numbers of a contact that
+ * is not the one who answered: the row is passed over and the cursor goes on.
+ * An order made under the number before is not the contact's either.
+ *
+ * @param array[] $rows
+ * @return array[]
+ */
+function pg_iys_push_rows_held(array $rows)
+{
+    $given = pg_contact_since_list(array_column($rows, 'contact_id'));
+
+    foreach ($given ? $rows : array() as $index => $row) {
+        $contact_id = (int) $row['contact_id'];
+
+        if (!isset($given[$contact_id])) {
+            continue;
+        }
+
+        if (!pg_contact_since_holds($contact_id, $row['created_at'])) {
+            $rows[$index] = array('email' => '', 'phone' => '', 'order_phone' => '') + $row;
+        } elseif (!pg_contact_since_holds($contact_id, db_value("SELECT order_date FROM orders WHERE (contact_id = '" . $contact_id . "') AND " . pg_sms_checkout_order_sql('orders')))) {
+            $rows[$index]['order_phone'] = '';
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -1112,8 +1141,8 @@ function pg_iys_apply_sms_changes($changes)
     // The contacts whose checkout answer was about the number: the billing
     // phone of their latest placed order, as pg_iys_push_number() pushes it and
     // pg_sms_marketing_permission() reads it before sending to the number.
-    $found = array_merge($found, (array) db_items(
-        "SELECT contacts.id, contacts.email_address, orders.billing_phone_number AS phone
+    $ordered = (array) db_items(
+        "SELECT contacts.id, contacts.email_address, orders.contact_id, orders.order_date, orders.billing_phone_number AS phone
         FROM orders
         JOIN contacts ON contacts.id = orders.contact_id
         WHERE
@@ -1125,7 +1154,10 @@ function pg_iys_apply_sms_changes($changes)
                 WHERE
                     (consent_log.contact_id = orders.contact_id)
                     AND (consent_log.channel = 'sms')
-                    AND (consent_log.source = 'checkout'))"));
+                    AND (consent_log.source = 'checkout'))");
+    $found = array_merge($found, array_filter(pg_contact_since_rows('orders', $ordered), function ($row) {
+        return (int) $row['contact_id'] > 0;
+    }));
 
     $contacts = pg_iys_sms_contacts_by_number($found);
 

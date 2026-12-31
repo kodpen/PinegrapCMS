@@ -290,7 +290,7 @@ function api_cart_quote_load_or_fail($id) {
 
 function api_cart_quote_answer($id, $status = 200, $link = null) {
 
-	$row = api_cart_quote_load_or_fail($id);
+	$row = pg_contact_since_rows('cart_quotes', array(api_cart_quote_load_or_fail($id)))[0];
 
 	$lines = api_cart_quote_lines(array((int)$row['id']));
 
@@ -315,7 +315,7 @@ function api_cart_quotes_list($params) {
 
 	if (isset($params['contact_id'])) {
 
-		$where[] = "q.contact_id = '" . (int)$params['contact_id'] . "'";
+		$where[] = "q.contact_id = '" . (int)$params['contact_id'] . "'" . pg_contact_since_sql('cart_quotes', $params['contact_id'], 'q');
 
 	}
 
@@ -363,6 +363,8 @@ function api_cart_quotes_list($params) {
 		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
 
 	}
+
+	$rows = pg_contact_since_rows('cart_quotes', $rows);
 
 	$lines = api_cart_quote_lines(array_column($rows, 'id'));
 

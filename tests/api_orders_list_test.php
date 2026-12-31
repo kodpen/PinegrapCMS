@@ -241,7 +241,7 @@ function test_api_order_present_carries_the_last_change()
 function test_api_orders_list_gives_the_delivery_addresses_when_named()
 {
 	$got = pg_test_php_run('
-		define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_API_PANEL", true); define("PG_INIT_LOADED", true);
+		define("PG_FUNCTIONS_DIR", $pg_dir); require_once(PG_FUNCTIONS_DIR . "/../tests/helpers/contact_since_none.php"); define("PG_API_PANEL", true); define("PG_INIT_LOADED", true);
 		$asked = array(); $input = array(); $out = array();
 		function lang($text) { return is_array($text) ? $text["string"] : $text; }
 		function escape($text) { return addslashes($text); }

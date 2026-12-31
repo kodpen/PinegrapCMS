@@ -141,7 +141,7 @@ function shop()
 		'remaining_reservation_spots (calendar_event_id INT, recurrence_number INT, number_of_remaining_spots INT)',
 		'orders (id INT, order_number INT, status TEXT, contact_id INT, order_date INT DEFAULT 0)',
 		'order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, tax_total INT, calendar_event_id INT, recurrence_number INT, places_taken INT, piece_places INT, saved_for_later INT DEFAULT 0)',
-		'event_tickets (id INTEGER PRIMARY KEY, order_item_id INT, unit INT, calendar_event_id INT, recurrence_number INT, state TEXT, code_hash TEXT)',
+		'event_tickets (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, unit INT, calendar_event_id INT, recurrence_number INT, state TEXT, code_hash TEXT)',
 		'event_ticket_checkins (ticket_id INT, recurrence_number INT)',
 		'order_refunds (order_id INT, refund_type TEXT, notes TEXT)',
 		'order_returns (id INT, refunded_at INT)',
@@ -170,7 +170,7 @@ function line($id, $product, $quantity, $event, $date, $status = 'complete')
 	pg_reservation_spots_write($event, $date, 'take', $quantity * $piece, $initial, $had, $id, 0, $piece);
 
 	for ($unit = 1; $unit <= $quantity; $unit++) {
-		db_q("INSERT INTO event_tickets (order_item_id, unit, calendar_event_id, recurrence_number, state, code_hash) VALUES (?, ?, ?, ?, 'valid', ?)", array($id, $unit, $event, $date, $id . ':' . $unit));
+		db_q("INSERT INTO event_tickets (order_id, order_item_id, unit, calendar_event_id, recurrence_number, state, code_hash) VALUES (?, ?, ?, ?, ?, 'valid', ?)", array($id, $id, $unit, $event, $date, $id . ':' . $unit));
 	}
 }
 

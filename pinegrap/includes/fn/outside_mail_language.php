@@ -140,7 +140,7 @@ function pg_outside_mail_language(array $person)
     $account = '';
 
     if (($contact_id > 0) && pg_schema_has('erp_accounts', 'language')) {
-        $account = (string) db_value("SELECT language FROM erp_accounts WHERE (contact_id = '" . $contact_id . "') AND (language != '') ORDER BY id LIMIT 1");
+        $account = (string) db_value("SELECT language FROM erp_accounts WHERE (contact_id = '" . $contact_id . "')" . pg_contact_since_sql('erp_accounts', $contact_id) . " AND (language != '') ORDER BY id LIMIT 1");
     }
 
     return pg_outside_mail_language_pick((string) ($person['language'] ?? ''), pg_outside_mail_last_order($person), $account, $source, $served);

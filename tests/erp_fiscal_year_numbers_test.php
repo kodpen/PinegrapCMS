@@ -214,7 +214,7 @@ function test_erp_fiscal_year_numbers_every_document_hands_over_its_date()
 		}
 	}
 
-	pg_assert_same(7, $calls, 'invoice, order invoice, return, delivery note, quote, purchase order and receipt');
+	pg_assert_same(8, $calls, 'invoice, order invoice, invoice for several orders, return, delivery note, quote, purchase order and receipt');
 }
 
 function erp_fiscal_year_numbers_test_state(array $over = array())

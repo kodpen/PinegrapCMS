@@ -23,7 +23,7 @@ module: mailchimp_sync
 
 ## Whose purchase is a counter sale?
 - Its buyer's, the order's contact (`pg_mailchimp_counter_sale_buyer()`): the contact's e-mail address and place (business, else home); the order's `user_id` is the cashier (#19236).
-- It never subscribes: nobody is asked at the till, and `orders.opt_in` starts at 1.
+- It never subscribes: nobody is asked at the till (`orders.opt_in` is 0, `commerce/order-opt-in-nobody-asked.md`).
 - `orders_count` and `total_spent` read `pg_order_rights_orders_sql()` of the account; without an account, the orders under the address and the counter sales of the contacts with it. A cashier's own site order no longer counts what they rang up.
 
 ## Which opt-in does an order send to MailChimp?

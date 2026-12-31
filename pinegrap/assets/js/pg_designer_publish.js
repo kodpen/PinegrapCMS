@@ -338,31 +338,52 @@ var PgDesignerPublish = (function () {
         return out;
     }
 
-    // What a row's result says, from its summary: `kind` its look (run, ok,
-    // warn, bad, none), `text` its data-sdp-text key, `n` the count it
-    // names. A page being checked is `run`; a page not ticked has none. A
-    // page with blocking findings says "n blocking"; its others are listed
-    // inside.
+    // What a summary does not know: 'result-failed' when a check got no
+    // answer (the server was busy, the connection broke), otherwise
+    // 'result-unrendered' when the draft did not render, '' for nothing.
+    function gapOf(sum) {
+        if (!sum) return '';
+        if (sum.state === 'failed' || sum.unread) return 'result-failed';
+        return sum.unrendered ? 'result-unrendered' : '';
+    }
+
+    // What a row's result says, from its summary: `kind` its look (wait,
+    // run, ok, warn, bad, gap), `text` its data-sdp-text key, `n` the count
+    // it names, `gap` what it does not know (gapOf()). `busy` is 'wait' for
+    // a page whose turn to be checked has not come, true or 'run' for one
+    // being checked; a page not ticked has no result. A page with blocking
+    // findings says "n blocking"; its others are listed inside.
     function result(sum, busy) {
-        if (busy) return { kind: 'run', text: 'checking', n: 0 };
+        if (busy === 'wait') return { kind: 'wait', text: 'waiting', n: 0, gap: '' };
+        if (busy) return { kind: 'run', text: 'checking', n: 0, gap: '' };
         if (!sum) return null;
-        if (sum.state === 'block') return { kind: 'bad', text: 'result-block', n: sum.block || 0 };
-        if (sum.state === 'look') return { kind: 'warn', text: 'result-look', n: sum.look || 0 };
-        if (sum.state === 'ready') return { kind: 'ok', text: 'result-ready', n: 0 };
-        return { kind: 'none', text: 'result-failed', n: 0 };
+        var gap = gapOf(sum);
+        if (sum.state === 'block') return { kind: 'bad', text: 'result-block', n: sum.block || 0, gap: gap };
+        if (sum.state === 'look') return { kind: 'warn', text: 'result-look', n: sum.look || 0, gap: gap };
+        if (gap) return { kind: 'gap', text: gap, n: 0, gap: gap };
+        return { kind: 'ok', text: 'result-ready', n: 0, gap: '' };
+    }
+
+    // The ticked pages (`on`) with a check that got no answer.
+    function unreadKeys(sums, on) {
+        return Object.keys(sums || {}).filter(function (k) { return has(on, k) && gapOf(sums[k]) === 'result-failed'; });
     }
 
     // The suggestions view's counting line from a page's summary: its
     // data-sdp-text key and the counts it names (`n` to look at, `b`
-    // blocking); "Checking…" while the page is checked (`busy`).
+    // blocking); "Checking…" or "Waiting" while the page is checked (`busy`,
+    // as result() reads it). `gap`: the words added when a check beside
+    // them got no answer.
     function sugCount(sum, busy) {
-        if (busy) return { text: 'checking', n: 0, b: 0 };
-        if (!sum || sum.state === 'failed') return { text: 'result-failed', n: 0, b: 0 };
+        if (busy) return { text: busy === 'wait' ? 'waiting' : 'checking', n: 0, b: 0, gap: '' };
+        if (!sum || sum.state === 'failed') return { text: 'result-failed', n: 0, b: 0, gap: '' };
         var b = sum.block || 0;
         var n = sum.look || 0;
-        if (b) return { text: n ? 'sug-block' : 'result-block', n: n ? n : b, b: b };
-        if (n) return { text: n === 1 ? 'sug-1' : 'sug-n', n: n, b: 0 };
-        return { text: 'sug-none', n: 0, b: 0 };
+        var gap = gapOf(sum);
+        var more = gap ? 'sug-gap' : '';
+        if (b) return { text: n ? 'sug-block' : 'result-block', n: n ? n : b, b: b, gap: more };
+        if (n) return { text: n === 1 ? 'sug-1' : 'sug-n', n: n, b: 0, gap: more };
+        return { text: gap || 'sug-none', n: 0, b: 0, gap: '' };
     }
 
     // The head's counting line: its data-sdp-text key and the counts it
@@ -395,7 +416,8 @@ var PgDesignerPublish = (function () {
     var placing = {};   // drafts opened without a folder: key => the sentence that says so
     var saving = false;
     var results = {};   // the Publish check: key => summary
-    var pending = {};   // key => true while the page is checked
+    var pending = {};   // key => 'wait' or 'run' while the page is checked
+    var shut = false;   // the sheet is closed: its waiting pages lose their turn
     var openKey = '';   // the page whose suggestions are the second view
     var unfold = false; // the unchanged pages are listed
     var round = 0;      // answers of an earlier opening are dropped
@@ -434,22 +456,82 @@ var PgDesignerPublish = (function () {
         return { blocked: blockedKeys(), pending: pending };
     }
 
-    // Checks the ticked pages that have no result yet.
-    function ask(keys) {
+    // Checks the ticked pages that have no result yet, a few at a time (the
+    // check's queue). `fresh`: "Check again", whatever answer is kept.
+    function ask(keys, fresh) {
         if (!bridge || typeof bridge.check !== 'function') return;
         var todo = (keys || []).filter(function (k) { return !has(results, k) && !has(pending, k); });
         if (!todo.length) return;
-        todo.forEach(function (k) { pending[k] = true; });
+        todo.forEach(function (k) { pending[k] = 'wait'; });
         var mine = round;
+        var asked = function (key) { return mine === round && has(pending, key); };
         bridge.check(todo, function (key, sum) {
-            if (mine !== round || !has(pending, key)) return;
+            if (!asked(key)) return;
             delete pending[key];
             results[key] = sum || { state: 'failed' };
+            var reason = has(anyway, key);
             settleAnyway(key);
             // A blocking page is unticked until "Publish anyway".
             if (results[key].state === 'block' && !has(anyway, key)) delete checked[key];
-            if (!saving) draw();
+            // Its reason field went with the answer: the whole list then.
+            redraw(key, reason !== has(anyway, key));
+        }, {
+            fresh: !!fresh,
+            wanted: function (key) { return !shut && asked(key); },
+            state: function (key, what) {
+                if (!asked(key) || pending[key] === what) return;
+                pending[key] = what;
+                redraw(key, false);
+            }
         });
+    }
+
+    // The sheet shown again after a window that took its place: the pages
+    // that lost their turn are asked about once more.
+    function resume() {
+        if (!shut) return;
+        shut = false;
+        var keys = Object.keys(pending);
+        pending = {};
+        ask(keys);
+    }
+
+    // Unticked, a page still waiting is not checked.
+    function untick(key) {
+        delete checked[key];
+        if (pending[key] === 'wait') delete pending[key];
+    }
+
+    // "Check again" on a row or in the foot.
+    function askAgain(keys) {
+        keys.forEach(function (k) { delete results[k]; });
+        ask(keys, true);
+        keys.forEach(function (k) { redraw(k, false); });
+    }
+
+    // One page's result changed: only its row is drawn again, so the list
+    // keeps its place and the focus while the answers come in. `all`: its
+    // surroundings changed too.
+    function redraw(key, all) {
+        var root = el();
+        var list = root ? root.querySelector('[data-sdp-list]') : null;
+        if (saving || !list) return;
+        if (sugOpen()) {
+            if (key === openKey) draw(); else sync();
+            return;
+        }
+        var row = current.filter(function (r) { return r.key === key; })[0];
+        var card = null;
+        list.querySelectorAll('.sd-publish-row[data-key]').forEach(function (n) { if (n.getAttribute('data-key') === key) card = n; });
+        if (all || vrun) {
+            var body = root.querySelector('.sd-publish-body');
+            var at = body ? body.scrollTop : 0;
+            draw();
+            if (body) body.scrollTop = at;
+            return;
+        }
+        if (row && card) card.parentNode.replaceChild(rowEl(row, card.classList.contains('sd-publish-plain')), card);
+        sync();
     }
 
     function el() { return document.getElementById('sdPublishSheet'); }
@@ -540,12 +622,14 @@ var PgDesignerPublish = (function () {
         box.checked = !!checked[r.key];
         box.disabled = !selectable(r, anyway, blocked) || !!vrun;
         box.addEventListener('change', function () {
-            if (box.checked) checked[r.key] = true; else delete checked[r.key];
+            var waited = pending[r.key] === 'wait';
+            if (box.checked) checked[r.key] = true; else untick(r.key);
             hand[r.key] = box.checked;
             // Unchecked, a draft published anyway is held again.
             if (!box.checked && has(anyway, r.key)) { delete anyway[r.key]; draw(); return; }
             // Ticked, a page is checked.
-            if (box.checked && !has(results, r.key)) { ask([r.key]); draw(); return; }
+            if (box.checked && !has(results, r.key)) { ask([r.key]); redraw(r.key, false); return; }
+            if (waited) { redraw(r.key, false); return; }
             sync();
         });
         var line = node('span', 'sd-publish-r1');
@@ -653,14 +737,37 @@ var PgDesignerPublish = (function () {
         return { text: t ? t.textContent : '', act: act };
     }
 
-    // The result on a checked row's second line: "Checking…" while it
-    // runs; "Ready to publish" and a quiet "{n} suggestions" that opens
-    // the suggestions view; "{n} blocking" with the first finding's
-    // sentence and its button, or "See them" for more than one; "Not
-    // checked".
+    // What a row says of a page whose check is not whole: "Could not be
+    // checked" with "Check again", or, quietly, "The draft did not render":
+    // an e-mail's page or a page of one record on a site without one is
+    // never drawn by the check, and asking again changes nothing. Nothing
+    // for a page that has all its answers.
+    function gapEls(r, gap) {
+        if (!gap) return [];
+        var late = gap === 'result-failed';
+        var words = node('span', late ? 'sd-publish-gap' : 'sd-publish-busy');
+        words.appendChild(icon(late ? 'bi-exclamation-triangle-fill' : 'bi-info-circle'));
+        words.appendChild(document.createTextNode(text(gap)));
+        if (!late) return [words];
+        var again = node('button', 'sd-publish-btn-line', text('check-again'));
+        again.type = 'button';
+        again.setAttribute('data-sdp-again', r.key);
+        again.addEventListener('click', function (e) {
+            e.preventDefault();
+            askAgain([r.key]);
+        });
+        return [words, again];
+    }
+
+    // The result on a checked row's second line: "Waiting" until its turn,
+    // "Checking…" while it runs; "Ready to publish" and a quiet "{n}
+    // suggestions" that opens the suggestions view; "{n} blocking" with the
+    // first finding's sentence and its button, or "See them" for more than
+    // one; gapEls() in the place of "Ready to publish", or after the
+    // blocking ones, when a check got no answer.
     function resultEls(r) {
         if (!bridge || typeof bridge.check !== 'function' || (!checked[r.key] && !has(results, r.key))) return [];
-        var how = result(results[r.key], has(pending, r.key));
+        var how = result(results[r.key], pending[r.key]);
         if (!how) return [];
         var label = text(how.text).replace('{n}', String(how.n));
         var out;
@@ -671,36 +778,41 @@ var PgDesignerPublish = (function () {
             run.appendChild(document.createTextNode(label));
             return [run];
         }
+        if (how.kind === 'wait') {
+            var turn = node('span', 'sd-publish-busy');
+            turn.appendChild(icon('bi-clock'));
+            turn.appendChild(document.createTextNode(label));
+            return [turn];
+        }
+        var gaps = gapEls(r, how.gap);
+        if (how.kind === 'gap') return gaps;
         if (how.kind === 'ok' || how.kind === 'warn') {
             var ok = node('span', 'sd-publish-ok');
             ok.appendChild(icon('bi-check-circle-fill'));
             ok.appendChild(document.createTextNode(text('result-ready')));
             // A page without a name or a folder is not ready, whatever its
             // check says.
-            out = ((r.unnamed && has(naming, r.key)) || (r.unplaced && has(placing, r.key))) ? [] : [ok];
+            out = ((r.unnamed && has(naming, r.key)) || (r.unplaced && has(placing, r.key)) || how.gap) ? [] : [ok];
             if (how.kind === 'warn') out.push(toggleEl(r, 'sd-publish-sug', label));
-            return out;
+            return out.concat(gaps);
         }
-        if (how.kind === 'bad') {
-            var bad = node('span', 'sd-publish-bad');
-            bad.appendChild(icon('bi-exclamation-octagon-fill'));
-            bad.appendChild(document.createTextNode(label));
-            if (how.n > 1) return [bad, toggleEl(r, 'sd-publish-btn-line', text('see-them'))];
-            out = [bad];
-            var first = firstBlock(r);
-            if (first && first.text) out.push(node('span', 'sd-publish-block-text', first.text));
-            if (first && first.act) {
-                var go = node('button', 'sd-publish-btn-line', first.act.textContent);
-                go.type = 'button';
-                go.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    first.act.click();
-                });
-                out.push(go);
-            }
-            return out;
+        var bad = node('span', 'sd-publish-bad');
+        bad.appendChild(icon('bi-exclamation-octagon-fill'));
+        bad.appendChild(document.createTextNode(label));
+        if (how.n > 1) return [bad, toggleEl(r, 'sd-publish-btn-line', text('see-them'))].concat(gaps);
+        out = [bad];
+        var first = firstBlock(r);
+        if (first && first.text) out.push(node('span', 'sd-publish-block-text', first.text));
+        if (first && first.act) {
+            var go = node('button', 'sd-publish-btn-line', first.act.textContent);
+            go.type = 'button';
+            go.addEventListener('click', function (e) {
+                e.preventDefault();
+                first.act.click();
+            });
+            out.push(go);
         }
-        return [toggleEl(r, 'sd-publish-sug', label)];
+        return out.concat(gaps);
     }
 
     // Whether the sheet shows a page's suggestions (its second view).
@@ -717,7 +829,7 @@ var PgDesignerPublish = (function () {
             var run = node('div', 'sd-publish-findings sd-publish-busy');
             run.appendChild(node('span', 'spinner-border spinner-border-sm'));
             run.firstChild.setAttribute('aria-hidden', 'true');
-            run.appendChild(document.createTextNode(text('checking')));
+            run.appendChild(document.createTextNode(text(pending[openKey] === 'wait' ? 'waiting' : 'checking')));
             list.appendChild(run);
             return true;
         }
@@ -953,20 +1065,27 @@ var PgDesignerPublish = (function () {
         var cnt = root.querySelector('[data-sdp-count]');
         var sug = sugOpen();
         if (cnt && sug) {
-            var sc = sugCount(results[openKey], has(pending, openKey));
-            cnt.textContent = text(sc.text).replace('{n}', String(sc.n)).replace('{b}', String(sc.b));
+            var sc = sugCount(results[openKey], pending[openKey]);
+            cnt.textContent = text(sc.text).replace('{n}', String(sc.n)).replace('{b}', String(sc.b)) + (sc.gap ? ' · ' + text(sc.gap) : '');
         } else if (cnt) {
             var goN = rows.filter(going).length;
             var heldN = rows.filter(function (r) { return going(r) && has(checkState().blocked, r.key) && !has(anyway, r.key); }).length;
             var cl = countLine(goN, n, heldN);
             cnt.textContent = text(cl.text).replace('{n}', String(cl.n)).replace('{b}', String(cl.b));
         }
+        // The foot: how many pages are being checked, then how many could
+        // not be, with "Check again" for all of them.
         var busyN = Object.keys(pending).length;
+        var unread = busyN ? [] : unreadKeys(results, checked);
         var wait = root.querySelector('[data-sdp-checking]');
         if (wait) {
-            wait.classList.toggle('d-none', !busyN);
+            wait.classList.toggle('d-none', !busyN && (!unread.length || sug));
             var wt = wait.querySelector('[data-sdp-checking-text]');
-            if (wt) wt.textContent = text('checking-n').replace('{n}', String(busyN));
+            var said = busyN ? text('checking-n').replace('{n}', String(busyN))
+                : (unread.length ? text(unread.length === 1 ? 'unread-1' : 'unread-n').replace('{n}', String(unread.length)) : '');
+            if (wt && wt.textContent !== said) wt.textContent = said;
+            var wa = wait.querySelector('[data-sdp-act="again"]');
+            if (wa) wa.classList.toggle('d-none', !unread.length);
         }
         var note = root.querySelector('[data-sdp-hold-note]');
         if (note) note.classList.toggle('d-none', !p.hold.length || sug);
@@ -1518,6 +1637,10 @@ var PgDesignerPublish = (function () {
     function bind(root) {
         if (root._sdpBound) return;
         root._sdpBound = true;
+        if (window.pgUI) {
+            pgUI.dialog.on(root, 'hidden', function (e) { if (e.target === root) shut = true; });
+            pgUI.dialog.on(root, 'shown', function (e) { if (e.target === root) resume(); });
+        }
         root.addEventListener('click', function (e) {
             var b = e.target.closest('[data-sdp-act]');
             if (!b || b.disabled || !bridge) return;
@@ -1528,7 +1651,7 @@ var PgDesignerPublish = (function () {
                 // second press unticks them.
                 var all = rows.filter(function (r) { return going(r) && selectable(r, anyway, blockedKeys()); }).map(function (r) { return r.key; });
                 var every = all.every(function (k) { return checked[k]; });
-                all.forEach(function (k) { if (every) delete checked[k]; else checked[k] = true; hand[k] = !every; });
+                all.forEach(function (k) { if (every) untick(k); else checked[k] = true; hand[k] = !every; });
                 ask(Object.keys(checked));
                 draw();
             } else if (act === 'publish') {
@@ -1574,6 +1697,8 @@ var PgDesignerPublish = (function () {
                 };
                 busy(true);
                 setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); }, function () { report(null); });
+            } else if (act === 'again') {
+                if (!saving && !vrun) askAgain(unreadKeys(results, checked));
             } else if (act === 'back') {
                 // The pick view, its ticks as they were.
                 var was = openKey;
@@ -1620,6 +1745,7 @@ var PgDesignerPublish = (function () {
         readPlacing();
         results = {};
         pending = {};
+        shut = false;
         round++;
         openKey = b.reopen ? String(b.reopen) : '';
         // "Back to Publish" to an unchanged page opens the fold.
@@ -1672,5 +1798,5 @@ var PgDesignerPublish = (function () {
     }
 
     return { defaults: defaults, cameBack: cameBack, anywayStays: anywayStays, plan: plan, nameless: nameless, placeless: placeless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
-             sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
+             unreadKeys: unreadKeys, sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();

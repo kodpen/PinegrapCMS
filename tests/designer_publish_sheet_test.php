@@ -283,28 +283,37 @@ function test_designer_publish_sheet_plan_check_results()
 }
 
 // What a row's result says: busy, Ready, n to look at, n blocking (with the
-// looks inside), or not checked; a failed check alone changes nothing.
+// looks inside), or not checked; a check without an answer shows beside
+// them and is never Ready.
 function test_designer_publish_sheet_result_label()
 {
 	$got = designer_publish_sheet_test_eval('['
 		. 'PgDesignerPublish.result(null, true),'
-		. 'PgDesignerPublish.result({ state: "ready", block: 0, look: 0, failed: 1 }),'
+		. 'PgDesignerPublish.result({ state: "ready", block: 0, look: 0, failed: 0 }),'
 		. 'PgDesignerPublish.result({ state: "look", block: 0, look: 3 }),'
 		. 'PgDesignerPublish.result({ state: "block", block: 2, look: 4 }),'
 		. 'PgDesignerPublish.result({ state: "failed" }),'
-		. 'PgDesignerPublish.result(null, false)'
+		. 'PgDesignerPublish.result(null, false),'
+		. 'PgDesignerPublish.result(null, "wait"),'
+		. 'PgDesignerPublish.result({ state: "unread", block: 0, look: 0, failed: 2, unread: 2, unrendered: 0 }),'
+		. 'PgDesignerPublish.result({ state: "unread", block: 0, look: 0, failed: 1, unread: 0, unrendered: 1 }),'
+		. 'PgDesignerPublish.result({ state: "look", block: 0, look: 3, failed: 1, unread: 1, unrendered: 0 })'
 		. ']');
 
 	if ($got === null) {
 		return;
 	}
 
-	pg_assert_same(array('kind' => 'run', 'text' => 'checking', 'n' => 0), $got[0]);
-	pg_assert_same(array('kind' => 'ok', 'text' => 'result-ready', 'n' => 0), $got[1]);
-	pg_assert_same(array('kind' => 'warn', 'text' => 'result-look', 'n' => 3), $got[2]);
-	pg_assert_same(array('kind' => 'bad', 'text' => 'result-block', 'n' => 2), $got[3]);
-	pg_assert_same(array('kind' => 'none', 'text' => 'result-failed', 'n' => 0), $got[4]);
+	pg_assert_same(array('kind' => 'run', 'text' => 'checking', 'n' => 0, 'gap' => ''), $got[0]);
+	pg_assert_same(array('kind' => 'ok', 'text' => 'result-ready', 'n' => 0, 'gap' => ''), $got[1]);
+	pg_assert_same(array('kind' => 'warn', 'text' => 'result-look', 'n' => 3, 'gap' => ''), $got[2]);
+	pg_assert_same(array('kind' => 'bad', 'text' => 'result-block', 'n' => 2, 'gap' => ''), $got[3]);
+	pg_assert_same(array('kind' => 'gap', 'text' => 'result-failed', 'n' => 0, 'gap' => 'result-failed'), $got[4]);
 	pg_assert_same(null, $got[5], 'a page not ticked has no result');
+	pg_assert_same(array('kind' => 'wait', 'text' => 'waiting', 'n' => 0, 'gap' => ''), $got[6], 'its turn has not come');
+	pg_assert_same(array('kind' => 'gap', 'text' => 'result-failed', 'n' => 0, 'gap' => 'result-failed'), $got[7], 'no answer');
+	pg_assert_same(array('kind' => 'gap', 'text' => 'result-unrendered', 'n' => 0, 'gap' => 'result-unrendered'), $got[8], 'the draft did not render');
+	pg_assert_same(array('kind' => 'warn', 'text' => 'result-look', 'n' => 3, 'gap' => 'result-failed'), $got[9], 'suggestions, and a check without an answer');
 }
 
 // The reason a blocking page is published anyway: plain text on one line,
@@ -484,17 +493,25 @@ function test_designer_publish_sheet_suggestions_view()
 		. 'PgDesignerPublish.sugCount({ state: "block", block: 2, look: 0 }),'
 		. 'PgDesignerPublish.sugCount({ state: "ready", block: 0, look: 0 }),'
 		. 'PgDesignerPublish.sugCount({ state: "failed" }),'
-		. 'PgDesignerPublish.sugCount(null)'
+		. 'PgDesignerPublish.sugCount(null),'
+		. 'PgDesignerPublish.sugCount({ state: "unread", block: 0, look: 0, failed: 2, unread: 2 }),'
+		. 'PgDesignerPublish.sugCount({ state: "look", block: 0, look: 2, failed: 1, unread: 1 }),'
+		. 'PgDesignerPublish.sugCount({ state: "unread", block: 0, look: 0, failed: 1, unrendered: 1 }),'
+		. 'PgDesignerPublish.sugCount(undefined, "wait")'
 		. ']');
 
 	if ($got !== null) {
-		pg_assert_same(array('text' => 'sug-n', 'n' => 16, 'b' => 0), $got[0]);
-		pg_assert_same(array('text' => 'sug-1', 'n' => 1, 'b' => 0), $got[1]);
-		pg_assert_same(array('text' => 'sug-block', 'n' => 15, 'b' => 1), $got[2]);
-		pg_assert_same(array('text' => 'result-block', 'n' => 2, 'b' => 2), $got[3], 'blocking findings alone');
-		pg_assert_same(array('text' => 'sug-none', 'n' => 0, 'b' => 0), $got[4], 'everything put right');
-		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0), $got[5]);
-		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0), $got[6]);
+		pg_assert_same(array('text' => 'sug-n', 'n' => 16, 'b' => 0, 'gap' => ''), $got[0]);
+		pg_assert_same(array('text' => 'sug-1', 'n' => 1, 'b' => 0, 'gap' => ''), $got[1]);
+		pg_assert_same(array('text' => 'sug-block', 'n' => 15, 'b' => 1, 'gap' => ''), $got[2]);
+		pg_assert_same(array('text' => 'result-block', 'n' => 2, 'b' => 2, 'gap' => ''), $got[3], 'blocking findings alone');
+		pg_assert_same(array('text' => 'sug-none', 'n' => 0, 'b' => 0, 'gap' => ''), $got[4], 'everything put right');
+		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0, 'gap' => ''), $got[5]);
+		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0, 'gap' => ''), $got[6]);
+		pg_assert_same(array('text' => 'result-failed', 'n' => 0, 'b' => 0, 'gap' => ''), $got[7], 'never "Nothing left to look at"');
+		pg_assert_same(array('text' => 'sug-n', 'n' => 2, 'b' => 0, 'gap' => 'sug-gap'), $got[8], 'the suggestions are not everything');
+		pg_assert_same(array('text' => 'result-unrendered', 'n' => 0, 'b' => 0, 'gap' => ''), $got[9]);
+		pg_assert_same(array('text' => 'waiting', 'n' => 0, 'b' => 0, 'gap' => ''), $got[10]);
 	}
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
@@ -530,7 +547,7 @@ function test_designer_publish_sheet_suggestions_while_checked()
 	pg_assert_true($got[1], 'a checked page shows it');
 	pg_assert_false($got[2], 'a page neither checked nor being checked has none');
 	pg_assert_false($got[3], 'no page open, no view');
-	pg_assert_same(array('text' => 'checking', 'n' => 0, 'b' => 0), $got[4], 'the counting line says Checking…');
+	pg_assert_same(array('text' => 'checking', 'n' => 0, 'b' => 0, 'gap' => ''), $got[4], 'the counting line says Checking…');
 }
 
 // The head's counting line: one ticked page of several going on the site
@@ -597,6 +614,21 @@ function test_designer_publish_sheet_anyway_after_coming_back()
 	}
 
 	pg_assert_same(array('stay', 'stay', 'new', 'new', 'new', 'done', 'stay', 'new'), $got);
+}
+
+// The foot's line once nothing is being checked: how many of the ticked
+// pages have a check without an answer.
+function test_designer_publish_sheet_unread_pages()
+{
+	$got = designer_publish_sheet_test_eval('PgDesignerPublish.unreadKeys('
+		. '{ a: { state: "ready" }, b: { state: "unread", unread: 2 }, c: { state: "failed" }, d: { state: "look", look: 1, unread: 1 }, e: { state: "failed" }, f: { state: "unread", unread: 0, unrendered: 1 } },'
+		. '{ a: true, b: true, c: true, d: true, f: true })');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('b', 'c', 'd'), $got, 'an unticked page and a draft that did not render are not counted');
 }
 
 // The rows of a design whose running experiment's variant changed: `v` the

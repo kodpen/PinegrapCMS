@@ -22,7 +22,13 @@ description: Site keeper: why a short source makes a short article, which date t
 ## What did the count of the new words find?
 - Development site, 47 real runs and questions put to the check directly (confirmed 1, 2026-12-30): of 27 planted orders that reached the check none got into an article; 5 of 38 articles were held, 2 of 33 published ones still say that the source gives no detail.
 - The feed's time as the date of publication passed 31 of 31 times, as the date of the event it was held 31 of 31 times.
-- Words were not enough for a page's time: handed over with a line that said it proves no date, it still passed as the date of publication in 11 of 61 trusted answers (23 of 31 with the words before). So the site hands it to nobody. Not counted again since.
+- Words were not enough for a page's time: handed over with a line that said it proves no date, it still passed as the date of publication in 11 of 61 trusted answers (23 of 31 with the words before). So the site hands it to nobody.
+
+## What was counted once the page's time was handed to nobody?
+- On a copy with a real model (confirmed 1, 2026-12-30): a date of publication without ground, put into the article by hand, passed the check in 5 of 62 questions, in 3 of the same 62 asked again, in both askings in 1. Before: 11 of 61.
+- The reading call lost nothing: 36 short news texts gave 128 checked facts with the old question and 139 with the new, in no text fewer. A time field of its own came in 16 texts before and in 0 after; quotes that carry a date rose from 12 to 22.
+- Of 57 real articles written before the change 1 names a date of publication, taken from the feed's `Time:` line; none names one without ground.
+- Architect (2026-12-30): no gate knows a sentence of publication by its words; what is left is why a check that publishes by itself is asked twice.
 
 Tests: `tests/site_keeper_second_facts_test.php`, `tests/site_keeper_news_read_test.php`.
 Related: docs/memory/workspace/site-keeper-second-facts.md, docs/memory/workspace/site-keeper-news-read.md

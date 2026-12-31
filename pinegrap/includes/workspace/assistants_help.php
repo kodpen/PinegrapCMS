@@ -4,7 +4,7 @@
  *
  * Workspace - the help of Site Settings > Assistants and agents: one line
  * for each of Pinegrap AI, Workspace agents, MCP servers, Voice and Canvas
- * templates, with "How does this work?" opening a drawer of numbered steps
+ * templates and a Site keeper not set up yet, with "How does this work?" opening a drawer of numbered steps
  * that holds what more there is to say. Claude's row has its own set-up
  * drawer (includes/workspace/claude.php). The lines and steps are pure but
  * for lang(); the drawers are drawn by includes/settings/workspace_assistants.php.
@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assistants_help_keys()
 {
-    return array('ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates');
+    return array('ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-keeper');
 }
 
 /**
@@ -49,6 +49,10 @@ function ws_assistants_help_line($key)
             return lang('Voice messages in the channels are written out as text, so they can be read and searched.');
         case 'ws-canvas-templates':
             return lang('An agent makes a new canvas from a template, filling its named layers with words and pictures.');
+        case 'ws-keeper':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+
+            return ws_site_keeper_sentence();
     }
 
     return '';
@@ -73,6 +77,8 @@ function ws_assistants_guide_title($key)
             return lang('How voice transcripts work');
         case 'ws-canvas-templates':
             return lang('How canvas templates work');
+        case 'ws-keeper':
+            return lang('How the Site keeper works');
     }
 
     return '';
@@ -209,6 +215,23 @@ function ws_assistants_guide_steps($key)
                 array(
                     'title' => lang('Take one off the list'),
                     'text'  => lang('Untick it here and save.'),
+                ),
+            );
+
+        case 'ws-keeper':
+            return array(
+                array(
+                    'title' => lang('Choose the assistant'),
+                    'text'  => lang('It works while nobody is signed in, so it has to pass its test first.'),
+                ),
+                array(
+                    'title' => lang('Give it duties'),
+                    'text'  => lang('Pick ready duties or write your own. Say what it does and when. In the next step you see exactly what it may do; nothing starts before you allow it.'),
+                ),
+                array(
+                    'title' => lang('Allow what it may do'),
+                    'text'  => lang('Its duties, its permission, its reports and its notebook stand on its own screen, where you can change them, pause it or remove it.'),
+                    'link'  => array('site_keeper.php', 'bi-house-check', lang('Set up the Site keeper')),
                 ),
             );
     }

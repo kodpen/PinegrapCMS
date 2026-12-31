@@ -621,7 +621,7 @@ function pg_cart_recovery_left_cart($order_id, $contact_id, $now)
             FROM orders
             WHERE
                 (orders.contact_id = ?)
-                AND (orders.status = 'incomplete')
+                AND (orders.status = 'incomplete')" . pg_contact_since_sql('orders', $contact_id) . "
                 AND " . pg_cart_started_sql() . (pg_schema_has('orders', 'type') ? "
                 AND (orders.type <> 'local')" : '') . "
                 AND EXISTS (
