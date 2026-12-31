@@ -3963,6 +3963,7 @@
     "A run on a task is answered with text only: it is written on the task.": "Görevdeki bir çalışma yalnızca metinle yanıtlanır: yanıt görevin üzerine yazılır.",
     "A run on the routine owner's claude.ai subscription answers the requests; each run counts against that account's daily allowance. Public channels are open to Claude, private ones only when their manager allows it.": "İstekleri, rutin sahibinin claude.ai aboneliğindeki bir çalıştırma yanıtlar; her çalıştırma o hesabın günlük hakkından düşer. Genel kanallar Claude'a açıktır, özel kanallar yalnız yöneticisi izin verirse.",
     "A run spends {var:1} tokens on average, more than the {var:2} it was planned with": "Bir çalışma ortalama {var:1} token harcıyor; planlanan {var:2} tokendan fazla",
+    "A run that searched the web first has a line of its own for the research, the writing and the check; what the research searched and read stands under it.": "Önce webde arama yapan bir çalışmada araştırma, yazım ve denetim için birer satır bulunur; araştırmanın arayıp okudukları kendi satırının altında durur.",
     "A running app's interval screen": "Bir koşu uygulamasının interval ekranı",
     "A running coach that listens to your legs": "Bacaklarınızı dinleyen bir koşu koçu",
     "A running coach that listens to your legs.": "Bacaklarınızı dinleyen bir koşu koçu.",

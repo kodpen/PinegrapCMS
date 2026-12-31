@@ -252,6 +252,11 @@ function ws_keeper_second_ask_of($job, $which)
         }
     }
 
+    if ($ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+        ws_keeper_research_check_log($job);
+    }
+
     return ($ids && ws_assist_second_request($job, ws_keeper_second_assistant((string) $job['assistant'], time()), $ids)) ? $ids : array();
 }
 

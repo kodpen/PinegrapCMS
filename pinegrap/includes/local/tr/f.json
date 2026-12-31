@@ -3234,6 +3234,7 @@
     "from the start of the list": "listenin başından",
     "from the variants": "varyantlardan",
     "from {var:1}": "{var:1} itibarıyla",
+    "from {var:1} checked fact{suffix:1}": "denetlenmiş {var:1} bilgiden",
     "from {var:1} files": "{var:1} dosyadan",
     "from {var}": "{var} boyutundan",
     "from {var} px": "{var} px ve üzeri",
