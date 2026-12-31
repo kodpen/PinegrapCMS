@@ -201,6 +201,47 @@ function pg_visitors_record_earlier(array $rows, array $period)
 }
 
 /**
+ * Whether the counter knew the record from its first viewed day of the
+ * earlier period on. The records are counted since an update, and the switch
+ * can be turned on at any time: against a period it knows in part every
+ * figure would seem to have risen. Pure.
+ *
+ * @param array[]  $views   pg_visitors_record_views()
+ * @param array[]  $counted pg_page_clicks_record_days()
+ * @param array    $period  pg_visitor_period()
+ * @param callable $since   the first day a record of the page was counted,
+ *                          '' for none; asked when the record's own days do
+ *                          not tell
+ * @return bool
+ */
+function pg_visitors_record_counted_before(array $views, array $counted, array $period, $since)
+{
+    $first = function (array $rows, $day) use ($period) {
+        $days = array_filter(array_column($rows, $day), function ($date) use ($period) {
+            return ($date >= $period['previous_from']) && ($date <= $period['previous_to']);
+        });
+
+        return $days ? (string) min($days) : '';
+    };
+    $viewed = $first($views, 'stat_date');
+    $own = $first(array_filter($counted, function ($row) {
+        return $row['kind'] === 'view';
+    }), 'day');
+
+    if ($own === '') {
+        return false;
+    }
+
+    if (($viewed === '') || ($own <= $viewed)) {
+        return true;
+    }
+
+    $start = (string) $since();
+
+    return ($start !== '') && ($start <= $viewed);
+}
+
+/**
  * The series of the chart: the views, and the clicks of each day put at its
  * first hour, as the counter keeps no hours. Pure.
  *
@@ -486,9 +527,12 @@ function pg_visitors_record(array $period, array $user, array $asked)
     $by_device = ($asked['device'] !== '');
     $hours = ($period['grain'] === 'hour');
 
-    // Before the counter kept records there is nothing to compare with, and a
+    // Days before the counter kept records are nothing to compare with, and a
     // day still open is no match for a whole one: the counter keeps no hours.
-    $matched = ($old['views'] > 0) && !($hours && ($period['to'] === date('Y-m-d')));
+    $matched = ($old['views'] > 0) && !($hours && ($period['to'] === date('Y-m-d')))
+        && pg_visitors_record_counted_before($views, $counted, $period, function () use ($page_id) {
+            return pg_designer_clicks_since($page_id, date('Y-m-d'), PG_PAGE_CLICKS_DAYS);
+        });
     $reach = pg_page_clicks_reach($sums['depths'])[10];
     $reach_before = pg_page_clicks_reach($old['depths'])[10];
     $percent = function ($share) {

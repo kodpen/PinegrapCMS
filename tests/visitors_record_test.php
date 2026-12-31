@@ -126,3 +126,30 @@ function test_visitors_record_earlier_line_is_not_cut_at_this_hour()
 	pg_assert_same(7, $series['2026-11-15 20:00']['visits'], 'after the hour of now');
 	pg_assert_same(24, count($series), 'the earlier day alone');
 }
+
+// Days nobody counted are no zeros: the counter is compared only when it was
+// already running on the first day the record was viewed.
+function test_visitors_record_counter_is_compared_from_its_start()
+{
+	$period = visitors_record_test_period();
+	$views = array(array('stat_date' => '2026-10-20', 'views' => 4), array('stat_date' => '2026-09-19', 'views' => 9), array('stat_date' => '2026-11-02', 'views' => 5));
+	$day = function ($day, $kind = 'view') {
+		return array('day' => $day, 'kind' => $kind, 'depth' => 0, 'hits' => 1);
+	};
+	$asked = 0;
+	$since = function ($first) use (&$asked) {
+		return function () use ($first, &$asked) {
+			$asked++;
+
+			return $first;
+		};
+	};
+
+	pg_assert_same('2026-10-17', $period['previous_to']);
+	pg_assert_same(true, pg_visitors_record_counted_before($views, array($day('2026-09-19')), $period, $since('')), 'counted from its first viewed day');
+	pg_assert_same(0, $asked, 'the record\'s own rows are enough');
+	pg_assert_same(false, pg_visitors_record_counted_before($views, array($day('2026-10-14')), $period, $since('2026-10-14')), 'four counted days are not thirty');
+	pg_assert_same(true, pg_visitors_record_counted_before($views, array($day('2026-10-14')), $period, $since('2026-08-01')), 'the page was counted, nobody measured came to the record');
+	pg_assert_same(false, pg_visitors_record_counted_before($views, array($day('2026-10-14', 'element')), $period, $since('')), 'never counted');
+	pg_assert_same(false, pg_visitors_record_counted_before(array(), array(), $period, $since('2026-08-01')), 'nothing before');
+}
