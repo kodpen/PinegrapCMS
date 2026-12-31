@@ -168,16 +168,6 @@
         });
     }
 
-    // A leave applied over bookings already made: their number and the way to
-    // them, as the calendar's own save says it (planItemSaved()).
-    function bookingsSaid(h, answer) {
-        var bookings = answer && answer.bookings;
-
-        if (bookings) {
-            h.toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
-        }
-    }
-
     // What the person set before this drawing is set again
     // (pg_assistant_cards.js).
     function keepChoices(place) {
@@ -235,7 +225,7 @@
     function decided(shown, button, action, choices) {
         button.disabled = true;
         shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
-            bookingsSaid(shown.h, answer);
+            shown.h.changeApplied(answer, '');
         }).catch(function (error) {
             shown.h.fail(error);
         }).then(function () {
@@ -400,7 +390,7 @@
                 if (choices) {
                     asksFirst(h, button, row).then(function (yes) {
                         if (yes) {
-                            send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
+                            send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { h.changeApplied(answer, ''); });
                         }
                     });
                 }
