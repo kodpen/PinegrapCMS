@@ -148,9 +148,10 @@ function pg_order_restore_sentences($order_id, array $found, $restored = false, 
             : '';
     }
 
+    $events = array_values(array_unique(array_column($found['places'] ?? array(), 'event_id')));
     $names = array(
         'stock'        => array('product' => 0),
-        'places'       => array('calendar_event' => 0),
+        'places'       => array('calendar_event' => (count($events) === 1) ? (int) $events[0] : 0),
         'booking'      => array('booking' => (int) ($booking['id'] ?? 0)),
         'subscription' => array('subscription' => 0),
         'preorder'     => array('product' => 0),
