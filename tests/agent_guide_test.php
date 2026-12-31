@@ -343,3 +343,37 @@ function test_agent_guide_tool_guidance_line()
 	pg_assert_contains('Answers go by field name, as forms_fields', pg_mcp_tool_guidance('forms.submission_create'), 'the form line stays');
 	pg_assert_same('', pg_mcp_tool_guide_line('meta.read'), 'start names no tools of its own');
 }
+
+// Every topic or recipe the start and "Easy to miss" name opens for the
+// reader: a line that leads to a topic is kept only while it is listed.
+function test_agent_guide_names_only_topics_that_open()
+{
+	$registry = pg_agent_guide_registry();
+	$modules = array('store', 'workspace', 'erp');
+
+	foreach (array(array(), array('content'), array('content', 'store'), array('workspace'), array('designer', 'content', 'store', 'workspace')) as $areas) {
+		$listed = array_merge(array('start'), $areas, array('panel', 'easy_to_miss'));
+		$text = pg_agent_guide_answer($registry, $listed, $modules, 'start')['body']['text'];
+
+		preg_match_all('#\b(designer|content|store|workspace)/[a-z][a-z-]+#', $text, $named);
+
+		foreach (array_unique($named[0]) as $id) {
+			pg_assert_same(200, pg_agent_guide_answer($registry, $listed, $modules, $id)['status'], implode(', ', $listed) . ': ' . $id);
+		}
+
+		foreach (array('designer', 'content', 'store', 'workspace') as $area) {
+			pg_assert_same(in_array($area, $areas, true), in_array($area, $named[1], true), implode(', ', $listed) . ': recipes of ' . $area);
+		}
+
+		pg_assert_contains('easily missed: easy_to_miss.', $text);
+	}
+}
+
+function test_agent_guide_line_of_a_topic()
+{
+	$section = array('id' => 'one', 'heading' => 'One', 'lines' => array('Always.', array('topic' => 'content', 'text' => 'Leads there.')));
+
+	pg_assert_same("## One (#one)\n- Always.\n", pg_agent_guide_section_text($section, array(), null, array('start')), 'left out while not listed');
+	pg_assert_contains('Leads there.', pg_agent_guide_section_text($section, array(), null, array('start', 'content')));
+	pg_assert_contains('Leads there.', pg_agent_guide_section_text($section, array()), 'kept for a reader with no list');
+}
