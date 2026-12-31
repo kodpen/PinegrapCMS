@@ -735,6 +735,12 @@ function erp_api_account_opening_new($account_id, $params)
 
     $entry = erp_opening_entry($account_id);
 
+    // The day of lines is changed for all of them together; their amounts are
+    // the lines' own.
+    if (!$entry && !isset($params['opening_balance']) && erp_opening_lines_rows(" AND t.account_id = '" . (int) $account_id . "'")) {
+        return array('all_lines' => true, 'doc_date' => erp_api_day($params['opening_date']));
+    }
+
     if (!$entry) {
         api_fail_validation(erp_opening_none_text($account_id), 'opening_balance');
     }

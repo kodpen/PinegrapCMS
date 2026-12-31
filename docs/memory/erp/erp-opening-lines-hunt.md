@@ -18,7 +18,6 @@ module: erp_opening_lines, erp_opening_lines_form, erp_opening_line_reminder
 - Entry, "Change", receipt, aging, account and dashboard at 1,440 and 390 px, light and dark.
 
 ## What was left?
-- The day the lines were booked on cannot be corrected (issue #23898).
 - In another currency the exchange difference is written when the account's position comes to zero, not at each line that is paid. Until then the balance differs from the open lines by it.
 - The notice after a bounced cheque counts the invoices it opened again, not the lines.
 
