@@ -115,6 +115,21 @@ function test_event_checkins_moved_series_made_one_event()
 	pg_assert_same(null, pg_event_checkins_number($before, array()));
 }
 
+// A series switched off and on again: an entry kept meanwhile goes to the date it was made on, one past midnight to the evening before.
+function test_event_checkins_moved_series_switched_on_again()
+{
+	$days = event_checkins_moved_test_weeks('2026-12-14');
+
+	pg_assert_same('2026-12-28', pg_event_checkins_day_of(strtotime('2026-12-28 19:30:00'), $days));
+	pg_assert_same('2026-12-28', pg_event_checkins_day_of(strtotime('2026-12-29 01:10:00'), $days));
+	pg_assert_same('2026-12-28', pg_event_checkins_day_of(strtotime('2026-12-28 05:00:00'), $days));
+	pg_assert_same('', pg_event_checkins_day_of(strtotime('2026-12-29 09:00:00'), $days));
+
+	$entry = event_checkins_moved_test_entry(1, 4, 2) + array('day' => '2026-12-28');
+
+	pg_assert_same(array('move' => array(), 'drop' => array()), pg_event_checkins_moved(array($entry), array(), $days, '2026-12-28'));
+}
+
 // The event screen, the API and the Workspace read the days before the event is saved and follow after.
 function test_event_checkins_moved_asked_by_every_writer()
 {

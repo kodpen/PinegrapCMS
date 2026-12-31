@@ -150,12 +150,45 @@ function pg_event_checkins_follow($event_id, array $before)
     }
 
     $of = "WHERE calendar_event_id = '" . (int) $event_id . "'";
-    $entries = (array) db_items("SELECT id, ticket_id, recurrence_number FROM event_ticket_checkins " . $of);
+    $entries = (array) db_items("SELECT id, ticket_id, recurrence_number, checked_at FROM event_ticket_checkins " . $of);
+
+    // Kept while the event was no series: its day may have changed since, so
+    // the numbers no longer tell the days.
+    if (!$before['series']) {
+        foreach ($entries as &$entry) {
+            $entry['day'] = pg_event_checkins_day_of((int) $entry['checked_at'], $after['days']);
+        }
+
+        unset($entry);
+    }
+
     $used = $before['series'] ? array() : pg_event_checkins_used($event_id, $before['days'][0]);
     $plan = pg_event_checkins_moved(array_merge($used, $entries), $before['series'] ? $before['days'] : array(), $after['days'], date('Y-m-d'));
 
     pg_event_checkins_write(array_column($entries, 'id'), $plan);
     pg_event_checkins_enter($event_id, $used, $plan);
+}
+
+/**
+ * The day of a series an entry was made on, by the time it was made: that
+ * day, or the one before for an evening that ran past midnight, as the door
+ * takes a date as over at six in the morning. Pure but for the time zone.
+ *
+ * @param int   $checked_at unix time
+ * @param array $days       date number => 'Y-m-d'
+ * @return string '' when the series has neither day
+ */
+function pg_event_checkins_day_of($checked_at, array $days)
+{
+    foreach (array($checked_at, $checked_at - 6 * 3600) as $time) {
+        $day = date('Y-m-d', $time);
+
+        if (in_array($day, $days, true)) {
+            return $day;
+        }
+    }
+
+    return '';
 }
 
 /**
