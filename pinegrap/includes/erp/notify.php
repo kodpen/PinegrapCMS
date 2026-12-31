@@ -1311,7 +1311,8 @@ function erp_overdue_notify_customers($rows, $now)
  * @return array  orders rows: id, status, paid_at, type, gift_card_short and
  *                follows_kind when they exist; an order that shares its
  *                invoice also has invoices (the ids of those documents that
- *                name it on their lines), total and returned
+ *                name it on their lines), total, returned and returns
+ *                (erp_overdue_shared_returns())
  */
 function erp_overdue_orders($rows)
 {
@@ -1342,12 +1343,37 @@ function erp_overdue_orders($rows)
     if ($shared) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
 
+        $returns = erp_overdue_shared_returns(array_unique(array_merge(...array_values($shared))));
+
         foreach (erp_overdue_orders_read(array_keys($shared), ", total, " . pg_order_erp_returned_amount_sql() . " AS returned") as $order) {
-            $orders[] = array('invoices' => $shared[(int) $order['id']]) + $order;
+            $orders[] = array('invoices' => $shared[(int) $order['id']], 'returns' => $returns[(int) $order['id']] ?? array()) + $order;
         }
     }
 
     return $orders;
+}
+
+/**
+ * What went back of each order of these invoices, by the day of the return
+ * invoice, cancelled ones left out.
+ *
+ * @param int[] $invoice_ids  invoices of several orders
+ * @return array  order id => [[date, amount], ...] by day
+ */
+function erp_overdue_shared_returns($invoice_ids)
+{
+    $returns = array();
+
+    foreach ((array) db_items("SELECT l.order_id, d.issue_date, SUM(" . erp_invoice_line_payable_sql('l') . ") AS amount
+        FROM erp_invoices d
+        INNER JOIN erp_invoice_items l ON l.invoice_id = d.id
+        WHERE d.parent_invoice_id IN (" . implode(',', array_map('intval', $invoice_ids)) . ") AND d.doc_type = 'return' AND d.status <> 'cancelled' AND l.order_id > 0
+        GROUP BY l.order_id, d.issue_date
+        ORDER BY d.issue_date ASC") as $row) {
+        $returns[(int) $row['order_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['amount']);
+    }
+
+    return $returns;
 }
 
 /**
@@ -1457,7 +1483,8 @@ function erp_overdue_unpaid_documents($rows, $orders)
  * for the orders that are paid: each its own total on the day its payment
  * came. Whether a receipt on the invoice is the money of one of them is not
  * known, so the two never count together: what is off is the larger. Goods
- * that went back are off by their return invoice already. Pure.
+ * that went back are off by their return invoice from its day on, and by the
+ * order until then. Pure.
  *
  * @param array  $orders  the invoice's rows of erp_overdue_shared_orders()
  * @param array  $booked  date, amount and, for a return invoice, returned
@@ -1471,18 +1498,35 @@ function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
     $days = array();
 
     foreach ($orders as $order) {
-        $total = (int) $order['total'] - (int) $order['returned'];
+        $left = (int) $order['total'];
 
         if ((string) $order['status'] === 'cancelled' && ($cancelled_on !== '')) {
             $day = $cancelled_on;
         } elseif ((int) $order['paid_at'] > 0) {
             $day = date('Y-m-d', (int) $order['paid_at']);
-            $total -= pg_order_short_asked($order);
+            $left -= pg_order_short_asked($order);
         } else {
             continue;
         }
 
-        $days[$day]['off'] = ($days[$day]['off'] ?? 0) + max(0, $total);
+        $later = array();
+
+        foreach ($order['returns'] ?? array(array('date' => $day, 'amount' => (int) $order['returned'])) as $return) {
+            if ((string) $return['date'] > $day) {
+                $later[] = $return;
+            } else {
+                $left -= (int) $return['amount'];
+            }
+        }
+
+        $left = max(0, $left);
+        $days[$day]['off'] = ($days[$day]['off'] ?? 0) + $left;
+
+        foreach ($later as $return) {
+            $back = min($left, (int) $return['amount']);
+            $left -= $back;
+            $days[(string) $return['date']]['off'] = ($days[(string) $return['date']]['off'] ?? 0) - $back;
+        }
     }
 
     if (!$days) {
