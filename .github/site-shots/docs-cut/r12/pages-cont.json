@@ -1,0 +1,31 @@
+{
+"slug": "pages-cont",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "<strong>Shopping Cart</strong>, <strong>Express Order</strong> and <strong>View Order</strong>, plus a",
+"new": "<strong>Order Form</strong>, <strong>Shopping Cart</strong>, the checkout steps from <strong>Shipping Address and Arrival</strong> to <strong>Order Preview</strong>, <strong>Express Order</strong> and <strong>View Order</strong>, plus a"
+},
+{
+"op": "text",
+"old": "When nothing in the cart ships, the cart skips the two shipping steps and goes straight to Billing Information.",
+"new": "When nothing in the cart ships, the cart skips the two shipping steps and goes straight to Billing Information. You can also leave the Billing Information page out; the Order Preview then <a href=\"/pages-cont#order-preview-billing\">asks for the details itself</a>."
+},
+{
+"op": "text",
+"old": "This page collects the customer's billing information during a step-by-step checkout. If you use an Express Order page, you don't need it.",
+"new": "This page collects the customer's billing information during a step-by-step checkout. If you use an Express Order page, you don't need it. For a shorter checkout you can do without it as well: see <a href=\"/pages-cont#order-preview-billing\">Checkout without a billing page</a>."
+},
+{
+"op": "section-append",
+"arg": [
+"order-preview"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"order-preview-billing\">Checkout without a billing page</h3><p>When no page of the site takes the billing details, the Order Preview asks for them itself: e-mail address, first name, last name and phone. The customer has one step less, and the order still says who bought it.</p><p>The address is asked only when something needs it:</p><ul><li>the store charges tax and a taxable item in the cart isn't shipped, for example a download;</li><li>the order goes to more than one recipient, or ships nothing, and a payment method on the page wants an address. iyzico, PayTR and most card gateways do. Stripe and PayPal are sent the e-mail address alone.</li></ul><p>In every other order with a single recipient, the delivery address counts as the billing address and nobody types it twice.</p><p>You have nothing to set up. The fields appear with the system layout, in a custom layout and in the <strong>Order Preview</strong> widget of the Page Design Studio. What the page does not ask is a company name, a tax number, a PO number or permission for marketing e-mail. If you need one of those, keep the <a href=\"/pages-cont#billing-information\">Billing Information</a> page.</p>",
+"ids": [
+"order-preview-billing"
+]
+}
+]
+}

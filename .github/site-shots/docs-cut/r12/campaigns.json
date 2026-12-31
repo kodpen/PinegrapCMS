@@ -1,0 +1,36 @@
+{
+"slug": "campaigns",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "Profiles can be chained, so a series of emails follows each visitor's own path.",
+"new": "Profiles can be chained, so a series of emails follows each visitor's own path. A <a href=\"/campaigns#automatic-sends\">flow</a> can send all of these e-mails too, and once a site has no profile left, this screen opens <strong>Automatic sends</strong> in its place."
+},
+{
+"op": "text",
+"old": "A profile is the e-mail itself, so while no profile is switched on for an action, nobody gets a message about it.",
+"new": "A profile is the e-mail itself, so while no profile is switched on for an action and no flow writes about it either, nobody gets a message."
+},
+{
+"op": "text",
+"old": "A flow can't carry these two links, nor the one in <code>^^booking_manage_url^^</code>. That is why a profile that uses one of them stays a profile when the update turns the others <a href=\"/campaigns#automatic-sends\">into flows</a>.",
+"new": "A flow that starts on <strong>A subscription renewal fails</strong> fills these fields as well, but the two links only when the e-mail goes to the customer alone, without a BCC. <code>^^booking_manage_url^^</code> still needs a profile. When the update turns profiles <a href=\"/campaigns#automatic-sends-profiles\">into flows</a>, one that uses any of these links stays a profile and goes on sending."
+},
+{
+"op": "part-after",
+"arg": [
+"automatic-sends-quick-setup"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"automatic-sends-store-mails\">The store's e-mails, ready to use</h3><p>Eight of the recipes are the e-mails most stores need sooner or later. Each one brings its own text, which you can keep or rewrite.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Recipe</th><th scope=\"col\">When it goes out</th><th scope=\"col\">Who gets it</th></tr></thead><tbody><tr><td data-cell=\"Recipe\">Remind the customer of a cart left behind</td><td data-cell=\"When it goes out\">A day after the cart is found left, unless it was ordered by then. A link in the text opens the same cart again.</td><td data-cell=\"Who gets it\">Customers who agreed to marketing e-mail</td></tr><tr><td data-cell=\"Recipe\">Tell the customer the order is shipped</td><td data-cell=\"When it goes out\">As soon as the order is marked as shipped, with the tracking numbers and what is still to come.</td><td data-cell=\"Who gets it\">The customer</td></tr><tr><td data-cell=\"Recipe\">Ask for a review of each product</td><td data-cell=\"When it goes out\">Seven days after the shipment, with a link for each product.</td><td data-cell=\"Who gets it\">Customers who agreed to marketing e-mail</td></tr><tr><td data-cell=\"Recipe\">Write about a product after it is ordered</td><td data-cell=\"When it goes out\">A day after the order. You name the product by a word of its name.</td><td data-cell=\"Who gets it\">Customers who agreed to marketing e-mail</td></tr><tr><td data-cell=\"Recipe\">Say that store credit ends soon</td><td data-cell=\"When it goes out\">Two weeks before the credit ends, unless it was spent.</td><td data-cell=\"Who gets it\">The customer</td></tr><tr><td data-cell=\"Recipe\">Say that bought access ends soon</td><td data-cell=\"When it goes out\">Seven days before the last day. The start box of the flow changes that to anything from 1 to 90 days.</td><td data-cell=\"Who gets it\">The customer</td></tr><tr><td data-cell=\"Recipe\">Tell about a new subscription price</td><td data-cell=\"When it goes out\">Before the first charge of the new amount.</td><td data-cell=\"Who gets it\">The customer</td></tr><tr><td data-cell=\"Recipe\">Tell about a changed subscription</td><td data-cell=\"When it goes out\">As soon as the product, the quantity, the amount or the next charge changes.</td><td data-cell=\"Who gets it\">The customer</td></tr></tbody></table></div><p>The flow looks again when the e-mail is due. A reminder for a cart that has been ordered since, or for credit that has been spent, isn't sent, and the run says why.</p><p>A few things to know before you switch one on:</p><ul><li>An enabled campaign profile for the same moment writes as well, so the customer can get two e-mails. Keep one of them.</li><li>Don't put a wait or a condition into the two subscription flows. Pinegrap counts a customer as told only when the flow writes every time.</li><li>The address of your cart page is written into the reminder when you make the flow. If you rename that page later, change it in the text too.</li></ul>",
+"ids": [
+"automatic-sends-store-mails"
+]
+},
+{
+"op": "text",
+"old": "A profile with a part no flow step covers keeps sending as before and is never dropped silently",
+"new": "A profile the update can't turn into a flow keeps sending as before and is never dropped silently"
+}
+]
+}

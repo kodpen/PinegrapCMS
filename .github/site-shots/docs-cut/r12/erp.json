@@ -1,0 +1,26 @@
+{
+"slug": "erp",
+"meta": "m",
+"ops": [
+{
+"op": "part-after",
+"arg": [
+"order-flow-outside"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"order-flow-one-invoice\">One invoice for several orders</h3><p>A customer who orders on account three times a week usually wants one invoice for all of it. Open <strong>Orders without an Invoice</strong>, which you reach from <a href=\"/erp#invoice-order\">Invoice an Order</a>, tick the orders and press <strong>One invoice for the selected orders</strong>.</p><p>A window shows what will be written before anything is: the customer, the issue date, the series, and every order with its day and total. An order that can't go on this invoice is listed under <strong>Not on this invoice</strong> with the reason. <strong>Write the invoice</strong> then issues it, and its orders leave the list.</p><ul><li>It takes 2 to 50 orders of one account, in the same currency, with prices entered the same way (tax included, or not).</li><li><span>Only orders placed with <a href=\"/erp#order-flow-on-account\">Put it on my account</a> can share an invoice, and only while nothing has been paid on them. Counter sales and orders that already have an invoice are left out.</span></li><li><span><a href=\"/erp#order-flow-auto-invoice\">Automatic invoices</a> give every order on account its own invoice when it is placed or shipped. Leave them off if you want to invoice by the month.</span></li></ul><p>On the screen, in print and in the PDF, the lines stand under the number and the day of their own order. The e-document is sent once, for the whole invoice.</p><p>The payment belongs to the invoice too. An order on it no longer takes a payment by itself; its screen says so and links to the invoice. When the invoice is paid in full, all of its orders are marked paid. If only one of the orders is cancelled, the invoice stays, and you take that order's lines back with a <a href=\"/erp#returns\">return</a>.</p>",
+"ids": [
+"order-flow-one-invoice"
+]
+},
+{
+"op": "text",
+"old": "<strong>Order</strong>: a link to the order the invoice was raised from.",
+"new": "<strong>Order</strong>: a link to the order the invoice was raised from, or to each of them when it stands for <a href=\"/erp#order-flow-one-invoice\">several orders</a>."
+},
+{
+"op": "text",
+"old": "For a sale outside the shop or a supplier's bill, use <strong>New Invoice</strong> instead.",
+"new": "For a sale outside the shop or a supplier's bill, use <strong>New Invoice</strong> instead. Several orders of one account can share <a href=\"/erp#order-flow-one-invoice\">one invoice</a>."
+}
+]
+}

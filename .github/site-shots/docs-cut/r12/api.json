@@ -1,0 +1,26 @@
+{
+"slug": "api",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "These are all the endpoints the API offers.",
+"new": "These are the endpoints most integrations use, by area."
+},
+{
+"op": "text",
+"old": "Issued, return and purchase invoices with their lines and totals.",
+"new": "Issued, return and purchase invoices with their lines and totals. <code>order_ids</code> lists every order an invoice stands for, and the <code>order_id</code> filter finds an invoice by any of them; on an invoice of several orders its own <code>order_id</code> is 0."
+},
+{
+"op": "part-replace",
+"arg": [
+"resources-new"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"resources-new\">Newer resources in short</h3><p>The full list with every field is in the <a href=\"#api-reference\">API reference</a> of your own site. The tables above leave these out:</p><ul><li><span>The money of an order: <code>POST /orders/{id}/payment</code> records a payment that arrived, <code>/orders/{id}/payment/undo</code> takes it back, <code>/orders/{id}/refund</code> refunds the order. An unpaid order that shares <a href=\"/erp#order-flow-one-invoice\">one invoice</a> with others answers 409 <code>shared_invoice</code>, because its payment is recorded on the invoice.</span></li><li>The parcels of an order: carrier labels, pack checks, pick waves, delivery problems and sending goods again.</li><li>Returns and exchanges, statements of withdrawal, and proofs.</li><li>Stock locations with their history and transfers, and a product's price history, reviews and marketplace listings.</li><li>A customer's journey, score, consents, wishlist and store credit.</li><li><span>A subscription's choices, changes and skips (<a href=\"/commerce#subscriptions-change\">Subscriptions</a>).</span></li><li>SMS campaigns, campaign profiles and survey answers.</li><li>Page revisions, release bundles, experiments, ads, auto dialogs and common regions.</li><li>The fields of a form, replies to a submission and earlier versions of a record.</li><li><span>Rooms, devices and services for bookings, and <code>GET /queue/places</code> and <code>/queue/tickets</code> for the <a href=\"/calendars#queue\">walk-in queue</a>.</span></li><li><span>Volunteer programmes, shifts and hours (<a href=\"/contacts#volunteers\">Volunteers</a>), and application programmes with their entries (<a href=\"/forms#application-programmes\">Application programmes</a>).</span></li><li><span>Supplier feeds and their runs, and the delivery, customer rhythm and sales watch reports (<a href=\"/store-automation\">Store automation</a>).</span></li><li>Workspace e-mail: conversations, drafts, sending and reminders, for a person's own connected session.</li><li><span>Data tables: tables, columns and rows, and <a href=\"/data-tables#site-access\">site access</a> with a key of its own.</span></li><li><span><code>GET /erp/stock-plan</code> for the <a href=\"/erp-cont#stock-planning\">stock plan</a>.</span></li><li><span><code>POST /batch</code>, which answers several reads in one request.</span></li></ul><p>For a shop window you build yourself, on another framework or in an app, there is a separate, smaller API that shoppers' browsers may call: the <a href=\"/storefront-api\">Storefront API</a>.</p>",
+"ids": [
+"resources-new"
+]
+}
+]
+}

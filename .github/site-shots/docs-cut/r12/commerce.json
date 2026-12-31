@@ -1,0 +1,31 @@
+{
+"slug": "commerce",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": "any enabled campaign profile with the <strong>Order Shipped</strong> action e-mails the customer (see <a href=\"/campaigns#campaign-profiles\">Campaigns</a>);",
+"new": "the shipping e-mail goes to the customer, if you have set one up: a flow from the <a href=\"/campaigns#automatic-sends-store-mails\">ready recipe</a>, or an enabled campaign profile with the <strong>Order Shipped</strong> action;"
+},
+{
+"op": "text",
+"old": "with a <strong>Set it up</strong> link.",
+"new": "with a <strong>Set it up</strong> link. On a site without campaign profiles that link opens the ready recipe for this e-mail."
+},
+{
+"op": "text",
+"old": "To tell customers about a change, make a <a href=\"/campaigns\">campaign profile</a> for the action <strong>Subscription Changed</strong>.",
+"new": "To tell customers about a change, start from the recipe <strong>Tell about a changed subscription</strong> on <a href=\"/campaigns#automatic-sends-store-mails\">Automatic sends</a>."
+},
+{
+"op": "part-replace",
+"arg": [
+"subscriptions-emails"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"subscriptions-emails\">The e-mails subscribers get</h3><p>Pinegrap knows when a renewal went through, failed or changed its price, but the words are yours. You write them in a <a href=\"/campaigns#automatic-sends\">flow</a> that starts at that moment. There are five to choose from: <strong>A subscription is renewed</strong>, <strong>A subscription renewal fails</strong>, <strong>A subscription is cancelled</strong>, <strong>A subscription's price changes</strong> and <strong>A subscription is changed</strong>. The last two have a <a href=\"/campaigns#automatic-sends-store-mails\">ready recipe</a> with its text.</p><p>A site that already sends them with <a href=\"/campaigns#create-edit-campaign-profile-actions-new\">campaign profiles</a> can go on doing so. Use one or the other for each moment, or the customer hears the same thing twice. Where there is neither, no e-mail goes out and the change is seen only in My Account.</p><p>If you write just one of them, write the failed payment. It can carry a link for saving another card and, when the bank asks for it, one for confirming the payment. There is a <a href=\"/campaigns#create-edit-campaign-profile-payment-failed\">ready text</a> to start from, and it works in a flow as well.</p>",
+"ids": [
+"subscriptions-emails"
+]
+}
+]
+}
