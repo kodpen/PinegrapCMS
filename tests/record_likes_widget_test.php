@@ -262,3 +262,16 @@ function test_record_likes_widget_the_script_follows_the_answer()
 	pg_assert_same($state('like', 'false', 'btn', null, false, 0), $result[2], 'the last like gone: the count is put away');
 	pg_assert_same($state('like', 'false', 'btn', null, false, 1), $result[3], 'refused: the form is sent the plain way');
 }
+
+// The pressed class is written over the whole drawn record. A long script in
+// the design, with a "<" before a letter and no ">" after it, once ran the
+// pattern out of its stack, and the record was drawn as nothing.
+function test_record_likes_widget_a_long_script_in_the_design_keeps_the_record()
+{
+	$script = '<script>if(1<w){' . str_repeat('a=b;', 20000) . '}</script>';
+	$control = '<button class="btn" data-title="a > b" data-pg-record-like="7" aria-pressed="true">Like</button>';
+	$html = pg_record_like_finish('<h1>Photo</h1>' . $control . $script, true, true, true);
+
+	pg_assert_true(is_string($html), 'the record is drawn');
+	pg_assert_same('<h1>Photo</h1>' . str_replace('class="btn"', 'class="btn pg-record-liked active"', $control) . $script, $html);
+}
