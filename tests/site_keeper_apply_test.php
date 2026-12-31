@@ -134,7 +134,18 @@ function test_site_keeper_apply_names_the_pause_and_not_the_permission()
 
 	pg_assert_same('', site_keeper_apply_test_why($change, array('unpaused' => 'apply')), 'a lesson deleted: written as before');
 	pg_assert_same('stopped', site_keeper_apply_test_why($change, array('level' => 'read', 'unpaused' => 'apply', 'status' => 'stopped')));
-	pg_assert_contains('notebook', ws_keeper_why_said('undone'), 'the card names where it is ended');
+	$said = ws_keeper_why_said('undone');
+	pg_assert_contains('notebook', $said, 'the card names where it is ended');
+	pg_assert_contains('this one waits for you', $said, 'deleting a lesson writes no waiting change');
+
+	// ws_keeper_leave() cuts what the card says at 250 characters.
+	pg_assert_true(mb_substr($said, 0, 250) === $said, 'en');
+
+	foreach (array('tr', 'de', 'es', 'fr') as $language) {
+		$texts = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/p.json'), true);
+		$text = (string) ($texts[$said] ?? '');
+		pg_assert_true(($text !== '') && (mb_strlen($text) <= 250), $language);
+	}
 
 	$asks = array();
 

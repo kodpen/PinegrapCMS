@@ -575,7 +575,7 @@ function ws_keeper_why_said($why)
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
         'yes'        => lang('The Site keeper was allowed when it only proposed. It writes this by itself once a person says yes on its page.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
-        'undone'     => lang('Paused, as people undid this kind of change in two runs. To let it go on, delete one of its lessons in this duty\'s notebook.'),
+        'undone'     => lang('People undid this kind of change in two runs, so this one waits for you. To let the Site keeper go on with the next ones, delete one of the lessons about it in this duty\'s notebook.'),
         'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
         'untold'     => lang('The site has no words to tell you of this kind of change by e-mail, so a person applies it.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
