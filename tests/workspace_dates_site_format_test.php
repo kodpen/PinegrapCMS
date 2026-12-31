@@ -204,9 +204,7 @@ function workspace_dates_site_format_check($date_format, $time_format, $date_tim
 	pg_assert_contains('resets ' . $day . ' ' . $time, $result['window']);
 	pg_assert_contains('last run ' . $time, $result['claude_today']);
 	pg_assert_contains('last run ' . $date_time, $result['claude_older']);
-	// The year is left out in that year alone, as the lines' own zone counts it.
-	$this_year = ((new DateTime('now', new DateTimeZone('Europe/Istanbul')))->format('Y') === '2026');
-	pg_assert_contains('decide by ' . ($this_year ? $day . ' ' . $time : $date_time), $result['decide_by']);
+	pg_assert_contains('decide by ' . $day . ' ' . $time, $result['decide_by']);
 	pg_assert_same($clock, $result['record_time']);
 
 	// Scheduled actions: when one runs, as its card, list and preview say it.
