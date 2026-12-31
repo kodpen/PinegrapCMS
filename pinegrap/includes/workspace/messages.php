@@ -555,6 +555,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
     $mail = (($row['sender_kind'] === 'mail') && function_exists('ws_mail_sender'));
 
     if ($mail) {
+        // Its card names an address in Bcc to its writer alone (mail_missed.php).
+        if (isset($extra['mail'][(int) $row['sender_id']])) {
+            $extra['mail'][(int) $row['sender_id']]['reader_id'] = (int) ($viewer['id'] ?? 0);
+        }
+
         $sender = ws_mail_sender($extra['mail'][(int) $row['sender_id']] ?? null);
 
         // The card a retention rule left names nobody.

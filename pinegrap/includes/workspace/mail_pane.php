@@ -36,7 +36,7 @@ define('WS_MAIL_PANE_MAX', 200);
  */
 function ws_mail_pane_columns($html)
 {
-    return 'id, box_id, conversation_id, message_id, direction, rfc_message_id, in_reply_to, from_email, from_name, to_list, cc_list,'
+    return 'id, box_id, conversation_id, message_id, direction, rfc_message_id, in_reply_to, from_email, from_name, to_list, cc_list, bcc_list,'
         . ' subject, body_text, auth, refused_files, user_id, sent_at, created_at, send_state, send_error, '
         // When a later mail leaves (mail_later.php), once the column is there.
         . ((function_exists('ws_mail_later_ready') && ws_mail_later_ready()) ? 'send_at, ' : '')
@@ -267,6 +267,7 @@ function ws_mail_pane($viewer, $conversation_id)
     }, $items));
 
     foreach ($items as $index => $item) {
+        $items[$index]['reader_id'] = (int) ($viewer['id'] ?? 0);
         $items[$index]['sent_app'] = ((string) $item['direction'] === 'out') ? ws_mail_draft_app_label((int) ($item['sent_app_id'] ?? 0), $apps) : '';
     }
 
@@ -525,8 +526,13 @@ function ws_mail_pane_item_html($item, $base = '')
         $html .= '<div class="mt-1">' . ws_mail_draft_app_pill(lang(array('string' => 'Sent by {var:1}', 'vars' => (string) $item['sent_app']))) . '</div>';
     }
 
-    // A mail that left needs no word here; one that waits or failed gets
-    // the card's badge (includes/workspace/mail_send.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
+    // A mail that left needs no word here but for those it did not reach
+    // (mail_missed.php); one that waits or failed gets the card's badge
+    // (includes/workspace/mail_send.php).
+    $html .= $out ? ws_mail_missed_line_html($item) : '';
+
     if (in_array(ws_mail_send_state($item), array('queued', 'failed', 'later'), true)) {
         $html .= '<div class="mt-1 small">' . ws_mail_send_badge_html($item) . '</div>';
     }

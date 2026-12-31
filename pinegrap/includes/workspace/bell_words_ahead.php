@@ -159,8 +159,8 @@ function ws_bell_words_mail($of)
         ws_rows_ahead_keep('mail_rooms', $ids, ws_mail_message_rooms($ids), array());
     }
 
-    if ($unsent && function_exists('ws_mail_unsent_subjects')) {
-        ws_rows_ahead_keep('mail_unsent', $unsent, ws_mail_unsent_subjects($unsent), '');
+    if ($unsent && function_exists('ws_mail_unsent_mails')) {
+        ws_rows_ahead_keep('mail_unsent', $unsent, ws_mail_unsent_mails($unsent), null);
     }
 
     // Read from the highest number down, so the lowest of a card stays: the
