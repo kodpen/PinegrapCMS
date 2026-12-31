@@ -62,7 +62,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ai_connections`: [[ai-connections]], [[ai-connections-feature-cards]], [[ai-connections-hunt]]
 - `ai_crawlers`: [[llms-pages-kept]], [[robots-txt-disallow-rules]]
 - `ai_prompts`: [[ai-prompt-version]]
-- `ai_quota`: [[ai-token-counter-hunt]], [[licence-card-campaigns]], [[site-keeper-gateway-mark]], [[workspace-ai-token-counter]]
+- `ai_quota`: [[ai-token-counter-hunt]], [[licence-card-allowance-hunt]], [[licence-card-campaigns]], [[site-keeper-gateway-mark]], [[workspace-ai-token-counter]]
 - `ai_visibility`: [[ai-visibility-figures]]
 - `amazon`: [[amazon-connection]], [[amazon-hunt]], [[amazon-new-products]], [[amazon-offers]], [[amazon-order-pull-resume]], [[amazon-orders]], [[amazon-product-types]], [[amazon-stock-price]], [[marketplace-amazon]]
 - `anim_encode`: [[image-editor-encode-server]]
