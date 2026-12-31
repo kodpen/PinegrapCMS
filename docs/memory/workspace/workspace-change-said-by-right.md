@@ -17,7 +17,7 @@ module: assistant_panel
 - `test_workspace_change_said_every_writer_names_its_kinds` lists every writer with its kinds; a new place fails there.
 
 ## Where is it kept and read?
-- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state, each headed by its record's tag.
+- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state (`ws_change_said_many()`), each headed by its record's tag; tasks and plan items without one, so leaves given on one card say the bookings they fall on (#23956).
 - An applied card shows `said`, an undone one `undo_said` alone: `beside` of `ws_changes_map()`; a job's row through `ws_assist_decided_kept()`; the Assistant's card as `said`. What the card says itself (choices, ways in, tags left out) is marked `shown` and not repeated.
 - The answers of Apply and Undo: `ws_change_said_answer()`.
 

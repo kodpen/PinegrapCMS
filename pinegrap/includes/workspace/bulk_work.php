@@ -1130,6 +1130,8 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
         return;
     }
 
+    // The bookings a leave falls on, for the card (change_said.php).
+    $state = ws_change_said_many($state, (int) $viewer['id'], $done);
     $undo = $done['undo'] ?? ws_bulk_work_changed($before, ws_bulk_work_state($type, $id));
     $state['undo'][$key] = array('id' => $id) + $undo;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');

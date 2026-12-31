@@ -340,7 +340,19 @@ function test_workspace_change_said_bulk()
 
 	pg_assert_same(array(array('text' => 'Two units.')), ws_change_said_card(array('id' => 7), $row(array(array('text' => 'Two units.', 'kinds' => array('product' => 3))))));
 	pg_assert_same(array(), ws_change_said_card(array('id' => 7), $row(array('Two units.'))));
-	pg_assert_contains('ws_change_said_list(ws_change_notice_lines($done), ', pg_test_function_source('ws_bulk_step'));
+
+	// Each record's own, the bookings a leave falls on with their link.
+	$leave = array('ok' => true, 'bookings' => array('text' => 'Bookings fall on these days: 2.', 'label' => 'Open the bookings', 'url' => '/a'));
+	$state = ws_change_said_many(ws_change_said_many(array('rows' => array()), 7, $leave), 7, $leave);
+	pg_assert_same(array(array('text' => 'Bookings fall on these days: 2.', 'label' => 'Open the bookings', 'url' => '/a', 'kinds' => array('booking' => 0))), $state['said'], 'the same sentence once');
+	pg_assert_same(7, $state['said_for']);
+	$state = ws_change_said_many(array(), 7, array('notice' => 'Left.', 'told' => array('Told.'), 'kinds' => array('Left.' => array('product' => 3))), '<#product:3>');
+	pg_assert_same(array(array('text' => '<#product:3>: Left.', 'kinds' => array('product' => 3)), array('text' => '<#product:3>: Told.')), $state['said']);
+	pg_assert_same(array('rows' => array()), ws_change_said_many(array('rows' => array()), 7, array('ok' => true)), 'nothing to say leaves nothing');
+
+	foreach (array('ws_bulk_step', 'ws_bulk_work_write') as $name) {
+		pg_assert_contains("ws_change_said_many(\$state, (int) \$viewer['id'], \$done", pg_test_function_source($name), $name);
+	}
 }
 
 // A written row of a card of many orders: what it made is read by the person
