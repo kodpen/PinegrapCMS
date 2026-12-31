@@ -24,7 +24,7 @@ module: payments
 - iyzico's direct payment with refused keys says "Payment failed. Please try again.": the owner's rule of 2026-11-10 for a code that is not a bank's.
 - A Stripe payment whose answer stays unknown keeps no id on the order: a buyer who pays again against the sentence is charged again, until Stripe's message completes the order (`payment-lost-answers.md`).
 - The other gateways without a driver (Authorize.Net, Sage…) still tell a lost answer as a refusal.
-- A card saved without a payment, refused in words that are not the card's, reads "The payment was not accepted.": a `bug` issue.
+- A card saved without a payment, refused in words that are not the card's, reads "The payment was not accepted.": issue #23852.
 
 Tests: `tests/payment_stripe_key_refusal_test.php`, `tests/stripe_library_php85_test.php`, `tests/payment_iyzico_test.php`, `tests/form_payment_step_test.php`.
 
