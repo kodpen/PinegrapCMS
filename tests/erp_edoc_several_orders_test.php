@@ -234,7 +234,7 @@ function test_erp_edoc_several_orders_total_on_random_invoices()
 		$lines = array();
 		$sum = 0;
 
-		for ($count = mt_rand(2, 12), $order = 0; $order < $count; $order++) {
+		for ($count = mt_rand(2, 50), $order = 0; $order < $count; $order++) {
 			$rows = array();
 
 			for ($of = mt_rand(1, 4); $of > 0; $of--) {

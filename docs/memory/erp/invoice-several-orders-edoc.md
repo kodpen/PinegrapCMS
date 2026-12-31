@@ -17,7 +17,7 @@ module: parasut
 
 ## How is the total kept at Paraşüt?
 - The invoice is the sum of its orders; Paraşüt computes VAT once a rate on the sum, so a rate's total can be one no amount reaches. `erp_edoc_parasut_goes_lower()` sends an invoice of several orders a kuruş lower a rate, as one of an order whose prices hold their tax ([[prices-with-tax-parasut-kurus]]); nothing stored changes.
-- Measured on 4,000 random invoices of 2 to 12 orders, prices without tax: without this 17.0% were refused (5% at two orders, over 20% from eight), the same orders alone 0%; with it none, at most three kuruş lower.
+- Measured on 4,000 random invoices of 2 to 12 orders, prices without tax: without this 17.0% were refused (5% at two orders, over 20% from eight), of 2,000 with 2 to 50 orders 22.8%, the same orders alone 0%; with it none, at most three kuruş lower.
 - İşbaşı's driver has no such refusal.
 
 ## And orders the order screen already sent to Paraşüt?
