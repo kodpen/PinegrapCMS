@@ -505,3 +505,31 @@ function test_erp_waybill_units_api_code_of_goods_not_in_the_shop()
 	pg_assert_same(3, substr_count($source, "'goods_not_in_shop'"), 'the address, the lines in a rehearsal, and the writer');
 	pg_assert_contains('goods_not_in_shop', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api.php'));
 }
+
+// The one note of a counter sale leaves off what was given back before it was
+// handed over.
+function test_erp_waybill_units_counter_sale_refunded_before_the_hand_over()
+{
+	$items = _erp_waybill_units_items(array(1 => array(5, 'Sofa', 4), 2 => array(6, 'Lamp', 2), 3 => array(7, 'Rug', 1)));
+	$whole = function (array $items) {
+		return array('units' => null) + erp_waybill_order_deliveries($items, array());
+	};
+	$counter = function ($refunded) {
+		return array('known' => false, 'counter' => true, 'refunded' => $refunded);
+	};
+
+	$note = erp_waybill_units_counter_delivery($whole($items), array(1 => $counter(1), 2 => $counter(2)));
+	pg_assert_same(array('Sofa' => 3, 'Rug' => 1), array_column($note['lines'], 'quantity', 'description'));
+	pg_assert_same(array('1', '3'), array_column($note['items'], 'id'), 'the items stay beside their lines');
+	pg_assert_same('', $note['code']);
+
+	pg_assert_same($whole($items), erp_waybill_units_counter_delivery($whole($items), array()), 'nothing was given back');
+
+	$none = erp_waybill_units_counter_delivery($whole(array($items[1])), array(2 => $counter(2)));
+	pg_assert_same(array('no_goods', array()), array($none['code'], $none['lines']));
+	pg_assert_contains('refunded before it was sent', $none['error']);
+
+	pg_assert_contains('erp_waybill_units_counter_delivery(', pg_test_function_source('erp_waybill_order_address'));
+	pg_assert_contains('erp_waybill_units_counter_delivery(', pg_test_function_source('erp_invoice_waybill_orders_left'));
+	pg_assert_contains("'refunded' => ", pg_test_function_source('erp_waybill_units_of_orders'));
+}

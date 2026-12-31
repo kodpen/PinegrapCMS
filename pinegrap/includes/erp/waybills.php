@@ -1655,7 +1655,9 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     $units = erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array();
 
     if ($delivery['recipient'] === null) {
-        return $wait($delivery, $units);
+        $delivery = erp_waybill_units_counter_delivery($delivery, $units);
+
+        return ($delivery['code'] !== '') ? $delivery : $wait($delivery, $units);
     }
 
     $own = erp_waybill_units_notes(erp_waybill_address_notes($waybills, (int) $delivery['recipient']['id']));
