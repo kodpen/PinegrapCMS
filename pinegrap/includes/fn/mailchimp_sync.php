@@ -136,8 +136,8 @@ function pg_mailchimp_customer_sendable($email_address)
  * phone alone, so the e-mail address and the place are the contact's (the
  * business address, else the home one). Without a contact or its address
  * there is nobody to name and the order is not posted. Nobody was asked at
- * the till whether they want e-mails, and orders.opt_in starts at 1, so the
- * sale never subscribes. Pure.
+ * the till whether they want e-mails, so the sale never subscribes, whatever
+ * orders.opt_in says. Pure.
  *
  * @param array $order   the orders row the sync reads
  * @param mixed $contact the order's contacts row, null for a walk-in sale

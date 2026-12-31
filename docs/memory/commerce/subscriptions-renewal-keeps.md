@@ -19,8 +19,11 @@ module: subscription_renewal
 ## Which tax details does it take over?
 - The ticked tax-exempt box while the exemption holds, and the VAT id with its latest check while VIES confirms it (`subscriptions-renewal-vat-id.md`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
 
+## Which answer to marketing mail does it carry?
+- The first order's, and no where the address has refused since (`order-opt-in-nobody-asked.md`).
+
 ## What does it not keep?
-- The card's type and last digits, the campaign and affiliate codes and the newsletter tick: they belong to the visit of the first order.
+- The card's type and last digits, the campaign and affiliate codes: they belong to the visit of the first order.
 - The subscription's own mails (renewed, failed, price changed) are one text of the store's campaign profile, in the site's language.
 
 Tests: `tests/subscriptions_price_decrease_test.php` (cents, three decimals, whole yen, a customer in another time zone), `tests/subscriptions_renewal_keeps_test.php`.

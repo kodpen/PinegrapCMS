@@ -11256,7 +11256,9 @@ function initialize_order($view = false)
 
                     ip_address,
 
-                    offline_payment_allowed)
+                    offline_payment_allowed,
+
+                    opt_in)
 
                  VALUES (
 
@@ -11290,7 +11292,10 @@ function initialize_order($view = false)
 
                     IFNULL(INET_ATON(?), 0),
 
-                    ?)";
+                    ?,
+
+                    1)";
+        // opt_in is what the checkout's box starts with until it is answered.
         $buyer = pg_buyer();
         $result = db_q($query, array($buyer['id'], $buyer['contact_id'], (string) $reference_code, (string) get_tracking_code(), (string) ($_SESSION['software']['utm_source'] ?? ''), (string) ($_SESSION['software']['utm_medium'] ?? ''), (string) ($_SESSION['software']['utm_campaign'] ?? ''), (string) ($_SESSION['software']['utm_term'] ?? ''), (string) ($_SESSION['software']['utm_content'] ?? ''), (string) VISITOR_CURRENCY_CODE, (string) get_affiliate_code(), (string) ($_SESSION['software']['http_referer'] ?? ''), (string) pg_auth_request_address(), (string) $offline_payment_allowed)) or output_error(lang('Query failed.'));
         // store order id in session
