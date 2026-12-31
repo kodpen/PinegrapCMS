@@ -79,7 +79,7 @@ function test_site_keeper_before_every_shape_of_a_tag()
 	$read = null;
 
 	foreach (_site_keeper_before_shapes() as $text) {
-		pg_assert_true(ws_keeper_embeds_in('<p>Tea</p>' . $text, $read) !== array(), json_encode($text, JSON_INVALID_UTF8_SUBSTITUTE));
+		pg_assert_true(ws_keeper_embeds_in('<p>Tea</p>' . $text, $read) !== array(), addcslashes($text, "\0..\37\177..\377"));
 		pg_assert_same(true, $read, 'read');
 	}
 
