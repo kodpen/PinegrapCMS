@@ -1013,6 +1013,7 @@
     "{var:1} after {var:2}": "{var:1} después de {var:2}",
     "{var:1} agent question{suffix:1} for you": "{var:1} pregunta(s) de agentes para usted",
     "{var:1} agents": "{var:1} agentes",
+    "{var:1} agents were saved.": "Se guardaron {var:1} agentes.",
     "{var:1} ahead of you": "{var:1} por delante de usted",
     "{var:1} allocation(s) saved.": "{var:1} asignación(es) guardada(s).",
     "{var:1} allowed Claude to be asked in this channel.": "{var:1} permitió preguntar a Claude en este canal.",

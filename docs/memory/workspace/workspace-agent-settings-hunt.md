@@ -19,4 +19,3 @@ description: First bug hunt of the Agents card: revoked application kept on its 
 
 ## What is left open?
 - "Waiting for it" says "1 requests" in English for one request (`ws_agents_settings_facts_html()`); Turkish reads right. Needs a singular key.
-- Two administrators saving one agent at once: the later save wins whole (no version check), as on the other settings cards.
