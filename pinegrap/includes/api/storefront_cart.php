@@ -578,6 +578,47 @@ function api_storefront_cart_schedules($order_id) {
 
 }
 
+// The lines on pre-order as messages, with the note the cart page writes beside
+// them. $rows: id, name, preorder_label. Pure.
+function api_storefront_cart_preorder_messages($rows) {
+
+	$messages = array();
+
+	foreach ($rows as $row) {
+
+		if ((string)$row['preorder_label'] !== '') {
+
+			$messages[] = api_storefront_cart_message('info', 'preorder', h($row['name'] . ': ' . $row['preorder_label']), 'lines.' . (int)$row['id']);
+
+		}
+
+	}
+
+	return $messages;
+
+}
+
+// The active lines of a cart with their pre-order note.
+function api_storefront_cart_preorder_lines($order_id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
+	$rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
+		FROM order_items
+		LEFT JOIN products ON products.id = order_items.product_id
+		WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql('order_items') . "
+		ORDER BY order_items.id");
+
+	foreach ($rows as $key => $row) {
+
+		$rows[$key]['name'] = pg_tr_data_text(pg_product_store_name($row['short_description'], $row['product_name']));
+
+	}
+
+	return pg_preorder_label_rows($rows, 'product_id');
+
+}
+
 // Brings the cart up to date with the steps of the cart page, in their order,
 // and gives what the page would tell the shopper as messages. Under
 // pg_storefront_with_cart().
@@ -651,6 +692,6 @@ function api_storefront_cart_refresh($order_id) {
 	update_order_item_prices();
 	apply_offers_to_cart();
 
-	return $messages;
+	return array_merge($messages, api_storefront_cart_preorder_messages(api_storefront_cart_preorder_lines($order_id)));
 
 }
