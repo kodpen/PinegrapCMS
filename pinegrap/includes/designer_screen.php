@@ -3633,6 +3633,8 @@ function pg_designer_publish_sheet()
         'sug-gap'         => lang('not everything could be checked'),
         'all'             => lang('Select all'),
         'count-none'      => lang('Nothing has changed since the last publish'),
+        'count-design'    => lang('Only the styles or settings of the design have changed'),
+        'design-live'     => lang('The styles and settings of the design are saved: every page of the design uses them now.'),
         'count-1'         => lang('1 page changed since the last publish'),
         'count-n'         => lang('{n} pages to publish'),
         'count-one'       => lang('1 page to publish'),
@@ -3671,6 +3673,7 @@ function pg_designer_publish_sheet()
                         <div data-sdp-list></div>
                         <div class="d-none" data-sdp-result aria-live="polite"></div>
                         <p class="sd-publish-note d-none" data-sdp-hold-note><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' . h(lang('Unchecked changed pages are not saved: their changes stay in the editor and the site keeps the version it has.')) . '</span></p>
+                        <p class="sd-publish-design d-none" data-sdp-design-note>' . h(lang('The styles or settings of the design have changed: they are saved with this publish, and every page of the design uses them.')) . '</p>
                         <div class="d-none" aria-hidden="true">' . $spans . '</div>
                     </div>
                     <div class="sd-publish-foot">

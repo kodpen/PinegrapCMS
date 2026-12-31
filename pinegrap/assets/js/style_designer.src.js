@@ -109309,6 +109309,9 @@ const StyleDesigner = (function () {
         }
         var bridge = {
             rows: _pgPublishRows,
+            // Whether the design's styles or settings changed: they are
+            // saved with every Publish, whatever pages are ticked.
+            design: function () { return !!(_design && _design.styleId) && _styleBaseline !== null && _pgStyleJSON() !== _pgStyleStart(); },
             reopen: opts.reopen || '',
             publish: function (keys, hold, report, reasons, checks) {
                 // The reasons ride on the pages for this one save only: a
