@@ -371,8 +371,9 @@ function pg_tr_texts_drop(array $texts, $previous = false)
             continue;
         }
 
-        db("DELETE FROM translations WHERE string_id IN ($free)");
+        // The texts first: pg_tr_save_translation() writes for a text that is there.
         db("DELETE FROM translation_strings WHERE id IN ($free)");
+        db("DELETE FROM translations WHERE string_id IN ($free)");
 
         if ($previous) {
             db("UPDATE translation_uses SET prev_string_id = 0 WHERE prev_string_id IN ($free)");

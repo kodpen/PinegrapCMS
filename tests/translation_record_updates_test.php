@@ -160,3 +160,26 @@ function test_translation_record_updates_rows_are_saved_with_their_record()
 	pg_assert_true(preg_match('/^function pg_tr_records_saved\(.*?\n\}\n/ms', $source, $match) === 1, 'the save is found');
 	pg_assert_contains('pg_tr_rows_forms_of($form_page_id, pg_coll_field_kinds($form_page_id))', $match[0], 'asked at a record\'s save');
 }
+
+// The engine answers for a minute; a record deleted or erased meanwhile is
+// not kept as its translation, which nothing would ever remove.
+function test_translation_record_updates_an_answer_for_a_text_that_is_gone()
+{
+	$pdo = translation_record_updates_test_store();
+
+	if ($pdo === null) {
+		return;
+	}
+
+	$pdo->exec('DELETE FROM translation_strings WHERE id = 1');
+	pg_assert_same(false, \pg_test_tr_updates\pg_tr_save_translation(1, 'en', 'Personal words', 'google'), 'not written');
+	pg_assert_same(true, \pg_test_tr_updates\pg_tr_save_translation(2, 'en', 'Its words', 'google'), 'the other is');
+	pg_assert_same(true, \pg_test_tr_updates\pg_tr_save_translation(2, 'en', 'Its new words', 'google'), 'and again');
+	pg_assert_same(array(array('string_id' => 2, 'text' => 'Its new words')), array_map(function ($row) {
+		return array('string_id' => (int) $row['string_id'], 'text' => $row['text']);
+	}, $pdo->query('SELECT string_id, text FROM translations')->fetchAll(PDO::FETCH_ASSOC)), 'what the store holds');
+
+	// The text goes first, so no answer comes in between.
+	$drop = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+	pg_assert_true(strpos($drop, 'DELETE FROM translation_strings WHERE id IN') < strpos($drop, 'DELETE FROM translations WHERE string_id IN'), 'the order of the two');
+}
