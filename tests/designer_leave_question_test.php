@@ -36,6 +36,7 @@ function designer_leave_question_run($script)
 
 	$dirty = _test_blocks_slice('    function _pgPageDirty(p) {', '    // ── end of lazy dirty checks');
 	$leave = _test_blocks_slice('    var _pgLeaveStart = null;', '    // ── end of leaving');
+	$switches = _test_blocks_slice('    // ── Switches of a page', '    // ── end of switches of a page');
 	$is_dirty = _test_blocks_slice('    function isDirty(hold) {', '    // ── Leaving');
 	pg_assert_true(($dirty !== '') && ($leave !== '') && ($is_dirty !== ''), 'the designer has the leave check beside isDirty()');
 
@@ -60,7 +61,7 @@ function designer_leave_question_run($script)
 		. ' var changed = _sdSharedTreeJSON(_sharedCache[k].tree) !== _sharedSnapshots[k];'
 		. ' if (changed) _sharedDirty[k] = true; else delete _sharedDirty[k]; }); }'
 		. 'function out(v) { console.log(JSON.stringify(v)); }'
-		. $dirty . $is_dirty . $leave
+		. $dirty . $switches . $is_dirty . $leave
 		. '_styleBaseline = _pgStyleJSON(); _pgLeaveStartTake();'
 		// Makes a change, asks, takes it back: [asks with it, asks without].
 		. 'function tried(change, back) { change(); _sdEditEpoch++; var a = _pgLeaveAsks(); back(); _sdEditEpoch++; return [a, _pgLeaveAsks()]; }'

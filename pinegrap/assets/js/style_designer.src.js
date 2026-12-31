@@ -5946,6 +5946,7 @@ const StyleDesigner = (function () {
             delete _swFormColl[formId];
         } else {
             _swFormColl[formId] = on ? 1 : 0;
+            _swTurnedHere('coll:' + formId);
         }
         // Pickers that offer collections only (a rows field) see it at once.
         var f = _swFormCollRow(formId);
@@ -5973,8 +5974,67 @@ const StyleDesigner = (function () {
         if (row && sent === undefined && (was === undefined ? _swTrRowOn(formId, row) : was) === !!on) delete mine[fieldId];
         else mine[fieldId] = on ? 1 : 0;
         if (!Object.keys(mine).length) delete _swTrField[formId];
+        _swTurnedHere('field:' + formId + ':' + fieldId);
         _pgTabsRender();
     }
+
+    // ── Switches of a page
+    // The tab each switch above was turned on, last turn wins: a switch not
+    // saved yet is an unsaved change of that page (_pgPageDirty()), so it is
+    // listed, held and saved with it. On a page this person may not write
+    // it belongs to the design, as it does once its tab is gone.
+    var _swTurnedOn = {};   // 'coll:<form>' or 'field:<form>:<field>' → page
+
+    function _swTurnedHere(id) {
+        var p = _pgActivePage();
+        _swTurnedOn[id] = (p && p.access !== 'locked') ? p : null;
+    }
+
+    // The switches not saved yet of the pages `take(page)` says yes to
+    // (null: the design's own): { coll, field } as the two maps above.
+    function _swTurned(take) {
+        var out = { coll: {}, field: {}, any: false };
+        var mine = function (id) {
+            var p = _swTurnedOn[id];
+            return take((p && _pages.indexOf(p) !== -1) ? p : null);
+        };
+        Object.keys(_swFormColl).forEach(function (f) {
+            if (!mine('coll:' + f)) return;
+            out.coll[f] = _swFormColl[f];
+            out.any = true;
+        });
+        Object.keys(_swTrField).forEach(function (f) {
+            Object.keys(_swTrField[f]).forEach(function (id) {
+                if (!mine('field:' + f + ':' + id)) return;
+                (out.field[f] = out.field[f] || {})[id] = _swTrField[f][id];
+                out.any = true;
+            });
+        });
+        return out;
+    }
+    function _swTurnedOf(p) { return _swTurned(function (q) { return q === p; }); }
+
+    // The form settings a page's baseline holds: what follows its last "|"
+    // that opens a whole object (_pgBaselineOf()).
+    function _swStoredForm(p) {
+        var text = String(p.baseline || '');
+        for (var i = text.lastIndexOf('|'); i !== -1; i = i ? text.lastIndexOf('|', i - 1) : -1) {
+            if (text.charAt(i + 1) !== '{') continue;
+            try { return JSON.parse(text.slice(i + 1)); } catch (e) {}
+        }
+        return {};
+    }
+
+    // The switches the Publish sheet names on a page's row. The collection
+    // switch of the page's own form is in its form settings.
+    function _swTurnedNames(p) {
+        var turned = _swTurnedOf(p), names = [];
+        if (Object.keys(turned.field).length) names.push('translate');
+        if (Object.keys(turned.coll).length || (p.page_id > 0 && p.formSettings &&
+            _cfFlagOn(p.formSettings.collection) !== _cfFlagOn(_swStoredForm(p).collection))) names.push('collection');
+        return names;
+    }
+    // ── end of switches of a page
 
     // The save answered with the switches it wrote: those are the rows' now.
     // One it refused (no right to the form, a field that is gone) goes back
@@ -101847,10 +101907,12 @@ const StyleDesigner = (function () {
     // The switches of forms that are written beside the pages: the collection
     // switches of forms shown by list and detail widgets (_swFormColl) and
     // the translation switches of fields (_swTrField), each a hidden field.
+    // Those of a page held out of the save wait with it.
     function _sdFillFormSwitches(form) {
         if (!form) return;
-        _swFormCollSent = _sdFillSwitches(form, 'form_collections', _swFormColl);
-        _swTrFieldSent  = _sdFillSwitches(form, 'form_translate_fields', _swTrField);
+        var turned = _swTurned(function (p) { return !p || !_pgSaveHold[p.key]; });
+        _swFormCollSent = _sdFillSwitches(form, 'form_collections', turned.coll);
+        _swTrFieldSent  = _sdFillSwitches(form, 'form_translate_fields', turned.field);
     }
 
     // Returns a copy of what the save carries.
@@ -102642,10 +102704,13 @@ const StyleDesigner = (function () {
         if (!p) return false;
         if (_sdComponentOnly()) return false;             // never saved as a page
         if (p.page_id === 0) return true;                 // never saved
+        // A form's switch turned on it is in no tree (_swTurnedHere()).
+        var turned = _swTurnedOf(p).any;
         if (p.key === _activeKey) {
             _pgReadFieldsIntoPage(p);
-            return _pgBaselineOf(p) !== p.baseline;
+            return turned || _pgBaselineOf(p) !== p.baseline;
         }
+        if (turned) return true;
         // A page not open: its answer is kept until something could change
         // it (_pgDirtyMemoKey()), so the poll's sweep and every draw of the
         // tab strip stop serialising pages nobody touched.
@@ -102908,8 +102973,8 @@ const StyleDesigner = (function () {
             return Object.keys(_sharedDirty).some(function (k) { return !!_sharedDirty[k]; });
         }
         if (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline) return true;
-        if (Object.keys(_swFormColl).length) return true;
-        if (Object.keys(_swTrField).length) return true;
+        // The switches of a page count with it, below.
+        if (_swTurned(function (p) { return !p; }).any) return true;
         for (var i = 0; i < _pages.length; i++) {
             if ((hold || []).indexOf(_pages[i].key) === -1 && _pgPageDirty(_pages[i])) return true;
         }
@@ -109068,6 +109133,8 @@ const StyleDesigner = (function () {
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
+                // The switches of a form turned on it, named on the row.
+                switches: _swTurnedNames(p),
                 // Never saved: the sheet's chip says "New page".
                 fresh: !(p.page_id > 0),
                 // A page on the site that changed can be compared with it, a

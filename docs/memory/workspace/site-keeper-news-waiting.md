@@ -5,7 +5,7 @@ description: Site keeper, news of a followed source that no run was given yet: w
 
 ## When does an entry of a followed source count as seen?
 - Only once a run that ended well (`ws_keeper_news_run()`: done, or waiting for a person) was given it: `news_given` of the job's config, address => marks, written by `ws_keeper_source_read()` after the reader answered.
-- "Nothing in this source could be proved" marks the entries that were read, no other.
+- An answer where nothing was proved marks the entries that were read, no other.
 - An entry whose matters were left out for length waits too: the answer is made to fit before it is counted (`ws_keeper_source_fitted()`, `ws_keeper_source_given()`).
 - The reader gives ten matters at most. With ten back, an entry it named in none and a new line of a page that none quotes wait (`ws_keeper_source_reached()`); with fewer, or with nothing proved, all it read counts.
 - What a run was not given waits on (`wait` of the duty's row): entries beyond the ten one reading takes, a source the reader failed on, a source the run never opened, all of a failed or cut run except what it wrote of.

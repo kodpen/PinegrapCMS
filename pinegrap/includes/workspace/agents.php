@@ -1292,9 +1292,10 @@ function ws_agent_save_check($input, $current, $taken, $user_names, $app_ids, $a
  * @param array|null  $current ws_agent_shape(), null for a new agent
  * @param string|null $key_sealed
  * @param string|null $door_sealed
+ * @param string      $standing gets ws_standing_site_moved()'s sentence
  * @return int the agent's id
  */
-function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sealed = null)
+function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sealed = null, &$standing = '')
 {
     $now = time();
     $sealed = function ($value) {
@@ -1345,7 +1346,11 @@ function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sea
     }
 
     if ($current) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+        $apps = ws_standing_site_apps();
+
         db("UPDATE ws_agents SET " . implode(', ', $sets) . " WHERE id = '" . (int) $current['id'] . "'");
+        $standing = ws_standing_site_moved($viewer, $apps);
 
         return (int) $current['id'];
     }

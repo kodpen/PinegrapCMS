@@ -219,7 +219,7 @@ function test_parasut_shipment_unsure_refusals()
 	pg_assert_same('', erp_edoc_parasut_legacy_shipment_refusal(''));
 	pg_assert_same('', erp_edoc_parasut_legacy_shipment_refusal('51234'));
 	pg_assert_contains('E-Shipment', erp_edoc_parasut_legacy_shipment_refusal(ERP_EDOC_PARASUT_UNSURE));
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(array('order_id' => 5, 'order_shipment_id' => ERP_EDOC_PARASUT_UNSURE)), 'the mark names no document');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(array('order_id' => 5, 'order_shipment_id' => ERP_EDOC_PARASUT_UNSURE)), 'the mark names no document');
 }
 
 // E-Shipment marks the order before the POST, keeps the mark only for an

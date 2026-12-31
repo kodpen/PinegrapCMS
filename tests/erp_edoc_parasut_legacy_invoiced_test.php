@@ -413,17 +413,18 @@ function test_erp_edoc_parasut_legacy_invoiced_send_asks_before_the_buyer_card()
 {
 	$source = erp_edoc_parasut_legacy_invoiced_test_send_source();
 
-	pg_assert_true((bool) preg_match('/SELECT [^"]*parasut_invoice_id[^"]* FROM orders WHERE id/', $source), 'the order read takes parasut_invoice_id');
-	pg_assert_true(strpos($source, "!isset(\$invoice['order_parasut_invoice_id'])") !== false, 'the order is read when its Paraşüt invoice is not given');
+	$read = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
+	pg_assert_true((bool) preg_match('/SELECT [^"]*parasut_invoice_id[^"]* FROM orders WHERE id/', $read), 'the order read takes parasut_invoice_id');
+	pg_assert_true(strpos($read, "isset(\$invoice['order_date'], \$invoice['order_number'], \$invoice['order_shipment_id'], \$invoice['order_parasut_invoice_id'])") !== false, 'the order is read when its Paraşüt invoice is not given');
 
 	erp_edoc_parasut_legacy_invoiced_test_in_order($source, array(
 		"\$context = array('doc_type' => 'invoice', 'doc_id' => (int) \$invoice['id']);",
-		"\$invoice['order_parasut_invoice_id'] = is_array(\$order) ? trim((string) \$order['parasut_invoice_id']) : '';",
-		"\$legacy = erp_edoc_parasut_legacy_invoice_check((string) (\$invoice['order_parasut_invoice_id'] ?? ''), function (\$path) use (\$context) {",
+		'$invoice = erp_edoc_with_orders($invoice, $lines);',
+		"\$legacy = erp_edoc_parasut_legacy_invoice_check(\$order['parasut_invoice_id'], function (\$path) use (\$context) {",
 		"return erp_edoc_parasut_request('GET', \$path, null, \$context);",
-		"}, \$invoice);",
+		': $invoice);',
 		"if (\$legacy['refusal'] !== '') {",
-		"return \$fail(\$legacy['refusal']);",
+		"return \$fail(erp_edoc_order_said(\$order, count(\$orders), \$legacy['refusal']));",
 		"if (\$legacy['state'] === 'gone') {",
 		"\$rate_refusal = erp_edoc_parasut_vat_rate_refusal(\$lines);",
 		"\$negative_refusal = erp_edoc_parasut_negative_line_refusal(\$lines);",
@@ -434,8 +435,8 @@ function test_erp_edoc_parasut_legacy_invoiced_send_asks_before_the_buyer_card()
 		"\$contact = erp_edoc_parasut_contact_for(\$party, \$tax_number, \$context);",
 		"\$payload = erp_edoc_parasut_invoice_payload(\$invoice, \$lines, \$contact['id']);",
 		"if (isset(\$payload['error'])) {",
-		"_parasut_order_forget_record((int) \$invoice['order_id'], 'parasut_invoice_id', \$legacy_gone);",
-		"\$legacy_notice = \$legacy['notice'];",
+		"\$legacy_notice = implode(' ', \$legacy_notices);",
+		"_parasut_order_forget_record(\$order_id, 'parasut_invoice_id', \$gone_id);",
 		"\$fail = function (\$error) use (\$fail, \$legacy_notice) {",
 		"\$unsure = erp_edoc_parasut_unsure_read(\$invoice['parasut_invoice_id'] ?? '');",
 		"\$told = trim(\$legacy_notice . ' ' . \$told);",
@@ -453,7 +454,7 @@ function test_erp_edoc_parasut_legacy_invoiced_refused_send_keeps_the_id()
 	$forget = strpos($source, '_parasut_order_forget_record(');
 
 	pg_assert_same(1, substr_count($source, '_parasut_order_forget_record('), 'the legacy id is cleared in one place');
-	pg_assert_same(1, substr_count($source, '$legacy_notice = $legacy[\'notice\'];'), 'the notice is taken in one place');
+	pg_assert_same(1, substr_count($source, '$legacy_notice = implode(\' \', $legacy_notices);'), 'the notice is taken in one place');
 
 	if (!pg_assert_true($forget !== false, 'the legacy id is cleared')) {
 		return;
@@ -473,6 +474,5 @@ function test_erp_edoc_parasut_legacy_invoiced_refused_send_keeps_the_id()
 	}
 
 	pg_assert_true(strpos($before, '$fail = function ($error) use ($fail, $legacy_notice)') === false, 'no refusal before the clear names it');
-	pg_assert_true(strpos($before, '$legacy_notice = $legacy[\'notice\'];') === false, 'no notice before the clear');
 	pg_assert_true(strpos($before, "erp_edoc_parasut_request('POST'") === false, 'cleared before the invoice is written');
 }

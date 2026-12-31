@@ -4,19 +4,19 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 ---
 
 ## What is the rule?
-- Architect (2026-12-28): the writer that holds the right sees no words a stranger wrote, except as the reader apart gives them. An order of calls is no guard.
+- Architect (2026-12-28): the writer that holds the right sees no words a stranger wrote, except as the reader apart gives them.
 - Each read that leaves the right open is named (`ws_keeper_after_web_named()` and the function it names for each tool). Anything not named closes it, a new tool too.
 
 ## Which reads leave it open?
 - A listed source read by the call without tools, and the list of the sources (`ws_keeper_after_web_reads()`). One that names an MCP server's tools closes it.
 - `find_post_homes`, without the titles beside a subject (`about`).
-- `search_records` of type form and `read_posts` of a home the permission names: the site answers itself with title, address and day (`ws_keeper_after_web_articles()`), as marked data.
+- `search_records` of type form, `all` or none, and `read_posts` of a home the permission names: the site answers itself with title, address and day (`ws_keeper_after_web_articles()`), as marked data. For `all` or none it says that only these were searched; before, it closed the right unsaid. The run record keeps each kind searched.
 - `read_site` `site_content`, narrowed to titles and addresses (`ws_keeper_site_titles()`).
 - `find_photos`: a number, the size and the licence (`site-keeper-photo.md`).
 
 ## What if the run opens an article written from the web?
-- Architect (2026-12-29): the right is not lost by accident. The answer is the reader's facts of it and the line that its text ends the right; the text comes only with `give_up_publishing` true. Reason: with one live article of its own a duty never published again, and a new article needs to know what was written, not its text. Who wrote the words still decides.
-- The brief says so (`ws_keeper_after_web_said()`). `ws_keeper_after_web_article()` stands before `read_record` (its translations too), `read_page`, `read_page_as_visitor` (by the record's address), `read_module` (an entry, its versions). `read_posts` with the argument gives the posts whole. As an `error`, so it is not counted as opened.
+- Architect (2026-12-29): the right is not lost by accident. The answer is the reader's facts of it and the line that its text ends the right; the text comes only with `give_up_publishing` true. Reason: with one live article of its own a duty never published again.
+- The brief says so (`ws_keeper_after_web_said()`). `ws_keeper_after_web_article()` stands before `read_record` (its translations too), `read_page`, `read_page_as_visitor` (by the record's address), `read_module` (an entry, its versions). `read_posts` with the argument gives the posts whole. An `error`, so not counted as opened.
 - For a record the keeper made or one of the named collections, unless proved the team's or an own untouched draft; for a page the keeper made from the web, by its number.
 - Facts are kept a run (`articles_facts`), no second call. An older one: title, address and that line.
 
@@ -31,7 +31,7 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 - Its facts do not close the right.
 
 ## What closes it?
-- An article's text (the team's too), a comment, a form entry, an order, a mail, a picture, a file, a search of all kinds, another form's posts, web search, an MCP server. They set `outside_else` of the job's config.
+- An article's text (the team's too), a comment, a form entry, an order, a mail, a picture, a file, a search of comments or contacts, another form's posts, web search, an MCP server. They set `outside_else` of the job's config.
 - A ticked service closes it for the whole duty, called or not (`site-keeper-services.md`).
 - The list and the articles set `outside_words` with `outside_own`: only this right still acts.
 
