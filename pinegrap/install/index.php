@@ -2501,6 +2501,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						}
 
+						if (install_step_missing($upgrade_version['number'])) {
+
+							$upgrade_version_icon = 'bi-x-circle-fill';
+
+							$upgrade_version_state = 'error';
+
+							$upgrade_version_note = install_step_file_text($upgrade_version['number']);
+
+						}
+
 						$output_upgrade_versions .= pg_install_ui_upgrade_row($upgrade_version_icon, $upgrade_version_state, $upgrade_version['number'], $upgrade_version_note);
 
 					}

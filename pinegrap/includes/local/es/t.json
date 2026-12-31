@@ -5931,6 +5931,7 @@
     "The file {var:1} could not be read, so the e-mail was not sent.": "No se pudo leer el archivo {var:1}, así que no se envió el correo.",
     "The file {var:1} could not be read.": "No se pudo leer el archivo {var:1}.",
     "The file {var:1} could not be written to the disk.": "No se pudo escribir el archivo {var:1} en el disco.",
+    "The file {var:1} did not reach the server whole. Upload it again from the software package into the same folder on the server, then start again.": "El archivo {var:1} no llegó completo al servidor. Vuelva a subirlo desde el paquete del software a la misma carpeta del servidor y empiece de nuevo.",
     "The file {var:1} is no longer on the site, so it cannot be put back.": "El archivo {var:1} ya no está en el sitio, así que no se puede volver a poner.",
     "The file {var:1} is not an image.": "El archivo {var:1} no es una imagen.",
     "The file {var:1} is not on the disk.": "El archivo {var:1} no está en el disco.",

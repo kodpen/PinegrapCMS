@@ -5935,6 +5935,7 @@
     "The file {var:1} could not be read, so the e-mail was not sent.": "{var:1} dosyası okunamadığı için e-posta gönderilmedi.",
     "The file {var:1} could not be read.": "{var:1} dosyası okunamadı.",
     "The file {var:1} could not be written to the disk.": "{var:1} dosyası diske yazılamadı.",
+    "The file {var:1} did not reach the server whole. Upload it again from the software package into the same folder on the server, then start again.": "{var:1} dosyası sunucuya eksiksiz ulaşmadı. Dosyayı yazılım paketinden sunucudaki aynı klasöre yeniden yükleyin, sonra yeniden başlatın.",
     "The file {var:1} is no longer on the site, so it cannot be put back.": "{var:1} dosyası artık sitede olmadığı için geri konulamaz.",
     "The file {var:1} is not an image.": "{var:1} dosyası bir görsel değil.",
     "The file {var:1} is not on the disk.": "{var:1} dosyası diskte yok.",
