@@ -1045,7 +1045,8 @@ function pg_order_access_order_link_html($order_number, $order_url)
 
 /**
  * What the account page lists of the access an account bought: the products
- * of its orders not refunded whose folder it holds, with the last day, then what waits
+ * of its orders not refunded whose folder it holds, with the last day it opens
+ * the folder (pg_order_access_open_until()), then what waits
  * for its payment, and what it bought on pre-order that is not out, with the
  * day it opens.
  *
@@ -1064,6 +1065,7 @@ function pg_order_access_bought($user_id, $today)
             products.id,
             " . pg_order_line_title_sql() . " AS name,
             aclfolder.expiration_date,
+            products.private_folder,
             order_items.id AS line_id,
             order_items.order_id,
             order_items.id AS order_item_id,
@@ -1092,10 +1094,50 @@ function pg_order_access_bought($user_id, $today)
 
     $rows = pg_order_access_newest_names(pg_order_access_lines_kept($rows, $returned));
 
+    foreach ($rows as $index => $row) {
+        $rows[$index]['expiration_date'] = pg_order_access_open_until((int) $row['private_folder'], $user_id, (string) $row['expiration_date']);
+    }
+
     return array_merge(
         pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * The last day an account opens a folder it bought: its own row's, or a later
+ * one of a folder above, which opens what is inside it.
+ *
+ * @param int    $folder_id
+ * @param int    $user_id
+ * @param string $own_day   the last day of the folder's own row
+ * @return string Y-m-d, 0000-00-00 without an end
+ */
+function pg_order_access_open_until($folder_id, $user_id, $own_day)
+{
+    $above = in_array($own_day, array('', '0000-00-00'), true) ? array() : array_diff(pg_order_access_folder_and_above($folder_id), array((int) $folder_id));
+
+    if ($above === array()) {
+        return $own_day;
+    }
+
+    $rights = db_items(
+        "SELECT aclfolder_rights, expiration_date
+        FROM aclfolder
+        WHERE
+            (aclfolder_user = '" . (int) $user_id . "')
+            AND (aclfolder_folder IN (" . implode(', ', $above) . "))
+            AND (aclfolder_rights IN (1, 2))");
+
+    foreach (is_array($rights) ? $rights : array() as $right) {
+        if (((int) $right['aclfolder_rights'] === 2) || in_array((string) $right['expiration_date'], array('', '0000-00-00'), true)) {
+            return '0000-00-00';
+        }
+
+        $own_day = max($own_day, (string) $right['expiration_date']);
+    }
+
+    return $own_day;
 }
 
 /**

@@ -124,6 +124,28 @@ function test_counter_sale_buyer_access_is_listed_for_the_buyer()
 		echo json_encode($out);');
 }
 
+// Folder 7 lies in folder 6: a longer access to that one keeps it open.
+function test_counter_sale_buyer_access_names_the_day_of_a_folder_above()
+{
+	$row = function ($until, $ended) { return array(array('name' => 'Archive', 'until' => $until, 'ended' => $ended)); };
+
+	_csba_same(array(
+		'longer'  => $row('2027-03-01', false),
+		'shorter' => $row('2026-12-01', true),
+		'endless' => $row('', false),
+		'editor'  => $row('', false),
+		'taken'   => $row('2026-12-01', true),
+	), '
+		$pdo->exec("UPDATE folder SET folder_parent = 6 WHERE folder_id = 7");
+		$out = array();
+		foreach (array("longer" => "1, \'2027-03-01\'", "shorter" => "1, \'2026-11-01\'", "endless" => "1, \'0000-00-00\'", "editor" => "2, \'0000-00-00\'", "taken" => "0, \'2027-03-01\'") as $what => $right) {
+			$pdo->exec("DELETE FROM aclfolder WHERE aclfolder_folder = 6");
+			$pdo->exec("INSERT INTO aclfolder VALUES (2, 6, " . $right . ")");
+			$out[$what] = pg_order_access_bought(2, "2026-12-24");
+		}
+		echo json_encode($out);');
+}
+
 function test_counter_sale_buyer_access_leaves_the_list_once_refunded()
 {
 	_csba_same(array(), '
