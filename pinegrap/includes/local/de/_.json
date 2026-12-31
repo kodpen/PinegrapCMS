@@ -73,7 +73,7 @@
     "\"View\" is open but no column is shown.": "„Ansehen“ ist offen, aber keine Spalte wird angezeigt.",
     "\"We changed nothing at halftime except how fast we moved the ball,\" the head coach said after the game.": "„Wir haben zur Halbzeit nichts geändert außer dem Tempo, mit dem wir den Ball bewegt haben“, sagte der Cheftrainer nach dem Spiel.",
     "\"We owe, due\" is what you owe the account on its own invoices that are due. While it covers what is overdue no reminder goes out; it is not taken off the total.": "„Wir schulden, fällig“ ist, was Sie dem Konto aus dessen eigenen fälligen Rechnungen schulden. Solange es das Überfällige deckt, geht keine Erinnerung hinaus; von der Summe wird es nicht abgezogen.",
-    "\"Works only on what it is asked\" in its permissions sets it to work for Claude's requests alone.": "„Arbeitet nur an dem, worum er gebeten wird“ in seinen Berechtigungen stellt ihn so ein, dass er nur für die Anfragen von Claude arbeitet.",
+    "\"Works only on what it is asked\" in its permissions sets it to work for Claude's requests alone.": "„Arbeitet nur an dem, worum er gebeten wird“ in seinen Berechtigungen stellt ihn so ein, dass er nur für die Anfragen von Claude funktioniert.",
     "\"Works only on what it is asked\" was turned off for the agent @{var:1}": "„Arbeitet nur an dem, worum er gebeten wird“ wurde für den Agenten @{var:1} ausgeschaltet",
     "\"Works only on what it is asked\" was turned on for the agent @{var:1}": "„Arbeitet nur an dem, worum er gebeten wird“ wurde für den Agenten @{var:1} eingeschaltet",
     "\"active\" on the current language, empty otherwise": "„active“ bei der aktuellen Sprache, sonst leer",
