@@ -76,6 +76,9 @@ function submit_order($type) {
     // example, a customer might open an additional browser window and submit blank shipping
     // or billing info and then come back to the original window and try to complete the order.
 
+    // What the order preview page asked itself (pg_order_preview_billing_take()).
+    $billing_block = null;
+
     if (($type == 'order preview') || pg_payment_is_return_mode($_GET['mode'] ?? '')) {
 
         // Sends the customer back to a step of the checkout with an error on
@@ -165,23 +168,33 @@ function submit_order($type) {
             SELECT billing_complete FROM orders
             WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
 
-        // A site without a page that takes the billing details still sells
-        // from its order preview page. Asked alike on the way back from a
-        // payment, which this same order was sent to without them.
+        // A site without a page that takes the billing details asks them on
+        // its order preview page. A payment's return is not held up: this
+        // same order was sent to the payment before the page asked.
         if (
-            !$billing_complete
+            (!$billing_complete || (($type == 'order preview') && isset($_POST['billing_asked'])))
             && (pg_checkout_billing_page_id($_SESSION['ecommerce'] ?? array()) <= 0)
         ) {
             $billing_complete = 1;
 
-            // Nor did a page ask this buyer about marketing mail. Written
-            // when the order is sent, not again on the way back.
+            // Written when the order is sent, not again on the way back.
             if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+
+                if (isset($_POST['billing_asked']) || pg_order_preview_billing_page_asks($page_id)) {
+                    $billing_block = pg_order_preview_billing_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+
+                    if (($billing_block !== null) && !$billing_block['whole']) {
+                        go(PATH . encode_url_path(get_page_name($page_id)) . '#order_preview_billing');
+                    }
+                }
+
+                // Nor did a page ask this buyer about marketing mail.
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
                 pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
 
-                // A signed-in buyer's order has the name and the e-mail
-                // address the receipt, the payment service and the store need.
+                // A signed-in buyer's order takes from the buyer's own contact
+                // what the page does not ask.
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
                 pg_order_billing_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
             }
@@ -236,7 +249,11 @@ function submit_order($type) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
     // $contact_made_here: this submit made it, so it starts unsubscribed when the e-mail box was not
     // drawn.
-    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, false);
+    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, !empty($billing_block));
+
+    if (!empty($billing_block)) {
+        pg_order_preview_billing_contact((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $ghost);
+    }
 
     // A market's order is placed at the rate its lines were priced at; a
     // payment's return keeps the rate written before the buyer left.
@@ -1434,8 +1451,11 @@ function submit_order($type) {
     // by bypassing this preliminary check.
     $_pg_inst_chosen = (int)$liveform->get_field_value('installment');
     $_pg_inst_method = (string)$liveform->get_field_value('payment_method');
+    // Not when the buyer changed the address on this page: the total shown
+    // was another place's.
     $_pg_skip_total_check =
-           $_pg_inst_chosen >= 2
+           empty($billing_block['moved'])
+        && $_pg_inst_chosen >= 2
         && $_pg_inst_method === 'Credit/Debit Card'
         && defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY === 'Iyzipay';
 

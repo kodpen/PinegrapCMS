@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the Order Preview asks of the buyer on a site without a page that
+ * takes the billing details, and what an order takes of it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+
+function test_order_preview_billing_asks_who_and_where_it_is_needed_the_address()
+{
+	$who = array('billing_email_address', 'billing_first_name', 'billing_last_name', 'billing_phone_number');
+	$all = array_merge($who, pg_order_preview_billing_address_columns());
+	$ask = function ($facts) {
+		return pg_order_preview_billing_columns($facts + array('billing_page' => false, 'lines' => 1, 'recipients' => 0, 'tax_unshipped' => false, 'address_service' => false));
+	};
+
+	pg_assert_same(array(), $ask(array('billing_page' => true, 'tax_unshipped' => true, 'address_service' => true)), 'a site with a billing page is asked nothing');
+	pg_assert_same(array(), $ask(array('lines' => 0)), 'nor is an empty cart');
+	pg_assert_same($who, $ask(array()), 'who the buyer is, always');
+	pg_assert_same($all, $ask(array('tax_unshipped' => true)), 'a taxed line that is not shipped');
+	pg_assert_same($all, $ask(array('tax_unshipped' => true, 'recipients' => 1)), 'also beside a recipient');
+	pg_assert_same($all, $ask(array('address_service' => true)), 'a service that reads the address, nothing shipped');
+	pg_assert_same($who, $ask(array('address_service' => true, 'recipients' => 1)), 'one recipient\'s address does for the service');
+	pg_assert_same($all, $ask(array('address_service' => true, 'recipients' => 2)), 'two recipients name no one address');
+}
+
+function test_order_preview_billing_services_that_read_the_address()
+{
+	$reads = 'pg_order_preview_billing_service_reads_address';
+
+	pg_assert_true($reads(array('Credit/Debit Card'), 'Iyzipay') && $reads(array('Credit/Debit Card'), 'Authorize.Net'));
+	pg_assert_true($reads(array('Offline Payment', 'PayTR'), '') && $reads(array('Pay With Iyzico'), ''));
+	pg_assert_false($reads(array('Credit/Debit Card'), 'Stripe') || $reads(array('Credit/Debit Card'), ''));
+	pg_assert_false($reads(array('Offline Payment', 'PayPal Express Checkout'), 'Iyzipay'), 'the gateway is not on for the page');
+}
+
+function test_order_preview_billing_sentences_are_the_checkouts()
+{
+	$needs = array('state' => true, 'zip_code' => true);
+	$all = pg_order_billing_missing(array(), $needs);
+
+	pg_assert_same($all, pg_order_preview_billing_missing(array_merge(array('billing_email_address', 'billing_first_name', 'billing_last_name', 'billing_phone_number'), pg_order_preview_billing_address_columns()), array(), $needs));
+	pg_assert_same(array('billing_phone_number' => $all['billing_phone_number']), pg_order_preview_billing_missing(array('billing_phone_number'), array(), $needs), 'what is not asked is not missing');
+}
+
+function test_order_preview_billing_starts_with_the_contact_before_a_drawn_country()
+{
+	$contact = array('business_country' => 'CA');
+	$drawn = array('billing_country' => 'US', 'billing_state' => 'TX');
+
+	pg_assert_same('', pg_order_preview_billing_order_start($drawn, $contact)['billing_country']);
+	pg_assert_same($drawn, pg_order_preview_billing_order_start($drawn, array()), 'a guest keeps it');
+	pg_assert_same('US', pg_order_preview_billing_order_start($drawn + array('billing_city' => 'Austin'), $contact)['billing_country'], 'an address on the order stays');
+}
+
+function test_order_preview_billing_takes_the_one_recipients_address()
+{
+	$to = array('address_1' => '9 Ship St', 'address_2' => '', 'city' => 'Austin', 'state' => 'TX', 'zip_code' => '78701', 'country' => 'US', 'first_name' => 'Rec');
+	$taken = pg_order_preview_billing_recipient_address(array('billing_country' => 'US'), array($to), null);
+
+	pg_assert_same(pg_order_preview_billing_address_columns(), array_keys($taken), 'the address alone, never a name');
+	pg_assert_same('9 Ship St', $taken['billing_address_1']);
+	pg_assert_same(array(), pg_order_preview_billing_recipient_address(array(), array($to, $to), null), 'two recipients');
+	pg_assert_same(array(), pg_order_preview_billing_recipient_address(array(), array(), null), 'none');
+	pg_assert_same(array(), pg_order_preview_billing_recipient_address($taken, array($to), null), 'an address of the order\'s own stays');
+
+	$moved = array('address_1' => '7 New St') + $to;
+	pg_assert_same('7 New St', pg_order_preview_billing_recipient_address($taken, array($moved), $taken)['billing_address_1'], 'one taken before follows the recipient');
+}
+
+function test_order_preview_billing_contact_keeps_what_was_not_asked()
+{
+	$contact = array('salutation' => 'Dr.', 'company' => 'AkCo', 'business_address_1' => '5 King', 'business_address_2' => 'B', 'business_city' => 'Toronto', 'lead_source' => 'fair', 'business_phone' => '1');
+	$order = array('billing_first_name' => 'Ada', 'billing_phone_number' => '5125550100', 'billing_company' => null);
+	$values = pg_order_preview_billing_contact_values($order, $contact);
+
+	pg_assert_same(array('Ada', '5125550100', 'Dr.', 'AkCo', '5 King', 'fair'), array($values['billing_first_name'], $values['billing_phone_number'], $values['billing_salutation'], $values['billing_company'], $values['billing_address_1'], $values['referral_source']));
+	pg_assert_false(isset($values['billing_fax_number']), 'no field, so the fax stays');
+
+	$values = pg_order_preview_billing_contact_values($order + array('billing_address_1' => '1 Main', 'billing_city' => 'Austin'), $contact);
+	pg_assert_same(array('1 Main', ''), array($values['billing_address_1'], $values['billing_address_2']), 'an address is taken whole');
+}
+
+function test_order_preview_billing_stands_in_a_layout_files_billing_block()
+{
+	$html = '<a href="">Top</a><h4>Billing <a href="" class="btn">Update</a></h4><div> ' . PG_ORDER_PREVIEW_BILLING_PLACE . ' <br></div><button name="submit_purchase_now">';
+
+	pg_assert_same('<a href="">Top</a><h4>Billing </h4><div> FIELDS <br></div><button name="submit_purchase_now">', pg_order_preview_billing_into_layout($html, 'FIELDS'));
+	pg_assert_same('<p>x</p>', pg_order_preview_billing_into_layout('<p>x</p>', ''), 'nothing asked, nothing changed');
+
+	$without = pg_order_preview_billing_into_layout('<form><button name="submit_purchase_now"></form>', 'FIELDS');
+	pg_assert_true(strpos($without, 'FIELDS<button') !== false, 'a layout without the block: before the purchase button');
+}
+
+function test_order_preview_billing_only_the_classic_page_draws_it()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+	$open = strpos($source, 'pg_order_preview_billing_open(');
+
+	pg_assert_true(($open !== false) && ($open < strpos($source, 'update_order_item_taxes();')), 'before the tax is taken');
+	pg_assert_contains("if (!\$layout_data_only) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');", $source);
+}
+
+// Instalments skip the check of the total, but not for an address that moved.
+function test_order_preview_billing_moved_address_asks_the_total_again()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+
+	pg_assert_true(preg_match('/\$_pg_skip_total_check =\s+empty\(\$billing_block\[\'moved\'\]\)\s+&& \$_pg_inst_chosen >= 2/', $source) === 1);
+}

@@ -21,10 +21,12 @@ require_once(__DIR__ . '/checkout_cart_order_next_page_test.php');
 // Submits the order preview on checkout_next_site() without the pages in
 // $without. $recipient: the incomplete recipient, 0 for incomplete billing.
 // $mode: the payment return, '' for the page's own Purchase button.
+// $page_id: the page it is sent from: 61 carries the designer's widget, 60 is
+// a classic order preview page. $post: what the page posted.
 // Answers the address and the forms that carry the error.
-function submit_order_step($recipient, $shipping_id, $billing_id, $without = array(), $mode = null)
+function submit_order_step($recipient, $shipping_id, $billing_id, $without = array(), $mode = null, $page_id = 61, $post = array())
 {
-	$site = checkout_next_site() + array(60 => array('preview', 'order preview', 1));
+	$site = checkout_next_site() + array(60 => array('preview', 'order preview', 1), 61 => array('designed preview', 'standard', 1));
 
 	foreach ($without as $id) {
 		unset($site[$id]);
@@ -37,7 +39,13 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 			public function __construct($name) { $this->name = $name; }
 			public function mark_error($field, $message) { $GLOBALS["marked"][] = $this->name; }
 			public function assign_field_value($field, $value) {}
+			public function add_fields_to_session() {}
+			public function unmark_errors() {}
 		}
+		function pg_liveform_single_values($form, $fields) {}
+		function pg_order_item_active_sql() { return ""; }
+		function pg_payment_checkout_methods($order) { return array(); }
+		define("ECOMMERCE_TAX", false);
 		function db($sql) { return (strpos($sql, "FROM ship_tos") !== false) ? ' . (int) $recipient . ' : 0; }
 		function go($url) { echo json_encode(array($url, $GLOBALS["marked"])); exit; }
 		function log_activity($message) {}
@@ -47,7 +55,8 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 		function pg_payment_is_return_mode($mode) { return $mode !== ""; }
 		function pg_payment_return_method($mode) { return ""; }
 		function pg_payment_return_gate($type_value, $mode) {}
-		function pg_order_checkout_page_id($page_id) { return 0; }
+		function pg_order_checkout_page_id($page_id) { return (int) $page_id; }
+		function pg_order_checkout_type_value($page_type) { return str_replace(" ", "_", $page_type); }
 		function pg_page_off_site_folder_ids() { return array(9); }
 		function pg_page_tree_json($page_id) { return ""; }
 		function pg_sw_tree_shared_ids($tree) { return array(); }
@@ -55,8 +64,10 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 		function db_item($sql) { return null; }
 		function pg_ship_to_active_sql() { return ""; }
 		function pg_sw_cart_url() { return "/shop/cart"; }
+		$_REQUEST["page_id"] = "' . (int) $page_id . '";
+		$_POST = ' . var_export($post, true) . ';
 		$_GET["mode"] = "' . (($mode !== null) ? $mode : ($recipient ? '' : 'iyzipay_threeds_return')) . '";
-		$_SESSION = array("ecommerce" => array("order_id" => 7, "shopping_cart_page_id" => 5,
+		$_SESSION = array("ecommerce" => array("checkout_drawn" => array("order_preview" => array(61 => 1)), "order_id" => 7, "shopping_cart_page_id" => 5,
 			"shipping_address_and_arrival_page_id" => ' . (int) $shipping_id . ', "billing_information_page_id" => ' . (int) $billing_id . '));
 		require PG_FUNCTIONS_DIR . "/submit_order.php";
 		submit_order("order preview");');
@@ -110,7 +121,24 @@ function test_purchase_without_billing_details_goes_to_the_billing_step()
 
 	// Past the check the submit goes on to the signed-in customer.
 	$on = submit_order_step(0, 11, 20, array(20, 31), '');
-	pg_assert_contains('USER_LOGGED_IN', (string) ($on['error'] ?? ''), 'a site without such a page sells as before');
+	pg_assert_contains('USER_LOGGED_IN', (string) ($on['error'] ?? ''), 'a site without such a page sells from the widget as before');
+}
+
+// A classic page asks the billing details itself: one drawn before it had the
+// fields comes back with them, and the order goes no further.
+function test_purchase_from_a_classic_page_without_a_billing_page_asks_there()
+{
+	$back = submit_order_step(0, 11, 20, array(20, 31), '', 60, array('payment_method' => 'Offline Payment'));
+
+	if ($back === null) {
+		return;
+	}
+
+	pg_assert_same(array('/shop/preview#order_preview_billing', array('order_preview')), $back, 'back on the page, at the fields');
+	pg_assert_same(array('/shop/billing', array('billing_information')), submit_order_step(0, 11, 20, array(), '', 60, array('billing_asked' => '1')), 'a site with a billing page is led there as before');
+
+	$paid = submit_order_step(0, 11, 20, array(20, 31), 'stripe_return', 60);
+	pg_assert_contains('USER_LOGGED_IN', (string) ($paid['error'] ?? ''), 'a payment\'s return is not held up');
 }
 
 // The way back from a payment is asked the same question as the way out: the
