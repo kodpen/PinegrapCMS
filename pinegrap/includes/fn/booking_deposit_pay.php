@@ -482,6 +482,13 @@ function pg_booking_pay_settle(array $pending, array $order, $pay)
 function pg_booking_pay_charge($method, $token, $now)
 {
     $pending = pg_booking_pay_pending();
+
+    // Held to the end of the request, as a form's fee holds it: the service's
+    // message waits, or this request finds the order it completed.
+    if (($pending !== null) && !pg_payment_order_lock($pending['order_id'])) {
+        return array('outcome' => 'failed', 'error' => pg_payment_wait_busy_sentence());
+    }
+
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
     if (!is_array($order)) {
@@ -503,6 +510,14 @@ function pg_booking_pay_charge($method, $token, $now)
     }
 
     if (!pg_booking_pay_keep_hold((int) $pending['booking_id'], $now)) {
+        // A payment sent before may have been taken all the same: nobody is
+        // asked to pick another time, and pay for it, before that is known.
+        $earlier = pg_form_payment_earlier($order, '', $pending);
+
+        if ($earlier !== null) {
+            return $earlier;
+        }
+
         return array('outcome' => 'expired', 'error' => lang('The time we kept for you ran out and is no longer free. Please pick another one.'));
     }
 

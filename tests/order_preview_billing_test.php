@@ -139,3 +139,21 @@ function test_order_preview_billing_moved_address_asks_the_total_again()
 
 	pg_assert_true(preg_match('/\$_pg_skip_total_check =\s+empty\(\$billing_block\[\'moved\'\]\)\s+&& \$_pg_inst_chosen >= 2/', $source) === 1);
 }
+
+// A purchase can come back before submit_order() reads the fields: what was
+// typed is on the order by then.
+function test_order_preview_billing_is_kept_when_a_purchase_comes_back_early()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_preview.php');
+	$keep = 'pg_order_preview_billing_keep((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));';
+	$gift_card = strpos($page, 'if ($gift_card_sent_with_purchase) {');
+	$recipients = strpos($page, 'if (pg_order_gift_card_recipients_missing(');
+
+	pg_assert_contains($keep, substr($page, (int) $gift_card, (int) strpos($page, '$liveform->add_fields_to_session();') - (int) $gift_card), 'a gift card code sent with the purchase');
+	pg_assert_contains($keep, substr($page, (int) $recipients, (int) strpos($page, "require(dirname(__FILE__) . '/submit_order.php');") - (int) $recipients), 'a gift card without its recipient');
+
+	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$incomplete = strpos($submit, 'if ($incomplete_recipient_id) {');
+
+	pg_assert_contains($keep, substr($submit, (int) $incomplete, (int) strpos($submit, '$ask_shipping_again($incomplete_recipient_id') - (int) $incomplete), 'a recipient whose shipping is asked again');
+}

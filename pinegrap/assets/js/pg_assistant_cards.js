@@ -759,7 +759,7 @@
                     fresh.tabIndex = -1;
                 }
                 // Read out with what now holds the focus.
-                if (heard[after.id]) {
+                if (hear(after)) {
                     focus.setAttribute("aria-describedby", "pg_assistant_told_" + after.id);
                 }
                 focus.focus();

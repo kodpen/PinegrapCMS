@@ -62,7 +62,8 @@ function test_assistant_card_press_reaches_the_card_on_the_screen()
 
 function test_assistant_card_press_says_what_the_write_said()
 {
-	assistant_card_press_test_same(array('said_shown' => '5 units <b>went</b>.|Bookings. Open', 'said_read' => true, 'said_kept' => '5 units <b>went</b>.|Bookings. Open', 'said_gone_undone' => ''));
+	assistant_card_press_test_same(array('said_shown' => '5 units <b>went</b>.|Bookings. Open', 'said_read' => true, 'said_kept' => '5 units <b>went</b>.|Bookings. Open', 'said_gone_undone' => '',
+		'undo_read' => 'pg_assistant_told_33', 'undo_silent' => ''));
 }
 
 function test_assistant_card_press_asks_with_its_sentence()

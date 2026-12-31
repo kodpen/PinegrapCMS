@@ -133,6 +133,33 @@ function ws_change_said_keep($change_id, $for, $said, $as = 'said')
 }
 
 /**
+ * What one record's write had to say, onto the state of the bulk change it is
+ * part of: ten sentences at most, one said of several records once. Pure.
+ *
+ * @param array  $state the card's snapshot
+ * @param int    $for   the person the change is written for
+ * @param array  $done  ws_change_write()'s: notice, told, kinds, bookings
+ * @param string $head  the record's tag, '' for a sentence that names it
+ * @return array the state with said and said_for, where there was something
+ */
+function ws_change_said_many($state, $for, $done, $head = '')
+{
+    $bookings = $done['bookings'] ?? null;
+    $lines = array_merge(ws_change_notice_lines($done), (array) ($done['told'] ?? array()), ($bookings !== null) ? array($bookings['text']) : array());
+
+    foreach (ws_change_said_list($lines, (array) ($done['kinds'] ?? array()), $bookings) as $said) {
+        $said['text'] = (($head !== '') ? $head . ': ' : '') . $said['text'];
+
+        if ((count($state['said'] ?? array()) < 10) && !in_array($said, $state['said'] ?? array(), true)) {
+            $state['said'][] = $said;
+            $state['said_for'] = (int) $for;
+        }
+    }
+
+    return $state;
+}
+
+/**
  * Whether a reader may read a record of a kind: its right, and for a kind
  * whose right is narrowed, or that has none, the record itself. An
  * application needs the scope that reads the kind too.
@@ -163,6 +190,35 @@ function ws_change_said_held($viewer, $kind, $id, $scopes = null)
 
     return ws_change_sees($viewer, $type, ($tag !== null) ? $tag['right'] : $own['right'],
         array('record_type' => $type, 'record_id' => (int) $id, 'requested_by' => 0, 'fields' => '', 'action' => 'update'));
+}
+
+/**
+ * Whether a reader reads what a written row of a card of many orders made
+ * (bulk_work.php): the person who asked, who alone applies it, reads it
+ * whole, anybody else by the right of every record it names, an application
+ * by its scopes too. A row's refusal is no such sentence.
+ *
+ * @param array         $viewer
+ * @param array         $went   the row as the card keeps it: state, words, and
+ *                              the kinds they name (ws_change_said_kinds())
+ * @param bool          $own    asked for by this reader
+ * @param string[]|null $scopes ws_change_reader_scopes()
+ * @return bool
+ */
+function ws_change_said_row($viewer, $went, $own, $scopes = null)
+{
+    if (((string) ($went[0] ?? '') !== 'done') || ((string) ($went[1] ?? '') === '') || ($own && ($scopes === null))) {
+        return true;
+    }
+
+    $kinds = (array) ($went[2] ?? array());
+    $reads = (bool) $kinds;
+
+    foreach ($kinds as $kind => $id) {
+        $reads = $reads && ws_change_said_held($viewer, $kind, $id, $scopes);
+    }
+
+    return $reads;
 }
 
 /**
@@ -343,6 +399,12 @@ function ws_change_said_told_cards($viewer, $rows, $map)
 function ws_change_said_answer($viewer, $done, $row, $scopes = null, $as = 'said')
 {
     if (empty($done['ok']) || !empty($done['waiting']) || !is_array($row)) {
+        return $done;
+    }
+
+    // A bulk change is only started by the press: it may still be written, or
+    // may have written nothing.
+    if (($as === 'said') && empty($done['warnings']) && ((string) ($row['status'] ?? '') !== 'applied')) {
         return $done;
     }
 

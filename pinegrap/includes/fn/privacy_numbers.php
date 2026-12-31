@@ -402,22 +402,11 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
 
     $kept = null;
 
-    $sorted = pg_privacy_numbers_sort($rows, $mine, $live, function (array $asked, array $by_record) use ($found, $names, $meant, &$kept) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
-        $kept = pg_privacy_marks_kept(pg_person_number_marks_of($asked));
-        $shared = array_merge($kept['emails'] ?? array(), array_intersect($meant['others_phones'] ?? array(), $asked));
+    $sorted = pg_privacy_numbers_sort($rows, $mine, $live, function (array $asked, array $by_record) use ($found, $names, &$kept) {
+        $of = pg_privacy_numbers_shared($asked, $by_record, $found, $names);
+        $kept = $of['kept'];
 
-        foreach (pg_privacy_number_holders(array_values(array_diff($asked, $shared, $by_record))) as $number => $contacts) {
-            foreach ($contacts as $contact) {
-                $name = pg_privacy_name_fold(pg_privacy_contact_name($contact));
-
-                if (!isset($found['contacts'][(int) $contact['id']]) && ($name !== '') && !in_array($name, $names, true)) {
-                    $shared[] = (string) $number;
-                }
-            }
-        }
-
-        return array_values(array_unique($shared));
+        return $of['shared'];
     });
 
     $found['talks'] = pg_privacy_talks_found($rows, $mine, $live, $sorted, !empty($input['number_only']));
@@ -429,12 +418,89 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
     $found['number'] = array('ticked' => !empty($input['number_only']), 'kept' => $kept, 'names' => $names, 'profile_names' => $mine['profiles'],
         'nobody_else' => !array_diff($sorted['shared'], $sorted['by_record']) && ($sorted['named'] === 0)) + $sorted;
 
-    if ($sorted['left'] > 0) {
+    return pg_privacy_number_asked($found);
+}
+
+/**
+ * The tick of a shared number among what the screens ask, when there is
+ * something to tick. Pure.
+ *
+ * @param array $found  with number
+ * @return array  $found
+ */
+function pg_privacy_number_asked(array $found)
+{
+    if ($found['number']['left'] > 0) {
         // Until the person is chosen their own name is another one too.
         $found['people'] = array('number' => (!empty($found['choose']) ? array('named' => 0) : array()) + $found['number']) + ($found['people'] ?? array('people' => array(), 'nameless_ids' => array(), 'kept' => null));
     }
 
     return $found;
+}
+
+/**
+ * Of some numbers, those that are shared whatever the records say: marked,
+ * or another contact with another name has them.
+ *
+ * @param string[] $asked
+ * @param string[] $by_record  known to be shared already, not looked for
+ * @param array    $found      contacts, meant
+ * @param string[] $names      the person's, folded
+ * @return array  shared, kept (pg_privacy_marks_kept())
+ */
+function pg_privacy_numbers_shared(array $asked, array $by_record, array $found, array $names)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $kept = pg_privacy_marks_kept(pg_person_number_marks_of($asked));
+    $shared = array_merge($kept['emails'] ?? array(), array_intersect($found['meant']['others_phones'] ?? array(), $asked));
+
+    foreach (pg_privacy_number_holders(array_values(array_diff($asked, $shared, $by_record))) as $number => $contacts) {
+        foreach ($contacts as $contact) {
+            $name = pg_privacy_name_fold(pg_privacy_contact_name($contact));
+
+            if (!isset($found['contacts'][(int) $contact['id']]) && ($name !== '') && !in_array($name, $names, true)) {
+                $shared[] = (string) $number;
+            }
+        }
+    }
+
+    return array('shared' => array_values(array_unique($shared)), 'kept' => $kept);
+}
+
+/**
+ * A person found, with what waits in a queue under one of their numbers and
+ * is asked about as its records are: counted beside the tick, which is
+ * offered for it too. Pure.
+ *
+ * @param array   $found    pg_privacy_export_find()
+ * @param array[] $waiting  number, why (only, named, profile)
+ * @param bool    $ticked
+ * @return array  $found
+ */
+function pg_privacy_number_with_waiting(array $found, array $waiting, $ticked)
+{
+    if (!$waiting) {
+        return $found;
+    }
+
+    $number = ($found['number'] ?? array()) + array('ticked' => (bool) $ticked, 'kept' => null, 'names' => array(), 'profile_names' => array(), 'nobody_else' => false,
+        'shared' => array(), 'only' => array(), 'left' => 0, 'profiles' => 0, 'named' => 0, 'named_only' => array(), 'by_record' => array());
+
+    foreach ($waiting as $one) {
+        $named = ($one['why'] === 'named');
+        $number[$named ? 'named' : 'left']++;
+        $number['profiles'] += ($one['why'] === 'profile') ? 1 : 0;
+        $number['nobody_else'] = $number['nobody_else'] && !$named;
+
+        foreach (array('shared', $named ? 'named_only' : 'only') as $list) {
+            $number[$list] = array_values(array_unique(array_merge($number[$list], array((string) $one['number']))));
+        }
+    }
+
+    $found['number'] = $number;
+
+    return pg_privacy_number_asked($found);
 }
 
 /**
