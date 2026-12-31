@@ -130,11 +130,22 @@ function pg_feedback_cancel_record($type, $id) {}
 function pg_return_order_fully_refunded($order_id) { return !db_value("SELECT 1 FROM order_items WHERE (order_id = " . (int) $order_id . ") AND (quantity > " . pg_order_line_given_back_sql('order_items') . ")"); }
 // Whether the customer was told of the shipment has its own tests (order_state_mails_test.php).
 function pg_order_state_review_on_payment($order_id) { if (!empty($GLOBALS['told'])) { pg_review_request_start($order_id); } }
+// A flow that waits for a due review ($waits), and what it is told ($told_flows).
+define('WORKSPACE_ENABLED', false);
+$waits = false;
+$told_flows = array();
+function pg_flows_enabled() { return true; }
+function pg_event_workspace_waiting_rules($event) { global $waits; return $waits ? array($event) : array(); }
+function pg_event_workspace_kept($event, $workspace, $rules) { return in_array($event, $rules, true); }
+function pg_event_record($event, $payload) { global $told_flows; $told_flows[] = array($event, $payload); }
+function pg_event_number($number) { return (string) $number; }
+function pg_order_follow_event_fields($id) { return array('follows_kind' => '', 'follows_order_id' => null, 'follows_order_number' => null); }
 // The rule of what is bought has its own tests.
 function pg_test_bought_sql() { return "(orders.status = 'complete')"; }
 
 $source = (string) file_get_contents($pg_dir . '/includes/fn/reviews.php');
-$source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');"), '', $source);
+$source = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');"), '', $source);
+eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_fields.php');", '', (string) file_get_contents($pg_dir . '/includes/fn/order_flow_starts.php')));
 eval('?>' . str_replace('function pg_orders_units_refunded(', 'function pg_test_units_refunded_unused(', (string) file_get_contents($pg_dir . '/includes/fn/units_to_send.php')));
 $source = preg_replace('/(function pg_review_refresh_order\(\$order_id\)\s*\{)/', '$1 return;', $source, 1);
 $source = preg_replace('/(function pg_review_bought_sql\(\)\s*\{)/', '$1 return pg_test_bought_sql();', $source, 1);
@@ -605,4 +616,59 @@ function test_review_request_left_out_places()
 	$close = strpos($send, 'pg_review_request_close_reviewed(');
 	pg_assert_true(($close !== false) && ($close < strpos($send, 'get next 10 e-mail recipients')), 'the panel closes before it sends');
 	pg_assert_true(strpos($send, 'access denied to send e-mail campaign') < $close, 'after the right was asked');
+}
+
+// A flow that waits hears of each order the e-mail asks about, once an
+// order, and nothing of the orders the e-mail leaves alone.
+function test_review_request_left_out_tells_the_waiting_flows()
+{
+	$start = function ($id, $key) {
+		return array('order.review_due', array('_key' => (string) $key, 'id' => $id, 'order_number' => (string) (1000 + $id), 'follows_kind' => '', 'follows_order_id' => null, 'follows_order_number' => null));
+	};
+
+	review_request_left_out_assert(array('Coffee', array(), 'Coffee', null, null, array($start(2, 2))), <<<'PHP'
+order(1, array(1));
+$out[] = ask(1);
+$out[] = $told_flows;
+$waits = true;
+order(2, array(1));
+$out[] = ask(2);
+// The order's second parcel.
+$out[] = ask(2);
+order(3, array(1));
+review(3, 'product', 1);
+$out[] = ask(3);
+$out[] = $told_flows;
+PHP
+	, 'no flow waiting, a shipment, its second parcel, everything reviewed');
+
+	review_request_left_out_assert(array($start(1, 1), $start(2, 1), $start(3, 1), $start(4, 4)), <<<'PHP'
+$waits = true;
+subscription(7, 1, array(2, 3));
+
+foreach (array(1, 2, 3, 4) as $id) {
+	order($id, array(1));
+	pg_review_request_start($id, true);
+}
+
+$out = $told_flows;
+PHP
+	, 'a renewal goes under the order its subscription began with');
+}
+
+// A shop without the profile: the flows are asked and no campaign is made.
+function test_review_request_left_out_asks_flows_alone()
+{
+	review_request_left_out_assert(array(true, null, 0, 1, false), <<<'PHP'
+$waits = true;
+order(1, array(1));
+$asked = null;
+$out[] = pg_review_request_start(1, true);
+$out[] = $asked;
+$out[] = (int) db_value("SELECT COUNT(*) FROM email_campaigns");
+$out[] = count($told_flows);
+order(2, array(1), 0);
+$out[] = pg_review_request_start(2, true);
+PHP
+	, 'an order, and one placed without an account');
 }

@@ -36,8 +36,8 @@ module: reviews
 - Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page takes no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
 
 ## Where does it not apply?
-- The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item that was not refunded, reviewed or not.
-- No flow starts one (`core/campaign-profile-flow-gaps.md`); the API's shipment with `notify` uses the same start.
+- The survey's review invitation (`pg_feedback_review_url_of()`) links the order's first item not refunded, reviewed or not.
+- A flow asks by the same rules: [[workspace/workspace-flows-review-due-start]]. The API's shipment with `notify` uses the same start.
 
 Tests: `tests/review_request_left_out_test.php`.
 
