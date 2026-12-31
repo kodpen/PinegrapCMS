@@ -61,6 +61,7 @@ function test_contact_since_sends()
 	pg_assert_same(array(9), $got['no_order'], 'an earlier holder\'s last order starts nothing');
 	pg_assert_same(array('5550000001/0', '5550000001/0', '5550000001TR/7'), $got['whatsapp'], 'a WhatsApp message of a form: the number typed, read without today\'s holder\'s country');
 	pg_assert_same(array('+905550000001/', '/', '/+905550000007'), $got['overdue'], 'an overdue notice: the account\'s number, else nobody\'s');
+	pg_assert_same(array('+905550000001/', '/+905550000007', '/+905550000007'), $got['overdue_named'], 'an older account the card names: its contact\'s');
 	pg_assert_same(array(
 		'(email_campaigns.id IN (0, 201, 204))',
 		'(email_campaigns.id IN (0))',

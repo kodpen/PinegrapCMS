@@ -98,6 +98,18 @@ function test_contact_merge_moves_an_older_account_its_card_names()
 	pg_assert_same(array(41, 43), array_values($named['two_move']['erp_accounts'] ?? array()), 'two that would both move: refused');
 }
 
+function test_contact_merge_keeps_the_account_the_card_named()
+{
+	$got = _contact_merge_earlier_run();
+
+	if ($got === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(array(52, 52), 11), $got['of_two'], 'both accounts move and the card that stays names the one the merged card named');
+}
+
 function test_contact_merge_is_refused_while_an_account_is_undecided()
 {
 	$got = _contact_merge_earlier_run();
