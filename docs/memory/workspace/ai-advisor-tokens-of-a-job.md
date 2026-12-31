@@ -16,6 +16,8 @@ description: The advisor's tokens of a job's calls (usage.advisor_tokens): where
 - The job's sum is the config's, so it holds every request: a second reviewer's, and one that belongs to no item, are in the sum and on no line. The lines may add up to less than the sum.
 - A folded line and skipped records in a row add up their lines' figures.
 
+- The functions are in `assist_advisor.php`, with `ws_assist_config_change()`: a screen that loads only a part of the module (`parts.php`) loads what `ws_ai_usage_add()` reaches, and not the large `assist_jobs.php`.
+
 ## Where are they shown?
 - Job record: "Advisor: 41,000 tokens" under the figures (`.wsf-assist-advisor`), and "Advisor: 24,000" under a line's tokens (`.wsf-assist-line-advisor`); both only above 0. The sum grows while the job works.
 - `GET /workspace/assist-jobs/{id}`: `tokens.advisor` and `log[].advisor`, 0 where none.

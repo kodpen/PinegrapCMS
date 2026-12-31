@@ -150,6 +150,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_box_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_advisor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');

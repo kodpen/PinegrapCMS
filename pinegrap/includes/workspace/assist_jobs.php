@@ -1533,46 +1533,6 @@ function ws_assist_job($id)
 }
 
 /**
- * Changes a job's config as it stands now: written only over the text it was
- * read from, else read again, so two workers' changes both stay.
- *
- * @param int      $job_id
- * @param callable $change the config, decoded => the config; may run again
- * @return bool whether it stands as $change left it
- */
-function ws_assist_config_change($job_id, $change)
-{
-    for ($try = 0; $try < 8; $try++) {
-        $had = db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
-        $config = json_decode((string) $had, true);
-
-        if (!is_array($config)) {
-            return false;
-        }
-
-        $new = (string) json_encode($change($config), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        if ($new === (string) $had) {
-            return true;
-        }
-
-        if ($new === '') {
-            return false;
-        }
-
-        db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ? AND BINARY config = ?", array($new, (int) $job_id, (string) $had));
-
-        if ((int) mysqli_affected_rows(db::$con) === 1) {
-            return true;
-        }
-
-        usleep(20000 * ($try + 1));
-    }
-
-    return false;
-}
-
-/**
  * Adds a line to a job's log.
  *
  * @param int    $job_id
