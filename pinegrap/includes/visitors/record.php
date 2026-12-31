@@ -542,6 +542,7 @@ function pg_visitors_record_cards(array $asked, array $period, array $sums, $pag
 function pg_visitors_record(array $period, array $user, array $asked)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_record.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/designer_clicks.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/overview.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/visitors/traffic.php');
