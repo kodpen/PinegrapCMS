@@ -11,6 +11,8 @@
  *
  * It fails closed: no answer, no clear answer or a failure holds the change,
  * and a kind of change is checked unless it is named as one that needs none.
+ * A publication is asked about by two such requests that do not see each
+ * other, and only two yeses open it.
  * Beside it stands the rule of one mail a matter to a customer.
  *
  * @author      Erdal Güral (Kodpen)
@@ -167,12 +169,19 @@ function ws_keeper_held_why($job, $change, $types, $now)
             return 'second';
         }
 
-        // A yes opens a publication only where the check read what it was
-        // written from: these facts, as they are now, and no others.
-        $given = (string) ($config['second_given'][$asked] ?? '');
+        if (ws_keeper_held_act($change) === 'publish') {
+            // One yes opens no publication.
+            if (empty($verdict['twice'])) {
+                return 'second';
+            }
 
-        if ((ws_keeper_held_act($change) === 'publish') && (($given === '') || ($given !== ws_keeper_facts_mark($job, $change)))) {
-            return 'sources';
+            // A yes opens it only where the check read what it was written
+            // from: these facts, as they are now, and no others.
+            $given = (string) ($config['second_given'][$asked] ?? '');
+
+            if (($given === '') || ($given !== ws_keeper_facts_mark($job, $change))) {
+                return 'sources';
+            }
         }
     }
 
@@ -218,20 +227,171 @@ function ws_keeper_second_made($job, $change)
  */
 function ws_keeper_second_ask($job, $row)
 {
-    if (!$job || !ws_keeper_job_is($job) || (ws_keeper_job_stop($job, null, time()) !== '')) {
-        return false;
+    return $job && ws_keeper_job_is($job) && ws_keeper_second_ask_of($job, "request_id = '" . (int) $row['id'] . "'");
+}
+
+/**
+ * Asks the second check about those of a run's changes that wait for it.
+ *
+ * @param array  $job   ws_assist_jobs
+ * @param string $which SQL condition on ws_ai_changes
+ * @return int[] the changes it was asked about, none for a run that was stopped
+ */
+function ws_keeper_second_ask_of($job, $which)
+{
+    if (ws_keeper_job_stop($job, null, time()) !== '') {
+        return array();
     }
 
     $ids = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND " . $which . "
         AND status = 'pending' AND chain_id = 0 ORDER BY id") as $change) {
         if (ws_keeper_apply_why($job, $change, time()) === 'second_waits') {
             $ids[] = (int) $change['id'];
         }
     }
 
-    return $ids ? ws_assist_second_request($job, ws_keeper_second_assistant((string) $job['assistant'], time()), $ids) : false;
+    return ($ids && ws_assist_second_request($job, ws_keeper_second_assistant((string) $job['assistant'], time()), $ids)) ? $ids : array();
+}
+
+/**
+ * Does a change need two yeses, of two questions that do not see each other?
+ * A publication does, and a draft whose yes goes on to its publication.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_second_twice($job, $change)
+{
+    if (ws_keeper_held_act($change) === 'publish') {
+        return true;
+    }
+
+    if ((string) $change['action'] !== 'create') {
+        return false;
+    }
+
+    if ((string) $change['record_type'] === 'page_new') {
+        return !empty(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')['publish']);
+    }
+
+    if ((string) $change['record_type'] !== 'record_new') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    $duty = ws_keeper_job_duty($job) ?: array();
+
+    return !empty($duty['after_web']) && ws_keeper_after_web_apart($duty);
+}
+
+/**
+ * The run's settings with the verdicts of one question in them. A first yes to
+ * a change that needs two is kept apart with the request it came from and the
+ * mark of what that was given, and opens nothing; the yes of another request
+ * makes it a verdict. Two yeses to two different texts leave no mark, so the
+ * door holds the change. Pure.
+ *
+ * @param array $config
+ * @param int   $request_id the request that gave the verdicts
+ * @param array $verdicts   id => ok, reason
+ * @param int[] $twice      the changes that need two
+ * @return array config, again (the changes to ask about once more)
+ */
+function ws_keeper_second_counted($config, $request_id, $verdicts, $twice)
+{
+    $again = array();
+
+    foreach ($verdicts as $id => $verdict) {
+        $id = (int) $id;
+        $first = $config['second_first'][$id] ?? null;
+
+        if (!empty($verdict['ok']) && in_array($id, $twice, true)) {
+            $mark = (string) ($config['second_given'][$id] ?? '');
+
+            if (!is_array($first)) {
+                $config['second_first'][$id] = array('request' => (int) $request_id, 'mark' => $mark);
+                $again[] = $id;
+                continue;
+            }
+
+            // The same answer again is no second one.
+            if ((int) $first['request'] === (int) $request_id) {
+                continue;
+            }
+
+            $verdict['twice'] = 1;
+
+            if ((string) $first['mark'] !== $mark) {
+                $config['second_given'][$id] = '';
+            }
+        }
+
+        unset($config['second_first'][$id]);
+        $config['second_seen'][$id] = $verdict;
+    }
+
+    return array('config' => $config, 'again' => $again);
+}
+
+/**
+ * Keeps what one question of the check said of a run's changes.
+ *
+ * @param array $job      ws_assist_jobs row
+ * @param int   $request_id
+ * @param array $verdicts id => ok, reason
+ * @return int[] the changes to ask about once more, none where it could not be kept
+ */
+function ws_keeper_second_keep($job, $request_id, $verdicts)
+{
+    $twice = array();
+
+    foreach ($verdicts ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'
+        AND id IN (" . implode(',', array_map('intval', array_keys($verdicts))) . ')') : array() as $change) {
+        if (ws_keeper_second_twice($job, $change)) {
+            $twice[] = (int) $change['id'];
+        }
+    }
+
+    $again = array();
+    $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($request_id, $verdicts, $twice, &$again) {
+        $counted = ws_keeper_second_counted($config, $request_id, $verdicts, $twice);
+        $again = $counted['again'];
+
+        return $counted['config'];
+    });
+
+    return $kept ? $again : array();
+}
+
+/**
+ * Asks the second question about the changes the first said yes to: a call of
+ * its own that is given the same and not told of the first. One it cannot be
+ * asked about stays a proposal, with the reason in the log.
+ *
+ * @param array $job   ws_assist_jobs row, as it is now
+ * @param array $actor
+ * @param int[] $ids   ws_keeper_second_keep()
+ * @return bool whether it was asked
+ */
+function ws_keeper_second_again($job, $actor, $ids)
+{
+    if (!$ids) {
+        return false;
+    }
+
+    $which = 'id IN (' . implode(',', array_map('intval', $ids)) . ')';
+    $asked = ws_keeper_second_ask_of($job, $which);
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND " . $which . ' ORDER BY id') as $change) {
+        if (!in_array((int) $change['id'], $asked, true)) {
+            ws_assist_apply_at_once($job, $actor, $change, ws_assist_second_item($job, $change));
+        }
+    }
+
+    return (bool) $asked;
 }
 
 /**

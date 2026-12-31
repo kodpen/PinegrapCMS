@@ -42,7 +42,7 @@ function test_contact_merge_select_optional_columns()
 
 function test_contact_merge_screens_share_the_select()
 {
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
 	$selected = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 
 	pg_assert_contains('"SELECT " . pg_contact_merge_select(pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())) . "', $list, 'Merge Contacts reads the shared list');

@@ -8062,7 +8062,7 @@
     // field takes no "When empty, write" text (fieldFallback()).
     function valueInput(node, value, max, onInput, multi, bare) {
         var input = el('div', 'pg-input pg-input-sm wsf-values' + (multi ? ' wsf-values-multi' : ''));
-        var names = Object.assign(valueNames(node), mailWordNames(node));
+        var names = Object.assign(valueNames(node), mailWordNames(node), mailFieldNames(node));
         var words = valueWords(names);
         var last = value || '';
         var range = null;
@@ -8335,6 +8335,40 @@
         return names;
     }
 
+    // The fields an e-mail box builds from the record of what started the
+    // run (ws_flow_mail_family_words()): [{ key, label, word }], none for
+    // another start.
+    function mailFields(node) {
+        var start = startNode();
+
+        if ((node.kind !== 'email') || !start || (start.kind !== 'event')) {
+            return [];
+        }
+
+        return ((FL.steps || {}).mail_fields || {})[start.config.event] || [];
+    }
+
+    // What the group is called: the start's event, since the start's own
+    // values stand in a group under the box's name.
+    function mailFieldsName() {
+        var start = startNode();
+        var info = ((stepLists().events || {}).list || {})[start.config.event];
+
+        return (info && info.label) || nameOf(start);
+    }
+
+    // The same as value names, each chip under the start box's name as those
+    // of its own values are.
+    function mailFieldNames(node) {
+        var names = {};
+
+        mailFields(node).forEach(function (one) {
+            names['^^' + one.key + '^^'] = { label: nameOf(startNode()) + ' › ' + one.label, word: true };
+        });
+
+        return names;
+    }
+
     // One group of the "Add value" list: its head, an optional note, a pick
     // per item ({ label, word, token }) that puts its token in.
     function valuesListGroup(list, title, note, items, pick) {
@@ -8442,6 +8476,13 @@
             if (!takes && Object.keys(words).length) {
                 valuesListGroup(list, t('fl_values_recipient'), t('fl_values_each'), Object.keys(words).map(function (token) {
                     return { label: words[token].label.split(' › ').pop(), token: token };
+                }), put);
+            }
+
+            // What the box builds from the start's record as it sends.
+            if (!takes && mailFields(node).length) {
+                valuesListGroup(list, mailFieldsName(), t('fl_values_at_send'), mailFields(node).map(function (one) {
+                    return { label: one.label, word: one.word, token: '^^' + one.key + '^^' };
                 }), put);
             }
 
@@ -20303,6 +20344,11 @@
             wrap.appendChild(grid);
         }
 
+        // The advisor's tokens stand apart: they are in no figure above.
+        if (record.advisor > 0) {
+            wrap.appendChild(el('p', 'pg-text-meta pg-tabular wsf-assist-advisor', t('fl_assist_record_advisor', record.advisor_text)));
+        }
+
         if (record.empty) {
             wrap.appendChild(el('p', 'pg-text-2 wsf-assist-record-empty', record.empty));
         } else {
@@ -20329,11 +20375,18 @@
 
                 row.appendChild(text);
 
-                // The tokens the line cost, named for a screen reader.
-                if (line.tokens) {
-                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens_text);
+                // The tokens the line cost and, under them, the advisor's,
+                // named for a screen reader.
+                if (line.tokens || line.advisor) {
+                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens ? line.tokens_text : '');
+                    var said = line.tokens ? [t('fl_assist_record_tokens', line.tokens_text)] : [];
 
-                    cost.title = t('fl_assist_record_tokens', line.tokens_text);
+                    if (line.advisor) {
+                        said.push(t('fl_assist_record_advisor', line.advisor_text));
+                        cost.appendChild(el('span', 'wsf-assist-line-advisor', t('fl_assist_record_advisor_short', line.advisor_text)));
+                    }
+
+                    cost.title = said.join(' · ');
                     cost.setAttribute('aria-label', cost.title);
                     row.appendChild(cost);
                 }

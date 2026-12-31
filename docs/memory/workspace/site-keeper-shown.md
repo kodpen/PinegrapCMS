@@ -8,7 +8,7 @@ description: The Site keeper is given a form record visitors read (an article, a
 
 ## Which record, and which answers?
 - The site says it, for somebody who is not signed in: a record page of its own open to everybody (`api_form_record_page()`) and the record live on it (`api_form_visible_ids()`: complete, the view's filters, its dates). For members, for its sender alone, a draft or a later date: as any other form record (`site-keeper-customers.md`).
-- The answers the page's design draws (`api_form_frame()`'s parts). A classic form item view page has no such list: all but the types e-mail address and file upload.
+- The answers the page's design draws (`api_form_frame()`'s parts). A classic form item view page has no such list: all but the types e-mail address and file upload, and one whose type could not be read.
 - Never a field for office use only or one that fills a contact.
 - Whose words it is says `site-keeper-site-text.md` alone, by the record's number and before it is read: only what staff or the keeper wrote is not from outside.
 - A draft the same duty wrote and nobody touched since (`ws_keeper_own_draft()`) is on no page yet and comes whole too, every field: else a later run would put it on the site unread.

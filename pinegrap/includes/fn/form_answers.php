@@ -155,35 +155,28 @@ function pg_form_answers_page_losses($page_id, $widgets)
 /**
  * The answered fields a widget's new layout or settings would take off the
  * pages it stands on. What a page lost before this change is not asked again
- * here (its own save asks for it), nor is a page in the Recycle Bin.
+ * here (its own save asks for it).
  *
  * @param int          $widget_id
  * @param string       $tree_json
  * @param string|false $config the new settings, false when they stay
+ * @param int[]        $pages  the pages to ask about: the ones placing the
+ *                             widget whose content the person may change
+ *                             (includes/fn/form_widget_settle.php)
  * @return array[] pg_form_answers_page_losses()
  */
-function pg_form_answers_widget_losses($widget_id, $tree_json, $config = false)
+function pg_form_answers_widget_losses($widget_id, $tree_json, $config, $pages)
 {
     $widget_id = (int) $widget_id;
-    $stored = db_item("SELECT system_region_config FROM shared_components WHERE id = '$widget_id' LIMIT 1");
-    $settings = is_array($stored) ? json_decode((string) $stored['system_region_config'], true) : null;
-
-    if (!is_array($settings) || (($settings['regionType'] ?? '') !== 'custom_form') || !pg_multi_page_design_ready()) {
-        return array();
-    }
-
     $instead = array('tree_json' => (string) $tree_json);
 
     if ($config !== false) {
         $instead['system_region_config'] = (string) $config;
     }
 
-    $bin = array_filter(array_map('intval', (array) pg_recycle_bin_folder_ids()));
     $losses = array();
 
-    foreach ((array) db_values("SELECT page_id FROM page
-        WHERE " . pg_tree_search_shared_ref_sql('page_tree_json', array($widget_id))
-        . ($bin ? " AND page_folder NOT IN (" . implode(',', $bin) . ")" : '') . " ORDER BY page_id") as $page_id) {
+    foreach ($pages as $page_id) {
         $after = pg_form_answers_page_losses($page_id, _pg_cf_page_form_widgets($page_id, null, array($widget_id => $instead)));
 
         if ($after) {
@@ -260,8 +253,8 @@ function pg_form_answers_sentence($losses, $can_keep = false)
     }
 
     $lines[] = $can_keep
-        ? lang('The questions are no longer asked there. Their answers can stay with the submissions, or be deleted for good when that page is saved.')
-        : lang('The questions are no longer asked there, and their answers are deleted for good when that page is saved.');
+        ? lang('The questions are no longer asked there. Their answers can stay with the submissions, or be deleted for good with this save.')
+        : lang('The questions are no longer asked there, and their answers are deleted for good with this save.');
 
     return implode("\n", $lines);
 }
@@ -409,26 +402,6 @@ function pg_form_answers_keep_row($row, $retired)
     }
 
     db("UPDATE form_fields SET " . $set . " WHERE id = '" . (int) $row['id'] . "'");
-}
-
-/**
- * Remembers the kept questions of a widget's change on every page it stands
- * on: only the page that is open is saved after it.
- *
- * @param array[] $losses pg_form_answers_widget_losses(), read before the write
- * @param mixed   $keep   the request's `form_answers_keep`
- */
-function pg_form_answers_keep_losses($losses, $keep)
-{
-    $ids = array_intersect(array_map('intval', array_column((array) $losses, 'field_id')), pg_form_answers_word($keep));
-
-    if (!$ids || !pg_schema_has('form_fields', 'rules')) {
-        return;
-    }
-
-    foreach ((array) db_items("SELECT id, type, rules FROM form_fields WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-        pg_form_answers_keep_row($row, true);
-    }
 }
 
 /**

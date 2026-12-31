@@ -191,6 +191,6 @@ function test_designer_choice_mail_wiring()
 	pg_assert_contains('settings: _cfMail().send(p)', _test_choice_mail_function('_pgTabsSerialize'));
 	pg_assert_contains('option._id = c.cid', _test_choice_mail_function('_sdWriteChoices'), 'a choice keeps its element\'s id');
 	pg_assert_contains('_cfMail().same(had, l)', _test_choice_mail_function('_sdBindChoices'), 'the bulk editor keeps the choices it still holds');
-	pg_assert_contains('pg_cf_choice_mail_refused()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'), 'an address the server refuses is said');
+	pg_assert_contains('pg_cf_choice_mail_refused()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php'), 'an address the server refuses is said');
 	pg_assert_true(in_array('Send the answer by choice', pg_designer_i18n_keys(), true) && in_array('{var:1} of {var:2} with an address', pg_designer_i18n_keys(), true), 'its texts reach the editor');
 }

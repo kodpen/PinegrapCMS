@@ -302,7 +302,7 @@ function test_form_quiz_a_design_save_never_cuts_an_answer()
 	pg_assert_same(array('question' => 1, 'answer' => 'Red'), pg_cf_quiz_save_values(array('name' => 'c', 'quiz_question' => true, 'quiz_answer' => 'Red'), 0));
 	pg_assert_same(array(), pg_cf_quiz_refused());
 
-	pg_assert_contains('foreach (pg_cf_quiz_refused() as $cf_label)', _test_quiz_source('includes/designer_screen.php'));
+	pg_assert_contains('foreach (pg_cf_quiz_refused() as $label)', _test_quiz_source('includes/fn/form_widget_settle.php'));
 }
 
 // A quiz answered all wrong read as null, "no score", through the API.

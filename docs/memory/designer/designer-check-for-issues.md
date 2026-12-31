@@ -9,6 +9,7 @@ description: The Studio's "Check for issues" window (#15612): every page's Publi
 
 ## What does it check?
 - Every page of the design (`K.pages` with a tree), each by the Publish check part (`publishcheck` `check()` then `state()`): the same audit, links' map read, `seo_check` render (search engines, accessibility, weight) and starters' samples. Nothing is run twice or reworded; the answer is kept per page until the page changes (`designer-publish-check-results.md`). Ignored findings stay out, as in the sheet.
+- The pages take their turn in the Publish check's queue, four at a time; closing the window or "Check again" drops the waiting ones (`designer-publish-check-queue.md`).
 - A row's words come from the part's `words(key, finding)`: the sheet's sentence, the element's path ("Main › Hero › Button") and its how-to line.
 
 ## Which groups?

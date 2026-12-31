@@ -36,14 +36,13 @@ function erp_stock_plan_test_order($status, $type, $ts, $product_id, $quantity, 
 	);
 }
 
-function erp_stock_plan_test_invoice($status, $order_id, $date, $product_id, $quantity, $components = array(), $direction = 'sales', $doc_type = 'invoice')
+function erp_stock_plan_test_invoice($status, $date, $product_id, $quantity, $components = array(), $direction = 'sales', $doc_type = 'invoice')
 {
 	return array(
 		'source'     => 'invoice',
 		'status'     => $status,
 		'direction'  => $direction,
 		'doc_type'   => $doc_type,
-		'order_id'   => $order_id,
 		'date'       => $date,
 		'product_id' => $product_id,
 		'quantity'   => $quantity,
@@ -72,9 +71,9 @@ function test_erp_stock_plan_counts_each_source()
 			erp_stock_plan_test_order('exported', 'online', $ts, 1, 1),
 			erp_stock_plan_test_order('complete', 'marketplace', $ts, 1, 3),
 			erp_stock_plan_test_order('complete', 'local', $ts, 1, 4),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '5.0000'),
-			erp_stock_plan_test_invoice('paid', 0, '2026-11-19', 1, '1.0000'),
-			erp_stock_plan_test_invoice('partially_paid', 0, '2026-11-19', 1, '1.0000'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '5.0000'),
+			erp_stock_plan_test_invoice('paid', '2026-11-19', 1, '1.0000'),
+			erp_stock_plan_test_invoice('partially_paid', '2026-11-19', 1, '1.0000'),
 		);
 		$units = erp_stock_plan_count_units($lines, array(1 => true), array());
 		pg_assert_same(array('2026-11-19' => array(1 => 17)), $units, 'web, marketplace, counter and ERP invoice all counted');
@@ -85,24 +84,24 @@ function test_erp_stock_plan_counts_each_source()
 function test_erp_stock_plan_rounds_the_day_not_the_line()
 {
 	erp_stock_plan_test_with_zone('UTC', function () {
-		$small = array_fill(0, 20, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3850'));
+		$small = array_fill(0, 20, erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '0.3850'));
 		pg_assert_same(array('2026-11-19' => array(1 => 8)), erp_stock_plan_count_units($small, array(1 => true), array()), 'twenty sales of 0.385 are 7.7, eight units');
 
-		$over = array_fill(0, 3, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '1.6200'));
+		$over = array_fill(0, 3, erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '1.6200'));
 		pg_assert_same(array('2026-11-19' => array(1 => 5)), erp_stock_plan_count_units($over, array(1 => true), array()), 'three of 1.62 are 4.86, five and not six');
 
-		$halves = array_fill(0, 15, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.1000'));
+		$halves = array_fill(0, 15, erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '0.1000'));
 		pg_assert_same(array('2026-11-19' => array(1 => 2)), erp_stock_plan_count_units($halves, array(1 => true), array()), 'fifteen of 0.1 are 1.5, whatever the binary sum');
 
 		$days = array(
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-18', 1, '0.3000'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3000'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '0.3000'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '-2.0000'),
+			erp_stock_plan_test_invoice('issued', '2026-11-18', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '0.3000'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '-2.0000'),
 		);
 		pg_assert_same(array('2026-11-19' => array(1 => 1)), erp_stock_plan_count_units($days, array(1 => true), array()), 'each day on its own; a day under half a unit has no row');
 
-		$bundle = array_fill(0, 2, erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 9, '0.4000'));
+		$bundle = array_fill(0, 2, erp_stock_plan_test_invoice('issued', '2026-11-19', 9, '0.4000'));
 		pg_assert_same(array('2026-11-19' => array(2 => 1, 3 => 2)), erp_stock_plan_count_units($bundle, array(2 => true, 3 => true), array(9 => array(2 => 1, 3 => 2))), 'a part is rounded after its units are added');
 	});
 }
@@ -114,28 +113,15 @@ function test_erp_stock_plan_skips_carts_and_cancelled()
 		$lines = array(
 			erp_stock_plan_test_order('incomplete', 'online', $ts, 1, 2),
 			erp_stock_plan_test_order('cancelled', 'marketplace', $ts, 1, 3),
-			erp_stock_plan_test_invoice('cancelled', 0, '2026-11-19', 1, '4'),
-			erp_stock_plan_test_invoice('draft', 0, '2026-11-19', 1, '4'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '4', array(), 'sales', 'return'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '4', array(), 'sales', 'proforma'),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 1, '4', array(), 'purchase'),
+			erp_stock_plan_test_invoice('cancelled', '2026-11-19', 1, '4'),
+			erp_stock_plan_test_invoice('draft', '2026-11-19', 1, '4'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '4', array(), 'sales', 'return'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '4', array(), 'sales', 'proforma'),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 1, '4', array(), 'purchase'),
 			erp_stock_plan_test_order('complete', 'online', $ts, 1, 1),
 		);
 		$units = erp_stock_plan_count_units($lines, array(1 => true), array());
 		pg_assert_same(array('2026-11-19' => array(1 => 1)), $units, 'only the complete order counts; a return is not taken off');
-	});
-}
-
-function test_erp_stock_plan_order_invoice_not_twice()
-{
-	erp_stock_plan_test_with_zone('UTC', function () {
-		$ts = gmmktime(12, 0, 0, 11, 19, 2026);
-		$lines = array(
-			erp_stock_plan_test_order('complete', 'online', $ts, 1, 2),
-			erp_stock_plan_test_invoice('issued', 55, '2026-11-19', 1, '2'),
-		);
-		$units = erp_stock_plan_count_units($lines, array(1 => true), array());
-		pg_assert_same(array('2026-11-19' => array(1 => 2)), $units, 'the invoice raised from the order is not counted again');
 	});
 }
 
@@ -150,7 +136,7 @@ function test_erp_stock_plan_bundle_as_components()
 			erp_stock_plan_test_order('complete', 'online', $ts, 9, 2, array(2 => 1, 3 => 4)),
 			// No snapshot: the bundle's contents today.
 			erp_stock_plan_test_order('complete', 'local', $ts, 9, 1),
-			erp_stock_plan_test_invoice('issued', 0, '2026-11-19', 9, '1', array(2 => 3)),
+			erp_stock_plan_test_invoice('issued', '2026-11-19', 9, '1', array(2 => 3)),
 		);
 		$units = erp_stock_plan_count_units($lines, $tracked, $bundles);
 		pg_assert_same(array('2026-11-19' => array(2 => 6, 3 => 10)), $units, 'units go to the components, the bundle itself is not recorded');
@@ -271,7 +257,7 @@ function test_erp_stock_plan_queries()
 	$invoices = erp_stock_plan_invoices_sql('2026-11-01', '2026-11-19');
 	pg_assert_contains("i.direction = 'sales'", $invoices, 'sales invoices');
 	pg_assert_contains("i.doc_type = 'invoice'", $invoices, 'not returns or proformas');
-	pg_assert_contains('i.order_id = 0', $invoices, 'an order\'s invoice is the order');
+	pg_assert_contains(erp_invoice_typed_sql('i'), $invoices, 'an invoice of one order or of several is those orders, and is not counted again');
 	pg_assert_contains("i.status IN ('issued', 'partially_paid', 'paid')", $invoices, 'no drafts or cancelled');
 }
 

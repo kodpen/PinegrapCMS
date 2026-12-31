@@ -51833,6 +51833,10 @@ const StyleDesigner = (function () {
                     try {
                         var resp = JSON.parse(putXhr.responseText);
                         if (resp && resp.status === 'success') {
+                            // The forms of its pages were settled, and the
+                            // rows' ids written into the stored tree.
+                            _sdFormMessages(resp);
+                            if (resp.base_hash && _sharedBase[sid] === resp.base_was) _sharedBase[sid] = resp.base_hash;
                             // Refresh cache so the property panel renders the
                             // new value on its next paint.
                             if (!_sharedCache[sid]) _sharedCache[sid] = { name: fresh.name || '', tree: null };
@@ -95092,8 +95096,9 @@ const StyleDesigner = (function () {
     // The Publish check of the run's pages before "Site is ready"
     // (the part 'publishcheck'), one page after another: each page's
     // findings ({ id, code }) by its tab, a missing H1 fixed as the sheet's
-    // "Fix" does (the first heading made the H1). A page the check could
-    // not read answers no findings.
+    // "Fix" does (the first heading made the H1). `unread`: a check of the
+    // page got no answer, so what was found is not all there is to say; a
+    // page closed meanwhile is not one.
     function _sdSiteRunReview(keys) {
         return _sdPartLoad('publishcheck').then(function () {
             var pc = _sdPartApis.publishcheck;
@@ -95103,12 +95108,14 @@ const StyleDesigner = (function () {
                     return new Promise(function (resolve) {
                         pc.forget([key]);
                         pc.check([key], function () {
-                            var shown = pc.state(key).shown || [];
+                            var now = pc.state(key);
+                            var shown = now.shown || [];
                             var fixed = 0;
                             shown.forEach(function (f) { if (f.code === 'h1_missing' && pc.fix(key, f.id)) fixed++; });
                             var p = _pgPageByKey(key);
                             out.push({ key: key, name: p ? String(p.page_title || p.page_name || '') : '', fixed: fixed,
-                                       found: shown.map(function (f) { return { id: f.id, code: f.code }; }) });
+                                       found: shown.map(function (f) { return { id: f.id, code: f.code }; }),
+                                       unread: !!p && (now.sum.unread > 0 || now.sum.state === 'failed') });
                             resolve();
                         });
                     });
@@ -109149,8 +109156,8 @@ const StyleDesigner = (function () {
         // The Publish check (the part 'publishcheck'): the ticked pages'
         // results and findings, loaded the first time the sheet checks one.
         if (_sdPartUrls('publishcheck')) {
-            bridge.check = function (keys, done) {
-                _sdPartCall('publishcheck', 'check', [keys, done]).catch(function () {
+            bridge.check = function (keys, done, opts) {
+                _sdPartCall('publishcheck', 'check', [keys, done, opts]).catch(function () {
                     keys.forEach(function (k) { done(k, { state: 'failed' }); });
                 });
             };
@@ -109743,6 +109750,11 @@ const StyleDesigner = (function () {
         });
     }
 
+    // What the write of a form widget did to the forms of its pages.
+    function _sdFormMessages(resp) {
+        (Array.isArray(resp.warnings) ? resp.warnings : []).forEach(function (text) { sdToast(esc(text), 'warning', 8000); });
+    }
+
     // The components this window holds as their rows are, by id: the version
     // it knows, '' for one it has not learned. The save's answer names the
     // new version of those the save itself wrote into.
@@ -109825,7 +109837,8 @@ const StyleDesigner = (function () {
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
                     id: sid, tree_json: currentJson, token: token, base_hash: _sharedBase[sid] || '',
-                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
+                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep,
+                    session_key: _collabKey()
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {
@@ -109846,6 +109859,7 @@ const StyleDesigner = (function () {
                     return;
                 }
                 if (resp.base_hash) _sharedBase[sid] = resp.base_hash;
+                _sdFormMessages(resp);
                 // A content-level save may keep less than was sent; the
                 // editor then shows what was written instead.
                 if (contentLevel && typeof resp.tree_json === 'string') {

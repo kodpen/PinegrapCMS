@@ -12,7 +12,7 @@ module: form_answers, custom_form
 ## Where is the choice remembered?
 - In the field's own row, `form_fields.rules` key `retired` (`pg_cf_rules_clean()`): the answers hang on that row, so the choice lives as long as they do and an update, an orphaned form's move and a published draft carry it. The page's tree would lose it with an older version, the widget is shared by pages with answers of their own.
 - The mark counts only while no control of the page draws the question (`pg_form_answers_retired()`), so an older version, an undo or another page's save never leaves an asked question marked. The writer takes the mark away at the next save that finds it drawn; a control's `_cf.rules` can never set it.
-- A widget on several pages: its write marks the rows of every page at once (`pg_form_answers_keep_losses()`), as only the open page is saved after it.
+- A widget on several pages: its write settles every page at once and marks the rows there (`form-widget-settles-pages.md`). On a page closed to the person the question is marked so without being asked about.
 - A page's copy leaves such a question out: the copy has no answers.
 - Kept without a word (API, assistant, a content editor's save): the row stays unmarked and the next full save asks. No API or assistant write of an existing page calls the writer.
 

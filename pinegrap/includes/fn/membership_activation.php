@@ -309,7 +309,7 @@ function pg_membership_activation_read($row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
 
-    $contact_id = pg_contact_merged_into((int) $row['contact_id']);
+    $contact_id = pg_contact_merged_into((int) $row['contact_id'], (int) $row['created_at']);
     $contact = ($contact_id > 0) ? db_item(
         "SELECT contacts.id, contacts.email_address, contacts.member_id, contacts.first_name, contacts.last_name, user.user_id
         FROM contacts

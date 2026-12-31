@@ -105,7 +105,7 @@ function test_workspace_flow_starts_wait_notice_is_true()
 {
 	$missed = pg_test_function_source('ws_events_flow_missed');
 
-	pg_assert_contains('wait and start in the next hours, in the order they joined', $missed);
-	pg_assert_contains("'waits'", pg_test_function_source('ws_starts_turn'), 'told where joins are put off');
+	pg_assert_contains('wait and start in the next hours, in the order they came', $missed);
+	pg_assert_contains("'waits'", pg_test_function_source('ws_starts_turn'), 'told where starts are put off');
 	pg_assert_contains('What another flow set off after that started nothing.', $missed, 'a chain that was stopped');
 }

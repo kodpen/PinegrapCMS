@@ -60,6 +60,6 @@ function test_workspace_ai_usage_tokens_held_to_column()
 	$gemini = ws_ai_usage_tokens(array('usageMetadata' => array('promptTokenCount' => 10, 'candidatesTokenCount' => 4000000000, 'thoughtsTokenCount' => 4000000000)));
 
 	pg_assert_same(4294967295, $gemini['out']);
-	pg_assert_same(array('in' => 0, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0), ws_ai_usage_tokens(array('usage' => array('prompt_tokens' => -5, 'completion_tokens' => 'many'))), 'negative and words count nothing');
+	pg_assert_same(array('in' => 0, 'out' => 0, 'cache_read' => 0, 'cache_written' => 0, 'advisor' => 0), ws_ai_usage_tokens(array('usage' => array('prompt_tokens' => -5, 'completion_tokens' => 'many'))), 'negative and words count nothing');
 	pg_assert_same(12, ws_ai_usage_tokens(array('usage' => array('prompt_tokens' => '12', 'completion_tokens' => 1)))['in'], 'a numeric string is read');
 }

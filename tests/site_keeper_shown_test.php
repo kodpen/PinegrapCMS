@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 function site_keeper_shown_test_rows()
 {
@@ -41,6 +42,19 @@ function test_site_keeper_shown_the_fields_a_page_draws()
 	pg_assert_same(array(1 => 'Title', 2 => 'body', 6 => 'cover'), ws_keeper_shown_of($rows, array('title', 'body', 'cover', 'remark', 'writer')), 'drawn, less the office\'s and a contact\'s');
 	pg_assert_same(array(), ws_keeper_shown_of($rows, array()), 'a page that draws none shows none');
 	pg_assert_same(array(1 => 'Title', 2 => 'body', 7 => 'source'), ws_keeper_shown_of($rows, null), 'a classic page: no way to reach somebody and no file');
+}
+
+// A type that could not be read is not one a page shows.
+function test_site_keeper_shown_a_type_not_read_is_not_given()
+{
+	$rows = site_keeper_shown_test_rows();
+	pg_assert_same(array(), pg_test_patterns_stopped(function () use ($rows) {
+		return ws_keeper_shown_of($rows, null);
+	}));
+	pg_assert_same(array(), pg_test_patterns_stopped(function () {
+		return ws_keeper_shown_texts_of(array(array('string_id' => 5, 'field' => 'r8:2#0')), 8, array(2 => 'body'));
+	}));
+	pg_assert_same(array(5), ws_keeper_shown_texts_of(array(array('string_id' => 5, 'field' => 'r8:2#0')), 8, array(2 => 'body')));
 }
 
 // Where the texts of the record 8 stand: its title, a body of two parts with a
@@ -152,7 +166,7 @@ function test_site_keeper_shown_its_own_draft_comes_whole()
 	}
 
 	// The job says which duty asks.
-	pg_assert_contains("(string) (\$job['node_id'] ?? '')) : \$result", pg_test_function_source('ws_keeper_answer'));
+	pg_assert_contains("(string) (\$job['node_id'] ?? ''));", pg_test_function_source('ws_keeper_answer'));
 	pg_assert_contains("false, (string) (\$job['node_id'] ?? ''))", pg_test_function_source('ws_keeper_unread_refused'));
 	pg_assert_contains("ws_keeper_form_fields(\$body, \$duty)", pg_test_function_source('ws_keeper_outside_least'));
 }
