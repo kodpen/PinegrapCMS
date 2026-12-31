@@ -19,7 +19,7 @@ module: translate, custom_form
 ## Who writes the value?
 - The designer's save (`pg_tr_field_switch_set()`): 2 or 0, for a switch that was touched. The form writer (`pg_cf_translate_flag()`) keeps a row's value whole; a new row takes the control's `_cf.translate`: 0 or false, 2, anything else 1. `true` in an older design is 1: a layout conversion wrote it, no person.
 - Add Field and Edit Field post what the switch was drawn as (`translate_values_shown`) beside it: the same answer keeps the stored value, another writes 2 or 0. So "Hide This Field from Submitter" ticked in the same save turns an untouched switch off.
-- A draft written onto its live page: a field new there takes the draft row's value whole; one that is there is closed when the draft answers off, and never opened.
+- A draft written onto its live page: a field new there takes the draft row's value whole; one that is there is closed when the draft answers off, and never opened. The draft's mere default does not close a live field opened by hand. Both sides are asked with the live form's collection setting.
 
 ## When do the texts of such a field leave the store?
 - With the first scan of the form's records (`pg_tr_extract_form_records()`) or the next save of the form's fields or its collection switch: their uses go, and a text nothing else uses goes with its translations. A text that had no use before the scan is not touched.

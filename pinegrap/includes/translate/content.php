@@ -2336,10 +2336,10 @@ function pg_tr_form_record_segments($form_page_id, $record_id = 0, $position = 0
 {
     $segments = array();
 
-    // A field switched out of translation (icon names, codes, JSON) gives no
-    // texts; its earlier ones leave the store with this extraction.
+    // A field out of the translation (icon names, codes, JSON, one only
+    // staff see) gives no texts; its earlier ones leave the store with this extraction.
     $field_filter = pg_tr_has_column('form_fields', 'translate_values')
-        ? " AND form_fields.translate_values = '1'" : '';
+        ? ' AND ' . pg_tr_field_on_sql(pg_tr_has_column('custom_form_pages', 'collection')) : '';
 
     $one = ((int) $record_id > 0) ? " AND forms.id = '" . (int) $record_id . "'" : '';
     $rows = db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.data, form_fields.type, form_fields.wysiwyg

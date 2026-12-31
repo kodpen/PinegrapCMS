@@ -47,7 +47,7 @@ function pg_schema_has($table, $column = '')
 
 require PG_FUNCTIONS_DIR . '/includes/fn/translate.php';
 
-$pg_switch_db->exec('CREATE TABLE form_fields (id INTEGER PRIMARY KEY, page_id INT, form_type TEXT, type TEXT, translate_values INT, user INT DEFAULT 0, timestamp INT DEFAULT 0)');
+$pg_switch_db->exec('CREATE TABLE form_fields (id INTEGER PRIMARY KEY, page_id INT, form_type TEXT, type TEXT, office_use_only INT DEFAULT 0, translate_values INT, user INT DEFAULT 0, timestamp INT DEFAULT 0)');
 $pg_switch_db->exec("INSERT INTO form_fields (id, page_id, form_type, type, translate_values) VALUES
 	(1, 7, 'custom', 'text box', 1), (2, 7, 'custom', 'text area', 0), (3, 7, 'custom', 'pick list', 1), (4, 7, 'custom', 'text box', 1),
 	(5, 8, 'custom', 'text box', 1), (6, 9, 'product', 'text box', 1), (8, 9, 'shipping', 'text box', 1), (9, 9, 'billing', 'text area', 1)");

@@ -186,6 +186,7 @@ if (!$_POST) {
 
     // A form sent back by a refused save shows what was typed.
     $field = pg_field_form_new_field($folder_id);
+    $field = array_merge($field, pg_field_form_translate_columns(1, 0, ($form_type == 'custom') && pg_tr_form_collects($_REQUEST['page_id'] ?? 0)));
     $posted = pg_field_form_session_values($liveform, $field);
 
     if ($posted !== null) {
@@ -271,7 +272,9 @@ if (!$_POST) {
         // Only a text box or text area can be left out of translation.
         if (pg_schema_has('form_fields', 'translate_values')) {
             $sql_translate_values_column = "translate_values,";
-            $sql_translate_values_value = "'" . pg_cf_translate_flag(!empty($_POST['translate_values']), $_POST['type'] ?? '') . "',";
+            $translate_value = pg_field_form_translate_value($_POST['translate_values'] ?? null, $_POST['translate_values_shown'] ?? null,
+                pg_field_form_translate_columns(1, 0, false), 1);
+            $sql_translate_values_value = "'" . pg_cf_translate_flag($translate_value, $_POST['type'] ?? '') . "',";
         }
 
         // If this is a file upload field, then check access to selected folder,

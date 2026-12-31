@@ -145,6 +145,19 @@ function test_translation_record_texts_field_saved()
 	translation_record_texts_test_gone('field_saved', array(), array());
 }
 
+// A staff-only field left the translation without a save. Its uses go, and
+// its texts nobody else uses: "Red kite" stays, a page has it. The texts that
+// had no use before stay too.
+function test_translation_record_texts_staff_only_field()
+{
+	foreach (array('staff_read', 'staff_collection_off') as $road) {
+		translation_record_texts_test_gone($road, translation_record_texts_test_uses(array(11, 12, 13), array(1)), array('Blue kite', 'Old blue kite'));
+	}
+
+	translation_record_texts_test_gone('staff_read_collection', array(), array());
+	translation_record_texts_test_gone('staff_read_opened', array(), array());
+}
+
 // The last widget that included the records; one of two leaves them.
 function test_translation_record_texts_widget_saved()
 {

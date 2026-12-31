@@ -1019,7 +1019,7 @@ function pg_tr_records_saved_sql($form_page_id, $user_id, $switch = true)
                         ORDER BY last_modified_timestamp DESC, id DESC LIMIT 1)
                   AND (files.id IS NOT NULL OR (form_fields.type = 'text area'
                   AND form_fields.wysiwyg = '1'" . ($switch ? "
-                  AND form_fields.translate_values = '1'" : '') . "))
+                  AND " . pg_tr_field_on_sql() : '') . "))
             ) texts ON 1 = 1";
 }
 
@@ -1130,6 +1130,72 @@ function pg_tr_editor_config($user)
 }
 
 /**
+ * Whether the answers given in a form's text field are translated: the one
+ * answer every reader of form_fields.translate_values asks for. 0 is off and
+ * 2 on, both turned by hand; 1 is a switch nobody turned, off for a field
+ * only staff see on a form that is no collection, else on. Twins:
+ * pg_tr_field_on_sql() and _cfTranslateAnswer() (style_designer.src.js).
+ * Pure.
+ *
+ * @param mixed $value      form_fields.translate_values; null before the
+ *                          column exists: on
+ * @param mixed $office     form_fields.office_use_only
+ * @param mixed $collection custom_form_pages.collection of the form's page
+ * @return bool
+ */
+function pg_tr_field_on($value, $office, $collection)
+{
+    if ($value === null) {
+        return true;
+    }
+
+    $value = (int) $value;
+
+    return ($value === 1) ? (empty($office) || !empty($collection)) : ($value !== 0);
+}
+
+/**
+ * pg_tr_field_on() as a condition on the table form_fields; asked only where
+ * form_fields.translate_values exists.
+ *
+ * @param bool|null $collections whether custom_form_pages.collection exists; null looks
+ * @return string
+ */
+function pg_tr_field_on_sql($collections = null)
+{
+    if ($collections === null) {
+        $collections = pg_schema_has('custom_form_pages', 'collection');
+    }
+
+    return "(form_fields.translate_values > '1' OR (form_fields.translate_values = '1' AND (form_fields.office_use_only = '0'"
+        . ($collections ? " OR EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = form_fields.page_id AND custom_form_pages.collection = '1')" : '')
+        . ')))';
+}
+
+/**
+ * The form_data readers' column `field_translate`: 1 or 0 as
+ * pg_tr_field_on() answers, or nothing before the upgrade adds the switch.
+ *
+ * @return string with its comma
+ */
+function pg_tr_field_on_column()
+{
+    return pg_schema_has('form_fields', 'translate_values') ? ' ' . pg_tr_field_on_sql() . ' AS field_translate,' : '';
+}
+
+/**
+ * Whether the form on a page is used as a collection.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_tr_form_collects($page_id)
+{
+    return ((int) $page_id > 0) && pg_schema_has('custom_form_pages', 'collection')
+        && ((int) db_value("SELECT collection FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'") === 1);
+}
+
+/**
  * The "Include in translation" switches of forms' fields a design save
  * carries: form page id => (field id => 1 or 0). Anything that is not a
  * positive id is left out; at most 1000 fields.
@@ -1171,6 +1237,8 @@ function pg_tr_field_switch_flags($raw)
  * Write the "Include in translation" switches of the custom form on
  * $page_id for $user: only form_fields.translate_values, only of the form's
  * text boxes and text areas, and only when the person may change the form.
+ * A switch turned by hand is stored as 2 or 0, so it stays when the default
+ * of the field changes (pg_tr_field_on()).
  * The page's design, draft and versions are left as they are: the row is
  * the record (pg_cf_translate_flag()). The texts of a field switched out
  * leave the store.
@@ -1198,7 +1266,7 @@ function pg_tr_field_switch_set($user, $page_id, $fields)
         $id = (int) $id;
         $on = !empty($fields[$id]) ? 1 : 0;
 
-        if (db("UPDATE form_fields SET translate_values = '$on', user = '" . (int) $user['id'] . "', timestamp = UNIX_TIMESTAMP() WHERE id = '$id'")) {
+        if (db("UPDATE form_fields SET translate_values = '" . ($on ? 2 : 0) . "', user = '" . (int) $user['id'] . "', timestamp = UNIX_TIMESTAMP() WHERE id = '$id'")) {
             $written[$id] = $on;
         }
     }

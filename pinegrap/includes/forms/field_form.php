@@ -1245,6 +1245,8 @@ function pg_field_form_new_field($folder_id)
         'contact_field' => '',
         'office_use_only' => 0,
         'translate_values' => 1,
+        'translate_values_shown' => 1,
+        'translate_default' => 1,
         'upload_folder_id' => $folder_id,
         'upload_images' => 1,
         'upload_pdf' => 1,
@@ -1256,6 +1258,52 @@ function pg_field_form_new_field($folder_id)
         'options' => '',
         'options_were' => '',
     );
+}
+
+/**
+ * A field row's "Include in translation" as the form draws it:
+ * `translate_values` what the switch shows, `translate_values_shown` the
+ * same, posted beside it so a save can tell a switch that was turned, and
+ * `translate_default` whether an untouched switch goes off with "Hide This
+ * Field from Submitter".
+ *
+ * @param mixed $stored     form_fields.translate_values, null before the upgrade
+ * @param mixed $office     form_fields.office_use_only
+ * @param bool  $collection the form is used as a collection
+ * @return array
+ */
+function pg_field_form_translate_columns($stored, $office, $collection)
+{
+    $on = pg_tr_field_on($stored, $office, $collection) ? 1 : 0;
+
+    return array(
+        'translate_values' => $on,
+        'translate_values_shown' => $on,
+        'translate_default' => ((($stored === null) || ((int) $stored === 1)) && !$collection) ? 1 : 0,
+    );
+}
+
+/**
+ * The value a posted "Include in translation" switch is stored as: the
+ * stored one when the switch is as it was drawn, else 2 for on and 0 for off
+ * (pg_tr_field_on()).
+ *
+ * @param mixed $posted $_POST['translate_values']
+ * @param mixed $shown  $_POST['translate_values_shown']; null: not posted
+ * @param array $columns pg_field_form_translate_columns() of the stored field
+ * @param mixed $stored  form_fields.translate_values, 1 for a new field
+ * @return int 0, 1 or 2
+ */
+function pg_field_form_translate_value($posted, $shown, $columns, $stored)
+{
+    $on = !empty($posted);
+    $was = ($shown === null) ? !empty($columns['translate_values_shown']) : !empty($shown);
+
+    if ($on === $was) {
+        return pg_cf_translate_value((string) $stored);
+    }
+
+    return $on ? 2 : 0;
 }
 
 /**
@@ -1488,8 +1536,9 @@ function pg_field_form_cards($liveform, $field, $context)
             $output_translate_values_row =
                 '<div class="col-12 my-1 collapse" id="translate_values_row">
                     <div class="form-field">
-                        <div class="switch"><input class="" type="checkbox" id="translate_values" name="translate_values" value="1"' . ((int) $field['translate_values'] !== 0 ? ' checked="checked"' : '') . '></div>
+                        <div class="switch"><input class="" type="checkbox" id="translate_values" name="translate_values" value="1"' . pg_field_form_checked($field['translate_values']) . (!empty($field['translate_default']) ? ' data-off-for-staff="1"' : '') . '></div>
                         <label class="" for="translate_values">' . lang('Include in translation') . '</label>
+                        <input type="hidden" id="translate_values_shown" name="translate_values_shown" value="' . (int) $field['translate_values_shown'] . '">
                     </div>
                 </div>';
         }
