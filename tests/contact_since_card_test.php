@@ -54,5 +54,13 @@ function test_contact_since_card()
 	pg_assert_same(array('', 'M7|page', 'M10|page', 'M7|account'), $got['paid_mail'], 'an order without an account names no number of today\'s card; an account\'s own does');
 	pg_assert_same(array('', 'R1|page', 'R1|page', '|account'), $got['receipt_page'], 'the page of the order');
 	pg_assert_same(array('', 'R1|page', 'R1|page', 'R1|account'), $got['receipt_placed'], 'an order being placed gets the number it gives');
+	$plan = array('plan_1' => null, 'plan_2' => 'Ada Holder', 'plan_3' => 'Ten Once');
+	pg_assert_same(array('', 'Ada Holder', 'Ten Once'), $got['author'], 'the name a submission is signed with');
+	pg_assert_same(array(2, 3), $got['search'], 'a submission is not found by a name of the card');
+	pg_assert_same(array(false, true, true), $got['waits'], 'a membership on the card is not what the order gave');
+	pg_assert_same(array('1' => array(false, false), '2' => array(true, true), '3' => array(true, true)), $got['carts'], 'the mail of a left cart would find nobody');
+	pg_assert_same(array('1' => null, '2' => 'ada@example.test', '3' => 'ten@example.test', '4' => 'ada@example.test'), $got['account'], 'an older account the card names is today\'s holder\'s');
+	pg_assert_same($plan + array('picked' => 'Ada Holder'), $got['drawer'], 'a contact just picked has no day');
+	pg_assert_same($plan, $got['api'], 'one page may hold both');
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['filled_with'], 'the orders filled once');
 }

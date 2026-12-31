@@ -177,7 +177,8 @@ function erp_api_account_select($owner)
 /**
  * The linked contact's e-mail address, for a key that could read it as a
  * customer: customers:read, and a contact the owner may open
- * (api_customer_owner_filter()). NULL otherwise and without a contact. Pure.
+ * (api_customer_owner_filter()). NULL otherwise, without a contact and for an
+ * account of an earlier holder of its contact's number.
  *
  * @param array $scopes  api_current_scopes()
  * @param array $owner   id, role
@@ -189,7 +190,10 @@ function erp_api_account_contact_email_sql(array $scopes, array $owner)
         return 'NULL';
     }
 
-    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id"
+    // An older account the contact's own card names was linked to them later.
+    $named = pg_schema_has('contacts', 'erp_account_id') ? 'c.erp_account_id = a.id' : '';
+
+    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id" . pg_contact_since_sql('erp_accounts', null, 'a', $named)
         . (((int) ($owner['role'] ?? 9) < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) ($owner['id'] ?? 0), 'c.id')) . ")";
 }
 

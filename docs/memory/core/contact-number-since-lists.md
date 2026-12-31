@@ -8,10 +8,14 @@ module: contact_number_since
 - Into the join: `LEFT JOIN contacts ON orders.contact_id = contacts.id` + `pg_contact_since_sql('orders', null)`. The record stays on the list and its contact reads as nobody; in the `WHERE` the record would be gone.
 - A link takes the joined `contacts.id`, never the record's own `contact_id`: that is only a number, which may have a new holder; without one it is not drawn.
 - A name cell that is a link needs a text of its own then: `lang('No name')`.
+- The contacts of many rows read at once: the presenter that gives each row its own asks `pg_contact_since_holds()` with the row's day, not the gatherer.
+- A subquery `(SELECT … FROM contacts c WHERE c.id = a.contact_id)` takes the condition inside, so it answers NULL.
 - A query of one contact's own records (`WHERE contact_id = …`) takes it in the `WHERE`; one record already read asks `pg_contact_since_holds()`.
+- A contact just picked has no day and is not asked about.
 
 ## Does a search box ask too?
 - Yes: a record from before the day is found by what it says itself (its billing name, its answers), never by the contact's name, address or member number. The order list has two forms of its search, joined and by tables (`pg_order_page_list_search_tables()`); both ask.
+- A search on the website follows the same rule as one in the panel.
 - `ws_record_kinds()` never reads the database, so the Workspace search adds the condition in `ws_record_search_from()`.
 
 ## A channel tied to its customer by hand: what is its day?

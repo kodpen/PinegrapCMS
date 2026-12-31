@@ -399,7 +399,7 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
         return false;
     }
 
-    $bought = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'");
+    $bought = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . pg_contact_since_of('orders', $order_id, (int) $contact_id) . "'");
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
