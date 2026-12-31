@@ -96258,7 +96258,7 @@ const StyleDesigner = (function () {
         };
         h.drawPage = function (p) {
             if (p.key === _activeKey) render();
-            else _pgTabsRender();
+            else { _sdEditableInvalidate(); _pgTabsRender(); }
         };
         return h;
     }
@@ -109412,6 +109412,9 @@ const StyleDesigner = (function () {
         if (p.undoStack.length > 50) p.undoStack.shift();
         p.redoStack = [];
         fn(p.tree);
+        // Changed in place: the kept "nothing to save" answer of the page
+        // (_pgDirtyMemo) no longer holds.
+        _sdEditableInvalidate();
         return true;
     }
 
