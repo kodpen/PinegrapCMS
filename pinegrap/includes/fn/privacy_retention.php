@@ -188,7 +188,8 @@ function pg_audit_retention_erased_json(array $ids)
 
 /**
  * The lines of erasures past their keep that say since when a number is the
- * contact's who has it now. Each is cut down to those numbers.
+ * contact's who has it now. Each is cut down to its day and those numbers:
+ * who erased and from which address go as they would have with the line.
  *
  * @param int $before the earlier of the two cutoffs
  * @return int[]|null their ids; null when a write failed
@@ -213,7 +214,7 @@ function pg_audit_retention_erased($before)
     }
 
     foreach ($stay as $line => $ids) {
-        if (db_q("UPDATE audit_log SET after_json = ? WHERE id = ?", array(pg_audit_retention_erased_json($ids), (string) $line)) === false) {
+        if (db_q("UPDATE audit_log SET after_json = ?, request_id = '', user_id = 0, username = '', ip = '', label = '' WHERE id = ?", array(pg_audit_retention_erased_json($ids), (string) $line)) === false) {
             return null;
         }
     }
