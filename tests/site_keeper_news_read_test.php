@@ -335,7 +335,7 @@ $run = function ($entries, $waits, $change = array()) use ($feed) {
     $GLOBALS['config'] = $change['config'] ?? array();
     $told = ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), array('key' => 'a', 'ready' => $change['ready'] ?? 'news', 'web' => array($feed)), array('ok' => true, 'url' => $change['url'] ?? $feed, 'cut' => false, 'text' => $text), function () { return array('ok' => true, 'text' => '{"items":[]}'); });
 
-    return array('told' => $told, 'given' => ($GLOBALS['config']['news_given'][$feed] ?? null) === $marks, 'length' => ws_keeper_source_length($told), 'counted' => ($GLOBALS['config']['source_given'] ?? 0) - ($change['config']['source_given'] ?? 0),
+    return array('told' => $told, 'given' => ($GLOBALS['config']['news_given'][$feed] ?? null) === array_values(array_unique($marks)), 'length' => ws_keeper_source_length($told), 'counted' => ($GLOBALS['config']['source_given'] ?? 0) - ($change['config']['source_given'] ?? 0),
         'read' => $GLOBALS['config']['read_addresses'] ?? null, 'facts' => $GLOBALS['config']['read_facts'] ?? null, 'sources' => ws_keeper_told_by(array(), 'read_outside_source', array(), $told, array())['sources']);
 };
 $out['list'] = $run(array($entry(1, 'https://paper.example/1#' . rawurlencode($order)), $entry(2, 'https://other.example/2'), $entry(3, ''), $entry(4, $feed), $entry(5, 'http://paper.example/5'), $entry(6, 'https://paper.example/1'), $entry(7, 'https://paper.example/7')), 6);
