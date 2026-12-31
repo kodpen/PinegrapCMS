@@ -5,7 +5,7 @@ module: returns, return_tickets, shipment_correction, order_refund_attempts, ref
 ---
 
 ## Which order does a credit note name?
-- Each line names the order of the line it gives back; the header repeats its invoice's, so it is 0 for an invoice of several orders. With 0 on the lines too the note would read as typed (`erp_invoice_typed_sql()`) and its goods would come into the stock a second time: the order's own return already brought them.
+- Each line names the order of the line it gives back; the header repeats its invoice's, so it is 0 for an invoice of several orders. With 0 on the lines too the note would read as typed (`erp_invoice_typed_sql()`) and its goods would come into the stock twice.
 - A line written before the column holds 0 and is read through the header (`erp_invoice_line_order()`); its return line names the order.
 
 ## How is one order found on an invoice it shares?
@@ -16,7 +16,7 @@ module: returns, return_tickets, shipment_correction, order_refund_attempts, ref
 - `erp_order_refund_lines()` holds the order's own lines; its key `shared` is the order's id there, 0 otherwise.
 
 ## How is a return over several orders worked out?
-- `erp_return_build()` works each order out alone and adds them up, as the invoice was summed. A credit line below zero comes back with its own order's goods, never with those of another order at the same rate. One order refused refuses the whole.
+- `erp_return_build()` works each order out alone and adds them up, as the invoice was summed. A credit line below zero comes back with its own order's goods, never with those of another order at the same rate. One order refused refuses all.
 - Whether prices held their tax is asked per order.
 
 ## What if only one order of the invoice is cancelled?
@@ -27,7 +27,7 @@ module: returns, return_tickets, shipment_correction, order_refund_attempts, ref
 
 ## What of an order a payment service was paid for, with no receipt?
 - Its return, its refund and its credit note go as for any order: the refund is limited by the order's own total less `refunded_amount`, and the credit note takes its lines off the account.
-- `erp_invoice_cancel()` leaves `orders.paid_at` alone: the order stays paid, waits for an invoice again, and no receipt or refund is written.
+- `erp_invoice_cancel()` leaves `orders.paid_at` alone: the order stays paid, waits for an invoice again, and no receipt or refund is written. Its ERP card says so (`erp_auto_receipt_freed_note()`) until a receipt or a new invoice is there.
 
 ## What does Return an Invoice show for such an invoice?
 - "Order #…" under each line. Opened from an order, the form is filled with what is left of that order, the others' lines empty.

@@ -300,7 +300,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         return $nothing;
     }
 
-    $own = array_values(array_unique(array_merge(erp_invoices_of_order($order_id), array_map('intval', array_column((array) db_items("SELECT id FROM erp_invoices
+    $own = array_values(array_unique(array_merge(erp_sales_invoices_of_order($order_id), array_map('intval', array_column((array) db_items("SELECT id FROM erp_invoices
         WHERE id = '" . (int) ($order['erp_invoice_id'] ?? 0) . "'"), 'id')))));
     $linked = erp_overdue_column_exists('erp_cash_transactions', 'order_id');
     $not_reversed = "NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)";

@@ -173,7 +173,7 @@ function erp_invoice_of_order($order_id)
  * @param int $order_id
  * @return int[]
  */
-function erp_invoices_of_order($order_id)
+function erp_sales_invoices_of_order($order_id)
 {
     $order_id = (int) $order_id;
 

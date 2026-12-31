@@ -14607,6 +14607,7 @@
     "This order was not completed, so there is no contract to withdraw from.": "Cette commande n’a pas été terminée ; il n’y a donc pas de contrat dont se rétracter.",
     "This order was not put on the customer's account, so it is invoiced on its own.": "Cette commande n’a pas été portée au compte du client ; elle est donc facturée seule.",
     "This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.": "Cette commande a été payée au comptoir. Rendez-y l’argent, depuis la caisse ou sur le terminal de carte, puis enregistrez-le ici.",
+    "This order was paid while it stood on invoice {var:1} with other orders. That invoice was cancelled, and the payment has no receipt.": "Cette commande a été payée alors qu’elle figurait sur la facture {var:1} avec d’autres commandes. Cette facture a été annulée et aucun encaissement n’a été écrit pour le paiement.",
     "This order was paid, but nothing charges the next payments of the subscription. Please collect them from the customer yourself.": "Cette commande a été payée, mais rien ne prélève les prochains paiements de l’abonnement. Encaissez-les vous-même auprès du client.",
     "This order was placed at a marketplace. Withdraw from it there.": "Cette commande a été passée sur une marketplace. Exercez-y votre rétractation.",
     "This order was put on the customer's account; it is not held back for this.": "Cette commande a été portée au compte du client ; elle n’est pas retenue pour cela.",

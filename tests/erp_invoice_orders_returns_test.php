@@ -22,6 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_unsent.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
@@ -136,6 +137,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 function pg_schema_has($table, $name = null) { return $GLOBALS["column"]; }
 function waf_table_has_column($table, $column) { return true; }
 function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ""; }
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT, parent_invoice_id INT)");
 $pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, line_no INT, line_total INT, discount_amount INT, tax_total INT, withholding_amount INT" . ($column ? ", order_id INT" : "") . ")");
@@ -156,7 +158,7 @@ function test_erp_invoice_orders_returns_totals_and_conditions_of_one_order()
 	$script = '
 $paper = array("id" => 2, "order_id" => 0);
 $out["shares"] = array(erp_invoice_shares_order($paper, 21), erp_invoice_shares_order($paper, 11), erp_invoice_shares_order(array("id" => 1, "order_id" => 11), 11), erp_invoice_shares_order($paper, 0));
-$out["of"] = array(erp_invoices_of_order(11), erp_invoices_of_order(21), erp_invoices_of_order(0));
+$out["of"] = array(erp_sales_invoices_of_order(11), erp_sales_invoices_of_order(21), erp_sales_invoices_of_order(0));
 $out["names"] = array_map("intval", db_values("SELECT i.id FROM erp_invoices i WHERE " . erp_invoice_names_order_sql("i", "21") . " ORDER BY i.id"));
 $out["own"] = array_map("intval", db_values("SELECT i.id FROM erp_invoices i WHERE " . erp_invoice_names_order_sql("i", "11") . " ORDER BY i.id"));
 $out["lines"] = array_map("intval", db_values("SELECT " . erp_invoice_line_order_sql("l", "i") . " FROM erp_invoice_items l INNER JOIN erp_invoices i ON i.id = l.invoice_id WHERE i.id < 3 ORDER BY l.id"));
@@ -216,4 +218,48 @@ PHP
 	);
 
 	pg_assert_same(array(true, false), $ran);
+}
+
+// A payment service marks one order paid while its shared invoice is open, and
+// no receipt is written. Once the invoice is cancelled the card has to say so.
+function test_erp_invoice_orders_returns_a_freed_paid_order_says_it_has_no_receipt()
+{
+	$ran = pg_test_php_run("define('PG_FUNCTIONS_DIR', \$pg_dir);\n" . pg_test_function_source('erp_auto_receipt_freed_note') . <<<'PHP'
+
+$live = 0; $number = 'INV-7'; $receipt = false;
+function pg_schema_has() { return false; }
+function erp_order_billable_statuses() { return array('complete', 'exported'); }
+function erp_invoice_of_order($id) { return $GLOBALS['live']; }
+function erp_sales_invoices_of_order($id) { return array(7); }
+function db_value($sql) { $GLOBALS['sql'] = $sql; return $GLOBALS['number']; }
+function erp_order_payment_has_receipt($id) { return $GLOBALS['receipt']; }
+function erp_order_invoice_account_id($order) { return 3; }
+function erp_can_record_receipt() { return true; }
+function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
+function erp_auto_receipt_note_html($text, array $links) { return $text . '|' . $links[0]['url']; }
+$order = array('id' => 22, 'status' => 'complete', 'paid_at' => 5, 'total' => 100);
+$out = array(erp_auto_receipt_freed_note($order));
+$out[] = $sql;
+$out[] = erp_auto_receipt_freed_note(array('paid_at' => 0) + $order);
+$out[] = erp_auto_receipt_freed_note(array('status' => 'cancelled') + $order);
+$out[] = erp_auto_receipt_freed_note(array('total' => 0) + $order);
+$receipt = true;
+$out[] = erp_auto_receipt_freed_note($order);
+$receipt = false;
+$live = 9;
+$out[] = erp_auto_receipt_freed_note($order);
+$live = 0;
+$number = '';
+$out[] = erp_auto_receipt_freed_note($order);
+print json_encode($out);
+PHP
+	);
+
+	pg_assert_same('', $ran['error'] ?? '');
+	pg_assert_contains('INV-7', $ran[0]);
+	pg_assert_contains('has no receipt', $ran[0]);
+	pg_assert_contains('account_id=3&back_order=22', $ran[0]);
+	pg_assert_contains("order_id = 0 AND status = 'cancelled'", $ran[1], 'an invoice of several orders, cancelled');
+	pg_assert_same(array('', '', '', '', '', ''), array_slice($ran, 2), 'unpaid, cancelled, nothing to pay, a receipt, invoiced again, never on such an invoice');
+	pg_assert_contains('erp_auto_receipt_freed_note($order)', pg_test_function_source('erp_auto_receipt_card_note'));
 }

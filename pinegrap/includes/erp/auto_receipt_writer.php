@@ -510,6 +510,42 @@ function erp_auto_receipt_waits_again(array $order, $received)
 }
 
 /**
+ * The note of an order paid on its own whose invoice of several orders was
+ * cancelled: no receipt was written while it stood on that invoice, and none
+ * is written afterwards.
+ *
+ * @param array $order orders row
+ * @return string HTML, '' when there is nothing to say
+ */
+function erp_auto_receipt_freed_note(array $order)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $order_id = (int) $order['id'];
+
+    if (((int) $order['paid_at'] <= 0) || !in_array((string) $order['status'], erp_order_billable_statuses(), true)
+        || (pg_order_money_asked($order) <= 0) || (erp_invoice_of_order($order_id) > 0)) {
+        return '';
+    }
+
+    $invoices = erp_sales_invoices_of_order($order_id);
+    $number = $invoices ? (string) db_value("SELECT full_number FROM erp_invoices
+        WHERE id IN (" . implode(', ', $invoices) . ") AND order_id = 0 AND status = 'cancelled'
+        ORDER BY id DESC LIMIT 1") : '';
+
+    if (($number === '') || erp_order_payment_has_receipt($order_id)) {
+        return '';
+    }
+
+    $account_id = erp_order_invoice_account_id($order);
+
+    return erp_auto_receipt_note_html(
+        lang(array('string' => 'This order was paid while it stood on invoice {var:1} with other orders. That invoice was cancelled, and the payment has no receipt.', 'vars' => array($number))),
+        erp_can_record_receipt() ? array(array('label' => lang('Record a Receipt'), 'url' => 'add_erp_receipt.php?direction=collection&'
+            . (($account_id > 0) ? 'account_id=' . $account_id . '&' : '') . 'back_order=' . $order_id)) : array()
+    );
+}
+
+/**
  * What the order's ERP card says about its payment's receipt: that none was
  * written for want of a till, with the way to the setting and to recording it
  * by hand, that one still stands while the order waits for its payment again,
@@ -542,6 +578,10 @@ function erp_auto_receipt_card_note($order_id)
 
     // Said with the switch off too: the receipt it is about was written.
     $back = erp_auto_receipt_back_note($order);
+
+    if ($back === '') {
+        $back = erp_auto_receipt_freed_note($order);
+    }
 
     if (($back !== '') || !erp_auto_receipts_settings()['on']) {
         return $back;

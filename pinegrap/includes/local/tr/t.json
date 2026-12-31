@@ -14613,6 +14613,7 @@
     "This order was not completed, so there is no contract to withdraw from.": "Bu sipariş tamamlanmamış, bu nedenle cayılacak bir sözleşme yok.",
     "This order was not put on the customer's account, so it is invoiced on its own.": "Bu sipariş müşterinin hesabına yazılmamış; faturası tek başına kesilir.",
     "This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.": "Bu sipariş kasada ödendi. Parayı orada, nakit olarak ya da kart cihazından geri verin, sonra buraya kaydedin.",
+    "This order was paid while it stood on invoice {var:1} with other orders. That invoice was cancelled, and the payment has no receipt.": "Bu sipariş, başka siparişlerle birlikte {var:1} faturasındayken ödendi. O fatura iptal edildi ve ödeme için tahsilat yazılmadı.",
     "This order was paid, but nothing charges the next payments of the subscription. Please collect them from the customer yourself.": "Bu sipariş ödendi, ancak aboneliğin sonraki ödemeleri kendiliğinden tahsil edilmez. Lütfen bu ödemeleri müşteriden kendiniz alın.",
     "This order was placed at a marketplace. Withdraw from it there.": "Bu sipariş bir pazaryerinde verilmiş. Lütfen cayma talebinizi orada iletin.",
     "This order was put on the customer's account; it is not held back for this.": "Bu sipariş müşterinin hesabına yazıldı; bu nedenle bekletilmez.",
