@@ -25172,7 +25172,7 @@
                 return;
             }
 
-            var list = card.appendChild(el('ul', 'pg-text-meta mt-1 mb-0'));
+            var list = card.appendChild(el('ul', 'pg-text-meta text-break mt-1 mb-0'));
 
             lines.forEach(function (one) {
                 var item = list.appendChild(el('li', '', one.text));
