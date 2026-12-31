@@ -82,7 +82,7 @@ function ws_keeper_research_dropped_log($job, $dropped, $left)
     foreach (array_slice($left, 0, WS_KEEPER_LEFT_LINES) as $at => $one) {
         $more = ($at === WS_KEEPER_LEFT_LINES - 1) ? count($left) - WS_KEEPER_LEFT_LINES : 0;
         ws_assist_log((int) $job['id'], 'left_out', array('name' => mb_substr(ws_assist_outside_address_label((string) $one['url']), 0, 200), 'why' => $one['why'], 'said' => mb_substr($one['said'], 0, WS_KEEPER_LEFT_SAID))
-            + (($more > 0) ? array('more' => $more) : array()));
+            + (isset($one['asked']) ? array('asked' => $one['asked']) : array()) + (($more > 0) ? array('more' => $more) : array()));
     }
 }
 
@@ -98,7 +98,7 @@ function ws_keeper_left_untold($log)
 {
     return implode('', array_map(function ($line) {
         if ($line['kind'] === 'left_out') {
-            unset($line['values']['said']);
+            unset($line['values']['said'], $line['values']['asked']);
         }
 
         return ws_assist_log_line($line);
@@ -158,9 +158,13 @@ function ws_keeper_research_sentence($kind, $values)
             'text_rule' => lang('it sets a rule for texts'),
             'undecided' => lang('it is not clear whom it speaks to'),
         );
+        $asked = array(
+            'together' => lang('found when the entries were asked about together'),
+            'alone'    => lang('found when the entry was asked about alone'),
+        );
         $said = (string) ($values['said'] ?? '');
 
-        return array('text' => lang('Sentence left out'), 'detail' => array((string) ($values['name'] ?? ''), $why[$values['why'] ?? ''] ?? '', ($said === '') ? '' : '“' . $said . '”',
+        return array('text' => lang('Sentence left out'), 'detail' => array((string) ($values['name'] ?? ''), $why[$values['why'] ?? ''] ?? '', $asked[$values['asked'] ?? ''] ?? '', ($said === '') ? '' : '“' . $said . '”',
             empty($values['more']) ? '' : lang(array('string' => 'and {var:1} more', 'vars' => (int) $values['more']))));
     }
 

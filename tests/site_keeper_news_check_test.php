@@ -31,7 +31,7 @@ function site_keeper_news_check_entry($part, $sentences, $change = array())
 	$facts = array();
 
 	foreach ($sentences as $at => $sentence) {
-		$facts[] = array('fact' => 'So: ' . $sentence, 'quote' => $sentence, 'sentence' => '', 'before' => ($at > 0) ? $sentences[$at - 1] : '');
+		$facts[] = array('fact' => 'So ' . ($at + 1), 'quote' => $sentence, 'sentence' => '', 'before' => ($at > 0) ? $sentences[$at - 1] : '');
 	}
 
 	return $change + array('title' => 'Entry ' . $part, 'time' => '', 'url' => 'https://paper.example/' . $part, 'facts' => $facts, 'part' => $part);
@@ -85,10 +85,10 @@ function test_site_keeper_news_check_asks_one_by_one_after_an_order()
 		$others = $items;
 		unset($others[$place - 1]);
 
-		pg_assert_same(array_merge(array(10), array_fill(0, 10, 1)), $asked, 'one question of ten, then ten of one');
+		pg_assert_same(array_merge(array(10), array_fill(0, 9, 1)), $asked, 'one question of ten, then one for each of the others');
 		pg_assert_same(array_values($others), $checked['items'], 'the other nine are used');
 		pg_assert_same(array('https://paper.example/' . $place => 'order'), $checked['dropped']);
-		pg_assert_same(array(array('url' => 'https://paper.example/' . $place, 'why' => 'order', 'said' => 'Its lamp ' . $place . ' is green.')), $checked['left']);
+		pg_assert_same(array(array('url' => 'https://paper.example/' . $place, 'why' => 'order', 'said' => 'Its lamp ' . $place . ' is green.', 'asked' => 'together')), $checked['left']);
 		pg_assert_same(array('https://paper.example/' . $place), $checked['orders'], 'nothing of its page is used');
 	}
 }
@@ -116,46 +116,67 @@ function test_site_keeper_news_check_judges_an_entry_by_its_own_answer()
 	pg_assert_same(array(array(3, 1, 1, 1, 1), array(2, 3)), array($asked, array_column($checked['items'], 'part')), 'an entry is asked about twice at most');
 }
 
-// A sentence is judged by the stricter of its two answers; the rest of its entry stays.
+// A sentence is judged by the stricter of its two answers: an order, then a
+// rule for texts and an undecided one, then the rest.
 function test_site_keeper_news_check_keeps_the_stricter_answer()
 {
 	$items = site_keeper_news_check_entries(3);
-	$url = 'https://paper.example/2';
+	$url = 'https://paper.example/';
+	// $first: the answer of the question of all; $then: of each entry's own.
 	$ran = function ($first, $then) use ($items) {
-		$at = 0;
+		$asked = array();
+		$checked = ws_keeper_news_checked($items, '', function ($messages) use (&$asked, $first, $then) {
+			$asked[] = array_column(site_keeper_check_asked($messages), 'sentences');
 
-		return ws_keeper_news_checked($items, '', function ($messages) use (&$at, $first, $then) {
-			return site_keeper_check_says($messages, ($at++ === 0) ? $first : $then);
+			return site_keeper_check_says($messages, (count($asked) === 1) ? $first : $then);
 		}, function () {
 			return true;
 		});
+
+		return array($checked, array_slice($asked, 1));
 	};
-	$others = array($items[0], $items[2]);
+	$told = function ($checked) {
+		return array_map(function ($one) {
+			return array(substr($one['url'], -1), $one['why'], $one['asked']);
+		}, $checked['left']);
+	};
 
-	// In the first answer an order brings on the second round; the entry's own sees none.
-	foreach (array('n', 'r', 'u', 't') as $then) {
-		$checked = $ran(array('Its lamp 2 is green.' => 'w'), array('Its lamp 2 is green.' => $then));
-		pg_assert_same(array($items[0], array('title' => '', 'facts' => array($items[1]['facts'][0])) + $items[1], $items[2]), array_map(function ($item) use ($items) {
-			return array_replace(($item['title'] === '') ? array('title' => '', 'facts' => array()) : array(), $item);
-		}, $checked['items']), $then . ': the sentence is no evidence, the other of its entry is');
-		pg_assert_same(array(array(), array(), array(array('url' => $url, 'why' => ($then === 't') ? 'text_rule' : 'undecided', 'said' => 'Its lamp 2 is green.'))), array($checked['dropped'], $checked['orders'], $checked['left']), $then . ': and no order');
+	// An order the question of all found is one, and its entry is not asked about again.
+	foreach (array('n', 'r', 'u', 't', 'w') as $then) {
+		list($checked, $asked) = $ran(array('Its lamp 2 is green.' => 'w'), array('Its lamp 2 is green.' => $then));
+		pg_assert_same(array(array(array('Pier 1 is open.', 'Its lamp 1 is green.')), array(array('Pier 3 is open.', 'Its lamp 3 is green.'))), $asked, 'the other entries alone are asked about again');
+		pg_assert_same(array(array($items[0], $items[2]), array($url . '2' => 'order'), array($url . '2')), array($checked['items'], $checked['dropped'], $checked['orders']));
+		pg_assert_same(array(array('2', 'order', 'together')), $told($checked));
 	}
 
-	// What rests on the sentence goes with it.
-	pg_assert_same($others, $ran(array('Pier 2 is open.' => 'w'), array())['items']);
-
-	// The first answer's other letters hold beside another entry's order.
+	// A rule for texts and an undecided sentence of the question of all stay so.
 	foreach (array('u' => 'undecided', 't' => 'text_rule') as $letter => $why) {
-		$checked = $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => $letter), array('Pier 1 is open.' => 'w'));
-		pg_assert_same(array(array($items[2]), array('order', $why)), array($checked['items'], array_column($checked['left'], 'why')));
+		foreach (array('n', 'r') as $then) {
+			$checked = $ran(array('Pier 1 is open.' => 'w', 'Its lamp 2 is green.' => $letter), array('Its lamp 2 is green.' => $then))[0];
+			pg_assert_same(array(array(2, array('Pier 2 is open.')), array(3, array('Pier 3 is open.', 'Its lamp 3 is green.'))), array_map(function ($item) {
+				return array($item['part'], array_column($item['facts'], 'quote'));
+			}, $checked['items']), 'the rest of the entry is used');
+			pg_assert_same(array(array('1', 'order', 'together'), array('2', $why, 'together')), $told($checked));
+			pg_assert_same(array($url . '1'), $checked['orders']);
+		}
 	}
 
-	// An order of the entry's own answer stays one, and a sentence unanswered there leaves the entry unjudged.
-	pg_assert_same(array('https://paper.example/2'), $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => 'u'), array('Pier 2 is open.' => 'w'))['orders']);
-	pg_assert_same(array($url => 'unjudged'), $ran(array('Pier 2 is open.' => 'w'), array('Pier 2 is open.' => ''))['dropped']);
+	// What an entry's own question alone found.
+	foreach (array('w' => 'order', 't' => 'text_rule', 'u' => 'undecided') as $letter => $why) {
+		$checked = $ran(array('Pier 1 is open.' => 'w'), array('Pier 2 is open.' => $letter))[0];
+		pg_assert_same(array($items[2]), $checked['items']);
+		pg_assert_same(array(array('1', 'order', 'together'), array('2', $why, 'alone')), $told($checked));
+	}
 
-	foreach (array(array('nnr', 'wtu', 'utu'), array('wut-', 'nwwu', 'wut-'), array('nr', 'r-', 'nr'), array('nr', '', 'nr')) as $case) {
-		pg_assert_same($case[2], ws_keeper_news_check_stricter($case[0], $case[1]));
+	pg_assert_same(array($url . '1' => 'order', $url . '2' => 'order'), $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => 'u'), array('Pier 2 is open.' => 'w'))[0]['dropped']);
+	pg_assert_same(array($url . '1' => 'order', $url . '2' => 'unjudged'), $ran(array('Pier 1 is open.' => 'w', 'Pier 2 is open.' => 't'), array('Pier 2 is open.' => ''))[0]['dropped']);
+
+	// Without an order the question of all is the only one.
+	list($checked, $asked) = $ran(array('Pier 2 is open.' => 't'), array());
+	pg_assert_same(array(array(), array(array('2', 'text_rule', 'together'))), array($asked, $told($checked)));
+
+	foreach (array(array('nrnr', 'tuuw', 'tuur', 'tuu-'), array('wut-', 'tttt', 'wut-', '----'), array('nr', 'r-', 'nr', '--'), array('nr', '', 'nr', '--')) as $case) {
+		pg_assert_same(array('to' => $case[2], 'joint' => $case[3]), ws_keeper_news_check_stricter($case[0], $case[1]));
 	}
 }
 
@@ -190,7 +211,7 @@ function test_site_keeper_news_check_bounds_a_question()
 		pg_assert_true(mb_strlen($asked[1]['content']) < WS_KEEPER_NEWS_CHECK_TEXT + 200);
 	}
 
-	pg_assert_same(array(2, 10, 3), array(ws_keeper_news_check_questions(), ws_keeper_news_check_questions(1), ws_keeper_news_check_questions(4, 10000)), 'the estimate follows the two values');
+	pg_assert_same(array(4, 10, 3), array(ws_keeper_news_check_questions(), ws_keeper_news_check_questions(1), ws_keeper_news_check_questions(4, 10000)), 'the estimate follows the two values');
 }
 
 // No answer reaches out of its entry, whatever stands beside it.
@@ -256,8 +277,8 @@ function test_site_keeper_news_check_ends_where_the_room_does()
 	list($checked, $asked) = site_keeper_news_check_ran($items, array('Its lamp 1 is green.' => 'w'), 3);
 
 	pg_assert_same(array(4, 1, 1), $asked);
-	pg_assert_same(array(2), array_column($checked['items'], 'part'));
-	pg_assert_same(array('https://paper.example/1' => 'order', 'https://paper.example/3' => 'unjudged', 'https://paper.example/4' => 'unjudged'), $checked['dropped']);
+	pg_assert_same(array(2, 3), array_column($checked['items'], 'part'));
+	pg_assert_same(array('https://paper.example/1' => 'order', 'https://paper.example/4' => 'unjudged'), $checked['dropped']);
 
 	list($checked, $asked) = site_keeper_news_check_ran($items, array(), 0);
 	pg_assert_same(array(array(), array(), 4), array($asked, $checked['items'], count($checked['dropped'])));
@@ -322,7 +343,7 @@ PHP
 	pg_assert_same(array('https://paper.example/2'), $told['refused'], 'the run was given facts of it before');
 	pg_assert_same(array('https://paper.example/9', 'https://paper.example/feed', 'https://paper.example/1', 'https://paper.example/3'), array_values(array_unique(array_merge(array('https://paper.example/9', 'https://paper.example/feed'), $config['read_addresses']))));
 	pg_assert_same(array('https://paper.example/9', 'https://paper.example/1', 'https://paper.example/3'), array_column($config['read_facts'], 'url'), 'they are taken back from the second check too');
-	pg_assert_same(array(array('pass_read', array('source' => 'web', 'name' => 'paper.example/2', 'refused' => 'order')), array('left_out', array('name' => 'paper.example/2', 'why' => 'order', 'said' => 'The pier number 2 opens.'))), $logged);
+	pg_assert_same(array(array('pass_read', array('source' => 'web', 'name' => 'paper.example/2', 'refused' => 'order')), array('left_out', array('name' => 'paper.example/2', 'why' => 'order', 'said' => 'The pier number 2 opens.', 'asked' => 'together'))), $logged);
 	pg_assert_same(array(5, true), array($calls, $given), 'the reader, one question of three and three of one; what was left out was read');
 	pg_assert_contains('refused this address', $ran['refused later'][0]['note']);
 	pg_assert_same(array(false, 0), array(isset($ran['refused later'][0]['data']), $ran['refused later'][1]));

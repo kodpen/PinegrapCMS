@@ -22,12 +22,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.
 
 /**
  * What one question holds at most: so many entries, and so many characters
- * of their sentences and facts, which is a page of the research pass at its
- * median. An entry longer than that is asked about alone. With 1 entry each is
- * asked about alone from the start, and the duty's estimate follows.
+ * of their sentences and facts. With 3,800 a question has about as many input
+ * tokens as one of the research pass, some 4,100; 10,000 made about 6,500. An
+ * entry longer than that is asked about alone. With 1 entry each is asked about
+ * alone from the start. The duty's estimate follows from both.
  */
 define('WS_KEEPER_NEWS_CHECK_ENTRIES', 10);
-define('WS_KEEPER_NEWS_CHECK_TEXT', 10000);
+define('WS_KEEPER_NEWS_CHECK_TEXT', 3800);
 
 /**
  * How many questions an address is counted with in the duty's estimate: its
@@ -97,37 +98,38 @@ function ws_keeper_news_check_groups($sheet, $entries = WS_KEEPER_NEWS_CHECK_ENT
 }
 
 /**
- * The letters of an entry asked about twice: a sentence no order stands in by
- * its own answer keeps the letter that makes it no evidence, whichever answer
- * gave it; an order the first answer alone found counts as undecided. Pure.
+ * The letters of an entry asked about twice: a sentence its own answer finds
+ * nothing in keeps the letter that made it no evidence in the first. An entry
+ * the first found an order in is not asked about again. Pure.
  *
  * @param string $own   ws_keeper_research_check_whom(), asked about alone
  * @param string $first the same sentences, asked about beside other entries; '' for none
- * @return string
+ * @return string[] to: the letters that count; joint: those of them the first answer alone gave, - for the others
  */
 function ws_keeper_news_check_stricter($own, $first)
 {
-    foreach (str_split($first) as $at => $letter) {
-        if (in_array($own[$at] ?? '', array('n', 'r'), true) && (strpos('w' . WS_KEEPER_RESEARCH_CHECK_NONE, $letter ?: '-') !== false)) {
-            $own[$at] = ($letter === 'w') ? 'u' : $letter;
+    $joint = str_repeat('-', strlen($own));
+
+    for ($at = 0; $at < min(strlen($own), strlen($first)); $at++) {
+        if ((strpos('nr', $own[$at]) !== false) && (strpos(WS_KEEPER_RESEARCH_CHECK_NONE, $first[$at]) !== false)) {
+            $own[$at] = $joint[$at] = $first[$at];
         }
     }
 
-    return $own;
+    return array('to' => $own, 'joint' => $joint);
 }
 
 /**
  * Asks about every entry. Several stand in one question; where it finds an
- * order, or does not answer for each of their sentences, they are asked about
- * one by one, and each is judged by that answer, or by the first one where
- * that was the stricter of a sentence (ws_keeper_news_check_stricter()). An
- * entry that is not answered for twice, or that there is no room to ask about,
- * stays unjudged.
+ * order, or does not answer for each of their sentences, the entries it found
+ * none in are asked about one by one, and the stricter answer counts
+ * (ws_keeper_news_check_stricter()). An entry that is not answered for twice,
+ * or that there is no room to ask about, stays unjudged.
  *
  * @param array[]  $sheet ws_keeper_news_check_sheet()
  * @param callable $ask   given messages, answers as pg_ai_chat()
  * @param callable $may   may one more question be asked?
- * @return array key => ws_keeper_research_check_answer(), empty for an entry it did not judge
+ * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave; empty for an entry it did not judge
  */
 function ws_keeper_news_check_judged($sheet, $ask, $may)
 {
@@ -144,22 +146,21 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
     };
 
     foreach (ws_keeper_news_check_groups($sheet) as $keys) {
-        $said = array();
-
-        if (count($keys) > 1) {
-            $said = $may() ? $asked($keys) : array(null);
-            $letters = implode('', array_column(array_filter($said), 'to'));
-
-            if (!in_array(null, $said, true) && (strcspn($letters, 'w-') === strlen($letters))) {
-                $judged += array_combine($keys, $said);
-                continue;
-            }
-        }
+        $said = ((count($keys) > 1) && $may()) ? $asked($keys) : array_fill(0, count($keys), null);
+        $letters = implode('', array_column(array_filter($said), 'to'));
+        $done = !in_array(null, $said, true) && (strcspn($letters, 'w-') === strlen($letters));
 
         foreach ($keys as $at => $key) {
+            $first = $said[$at]['to'] ?? '';
+
+            if ($done || (strpos($first, 'w') !== false)) {
+                $judged[$key] = array('joint' => $first) + $said[$at];
+                continue;
+            }
+
             $own = $may() ? $asked(array($key))[0] : null;
             $own = (($own === null) && $may()) ? $asked(array($key))[0] : $own;
-            $judged[$key] = $own ? array('to' => ws_keeper_news_check_stricter($own['to'], $said[$at]['to'] ?? '')) + $own : array();
+            $judged[$key] = $own ? ws_keeper_news_check_stricter($own['to'], $first) + $own : array();
         }
     }
 
@@ -176,7 +177,7 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
  * @param string   $own   a feed's own address, where many entries may stand and none speaks for the others; '' for a page
  * @param callable $ask   ws_keeper_news_check_judged()
  * @param callable $may   the same
- * @return array items, dropped (address => order | unjudged), left (ws_keeper_research_check_left()), orders (other addresses nothing is taken of)
+ * @return array items, dropped (address => order | unjudged), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
  */
 function ws_keeper_news_checked($items, $own, $ask, $may)
 {
@@ -195,6 +196,9 @@ function ws_keeper_news_checked($items, $own, $ask, $may)
     $kept = ws_keeper_research_check_kept($sheet, $judged) ?? array('sheet' => array(), 'dropped' => array_fill_keys(array_keys($urls), 'unjudged'), 'left' => array());
     $orders = array_values(array_diff(array_unique(array_intersect_key($urls, array_flip(array_keys($kept['dropped'], 'order', true)))), array($own)));
     $told = array_flip(array_column($kept['left'], 'url'));
+    $joint = ws_keeper_research_check_said($sheet, array_map(function ($answer) {
+        return array('to' => $answer['joint'] ?? '');
+    }, $judged), 'w' . WS_KEEPER_RESEARCH_CHECK_NONE);
     $out = array('items' => array(), 'dropped' => array(), 'left' => array(), 'orders' => $orders);
 
     foreach ($kept['dropped'] as $key => $why) {
@@ -202,7 +206,7 @@ function ws_keeper_news_checked($items, $own, $ask, $may)
     }
 
     foreach ($kept['left'] as $one) {
-        $out['left'][] = array('url' => $urls[$one['url']]) + $one;
+        $out['left'][] = array('url' => $urls[$one['url']]) + $one + array('asked' => in_array($one['said'], $joint, true) ? 'together' : 'alone');
     }
 
     foreach ($items as $at => $item) {

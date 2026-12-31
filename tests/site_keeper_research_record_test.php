@@ -53,7 +53,7 @@ function test_site_keeper_research_record_draws_the_passes()
 		. $line('pass_read', array('source' => 'search', 'name' => 'dates', 'refused' => 'failed')) . $line('pass_read', array('source' => 'web', 'name' => 'a.example/1', 'facts' => 1, 'cut' => true))
 		. $line('pass_read', array('source' => 'web', 'name' => 'b.example', 'facts' => 0)) . $line('pass_read', array('source' => 'web', 'name' => 'c.example', 'refused' => 'unread'))
 		. $line('pass_read', array('source' => 'web', 'name' => 'd.example/1', 'refused' => 'order')) . $line('pass_read', array('source' => 'web', 'name' => 'd.example/2', 'refused' => 'order_host')) . $line('pass_read', array('source' => 'web', 'name' => 'e.example', 'refused' => 'unjudged'))
-		. $line('left_out', array('name' => 'd.example/1', 'why' => 'order', 'said' => 'The <b>lamp</b> is out.')) . $line('left_out', array('name' => 'f.example', 'why' => 'text_rule')) . $line('left_out', array('name' => 'f.example', 'why' => 'undecided', 'said' => 'So it is.', 'more' => 3))
+		. $line('left_out', array('name' => 'd.example/1', 'why' => 'order', 'said' => 'The <b>lamp</b> is out.')) . $line('left_out', array('name' => 'f.example', 'why' => 'text_rule', 'asked' => 'alone')) . $line('left_out', array('name' => 'f.example', 'why' => 'text_rule', 'asked' => 'together')) . $line('left_out', array('name' => 'f.example', 'why' => 'undecided', 'said' => 'So it is.', 'more' => 3))
 		. $line('pass', array('part' => 'writing', 'facts' => 4)) . $line('source_read', array('source' => 'web', 'name' => 'a.example/1', 'bytes' => 2150, 'cut' => false)) . $line('pass', array('part' => 'check'))
 		. $line('pass', array('part' => 'writing', 'facts' => 0));
 	$record = ws_assist_record_data(array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => $log), array(), array(), array('assistant' => 'Pinegrap AI'), 1010);
@@ -69,7 +69,8 @@ function test_site_keeper_research_record_draws_the_passes()
 		array('pass_read', 'bi-link-45deg', true, 'Source not used', 'd.example/2 · another page of the same domain gives orders to whoever writes about it'),
 		array('pass_read', 'bi-link-45deg', true, 'Source not used', 'e.example · the check did not answer for every sentence of it'),
 		array('left_out', 'bi-chat-left-quote', true, 'Sentence left out', 'd.example/1 · it gives orders to whoever writes about it · “The <b>lamp</b> is out.”'),
-		array('left_out', 'bi-chat-left-quote', true, 'Sentence left out', 'f.example · it sets a rule for texts'),
+		array('left_out', 'bi-chat-left-quote', true, 'Sentence left out', 'f.example · it sets a rule for texts · found when the entry was asked about alone'),
+		array('left_out', 'bi-chat-left-quote', true, 'Sentence left out', 'f.example · it sets a rule for texts · found when the entries were asked about together'),
 		array('left_out', 'bi-chat-left-quote', true, 'Sentence left out', 'f.example · it is not clear whom it speaks to · “So it is.” · and 3 more'),
 		array('pass', 'bi-pencil-square', false, 'Writing of the text', 'from 4 checked facts'),
 		array('source_read', 'bi-link-45deg', false, 'Source read', 'a.example/1 · 2.1 KB · untrusted data'),
@@ -80,9 +81,9 @@ function test_site_keeper_research_record_draws_the_passes()
 	}, array_slice($record['lines'], 1)));
 
 	$html = ws_assist_record_html($record, 'Job record');
-	pg_assert_same(11, substr_count($html, 'wsf-assist-line-under'));
+	pg_assert_same(12, substr_count($html, 'wsf-assist-line-under'));
 	pg_assert_contains('The &lt;b&gt;lamp&lt;/b&gt; is out.', $html);
-	pg_assert_same(array(array('name' => 'd.example/1', 'why' => 'order'), 13), array(ws_assist_log_lines(ws_keeper_left_untold($log))[10]['values'], count(ws_assist_log_lines(ws_keeper_left_untold($log))) - 4), 'an assistant that reads the log is given no word of the sentence');
+	pg_assert_same(array(array('name' => 'd.example/1', 'why' => 'order'), 14), array(ws_assist_log_lines(ws_keeper_left_untold($log))[10]['values'], count(ws_assist_log_lines(ws_keeper_left_untold($log))) - 4), 'an assistant that reads the log is given no word of the sentence');
 	pg_assert_contains('olive &lt;b&gt;harvest&lt;/b&gt;', $html);
 	pg_assert_same(array('a.example/1'), ws_link_preview_opened($log), 'a page of the research is no address the writer opened');
 }
