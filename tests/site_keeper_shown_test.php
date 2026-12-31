@@ -44,7 +44,6 @@ function test_site_keeper_shown_the_fields_a_page_draws()
 	pg_assert_same(array(1 => 'Title', 2 => 'body', 7 => 'source'), ws_keeper_shown_of($rows, null), 'a classic page: no way to reach somebody and no file');
 }
 
-// Where the texts of the record 8 stand: its title, a body of two parts with a
 // A type that could not be read is not one a page shows.
 function test_site_keeper_shown_a_type_not_read_is_not_given()
 {
@@ -58,6 +57,7 @@ function test_site_keeper_shown_a_type_not_read_is_not_given()
 	pg_assert_same(array(5), ws_keeper_shown_texts_of(array(array('string_id' => 5, 'field' => 'r8:2#0')), 8, array(2 => 'body')));
 }
 
+// Where the texts of the record 8 stand: its title, a body of two parts with a
 // picture's alternative text, a remark for the office; and a record 81's.
 function site_keeper_shown_test_uses()
 {
