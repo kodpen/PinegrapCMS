@@ -89,7 +89,7 @@ function test_option_names_every_writer_of_options_is_known()
 		pg_assert_true(($call !== false) && ($call < strpos($text, 'pg_form_field_choices_replace(')), $function . '() keeps the names before the options go');
 	}
 
-	pg_assert_contains('pg_cf_option_notes()', (string) file_get_contents($root . '/includes/designer_screen.php'), 'the designer says it');
+	pg_assert_contains('pg_cf_option_notes()', (string) file_get_contents($root . '/includes/fn/form_widget_settle.php'), 'the designer says it');
 	pg_assert_contains('pg_field_form_option_notices(', (string) file_get_contents($root . '/edit_field.php'), 'Edit Field says it');
 	pg_assert_contains('pg_cf_option_notes()', $body('includes/fn/page_copy_parts.php', 'pg_page_copy_form_onto'), 'a release bundle logs it');
 }

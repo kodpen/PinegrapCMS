@@ -104,7 +104,7 @@ function test_firm_hires_notification_addresses_that_do_not_fit_are_refused()
 
 function test_firm_hires_designer_says_that_the_addresses_do_not_fit()
 {
-	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
 	pg_assert_true(strpos($screen, 'pg_cf_notify_email_refused()') !== false, 'the save says it');
 
 	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');

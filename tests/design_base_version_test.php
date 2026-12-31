@@ -233,6 +233,7 @@ function test_design_base_a_changed_component_is_asked()
 	$answer = design_base_version_test_node(array('_flushDirtyShared'), <<<'JS'
 var _sharedCache = { 4: { name: 'Header', tree: { type: 'root', t: 'mine' } } }, _sharedDirty = { 4: true }, _sharedSnapshots = { 4: 'old' }, _sharedBase = { 4: 'v1' };
 var _sdFormAnswersWord = [], _sdFormAnswersKeep = [], _sdFormAnswersStop = {}, _sdChangedStop = {}, sent = [], asked = [], word = true;
+function _collabKey() { return 'k'; } function _sdFormMessages() {}
 function _sdCoVarFinish() {} function _sdIsContentLevel() { return false; } function _sdSharedTreeJSON(t) { return JSON.stringify(t); }
 function _sdSharedChangedAsk(list) { asked.push(list.map(function (r) { return r.name; })); if (word) _sharedBase[4] = list[0].seen; return Promise.resolve(word); }
 function fetch(url, o) {

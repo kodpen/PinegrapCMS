@@ -170,8 +170,9 @@ function test_contact_duplicates_whole_view_merge_takes_addresses_only()
 	pg_assert_same(array('1', '2'), array_column(pg_contact_duplicates_by_address($contacts), 'id'));
 	pg_assert_same(array('1', '2'), array_column(pg_contact_merge_keyed($contacts), 'id'), 'the merge itself pairs no number a person did not tick');
 
-	pg_assert_contains('$contacts_to_merge = pg_contact_duplicates_by_address($contacts_to_merge);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php'));
-	pg_assert_contains('$by_hand ? pg_contact_merge_phone_groups($contacts, pg_sms_site_country())', pg_test_function_source('merge_contacts'), 'only Merge Selected reads the numbers');
+	pg_assert_contains('$contacts_to_merge = pg_contact_duplicates_to_merge($list_filter);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php'));
+	pg_assert_contains('return pg_contact_duplicates_by_address($contacts);', pg_test_function_source('pg_contact_duplicates_to_merge'));
+	pg_assert_contains('$by_hand ? pg_contact_merge_phone_groups($contacts, pg_sms_site_country())', pg_test_function_source('pg_contact_merge_plan'), 'only Merge Selected reads the numbers');
 }
 
 function test_contact_duplicates_ticked_contacts_of_one_number()

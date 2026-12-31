@@ -4002,6 +4002,7 @@ if (!$_POST) {
         $restore_refusal = '';
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
         $restored_over = pg_preorder_restore_over_text($order_id);
+        $restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places($order_id), true);
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
             $restore_answers = array('refunded' => pg_order_restore_refused_text($order_id), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
             $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
@@ -4034,6 +4035,10 @@ if (!$_POST) {
 
         if ($restored_over !== '') {
             $liveform->add_warning(h(pg_preorder_restore_notice($restored_over)));
+        }
+
+        if ($restored_places !== '') {
+            $liveform->add_warning(h($restored_places));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');

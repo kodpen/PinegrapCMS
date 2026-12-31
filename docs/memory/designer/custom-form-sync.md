@@ -4,11 +4,11 @@ description: custom_form field derivation on the server, per-page ids map and it
 ---
 
 ## Where is the field list derived?
-- **Only on the server.** `_pg_cf_controls($tree, $page_id)` produces the field list; `pg_cf_reconcile_page_form($page_id, $user_id, $settings)` reads the page's own form widgets on every page save.
-- It gives `pg_cf_sync_page_form()` the **complete list** (deletion included; a field with answers only with a word for it, `designed-form-answers-kept.md`) and stamps dispatched ids back into the widget tree (`_pg_cf_stamp_ids`). The save response carries `forms[]`; the client writes it into its cache with `_cfAdoptIds` (does not dirty it).
+- **Only on the server.** `_pg_cf_controls($tree, $page_id)` produces the field list; `pg_cf_reconcile_page_form($page_id, $user_id, $settings)` reads the page's own form widgets: when the widget is written, for every page showing it (`form-widget-settles-pages.md`), and on every page save.
+- It gives `pg_cf_sync_page_form()` the **complete list** (deletion included; a field with answers only with a word for it, `designed-form-answers-kept.md`) and stamps dispatched ids back into the widget tree (`_pg_cf_stamp_ids`). The save response's `forms[]` goes into the client's cache with `_cfAdoptIds` (does not dirty it).
 - Client `_cfFieldsOf()` is the twin of the same read and **only feeds the panel**. Label, type and grouping rules must match on both sides; change one, change the other.
-- **Save order:** `_flushDirtyShared()` returns a promise and `_saveAjaxImpl` awaits it. Page save reads the widget tree from the server, so it cannot overtake the widget update.
-- A page without a form widget: its form is untouched (deleting it is not this function's job). Widget present but no controls => list empty and fields are deleted (those with answers after a question).
+- **Save order:** `_saveAjaxImpl` awaits `_flushDirtyShared()`: the page save reads the widget tree from the server. Rows already as they should be are not written again.
+- A page without a form widget: its form is untouched. Widget present but no controls => list empty and fields are deleted (those with answers after a question).
 - Information and signature rows are never deleted by the sync: no designed control carries them, a classic layout beside the widget still prints them (W22b), and a signature's evidence stays.
 
 ## How does the per-page `ids` map work?

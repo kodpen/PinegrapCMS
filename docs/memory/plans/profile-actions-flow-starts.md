@@ -18,12 +18,12 @@ priority: 6
 - Not here: the booking reminder (made from Settings › Bookings › Messages) and a wait before an event's end.
 
 ## Which steps are there?
-Claim as `[plan:profile-actions-flow-starts] PF1 — …`. The plan's holder marks lines `free`; a line without the word waits. Red tests first; a step reads its design file and its action's memory first.
+The plan's holder marks lines `free`; a line without the word waits. Red tests first; a step reads its design file and its action's memory first.
 - PF1 (M) `free` The frame and the subscription family. The seven events in `pg_event_workspace_events()`, the start box's catalogue and outputs and the waiting rule, announced by nothing yet. The e-mail box's record fields for runs `subscription.failed`, `.renewed` and `.cancelled` start, with both links; the "Add value" group; the not-due line. Screen check.
-- PF2 (M) after PF1: `subscription.price_changed` and `subscription.updated` announced; their fields.
-- PF3 (M) after PF1: `order.product_ordered` and `order.review_due`.
-- PF4 (M) after PF1: `order.abandoned` and `credit.expiring`.
-- PF5 (M) after PF1: `access.ending` with the box's days. Screen check.
+- PF2 (M) `free` after PF1: `subscription.price_changed` and `subscription.updated` announced; their fields.
+- PF3 (M) `free` after PF1: `order.product_ordered` and `order.review_due`.
+- PF4 (M) `free` after PF1: `order.abandoned` and `credit.expiring`.
+- PF5 (M) `free` after PF1: `access.ending` with the box's days. Screen check.
 Steps PF2 to PF5 run side by side: each keeps to its action's files and a file of its own for its fields.
 - PF6 (M) after PF2-PF5: the converter learns the seven and counts the fields PF1 to PF5 fill as filled; the update step that marks a new conversion; the dry-run report (`core/campaign-profile-overview.md`, "How is a new part added?").
 - PF7 (M) after PF2-PF5, beside PF6: the doors. A ready recipe for each of the seven in the quick setup; a warning's link to My Campaign Profiles leads to its recipe where no profile is left. Screen check.

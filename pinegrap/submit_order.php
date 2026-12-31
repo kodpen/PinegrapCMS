@@ -164,16 +164,20 @@ function submit_order($type) {
             WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
 
         // A site without a page that takes the billing details still sells
-        // from its order preview page.
+        // from its order preview page. Asked alike on the way back from a
+        // payment, which this same order was sent to without them.
         if (
             !$billing_complete
-            && !pg_payment_is_return_mode($_GET['mode'] ?? '')
             && (pg_checkout_next_page_id('shopping_cart', $_SESSION['ecommerce']['shopping_cart_page_id'] ?? 0, $_SESSION['ecommerce']['billing_information_page_id'] ?? 0) <= 0)
         ) {
             $billing_complete = 1;
-            // Nor did a page ask this buyer about marketing mail.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
-            pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
+
+            // Nor did a page ask this buyer about marketing mail. Written
+            // when the order is sent, not again on the way back.
+            if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+                pg_order_opt_in_unasked_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (USER_LOGGED_IN && !$ghost) ? (int) USER_CONTACT_ID : 0);
+            }
         }
         
         // If billing info is not complete, show error.
