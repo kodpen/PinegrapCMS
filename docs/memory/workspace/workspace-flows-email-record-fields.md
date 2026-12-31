@@ -8,6 +8,7 @@ module: events
 - In a run "A subscription renewal fails", "A subscription is renewed" or "A subscription is cancelled" started: every field the campaign profile of that action has, by the profile's own functions, from the subscription as it stands when the box runs, so also after a Wait box. Dates and amounts are in the language of the subscription's orders.
 - They go before a start value of the same name. They are the mail's alone: never an event, a start value, a `{{…}}` value of another box or a webhook.
 - `ws_flow_mail_family()` (`includes/workspace/flow_mail_fields.php`), called by `ws_flow_mail_campaign_action()`; filled in `ws_scheduled_do()`.
+- A run "An order is ready to be reviewed" started has the review links: [[workspace-flows-review-due-start]].
 
 ## Who gets the two links?
 - `subscription_card_url` and `subscription_confirm_url` open the customer's payment without a sign-in. `ws_flow_mail_subscription_links()` gives them only in a `subscription.failed` run, to the record's person, with no BCC; else empty, so `[[…||…]]` takes its else part.
