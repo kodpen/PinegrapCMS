@@ -1,0 +1,197 @@
+{
+"slug": "commerce-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": ". From 2026.11.0.",
+"new": "."
+},
+{
+"op": "text",
+"old": "From 2026.11.0 a shop can turn this around with",
+"new": "A shop can turn this around with"
+},
+{
+"op": "text",
+"old": "(orders from before 2026.11.0,",
+"new": "(orders from an older version,"
+},
+{
+"op": "text",
+"old": "Until 2026.11.0, orders don't record which base currency was used: after a change, older orders show their old amounts with the new symbol. On those versions, avoid changing the base currency of a store that already has orders.",
+"new": "Every order keeps the base currency it was placed in. Orders taken on version 2026.4.10 or earlier did not record it, so after a change they show their old amounts with the new symbol."
+},
+{
+"op": "text",
+"old": "On those versions, re-enter your prices and rates in the new currency after the change and update the exchange rates of the other currencies. From 2026.11.0 Pinegrap can do this for you, as described next.",
+"new": "Your prices, rates and balances can be converted to the new currency for you, as described next."
+},
+{
+"op": "text",
+"old": "are never renamed. It comes with 2026.11.0. Before you",
+"new": "are never renamed. Before you"
+},
+{
+"op": "text",
+"old": "<strong>Setup Instructions</strong> on that card shows the command for your server, for example:",
+"new": "<strong>How to schedule it</strong> beside the job shows the command for your server, for example:"
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+],
+[
+"Cron Jobs(?=</a>|$)",
+"Scheduled jobs"
+],
+[
+"Enable CAPTCHA",
+"CAPTCHA"
+],
+[
+"Allow Mass Deletion",
+"Delete everything a filter matches"
+],
+[
+"Allow Password Hint",
+"Password hint"
+],
+[
+"Forgot Password Link",
+"Forgot password link"
+],
+[
+"Enable Visitor Tracking",
+"Record visits"
+],
+[
+"Verbose Database Errors",
+"Verbose database errors"
+],
+[
+"Registration Contact Group",
+"Registration contact group"
+],
+[
+"Registration E-mail Address",
+"Registration e-mail address"
+],
+[
+"New › New image",
+"New › New Image"
+],
+[
+"(#image-editor\"[^>]*>)Image Editor(?=</a>)",
+"$1Editing pictures"
+],
+[
+"<strong>Image Editor</strong>",
+"<strong>Edit in Artifact Canvas</strong>"
+],
+[
+"^Image Editor$",
+"Editing pictures"
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}

@@ -1,0 +1,201 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"channels-screen"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-screen\">Inside a channel</h3><p>The channel header shows the channel's name, its customer with the records tied to it, its department and what it is about. On the right are the members' faces (click them for the <a href=\"/workspace#channels-members\">member list</a>), <strong>New task</strong> (the task carries the channel's customer as a tag) and the <strong>More</strong> menu (see <a href=\"/workspace#channels-menu\">The channel menu</a>).</p><p>Below the header are the tabs:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Tab</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Tab\"><span><strong>Messages</strong></span></td><td data-cell=\"Description\"><span>The conversation and the writing box (<a href=\"/workspace#messages\">Messages</a>). Scroll up for <strong>Earlier messages</strong>; while you are scrolled up, a round arrow above the writing box (<strong>Go to the newest message</strong>) takes you back down and counts the messages that arrived meanwhile.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Board</strong></span></td><td data-cell=\"Description\"><span>The channel's tasks as cards in columns, as a list or on a timeline (<a href=\"/workspace#channels-board\">The Board tab</a>). Guest rooms, discussions and an earlier version of the conversation have no board. They show a plain <strong>Tasks</strong> tab instead.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Decisions</strong></span></td><td data-cell=\"Description\">The messages marked as a decision or as a channel note. Any message can be kept here from its menu.</td></tr><tr><td data-cell=\"Tab\"><span><strong>Files</strong></span></td><td data-cell=\"Description\"><span>Every file posted in the channel, grouped as <strong>Pictures</strong>, <strong>Videos</strong> and <strong>Documents</strong>. Each file can be previewed, downloaded, opened in a new tab, shown in the conversation or edited (see <a href=\"/workspace#messages-files\">Files and pictures</a>).</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Notes</strong></span></td><td data-cell=\"Description\"><span>The channel's own <a href=\"/workspace-cont#notes-channel\">notes</a>, the last changed one first, with a search over their titles. The tab appears once the channel has its first note.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Summary</strong></span></td><td data-cell=\"Description\"><span>What a newcomer to the channel should read first: the plan, the people to call, the rules. <strong>Edit the summary</strong> opens the same formatted box as notes: <code>@</code> and <code>#</code> tags and checklists work here too. Anyone who can write in the channel can change it. The pinned message stands beside it, and so does the <strong>Time spent</strong> card, which adds up the time written on the channel's tasks (<a href=\"/workspace#tasks-time-channel\">Time spent in a channel</a>).</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Memory</strong></span></td><td data-cell=\"Description\"><span>What the channel's members and assistants should keep knowing, as short records under their project. Assistants see the titles and read the records they need. <strong>New record</strong> adds one, and so does <code>/memory</code> in the writing box.</span></td></tr></tbody></table></div><p>The tabs say what they hold before you open them: <strong>Decisions</strong> shows the number of decisions and channel notes, <strong>Board</strong> the number of open tasks, and a dot on <strong>Summary</strong> means a summary is written. The numbers change at once when you mark a decision or open a task, and within half a minute when somebody else does.</p><p>If you read a public channel without being a member, a bar says so and offers <strong>Join</strong>. An archived channel can be read but not written in. A channel shared outside the team shows a bar saying who reads it (<a href=\"/workspace#guests-share\">Sharing a channel with a link</a>).</p>",
+"ids": [
+"channels-screen"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-board"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-board\">The Board tab</h3><p>The <strong>Board</strong> tab shows the channel's open work. Its address (<code>workspace.php?channel=N&amp;view=board</code>) opens the channel on the board, so it can be bookmarked or shared. Buttons at the top switch between three views, and your browser remembers the one you used last:</p><ul><li><span><strong>Board</strong> shows the tasks as cards in columns.</span></li><li><span><strong>List</strong> shows the same tasks in rows, with <strong>Mark done</strong> at the end of each. Choose open tasks, finished ones or all of them.</span></li><li><span><strong>Timeline</strong> draws every task as a bar from its start to its due date, by week, month or quarter. Drag a bar or one of its ends to change the dates. Tasks that wait for each other show it here.</span></li></ul><p>In the <strong>Board</strong> view, choose how the cards are grouped:</p><ul><li><span><strong>By status</strong>: the five statuses <strong>To do</strong>, <strong>In progress</strong>, <strong>Waiting</strong>, <strong>Done</strong> and <strong>Cancelled</strong> (shown with <strong>Show the cancelled ones</strong>), or the columns the channel made for itself. <strong>Done</strong> shows the tasks finished in the last 14 days; <strong>N finished earlier</strong> shows the rest.</span></li><li><span><strong>By person</strong>: a column for each member and for each other person on the channel's tasks, and <strong>Nobody yet</strong>.</span></li><li><span><strong>By date</strong>: <strong>Overdue</strong>, <strong>Today</strong>, <strong>This week</strong>, <strong>Later</strong> and <strong>No due date</strong>.</span></li><li><span><strong>By label</strong>: a column for each label and one for tasks without any.</span></li></ul><p>Grouped any other way than by status, the board shows only the open tasks. <strong>Search the cards</strong> and <strong>Only mine</strong> stand on the toolbar; <strong>Filter</strong> holds the priority, the person, the label and the channel's own fields, and turns the covers on or off. Click a card to open the task.</p><ul><li><span><strong>Moving a task</strong>: drag its card to another column to change its status, its people, its label or its due date. Dropped on <strong>Today</strong> it is due today, on <strong>This week</strong> tomorrow, on <strong>Later</strong> the Monday after this week, on <strong>No due date</strong> its due date is taken off; nothing can be put in <strong>Overdue</strong>. Clashes and the newest copy of a repeating task are asked about as on the <a href=\"/workspace#planning-board-moving\">Planning Board</a>; a repeating task keeps its due date. From the keyboard, press <code>Space</code> on a card to pick it up, <code>←</code> and <code>→</code> to choose the column, <code>Enter</code> to put it down and <code>Esc</code> to leave it where it was.</span></li><li><span><strong>New task in this column</strong> (<strong>+</strong> at the top of a column) opens a new task that already has the column's status, person or due date.</span></li><li>While the board is open, cards move by themselves when somebody else changes a task. On a phone the board shows one column at a time, with a column picker.</li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"channels-board-views\">Columns of your own</h3><p>The five statuses stay fixed because reports and flows depend on them. The columns are yours. Somebody who manages the channel presses <strong>Add a column</strong>, names it, for example \"At the printer\", and says which status it belongs to. A channel can have up to 12. In the column's menu you can set how many cards it should hold at most; go over it and the column says so.</p>",
+"ids": [
+"channels-board",
+"channels-board-views"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"workspace-settings"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with Change workspace settings</span></p><p>The Workspace is set up in <a href=\"/site-settings\">Site Settings</a>, in three categories: <strong>Team and working hours</strong> (departments, team members, labels, the working week and calendar), <strong>Channels</strong> (channel templates, GitHub repositories, link previews and calls) and <strong>Assistants and agents</strong> (<a href=\"/site-settings#assistants-and-agents\">described on its own</a>). Links to the former Workspace Settings screen lead there. Who may be in the team is told under <a href=\"/workspace#workspace-rights\">Who Is in the Team</a>. Every change is written to the <a href=\"/introduction#site-log\">Site Log</a>.</p>",
+"ids": []
+},
+{
+"op": "text",
+"old": "with <strong>Remove</strong>. To add one, fill in <strong>Add a holiday</strong>:",
+"new": "with <strong>Remove</strong>. To add one, press <strong>Add a holiday or a leave</strong> and fill in:"
+},
+{
+"op": "text",
+"old": "<strong>One person's leave.</strong> From 2026.11.0 the button reads <strong>Add a holiday or a leave</strong>, and <strong>Who it is for</strong> also lists",
+"new": "<strong>One person's leave.</strong> <strong>Who it is for</strong> also lists"
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+],
+[
+"Cron Jobs(?=</a>|$)",
+"Scheduled jobs"
+],
+[
+"Enable CAPTCHA",
+"CAPTCHA"
+],
+[
+"Allow Mass Deletion",
+"Delete everything a filter matches"
+],
+[
+"Allow Password Hint",
+"Password hint"
+],
+[
+"Forgot Password Link",
+"Forgot password link"
+],
+[
+"Enable Visitor Tracking",
+"Record visits"
+],
+[
+"Verbose Database Errors",
+"Verbose database errors"
+],
+[
+"Registration Contact Group",
+"Registration contact group"
+],
+[
+"Registration E-mail Address",
+"Registration e-mail address"
+],
+[
+"New › New image",
+"New › New Image"
+],
+[
+"(#image-editor\"[^>]*>)Image Editor(?=</a>)",
+"$1Editing pictures"
+],
+[
+"<strong>Image Editor</strong>",
+"<strong>Edit in Artifact Canvas</strong>"
+],
+[
+"^Image Editor$",
+"Editing pictures"
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}

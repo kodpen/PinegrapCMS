@@ -1,0 +1,196 @@
+{
+"slug": "installation",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "7.1 up to 8.5, and 7.1 up to 8.6 from 2026.11.0, which is tested on PHP 7.1 and 8.6.",
+"new": "7.1 up to 8.6. Every version is tested on PHP 7.1 and 8.6."
+},
+{
+"op": "section-intro",
+"arg": [
+"install"
+],
+"html": "<p>The wizard takes your site online in five steps. The step list shows where you are, and you can go back to any earlier step before you start the installation.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Step</th><th scope=\"col\">What you choose</th></tr></thead><tbody><tr><td data-cell=\"Step\"><span><strong>1. Language</strong></span></td><td data-cell=\"What you choose\"><span>The language of the control panel and of the new site's own words, and the country, which sets the currency, date format, tax and shipping regions you start with. <strong>Restore a backup instead</strong> is here too: choose one under <strong>Backups on this server</strong> or upload a <code>.zip</code> archive from your computer.</span></td></tr><tr><td data-cell=\"Step\"><span><strong>2. Database</strong></span></td><td data-cell=\"What you choose\"><span><strong>Database server</strong>, <strong>Database Name</strong>, <strong>Database Username</strong> and <strong>Database Password</strong>. You find these in the databases section of your hosting panel, and an empty database is enough. The connection is tested before you go on.</span></td></tr><tr><td data-cell=\"Step\"><span><strong>3. Administrator</strong></span></td><td data-cell=\"What you choose\"><span>The <strong>Site name</strong> and the first account: <strong>E-mail Address</strong>, <strong>Username</strong> and <strong>Password</strong>, with a strength meter. Password reset e-mails go to this address.</span></td></tr><tr><td data-cell=\"Step\"><span><strong>4. Design</strong></span></td><td data-cell=\"What you choose\"><span>How the new site looks. See <a href=\"/installation#site-design-step\">Design Step</a>. A backup skips this step, because it brings its own design.</span></td></tr><tr><td data-cell=\"Step\"><span><strong>5. Summary</strong></span></td><td data-cell=\"What you choose\">Read your choices through and start the installation.</td></tr></tbody></table></div><p>On the last step the wizard also asks whether the site may send Kodpen a daily <a href=\"/site-settings#updates-and-maintenance-problem-report\">problem report</a>. It is ticked and you can untick it.</p><p>While the installation runs, keep the window open. Depending on the server it takes between ten seconds and a minute. When it is done, the wizard lists what it did and links to the site and the control panel. The outgoing mail server is entered afterwards, in the control panel (see <a href=\"/installation#after-install\">After Installing</a>).</p><p>For servers without a browser there is a command line installer; the variables it reads are listed in the release's <code>docker/</code> folder.</p>",
+"ids": []
+},
+{
+"op": "drop-part",
+"arg": [
+"install-five-steps"
+],
+"text": ""
+},
+{
+"op": "section-replace",
+"arg": [
+"site-design-step"
+],
+"id": "site-design-step",
+"title": "Design Step",
+"html": "<section id=\"site-design-step\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Design Step</h2><p>This step decides how the new site looks and how it is edited afterwards.</p><p>Say what the site is for under <strong>What is this site for?</strong> and only the templates made for that are shown; <strong>Search templates</strong> narrows them by name. Each one in the grid is a live picture of its real home page, in its own look and colours.</p><ul><li><span>Click a template and it is shown large above the grid, with its name, number of pages, description and highlights. <strong>Desktop</strong> and <strong>Mobile</strong> switch its size.</span></li><li><span>Click the large picture or <strong>See all pages in a new tab</strong> for a tour of every page and e-mail the template brings.</span></li><li><span><strong>Theme</strong> offers four ready themes, and <strong>All themes</strong> the rest. The template's own is chosen to begin with.</span></li></ul><p>A design template is made to be edited in the <a href=\"/visual-page-editor\">Page Design Studio</a>: every page is changed on the page itself by dragging blocks and writing on the canvas. A blog, a contact form, member pages and a shop come ready, with sample content, and the e-mails the site sends (form notification and reply, order receipt) are pages designed in the same editor. You can change the theme later.</p><p>There are two other ways to start:</p><ul><li><span><strong>I will choose the design later in the panel.</strong> No pages are written. Visitors see a \"being set up\" page until the first design is on the site, and the <a href=\"/installation#after-install-first-day\">set-up card</a> on the dashboard starts with <strong>Choose your design</strong>.</span></li><li><span><strong>Install with the classic sample site (advanced).</strong> The sample site is installed with its own classic pages, which are not built in the Page Design Studio. It is in English.</span></li></ul></section>"
+},
+{
+"op": "text",
+"old": "Set up e-mail if you skipped it:",
+"new": "Set up e-mail:"
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+],
+[
+"Cron Jobs(?=</a>|$)",
+"Scheduled jobs"
+],
+[
+"Enable CAPTCHA",
+"CAPTCHA"
+],
+[
+"Allow Mass Deletion",
+"Delete everything a filter matches"
+],
+[
+"Allow Password Hint",
+"Password hint"
+],
+[
+"Forgot Password Link",
+"Forgot password link"
+],
+[
+"Enable Visitor Tracking",
+"Record visits"
+],
+[
+"Verbose Database Errors",
+"Verbose database errors"
+],
+[
+"Registration Contact Group",
+"Registration contact group"
+],
+[
+"Registration E-mail Address",
+"Registration e-mail address"
+],
+[
+"New › New image",
+"New › New Image"
+],
+[
+"(#image-editor\"[^>]*>)Image Editor(?=</a>)",
+"$1Editing pictures"
+],
+[
+"<strong>Image Editor</strong>",
+"<strong>Edit in Artifact Canvas</strong>"
+],
+[
+"^Image Editor$",
+"Editing pictures"
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}

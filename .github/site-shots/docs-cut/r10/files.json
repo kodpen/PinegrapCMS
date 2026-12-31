@@ -1,0 +1,186 @@
+{
+"slug": "files",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "From 2026.11.0 you may see one more line",
+"new": "You may see one more line"
+},
+{
+"op": "text",
+"old": "opens the <a href=\"/files#image-editor\">Image Editor</a> on a blank white picture of 1000 × 1000 pixels, to make a banner or placeholder without leaving the site.",
+"new": "opens the <a href=\"/artifact-canvas#blank-canvas\">Artifact Canvas</a> with a blank canvas. Pick a preset size or type your own, and make a banner or a placeholder without leaving the site."
+},
+{
+"op": "section-replace",
+"arg": [
+"image-editor"
+],
+"id": "image-editor",
+"title": "Editing Pictures",
+"html": "<section id=\"image-editor\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Editing Pictures</h2><p>Pictures are edited in the <strong>Artifact Canvas</strong>, Pinegrap's own image editor. Right-click a picture in the File Manager and choose <strong>Edit in Artifact Canvas</strong>, or use the button in the file window. The same button stands beside a picture field in the Page Design Studio and on the other screens that show a picture. You need edit rights to the picture, and only Administrators and Designers can save over a design file.</p><p>In the canvas you crop, adjust and redact a photo, add text, shapes and stickers that stay editable after saving, and animate layers. <strong>New › New Image</strong> opens it empty, in a preset size or one you type.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"image-editor-artifact-canvas\">Saving</h3><ul><li><span><strong>Save</strong> writes your work over the file. Its name and address stay the same, so every page that uses the picture shows the new one.</span></li><li><span>The arrow beside <strong>Save</strong> offers <strong>Save as a copy</strong>, which keeps the original and makes a new file beside it.</span></li><li><span><strong>Versions</strong> brings back any of the last ten saves.</span></li></ul><p>The full guide, with every tool, is on <a href=\"/artifact-canvas\">Artifact Canvas</a>.</p></section>"
+},
+{
+"op": "text",
+"old": "and the file window adds the Image Editor and a quarter turn to the right.",
+"new": "and the file window adds the canvas and a quarter turn to the right."
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+],
+[
+"Cron Jobs(?=</a>|$)",
+"Scheduled jobs"
+],
+[
+"Enable CAPTCHA",
+"CAPTCHA"
+],
+[
+"Allow Mass Deletion",
+"Delete everything a filter matches"
+],
+[
+"Allow Password Hint",
+"Password hint"
+],
+[
+"Forgot Password Link",
+"Forgot password link"
+],
+[
+"Enable Visitor Tracking",
+"Record visits"
+],
+[
+"Verbose Database Errors",
+"Verbose database errors"
+],
+[
+"Registration Contact Group",
+"Registration contact group"
+],
+[
+"Registration E-mail Address",
+"Registration e-mail address"
+],
+[
+"New › New image",
+"New › New Image"
+],
+[
+"(#image-editor\"[^>]*>)Image Editor(?=</a>)",
+"$1Editing pictures"
+],
+[
+"<strong>Image Editor</strong>",
+"<strong>Edit in Artifact Canvas</strong>"
+],
+[
+"^Image Editor$",
+"Editing pictures"
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}

@@ -1,0 +1,184 @@
+{
+"slug": "introduction",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "From 2026.11.0 you don't have to read these docs from front to back.",
+"new": "You don't have to read these docs from front to back."
+},
+{
+"op": "part-replace",
+"arg": [
+"control-panel-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"control-panel-menu\">Main menu</h3><p>The main menu lists the areas of the software, most of them under a heading such as <strong>Ecommerce</strong> or <strong>Marketing</strong>. You see only the rows you may open and whose feature is on, and a heading stands only over such rows. The row of the screen you are on is highlighted.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Heading</th><th scope=\"col\">Rows</th></tr></thead><tbody><tr><td data-cell=\"Heading\">At the top, without a heading</td><td data-cell=\"Rows\"><span><strong>Dashboard</strong>, <strong>Automation flows</strong>, <strong>Data tables</strong>, <strong>Workspace</strong> and <strong>Chat</strong>. <strong>My Notes</strong> and <strong>Incoming e-mail</strong> stand here too, once you pin them.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>Content</strong></span></td><td data-cell=\"Rows\"><span><strong>Pages</strong>, <strong>File Manager</strong>, <strong>Calendars</strong> and <strong>Forms</strong>.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>Design</strong></span></td><td data-cell=\"Rows\"><span><strong>Page Design Studio</strong>, for Administrators and Designers. Its <strong>Other</strong> entry holds the classic page designer and Ads.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>Ecommerce</strong></span></td><td data-cell=\"Rows\"><span><strong>Orders</strong>, <strong>Products</strong>, <strong>Catalog Manager</strong>, <strong>Offers</strong> and <strong>Shipping</strong>, for people with the Commerce right. Somebody who only packs orders gets <strong>Pick waves</strong> instead.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>Accounting</strong></span></td><td data-cell=\"Rows\"><span><strong>Resource planning (ERP)</strong>. It has a switch and rights of its own, and works without the store.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>Marketing</strong></span></td><td data-cell=\"Rows\"><span><strong>Visitors</strong>, <strong>Contacts</strong> and <strong>Communication</strong>, which holds the campaigns.</span></td></tr><tr><td data-cell=\"Heading\"><span><strong>System</strong></span></td><td data-cell=\"Rows\"><span><strong>Users</strong> and <strong>System tools</strong>.</span></td></tr></tbody></table></div><p>Working with the menu:</p><ul><li><span>Click a row that has several screens and a panel of them opens in place of the rows, with the row's name and a back arrow at the top. The arrow or <code>Esc</code> goes back. A middle click, or <code>Ctrl</code> + click, opens the row's own screen instead.</span></li><li><span>Some entries open a second panel, such as <strong>Other</strong> in Page Design Studio. While you move between the screens of an open panel, it stays open on the next page.</span></li><li><span>The arrow at the foot of the menu collapses it to its icons and expands it again; <code>Ctrl</code> + <code>D</code> does the same. Your browser remembers the choice. On the collapsed menu a click widens it for the panel and folds it back when you leave.</span></li><li>On a small screen the menu is hidden behind the menu button at the left of the top bar and slides in over the screen.</li><li><span>The <strong>Workspace</strong> row opens the Workspace list: one search field, your places, the channels with their groups, and the Workspace's tools as tiles.</span></li><li><span>Site Settings has no row here. It opens from the gear in the top bar, and the maintenance screens are under <strong>System tools</strong>.</span></li></ul><p>A red number on a row counts what waits for you: unread form submissions, orders to ship, unread e-mail, overdue ERP documents, new things in the Workspace. Products out of stock and flows that are running have a quieter number beside the row's name.</p>",
+"ids": [
+"control-panel-menu"
+]
+},
+{
+"op": "drop-part",
+"arg": [
+"control-panel-menu-categories"
+],
+"text": ""
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+],
+[
+"Cron Jobs(?=</a>|$)",
+"Scheduled jobs"
+],
+[
+"Enable CAPTCHA",
+"CAPTCHA"
+],
+[
+"Allow Mass Deletion",
+"Delete everything a filter matches"
+],
+[
+"Allow Password Hint",
+"Password hint"
+],
+[
+"Forgot Password Link",
+"Forgot password link"
+],
+[
+"Enable Visitor Tracking",
+"Record visits"
+],
+[
+"Verbose Database Errors",
+"Verbose database errors"
+],
+[
+"Registration Contact Group",
+"Registration contact group"
+],
+[
+"Registration E-mail Address",
+"Registration e-mail address"
+],
+[
+"New › New image",
+"New › New Image"
+],
+[
+"(#image-editor\"[^>]*>)Image Editor(?=</a>)",
+"$1Editing pictures"
+],
+[
+"<strong>Image Editor</strong>",
+"<strong>Edit in Artifact Canvas</strong>"
+],
+[
+"^Image Editor$",
+"Editing pictures"
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}

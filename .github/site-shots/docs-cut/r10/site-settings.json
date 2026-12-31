@@ -1,0 +1,137 @@
+{
+"slug": "site-settings",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"site-settings-intro-layout"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"site-settings-intro-layout\">The dialog</h3><p>The list on the left holds the categories, grouped by purpose. Choose one and its cards appear on the right. You see only the categories your role may open.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Heading</th><th scope=\"col\">Categories</th></tr></thead><tbody><tr><td data-cell=\"Heading\"><span><strong>Site</strong></span></td><td data-cell=\"Categories\">General, Appearance, Features, SEO, Visitors and privacy, Languages and Translation, Communication, E-mail</td></tr><tr><td data-cell=\"Heading\"><span><strong>Security</strong></span></td><td data-cell=\"Categories\">Accounts and sign-in, Firewall and HTTPS</td></tr><tr><td data-cell=\"Heading\"><span><strong>Selling</strong></span></td><td data-cell=\"Categories\">Ecommerce, Accounting, Bookings</td></tr><tr><td data-cell=\"Heading\"><span><strong>Running the site</strong></span></td><td data-cell=\"Categories\">Integrations, Fediverse, Updates and maintenance</td></tr><tr><td data-cell=\"Heading\"><span><strong>Workspace</strong></span></td><td data-cell=\"Categories\">Team and working hours, Assistants and agents, Channels</td></tr></tbody></table></div><ul><li><span>When you do not know the category, type what you are looking for in <strong>Search settings</strong> above the list. Choosing a result opens its card (see <a href=\"/site-settings#site-settings-intro-search\">Finding a setting</a>).</span></li><li><span><strong>System tools ›</strong> at the end of the list leads to the screens that are tools rather than settings, such as Connections, the mail queue and Repair Software. They open as pages of their own (see <a href=\"/site-settings#system-tools\">System Tools</a>).</span></li><li><span>On a small screen the list is hidden; open it with the <strong>Sections</strong> button at the top left of the dialog.</span></li></ul><p>If you know Site Settings from version 2026.4.10 or earlier, some cards have moved:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Earlier place</th><th scope=\"col\">Now</th></tr></thead><tbody><tr><td data-cell=\"Earlier place\"><span><strong>General</strong>: Update Channel, Cron Jobs, Backups</span></td><td data-cell=\"Now\"><span><strong>Updates and maintenance</strong>, where the jobs card is called <strong>Scheduled jobs</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>SEO</strong>: Visitor Tracking, Cookie Consent</span></td><td data-cell=\"Now\"><span><strong>Visitors and privacy</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>Communication</strong>: Campaigns</span></td><td data-cell=\"Now\"><span>The organization's name and address are in <strong>General › Organization</strong>, the campaign texts in <strong>E-mail › Campaign mail</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>Communication</strong>: MailChimp, and the <strong>SMTP Settings</strong> screen</span></td><td data-cell=\"Now\"><span><strong>E-mail</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>Security</strong></span></td><td data-cell=\"Now\"><span><strong>Accounts and sign-in</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>Firewall</strong></span></td><td data-cell=\"Now\"><span><strong>Firewall and HTTPS</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>Ecommerce</strong>: ERP, E-Invoice</span></td><td data-cell=\"Now\"><span><strong>Accounting</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span><strong>API</strong></span></td><td data-cell=\"Now\"><span><strong>Integrations</strong></span></td></tr><tr><td data-cell=\"Earlier place\"><span>The links under <strong>Monitoring</strong>, <strong>Connections</strong> and <strong>Jobs</strong></span></td><td data-cell=\"Now\"><span><strong>System tools ›</strong> at the end of the list</span></td></tr></tbody></table></div>",
+"ids": [
+"site-settings-intro-layout"
+]
+},
+{
+"op": "drop-part",
+"arg": [
+"site-settings-intro-categories"
+],
+"text": ""
+},
+{
+"op": "text",
+"old": "<strong>Turkish</strong> and, from 2026.11.0, <strong>German</strong>,",
+"new": "<strong>Turkish</strong>, <strong>German</strong>,"
+},
+{
+"op": "text",
+"old": "A site that was running before 2026.11.0 keeps it off until you turn it on.",
+"new": "A site updated from an older version keeps it off until you turn it on."
+},
+{
+"op": "rx",
+"list": [
+[
+"(?:Site )?Settings › (?:General|Updates and maintenance) › Cron Jobs(?: › Setup Instructions)?",
+"Site Settings › Updates and maintenance › Scheduled jobs"
+],
+[
+"Run Cron Jobs Automatically",
+"Run the jobs with the general job"
+],
+[
+"(?:Site )?Settings › Security › Registration (?:&amp;|&) Membership",
+"Site Settings › Accounts and sign-in › Registration and membership"
+],
+[
+"(?:Site )?Settings › Security › Session (?:&amp;|&) Password",
+"Site Settings › Accounts and sign-in › Passwords and sessions"
+],
+[
+"(?:Site )?Settings › Security › Two-Step Verification",
+"Site Settings › Accounts and sign-in › Two-step verification"
+],
+[
+"(?:Site )?Settings › Security",
+"Site Settings › Accounts and sign-in"
+],
+[
+"(?:Site )?Settings › Firewall › HTTPS and Security Headers",
+"Site Settings › Firewall and HTTPS › HTTPS"
+],
+[
+"(?:Site )?Settings › Firewall(?! and)",
+"Site Settings › Firewall and HTTPS"
+],
+[
+"(?:Site )?Settings › API(?![A-Za-z])",
+"Site Settings › Integrations"
+],
+[
+"(?:Site )?Settings › SEO › Visitor Tracking",
+"Site Settings › Visitors and privacy › Visitor tracking"
+],
+[
+"(?:Site )?Settings › (?:Commerce|Ecommerce) › E-Invoice",
+"Site Settings › Accounting › E-Invoice"
+],
+[
+"(?:Site )?Settings › Commerce › ERP",
+"Site Settings › Accounting › Documents"
+],
+[
+"(?:Site )?Settings › Commerce › Store",
+"Site Settings › Ecommerce › Store"
+],
+[
+"(?:Site )?Settings › Communication › Campaigns",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › Contact(?![a-z])",
+"Site Settings › General › Organization"
+],
+[
+"Site Settings › (Connections|Jobs) › ",
+"System tools › $1 › "
+],
+[
+"(?:Site )?Settings › Features › Feature Options",
+"Site Settings › Features › Modules"
+],
+[
+"(?:Site )?Settings › Features › Site Search Type",
+"Site Settings › Features › Site search"
+],
+[
+"(?:Site )?Settings › Features › Signature Time Stamp",
+"Site Settings › Features › Signature time stamp"
+],
+[
+"(?:Site )?Settings › Ecommerce › Gift Cards (?:&amp;|&) Rewards",
+"Site Settings › Ecommerce › Gift cards"
+],
+[
+"(?:Site )?Settings › Ecommerce › Payment Methods",
+"Site Settings › Ecommerce › Payment methods"
+],
+[
+"(?:Site )?Settings › Ecommerce › Affiliate Program(?!me)",
+"Site Settings › Ecommerce › Affiliate programme"
+],
+[
+"(?:Site )?Settings › Appearance › Rich-text Editor",
+"Site Settings › Appearance › Rich-text editor"
+],
+[
+"(?<!Site )Settings › (?=Features|SEO|Ecommerce|Appearance|General|Languages and Translation|Communication|Fediverse)",
+"Site Settings › "
+]
+]
+},
+{
+"op": "drop-notes"
+}
+]
+}
