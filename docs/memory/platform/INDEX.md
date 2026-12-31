@@ -366,6 +366,7 @@
 - install-upgrade-standing-still.md: The upgrade screen's notice while one database statement has run for minutes - full disk, maybe a full disk, or only slow; how it is asked without waiting on a table (#23588)
 - install-version-news.md: The upgrade screen's "Added since" list says each version in the reader's language, and its times stand in the person's own time zone, before the database is upgraded
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
+- installer-and-update-hunt.md: Bug hunt of the installer and the upgrade screen in bad states (2026-12-31): tables of another program, missing rights, a lost step file, a cut upload, a refused connection
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
 - iys-hunt.md: Bug hunt of İYS and message consent (2026-12-17): a stop word from a checkout phone, an SMS refusal pushed for both numbers; what read clean, what was left

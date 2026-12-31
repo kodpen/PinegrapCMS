@@ -120,6 +120,7 @@
 - agent-wake-waits.md: The agents' hourly brake (agent_wait.php, #19550): a person always wakes an agent and takes no room of the hour; an agent's message past it waits and is handed over in one request [decision: decisions-made-product-385.md, decisions-made-schema-121.md]
 - agent-wakes-trial.md: The live trial of an app agent's scheduled wakes on dev (2026-11-10): /wake, the general job's wake requests, what was not tried
 - agent-wakes.md: An app agent's scheduled wakes (every N minutes, once at a time) made by the general job, /wake in a channel, the agent-wake API routes, and the brief an app agent reads (A4b1, #8246) [decision: decisions-made-workspace-10.md]
+- agent-window-save.md: Site Settings › Assistants and agents, an agent changed in its drawer and saved by the settings window's Save: which are written, two people on one agent, a new one started
 - agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour [decision: decisions-made-workspace-23.md]
 - ai-advisor-tokens-of-a-job.md: The advisor's tokens of a job's calls (usage.advisor_tokens): where the job keeps them without a column, and where its record and the API show them [decision: here]
 - ai-answer-language.md: The language an assistant answers in: the person's last request, read by ai_request_language.php and named last to the model; the panel's language only for a job with no person's words
