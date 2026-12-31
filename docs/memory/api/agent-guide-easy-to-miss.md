@@ -20,7 +20,7 @@ module: easy_to_miss, agent_guide_easy_to_miss
 
 ## What does the guide's topic say?
 - `easy_to_miss`: a section a row the reader sees: the sentence, where the panel shows it, the recipe's topic. No row: one line saying so. `start` names the topic.
-- It names the recipe even to a reader whose door does not list the recipe's topic (seen with a User with the edit right on one folder).
+- A reader whose guide does not list the recipe's topic gets no recipe line, as it would answer 404 (a User with the edit right on one folder).
 
 ## How is a row added?
 - A row in `pg_easy_to_miss()`; `shown` calls the feature's own test, never a second list of rights. The line: at most 200 characters, says what the thing gives, orders nobody, in tr, de, es and fr.

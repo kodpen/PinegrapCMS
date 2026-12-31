@@ -108,6 +108,13 @@ function test_settings_team_fold_calendar_line()
 	pg_assert_same(lang('1 day off this year'), ws_team_fold_calendar(array('days_off' => 1, 'feeds_read' => 0, 'feeds_failed' => 0))['line'], 'one day, no address');
 	pg_assert_same(lang('No day off entered') . ' · ' . lang(array('string' => '{var:1} calendar addresses read', 'vars' => 2)), ws_team_fold_calendar(array('days_off' => 0, 'feeds_read' => 2, 'feeds_failed' => 0))['line'], 'addresses with no day this year');
 
+	// The row never says that nothing is entered over a list that holds a day
+	// off of another year or a person's leave.
+	pg_assert_same(lang('No day off this year'), ws_team_fold_calendar(array('days_off' => 0, 'kept' => 1))['line'], 'a day off of another year');
+	pg_assert_same(lang('1 leave'), ws_team_fold_calendar(array('days_off' => 0, 'leaves' => 1))['line'], 'one leave alone');
+	pg_assert_same(lang('No day off this year') . ' · ' . lang(array('string' => '{var:1} leaves', 'vars' => 3)), ws_team_fold_calendar(array('days_off' => 0, 'kept' => 2, 'leaves' => 3))['line'], 'both');
+	pg_assert_same(lang('1 day off this year') . ' · ' . lang('1 leave') . ' · ' . lang('1 calendar address read'), ws_team_fold_calendar(array('days_off' => 1, 'kept' => 1, 'leaves' => 1, 'feeds_read' => 1))['line'], 'the leaves after the days off');
+
 	$failed = ws_team_fold_calendar(array('days_off' => 4, 'feeds_read' => 0, 'feeds_failed' => 1));
 	pg_assert_same(array(lang('Cannot be read'), 'pg-tone-amber'), $failed['pill'], 'an address that cannot be read: an amber pill');
 	pg_assert_true($failed['attention'], 'and the row asks for attention');
@@ -126,7 +133,8 @@ function test_settings_team_fold_calendar_facts()
 		array('id' => 3, 'synced_at' => 1700000000, 'sync_error' => 'The address answered 404.'),
 	);
 
-	pg_assert_same(array('days_off' => 3, 'feeds_read' => 1, 'feeds_failed' => 1), ws_team_fold_facts_calendar($year, $feeds), 'a date counted once; read means synced with no error');
+	pg_assert_same(array('days_off' => 3, 'kept' => 0, 'leaves' => 0, 'feeds_read' => 1, 'feeds_failed' => 1), ws_team_fold_facts_calendar($year, $feeds), 'a date counted once; read means synced with no error');
+	pg_assert_same(array('days_off' => 0, 'kept' => 2, 'leaves' => 1, 'feeds_read' => 0, 'feeds_failed' => 0), ws_team_fold_facts_calendar(array(), array(), 2, 1), 'what the list holds');
 }
 
 function test_settings_team_fold_person_line()
