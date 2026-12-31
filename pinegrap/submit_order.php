@@ -2231,7 +2231,23 @@ function submit_order($type) {
 
     // if a non-recurring transaction is required, then process transaction through payment gateway, if there is one
     if (($nonrecurring_transaction == TRUE) && ($payment_driver === '')) {
-        
+
+        // A way that cannot be asked what became of its charge marks the order
+        // before the charge leaves (includes/fn/payment_unanswered.php). An
+        // Express return the order does not hold is refused below, uncharged.
+        $payment_way = pg_payment_unanswered_way((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY, (string) ($_GET['mode'] ?? ''));
+        $payment_express_token = (($payment_way === 'express') && isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '';
+        $payment_sent_back = function ($sentence) use ($liveform, $payment_way, $page_id) {
+            $liveform->mark_error(($payment_way === 'express') ? 'paypal_express_checkout' : 'payment_gateway', h($sentence));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+            exit();
+        };
+
+        if (($payment_way !== '') && (($payment_way !== 'express') || pg_payment_is_current($payment_order, $payment_express_token))
+            && !pg_payment_unanswered_begin($payment_order, $payment_way, $payment_express_token, array('leave' => $payment_sent_back))) {
+            $payment_sent_back(pg_payment_wait_busy_sentence());
+        }
+
         // process transaction differently based on selected payment method
         switch ($liveform->get_field_value('payment_method')) {
             // is credit/debit card payment method was selected, process transaction through a payment gateway if one is selected
@@ -2354,6 +2370,7 @@ function submit_order($type) {
                                 $payment_gateway_error = array('string' => 'Error message from payment gateway: {var:1}', 'vars' => array($response[4]));
                             // else there was no response, so there was a communication problem
                             } else {
+                                pg_payment_unanswered_no_answer($curl_errno ?? 0, $curl_error ?? '');
                                 $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                                 
                                 // if there was a cURL error, add error number and error message to payment gateway error message
@@ -2362,6 +2379,7 @@ function submit_order($type) {
                                 }
                             }
 
+                            pg_payment_unanswered_refused($response_data);
                             $payment_gateway_error_message = lang($payment_gateway_error);
 
                             log_activity(pg_log_lang($payment_gateway_error));
@@ -2488,6 +2506,7 @@ function submit_order($type) {
                                 
                             // else there was no response, so there was a communication problem
                             } else {
+                                pg_payment_unanswered_no_answer($curl_errno ?? 0, $curl_error ?? '');
                                 $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                                 
                                 // if there was a cURL error, add error number and error message to payment gateway error message
@@ -2496,6 +2515,7 @@ function submit_order($type) {
                                 }
                             }
 
+                            pg_payment_unanswered_refused($response_data);
                             $payment_gateway_error_message = lang($payment_gateway_error);
 
                             log_activity(pg_log_lang($payment_gateway_error));
@@ -2618,6 +2638,7 @@ function submit_order($type) {
                             
                             // else there was no response, so there was a communication problem
                             } else {
+                                pg_payment_unanswered_no_answer($curl_errno ?? 0, $curl_error ?? '');
                                 $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                             
                                 // if there was a cURL error, add error number and error message to payment gateway error message
@@ -2626,6 +2647,7 @@ function submit_order($type) {
                                 }
                             }
                         
+                            pg_payment_unanswered_refused($response_data);
                             $payment_gateway_error_message = lang($payment_gateway_error);
 
                         
@@ -2787,6 +2809,7 @@ function submit_order($type) {
                             
                             // else there was no response, so there was a communication problem
                             } else {
+                                pg_payment_unanswered_no_answer($curl_errno ?? 0, $curl_error ?? '');
                                 $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                             
                                 // if there was a cURL error, add error number and error message to payment gateway error message
@@ -2795,6 +2818,7 @@ function submit_order($type) {
                                 }
                             }
                         
+                            pg_payment_unanswered_refused($response);
                             $payment_gateway_error_message = lang($payment_gateway_error);
 
                         
@@ -2985,6 +3009,7 @@ function submit_order($type) {
                             
                             // else there was no response, so there was a communication problem
                             } else {
+                                pg_payment_unanswered_no_answer($curl_errno ?? 0, $curl_error ?? '');
                                 $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                             
                                 // if there was a cURL error, add error number and error message to payment gateway error message
@@ -2993,6 +3018,7 @@ function submit_order($type) {
                                 }
                             }
                         
+                            pg_payment_unanswered_refused($response);
                             $payment_gateway_error_message = lang($payment_gateway_error);
 
                         
@@ -3136,6 +3162,7 @@ function submit_order($type) {
                         
                         // if there was not a response, then there was a communication problem, so prepare error and send user back to previous screen
                         if ($response_data === FALSE) {
+                            pg_payment_unanswered_no_answer($curl_errno, $curl_error);
                             $payment_gateway_error = array('string' => 'An error occurred while trying to communicate with the payment gateway.');
                         
                             // if there was a cURL error, add error number and error message to payment gateway error message
@@ -3161,6 +3188,7 @@ function submit_order($type) {
 
                         // if the transaction was rejected, then prepare error and forward user back to previous screen
                         if ($sage_approval_indicator != 'A') {
+                            pg_payment_unanswered_refused($response_data);
                             $sage_code = trim(mb_substr($response_data, 2, 6));
                             $sage_message = trim(mb_substr($response_data, 8, 32));
                         
@@ -3235,14 +3263,13 @@ function submit_order($type) {
 
                             $payment_gateway_sentence = pg_payment_stripe_classic_error($e);
 
-                            // Nobody knows whether the card was charged: the visitor is
-                            // asked not to pay again, and the staff are told.
+                            // Nobody knows whether the card was charged: the mark stays, the
+                            // staff are told and the visitor is asked not to pay again.
                             if (pg_payment_stripe_classic_unclear($e)) {
-                                $payment_unanswered = pg_payment_stripe_charge_unanswered($payment_order, array('message' => $e->getMessage(), 'status' => (int) $e->getHttpStatus(), 'code' => ''));
-                                $payment_gateway_sentence = $payment_unanswered['error'];
-                                log_activity($payment_unanswered['log'][0]);
-                                pg_payment_unclear_alert($payment_unanswered['log'][0], $payment_order, false);
+                                pg_payment_unanswered_no_answer(0, ($e->getMessage() !== '') ? $e->getMessage() : 'HTTP ' . (int) $e->getHttpStatus());
                             }
+
+                            pg_payment_unanswered_lift();
 
                             $liveform->mark_error('payment_gateway', h($payment_gateway_sentence));
 
@@ -3495,6 +3522,7 @@ function submit_order($type) {
                 
                 $curl_errno = curl_errno($ch);
                 $curl_error = curl_error($ch);
+                $curl_request_size = (int) curl_getinfo($ch, CURLINFO_REQUEST_SIZE);
                 
                 unset($ch);
                 
@@ -3504,13 +3532,16 @@ function submit_order($type) {
                 if (!$response || (isset($response['L_ERRORCODE0']) == true)) {
                     // if there was a response from PayPal
                     if ($response) {
+                        pg_payment_unanswered_refused($response);
                         $paypal_express_checkout_error = array('string' => 'Error message from PayPal: {var:1}', 'vars' => array($response['L_LONGMESSAGE0']));
 
                     // else there was no response, so there was a communication problem
                     } elseif ($curl_errno) {
+                        pg_payment_unanswered_no_answer($curl_errno, $curl_error, $curl_request_size);
                         // A cURL error adds its number and message.
                         $paypal_express_checkout_error = array('string' => 'An error occurred while trying to communicate with PayPal. cURL Error Number: {var:1}. cURL Error Message: {var:2}.', 'vars' => array($curl_errno, $curl_error));
                     } else {
+                        pg_payment_unanswered_no_answer(0, '');
                         $paypal_express_checkout_error = array('string' => 'An error occurred while trying to communicate with PayPal.');
                     }
 
@@ -3565,6 +3596,9 @@ function submit_order($type) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
                 exit();
         }
+
+        // An answer that names no payment is held as none.
+        pg_payment_unanswered_taken($transaction_id);
     }
 
     // A key code the special offer code names: the offer code it stands for

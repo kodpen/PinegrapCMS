@@ -9,6 +9,7 @@ module: cron
 - It also runs while an active flow starts on "A cart is left", and tells the flow of the cart ([[workspace-flows-cart-credit-starts]]).
 - Such a line is not saved for later, and its enabled product has stock untracked, takes back orders or has enough left for one minimum order.
 - Never a counter sale's cart (`type = 'local'`): it carries the operator's own contact (PR #13876).
+- Never a cart whose payment had no answer (`commerce/payment-unanswered-mark.md`): the mail would invite a second payment.
 - An order with a campaign, a cancelled one included, drops out through `NOT EXISTS email_campaigns.order_id`; nothing else marks an order as handled for a profile (confirmed 1, 2026-12-25). A cart staff filled for the customer gets such a cancelled one: `commerce/staff-filled-cart.md`.
 - At send time `email_campaign_job.php` cancels a due mail of a deleted order or one with no such line left. Before #12950 a cart whose lines were all saved for later was mailed, and its link restored an empty cart. So was a cart whose only product had sold out since (#19346).
 - A cart that holds only places the cart would take out as it opens gets no mail either, at both moments (`pg_abandoned_order_places_lapsed()`, #22708): a trip called off, over, unpublished, closed for sale or full. The conditions are those of `check_reservations()`; a change there goes there too. The order is asked again on later ticks, as a date can come back.

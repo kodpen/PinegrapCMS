@@ -42,7 +42,8 @@ const PG_PAYMENT_EXPRESS_MODE = 'paypal_express_checkout_return';
 
 /**
  * A reference as it is compared. An iyzico mark is known by its conversation
- * id; the basket behind it is not posted back. Pure.
+ * id; the basket behind it is not posted back. The mark of a PayPal Express
+ * charge without an answer (payment_unanswered.php) is known by its token. Pure.
  *
  * @param mixed $reference orders.transaction_id, or the reference of a return
  * @return string
@@ -50,6 +51,10 @@ const PG_PAYMENT_EXPRESS_MODE = 'paypal_express_checkout_return';
 function pg_payment_reference_key($reference)
 {
     $reference = is_scalar($reference) ? (string) $reference : '';
+
+    if (preg_match('/^unanswered-(EC-[A-Z0-9]+)-[0-9]+$/D', $reference, $match) === 1) {
+        return $match[1];
+    }
 
     return (preg_match('/^iyzico-(?:card|bank)-[0-9]+/', $reference, $match) === 1) ? $match[0] : $reference;
 }

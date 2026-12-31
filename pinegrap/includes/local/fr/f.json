@@ -996,6 +996,7 @@
     "First item not charged": "Premier article non facturé",
     "First items": "Premiers éléments",
     "First letter capital": "Première lettre en majuscule",
+    "First look for this payment on {var:1}'s own screen. If the money was taken, give it back there. Then let the customer pay this order again.": "Recherchez d’abord ce paiement sur l’écran de {var:1}. Si l’argent a été prélevé, remboursez-le à cet endroit. Laissez ensuite le client payer de nouveau cette commande.",
     "First look on {var:1}. It tells what is new from then on; nothing new so far.": "Première lecture le {var:1}. Il annonce ce qui est nouveau à partir de là ; rien de nouveau pour l’instant.",
     "First meeting at the studio": "Premier rendez-vous au studio",
     "First meeting on a video call": "Premier rendez-vous en appel vidéo",

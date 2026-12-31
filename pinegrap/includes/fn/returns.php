@@ -7202,6 +7202,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         pg_return_unsent_keep($return['id'], $unsent);
     }
 
+    // The first money that goes back settles which kept units it is for.
+    if (!$freed || ($given <= 0)) {
+        pg_return_later_paid_keep($return['id']);
+    }
+
     $reference = pg_return_text(isset($options['reference']) ? $options['reference'] : '', 255);
     $unclear = null;
     $kept = pg_schema_has('order_returns', 'refund_method');
@@ -7215,6 +7220,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0" . pg_return_touch_sql() . "
             WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
         pg_return_unsent_clear($return['id']);
+        pg_return_later_paid_clear($return['id']);
     };
 
     if ($method === 'credit') {
@@ -7341,6 +7347,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
             if (!$freed) {
                 pg_return_unsent_clear($return['id']);
+                pg_return_later_paid_clear($return['id']);
             }
 
             if (is_array($attempt)) {

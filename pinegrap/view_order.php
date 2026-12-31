@@ -397,7 +397,7 @@ if (!$_POST) {
     // sale's user_id is the operator who rang it up, and a walk-in has none.
     $order_customer_id = pg_order_rights_user_id(array('id' => (int) $id) + $row);
     $commission = $row['commission'] / 100;
-    $transaction_id = $row['transaction_id'];
+    $transaction_id = pg_payment_unanswered_shown($row['transaction_id']);
     $authorization_code = $row['authorization_code'];
     $special_offer_code = $row['special_offer_code'];
     // The key code behind the offer code, when it is another word.
@@ -2311,6 +2311,8 @@ if (!$_POST) {
     $output_refund_attempt = pg_refund_attempt_panel($head_order, $user, get_token_field(), (string) ($_GET['send_to'] ?? ''));
     $refund_attempt_waits = (pg_refund_attempt_open((int) $id) !== null);
     $refund_offered = $refund_offered && !$refund_attempt_waits;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered_panel.php');
+    $output_payment_unanswered = pg_payment_unanswered_panel($head_order, get_token_field(), (string) ($_GET['send_to'] ?? ''));
 
     // A counter sale no payment service took money for: given from the till by
     // hand, chosen by lines, and recorded. Without the ERP no line can be
@@ -3409,7 +3411,7 @@ if (!$_POST) {
                 ' . $output_shared_invoice_banner . '
                 ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
-                ' . $output_refund_attempt . $output_refund_banner . '
+                ' . $output_payment_unanswered . $output_refund_attempt . $output_refund_banner . '
                 ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . pg_order_parts_unasked_html($id, $status) . '
                 ' . $output_head . '
                 <form method="post"' . pg_record_form_attributes('order', $id, (bool) $liveform->check_form_errors()) . '>
@@ -3608,6 +3610,19 @@ if (!$_POST) {
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if the user lifted the mark of a payment that had no answer
+    } elseif ($liveform->get_field_value('submit_payment_unanswered') === 'lift') {
+
+        $payment_lifted = pg_payment_unanswered_staff_lift((int) $id, is_string($_POST['payment_unanswered'] ?? null) ? $_POST['payment_unanswered'] : '');
+
+        if ($payment_lifted['ok']) {
+            $liveform->add_notice(h($payment_lifted['text']));
+        } else {
+            $liveform->mark_error('_error', h($payment_lifted['text']));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // if the user settled a refund attempt, or sent one that came back again
     } elseif (in_array($liveform->get_field_value('submit_refund_attempt'), array('ask', 'paid', 'not_paid', 'again'), true)) {
