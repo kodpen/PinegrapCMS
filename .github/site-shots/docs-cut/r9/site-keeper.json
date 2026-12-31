@@ -1,0 +1,11 @@
+{
+"slug": "site-keeper",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "except a stock count and a message to your team.",
+"new": "except a stock count and a message to your team. Before an article or a page goes on the site without you, the check is asked twice, in two separate questions, and only two yeses let it out."
+}
+]
+}

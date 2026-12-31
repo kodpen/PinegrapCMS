@@ -1,0 +1,11 @@
+{
+"slug": "system",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "and those tokens are not taken from your day.",
+"new": "and those tokens are not taken from your day. What a single job of a flow used is in its <a href=\"/flows#runs\">job record</a>."
+}
+]
+}

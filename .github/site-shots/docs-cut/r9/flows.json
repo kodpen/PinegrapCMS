@@ -1,0 +1,14 @@
+{
+"slug": "flows",
+"meta": "",
+"ops": [
+{
+"op": "section-append",
+"arg": [
+"runs"
+],
+"html": "<p>From 2026.11.0 a box that handed work to an assistant adds a <strong>Job record</strong> to the run. It says line by line what the assistant read, skipped, proposed and asked, and gives the figures: records looked at, changes applied and rejected, tokens, duration. If Pinegrap AI asked its advisor, a stronger model, those tokens stand on a line of their own. They count toward none of the job's limits.</p>",
+"ids": []
+}
+]
+}

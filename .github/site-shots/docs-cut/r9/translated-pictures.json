@@ -1,0 +1,19 @@
+{
+"slug": "translated-pictures",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "the picture is drawn right away. If a check refuses",
+"new": "the picture is drawn right away. An animation is the exception, it waits for <strong>Draw</strong>. If a check refuses"
+},
+{
+"op": "part-append",
+"arg": [
+"animations"
+],
+"html": "<p><strong>Texts</strong> lists the words of an animation in the order they are played, scene by scene. The name under a source text starts with its scene, for example <em>Scene 2, Text 1</em>, so you can tell two short texts apart. Words that stand in two scenes share one box, named after the first of them. Saving the list doesn't draw the copy again. Press <strong>Draw</strong> when the texts are right.</p>",
+"ids": []
+}
+]
+}

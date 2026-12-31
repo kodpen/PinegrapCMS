@@ -1,0 +1,14 @@
+{
+"slug": "files",
+"meta": "",
+"ops": [
+{
+"op": "part-append",
+"arg": [
+"upload-files-window"
+],
+"html": "<p>From 2026.11.0 you may see one more line under the drop area, on a site that draws its pictures in other languages. It says something that is easy to miss: letters that are part of a picture stay the same in every language, while words added as text layers in the <a href=\"/artifact-canvas\">Artifact Canvas</a> are translated with the site. <strong>How it is done</strong> opens the steps, which are also on <a href=\"/translated-pictures\">Translated Pictures</a>. The line shows only to people who may edit a file in the canvas, and it stands in the upload panel of the file picker too, after a picture has been stored.</p>",
+"ids": []
+}
+]
+}
