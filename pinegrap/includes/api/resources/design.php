@@ -771,7 +771,7 @@ function api_design_pages_create($params) {
 
 		}
 
-		if (function_exists('_pg_cf_page_form_widgets') && _pg_cf_page_form_widgets($copy_from)) {
+		if (function_exists('_pg_cf_page_direct_forms') && _pg_cf_page_direct_forms($copy_from)) {
 
 			api_fail(409, 'page_has_form', lang('The page to copy has a form of its own. Duplicate it in the Page Design Studio, which makes the copy\'s form.'), 'copy_from');
 
@@ -870,6 +870,13 @@ function api_design_pages_create($params) {
 	}
 
 	$page_id = (int)$saved['page_id'];
+
+	// A form inside a component of the copied page is shown here too.
+	if (($copy_from > 0) && function_exists('pg_cf_reconcile_page_form')) {
+
+		pg_cf_reconcile_page_form($page_id, (int)$owner['id']);
+
+	}
 
 	pg_audit_record('create', 'page', $page_id);
 

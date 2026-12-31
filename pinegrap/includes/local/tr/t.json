@@ -5724,6 +5724,7 @@
     "The fields of the custom form could not be loaded. The ones stored here are kept; reload the page to change them.": "Özel formun alanları yüklenemedi. Burada kayıtlı olanlar korunuyor; değiştirmek için sayfayı yenileyin.",
     "The fields of the form you pick are drawn inside the widget; they are edited on that form's own page.": "Seçtiğiniz formun alanları widget'ın içine çizilir; alanlar o formun kendi sayfasında düzenlenir.",
     "The fields of the page's form list the places show. Office-use-only fields are never shown; a part left to its name is found by the field's name.": "Yerlerin gösterdiği, sayfanın form listesindeki alanlar. Yalnızca ofis kullanımı alanları hiç gösterilmez; adına bırakılan bir bölüm alanın adından bulunur.",
+    "The fields of the pages showing a form widget were not completed, the tables of the forms or the pages are not complete": "Form bileşeni gösteren sayfaların alanları tamamlanmadı: formların veya sayfaların tabloları eksik",
     "The fields of these columns were removed or renamed after the import began, so the rows that were still to come have no answer in them: {var:1}": "Bu sütunların alanları içe aktarma başladıktan sonra silindi ya da adı değişti; bu yüzden geriye kalan satırlarda bu alanlar boş: {var:1}",
     "The fields of this feed have not been confirmed yet.": "Bu beslemenin alanları henüz onaylanmadı.",
     "The fields of this form are edited in the Page Design Studio.": "Bu formun alanları Sayfa Tasarım Stüdyosu'nda düzenlenir.",

@@ -452,6 +452,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_contact_number();         // 11.0.464
 	upgrade_2026_11_0_invoice_line_orders();    // 11.0.465
 	upgrade_2026_11_0_order_opt_in();           // 11.0.466
+	upgrade_2026_11_0_form_widget_fields();     // 11.0.467
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16937,6 +16938,144 @@ function upgrade_2026_11_0_order_opt_in() {
 	}
 
 	install_note(lang('Orders: an exchange order, an order sent again and a renewal carry the first order\'s answer to marketing mail, and a counter sale says no. The orders you already have were put right the same way; what your contacts answered is unchanged.'));
+
+}
+
+// 11.0.467 - The forms of the pages that show a form widget are completed:
+// the form or the field rows the page never got, because the widget stands
+// inside another shared component or was changed while the page was not saved,
+// are made, and a field nobody draws any more is not required. Nothing that is
+// there is deleted or written otherwise. The pages left are kept in
+// config_text form_widget_fields, so a pass ends when its time is up and the
+// next one goes on; 'done' when every page was read. No schema change.
+function upgrade_2026_11_0_form_widget_fields() {
+
+	$place = install_place('form_widget_fields');
+
+	if ($place === 'done') {
+
+		install_skipped(lang('Forms: the fields of the pages showing a form widget are complete'));
+
+		return;
+
+	}
+
+	if (!install_table_exists('shared_components')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'shared_components')));
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
+
+	if (!pg_multi_page_design_ready() || !pg_cf_page_form_ready()) {
+
+		if (pg_form_widget_rows()) {
+
+			install_undone(__FUNCTION__, lang('The fields of the pages showing a form widget were not completed, the tables of the forms or the pages are not complete'));
+
+		} else {
+
+			install_skipped(lang('Forms: the fields of the pages showing a form widget are complete'));
+
+		}
+
+		return;
+
+	}
+
+	$place = json_decode($place, true);
+
+	if (!is_array($place) || !isset($place['left'])) {
+
+		$place = array('left' => pg_form_widget_site_pages(), 'made' => array(), 'new' => array(), 'eased' => array(), 'fields' => 0);
+
+	}
+
+	$since = install_pass_seconds();
+	$read = 0;
+
+	while ($place['left']) {
+
+		// Kept now and then too: a pass cut by the server would lose the names
+		// the note tells.
+		if (($read > 0) && (($spent = install_slice_spent($since)) || (($read % 100) === 0))) {
+
+			install_place_keep('form_widget_fields', json_encode($place));
+
+			if ($spent) {
+
+				install_pause(lang(array('string' => 'Forms: the fields of the pages showing a form widget are being completed. Pages left: {var:1}', 'vars' => array(count($place['left'])))));
+
+			}
+
+		}
+
+		$page_id = (int) array_shift($place['left']);
+
+		$done = pg_cf_reconcile_page_form($page_id, 0, array('__fields_only' => true, '__add_only' => true));
+
+		if (!empty($done['created'])) {
+
+			$place['made'][] = $page_id;
+
+			// A form made here has no notice address yet.
+			if (!empty($done['form_made'])) {
+
+				$place['new'][] = $page_id;
+
+			}
+
+		}
+
+		if (!empty($done['eased'])) {
+
+			$place['eased'][] = $page_id;
+			$place['fields'] += (int) $done['eased'];
+
+		}
+
+		$read++;
+
+	}
+
+	install_place_keep('form_widget_fields', 'done');
+
+	if (!$place['made'] && !$place['eased']) {
+
+		install_skipped(lang('Forms: the fields of the pages showing a form widget are complete'));
+
+		return;
+
+	}
+
+	// How many, and the first few pages by name.
+	$told = function ($count, $ids) {
+
+		if (!$ids) {
+
+			return (string) $count;
+
+		}
+
+		$names = (array) db_values("SELECT page_name FROM page WHERE page_id IN (" . implode(', ', array_map('intval', array_slice($ids, 0, 5))) . ") ORDER BY page_name");
+		$more = count($ids) - count($names);
+
+		return $count . ' (' . implode(', ', $names) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '') . ')';
+
+	};
+
+	install_ran(lang(array('string' => 'Forms completed: {var:1}. Fields no longer required: {var:2}.', 'vars' => array(count($place['made']), (int) $place['fields']))));
+
+	install_note(lang(array('string' => 'Forms that now keep answers lost before: {var:1}; form fields no longer required, as no page shows them: {var:2}.', 'vars' => array($told(count($place['made']), $place['made']), $told((int) $place['fields'], $place['eased'])))));
+
+	if ($place['new']) {
+
+		install_note(lang(array('string' => 'Check in the settings of each new form whom its notice e-mail goes to: {var:1}.', 'vars' => array($told(count($place['new']), $place['new'])))), 'do');
+
+	}
 
 }
 

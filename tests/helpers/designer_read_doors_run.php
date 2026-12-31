@@ -171,7 +171,7 @@ function pg_designer_widget_ghosts($page, $widget, $limit = 10) { return array('
 function pg_preview_as_record_search($cfg, $page, $q, $user) { return array($cfg, $page); }
 function pg_rec_edit_open($user, $cfg, $page, $record) { return array($cfg, $page); }
 function pg_sw_form_widget_form_page_id($cfg) { return $cfg['custom_form_page_id']; }
-function _pg_cf_page_form_widgets($page) { return $page === 1 ? array(array('id' => 10)) : array(); }
+function _pg_cf_page_direct_forms($page) { return $page === 1 ? array(array('id' => 10)) : array(); }
 function pg_cf_field_drawn_hidden($page, $field) { return $field['name'] === 'tracker'; }
 function pg_sw_list_search_choices($names, $paid) { return $names; }
 function pg_form_payment_ready() { return false; }

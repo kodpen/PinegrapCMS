@@ -39,7 +39,7 @@ function _test_fws_run($script)
 		$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		$writes = array();
 		foreach (array(
-			"CREATE TABLE page (page_id INT, page_name TEXT, page_title TEXT DEFAULT \'\', page_folder INT, page_style INT, page_tree_json TEXT)",
+			"CREATE TABLE page (page_id INT, page_name TEXT, page_title TEXT DEFAULT \'\', page_folder INT, page_style INT, page_tree_json TEXT, page_type TEXT DEFAULT \'standard\')",
 			"CREATE TABLE style (style_id INT, style_tree_json TEXT DEFAULT \'\')",
 			"CREATE TABLE shared_components (id INT, name TEXT DEFAULT \'\', tree_json TEXT, system_region_config TEXT, updated_at INT DEFAULT 0)",
 			"CREATE TABLE custom_form_pages (id INTEGER PRIMARY KEY, page_id INT, form_name TEXT, enabled INT,
@@ -81,7 +81,12 @@ function _test_fws_run($script)
 			$q = $pdo->prepare($sql); $q->execute($values);
 			return $q;
 		}
-		function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
+		function db_items($sql) {
+			global $pdo;
+			if (preg_match("/^SHOW COLUMNS FROM (\w+)$/", $sql, $m)) return array_map(function ($c) {
+				return array("Field" => $c["name"], "Type" => $c["type"], "Null" => "YES", "Default" => null, "Extra" => ""); }, $pdo->query("PRAGMA table_info($m[1])")->fetchAll(PDO::FETCH_ASSOC));
+			return db($sql)->fetchAll(PDO::FETCH_ASSOC);
+		}
 		function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 		function db_value($sql) { $value = db($sql)->fetchColumn(); return ($value === false) ? "" : $value; }
 		function db_item($sql) { $row = db($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : array(); }
@@ -114,12 +119,18 @@ function _test_fws_run($script)
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/designer_access.php\');",
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/designer_collab.php\');",
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_field_rename.php\');",
+				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_number_box.php\');",
+				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_widget_settle.php\');",
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_answers.php\');"), "", test_list_rows_source("includes/fn/" . $file . ".php")));
 		}
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";
 		require $pg_dir . "/includes/fn/form_date_order.php";
 
+		$designer = file_get_contents($pg_dir . "/includes/fn/designer.php");
+		foreach (array("_vt_collect_shared_ids", "pg_shared_component_reach_read", "pg_shared_component_holders") as $fn) {
+			preg_match("/^function " . $fn . "\\(.*?^\\}/ms", $designer, $m); eval($m[0]);
+		}
 		$pdo->exec("INSERT INTO style (style_id) VALUES (1), (2)");
 		$places = json_encode(array("type" => "root", "children" => array(array("type" => "shared_ref", "props" => array("sharedId" => 9)))));
 		foreach (array(1 => 1, 2 => 1, 3 => 2, 4 => 1, 5 => 1, 6 => 1) as $page => $style) {
@@ -147,6 +158,27 @@ function _test_fws_run($script)
 				$children[] = $node;
 			}
 			return array("type" => "semantic", "props" => array("tag" => "div"), "children" => $children);
+		}
+		// A tree placing these components, and a component or page with it.
+		function test_places($ids) {
+			return json_encode(array("type" => "semantic", "children" => array_map(function ($id) {
+				return array("type" => "shared_ref", "props" => array("sharedId" => $id)); }, $ids)));
+		}
+		function test_component($id, $tree, $config = "") {
+			db("INSERT INTO shared_components (id, tree_json, system_region_config) VALUES ($id, \'" . e($tree) . "\', \'" . e($config) . "\')");
+		}
+		function test_page($id, $ids) {
+			db("DELETE FROM page WHERE page_id = $id");
+			db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES ($id, \'page-$id\', 7, 2, \'" . test_places($ids) . "\')");
+			if (!db_value("SELECT id FROM custom_form_pages WHERE page_id = $id")) db("INSERT INTO custom_form_pages (page_id, form_name, enabled) VALUES ($id, \'Form of $id\', 1)");
+			pg_cf_reconcile_page_form($id, 1, array("form_name" => "Form of $id"));
+		}
+		// As the panel writes a component that is no form widget.
+		function test_write_component($id, $ids, $request = array()) {
+			$before = pg_form_widget_before($id, test_places($ids), false, $request, array());
+			if ($before["refusal"] !== null) return $before["refusal"];
+			db("UPDATE shared_components SET tree_json = \'" . test_places($ids) . "\' WHERE id = $id");
+			return $before["opts"] ? pg_form_widget_settle($id, 1, $before["opts"]) : "nothing to settle";
 		}
 		// As the panel writes a widget: asked first, written, settled.
 		function test_write($fields, $request = array()) {
@@ -265,6 +297,186 @@ function test_fws_the_pages_own_save_after_it_keeps_every_address()
 		echo json_encode($out);', 'swapped choices keep their addresses, a new one gets the address typed for it');
 }
 
+function test_fws_a_widget_inside_a_plain_component()
+{
+	_test_fws_same(array(
+		array(6 => 'name phone*', 7 => 'name phone*'),
+		array(6 => 'name', 7 => 'name'),
+	), '
+		// Pages 6 and 7 place component 20, which holds 21, which holds the widget.
+		test_component(21, test_places(array(9)));
+		test_component(20, test_places(array(21)));
+		foreach (array(6, 7) as $page) test_page($page, array(20));
+		$pages = array(6 => 1, 7 => 1);
+		$out = array(array_intersect_key(test_fields(), $pages));
+		test_write(array("name" => $name));
+		$out[] = array_intersect_key(test_fields(), $pages);
+		echo json_encode($out);', 'the pages have the form, and follow the widget');
+}
+
+function test_fws_a_widget_both_on_the_page_and_in_its_component()
+{
+	_test_fws_same(array(1, 'name phone*', 'name'), '
+		test_component(20, test_places(array(9)));
+		test_page(7, array(20, 9));
+		$out = array(count(_pg_cf_page_form_widgets(7)), test_fields()[7]);
+		test_write(array("name" => $name));
+		echo json_encode(array_merge($out, array(test_fields()[7])));', 'read once, each field once');
+}
+
+function test_fws_two_widgets_of_which_one_is_nested()
+{
+	_test_fws_same(array(array(array(8, true), array(9, false)), 'city name phone*', 'city name'), '
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		test_component(20, test_places(array(8)));
+		test_page(7, array(20, 9));
+		$out = array(array_map(function ($widget) { return array($widget["id"], $widget["nested"]); }, _pg_cf_page_form_widgets(7)), test_fields()[7]);
+		test_write(array("name" => $name));
+		echo json_encode(array_merge($out, array(test_fields()[7])));', 'in page order, and one widget\'s change leaves the other\'s field');
+}
+
+function test_fws_eight_levels_deep_and_no_deeper()
+{
+	_test_fws_same(array('name phone*', false, 'name'), '
+		test_component(21, test_places(array(9)));
+		for ($id = 22; $id < 29; $id++) test_component($id, test_places(array($id - 1)));
+		test_page(6, array(27));   // 27 to 21, then the widget as the eighth
+		test_page(7, array(28));   // the page does not draw the ninth
+		$out = array(test_fields()[6], isset(test_fields()[7]));
+		test_write(array("name" => $name));
+		echo json_encode(array_merge($out, array(test_fields()[6])));', 'as deep as the page draws');
+}
+
+function test_fws_components_placing_each_other_end()
+{
+	_test_fws_same(array('name phone*', 'name'), '
+		test_component(20, test_places(array(21)));
+		test_component(21, test_places(array(20, 9)));
+		test_page(7, array(20));
+		$out = array(test_fields()[7]);
+		test_write(array("name" => $name));
+		echo json_encode(array_merge($out, array(test_fields()[7])));', 'a loop is walked once');
+}
+
+function test_fws_a_form_put_into_a_component_and_taken_out()
+{
+	_test_fws_same(array(
+		'nothing to settle',
+		'name city',
+		array('form_answers', array(7)),
+		'name city',
+		'city name-',
+		'city',
+	), '
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		test_component(30, "{}");
+		test_component(20, "{}");
+		test_page(7, array(20, 8));
+		db("UPDATE shared_components SET tree_json = \'" . e(json_encode(test_tree(array("name" => $name)))) . "\' WHERE id = 9");
+		$out = array(test_write_component(20, array(30)));
+		test_write_component(20, array(30, 9));
+		$out[] = test_fields()[7];
+		$id = db_value("SELECT id FROM form_fields WHERE page_id = 7 AND name = \'name\'");
+		db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (500, $id, \'Ada\')");
+		$asked = test_write_component(20, array(30));
+		$out[] = array($asked["code"], $asked["page_ids"]);
+		$out[] = test_fields()[7];
+		test_write_component(20, array(30), array("form_answers_keep" => $asked["form_answers"]));
+		$out[] = test_fields()[7];
+		test_write_component(20, array(30, 9));
+		test_write_component(20, array(30), array("form_answers" => $asked["form_answers"]));
+		$out[] = test_fields()[7];
+		echo json_encode($out);', 'the pages get its fields at once, and taking it out asks about the answers');
+}
+
+function test_fws_a_nested_form_taken_off_the_page_keeps_its_answers_as_a_direct_one()
+{
+	_test_fws_same(array(array(), 'name phone*', '1'), '
+		test_component(20, test_places(array(9)));
+		test_page(7, array(20));
+		$id = db_value("SELECT id FROM form_fields WHERE page_id = 7 AND name = \'phone\'");
+		db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (500, $id, \'555\')");
+		$left = json_decode(test_places(array()), true);
+		$out = array(pg_form_answers_page_losses(7, _pg_cf_page_form_widgets(7, $left)));
+		db("UPDATE page SET page_tree_json = \'" . test_places(array()) . "\' WHERE page_id = 7");
+		pg_cf_reconcile_page_form(7, 1, array());
+		echo json_encode(array_merge($out, array(test_fields()[7], (string) db_value("SELECT COUNT(*) FROM form_data WHERE form_field_id = $id"))));',
+		'a page left without a form keeps the form and its answers, and nothing is asked');
+}
+
+function test_fws_a_component_saved_while_a_page_of_it_is_open_elsewhere()
+{
+	_test_fws_same(array('nothing asked', array(4 => 'name-', 7 => '')), '
+		test_component(20, test_places(array(9)));
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		test_write(array("name" => $name), array("session_key" => "other"));
+		db("DELETE FROM form_fields WHERE page_id = 4");
+		test_page(4, array(20, 8));
+		test_page(7, array(20, 8));
+		$id = db_value("SELECT id FROM form_fields WHERE page_id = 4 AND name = \'name\'");
+		db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (500, $id, \'Ada\')");
+		$said = test_write_component(20, array());
+		$fields = array();
+		foreach (array(4, 7) as $page) $fields[$page] = trim(str_replace("city", "", test_fields()[$page]));
+		echo json_encode(array(isset($said["code"]) ? "asked" : "nothing asked", $fields));', 'the page open elsewhere follows, and its answers stay');
+}
+
+function test_fws_a_component_saved_while_one_of_its_pages_is_a_draft()
+{
+	_test_fws_same(array(
+		array(6 => 'name phone*', 7 => 'name phone*', 8 => 'city'),
+		array(6 => 'name phone* city', 7 => 'name phone* city', 8 => 'city'),
+		array('form_answers', array(6)),
+	), '
+		// 7 is on the site, 6 its new version in the drafts folder; 8 is the
+		// new version of a page, with the component taken off it.
+		$city = json_encode(array("regionType" => "custom_form", "form_source" => "page"));
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), $city);
+		test_component(20, test_places(array(9)));
+		foreach (array(6 => array(20), 7 => array(20), 8 => array(8)) as $page => $ids) test_page($page, $ids);
+		db("UPDATE page SET page_folder = 80 WHERE page_id IN (6, 8)");
+		$pages = array(6 => 1, 7 => 1, 8 => 1);
+		$out = array(array_intersect_key(test_fields(), $pages));
+		test_write_component(20, array(9, 8));
+		$out[] = array_intersect_key(test_fields(), $pages);
+		$id = db_value("SELECT id FROM form_fields WHERE page_id = 6 AND name = \'city\'");
+		db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (500, $id, \'Paris\')");
+		$asked = test_write_component(20, array(9));
+		$out[] = array($asked["code"], $asked["page_ids"]);
+		echo json_encode($out);', 'the draft follows as the page on the site does, and its answers are asked about');
+}
+
+function test_fws_a_nested_form_is_not_a_form_of_the_page_alone()
+{
+	_test_fws_same(array(array(), array(9), array(8)), '
+		test_component(8, json_encode(test_tree(array("city" => array("id" => "c1")))), json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		test_component(20, test_places(array(9)));
+		$out = array();
+		foreach (array(array(20), array(20, 9), array(20, 8)) as $ids) {
+			test_page(7, $ids);
+			$out[] = array_column(_pg_cf_page_direct_forms(7), "id");
+		}
+		echo json_encode($out);', 'a copy of the page keeps sharing it, and it opens the page\'s form to nobody new');
+}
+
+function test_fws_the_two_other_searches_find_a_nested_form()
+{
+	_test_fws_same(array(array(1, 2, 3, 4, 5, 7), true, false), '
+		foreach (array("form_binding_fill", "form_number_box") as $file) {
+			$source = file_get_contents($pg_dir . "/includes/fn/" . $file . ".php");
+			$fn = ($file === "form_binding_fill") ? "pg_form_binding_pages" : "pg_form_number_box_broken";
+			preg_match("/^function " . $fn . "\\(.*?^\\}/ms", $source, $m); eval($m[0]);
+		}
+		test_component(8, "{cut", json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		test_component(20, test_places(array(9)));
+		test_component(21, test_places(array(8)));
+		test_page(7, array(20));
+		$pages = pg_form_binding_pages(array(9));
+		sort($pages);
+		echo json_encode(array($pages, pg_form_number_box_broken(test_places(array(21))), pg_form_number_box_broken(test_places(array(20)))));',
+		'the repair of a lost connection, and a design that cannot be read');
+}
+
 // ── The answers ────────────────────────────────────────────────────────
 
 function test_fws_a_field_with_answers_is_asked_about()
@@ -307,6 +519,139 @@ function test_fws_held_fields_are_not_deleted()
 		$held = test_fields();
 		pg_form_widget_settle(9, 1);
 		echo json_encode(array($held, test_fields()));', 'another form source leaves the rows until the tree is saved');
+}
+
+// ── What the update completes ──────────────────────────────────────────
+
+// Runs $script with test_step(): the update's step as an update runs it, the
+// runner's helpers replaced. It gives what it wrote, said and kept.
+function _test_fws_update($script)
+{
+	return _test_fws_run('
+		$said = array(); $kept = ""; $slice = 1000; $walked = 0;
+		class TestPause extends Exception { }
+		function install_place($name) { global $kept; return $kept; }
+		function install_place_keep($name, $value) { global $kept; $kept = $value; }
+		function install_table_exists($table) { return true; }
+		function install_pass_seconds() { return 0; }
+		function install_slice_spent($since) { global $slice, $walked; return ++$walked >= $slice; }
+		function install_pause($text) { throw new TestPause($text); }
+		function install_note($text, $kind = "note") { global $said; $said[] = array($kind, $text); }
+		foreach (array("ran", "skipped") as $kind) eval("function install_$kind(\$text) { global \$said; \$said[] = array(\"$kind\", \$text); }");
+		function install_undone($step, $text) { global $said; $said[] = array("undone", $text); }
+		preg_match("/^function upgrade_2026_11_0_form_widget_fields\\(.*?^\\}/ms", file_get_contents($pg_dir . "/includes/migrations/2026.11.0.php"), $m);
+		$step = str_replace("require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_widget_settle.php\');", "", $m[0]); eval($step);
+		preg_match("/^function pg_form_number_box_broken\\(.*?^\\}/ms", file_get_contents($pg_dir . "/includes/fn/form_number_box.php"), $m); eval($m[0]);
+		function test_step($from_the_start = true) {
+			global $said, $writes, $kept, $walked;
+			$said = $writes = array(); $walked = 0;
+			if ($from_the_start) $kept = "";
+			try { upgrade_2026_11_0_form_widget_fields(); } catch (TestPause $pause) { $said[] = array("pause", $pause->getMessage()); }
+			return array("writes" => $writes, "said" => $said, "fields" => test_fields());
+		}
+		// The widget written as before: no page is settled.
+		function test_stale($fields, $id = 9) {
+			$tree = pg_form_widget_carry_ids(test_tree($fields), json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = $id"), true));
+			db("UPDATE shared_components SET tree_json = \'" . e(json_encode($tree)) . "\' WHERE id = $id");
+		}
+		$city = array("id" => "n3", "required" => true);
+	' . $script);
+}
+
+function _test_fws_update_same($expected, $script, $message)
+{
+	$got = _test_fws_update($script);
+	if ($got === null) {
+		pg_assert_true(true, 'PHP with SQLite is not here');
+		return;
+	}
+	pg_assert_same($expected, $got, $message);
+}
+
+function test_fws_update_makes_the_form_of_a_nested_widget()
+{
+	_test_fws_update_same(array('name phone*', 'page-7', array(array('ran', 'Forms completed: 1. Fields no longer required: 0.'),
+		array('note', 'Forms that now keep answers lost before: 1 (page-7); form fields no longer required, as no page shows them: 0.'),
+		array('do', 'Check in the settings of each new form whom its notice e-mail goes to: 1 (page-7).')), array(), 'skipped'), '
+		test_component(20, test_places(array(9)));
+		db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES (7, \'page-7\', 7, 2, \'" . test_places(array(20)) . "\')");
+		$first = test_step();
+		$again = test_step();
+		echo json_encode(array($first["fields"][7], db_value("SELECT form_name FROM custom_form_pages WHERE page_id = 7"), $first["said"], $again["writes"], $again["said"][0][0]));',
+		'the rows are made, the second run writes nothing');
+}
+
+function test_fws_update_completes_a_page_left_behind()
+{
+	_test_fws_update_same(array(
+		array(1 => 'name phone city*', 2 => 'name phone city*', 3 => 'name phone city*', 4 => 'name phone city*', 5 => 'name phone*'),
+		array('ran', 'note'), 0, 5, '1 of 1', 'name: ^^name^^ city: ^^city^^', array(),
+	), '
+		test_answer("phone");
+		test_stale(array("name" => $name, "city" => $city));
+		$first = test_step();
+		$id = db_value("SELECT id FROM form_fields WHERE page_id = 1 AND name = \'city\'");
+		$tree = db_value("SELECT tree_json FROM shared_components WHERE id = 9");
+		$again = test_step();
+		echo json_encode(array($first["fields"], array_column($first["said"], 0), count(preg_grep("/DELETE/", $first["writes"])), (int) db_value("SELECT COUNT(*) FROM form_data"),
+			(strpos($tree, "\"1\":" . $id) !== false) . " of 1", trim(preg_replace("/\s+/", " ", db_value("SELECT submitter_email_body FROM custom_form_pages WHERE page_id = 1"))), $again["writes"]));',
+		'the missing field is made, the one gone is not required, its answers stay; the page in the bin is left alone');
+}
+
+function test_fws_update_touches_no_field_that_is_there()
+{
+	_test_fws_update_same(array('name phone*', array(), 'full name phone*'), '
+		test_stale(array("full name" => $name, "phone" => $phone));
+		$first = test_step();
+		pg_form_widget_settle(9, 1);
+		echo json_encode(array($first["fields"][1], $first["writes"], test_fields()[1]));', 'a renamed field waits for the next save, which finds its row');
+}
+
+function test_fws_update_keeps_required_what_is_drawn_elsewhere()
+{
+	_test_fws_update_same(array('name phone*', 'name phone', 'name phone*', 'name phone*'), '
+		test_stale(array("name" => $name));
+		// The form of page 1 on page 7, the classic layout beside it on page 3.
+		test_component(30, json_encode(test_tree(array("Phone" => $phone))), json_encode(array("regionType" => "custom_form", "form_source" => "existing", "form_id" => "1")));
+		db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES (7, \'page-7\', 7, 2, \'" . test_places(array(30)) . "\')");
+		db("UPDATE page SET page_type = \'custom form\' WHERE page_id = 3");
+		// A second form widget on page 4 that cannot be read.
+		test_component(8, "{cut", json_encode(array("regionType" => "custom_form", "form_source" => "page")));
+		db("UPDATE page SET page_tree_json = \'" . test_places(array(9, 8)) . "\' WHERE page_id = 4");
+		$fields = test_step()["fields"];
+		echo json_encode(array_values(array_slice($fields, 0, 4)));', 'a field somebody draws, or may draw, stays required');
+}
+
+function test_fws_update_drops_a_rule_that_asks_for_an_undrawn_field()
+{
+	_test_fws_update_same(array(0, array('kind'), array()), '
+		db("UPDATE form_fields SET required = 0, rules = \'{\"required_when\":{\"field\":\"name\",\"answers\":[\"a\"]},\"kind\":{\"is\":\"video\"}}\' WHERE name = \'phone\'");
+		test_stale(array("name" => $name));
+		test_step();
+		$row = db_item("SELECT required, rules FROM form_fields WHERE page_id = 1 AND name = \'phone\'");
+		echo json_encode(array((int) $row["required"], array_keys(json_decode($row["rules"], true)), test_step()["writes"]));', 'required for some answers of another field counts as required');
+}
+
+function test_fws_update_goes_on_where_it_stopped()
+{
+	_test_fws_update_same(array('pause', 2, 2, 'note', 'Forms that now keep answers lost before: 4 (page-1, page-2, page-3, page-4); form fields no longer required, as no page shows them: 0.', 'done', array()), '
+		test_stale(array("name" => $name, "phone" => $phone, "city" => $city));
+		$slice = 2;
+		$first = test_step();
+		$left = count(json_decode($kept, true)["left"]);
+		$slice = 1000;
+		$second = test_step(false);
+		echo json_encode(array($first["said"][0][0], $left, count(preg_grep("/^INSERT INTO form_fields/", $second["writes"])), $second["said"][1][0], $second["said"][1][1], $kept, test_step(false)["writes"]));',
+		'the note tells the pages of both passes');
+}
+
+function test_fws_update_says_when_it_could_not()
+{
+	_test_fws_update_same(array(array('undone'), array(), ''), '
+		eval(str_replace(array("upgrade_2026_11_0_form_widget_fields(", "pg_multi_page_design_ready()"), array("test_step_lacking(", "false"), $step));
+		$said = $writes = array();
+		test_step_lacking();
+		echo json_encode(array(array_column($said, 0), $writes, $kept));', 'it runs again with the next update');
 }
 
 // ── A page is settled once ─────────────────────────────────────────────
