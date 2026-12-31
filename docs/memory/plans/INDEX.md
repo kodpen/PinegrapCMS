@@ -165,6 +165,7 @@
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
 - pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what the gateway ai.pinegrap.com answered on 2026-12-30 (search, the advisor's fields, the running code) and what is still open
 - pinegrap-ai-research-writing-steps-2.md: RW3 of the plan pinegrap-ai-research-writing cut in four (RW3a-RW3d): the research pass and its source sheet, the writer that sees the sheet alone, what waits until the count
+- pinegrap-ai-research-writing-steps-3.md: RW2b of the plan pinegrap-ai-research-writing in words: the field of a chat answer that names the advisor's tokens, where a job keeps them and where its record shows them
 - pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
 - pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), open: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - privacy-request-by-api.md: Plan (owner 2026-12-30, poll 13513): a connected system opens a personal data erasure request over the API and a person decides it in the Privacy centre; the route's rules, steps PRA1-PRA2

@@ -128,6 +128,20 @@ function test_content_named_landing_pages()
 	pg_assert_same(7, count($run['staff']['landing']), 'others see all');
 }
 
+// A product is written by its name, by its code when it has none; a group by
+// its own name. The API's label keeps the code.
+function test_content_named_a_product_is_written_by_its_name()
+{
+	if (($run = content_named_test_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array('Desk Lamp', 'CHAIR-02', 'Stool'), $run['written']['cards'], 'the moves cards');
+	pg_assert_same(array('Desk Lamp', 'CHAIR-02', 'Stool', 'Lamps'), $run['written']['lists'], 'the lists of Visitors');
+	pg_assert_same(array('LAMP-01', 'CHAIR-02', 'Stool', 'Lamps'), $run['written']['api'], 'the API');
+	pg_assert_same(array(array(1), array(1)), array_map(function ($rows) { return array_column($rows, 'item_id'); }, $run['written']['found']), 'the search finds it by both');
+}
+
 function test_content_named_reads_do_not_grow()
 {
 	if (($run = content_named_test_run()) === null) {
