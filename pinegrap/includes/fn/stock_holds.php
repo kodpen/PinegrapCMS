@@ -7,7 +7,8 @@
  * stock_holds (2026.11.0, 11.0.253): the order, the product, the stock
  * location (0 on a site without locations), the units, expires_at and
  * created_at. One row per order, product and location; placing again
- * replaces the order's rows.
+ * replaces the order's rows. created_at 0 marks the units of an order that may
+ * have been paid (pg_stock_hold_unclear()).
  *
  * A row is a claim, never a stock figure: products.inventory_quantity and
  * the per-location rows are read here, never written. Units free for an
@@ -484,7 +485,7 @@ function pg_stock_hold_place($order_id)
             db(
                 "INSERT INTO stock_holds (order_id, product_id, location_id, quantity, expires_at, created_at)
                 VALUES ('" . $order_id . "', '" . (int) $product_id . "', '" . (int) $row_location . "', '" . (int) $units . "', '" . ($now + PG_STOCK_HOLD_MINUTES * 60) . "', '" . $now . "')
-                ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), expires_at = VALUES(expires_at), created_at = VALUES(created_at)");
+                ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), expires_at = VALUES(expires_at), created_at = IF(created_at = 0, 0, VALUES(created_at))");
         }
 
         db("SELECT RELEASE_LOCK('" . $lock . "')");
@@ -518,35 +519,39 @@ function pg_stock_hold_release($order_id)
 }
 
 /**
- * Notes for the visit whether an order may have been paid without anybody
- * knowing: the units it holds then outlast the visitor's way back to the cart,
- * which a payment that was only left does not.
+ * Marks the units an order holds while it may have been paid without anybody
+ * knowing, or takes the mark off. Marked units outlast the way back to the
+ * cart, which those of a payment that was only left do not. The mark is on the
+ * rows (created_at 0), so every visit and the storefront API find it.
  *
  * @param int  $order_id
- * @param bool $unclear  false once the payment is known not to be taken
+ * @param bool $unclear  false once the payment's result is known
  * @return void
  */
 function pg_stock_hold_unclear($order_id, $unclear)
 {
-    if ($unclear) {
-        $_SESSION['ecommerce']['stock_hold_unclear'] = (int) $order_id;
-    } else {
-        unset($_SESSION['ecommerce']['stock_hold_unclear']);
-    }
+    pg_db_not_keeping(function () use ($order_id, $unclear) {
+        if (((int) $order_id > 0) && pg_stock_holds_ready()) {
+            db("UPDATE stock_holds SET created_at = '" . ($unclear ? 0 : time()) . "' WHERE (order_id = '" . (int) $order_id . "')" . ($unclear ? '' : " AND (created_at = 0)"));
+        }
+    });
 }
 
 /**
- * Frees the units of a payment the visitor left, when they are back at the
- * cart. An order that may have been paid keeps them until they run out.
+ * Frees the units of a payment the visitor left, when the cart is opened or
+ * drawn again. An order that may have been paid keeps them until they run out.
  *
  * @param int $order_id
  * @return void
  */
 function pg_stock_hold_release_left($order_id)
 {
-    if ((int) ($_SESSION['ecommerce']['stock_hold_unclear'] ?? 0) !== (int) $order_id) {
-        pg_stock_hold_release($order_id);
-    }
+    pg_db_not_keeping(function () use ($order_id) {
+        if (((int) $order_id > 0) && pg_stock_holds_ready()
+            && !db_value("SELECT COUNT(*) FROM stock_holds WHERE (order_id = '" . (int) $order_id . "') AND (created_at = 0) AND (expires_at > '" . time() . "')")) {
+            pg_stock_hold_release($order_id);
+        }
+    });
 }
 
 /**

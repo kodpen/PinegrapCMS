@@ -328,14 +328,7 @@ function test_stock_holds_submit_releases_on_way_back()
 // the result of does not, and a definite answer ends that.
 function test_stock_holds_unclear_payment_outlasts_the_cart()
 {
-	$kept = $_SESSION ?? null;
-	$_SESSION = array();
-
-	pg_stock_hold_unclear(42, true);
-	pg_assert_same(42, $_SESSION['ecommerce']['stock_hold_unclear']);
-	pg_stock_hold_unclear(42, false);
-	pg_assert_false(isset($_SESSION['ecommerce']['stock_hold_unclear']));
-	$_SESSION = $kept;
+	pg_assert_contains('created_at = IF(created_at = 0, 0, VALUES(created_at))', stock_holds_test_source('includes/fn/stock_holds.php'), 'a second try that ends on its way leaves the mark');
 
 	$submit = stock_holds_test_source('submit_order.php');
 	$answered = strpos($submit, "pg_stock_hold_unclear(\$payment_order_id, \$payment_answer['unclear']);");
@@ -353,11 +346,31 @@ function test_stock_holds_refused_first_request_frees_them_after_a_second()
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 ' . escapeshellarg(__DIR__ . '/helpers/stock_hold_two_requests_run.php') . ' 2>&1', $out);
 	$run = json_decode(implode("\n", $out), true);
 
-	pg_assert_same(array('second came in between' => 1, 'first refused' => 0, 'unclear' => 1, 'another cart opened' => 1, 'left' => 0), $run['steps'] ?? null, implode("\n", $out));
+	pg_assert_same(array('second came in between' => 1, 'first refused' => 0, 'unclear' => 1, 'another cart opened' => 1, 'left' => 0, 'ran out' => 0), $run['steps'] ?? null, implode("\n", $out));
 	pg_assert_same(0, $run['other'] ?? null, 'the other cart was only left');
 
 	$failed = stock_holds_test_between(stock_holds_test_source('submit_order.php'), "if (!\$payment_answer['success']) {", 'exit();');
 	pg_assert_contains('pg_stock_hold_release($stock_hold_order_id);', $failed, 'a refusal frees them whatever the visit noted');
+}
+
+// The same rule at every other way back to the cart: the storefront API and
+// the saved cart, in this visit or another one. The service says that the
+// payment was refused: the units are free. A payment merely left holds
+// nothing for the visit that started it.
+function test_stock_holds_unclear_payment_outlasts_every_way_back()
+{
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 ' . escapeshellarg(__DIR__ . '/helpers/stock_hold_ways_back_run.php') . ' 2>&1', $out);
+	$run = json_decode(implode("\n", $out), true);
+	$closed = '409 cart_being_paid';
+
+	foreach (array(
+		'api'           => array('unclear' => array($closed, 2), 'then refused' => array('drawn', 0), 'nobody to ask' => array('drawn', 2), 'left' => array($closed, 2)),
+		'another visit' => array('unclear' => array('closed', 2), 'then refused' => array('opened', 0), 'nobody to ask' => array('opened', 2), 'left' => array('closed', 2)),
+		'own payment'   => array('unclear' => array('opened', 2), 'then refused' => array('opened', 0), 'nobody to ask' => array('opened', 2), 'left' => array('opened', 0)),
+	) as $way => $expected) {
+		pg_assert_same($expected + array('another order' => 5), $run[$way] ?? null, $way . ': ' . implode("\n", $out));
+	}
 }
 
 // Completion deletes the order's holds once every line has taken its stock

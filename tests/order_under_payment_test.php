@@ -394,7 +394,7 @@ function test_order_under_payment_every_door_asks()
 	foreach (array(
 		array('includes/fn/cart_link_owner.php', 'function pg_cart_link_open(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
 		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open_own(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
-		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release('),
+		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release_left('),
 		array('includes/fn/widgets_express_order.php', 'function _eo_restore_cart_from_reference_code(', 'pg_order_under_payment_door(', "['order_id'] = \$new_oid"),
 		array('order_history_retrieve_order.php', '', 'pg_order_under_payment_door(', 'UPDATE ship_tos'),
 		array('connect_user_to_order.php', '', 'pg_order_under_payment_may_bind(', '"UPDATE orders'),

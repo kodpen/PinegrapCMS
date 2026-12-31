@@ -177,6 +177,7 @@ function pg_order_total_refusal(array $amounts) { return (max($amounts) > 214748
 function pg_order_uses_check($order_id, $form) { $form->errors = said('uses', array()); }
 function pg_order_stock_hold_check($order_id, $form) { $form->notices = said('hold', array()); }
 function pg_stock_hold_release($order_id) { said('hold freed'); }
+function pg_stock_hold_release_left($order_id) { said('hold freed'); }
 function update_order_item_prices() { said('priced'); }
 function apply_offers_to_cart() {}
 function pg_order_placing_contact($order_id, $user_id, $contact_id, $opt_in) { said('contact, ' . json_encode($opt_in)); }

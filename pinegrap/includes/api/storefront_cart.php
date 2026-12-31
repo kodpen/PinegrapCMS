@@ -535,7 +535,7 @@ function api_storefront_cart_refresh($order_id) {
 
 	$messages = array();
 
-	pg_stock_hold_release($order_id);
+	pg_stock_hold_release_left($order_id);
 	update_order_item_prices();
 	pg_cart_take_ended_gift_cards($order_id);
 
