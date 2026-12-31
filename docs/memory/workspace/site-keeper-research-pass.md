@@ -22,6 +22,18 @@ others' words, so they stand in a tool's answer (`ws_keeper_brief_apart()`). A p
 fetches the page, a call without tools turns it into facts, `ws_keeper_source_checked()` checks them, and the tool's
 answer is those facts as data. Search extracts do reach it, as data; they are never on the sheet.
 
+## Why is a page of this site no source?
+
+Architect (2026-12-31): a text is not its own proof. The site's own addresses are taken out of a search's results
+before the pass sees them, and a read refuses one ("this is a page of this site, not a source"), at every step of a
+redirect too. Such a read takes none of the 8 pages and leaves nothing on the sheet. The site's own texts come by
+`ws_keeper_site_texts()` (`site-keeper-own-quotes.md`).
+
+- One pure function is asked: `ws_keeper_research_own($url, $hosts)`, over the names of `ws_keeper_research_hosts()`:
+  the Hostname, the request's host, and the Hostnames the site had before (`booking_uid_hosts`); each with and
+  without `www.`, in letters or in punycode. A language has no domain setting here: it is a path of the same host.
+- A subdomain the site does not know counts as outside.
+
 ## What stands on the sheet?
 
 Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`. No title, no
