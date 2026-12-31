@@ -113,3 +113,32 @@ function test_translation_record_updates_end_without_a_text_that_is_gone()
 	$row = \pg_test_tr_updates\pg_tr_job_get($job);
 	pg_assert_same(array('done', 2, 0), array($row['status'], (int) $row['done_count'], (int) $row['failed_count']), 'the update has ended');
 }
+
+// Records are saved one after the other under their form's one scope: the
+// second one's text goes out while the first one's update is open, and the
+// first one's is not sent twice.
+function test_translation_record_updates_a_later_save_while_one_is_open()
+{
+	$pdo = translation_record_updates_test_store();
+
+	if ($pdo === null) {
+		return;
+	}
+
+	$save = function ($scope) {
+		return \pg_test_tr_updates\pg_tr_auto_update(array('en' => array('engine' => 'google')), $scope, 1);
+	};
+	$carried = function ($job) use ($pdo) {
+		return array_map('intval', $pdo->query("SELECT string_id FROM translation_job_items WHERE job_id = $job ORDER BY string_id")->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(1, $save('records:7'), 'the first save');
+	pg_assert_same(0, $save('records:7'), 'saved again with nothing new');
+	$pdo->exec("INSERT INTO translation_strings VALUES (3, 'Of the next record')");
+	pg_assert_same(1, $save('records:7'), 'the next record');
+	pg_assert_same(array(array(1, 2), array(3)), array($carried(1), $carried(2)), 'each text once');
+
+	pg_assert_same(1, $save('page:4'), 'a page');
+	$pdo->exec("INSERT INTO translation_strings VALUES (4, 'Of the page')");
+	pg_assert_same(0, $save('page:4'), 'a page waits for its next save, as before');
+}
