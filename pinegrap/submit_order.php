@@ -1924,14 +1924,18 @@ function submit_order($type) {
     $payment_order = db_item("SELECT * FROM orders WHERE id = '" . $payment_order_id . "'");
     $payment_order = is_array($payment_order) ? $payment_order : array();
 
-    // The request this one waited for completed the order: its receipt.
-    if (in_array((string) ($payment_order['status'] ?? ''), array('complete', 'exported'), true)) {
+    // An order another request completed: its receipt.
+    $show_receipt = function () use ($liveform, $type_value, $page_id, $next_page_id, $payment_order_id) {
         $_SESSION['ecommerce']['completed_order_id'] = $payment_order_id;
         unset($_SESSION['ecommerce']['order_id']);
         $liveform->remove_form($type_value);
 
         header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $payment_order_id));
         exit();
+    };
+
+    if (in_array((string) ($payment_order['status'] ?? ''), array('complete', 'exported'), true)) {
+        $show_receipt();
     }
 
     // The order may have been paid already by a payment it was sent away
@@ -2036,6 +2040,8 @@ function submit_order($type) {
             }
         };
 
+        $payment_asked_about = (string) ($payment_order['transaction_id'] ?? '');
+
         if ($payment_earlier['answer'] !== null) {
             $payment_answer = $payment_earlier['answer'];
         } elseif ($payment_return) {
@@ -2079,13 +2085,22 @@ function submit_order($type) {
                 'token'                    => (isset($_POST['payment_token']) && is_string($_POST['payment_token'])) ? $_POST['payment_token'] : '',
                 // BLIK's code, typed into the checkout's own field.
                 'blik_code'                => $payment_blik_code,
-            ) + pg_payment_order_keeps($payment_order, function ($id) use ($payment_order_keep, $total) {
+            ) + pg_payment_order_keeps($payment_order, function ($id) use ($payment_order_keep, $total, &$payment_asked_about) {
+                $payment_asked_about = (string) $id;
                 $payment_order_keep(array('transaction_id' => $id, 'total' => (int) round((float) $total)));
             });
 
             $payment_answer = $card_save
                 ? pg_payment_call($payment_driver, 'save_card', array($payment_order, $payment_request))
                 : pg_payment_call($payment_driver, 'authorize', array($payment_order, $total, $payment_request));
+        }
+
+        // No answer came, but the service's message completed the order.
+        if ($payment_answer['unclear']
+            && pg_payment_unclear_settled(array('transaction_id' => $payment_asked_about), true,
+                db_item("SELECT status, transaction_id FROM orders WHERE id = '" . $payment_order_id . "'"))) {
+            unset($_SESSION['ecommerce']['payment_state'][$payment_driver]);
+            $show_receipt();
         }
 
         // What the driver keeps for the visitor's return stays in the session,

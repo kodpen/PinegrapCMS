@@ -320,6 +320,7 @@ $out['card'] = array(
 	'to the bank'   => asked($on + array('paid' => array('status' => 'redirect', 'url' => 'https://bank.example/')), $card),
 	'declined'      => asked($on + array('paid' => array('status' => 'declined', 'error' => 'no')), $card),
 	'unclear'       => asked($on + array('paid' => array('status' => 'unclear', 'error' => 'no')), $card),
+	'ordered'       => asked($on + array('paid' => array('status' => 'ordered', 'order_number' => '1001')), $card),
 	'without a fee' => asked($on, array('total' => 100) + $card),
 	'no key'        => asked($on + array('key' => ''), $card),
 	'no token'      => asked($on, array('payment_token' => null) + $card),

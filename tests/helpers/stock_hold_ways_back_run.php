@@ -93,6 +93,7 @@ function pg_stock_order_location($order_id) { return 0; }
 function pg_stock_quantity_at($product_id, $location_id, $stock) { return null; }
 function pg_preorder_order_needs($order_id) { return array(); }
 function pg_payment_unclear_line($driver, $order_id, $answer) { return ''; }
+function pg_payment_unclear_settled($order, $return, $now) { return false; }
 function pg_payment_driver($driver) { return array('kind' => 'gateway', 'method' => ''); }
 function pg_order_amount_currency($order, $base) { return 'USD'; }
 // The step after the holds: the cart is drawn.

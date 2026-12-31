@@ -586,11 +586,11 @@ function test_payment_stripe_an_intent_for_another_order_is_not_believed()
 
 // Money that was taken, is held or is on its way is never told as a refusal:
 // the visitor would pay again.
-function test_payment_stripe_a_taken_intent_that_does_not_match_is_unclear()
+function test_payment_stripe_an_intent_that_does_not_match_is_unclear()
 {
 	$state = array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714);
 
-	foreach (array('succeeded' => true, 'requires_capture' => true, 'processing' => true, 'requires_payment_method' => false, 'canceled' => false) as $status => $unclear) {
+	foreach (array('succeeded', 'requires_capture', 'processing', 'requires_payment_method', 'canceled') as $status) {
 		$intent = payment_stripe_test_intent(array('amount' => 4700, 'status' => $status));
 		$answers = array(
 			'the charge' => payment_stripe_test_authorize(array('POST /v1/payment_intents' => array(200, $intent))),
@@ -599,8 +599,8 @@ function test_payment_stripe_a_taken_intent_that_does_not_match_is_unclear()
 
 		foreach ($answers as $from => $answer) {
 			pg_assert_false($answer['success'], $from . ' ' . $status);
-			pg_assert_same($unclear, $answer['unclear'], $from . ' ' . $status);
-			pg_assert_same($unclear, strpos($answer['error'], 'do not pay again') !== false, $from . ' ' . $status);
+			pg_assert_same(true, $answer['unclear'], $from . ' ' . $status);
+			pg_assert_same(true, strpos($answer['error'], 'do not pay again') !== false, $from . ' ' . $status);
 			pg_assert_contains('pi_3Abc does not match the order', $answer['log'][0], $from . ' ' . $status);
 		}
 	}

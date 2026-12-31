@@ -71,6 +71,7 @@ function test_storefront_card_confirm_charges_after_every_check()
 		'to the bank'   => '202 {"id":1,"payment_status":"shopper_needed","next_action":{"type":"redirect","url":"https:\/\/bank.example\/"}}',
 		'declined'      => '402 payment_declined total 100',
 		'unclear'       => '409 payment_unclear total 100',
+		'ordered'       => '410 cart_closed number 1001',
 		'without a fee' => '409 total_changed total total 100',
 		'no key'        => '400 idempotency_key_required',
 		'no token'      => '422 payment_token',
@@ -85,7 +86,7 @@ function test_storefront_card_confirm_charges_after_every_check()
 
 	foreach ($answers as $case => $answer) {
 		pg_assert_same($answer, $run[$case][0], $case);
-		pg_assert_same(in_array($case, array('paid', 'on a page', 'to the bank', 'declined', 'unclear'), true) ? 1 : 0, count(preg_grep('/^charged/', $run[$case][1])), $case . ': charged');
+		pg_assert_same(in_array($case, array('paid', 'on a page', 'to the bank', 'declined', 'unclear', 'ordered'), true) ? 1 : 0, count(preg_grep('/^charged/', $run[$case][1])), $case . ': charged');
 	}
 
 	pg_assert_same(array('sealed', 'charged 103 with 3 ctoken_1 '), array_slice($run['paid'][1], -2));

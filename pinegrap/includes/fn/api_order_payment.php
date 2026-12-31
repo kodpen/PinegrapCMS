@@ -137,7 +137,9 @@ function pg_api_order_payment_io()
  *                    service's own page needs beside that
  * @param array $io   stand-ins for pg_api_order_payment_io()
  * @return array status placed (order_number, payment: paid, held, settling),
- *               redirect (url), declined or unclear (error)
+ *               redirect (url), ordered (order_number: the service's message
+ *               placed the order and this request got no answer), declined or
+ *               unclear (error)
  */
 function pg_api_order_pay($order_id, array $what, array $io = array())
 {
@@ -173,6 +175,7 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
     };
     $write((string) $order['transaction_id']);
     $order = $io['order']($order_id);
+    $asked_about = (string) ($order['transaction_id'] ?? '');
 
     if ($answer === null) {
         $token = pg_api_payment_return_token(array(
@@ -196,7 +199,8 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
             'ip'          => $what['address'],
             // The write says nothing of an order that was completed meanwhile, so
             // the row is read back: one that does not keep the id is not charged.
-            'opened'      => function ($id) use ($write, $io, $order_id) {
+            'opened'      => function ($id) use ($write, $io, $order_id, &$asked_about) {
+                $asked_about = (string) $id;
                 $write($id);
                 $kept = $io['order']($order_id);
 
@@ -209,6 +213,12 @@ function pg_api_order_pay($order_id, array $what, array $io = array())
     }
 
     if (!$answer['success']) {
+        $now = empty($answer['unclear']) ? null : $io['order']($order_id);
+
+        if (pg_payment_unclear_settled(array('transaction_id' => $asked_about), true, $now)) {
+            return array('status' => 'ordered', 'order_number' => (string) ($now['order_number'] ?? ''));
+        }
+
         return pg_api_order_payment_failed($order, $answer, $driver, false, $io);
     }
 
