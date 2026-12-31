@@ -55,6 +55,7 @@ function payment_second_try_test_pay($stripe, &$order, $token, &$did)
 		'log'       => $note('log'),
 		'alert'     => $note('alert'),
 		'unhold'    => $note('release'),
+		'unsure'    => $note('kept'),
 		'forget'    => $note('forget'),
 		'let_go'    => $note('let go'),
 	));
@@ -89,6 +90,7 @@ function test_payment_second_try_waits_while_the_service_does_not_say()
 	$second = payment_second_try_test_pay($stripe, $order, 'ctoken_2Second', $did);
 
 	pg_assert_same('unclear', $second['status']);
+	pg_assert_true(in_array('kept', $did, true), 'no charge was sent, and the units stay held at the cart too');
 	pg_assert_true($stripe->charged <= 1, 'charged ' . $stripe->charged . ' times');
 }
 
@@ -135,6 +137,7 @@ function test_payment_second_try_keeps_the_method_of_the_payment_it_waits_for()
 		'log'    => function () {},
 		'alert'  => function () { return true; },
 		'unhold' => function () {},
+		'unsure' => function () {},
 	));
 
 	pg_assert_same('paypal', pg_payment_earlier_driver($order), 'the next try still finds whom to ask');

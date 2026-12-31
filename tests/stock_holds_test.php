@@ -328,11 +328,15 @@ function test_stock_holds_submit_releases_on_way_back()
 // the result of does not, and a definite answer ends that.
 function test_stock_holds_unclear_payment_outlasts_the_cart()
 {
-	pg_assert_contains('created_at = IF(created_at = 0, 0, VALUES(created_at))', stock_holds_test_source('includes/fn/stock_holds.php'), 'a second try that ends on its way leaves the mark');
-
 	$submit = stock_holds_test_source('submit_order.php');
 	$answered = strpos($submit, "pg_stock_hold_unclear(\$payment_order_id, \$payment_answer['unclear']);");
 	pg_assert_true(($answered !== false) && ($answered < strpos($submit, "if (!\$payment_answer['success']) {")), 'every answer says whether it is known');
+
+	// A submit placed the units again, without the mark. The first payment's
+	// answer is the answer of this submit, so the same line marks them.
+	$earlier = strpos($submit, "\$payment_answer = \$payment_earlier['answer'];");
+	pg_assert_true(($earlier !== false) && ($earlier < $answered), 'an earlier payment that still gives no answer is marked too');
+	pg_assert_same(false, strpos(substr($submit, $earlier, $answered - $earlier), 'pg_stock_hold_release'), 'nothing frees them before');
 
 	$busy = stock_holds_test_between($submit, 'if (!pg_payment_order_lock($payment_order_id)) {', 'exit();');
 	pg_assert_contains('pg_stock_hold_unclear($payment_order_id, true);', $busy, 'the other request may be paying');
@@ -369,7 +373,16 @@ function test_stock_holds_unclear_payment_outlasts_every_way_back()
 		'another visit' => array('unclear' => array('closed', 2), 'then refused' => array('opened', 0), 'nobody to ask' => array('opened', 2), 'left' => array('closed', 2)),
 		'own payment'   => array('unclear' => array('opened', 2), 'then refused' => array('opened', 0), 'nobody to ask' => array('opened', 2), 'left' => array('opened', 0)),
 	) as $way => $expected) {
-		pg_assert_same($expected + array('another order' => 5), $run[$way] ?? null, $way . ': ' . implode("\n", $out));
+		// Placing lifts the mark; the try that ends without an answer sets it.
+		$expected += array(
+			'submitted again' => array(2, 0, 0, 'unclear'), 'still unclear' => $expected['unclear'],
+			'charged again'   => array(2, 0, 1, 'unclear'), 'charge unclear' => $expected['nobody to ask'],
+			'another order'   => 5,
+		);
+
+		foreach ($expected as $step => $value) {
+			pg_assert_same($value, $run[$way][$step] ?? null, $way . ', ' . $step . ': ' . implode("\n", $out));
+		}
 	}
 }
 

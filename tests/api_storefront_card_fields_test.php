@@ -191,6 +191,7 @@ class StorefrontCardSite
 			'log'      => $note('log'),
 			'alert'    => $note('alert'),
 			'unhold'   => $note('hold freed'),
+			'unsure'   => $note('kept'),
 			'forget'   => $note('forgot'),
 			'address'  => function ($token) { return 'https://site.example/payment_return.php?to=' . (pg_api_payment_return_read($token, 'key') ? 'signed' : 'bad'); },
 			'key'      => function () { return 'key'; },

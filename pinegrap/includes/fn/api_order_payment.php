@@ -107,6 +107,9 @@ function pg_api_order_payment_io()
         'recurring' => 'pg_payment_order_recurring',
         'fee'     => 'pg_payment_fee_record',
         'unhold'  => 'pg_stock_hold_release',
+        'unsure'  => function ($order_id) {
+            pg_stock_hold_unclear($order_id, true);
+        },
         'forget'  => function ($order) {
             $file = pg_order_under_payment_file($order);
 
@@ -257,6 +260,10 @@ function pg_api_order_payment_failed($order, $answer, $driver, $return, array $i
         if ($line !== '') {
             $io['alert']($line, $order);
         }
+
+        // Placing the units again took the mark off: an earlier payment that
+        // still gives no answer sets it once more, as a new charge does.
+        $io['unsure']((int) $order['id']);
 
         return array('status' => 'unclear', 'error' => $answer['error']);
     }

@@ -7,8 +7,16 @@
  * stock_holds (2026.11.0, 11.0.253): the order, the product, the stock
  * location (0 on a site without locations), the units, expires_at and
  * created_at. One row per order, product and location; placing again
- * replaces the order's rows. created_at 0 marks the units of an order that may
- * have been paid (pg_stock_hold_unclear()).
+ * replaces the order's rows.
+ *
+ * created_at 0 is a mark, not a time: the order's payment was asked and no
+ * answer came, so the units stay when the shopper returns to the cart. Only
+ * pg_stock_hold_unclear() sets it and only pg_stock_hold_release_left() reads
+ * it. Placing again writes the time and so lifts the mark; a try that ends
+ * without an answer sets it again, also when no new charge was sent because
+ * the first payment, asked before it, still gives none. The mark never moves
+ * expires_at, and nothing about the payment is decided from it: a product
+ * without stock tracking has no row, and rows are swept.
  *
  * A row is a claim, never a stock figure: products.inventory_quantity and
  * the per-location rows are read here, never written. Units free for an
@@ -485,7 +493,7 @@ function pg_stock_hold_place($order_id)
             db(
                 "INSERT INTO stock_holds (order_id, product_id, location_id, quantity, expires_at, created_at)
                 VALUES ('" . $order_id . "', '" . (int) $product_id . "', '" . (int) $row_location . "', '" . (int) $units . "', '" . ($now + PG_STOCK_HOLD_MINUTES * 60) . "', '" . $now . "')
-                ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), expires_at = VALUES(expires_at), created_at = IF(created_at = 0, 0, VALUES(created_at))");
+                ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), expires_at = VALUES(expires_at), created_at = VALUES(created_at)");
         }
 
         db("SELECT RELEASE_LOCK('" . $lock . "')");
