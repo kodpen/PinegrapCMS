@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the product import's marketplace queue: an import that writes
- * price, extra shipping, stock or the enabled flag queues each product it
+ * price, extra shipping, stock, the enabled flag or a content queues each product it
  * updated for the connected marketplaces, as every other stock and price
  * writer does through pg_marketplace_product_changed(). Before, the import
  * queued nothing and the marketplaces kept the old price and stock.
@@ -26,6 +26,9 @@ function test_products_import_marketplace_columns()
 	pg_assert_true(pg_products_import_marketplace_columns(array('name', 'inventory_quantity')), 'stock');
 	pg_assert_true(pg_products_import_marketplace_columns(array('name', 'inventory')), 'tracking');
 	pg_assert_true(pg_products_import_marketplace_columns(array('enabled', 'name')), 'enabled');
+	// Merchant Center is told the content a price per kilo or litre is for.
+	pg_assert_true(pg_products_import_marketplace_columns(array('name', 'content_amount')), 'content amount');
+	pg_assert_true(pg_products_import_marketplace_columns(array('content_unit', 'name')), 'content unit');
 	pg_assert_false(pg_products_import_marketplace_columns(array('name', 'short_description', 'full_description')), 'texts only');
 	pg_assert_false(pg_products_import_marketplace_columns(array()), 'no columns');
 }
