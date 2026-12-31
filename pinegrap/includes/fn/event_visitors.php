@@ -128,7 +128,7 @@ function pg_event_visitors_rows(array $event_ids)
     }
 
     $series = pg_event_ticket_checkins_ready();
-    $entered = $series ? " AND NOT EXISTS (SELECT 1 FROM event_ticket_checkins WHERE event_ticket_checkins.ticket_id = event_tickets.id)" : '';
+    $entered = $series ? " AND NOT EXISTS (SELECT 1 FROM event_ticket_checkins WHERE (event_ticket_checkins.ticket_id = event_tickets.id) AND (event_ticket_checkins.recurrence_number = event_tickets.recurrence_number))" : '';
     $kept = pg_schema_has('order_items', 'piece_places');
     $size = $kept ? 'order_items.piece_places' : 'NULL';
     $line = $kept ? "

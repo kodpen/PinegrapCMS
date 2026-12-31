@@ -29,6 +29,9 @@ module: booking_cancel_order
 - `booking_manage.php` says it in the cancel question, "Its unpaid order is cancelled too.", or that the order stays and whom to ask.
 - One message: the booking's own, with "Its unpaid order was cancelled too."; the order's cancellation e-mail is left out. Where no booking e-mail goes (profile off), the order's own goes as for any order.
 
+## What if money arrives while the booking is cancelled?
+- Whichever is written first stands: an order paid by then stays, a booking cancelled by then gets the payment recorded. A cancel between the payment's read and its write of the booking is written again (`pg_booking_deposit_mark_again()`, #23917); before, the booking kept "Deposit not paid" beside a paid order.
+
 ## What if money arrives after the cancel?
 - It is recorded on the cancelled order and on the booking (`record` of `pg_booking_deposit_outcome()`), never books again, and the order shows money to give back ([[booking-deposit-late-payment]]).
 - A cancelled booking is never set back (`pg_booking_can_move()`): the same hour is booked again with an order of its own. Restoring the order on its own screen does not bring the booking back ([[order-restore]]), and the lists then mark it.
