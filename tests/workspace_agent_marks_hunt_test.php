@@ -104,3 +104,14 @@ function test_workspace_agent_marks_hunt_tag_of_one_switched_off()
 		pg_assert_contains('ws_agent_tags_drawn(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' draws tags with it');
 	}
 }
+
+function test_workspace_agent_marks_hunt_paused_assistant_is_not_ready()
+{
+	$row = array('agent' => array('id' => 17, 'kind' => 'model', 'handle' => 'gem', 'name' => 'Gem', 'status' => 'paused'), 'wake_rule' => 'mention');
+	$paused = ws_channel_member_agent($row, 1700000000, array());
+
+	pg_assert_same(array('', '', 'paused'), array($paused['seen'], $paused['seen_rest'], $paused['state']));
+
+	$row['agent']['status'] = 'active';
+	pg_assert_same(lang('Always ready'), ws_channel_member_agent($row, 1700000000, array())['seen']);
+}
