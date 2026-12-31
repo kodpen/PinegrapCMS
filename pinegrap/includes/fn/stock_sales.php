@@ -320,13 +320,15 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     // The orders that already wait take the units first, as they take goods
     // that come in: one freed unit on open sale would also end a pre-order
-    // that is still owed. Not while the line's own order stands (it is about
-    // to be deleted, or a marketplace drops one line of it): the order would
-    // take back what it gives. A refund's units ($serves) it owes no more.
+    // that is still owed. Not while the line's own order stands (a
+    // marketplace drops one line of it): the order would take back what it
+    // gives. A refund's units ($serves) it owes no more, and an order that is
+    // being deleted takes none (pg_stock_waiting_leaving()).
     $table_name = ($table === 'order_item_components') ? 'order_item_components' : 'order_items';
-    $status = (string) db_value("SELECT orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
+    $order = db_item("SELECT orders.id, orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
+    $leaves = $order && function_exists('pg_stock_waiting_leaving') && (pg_stock_waiting_leaving() === (int) $order['id']);
 
-    if ($serves || ($status === 'cancelled')) {
+    if ($serves || $leaves || ($order && ((string) $order['status'] === 'cancelled'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
         if ((pg_stock_give_waiting($product_id, $before) > 0) && ($location !== null)) {
