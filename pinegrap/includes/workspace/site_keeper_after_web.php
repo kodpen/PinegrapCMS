@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Whether the right can be given and used at all; one line, held by a test. */
 if (!defined('WS_KEEPER_AFTER_WEB_OPEN')) {
     define('WS_KEEPER_AFTER_WEB_OPEN', true);
@@ -490,8 +492,8 @@ function ws_keeper_after_web_listing($row, $text = 0)
 
 /**
  * Do the links of a text lead to the site or to an address the run read?
- * One that writes a mail or calls a number does not. Pure but for the site's
- * own address.
+ * One that writes a mail or calls a number does not, and neither do those of a
+ * text that could not be read whole. Pure but for the site's own address.
  *
  * @param string   $text
  * @param string[] $read
@@ -504,7 +506,7 @@ function ws_keeper_after_web_links($text, $read)
     $site = pg_link_resolve_env();
     $site['host'] = defined('HOSTNAME_SETTING') ? (string) HOSTNAME_SETTING : $site['host'];
 
-    foreach (ws_keeper_links_in($text) as $link) {
+    foreach (ws_keeper_links_in($text, $whole) as $link) {
         $result = pg_link_parse($link, $site)['result'];
 
         if (($result === null) || in_array($result['class'], array('anchor', 'self'), true)) {
@@ -516,7 +518,7 @@ function ws_keeper_after_web_links($text, $read)
         }
     }
 
-    return true;
+    return $whole;
 }
 
 /**
@@ -538,7 +540,7 @@ function ws_keeper_after_web_files($value)
 
         $one = is_array($one) ? ($one['file'] ?? ($one['id'] ?? null)) : $one;
 
-        if (is_string($one) && preg_match('/^[mp][1-9]\d*$/D', $one)) {
+        if (is_string($one) && ws_keeper_reading('match', '/^[mp][1-9]\d*$/D', $one, $read)) {
             continue;
         }
 
@@ -593,7 +595,7 @@ function ws_keeper_page_rows($id)
     $row = (array) db_item("SELECT * FROM page WHERE page_id = '" . (int) $id . "'");
 
     foreach (array_keys($row) as $name) {
-        if (preg_match('/^(?:seo_|page_(?:timestamp|user|folder|notes_at)$)/', (string) $name)) {
+        if ((strpos((string) $name, 'seo_') === 0) || in_array($name, array('page_timestamp', 'page_user', 'page_folder', 'page_notes_at'), true)) {
             unset($row[$name]);
         }
     }
