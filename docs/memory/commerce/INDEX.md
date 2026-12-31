@@ -331,7 +331,7 @@
 - container-packing.md: How checkout packs cart items into shipping containers for a real-time rate (shipping.php, includes/fn/container_packing.php): which items go in, the BoxPacker box and item
 - cooking-school-hunt.md: Bug hunt of a cooking school's season (2026-12-28, #22969), from the gift voucher to the month's report: answers of a returned place, store credit after a till paid back; read clean, left
 - cosmetics-maker-hunt.md: Bug hunt of a small cosmetics maker's three months: shades as variants, a set with a gift and samples, the refill subscription, salon prices, a batch, a launch, one stock; fixed, clean, left [decision: decisions-made-schema-136.md]
-- counter-hand-over-hunt.md: Bug hunt of goods sold at the counter and handed over later (2026-12-31): the hand-over and its take-back, the "To hand over" filter, proofs, returns, the delivery note's lines
+- counter-hand-over-hunt.md: Bug hunt of goods sold at the counter and handed over later (2026-12-31): the hand-over and its take-back, the "To hand over" filter, proofs, returns, the delivery note's lines [decision: decisions-made-product-494.md]
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
 - counter-sale-base-currency.md: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now, or the picked customer's agreed price
@@ -348,7 +348,8 @@
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
 - counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in [decision: here]
 - counter-sale-phone.md: Counter sale (add_order.php) on a phone: no F2/F4/F9 hints without a keyboard, one "Complete the sale" with the floating bar, placeholder "Barcode or product" (#12930)
-- counter-sale-preorder.md: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order [decision: here]
+- counter-sale-preorder.md: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order [decision: decisions-made-product-494.md]
+- counter-sale-refund-by-lines.md: A counter sale paid without a payment service is refunded by lines on View Order: the money is given from the till and recorded; which orders, how much, the ERP's hand-over, who may [decision: decisions-made-product-494.md]
 - counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629) [decision: here]
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
@@ -873,6 +874,7 @@
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
 - order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md, decisions-made-product-462.md, decisions-made-product-466.md]
 - order-preview-asks-billing-rule.md: The Order Preview of a site without a billing page asks the e-mail address, name, phone and, where needed, the address: what, how it is checked and written, the tax, pages drawn before (#23872)
+- order-preview-asks-billing-widget.md: The designer's Order Preview widget asks the buyer's details on a site without a billing page: where the block stands in a saved tree, what each payment service is sent (#23925)
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
 - order-preview-receipt-hunt.md: Bug hunt of the customer's order preview and receipt after the reverse-charge note (2026-12-05, PR #13585): four faults fixed, what read clean, what was left
 - order-preview-receipt-warnings.md: Why the built-in Order Preview and Order Receipt layouts write no PHP warnings on an empty cart, an order without shipping, items that are not shipped or a receipt page without its settings row

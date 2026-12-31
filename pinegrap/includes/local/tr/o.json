@@ -645,6 +645,7 @@
     "On this server": "Bu sunucuda",
     "On this server an animation or a video saved as {formats} is made by the server too, with nobody in the panel; the others by an open panel, a long one only on \"Draw the waiting pictures\".": "Bu sunucuda {formats} olarak kaydedilmiş bir animasyonu veya videoyu, panelde kimse yokken sunucu da yapar; diğerlerini açık bir panel yapar, uzun olanı yalnızca \"Bekleyen görselleri çiz\" ekranında.",
     "On this site": "Bu sitede",
+    "On this site a refund cannot pick lines: that needs the ERP. To give the money of a single unit back, the whole sale has to be cancelled.": "Bu sitede iade satır seçemez; bunun için ERP gerekir. Tek bir adedin parasını geri vermek için satışın tamamı iptal edilir.",
     "On time": "Zamanında",
     "On time {var:1}% across the country": "Ülke genelinde zamanında teslim %{var:1}",
     "On time {var:1}% in {var:2}": "{var:2} içinde zamanında teslim %{var:1}",

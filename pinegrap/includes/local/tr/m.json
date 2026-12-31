@@ -1711,6 +1711,7 @@
     "Money due by": "Paranın son ödeme günü",
     "Money due by {var:1}": "Para en geç {var:1} tarihinde ödenmeli",
     "Money given back": "Geri ödenen para",
+    "Money given back at the counter is recorded in the tills, which needs the ERP cash right.": "Kasada geri verilen para kasalara kaydedilir; bunun için ERP kasa yetkisi gerekir.",
     "Money going out to a supplier. The till goes down and what you owe them goes down with it.": "Tedarikçiye giden para. Kasa azalır, ona olan borcunuz da azalır.",
     "Money going out: the till falls and what you owe the account falls with it.": "Çıkan para: kasa azalır, cariye olan borcunuz da azalır.",
     "Money has been allocated to this document, so it cannot be cancelled: take its allocations off under Settlement first.": "Bu belgeye para tahsis edildi, bu yüzden iptal edilemez: önce Kapatma bölümünde tahsisleri kaldırın.",

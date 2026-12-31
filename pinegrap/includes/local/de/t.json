@@ -9086,6 +9086,7 @@
     "The picture this file had before is no longer kept, so it cannot be put back.": "Das vorherige Bild dieser Datei wird nicht mehr aufbewahrt, daher kann es nicht zurückgesetzt werden.",
     "The picture was not attached to the task: {var:1}": "Das Bild wurde nicht an die Aufgabe angehängt: {var:1}",
     "The picture was placed.": "Das Bild wurde platziert.",
+    "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "Das Bild wurde inzwischen mit anderen Texten gespeichert: Das sind jetzt seine Texte. Was Sie für die noch vorhandenen geschrieben haben, bleibt erhalten. Sehen Sie sie durch und speichern Sie erneut.",
     "The picture {var:1} cannot be read as a JPEG, PNG or WebP file of up to 10 MB, so it cannot be uploaded to TikTok Shop.": "Das Bild {var:1} kann nicht als JPEG-, PNG- oder WebP-Datei bis 10 MB gelesen werden und daher nicht zu TikTok Shop hochgeladen werden.",
     "The picture {var:1} cannot be read as a JPEG, PNG, GIF or WebP file, so it cannot be uploaded to Etsy.": "Das Bild {var:1} kann nicht als JPEG-, PNG-, GIF- oder WebP-Datei gelesen werden und daher nicht zu Etsy hochgeladen werden.",
     "The picture {var:1} was not fetched: {var:2}": "Das Bild {var:1} wurde nicht abgerufen: {var:2}",

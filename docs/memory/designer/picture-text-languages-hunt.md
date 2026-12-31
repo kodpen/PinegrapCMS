@@ -1,6 +1,6 @@
 ---
 name: picture-text-languages-hunt
-description: Bug hunt of a picture's texts in the Artifact Canvas's Languages list (2026-12-31, #23842): a draw from an earlier document, the button after a first text, names in a still of scenes; what read clean
+description: Bug hunts of a picture's texts in the Languages list (2026-12-31, #23842, #23926): a draw from an earlier document, an open row over a picture saved again; what read clean, what is left
 module: picture_translation
 ---
 
@@ -16,7 +16,18 @@ module: picture_translation
 - The page: og:image, its size, the JSON-LD and the picture itself follow a drawn, an emptied and a resized picture (tried on a product page).
 - In a sandbox at 1,440 and 390 px, light and dark: no translation, the longest text, a refused text, a lost connection, the question on leaving, 60 texts, a language added later.
 
+## What did the second hunt fix (2026-12-31, #23926)?
+- An open row kept the texts it was opened with: after Ctrl+S or a colleague's save it showed words the picture no longer had and lacked the new ones, and "Save texts" was refused (409) until the list was closed, which lost everything typed. The row now follows the list (`core/picture-text-languages-fresh.md`).
+- A still with the same words in two layers said "3 texts are not translated" over two boxes; a row counts strings now (`pg_picture_tr_text_counts()`).
+- "Changes not saved yet are not in these pictures." stayed after Ctrl+S had saved them under the open list.
+- A source written right to left stood in the panel's direction, its "!" on the wrong side; source and box have `dir="auto"`.
+
+## What did the second hunt walk and find sound?
+- In a sandbox: an animation (two texts, its copy made while the row stood open and was typed in), a photo (typed, drawn, emptied), a signed-out session (the words stay, saved after signing in again), a language switched off and on, a picture moved, saved and closed (its language drawn again), an emoji, "<3", a line break, a member without the role at 390 px, dark.
+- In code: a file's copy takes its texts with it (`pg_file_versions_copy()`); a binned file's save is refused by `pg_picture_tr_source_file()`.
+
 ## What is left?
-- An animation's copy and a photo were read in code, not made again in the sandbox.
+- "Same" on a source that itself reads as a tag ("Size <M> only") is refused with the check's sentence: the shared save's rule (`core/picture-text-translation-hand.md`).
+- A language switched off while its row stands open answers "Invalid request."; the typed words stay in the boxes.
 
 Related: docs/memory/core/picture-text-languages-texts.md, docs/memory/core/picture-translation-hunt.md

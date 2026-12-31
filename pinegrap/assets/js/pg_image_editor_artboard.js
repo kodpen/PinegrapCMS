@@ -2194,12 +2194,14 @@
         // An animation's note, and the line of one saved before its save
         // was kept, are set once the list is read (showLanguages()).
         this.langNoteEl = el('p', { class: 'pgie-note', text: langNote(this.langData) });
+        // Gone once Ctrl+S saved them under the open list.
+        this.langUnsavedEl = el('p', { class: 'pgie-note pgie-langwarn', text: t('langUnsaved'), hidden: !this.dirty });
         this.langOldEl = el('p', { class: 'pgie-note pgie-langwarn', text: t('langAnimOld'), hidden: true });
         this.confirmBox = el('div', { class: 'pgie-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-lang-title' }, [
             el('div', { class: 'pgie-confirm-box pgie-langbox' }, [
                 el('div', { class: 'pgie-importhead' }, [el('h2', { id: 'pgie-lang-title', text: t('languages') }), close]),
                 this.langNoteEl,
-                this.dirty ? el('p', { class: 'pgie-note pgie-langwarn', text: t('langUnsaved') }) : null,
+                this.langUnsavedEl,
                 this.langOldEl,
                 this.langList,
                 el('div', { class: 'pgie-langfoot' }, [this.langStatus, this.langAll])
@@ -2283,6 +2285,7 @@
         if (this.langNoteEl) {
             this.langNoteEl.textContent = langNote(data);
             this.langOldEl.hidden = makes;
+            this.langUnsavedEl.hidden = !this.dirty;
         }
 
         if (!data || !data.words || !data.languages.length) {
