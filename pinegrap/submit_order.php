@@ -158,6 +158,12 @@ function submit_order($type) {
 
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
+            // The buyer comes back to the page with what was typed on it.
+            if (($type == 'order preview') && isset($_POST['billing_asked']) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+                pg_order_preview_billing_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+            }
+
             $ask_shipping_again($incomplete_recipient_id, $shipping_changes);
         }
 

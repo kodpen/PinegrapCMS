@@ -60,14 +60,23 @@ function pg_order_billing_write($order_id, array $values)
  * asks: the name, the company, the phone and the e-mail address of the
  * buyer's own contact, with which the billing page starts its form. What the
  * order holds already stays. The address is left out: it decides the tax, and
- * the buyer has seen the total without it. Pure.
+ * the buyer has seen the total without it. An order for another person than
+ * the contact names takes no salutation and no company, and gives back those
+ * an earlier call took. Pure.
  *
  * @param array $order   the columns below, of the order
  * @param array $contact salutation, first_name, last_name, company, business_phone, email_address
+ * @param array $taken   column => value an earlier call took for this order
  * @return array column => value, only what the order takes
  */
-function pg_order_billing_from_contact(array $order, array $contact)
+function pg_order_billing_from_contact(array $order, array $contact, array $taken = array())
 {
+    $name = function ($first, $last) {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $first . ' ' . $last)), 'UTF-8');
+    };
+    $buyer = $name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '');
+    $own = $name($contact['first_name'] ?? '', $contact['last_name'] ?? '');
+    $other = ($buyer !== '') && ($own !== '') && ($buyer !== $own);
     $from = array(
         'billing_salutation'    => 'salutation',
         'billing_first_name'    => 'first_name',
@@ -80,6 +89,14 @@ function pg_order_billing_from_contact(array $order, array $contact)
 
     foreach ($from as $column => $contact_column) {
         $value = trim((string) ($contact[$contact_column] ?? ''));
+
+        if ($other && in_array($column, array('billing_salutation', 'billing_company'), true)) {
+            if (isset($taken[$column]) && ($taken[$column] !== '') && ($taken[$column] === (string) ($order[$column] ?? ''))) {
+                $takes[$column] = '';
+            }
+
+            continue;
+        }
 
         if (($value === '') || (trim((string) ($order[$column] ?? '')) !== '')) {
             continue;
@@ -108,9 +125,12 @@ function pg_order_billing_unasked_write($order_id, $contact_id)
         ? db_item("SELECT salutation, first_name, last_name, company, business_phone, email_address FROM contacts WHERE id = '" . (int) $contact_id . "'")
         : null;
     $order = $contact ? db_item("SELECT " . implode(', ', pg_order_billing_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'") : null;
-    $takes = $order ? pg_order_billing_from_contact($order, $contact) : array();
+    $kept = $_SESSION['ecommerce']['billing_from_contact'] ?? null;
+    $taken = (is_array($kept) && ($kept['order_id'] === (int) $order_id)) ? $kept['values'] : array();
+    $takes = $order ? pg_order_billing_from_contact($order, $contact, $taken) : array();
 
     if ($takes) {
+        $_SESSION['ecommerce']['billing_from_contact'] = array('order_id' => (int) $order_id, 'values' => $takes + $taken);
         db_q('UPDATE orders SET ' . implode(' = ?, ', array_keys($takes)) . ' = ? WHERE id = ?', array_merge(array_values($takes), array((string) (int) $order_id)));
     }
 }
