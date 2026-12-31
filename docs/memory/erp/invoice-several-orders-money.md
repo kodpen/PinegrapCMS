@@ -23,7 +23,7 @@ The three rules are in `invoice-several-orders.md`; this file says how the code 
 - The aging list and the invoice keep the whole open sum: the books have no receipt.
 
 ## What does the customer read in My Invoices?
-- One row, open by what the reminders ask: the unpaid orders' totals, never more than is open (`erp_storefront_documents()` over `erp_overdue_unpaid_documents()`); an invoice dated after today too. Before, the row asked for the whole sum.
+- One row, open by what the reminders ask: the unpaid orders' totals, never more than is open (`erp_storefront_documents()` over `erp_overdue_unpaid_documents()`); an invoice dated after today too.
 
 ## Whose is store credit given on such an invoice?
 - One order's: the caller of `erp_store_credit_given()` names `order_id`; without it, or with one not on the invoice, nothing is given. The entry is `doc_type` `store_credit_order` and `doc_id` the order.
