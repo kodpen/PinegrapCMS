@@ -1,7 +1,7 @@
 ---
 name: erp-opening-lines-day
 description: The day an account's opening balance in lines is booked on is corrected for all lines at once (Opening balances, "In lines", "Opening day"; API opening_date): refusals, the rate, the log, reminders
-module: erp_opening_change
+module: erp_opening_lines_day
 ---
 
 ## How is a wrong opening day of lines corrected?
