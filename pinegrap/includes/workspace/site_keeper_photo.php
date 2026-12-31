@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Photos a job keeps the numbers of; the oldest give way. */
 define('WS_KEEPER_PHOTO_FINDS', 200);
 
@@ -105,12 +107,13 @@ function ws_keeper_photo_numbered($finds, $records, $q)
  * Whether the site's Content rules ask that its pictures are drawn, or that
  * no photo is used: a line that names a drawing beside a cover or a picture,
  * or a photo with a no. A line that asks for photos and against drawings does
- * not. Pure.
+ * not. Rules that could not be read to their end leave no photo either. Pure.
  *
  * @param string $rules ws_content_rules()
+ * @param bool   $read  ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_photo_ruled_out($rules)
+function ws_keeper_photo_ruled_out($rules, &$read = null)
 {
     $draw = '(?:draw|illustrat|vector|cizim|cizil|cizgi|ciz(?:in|er|sin|ilsin)|illustr|illustra|ilustr|zeichn|gezeichn|dessin|dibuj)';
     $picture = '(?:cover|picture|image|visual|kapak|kapag|gorsel|resim|resm|bild|couverture|visuel|portada|imagen)';
@@ -118,22 +121,22 @@ function ws_keeper_photo_ruled_out($rules)
     // A no stands before what it is about in most languages, after it in Turkish.
     $before = '\b(?:no|not|never|avoid|don\'?t|kein\w*|nie\w*|ohne|pas|jamais|sans|aucune?|sin|nunca|ningun\w*)\W+(?:\w+\W+){0,2}?\w*';
     $after = '\w*\W+(?:\w+\W+){0,1}?(?:yasak|kullanma|kullanilma|olmasin|olmaz|degil|koyma|istemi|haric)';
-    $against = function ($word, $line) use ($before, $after) {
-        return (bool) preg_match('/' . $before . $word . '|' . $word . $after . '/', $line);
+    $against = function ($word, $line) use ($before, $after, &$read) {
+        return (bool) ws_keeper_reading('match', '/' . $before . $word . '|' . $word . $after . '/', $line, $read);
     };
 
-    foreach (preg_split('/[\r\n]+|(?<=[.!?;])\s+/u', (string) $rules, -1, PREG_SPLIT_NO_EMPTY) ?: array() as $line) {
+    foreach (ws_keeper_reading('split', '/[\r\n]+|(?<=[.!?;])\s+/u', $rules, $read, PREG_SPLIT_NO_EMPTY) as $line) {
         // Letters without their marks, so that each language is met in one form.
         $line = strtr(mb_strtolower(strtr($line, array('İ' => 'i', 'I' => 'i')), 'UTF-8'), array('ı' => 'i', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n', '’' => "'"));
-        $named = (bool) preg_match('/' . $photo . '/', $line);
-        $drawn = preg_match('/' . $draw . '/', $line) && ($named || preg_match('/' . $picture . '/', $line)) && !$against($draw, $line);
+        $named = (bool) ws_keeper_reading('match', '/' . $photo . '/', $line, $read);
+        $drawn = ws_keeper_reading('match', '/' . $draw . '/', $line, $read) && ($named || ws_keeper_reading('match', '/' . $picture . '/', $line, $read)) && !$against($draw, $line);
 
         if ($drawn || ($named && $against($photo, $line))) {
             return true;
         }
     }
 
-    return false;
+    return !$read;
 }
 
 /**
@@ -154,7 +157,12 @@ function ws_keeper_photo_closed($job)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
-    return ws_keeper_photo_ruled_out(ws_content_rules()) ? 'The site\'s Content rules ask for drawn pictures, so this job takes no photo. Go on without a picture where none can be drawn.' : '';
+    if (!ws_keeper_photo_ruled_out(ws_content_rules(), $read)) {
+        return '';
+    }
+
+    return $read ? 'The site\'s Content rules ask for drawn pictures, so this job takes no photo. Go on without a picture where none can be drawn.'
+        : 'The site\'s Content rules could not be read to their end, so this job takes no photo. Go on without a picture.';
 }
 
 /**
