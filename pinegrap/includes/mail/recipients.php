@@ -19,7 +19,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Adds addresses to a message with addAddress, addCC, addBCC or addReplyTo.
- * One PHPMailer refuses is left out; a blank one is passed over.
+ * One PHPMailer refuses is left out; a blank one is passed over. A domain in
+ * letters beyond ASCII is added in the xn-- form it is sent to: PHPMailer
+ * would keep such an address aside until it writes the message, where a
+ * malformed one stops the whole message, and a sending service, which is
+ * handed the message before that, would never see it.
  *
  * @param PgMailMessage $mail
  * @param string        $method
@@ -39,7 +43,13 @@ function pg_mail_add_people($mail, $method, $addresses, $name, array &$left_out)
         }
 
         try {
-            $mail->$method($address, $name);
+            $sent_to = pg_email_one_spelling(trim((string) $address));
+
+            if (preg_match('/@.*[\x80-\xFF]/s', $sent_to) === 1) {
+                throw new \PHPMailer\PHPMailer\Exception(trim((string) ($mail->getTranslations()['invalid_address'] ?? 'Invalid address:')) . ' ' . $address);
+            }
+
+            $mail->$method($sent_to, $name);
             $added = true;
         } catch (\PHPMailer\PHPMailer\Exception $e) {
             $refusal = $refusal ?: $e;

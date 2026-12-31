@@ -151,3 +151,58 @@ function test_mail_for_the_rest_of_the_recipients()
 	pg_assert_false(isset($rest['outcome_ref']) || isset($rest['on_outcome']));
 	pg_assert_same('S', $rest['subject']);
 }
+
+// A sending service is handed the message before PHPMailer writes it, and by
+// then an address with letters beyond ASCII in its domain is among the
+// recipients, in the spelling that is sent to.
+function test_mail_address_in_letters_reaches_a_sending_service()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_transport.php';
+
+	list($mail) = _mail_partly_message(array());
+	$left_out = array();
+
+	pg_mail_add_people($mail, 'addAddress', array('ok@example.com', 'ali@çiçek.example'), '', $left_out);
+	pg_mail_add_people($mail, 'addBCC', 'shop@çiçek.example', '', $left_out);
+	pg_mail_add_people($mail, 'addReplyTo', 'reply@çiçek.example', '', $left_out);
+
+	$message = pg_mail_transport_message($mail, 'system');
+
+	pg_assert_same(array('ok@example.com', 'ali@xn--iek-1lab.example'), array_column($message['to'], 0));
+	pg_assert_same(array('shop@xn--iek-1lab.example'), array_column($message['bcc'], 0));
+	pg_assert_same(array('reply@xn--iek-1lab.example'), array_column($message['reply_to'], 0));
+	pg_assert_same(array(), $left_out);
+}
+
+// A domain in letters that is no domain is left out as any other address
+// nothing can be sent to: it does not stop the message.
+function test_mail_malformed_domain_in_letters_is_left_out()
+{
+	list($mail, $server) = _mail_partly_message(array());
+	$left_out = array();
+
+	pg_assert_same(null, pg_mail_add_people($mail, 'addAddress', array('ali@çiçek..example', 'ok@example.com'), '', $left_out));
+	// İ would name another domain than the one that was meant.
+	pg_mail_add_people($mail, 'addBCC', array('ali@ÇİÇEK.example', 'ali@çi çek.example'), '', $left_out);
+
+	pg_assert_true($mail->send());
+	pg_assert_same(array(array('ok@example.com')), $server->sent);
+	pg_assert_same(array('ali@çiçek..example', 'ali@ÇİÇEK.example', 'ali@çi çek.example'), array_keys($left_out));
+
+	list($alone) = _mail_partly_message(array());
+	pg_assert_true(pg_mail_add_people($alone, 'addAddress', 'ali@çiçek..example', '', $left_out) instanceof \Exception);
+}
+
+// One mailbox written in both spellings gets one message.
+function test_mail_same_address_in_two_spellings_is_sent_once()
+{
+	list($mail, $server) = _mail_partly_message(array());
+	$left_out = array();
+
+	pg_mail_add_people($mail, 'addAddress', array('ali@çiçek.example', 'Ali@xn--iek-1lab.example'), '', $left_out);
+	pg_mail_add_people($mail, 'addBCC', ' ali@Çiçek.example ', '', $left_out);
+
+	pg_assert_true($mail->send());
+	pg_assert_same(array(array('ali@xn--iek-1lab.example')), $server->sent);
+	pg_assert_same(array(), $left_out);
+}
