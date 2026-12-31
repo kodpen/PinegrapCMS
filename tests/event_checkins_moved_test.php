@@ -76,6 +76,34 @@ function test_event_checkins_moved_back_or_not_at_all()
 		pg_event_checkins_moved($entries, $before, event_checkins_moved_test_weeks('2026-12-21', 9), '2026-12-28'));
 }
 
+// An event made a series: a ticket used on its one evening is entered on that day, wherever it stands in the series.
+function test_event_checkins_moved_used_before_the_series()
+{
+	$used = array(
+		array('id' => -4, 'ticket_id' => 4, 'recurrence_number' => 0, 'day' => '2026-12-28'),
+		array('id' => -5, 'ticket_id' => 5, 'recurrence_number' => 0, 'day' => '2026-12-28'),
+	);
+
+	pg_assert_same(array('move' => array(), 'drop' => array()),
+		pg_event_checkins_moved($used, array(), event_checkins_moved_test_weeks('2026-12-28'), '2026-12-28'));
+	pg_assert_same(array('move' => array(-4 => 2, -5 => 2), 'drop' => array()),
+		pg_event_checkins_moved($used, array(), event_checkins_moved_test_weeks('2026-12-14'), '2026-12-28'));
+
+	// The series starts on a later day: nobody was there yet.
+	pg_assert_same(array('move' => array(), 'drop' => array(-4, -5)),
+		pg_event_checkins_moved($used, array(), event_checkins_moved_test_weeks('2027-01-04'), '2026-12-28'));
+}
+
+// Two entries of a ticket told to be of one day stay one a date.
+function test_event_checkins_moved_one_entry_a_date()
+{
+	pg_assert_same(array('move' => array(-4 => 1), 'drop' => array(7)),
+		pg_event_checkins_moved(array(
+			array('id' => -4, 'ticket_id' => 4, 'recurrence_number' => 0, 'day' => '2026-12-21'),
+			array('id' => 7, 'ticket_id' => 4, 'recurrence_number' => 1, 'day' => '2026-12-21'),
+		), array(), event_checkins_moved_test_weeks('2026-12-14'), '2026-12-28'));
+}
+
 // The event screen, the API and the Workspace read the days before the event is saved and follow after.
 function test_event_checkins_moved_asked_by_every_writer()
 {
