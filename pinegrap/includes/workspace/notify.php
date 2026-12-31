@@ -956,6 +956,12 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-alarm',
             );
 
+        // A change the person set up had more to say than its line.
+        case 'change_said':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+
+            return ws_change_said_inbox_describe($channel, $row, $channel_name, $base) + array('place' => $place);
+
         // A discussion was started about one's message (threads.php).
         case 'thread':
             $thread = function_exists('ws_thread') ? ws_thread((int) $row['channel_id']) : null;

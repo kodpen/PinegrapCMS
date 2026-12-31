@@ -742,7 +742,7 @@ function ws_change_told_beside($message)
     if (!$run && preg_match('/^<#([a-z_]+):(\d+)>/', (string) $message['body'], $tag)) {
         $rows = array_values(array_filter((array) db_items("SELECT * FROM ws_ai_changes
             WHERE request_id = 0 AND message_id = 0 AND channel_id = '" . (int) $message['channel_id'] . "'
-                AND requested_by = '" . (int) $message['sender_id'] . "' AND record_id = '" . (int) $tag[2] . "'
+                AND requested_by = '" . (int) $message['sender_id'] . "' AND record_id = '" . (int) $tag[2] . "' AND decision_message_id = 0
                 AND decided_at BETWEEN '" . ($at - 60) . "' AND '" . $at . "'
             ORDER BY decided_at DESC, id DESC LIMIT 20"), function ($row) use ($types, $tag, &$moment) {
             $moment = $moment ?? (int) $row['decided_at'];
@@ -960,6 +960,13 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
             : ws_bulk_summary_unnamed($fields, $count);
 
         return $undone ? lang('Undone') . ': ' . $text : $text;
+    }
+
+    // The line of a scheduled action or a flow's box (change_said_line.php).
+    $scheduled = json_decode((string) ($change['snapshot'] ?? ''), true)['scheduled'] ?? null;
+
+    if (is_string($scheduled)) {
+        return ws_scheduled_change_said($types, $type, $action, $fields, array(), null, $record_id, array(), $scheduled, '', false)['body'];
     }
 
     $values = array_column($fields, 'to', 'name');

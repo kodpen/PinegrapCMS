@@ -26,7 +26,7 @@ module: assistant_panel
 
 ## Where is there no card?
 - The record drawer's save: in its answer, by the person's own right (`ws_change_said_own()`). Its change is kept, the sentences are not.
-- A scheduled change or a flow's change box in a channel: the run's line, `{{result}}` and the decision hold none; the Site Log has them, and a box without a channel its owner's result. Somebody of the channel with the right reads them nowhere else.
+- A scheduled change or a flow's change box: under its line in the channel, by the same rule ([[scheduled-change-said-in-channel]]).
 
 ## Which symptom did it fix?
 - An approver with every right read only a general line (#23914), and a decision repeated sentences by the right of the changed record alone (#23938).

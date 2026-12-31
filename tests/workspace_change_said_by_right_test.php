@@ -235,6 +235,7 @@ function workspace_change_said_test_writers()
 		'change_return_money.ws_return_invoice_write'        => array(1, 'invoice product'),
 		'change_return_open.ws_return_open_write'            => array(1, 'order'),
 		'change_return_open.ws_return_label_write'           => array(1, 'label'),
+		'change_said_line.ws_change_said_beside'             => array(1, '$type'),
 		'changes.ws_change_apply'                            => array(4, '$type'),
 		'changes.ws_change_write_calendar_event'             => array(1, 'calendar_event'),
 		'changes.ws_change_write_erp_quote'                  => array(1, 'erp_quote invoice'),

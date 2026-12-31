@@ -129,12 +129,19 @@ function ws_talk_line($payload, $place, $now, $origin = '', $parent = null)
     $quiet = ((string) ($payload['kind'] ?? '') === 'system');
     $can_edit = !$quiet && !empty($payload['mine']) && !empty($payload['can_edit']);
     $gone = ws_talk_file_gone($payload);
+    $said = '';
+
+    // What a scheduled change had to say, under its line.
+    if (!empty($payload['said'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+        $said = ws_change_said_lines_html($payload['said']);
+    }
 
     return array(
         'id'        => (int) ($payload['id'] ?? 0),
         'mine'      => !empty($payload['mine']),
         'quiet'     => $quiet,
-        'html'      => (string) ($payload['html'] ?? '') . (($gone !== '') ? '<p>' . h($gone) . '</p>' : ''),
+        'html'      => (string) ($payload['html'] ?? '') . (($gone !== '') ? '<p>' . h($gone) . '</p>' : '') . $said,
         'time'      => (string) ($payload['time'] ?? ''),
         'day'       => date('Y-m-d', $timestamp),
         'day_label' => ws_talk_day_label($timestamp, $now),

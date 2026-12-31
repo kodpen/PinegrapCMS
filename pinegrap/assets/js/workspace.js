@@ -21095,6 +21095,9 @@
 
             main.appendChild(body);
 
+            // What a scheduled change had to say, as a card says it.
+            self.besideNode(main, message.said);
+
             // The card of its first web address, read once by the server
             // (link_preview.php); the server escapes it.
             if (message.link_preview && !message.deleted) {
