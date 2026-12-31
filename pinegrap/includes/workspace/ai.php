@@ -3228,11 +3228,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
     } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['proposals']['memory']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
-        && ws_ai_claims_done($text, $state) && $room) {
+        && empty($state['answer_is_data']) && ws_ai_claims_done($text, $state) && $room) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
         // proposed):
-        // nothing was changed, and the words must not say so.
+        // nothing was changed, and the words must not say so. The fields of
+        // the Site keeper's second check are no such words: its start alone
+        // sets the mark (ws_keeper_second_start()).
         $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer the request alone, without a word on whether anything was changed.');
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
