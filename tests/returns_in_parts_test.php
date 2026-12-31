@@ -140,7 +140,7 @@ function test_returns_in_parts_on_the_erp_lines_of_an_order()
 // lines, so the refund dialog does not offer it a second time.
 function test_returns_in_parts_count_on_the_order_screen()
 {
-	$source = pg_test_function_source('erp_order_refund_lines');
+	$source = pg_test_function_source('pg_order_refund_lines_own');
 
 	pg_assert_contains('pg_return_refunded_quantities($order_id, 0, true)', $source);
 	pg_assert_same(array(1 => 2.0, 2 => 1, 3 => 4), erp_order_refund_add_quantities(array(1 => 1.0, 2 => 1), array(1 => 1, 3 => 4)));

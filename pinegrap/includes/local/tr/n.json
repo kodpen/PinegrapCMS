@@ -2388,6 +2388,8 @@
     "No limit": "Limit yok",
     "No limitations": "Kısıtlama yok",
     "No limits set": "Sınır yok",
+    "No line is chosen: the unit that is still to be handed over or sent goes on waiting for the buyer.": "Satır seçilmedi: henüz teslim edilmemiş veya gönderilmemiş olan 1 adet alıcı için beklemeye devam eder.",
+    "No line is chosen: the {var:1} units that are still to be handed over or sent go on waiting for the buyer.": "Satır seçilmedi: henüz teslim edilmemiş veya gönderilmemiş olan {var:1} adet alıcı için beklemeye devam eder.",
     "No line is linked to a product, so stock and cost are unchanged.": "Hiçbir satır bir ürüne bağlı değil; stok ve maliyet değişmedi.",
     "No line matches these filters.": "Bu filtrelere uyan satır yok.",
     "No line of the file can be recorded. The list below says why.": "Dosyanın hiçbir satırı kaydedilemiyor. Nedenleri aşağıdaki listede.",

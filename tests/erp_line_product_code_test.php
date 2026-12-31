@@ -104,7 +104,9 @@ function test_erp_line_code_tells_the_lines_of_a_refund_and_a_return_apart()
 	unset($source['codes']);
 	pg_assert_true(strpos(erp_order_refund_dialog($source, 7, 0, 15000), '<span dir="ltr">') === false, 'no codes read');
 
-	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_refund_lines'), "'codes' => erp_line_product_codes("), 'an order with and without an invoice');
+	foreach (array('erp_order_refund_lines' => 'an order with an invoice', 'pg_order_refund_lines_own' => 'and without one') as $reader => $said) {
+		pg_assert_contains("'codes' => erp_line_product_codes(", pg_test_function_source($reader), $said);
+	}
 
 	foreach (array('add_erp_return', 'edit_erp_purchase_order') as $screen) {
 		pg_assert_true(preg_match('~erp_line_code_html\(\$\w*codes\[\(int\) \$\w+\[\'product_id\'\]\]~', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php')) === 1, $screen);
