@@ -8,7 +8,7 @@ module: order_membership_back
 - `process_order_cancellation()` calls `pg_order_membership_take_back($order_id)` after the folder access; a return's refund and a refund by lines call it with their units (`order-refund-by-lines-gives-back.md`). Rule: `workflow/decisions-made-product-281.md`, the one of `order-cancel-folder-access.md`, whose pure functions it calls (`pg_order_folder_access_revoked()`, `_left()`, `_bought_until()`, `_held()`).
 - The lines' days x units, less what refunded returns took, come off the end in calendar days (`pg_order_membership_back_plan()`, pure). An end that is today stays: the last day counts.
 - Days other orders paid for stay: `pg_order_membership_bought_lines()` reads the live orders of every contact with the member id, by the contact each renewed (`order-access-contact.md`). A used-up January order cancelled in June leaves June's days. Days staff added stay as well.
-- An end in the past closes the membership as an expiry does: the end is yesterday, the member id stays, the contact leaves the membership contact group at once (not a row a rule wrote, as `membership_job.php`).
+- An end in the past closes the membership as an expiry does: the end is yesterday, or the last day the orders that stay gave when that is over too, the member id stays, the contact leaves the membership contact group at once (not a row a rule wrote, as `membership_job.php`).
 - No end date: nothing is shortened or removed, whoever gave it. A membership that has already ended is left as it is.
 - Contacts with the same member id and the same end moved together at the renewal and move back together; a later end or a lifetime one stays.
 - The membership a reward goal gave (`pg_order_complete_rewards()`) is not days a line sold and stays.
@@ -16,7 +16,7 @@ module: order_membership_back
 ## Which orders are left out?
 - Marketplace orders: their import completes no lines, so they gave no days. Neither taken, counted nor given again.
 - A walk-in sale without a contact.
-- A line whose recurring profile ended and expired the membership counts for nothing among the other orders.
+- A line whose recurring profile ended and expired the membership counts for nothing: not among the other orders, not in its own order's cancel or restore.
 
 ## What does a restore do?
 - `pg_order_membership_give_again()`: each line's units still held go through `pg_order_complete_line_membership()`, from the end now or from today, and the contact joins the membership contact group, with every contact on its member id that has the same end (`pg_order_membership_joining()`; before, only the order's contact came back, though the cancel had taken a family's all out). A membership with no end gets nothing.

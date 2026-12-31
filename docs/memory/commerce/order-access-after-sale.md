@@ -10,6 +10,7 @@ module: order_access_account
 - A product that sold access and has no unit left after its refunds prints "The access you bought was refunded." (`pg_order_access_refunded_products()`, #22977). Before, a course refunded from an order of two still said "Start here". Goods without access keep their message.
 - A cancelled order prints "This order was cancelled." in place of every product message.
 - Once the bought time has ended: "Your access to what you bought ended on …" (`pg_order_access_ended_folders()`). The receipt e-mail is made before the order gives its access, so a last day before the order's own date is an earlier purchase's and is not named.
+- Access that closed with its subscription or recurring profile keeps no day: "Your access to what you bought has ended." (`pg_order_access_over_folders()`).
 - Two products with the same receipt message (the editions of one program) print it once.
 
 ## What does a page closed after the bought time say?
@@ -19,7 +20,8 @@ module: order_access_account
 - A private file says the same (`bought-access-shown.md`).
 
 ## Where does the buyer see the last day?
-- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". A line refunded in full is not listed, though another purchase keeps the folder open (#22977). The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).
+- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date".
+- The day is the last one the account opens the folder, a longer right on a folder above counted (`pg_order_access_open_until()`). A line refunded in full is not listed, though another purchase keeps the folder open (#22977). The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).
 
 Tests: `tests/order_access_account_test.php`.
 
