@@ -2981,6 +2981,7 @@
     "The application as it was sent.": "Başvuru gönderildiği gibi.",
     "The application asking to connect is not known to this site. Start again from the application.": "Bağlanmak isteyen uygulama bu sitede kayıtlı değil. Uygulamadan yeniden başlayın.",
     "The application asking to connect is not known to this site. Start again from the application; if this keeps happening, remove the server there and add it again.": "Bağlanmak isteyen uygulama bu sitede tanınmıyor. Uygulamadan yeniden başlayın; tekrar olursa sunucuyu orada kaldırıp yeniden ekleyin.",
+    "The application changed, so what was allowed without asking was taken back: {var:1}.": "Uygulama değiştiği için sormadan yapmasına izin verilenler geri alındı: {var:1}.",
     "The application chosen for Claude is not active.": "Claude için seçilen uygulama etkin değil.",
     "The application chosen for Pinegrap AI is not active.": "Pinegrap AI için seçilen uygulama etkin değil.",
     "The application could not be created.": "Uygulama oluşturulamadı.",

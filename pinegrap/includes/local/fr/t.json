@@ -2979,6 +2979,7 @@
     "The application as it was sent.": "La candidature telle qu’elle a été envoyée.",
     "The application asking to connect is not known to this site. Start again from the application.": "L’application qui demande à se connecter n’est pas connue de ce site. Recommencez depuis l’application.",
     "The application asking to connect is not known to this site. Start again from the application; if this keeps happening, remove the server there and add it again.": "L’application qui demande à se connecter n’est pas connue de ce site. Recommencez depuis l’application ; si cela continue, retirez-y le serveur et ajoutez-le à nouveau.",
+    "The application changed, so what was allowed without asking was taken back: {var:1}.": "L’application a changé, donc ce qui était autorisé sans demander a été retiré : {var:1}.",
     "The application chosen for Claude is not active.": "L’application choisie pour Claude n’est pas active.",
     "The application chosen for Pinegrap AI is not active.": "L’application choisie pour Pinegrap AI n’est pas active.",
     "The application could not be created.": "Impossible de créer l’application.",

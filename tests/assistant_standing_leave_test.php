@@ -122,6 +122,8 @@ function db($sql) {
 		allow($m[1], $m[2], $m[3], $m[4], $m[5]); db::$hit = 1;
 	} elseif (preg_match("/^DELETE FROM ws_standing_leaves WHERE id = '(\d+)'/", $sql, $m)) {
 		db::$hit = isset($GLOBALS['leaves'][$m[1]]) ? 1 : 0; unset($GLOBALS['leaves'][$m[1]]);
+	} elseif (preg_match("/^UPDATE ws_agents SET .*?\bapp_id = '(\d+)'.* WHERE id = '(\d+)'/s", $sql, $m)) {
+		$GLOBALS['agents'][$m[2]] = $m[1];
 	}
 	return true;
 }
@@ -719,6 +721,142 @@ function test_standing_leave_every_writer_of_scopes_takes_it_back()
 	sort($known);
 	sort($found);
 	pg_assert_same($known, $found, 'a new writer of an application\'s scopes takes the standing permission back too');
+}
+
+// Another application takes the site's permission back at each save that
+// chooses one, whatever it may do; the assistants left on theirs keep it.
+function test_standing_leave_the_sites_goes_with_another_application()
+{
+	$code = '';
+
+	foreach (array('ws_standing_site_card_save', 'ws_standing_site_app', 'ws_standing_site_apps', 'ws_standing_site_name_off', 'ws_standing_site_moved', 'ws_claude_settings_app_checked',
+		'ws_claude_settings_save', 'ws_ai_settings_write', 'ws_agent_save', 'ws_mcp_agent_settings_save') as $name) {
+		$code .= pg_test_function_source($name) . "\n";
+	}
+
+	$code = preg_replace('/^\s*require_once\([^;]*\);$/m', '', $code);
+
+	$ran = standing_leave_test_run($code . <<<'PHP'
+class form { public $said = array(); function add_notice($text) { $this->said[] = $text; } function add_error($text) { $this->said[] = 'error ' . $text; } }
+function h($text) { return htmlspecialchars((string) $text); }
+function stored($column, $else) { foreach (array_reverse($GLOBALS['sql_ran']) as $sql) { if (preg_match("/\b" . $column . " = '([^']*)'/", $sql, $m)) { return $m[1]; } } return $else; }
+function ws_ai_config($fresh = false) { return array('app_id' => (int) stored('ws_ai_app_id', 40), 'license_set' => false); }
+function ws_claude_config($fresh = false) { return array('app_id' => (int) stored('ws_claude_app_id', 41)); }
+function ws_claude_app($id) { return array('id' => $id); }
+function ws_claude_key_narrow_write() { return true; }
+function ws_agent_hourly_max($agent) { return 1; }
+function ws_agent_role_key($role) { return ''; }
+function ws_agent_duty_clean($duty) { return ''; }
+function ws_agent_door_error_clears($current, $values, $sealed) { return false; }
+function ws_model_hold_clears($current, $values, $sealed) { return false; }
+function ws_agent($id) { return array('name' => 'Model ' . $id); }
+function ws_mcp_server($id) { return array('id' => $id, 'alias' => 'depot', 'agent_tool' => stored('agent_tool', ($id === 8) ? 'chat' : '')); }
+function ws_mcp_servers($fresh = false) { return array(); }
+function ws_mcp_agent_on($server) { return $server['agent_tool'] !== ''; }
+function ws_mcp_agent_ready() { return true; }
+function ws_mcp_agent_preamble_save($server, $post) {}
+function ws_mcp_agent_candidates($server) { return array('chat' => 1); }
+function ws_mcp_can_approve($server) { return false; }
+$run = function ($save) use (&$leaves, &$agents, &$sql_ran, &$log, &$people) {
+	$leaves = array(); $agents = array(5 => 42, 12 => 40); $sql_ran = array(); $log = array();
+	foreach (array('ai', 'claude', 'agent:5', 'model:12', 'mcp:7') as $key) { allow(0, 0, $key, 'product', 1); }
+	allow(0, 0, 'ai', 'offer', 1); allow(3, 0, 'ai', 'product', 3); allow(3, 0, 'claude', 'product', 3); allow(0, 8, 'agent:5', 'product', 3);
+	$form = new form();
+	$said = (string) $save($people[1], $form);
+	$left = array(); foreach ($leaves as $row) { $left[] = $row['assistant'] . ' ' . $row['kind'] . ' ' . $row['user_id'] . ' ' . $row['channel_id']; }
+	$taken = count(array_filter($log, function ($line) { return strpos($line, 'taken back') !== false; }));
+	return array($left, $taken, array_values(array_filter(array_merge($form->said, array($said)), function ($line) { return strpos($line, 'taken back') !== false; })));
+};
+$ai = function ($app, $enabled = true) { return function ($viewer, $form) use ($app, $enabled) { ws_ai_settings_write(array('enabled' => $enabled, 'app_id' => $app), $form, 'strlen', $viewer); }; };
+$claude = function ($app) { return function ($viewer) use ($app) { return ws_claude_settings_save(array('enabled' => false, 'app_id' => $app, 'routine_url' => null, 'token' => '', 'token_clear' => false), $viewer)['standing']; }; };
+$agent = function ($id, $app) { return function ($viewer) use ($id, $app) {
+	$values = array_fill_keys(array('kind', 'handle', 'name', 'provider', 'model', 'status', 'door_kind', 'door_url', 'wake_note'), 'x') + array('wake_every' => 0, 'app_id' => $app);
+	$said = ''; ws_agent_save($viewer, $values, array('id' => $id, 'wake_every' => 0), null, null, $said); return $said; }; };
+$mcp = function ($tool) { return function ($viewer, $form) use ($tool) { ws_mcp_agent_settings_save(array('id' => 7, 'alias' => 'shop', 'agent_tool' => ''), array('chat' => 'auto'), $form, array('mcp_agent_tool' => $tool), $viewer); }; };
+$out['ai'] = $run($ai(50)); $out['ai none'] = $run($ai(0)); $out['ai same'] = $run($ai(40, false));
+$out['claude'] = $run($claude(50)); $out['claude same'] = $run($claude(41));
+$out['agent'] = $run($agent(5, 50)); $out['agent same'] = $run($agent(5, 42)); $out['model'] = $run($agent(12, 50));
+$out['server'] = $run($mcp('chat')); $out['server same'] = $run($mcp(''));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$all = array('ai product 0 0', 'claude product 0 0', 'agent:5 product 0 0', 'model:12 product 0 0', 'mcp:7 product 0 0', 'ai offer 0 0', 'ai product 3 0', 'claude product 3 0', 'agent:5 product 0 8');
+	$expect = function ($taken, $names) use ($all) {
+		return array(array_values(array_diff($all, $taken)), count($taken), $taken ? array('The application changed, so what was allowed without asking was taken back: ' . $names . '.') : array());
+	};
+	$ai = $expect(array('ai product 0 0', 'mcp:7 product 0 0', 'ai offer 0 0'), 'Pinegrap AI, @depot');
+
+	pg_assert_same($ai, $ran['ai'], 'with the servers that work through it; a person\'s own and the others stay');
+	pg_assert_same($ai, $ran['ai none'], 'no application chosen');
+	pg_assert_same($expect(array('claude product 0 0'), 'Claude'), $ran['claude']);
+	pg_assert_same($expect(array('agent:5 product 0 0'), 'Shop robot'), $ran['agent'], 'a channel\'s own stays');
+	pg_assert_same($expect(array('model:12 product 0 0'), 'Model 12'), $ran['model']);
+	pg_assert_same($expect(array('mcp:7 product 0 0'), '@depot'), $ran['server'], 'a server that answers itself works through no application');
+
+	foreach (array('ai same', 'claude same', 'agent same', 'server same') as $same) {
+		pg_assert_same($expect(array(), ''), $ran[$same], $same . ': nothing is taken back or said');
+	}
+}
+
+// A permission window sent along with another choice of application is not
+// written: it was drawn for the one before.
+function test_standing_leave_a_window_is_of_its_application()
+{
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
+	$loop = strpos($save, 'foreach ($ws_permissions as $ws_permission) {');
+	$check = strpos($save, "ws_permission_window_subject(\$ws_permission[0]['key'])['app']['id']", (int) $loop);
+
+	pg_assert_true(($loop !== false) && (strpos($save, 'ws_ai_settings_write(') < $loop) && (strpos($save, 'ws_agents_settings_write(') < $loop), 'the choices are written first');
+	pg_assert_true(($check !== false) && ($check < strpos($save, 'ws_permission_window_save(', (int) $loop)), 'and the window is read against them');
+}
+
+// Every function that writes which application an assistant works through, by
+// file; a new one is named here and does the same.
+function test_standing_leave_every_choice_of_application_takes_it_back()
+{
+	$found = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$name = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		// The upgrade steps lay the columns down.
+		if (($file->getExtension() !== 'php') || preg_match('#^(install|includes/migrations)/#', $name)) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (!preg_match('/ws_ai_app_id|ws_claude_app_id|agent_tool|ws_agents/', $source)) {
+			continue;
+		}
+
+		// A list of columns put together elsewhere counts as one with the application.
+		preg_match_all('/\b(?:ws_ai_app_id|ws_claude_app_id|agent_tool)`?\s*=\s*(?:\'"|\?|\d)|UPDATE\s+`?ws_agents`?\s+SET\s*(?:["\']\s*\.|[^;]*?\bapp_id`?\s*=[^;]*?\bWHERE\b)/', $source, $writes, PREG_OFFSET_CAPTURE);
+
+		foreach ($writes[0] as $write) {
+			$start = (int) strrpos(substr($source, 0, $write[1]), "\nfunction ");
+			$body = substr($source, $start, (int) (strpos($source, "\n}\n", $start) ?: strlen($source)) - $start);
+			$door = $name . ' ' . (preg_match('/^\nfunction (\w+)/', $body, $match) ? $match[1] : '');
+			$found[] = $door;
+			$read = strpos($body, 'ws_standing_site_apps()');
+			$moved = strpos($body, 'ws_standing_site_moved(');
+			pg_assert_true(($read !== false) && ($moved !== false) && ($start + $moved > $write[1]), $door);
+		}
+	}
+
+	sort($found);
+	pg_assert_same(array(
+		'includes/workspace/agents.php ws_agent_save',
+		'includes/workspace/ai.php ws_ai_key_post',
+		'includes/workspace/ai.php ws_ai_settings_write',
+		'includes/workspace/claude.php ws_claude_key_post',
+		'includes/workspace/claude.php ws_claude_settings_save',
+		'includes/workspace/mcp_agent.php ws_mcp_agent_settings_save',
+	), $found, 'a new writer of the choice takes the standing permission back too');
 }
 
 // Nobody but a person writes the table: no file of the API or the MCP door

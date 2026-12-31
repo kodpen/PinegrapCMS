@@ -1204,7 +1204,7 @@ if ($_POST) {
 	if (($action === 'claude_save') && connections_claude_may_manage($user)) {
 
 		$claude_decision = ws_claude_routine_decision($_POST, ws_claude_config(true));
-		$claude_saved = $claude_decision['write'] ? ws_claude_settings_save($claude_decision['input']) : array('refused' => array());
+		$claude_saved = $claude_decision['write'] ? ws_claude_settings_save($claude_decision['input'], connections_workspace_viewer($user)) : array('refused' => array());
 
 		foreach ($claude_saved['refused'] as $claude_field => $claude_sentence) {
 			$liveform->mark_error('claude_' . $claude_field, h($claude_sentence));

@@ -8928,7 +8928,7 @@ function ws_ai_settings_post($viewer, $action, $liveform, $user, $after_save = f
         return;
     }
 
-    ws_ai_settings_write($input, $liveform, $refuse);
+    ws_ai_settings_write($input, $liveform, $refuse, $viewer);
 }
 
 /**
@@ -8992,9 +8992,13 @@ function ws_ai_settings_check($input, $claude_app_id)
  * @param array    $input ws_ai_settings_input()
  * @param liveform $liveform
  * @param callable $refuse takes a sentence
+ * @param array    $viewer who saves
  */
-function ws_ai_settings_write($input, $liveform, $refuse)
+function ws_ai_settings_write($input, $liveform, $refuse, $viewer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    $standing = ws_standing_site_apps();
+
     db("UPDATE config SET " . implode(', ', array(
         "ws_ai_enabled = '" . ($input['enabled'] ? 1 : 0) . "'",
         "ws_ai_app_id = '" . (int) $input['app_id'] . "'",
@@ -9006,6 +9010,11 @@ function ws_ai_settings_write($input, $liveform, $refuse)
 
     log_activity(lang('the Pinegrap AI connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
     $liveform->add_notice(lang('The Pinegrap AI settings were saved.'));
+    $standing = ws_standing_site_moved($viewer, $standing);
+
+    if ($standing !== '') {
+        $liveform->add_notice($standing);
+    }
 
     if (ws_ai_config()['license_set']) {
         $state = ws_ai_license_check(true);
@@ -9071,11 +9080,19 @@ function ws_ai_key_post($liveform, $user, $username, $refuse = null)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    $standing = ws_standing_site_apps();
+
     db("UPDATE config SET ws_ai_app_id = '" . (int) $made['id'] . "', ws_ai_error = '', ws_ai_hold_until = 0");
     ws_ai_config(true);
+    $standing = ws_standing_site_moved($user, $standing);
 
     log_activity(lang('the Pinegrap AI connection of the workspace was changed'), $username);
     $liveform->add_notice(lang('Pinegrap AI\'s key was made. It cannot sign in anywhere and needs no secret.'));
+
+    if ($standing !== '') {
+        $liveform->add_notice($standing);
+    }
 }
 
 /**
