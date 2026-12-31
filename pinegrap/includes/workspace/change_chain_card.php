@@ -450,6 +450,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'made_html'    => ($token !== '') && !$entry['hidden'] ? ws_render_inline($token, $refs) : '',
             'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
+            // What applying it said, or undoing it, as this reader reads it.
+            'beside'       => $entry['beside'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
             'found'        => $entry['found'] ?? null,
             'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
