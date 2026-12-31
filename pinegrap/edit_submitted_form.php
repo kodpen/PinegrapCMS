@@ -502,7 +502,18 @@ if (!$_POST) {
         // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
-        if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
+        $payment_waits = $payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order);
+        $payment_shared_invoice = '';
+
+        // Recorded on the invoice the order shares with others, not here.
+        if ($payment_waits) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+            $payment_shared_invoice = pg_order_shared_invoice_refusal_html((int) $payment_order['id'], ((int) $user['role'] < 3) || !empty($user['manage_erp']));
+        }
+
+        if ($payment_shared_invoice !== '') {
+            $output_payment .= pg_submitted_form_status_row(lang('Invoice'), $payment_shared_invoice);
+        } elseif ($payment_waits) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");

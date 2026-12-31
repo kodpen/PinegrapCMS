@@ -59,3 +59,21 @@ function pg_order_shared_invoice_refusal($order_id, $numbered)
         ? lang(array('string' => 'This order stands on invoice {var:1} together with other orders, so its payment is recorded on that invoice.', 'vars' => array($shared['full_number'])))
         : lang('This order stands on one invoice together with other orders, so its payment is recorded on that invoice.');
 }
+
+/**
+ * pg_order_shared_invoice_refusal() for a screen that draws it where its
+ * payment button would be, with a link to the invoice for a reader who may
+ * open it.
+ *
+ * @param int  $order_id
+ * @param bool $opens whether the reader may see invoices
+ * @return string HTML, '' when the payment may be recorded on the order
+ */
+function pg_order_shared_invoice_refusal_html($order_id, $opens)
+{
+    $refusal = h(pg_order_shared_invoice_refusal($order_id, $opens));
+
+    return (($refusal !== '') && $opens)
+        ? $refusal . ' <a href="edit_erp_invoice.php?id=' . (int) erp_order_shared_invoice($order_id)['id'] . '">' . h(lang('Open the invoice')) . '</a>'
+        : $refusal;
+}

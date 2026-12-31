@@ -58,6 +58,7 @@ foreach (array(1 => 12000, 2 => 24000, 3 => 41000, 4 => 5000) as $id => $total) 
 db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (5, 0, 'PGF5', 77000), (6, 4, 'PGF6', 5000)");
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function pg_schema_has($table, $column = '') { return true; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function pg_format_number($number) { return (string) $number; }
 function pg_order_log_number(array $order) { return (string) $order['order_number']; }
 function pg_order_awaiting_payment(array $order) { return (int) $order['paid_at'] === 0; }
@@ -272,6 +273,31 @@ function test_erp_shared_invoice_money_an_order_waits_for_the_receipt_of_its_pay
 	pg_assert_same(array(1), $waits(array(24000, 24000)));
 	pg_assert_same(array(), $waits(array(60000)), 'paid out together');
 }
+// The order's and the form's screens draw the sentence where the button would
+// be, with the invoice to open for who may see invoices.
+function test_erp_shared_invoice_money_the_screens_say_it_instead_of_the_button()
+{
+	erp_shared_invoice_money_test_check('
+		define("ERP_ENABLED", true);
+		db("UPDATE erp_invoices SET full_number = \'P<5\' WHERE id = 5");
+		$out = array(pg_order_shared_invoice_refusal_html(2, true), pg_order_shared_invoice_refusal_html(2, false), pg_order_shared_invoice_refusal_html(4, true));
+		receipt(5, 77000);
+		$out[] = pg_order_shared_invoice_refusal_html(2, true);',
+		array(
+			'This order stands on invoice P&lt;5 together with other orders, so its payment is recorded on that invoice. <a href="edit_erp_invoice.php?id=5">Open the invoice</a>',
+			'This order stands on one invoice together with other orders, so its payment is recorded on that invoice.',
+			'', '',
+		), 'an order with an invoice of its own and a paid one keep their button');
+
+	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains("if (\$order_awaiting_payment && (\$order_shared_invoice === '')) {\n        \$output_mark_paid_button =", $order);
+	pg_assert_contains("' . \$output_shared_invoice_banner . '", $order);
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$asks = strpos($form, 'pg_order_shared_invoice_refusal_html(');
+	pg_assert_true(($asks !== false) && ($asks < strpos($form, 'name="record_offline_payment"')), 'asked before the button is drawn');
+}
+
 
 function test_erp_shared_invoice_money_is_refused_at_the_other_doors()
 {

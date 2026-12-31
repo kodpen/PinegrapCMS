@@ -225,6 +225,29 @@ function test_order_unmark_paid_counter_sale()
 	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
 }
 
+// A payment its service left pending and then reported (a PayPal capture, a
+// Stripe payment) arrived: no receipt taken back from the invoice, its own or
+// one shared with other orders, has the order wait for it again.
+function test_order_unmark_paid_keeps_what_a_service_reported()
+{
+	order_unmark_paid_test_check('
+		$line_orders = true;
+		$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status, transaction_id) VALUES (10, \'1010\', \'PayPal Checkout\', 0, \'complete\', \'3C679\'),
+			(11, \'1011\', \'Credit/Debit Card\', 0, \'complete\', \'pi_77\'), (12, \'1012\', \'Offline Payment\', 0, \'complete\', \'\')");
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (6, \'A-6\', \'invoice\', \'sales\', 0, 1000, 0, \'issued\', \'TRY\', \'0000-00-00\')");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id) VALUES (6, 1, 10), (6, 2, 11), (6, 3, 12)");
+		function all_paid() { return array_map("intval", db_values("SELECT paid_at FROM orders WHERE id > 9 ORDER BY id")); }
+		pg_order_mark_paid(10);
+		pg_order_mark_paid(11);
+		$out["reported"] = all_paid();
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (9, 6, 81, 1000, 1000, \'2026-11-05\')");
+		erp_invoice_refresh_paid(6);
+		$out["full"] = all_paid();
+		erp_settlement_remove(9, 1, array("invoice_id" => 6));
+		$out["back"] = all_paid();
+	', array('reported' => array(1000, 1000, 0), 'full' => array(1000, 1000, 1000), 'back' => array(1000, 1000, 0)), 'only the transfer waits again');
+}
+
 // An invoice of several orders: paid in full each of them is, by a part none,
 // and all of them wait again. One paid through a card service before it, and
 // one that is cancelled, are left as they were.
