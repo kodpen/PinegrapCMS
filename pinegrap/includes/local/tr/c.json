@@ -2750,6 +2750,7 @@
     "Choose what should be done.": "Ne yapılacağını seçin.",
     "Choose what starts the flow.": "Akışı neyin başlatacağını seçin.",
     "Choose what starts “{var:1}”.": "“{var:1}” kurulumunu neyin başlatacağını seçin.",
+    "Choose what the buyer does not take. The amount is worked out from the lines. Goods that come back are recorded with Record a Return instead.": "Alıcının almayacağı ürünleri seçin. Tutar satırlardan hesaplanır. Geri gelen ürünler ise İade Kaydet ile kaydedilir.",
     "Choose what the design is built on. The editor then opens and asks for the file; its pages become tabs.": "Tasarımın neyle kurulacağını seçin. Ardından düzenleyici açılır ve dosyayı ister; sayfaları sekme olur.",
     "Choose what the design is built on. The editor then opens with a box to paste the HTML and CSS into.": "Tasarımın neyle kurulacağını seçin. Ardından düzenleyici, HTML ve CSS'i yapıştıracağınız bir kutuyla açılır.",
     "Choose what the design is built on. The pages are written against it, so it cannot be changed later.": "Tasarımın neyin üzerine kurulacağını seçin. Sayfalar buna göre yazıldığı için sonradan değiştirilemez.",
