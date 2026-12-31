@@ -108704,9 +108704,14 @@ const StyleDesigner = (function () {
                 onSuccess: function (data) {
                     var ok = applied(data);
                     var rest = marked.filter(function (r) { return ok.indexOf(r) < 0; });
-                    // Saved, so the page is clean again with the state the
-                    // site actually has.
-                    if (rest.length) unmark(rest, true);
+                    // Saved in another state: the page is clean again with
+                    // the one the site actually has. Refused: only the
+                    // state goes back, its changes are still unsaved.
+                    var refused = _pgSaveRefused(data, rest.map(function (r) { return r.key; }));
+                    var isRefused = function (r) { return refused.indexOf(r.key) !== -1; };
+                    var saved = rest.filter(function (r) { return !isRefused(r); });
+                    if (saved.length) unmark(saved, true);
+                    if (refused.length) unmark(rest.filter(isRefused), false);
                 },
                 onError: function () { unmark(marked, false); report(null); }
             });
