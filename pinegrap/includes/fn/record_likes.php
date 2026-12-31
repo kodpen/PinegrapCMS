@@ -386,6 +386,15 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
             unset($child['props']['_bindings']['eo_visible_if']);
         }
 
+        // The number, also as the words of a control itself.
+        if (($mode !== '') && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
+            _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
+
+            if (isset($child['props']['cssClass'])) {
+                $child['props']['cssClass'] = trim(preg_replace('/(^|\s)pg-hide-if-empty(?=\s|$)/', '', (string) $child['props']['cssClass']));
+            }
+        }
+
         if (isset($bindings['action']) && ($bindings['action'] === 'record_like')) {
             if ($mode === 'ended') {
                 if ($said || !$placed || (pg_record_like_control($child, 'press', $page_id) === null)) {
@@ -404,12 +413,6 @@ function pg_record_like_bindings(&$node, $mode, $page_id, $placed = true, &$said
             }
 
             $child = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_record_like_ok')), 'children' => array($child));
-        } elseif (($mode !== '') && isset($bindings['text']) && ($bindings['text'] === 'record_like_count')) {
-            _pg_comments_set_attrs($child, array('data-pg-record-like-count' => 1), array('data-pg-record-like-count' => '^^submitted_form_id^^'));
-
-            if (isset($child['props']['cssClass'])) {
-                $child['props']['cssClass'] = trim(preg_replace('/(^|\s)pg-hide-if-empty(?=\s|$)/', '', (string) $child['props']['cssClass']));
-            }
         }
 
         if ($conditional) {

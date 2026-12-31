@@ -275,3 +275,52 @@ function test_record_likes_widget_a_long_script_in_the_design_keeps_the_record()
 	pg_assert_true(is_string($html), 'the record is drawn');
 	pg_assert_same('<h1>Photo</h1>' . str_replace('class="btn"', 'class="btn pg-record-liked active"', $control) . $script, $html);
 }
+
+// Draws one element of a design for a member, the tokens filled in.
+function record_likes_widget_test_one($node, $count, $own_count = false)
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array($node));
+	$said = false;
+	pg_record_like_bindings($tree, 'press', 5, true, $said, $own_count);
+	_pg_sw_mark_visibility($tree);
+	$html = pg_sw_apply_tokens(_render_tree_node($tree, 0, 0), array(), array(), array(
+		'submitted_form_id' => '7', 'record_like_count' => pg_record_like_count_shown($count), 'pg_record_like_action' => 'like', 'pg_record_like_pressed' => 'false'));
+
+	return pg_record_like_finish(_pg_sw_resolve_visibility(pg_sw_hide_empty_fields($html), array('pg_record_like_ok' => true)), $count > 0, false, true);
+}
+
+function test_record_likes_widget_a_button_that_carries_the_number_follows_it()
+{
+	$button = record_likes_widget_test_el('button', 'btn heart pg-hide-if-empty', array('action' => 'record_like', 'text' => 'record_like_count'));
+
+	pg_assert_contains('data-pg-record-like="7"', record_likes_widget_test_one($button, 0), 'without a like it is there to be pressed');
+	pg_assert_same(1, preg_match('/<button[^>]*data-pg-record-like-count="7"[^>]*>\s*3\s*</', record_likes_widget_test_one($button, 3)), 'the script finds its number');
+
+	$file = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_record_like.js');
+	$at = strpos($file, 'function write(');
+	$write = substr($file, $at, strpos($file, "\n    }\n", $at) + 6 - $at);
+	$result = record_likes_widget_test_node('function T(w) { this.nodeType = 3; this.nodeName = "#text"; this.nodeValue = w; } Object.defineProperty(T.prototype, "textContent", { get: function () { return this.nodeValue; } });'
+		. 'function E(name, cls, kids) { this.nodeType = 1; this.nodeName = name; this.className = cls; this.childNodes = kids; }'
+		. 'E.prototype = { get children() { return this.childNodes.filter(function (k) { return k.nodeType === 1; }); }, appendChild: function (k) { this.childNodes.push(k); },'
+		. ' get textContent() { return this.childNodes.map(function (k) { return k.textContent; }).join(""); }, set textContent(t) { this.childNodes = [new T(t)]; } };'
+		. 'var document = { createTextNode: function (t) { return new T(t); } };' . $write
+		. 'function draw(n) { return n.nodeType === 3 ? n.nodeValue.trim() : "<" + n.nodeName + ">" + n.childNodes.map(draw).join("") + "</>"; }'
+		. 'function run(n, words) { return words.map(function (w) { write(n, w); return draw(n); }); }'
+		. 'var svg = function () { return new E("svg", {}, []); };'
+		. 'console.log(JSON.stringify({'
+		. ' icon: run(new E("BUTTON", "btn", [new T("\n "), svg(), new T("\n 12\n")]), ["13", "", "1"]),'
+		. ' bare: run(new E("BUTTON", "btn", [svg()]), ["1"]),'
+		. ' font: run(new E("BUTTON", "btn", [new E("I", "bi bi-heart", [])]), ["1"]),'
+		. ' strong: run(new E("P", "", [new E("STRONG", "", [new T("12")])]), ["13", "", "1"]),'
+		. ' plain: run(new E("SPAN", "", []), ["1", ""]) }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('<BUTTON><svg></>13</>', '<BUTTON><svg></></>', '<BUTTON><svg></>1</>'), $result['icon'], 'the icon stays beside the number');
+	pg_assert_same(array('<BUTTON><svg></>1</>'), $result['bare']);
+	pg_assert_same(array('<BUTTON><I></>1</>'), $result['font']);
+	pg_assert_same(array('<P><STRONG>13</></>', '<P><STRONG></></>', '<P><STRONG>1</></>'), $result['strong']);
+	pg_assert_same(array('<SPAN>1</>', '<SPAN></>'), $result['plain']);
+}
