@@ -94,6 +94,33 @@ function test_privacy_tied_records_keep_their_own_fields()
 	pg_assert_same(array(401), $got['accounts'], 'an account with the address that another contact is linked to');
 }
 
+// A name on a record of the address without a contact and an account counts
+// as a person of it.
+function test_privacy_tied_records_a_name_is_a_person()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	$got = $got['name'];
+	pg_assert_same(array(true, array('Emre Or', 'Filiz Ay')), array($got['not_said']['asked'], $got['not_said']['names']), 'who is meant is asked');
+	pg_assert_same(array(array(504), 3), array($got['not_said']['taken'], $got['not_said']['left']), 'nobody asked: what is tied to the contact alone, the rest counted');
+	pg_assert_same(array(array(502, 504), 2, 1), array($got['emre']['taken'], $got['emre']['left'], $got['emre']['marked']), 'theirs; the other name and the nameless one are counted and the address is marked');
+	pg_assert_same(array(array(501), 2, 1), array($got['filiz']['taken'], $got['filiz']['left'], $got['filiz']['marked']), 'and the other way round');
+	pg_assert_same(array(array(501, 502, 503, 504), 0, 0), array($got['both']['taken'], $got['both']['left'], $got['both']['marked']), 'everybody ticked: nothing left but what is tied to another contact');
+	pg_assert_same(array(false, array(511)), array($got['same']['asked'], $got['same']['taken']), 'one name, typed another way; one of a conversation does not ask');
+	pg_assert_same(array(true, array()), array($got['two']['asked'], $got['two']['taken']), 'two names and no contact');
+}
+
+function test_privacy_tied_records_a_rule_counts_what_it_leaves()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+
+	$counts = pg_privacy_rule_counts_add(pg_privacy_rule_counts_add(pg_privacy_rule_counts(), array('skip' => '', 'tables' => array(), 'left' => 2)), array('skip' => '', 'tables' => array(), 'left' => 1));
+	pg_assert_same(3, pg_privacy_rule_audit_entry('contacts', array('period' => 3), $counts)['left']);
+	pg_assert_false(isset(pg_privacy_rule_audit_entry('contacts', array('period' => 3), pg_privacy_rule_counts())['left']), 'none left out');
+}
+
 function test_privacy_tied_records_the_row()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');

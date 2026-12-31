@@ -64,7 +64,7 @@ function test_privacy_persons_chosen_what_is_left_out_is_counted()
 		return;
 	}
 
-	foreach (array('ayla' => 1, 'bora' => 1, 'both' => 1, 'address_only' => 0, 'solo' => 0) as $case => $left) {
+	foreach (array('ayla' => 2, 'bora' => 2, 'both' => 1, 'address_only' => 1, 'solo' => 0) as $case => $left) {
 		pg_assert_same($left, $got[$case]['copy_left'], $case);
 	}
 }

@@ -32,6 +32,7 @@ class state { public static $pdo; public static $collect; public static $find; }
 // --- stand-ins ---------------------------------------------------------------
 
 function db_items($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
@@ -64,6 +65,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column', '_pg_privacy_export_select'),
 	'privacy_people.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_accounts.php' => null,
 	'person_marks.php' => null,
@@ -117,7 +119,7 @@ foreach (array(
 		(33, 90, 9, 'A. K.', 'home@example.com'), (34, 90, 10, 'B. K.', 'home@example.com'),
 		(35, 21, 0, 'Dilan Su', 'dilan@example.com'), (36, 22, 0, 'Dilan Su', 'dilan@example.com'),
 		(37, 90, 0, '', 'home@example.com'),
-		(41, 90, 0, 'Cem Ak', 'solo@example.com'), (42, 90, 0, 'C.', 'solo@example.com'), (43, 90, 0, '', 'solo@example.com')",
+		(41, 90, 0, 'Cem Ak', 'solo@example.com'), (42, 90, 0, 'CEM  ak', 'solo@example.com'), (43, 90, 0, '', 'solo@example.com')",
 	// Ayla's by the contact, the firm of that contact, Bora's, Cem's; then,
 	// tied to no contact (99 is deleted): a firm, by title alone, by an
 	// address only Ayla has alone, one that says nothing, the walk-in

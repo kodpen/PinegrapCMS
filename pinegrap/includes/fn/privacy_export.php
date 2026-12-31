@@ -949,9 +949,18 @@ function pg_privacy_export_find(array $input)
     $live = array_intersect($found['person']['contact_ids'], array_keys($contacts));
     $held = pg_privacy_held_numbers($found['person']['contact_ids'], $live);
     $lines = pg_privacy_old_lines($found['person']['emails'], array_diff($found['person']['contact_ids'], $live, array_keys($held)));
-    $kept = pg_privacy_old_kept($lines, $contacts, pg_privacy_address_kept($found['person']['emails']));
+    // So does a name on a record of the address that no contact and no account
+    // holds: whoever had the address before may have left it.
+    $names = pg_privacy_address_names($found['person']['emails']);
+    $named = array_values($contacts);
 
-    if (($kept === null) && !pg_privacy_people_shared($contacts)) {
+    foreach ($names as $one) {
+        $named[] = array('first_name' => $one['counts'] ? $one['name'] : '');
+    }
+
+    $kept = pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails']));
+
+    if (($kept === null) && !pg_privacy_people_shared($named)) {
         return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
     }
 
@@ -960,7 +969,7 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept);
+    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept, $names);
 
     return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input);
 }

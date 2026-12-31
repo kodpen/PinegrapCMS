@@ -132,14 +132,16 @@ foreach (array(
 	"INSERT INTO erp_accounts VALUES (401, 'line@example.com', 1, 300), (402, 'line@example.com', 2, 300), (403, 'line@example.com', 0, 300), (404, 'line@example.com', 99, 300), (405, 'ayla@example.com', 1, 300)",
 	'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT DEFAULT \'\', action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT DEFAULT \'\', after_json TEXT DEFAULT \'\')',
 	// Contact 3 was somebody else's number until the day 500; 99 is gone.
-	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (1, 'Ayla', 'Kaya', 'ayla@example.com', '0171 9999999'), (2, 'Bora', 'Ak', 'line@example.com', '0171 1234567'), (3, 'Cem', 'Su', 'cem@example.com', '')",
+	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (1, 'Ayla', 'Kaya', 'ayla@example.com', '0171 9999999'), (2, 'Bora', 'Ak', 'line@example.com', '0171 1234567'), (3, 'Cem', 'Su', 'cem@example.com', ''), (4, 'Emre', 'Or', 'name@example.com', ''), (5, 'Gul', 'Ay', 'same@example.com', '')",
 	"INSERT INTO user VALUES (9, 'ayla', 'ayla@example.com', 1), (10, 'bora', 'bora@example.com', 2)",
 	"INSERT INTO audit_log (id, created_at, action, entity_type, entity_id, label) VALUES (1, 400, 'update', 'contact', 3, 'line@example.com'), (2, 500, 'delete', 'contact', 3, 'line@example.com'),
 		(3, 600, 'update', 'contact', 3, 'line@example.com'), (4, 600, 'update', 'contact', 1, 'line@example.com'), (5, 600, 'update', 'contact', 2, 'line@example.com'), (6, 600, 'delete', 'contact', 99, 'line@example.com')",
 	// Ayla's, Bora's, nobody's, a gone contact's, an earlier holder's, Cem's.
-	"INSERT INTO orders VALUES (11, '', '', 'line@example.com', '01711234567', 'DE', 1, 0, 300), (12, '', '', 'line@example.com', '01711234567', 'DE', 2, 0, 300), (13, 'Dora', 'Er', 'line@example.com', '01711234567', 'DE', 0, 0, 300),
+	"INSERT INTO orders VALUES (11, '', '', 'line@example.com', '01711234567', 'DE', 1, 0, 300), (12, '', '', 'line@example.com', '01711234567', 'DE', 2, 0, 300), (13, '', '', 'line@example.com', '01711234567', 'DE', 0, 0, 300),
 		(14, '', '', 'line@example.com', '01711234567', 'DE', 99, 0, 300), (15, '', '', 'line@example.com', '', '', 3, 0, 450), (16, '', '', 'line@example.com', '', '', 3, 0, 700),
-		(17, '', '', 'ayla@example.com', '01719999999', 'DE', 1, 0, 300)",
+		(17, '', '', 'ayla@example.com', '01719999999', 'DE', 1, 0, 300),
+		(501, 'Filiz', 'Ay', 'name@example.com', '', '', 0, 0, 300), (502, 'EMRE ', 'or', 'name@example.com', '', '', 0, 0, 300), (503, '', '', 'name@example.com', '', '', 0, 0, 300), (504, 'Filiz', 'Ay', 'name@example.com', '', '', 4, 0, 300),
+		(505, 'Filiz', 'Ay', 'name@example.com', '', '', 1, 0, 300), (511, 'GUL', 'ay', 'same@example.com', '', '', 0, 0, 300), (512, 'Filiz', 'Ay', 'two@example.com', '', '', 0, 0, 300), (513, 'Hale', 'Ay', 'two@example.com', '', '', 0, 0, 300)",
 	"INSERT INTO whatsapp_outbox VALUES (21, 300, '491711234567', 1, NULL), (22, 300, '491711234567', 2, NULL), (23, 300, '491711234567', 0, NULL), (24, 300, '491711234567', 99, NULL), (25, 300, '491711234567', 0, 'order:11:received')",
 	// A campaign's, an order's; one about Ayla's order that has another number.
 	"INSERT INTO sms_outbox VALUES (31, 300, '491711234567', 'smscampaign:5:1'), (32, 300, '491711234567', 'smscampaign:5:2'), (33, 300, '491711234567', NULL), (34, 300, '491711234567', 'order:11:received'),
@@ -151,8 +153,8 @@ foreach (array(
 		(74, 300, 'line@example.com', '{\"source\":\"form:101\"}')",
 	"INSERT INTO watchers VALUES (81, 9, 'line@example.com'), (82, 0, 'line@example.com'), (83, 77, 'line@example.com')",
 	// Ayla's account booked for herself, and for Bora.
-	"INSERT INTO bookings VALUES (91, 'Ayla Kaya', 'line@example.com', 9), (92, 'BORA  ak', 'line@example.com', 9), (93, 'Dora Er', 'line@example.com', 0)",
-	"INSERT INTO chat_conversations VALUES (95, 'line@example.com', '', 9), (96, 'line@example.com', '', 0)",
+	"INSERT INTO bookings VALUES (91, 'Ayla Kaya', 'line@example.com', 9), (92, 'BORA  ak', 'line@example.com', 9), (93, '', 'line@example.com', 0)",
+	"INSERT INTO chat_conversations VALUES (95, 'line@example.com', '', 9), (96, 'line@example.com', '', 0), (97, 'same@example.com', 'Filiz Ay', 0)",
 	// Ayla's form: her own address, and a referee's; one of nobody.
 	"INSERT INTO forms VALUES (101, 7, 1, 0, 1, 300), (102, 7, 1, 0, 1, 300), (103, 7, 0, 0, 1, 300), (104, 7, 2, 0, 1, 300)",
 	"INSERT INTO form_fields VALUES (201, 7, 'email_address', 'email address'), (202, 7, '', 'email address')",
@@ -170,7 +172,7 @@ function ids($table, $where)
 }
 
 /** By the erasure's own conditions, with the scope it builds. */
-function taken(array $input)
+function taken(array $input, $table = '')
 {
 	$found = pg_privacy_export_find($input);
 	$person = $found['person'];
@@ -180,6 +182,20 @@ function taken(array $input)
 	$scope['phones'] = pg_privacy_person_numbers($found);
 	$scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
 	$scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
+
+	if ($table !== '') {
+		pg_privacy_address_left(null, array(), true);
+		pg_privacy_address_left_by(null, true);
+
+		return array(
+			'asked'  => !empty($found['choose']),
+			'names'  => array_column($found['people']['people'] ?? array(), 'name'),
+			'taken'  => ids($table, pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, $table)),
+			'left'   => pg_privacy_address_left(),
+			'marked' => is_array($whose) ? count(pg_privacy_address_marks($person['emails'], $whose['own'], pg_privacy_address_left_by())) : 0,
+		);
+	}
+
 	$got = array(
 		'asked'  => !empty($found['choose']) || !empty($found['number']),
 		'orders' => pg_privacy_erase_order_ids($scope),
@@ -197,6 +213,20 @@ function taken(array $input)
 }
 
 $got = array('bora' => taken(array('contact_id' => 2)), 'by_address' => taken(array('email' => 'line@example.com')), 'ayla' => taken(array('contact_id' => 1)));
+/** The key of a name, as the form of its tick sends it. */
+function tick($name)
+{
+	return array('n' . substr(hash('sha256', pg_privacy_name_fold($name)), 0, 24));
+}
+
+$got['name'] = array(
+	'not_said' => taken(array('contact_id' => 4), 'orders'),
+	'emre'     => taken(array('contact_id' => 4, 'people' => tick('Emre Or')), 'orders'),
+	'filiz'    => taken(array('email' => 'name@example.com', 'people' => tick('Filiz Ay')), 'orders'),
+	'both'     => taken(array('contact_id' => 4, 'people' => array_merge(tick('Emre Or'), tick('Filiz Ay')), 'address_only' => true), 'orders'),
+	'same'     => taken(array('contact_id' => 5), 'orders'),
+	'two'      => taken(array('email' => 'two@example.com'), 'orders'),
+);
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
 	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();

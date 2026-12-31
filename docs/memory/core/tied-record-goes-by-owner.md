@@ -30,8 +30,8 @@ module: privacy_tied_records
 - No: they are another person's records, neither the person's nor in doubt, as those of the people not ticked at a shared address. ERP accounts left out keep their sentence.
 
 ## How fast is it?
-- 100,000 contacts, orders, texts, WhatsApp messages and campaign rows each (MariaDB): finding a person and their records 78 ms before, 42 ms with it; the copy 79 ms before, 112 ms with it; the passive contacts rule 117 ms a contact before, 125 ms with it. The queues of messages have no index on the number, so each is read once more. (confirmed 1, 2026-12-31)
+- 100,000 contacts, orders, texts, WhatsApp messages and campaign rows each (MariaDB): finding a person and their records 84 ms before, 53 ms with it; the copy 80 ms before, 143 ms with it; the passive contacts rule 117 to 131 ms a contact before, 117 to 132 ms with it. The queues of messages have no index on the number, so each is read once more. The names of `address-names-counted.md` are in these figures. (confirmed 1, 2026-12-31)
 
 Tests: `tests/privacy_tied_records_test.php`.
 
-Related: docs/memory/core/personal-data-request-one-person.md, docs/memory/core/contact-number-since.md, docs/memory/core/shared-phone-number-tick.md
+Related: docs/memory/core/address-names-counted.md, docs/memory/core/personal-data-request-one-person.md, docs/memory/core/contact-number-since.md, docs/memory/core/shared-phone-number-tick.md

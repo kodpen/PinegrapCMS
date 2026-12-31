@@ -36,6 +36,7 @@ function pg_email_spellings(array $addresses) { return array_map('mb_strtolower'
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
@@ -50,6 +51,7 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
