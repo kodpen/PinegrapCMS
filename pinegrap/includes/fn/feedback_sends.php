@@ -657,7 +657,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
     // Made under the number before it was today's holder's: the contact is
     // not the one it is about, nor are the address and number read from it.
-    if (isset($row['made_at']) && !empty($row['contact_id']) && !pg_contact_since_holds($row['contact_id'], $row['made_at'])) {
+    if (array_key_exists('made_at', $row) && !empty($row['contact_id']) && !pg_contact_since_holds($row['contact_id'], $row['made_at'])) {
         $row['contact_id'] = 0;
 
         if (($type === 'form') || ($type === 'conversation')) {

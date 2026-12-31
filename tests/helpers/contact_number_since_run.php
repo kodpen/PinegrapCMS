@@ -34,6 +34,7 @@ function db_value($sql) { return _run($sql)->fetchColumn(); }
 function pg_config_text($name) { return $GLOBALS['kept']; }
 function pg_config_text_save($name, $value) { $GLOBALS['kept'] = $value; return true; }
 function pg_audit_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
 function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
@@ -56,7 +57,7 @@ foreach (array(
 	$line->execute($row);
 }
 
-$pdo->exec("INSERT INTO orders VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 7, 900), (5, NULL, 100), (6, 10, 100)");
+$pdo->exec("INSERT INTO orders VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 7, 900), (5, NULL, 100), (6, 10, 100), (7, 7, NULL), (8, NULL, NULL), (9, 10, NULL)");
 
 $out = array();
 $count = function ($run) use (&$asked) {
@@ -77,7 +78,7 @@ ksort($out['list']);
 ksort($out['all']);
 $out['one'] = array(pg_contact_since(7), pg_contact_since(8), pg_contact_since(9), pg_contact_since(10));
 $out['orders_of_7_or_none'] = array_map('intval', db_values('SELECT id FROM orders WHERE (contact_id = 7 OR contact_id IS NULL)' . pg_contact_since_sql('orders', 7) . ' ORDER BY id'));
-$out['orders_of_10'] = array_map('intval', db_values('SELECT id FROM orders WHERE id IN (1, 2, 6)' . pg_contact_since_sql('orders', 10) . ' ORDER BY id'));
+$out['orders_of_10'] = array_map('intval', db_values('SELECT id FROM orders WHERE id IN (1, 2, 6, 9)' . pg_contact_since_sql('orders', 10) . ' ORDER BY id'));
 $out['holds'] = array(pg_contact_since_holds(7, 500), pg_contact_since_holds(7, 0), pg_contact_since_holds(7, 501));
 
 $out['rows'] = array_map('intval', array_column(pg_contact_since_rows('orders', array(
@@ -86,6 +87,23 @@ $out['rows'] = array_map('intval', array_column(pg_contact_since_rows('orders', 
 	array('contact_id' => 10, 'order_date' => 1),
 	array('contact_id' => 0, 'order_date' => 1),
 )), 'contact_id'));
+
+// A fee order has no day until it is paid: its submission's or booking's is it.
+$pdo->exec("CREATE TABLE forms (id INT, order_id INT, submitted_timestamp INT)");
+$pdo->exec("CREATE TABLE bookings (id INT, order_id INT, created_at INT)");
+$pdo->exec("INSERT INTO forms VALUES (1, 21, 400), (2, 22, 700)");
+$pdo->exec("INSERT INTO bookings VALUES (1, 23, 400), (2, 24, 700)");
+$unpaid = array();
+
+foreach (array(21, 22, 23, 24, 25) as $id) {
+	$unpaid[] = array('id' => $id, 'contact_id' => 7, 'order_date' => null);
+}
+
+$out['unpaid'] = array_map('intval', array_column(pg_contact_since_rows('orders', $unpaid), 'contact_id'));
+$out['asked_unpaid'] = array(
+	$count(function () use ($unpaid) { pg_contact_since_rows('orders', $unpaid); }),
+	$count(function () { pg_contact_since_rows('orders', array(array('id' => 21, 'contact_id' => 10, 'order_date' => 0))); }),
+);
 
 // The trail grows past the lines read again each time.
 $fill = $pdo->prepare('INSERT INTO audit_log (id, created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?, ?)');

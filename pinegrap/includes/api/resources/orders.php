@@ -146,7 +146,7 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'customer' => array(
 			'contact_id' => ($row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
 			// The contact's own, not of one who got the number after the order.
-			'member_id'  => (isset($row['member_id']) && pg_contact_since_holds($row['contact_id'], $row['order_date'])) ? $row['member_id'] : null,
+			'member_id'  => (isset($row['member_id']) && ((int)pg_contact_since_rows('orders', array($row))[0]['contact_id'] === (int)$row['contact_id'])) ? $row['member_id'] : null,
 			'first_name' => $row['billing_first_name'],
 			'last_name'  => $row['billing_last_name'],
 			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api'),

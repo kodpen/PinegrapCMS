@@ -291,10 +291,33 @@ function pg_contact_since_condition($table, array $since, $alias = '', $keep = '
             $days .= ' WHEN ' . (int) $id . ' THEN ' . (int) $at;
         }
 
-        $made .= ' AND (' . $name . $day . ' <= CASE ' . $name . 'contact_id' . $days . ' END)';
+        // An order that was never placed has NULL for its day.
+        $made .= ' AND (COALESCE(' . $name . $day . ', 0) <= CASE ' . $name . 'contact_id' . $days . ' END)';
     }
 
     return ' AND (' . (($keep === '') ? '' : '(' . $keep . ') OR ') . '(' . $made . ') IS NOT TRUE)';
+}
+
+/**
+ * The day of orders that have none yet: the order of a form's fee or of a
+ * booking's deposit gets its day when it is paid, and until then was made
+ * with its submission or booking.
+ *
+ * @param int[] $order_ids
+ * @return array order id => day; one of neither is not in it
+ */
+function pg_contact_since_fee_days(array $order_ids)
+{
+    $in = implode(', ', array_filter(array_map('intval', $order_ids)));
+    $days = array();
+
+    foreach (($in === '') ? array() : array('forms' => 'submitted_timestamp', 'bookings' => 'created_at') as $table => $day) {
+        foreach (pg_schema_has($table, 'order_id') ? (array) db_items("SELECT order_id, MIN(" . $day . ") AS made FROM " . $table . " WHERE order_id IN (" . $in . ") GROUP BY order_id") : array() as $row) {
+            $days[(int) $row['order_id']] = (int) $row['made'];
+        }
+    }
+
+    return $days;
 }
 
 /**
@@ -302,7 +325,8 @@ function pg_contact_since_condition($table, array $since, $alias = '', $keep = '
  * number was today's holder's: the record stays, its contact is nobody.
  *
  * @param string  $table one of pg_privacy_old_tables() with a day
- * @param array[] $rows  with contact_id and the table's day
+ * @param array[] $rows  with contact_id and the table's day; an order's id
+ *                       too where it may be one not paid yet
  * @return array[]
  */
 function pg_contact_since_rows($table, array $rows)
@@ -315,9 +339,20 @@ function pg_contact_since_rows($table, array $rows)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $day = pg_privacy_old_tables()[$table][1];
+    $undated = array();
+
+    foreach (($table === 'orders') ? $rows : array() as $row) {
+        if (isset($since[(int) $row['contact_id']]) && ((int) $row[$day] === 0)) {
+            $undated[] = (int) ($row['id'] ?? 0);
+        }
+    }
+
+    $days = pg_contact_since_fee_days($undated);
 
     foreach ($rows as $index => $row) {
-        if (isset($since[(int) $row['contact_id']]) && ((int) $row[$day] <= $since[(int) $row['contact_id']])) {
+        $made = (int) $row[$day] ?: ($days[(int) ($row['id'] ?? 0)] ?? 0);
+
+        if (isset($since[(int) $row['contact_id']]) && ($made <= $since[(int) $row['contact_id']])) {
             $rows[$index]['contact_id'] = 0;
         }
     }

@@ -78,8 +78,8 @@ function test_contact_since_same_rows_as_an_erasure()
 
 function test_contact_since_condition()
 {
-	pg_assert_same(" AND (((orders.contact_id IN (7)) AND (orders.order_date <= CASE orders.contact_id WHEN 7 THEN 500 END)) IS NOT TRUE)", pg_contact_since_condition('orders', array(7 => 500)));
-	pg_assert_same(" AND (((q.contact_id IN (7, 9)) AND (q.created_at <= CASE q.contact_id WHEN 7 THEN 500 WHEN 9 THEN 600 END)) IS NOT TRUE)", pg_contact_since_condition('cart_quotes', array(7 => 500, 9 => 600), 'q'));
+	pg_assert_same(" AND (((orders.contact_id IN (7)) AND (COALESCE(orders.order_date, 0) <= CASE orders.contact_id WHEN 7 THEN 500 END)) IS NOT TRUE)", pg_contact_since_condition('orders', array(7 => 500)));
+	pg_assert_same(" AND (((q.contact_id IN (7, 9)) AND (COALESCE(q.created_at, 0) <= CASE q.contact_id WHEN 7 THEN 500 WHEN 9 THEN 600 END)) IS NOT TRUE)", pg_contact_since_condition('cart_quotes', array(7 => 500, 9 => 600), 'q'));
 	pg_assert_same(" AND (((email_recipients.contact_id IN (7))) IS NOT TRUE)", pg_contact_since_condition('email_recipients', array(7 => 500)), 'a table without a day');
 	pg_assert_contains(" AND ((consent_log.status = 'refused') OR ((", pg_contact_since_condition('consent_log', array(7 => 500), '', "consent_log.status = 'refused'"));
 	pg_assert_same('', pg_contact_since_sql('orders', 7), 'no trail, the query as before');
@@ -120,10 +120,12 @@ function test_contact_since_reads()
 	pg_assert_same($got['list'], $got['all'], 'every number given again');
 	pg_assert_same(array(500, 0, 0, 0), $got['one']);
 	pg_assert_same(array(2, 1, 0), $got['asked'], 'a number never given again costs one query, a second reader none');
-	pg_assert_same(array(3, 4, 5), $got['orders_of_7_or_none'], 'and a row without a contact stays');
-	pg_assert_same(array(1, 2, 6), $got['orders_of_10']);
+	pg_assert_same(array(3, 4, 5, 8), $got['orders_of_7_or_none'], 'a row without a contact stays, one without a day does not');
+	pg_assert_same(array(1, 2, 6, 9), $got['orders_of_10']);
 	pg_assert_same(array(false, false, true), $got['holds']);
 	pg_assert_same(array(0, 7, 10, 0), $got['rows'], 'the record stays, its contact is nobody');
+	pg_assert_same(array(0, 7, 0, 7, 0), $got['unpaid'], 'an unpaid fee order was made with its submission or booking');
+	pg_assert_same(array(2, 0), $got['asked_unpaid'], 'read for a number given again alone');
 	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');

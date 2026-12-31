@@ -15,6 +15,7 @@ module: contact_number_since
 - `pg_contact_since_rows($table, $rows)`: rows already read, `contact_id` 0 where the record is not the contact's.
 - `pg_contact_since_holds($id, $at)`: one record's day. `pg_contact_since($id)` and `pg_contact_since_list($ids)`: the day itself.
 - The day's column of each table is that of `privacy_old_numbers.php`; a row without a day is left out.
+- A fee order (a form's fee, a booking's deposit) has `order_date` NULL until it is paid; the payment writes the day with the status. Until then `pg_contact_since_rows()` takes the day of its submission or booking, by the order's `id`.
 - A new reader is added to `_contact_since_readers()` in `tests/contact_number_since_test.php`, by file and function.
 
 ## Which rows does a reader keep all the same?
