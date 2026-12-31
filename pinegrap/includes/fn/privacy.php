@@ -4501,6 +4501,26 @@ function _pg_privacy_erase_apply_erp_audit_log($where, array $fields, array $sco
 }
 
 /**
+ * The person's contacts go, and with them their number from every current
+ * account that carries it: one left out as it is not the person's own, a
+ * company's, would be linked to whoever has the number. An account of an
+ * earlier holder of the number is not touched.
+ */
+function _pg_privacy_erase_apply_contacts($where, array $fields, array $scope, $name)
+{
+    if (pg_schema_has('erp_accounts', 'contact_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+        $accounts = pg_privacy_scope_contact_rows('erp_accounts', $scope);
+
+        if ($accounts !== '') {
+            db("UPDATE erp_accounts SET contact_id = 0 WHERE (contact_id <> 0) AND " . $accounts);
+        }
+    }
+
+    _pg_privacy_erase_write('contacts', $where, $fields, $name);
+}
+
+/**
  * The person's current accounts lose their personal columns as every other
  * table does, and the ERP audit trail says so: one line an account, under
  * the title it has from now on.

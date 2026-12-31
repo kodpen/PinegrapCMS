@@ -65,6 +65,7 @@ function pg_privacy_old_tables()
 /**
  * Of a person's contact numbers, those another contact had before: one with
  * a contact today that has a delete line, and one without that has several.
+ * An erasure that deleted the contact is such a line (pg_contact_since_erased()).
  *
  * @param int[] $contact_ids
  * @param int[] $live         those of them a contact has now
@@ -74,16 +75,26 @@ function pg_privacy_held_numbers(array $contact_ids, array $live)
 {
     $where = _pg_privacy_export_in('entity_id', _pg_privacy_export_ids($contact_ids));
     $held = array();
+    $gone = array();
 
     if (($where === '') || !pg_audit_ready()) {
         return $held;
     }
 
     foreach ((array) db_items("SELECT entity_id, COUNT(*) AS times, MAX(id) AS line, MAX(created_at) AS at FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND " . $where . " GROUP BY entity_id") as $row) {
-        $is_live = in_array((int) $row['entity_id'], $live, true);
+        $gone[(int) $row['entity_id']] = array('times' => (int) $row['times'], 'line' => (int) $row['line'], 'at' => (int) $row['at']);
+    }
 
-        if ($is_live || ((int) $row['times'] > 1)) {
-            $held[(int) $row['entity_id']] = array('line' => (int) $row['line'], 'at' => (int) $row['at'], 'live' => $is_live);
+    foreach (pg_contact_since_erased($contact_ids) as $row) {
+        $one = $gone[$row['entity_id']] ?? array('times' => 0, 'line' => 0, 'at' => 0);
+        $gone[$row['entity_id']] = array('times' => $one['times'] + 1, 'line' => max($one['line'], $row['id']), 'at' => max($one['at'], $row['created_at']));
+    }
+
+    foreach ($gone as $number => $one) {
+        $is_live = in_array($number, $live, true);
+
+        if ($is_live || ($one['times'] > 1)) {
+            $held[$number] = array('line' => $one['line'], 'at' => $one['at'], 'live' => $is_live);
         }
     }
 
@@ -107,6 +118,7 @@ function pg_privacy_number_then($contact_id, $at)
     }
 
     $gone = array_map('intval', (array) db_values("SELECT created_at FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id = '" . $contact_id . "')"));
+    $gone = array_merge($gone, array_column(pg_contact_since_erased(array($contact_id)), 'created_at'));
 
     if (!$gone) {
         return $contact_id;
@@ -391,6 +403,7 @@ function pg_privacy_old_records(array $lines, array $held = array(), array $emai
     }
 
     $all = (array) db_items("SELECT id, entity_id, created_at, action FROM audit_log WHERE (entity_type = 'contact') AND " . _pg_privacy_export_in('entity_id', $numbers));
+    $all = array_merge($all, pg_contact_since_erased($numbers));
     $spans = pg_privacy_old_spans($lines, $all, _pg_privacy_people_live('contacts', 'id', $numbers), $held);
     $spans['joined'] = pg_privacy_old_joined($all);
     $numbers = array_keys($spans['spans']);

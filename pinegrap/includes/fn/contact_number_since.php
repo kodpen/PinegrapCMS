@@ -8,7 +8,9 @@
  * number on the day it was made, so a reader that shows, sends or counts a
  * person's records by their contact number leaves out those made up to the
  * last delete line of the number in the audit trail: the rows an erasure
- * leaves out for the same person (includes/fn/privacy_old_numbers.php).
+ * leaves out for the same person (includes/fn/privacy_old_numbers.php). The
+ * line of an erasure that deleted the contact is such a line too
+ * (pg_contact_since_erased()).
  *
  * Every reader takes its condition from pg_contact_since_sql(), puts the rows
  * it has read through pg_contact_since_rows(), or asks pg_contact_since_holds()
@@ -124,6 +126,53 @@ function pg_contact_since_line(array $lines, $at)
 }
 
 /**
+ * The contact numbers the line of an erasure names, when the contacts went
+ * with that line: an erasure not finished names them before. Pure.
+ *
+ * @param string $json its after_json
+ * @return int[]
+ */
+function pg_contact_since_erased_ids($json)
+{
+    $after = json_decode((string) $json, true);
+
+    if (!is_array($after) || !is_array($after['deleted'] ?? null) || empty($after['deleted']['contacts'])) {
+        return array();
+    }
+
+    return array_values(array_filter(array_map('intval', explode(',', (string) ($after['contact_ids'] ?? '')))));
+}
+
+/**
+ * The erasures that deleted the contact of one of these numbers, each as a
+ * delete line without an address or a name: an erasure writes no line for the
+ * contact itself. All of them are read once a request, by the index on type
+ * and id.
+ *
+ * @param int[]|null $ids null for every number
+ * @return array[] id, created_at, request_id, entity_id, action, label,
+ *                 before_json, the oldest first
+ */
+function pg_contact_since_erased($ids = null)
+{
+    static $lines = null;
+
+    if ($lines === null) {
+        $lines = array();
+
+        foreach (pg_audit_ready() ? (array) db_items("SELECT id, created_at, after_json FROM audit_log WHERE (entity_type = 'person') AND (entity_id = 0) AND (action = 'erase') AND (after_json LIKE '%\"contacts\":%') ORDER BY id") : array() as $row) {
+            foreach (pg_contact_since_erased_ids($row['after_json']) as $number) {
+                $lines[$number][] = array('id' => (int) $row['id'], 'created_at' => (int) $row['created_at'], 'request_id' => '', 'entity_id' => $number, 'action' => 'delete', 'label' => '', 'before_json' => '');
+            }
+        }
+    }
+
+    $found = ($ids === null) ? $lines : array_intersect_key($lines, array_flip(array_map('intval', $ids)));
+
+    return $found ? array_merge(...array_values($found)) : array();
+}
+
+/**
  * pg_contact_since_list() read from the audit trail, by its index on the
  * record a line is of.
  *
@@ -136,6 +185,10 @@ function pg_contact_since_read(array $ids)
 
     foreach ((array) db_items("SELECT id, entity_id, created_at, label FROM audit_log WHERE (entity_type = 'contact') AND (action = 'delete') AND (entity_id IN (" . implode(', ', $ids) . "))") as $row) {
         $lines[(int) $row['entity_id']][] = $row;
+    }
+
+    foreach (pg_contact_since_erased($ids) as $row) {
+        $lines[$row['entity_id']][] = $row;
     }
 
     if (!$lines) {
@@ -192,7 +245,9 @@ function pg_contact_since_all()
     if ($all === null) {
         $all = array();
 
-        foreach (pg_audit_ready() ? array_chunk(pg_contact_since_deleted(), 1000) : array() as $chunk) {
+        $gone = pg_audit_ready() ? array_values(array_unique(array_merge(pg_contact_since_deleted(), array_column(pg_contact_since_erased(), 'entity_id')))) : array();
+
+        foreach (array_chunk($gone, 1000) as $chunk) {
             $all += pg_contact_since_list((array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(', ', $chunk) . ")"));
         }
     }
