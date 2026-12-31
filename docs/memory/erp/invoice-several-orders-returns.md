@@ -40,6 +40,6 @@ module: returns, return_tickets, shipment_correction, order_refund_attempts, ref
 - Order profit takes a return's share by the lines of the order (`erp_order_profit_return_shares()`). Goods lost keys such a sale by invoice and order (`erp_profit_goods_lost_sale()`), so one order's return never covers another's lost goods.
 
 ## What of a corrected shipment?
-- Nothing is written on a shared invoice (`pg_shipment_correction_invoiced()` asks the header on purpose): its ship day is not one order's.
+- `pg_shipment_correction_invoiced()` finds the shared invoice too; `erp_invoice_ship_date_follow()` decides what day it states.
 
 Related: docs/memory/erp/invoice-several-orders.md, docs/memory/erp/erp-order-documents-flow.md

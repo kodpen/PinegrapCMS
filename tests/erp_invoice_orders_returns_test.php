@@ -190,3 +190,30 @@ function test_erp_invoice_orders_returns_writers_ask_the_lines()
 	pg_assert_contains("\$orders = \$is_return ? array() : erp_invoice_orders(\$invoice);", $source, 'a cancel frees every order');
 	pg_assert_contains("\" AND erp_invoice_id = '\" . \$invoice_id . \"'\"", $source, 'but none that stands on another invoice by now');
 }
+
+// A corrected shipment asks for the invoice the order stands on, shared or
+// not; what the invoice then states is erp_invoice_ship_date_follow()'s.
+function test_erp_invoice_orders_returns_a_corrected_shipment_reaches_a_shared_invoice()
+{
+	$file = var_export(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php', true);
+	$ran = pg_test_php_run(<<<PHP
+\$dir = sys_get_temp_dir() . '/pg_ship_' . getmypid();
+mkdir(\$dir . '/includes/erp', 0700, true);
+file_put_contents(\$dir . '/includes/erp/bootstrap.php', '<?php');
+define('PG_FUNCTIONS_DIR', \$dir);
+define('ERP_ENABLED', true);
+// Order 22 stands on a shared invoice: no header names it.
+function db_value(\$sql) { return ''; }
+function erp_invoice_of_order(\$order_id) { return (\$order_id === 22) ? 7 : 0; }
+require $file;
+\$out = array(pg_shipment_correction_invoiced(22), pg_shipment_correction_invoiced(23));
+unlink(\$dir . '/includes/erp/bootstrap.php');
+rmdir(\$dir . '/includes/erp');
+rmdir(\$dir . '/includes');
+rmdir(\$dir);
+print json_encode(\$out);
+PHP
+	);
+
+	pg_assert_same(array(true, false), $ran);
+}
