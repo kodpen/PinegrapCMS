@@ -40,18 +40,23 @@ final class WsFlowRecipeParts
     /** What a job preset needs to know: ws_flow_quick_assist_fill(). @var array|null */
     private $assist;
 
+    /** The address of the shop's cart page, '' without one. @var string */
+    public $cart_page;
+
     /** The day the setup is made, noon in UTC. @var DateTimeImmutable */
     private $day;
 
     /**
      * @param array $fill me; today (YYYY-MM-DD, today when not given);
      *                    assist (ws_flow_quick_assist_fill(), null for a
-     *                    person who may not add the box)
+     *                    person who may not add the box); cart_page
+     *                    (ws_flow_quick_cart_page())
      */
     public function __construct($fill)
     {
         $this->me = (int) ($fill['me'] ?? 0);
         $this->assist = $fill['assist'] ?? null;
+        $this->cart_page = (string) ($fill['cart_page'] ?? '');
 
         // A start's date is a day of the site's calendar, counted on the
         // date alone, as the gallery's templates count it (ws_flow_templates()).
@@ -107,6 +112,31 @@ final class WsFlowRecipeParts
     {
         return array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => $purpose, 'page_id' => 0,
             'subject' => $subject, 'body' => implode("\n\n", (array) $body)));
+    }
+
+    /**
+     * The first line of an e-mail whose start may know no name: the contact's
+     * ^^name^^ as the mail goes, or another field that holds the name.
+     *
+     * @param string $field
+     * @return string
+     */
+    public function greeting($field = 'name')
+    {
+        return '[[' . lang(array('string' => 'Hello {var:1},', 'vars' => array('^^' . $field . '^^'))) . '||' . lang('Hello,') . ']]';
+    }
+
+    /**
+     * A part of an e-mail that is left out while its one ^^field^^ is empty,
+     * with the line breaks before it.
+     *
+     * @param string $text
+     * @param string $before
+     * @return string
+     */
+    public function when_filled($text, $before = "\n\n")
+    {
+        return '[[' . $before . $text . '||]]';
     }
 
     /**

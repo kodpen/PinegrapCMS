@@ -48,6 +48,17 @@ function ws_flow_recipes_customers($make)
                 lang('Last day to use it: {{trigger.last_day_text|none, it does not expire}}'))),
         ), lang('Only for credit your team gives by hand. If a campaign profile already writes about store credit, the customer gets two e-mails.'),
             array('only_when' => array(array('field' => 'trigger.kind', 'op' => 'eq', 'value' => 'manual')))),
+        $make->recipe('credit_ending_mail', lang('Say that store credit ends soon'), 'bi-hourglass-bottom', array('event:credit.expiring'), array(
+            $make->mail(lang('Your store credit ends soon'), array($make->greeting('credit_name'),
+                lang(array('string' => 'You have {var:1} of store credit left. The last day to use it is {var:2}.', 'vars' => array('^^credit_left^^', '^^credit_last_day^^'))),
+                lang('It is used at checkout when you are signed in.') . $make->when_filled(lang(array('string' => 'Your account: {var:1}', 'vars' => array('^^credit_account_url^^'))), "\n"))),
+        ), lang('Goes out two weeks before the credit ends, unless it was spent.')),
+        // The start box keeps how many days before the last day it starts.
+        $make->recipe('access_ending', lang('Say that bought access ends soon'), 'bi-door-closed', array('event:access.ending'), array(
+            $make->mail(lang('Your access ends soon'), array($make->greeting('access_name'),
+                '[[' . lang(array('string' => 'The last day of your access to {var:1}:', 'vars' => array('^^access_product^^'))) . '||' . lang('The last day of your access:') . ']] ^^access_last_day^^'
+                    . $make->when_filled(lang(array('string' => 'Buy it again to keep it: {var:1}', 'vars' => array('^^access_buy_url^^')))))),
+        ), lang('Goes out seven days before the last day; the start box of the flow holds the days. Nothing goes to a customer who has bought it again.')),
         $make->recipe('course_done', lang('Congratulate on a finished course'), 'bi-mortarboard', array('event:course.completed'), array(
             $make->mail(lang('Congratulations on finishing {{trigger.name}}'), array(lang('Hello {{customer}},'),
                 lang('You have completed the course {{trigger.name}}. Congratulations, and thank you for learning with us.'))),

@@ -24,7 +24,7 @@ module: order_ship_mark
 ## What says whether the customer is told?
 - `pg_order_shipped_mail_status()` (`includes/fn/order_ship_mark.php`): `ready` when an `order_shipped` profile is enabled, for every order, plain text or with its HTML page still there; `flow` when none is but a live flow mails the customer (`flow-mails-the-customer.md`); else `none`.
 - `pg_order_shipped_mail_ready()` is `ready`.
-- Under the button (`pg_order_ship_mark_mail_line()`): ready: "The customer gets the shipping e-mail." with the contact's address, else the billing one; none: "No shipping e-mail is set up: the customer will not be told." and "Set it up" (`view_email_campaign_profiles.php`). Nothing for `flow`, a marketplace order (its buyer is told by the marketplace) or an order with no address.
+- Under the button (`pg_order_ship_mark_mail_line()`): ready: "The customer gets the shipping e-mail." with the contact's address, else the billing one; none: "No shipping e-mail is set up: the customer will not be told." and "Set it up" ([[workspace-flows-mail-recipes]]). Nothing for `flow`, a marketplace order (its buyer is told by the marketplace) or an order with no address.
 - "Mark Shipped Selected" (`view_orders.php`): ready keeps the question that promises the e-mail; none says the order(s) are marked and the warning, with the "Set it up" link (`data-confirm-link-href`/`-text`, `pgConfirm()`'s `link`); flow says neither.
 
 ## Why `flow` says nothing?
