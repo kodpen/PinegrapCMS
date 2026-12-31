@@ -169,6 +169,8 @@ function ws_change_vs_matrix_item($rows, $matrix, $label, $shown)
  */
 function ws_change_vs_card_rows($action, $group_id, $values, $name, $field)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $shown = ws_change_show('variant_set', $name, $values[$name] ?? array());
     $line = function ($label, $text) {
         return array('label' => $label, 'from' => '', 'to' => $text, 'html' => '');
