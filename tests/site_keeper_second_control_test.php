@@ -252,3 +252,50 @@ function test_site_keeper_second_control_too_many_items_are_said_to_be()
 	$source = pg_test_function_source('ws_keeper_second_start');
 	pg_assert_true(strpos($source, 'ws_keeper_second_answer_fits(') < strpos($source, 'ws_keeper_second_text('), 'before anything is asked');
 }
+
+// What a refusal is about is handed on, and is kept beside a clear refusal alone.
+function test_site_keeper_second_control_a_refusal_says_what_it_is_about()
+{
+	$no = function ($more, $code = 'aaaaaa', $suitable = false, $reason = 'It is wrong') {
+		return array('item' => $code, 'suitable' => $suitable, 'reason' => $reason) + $more;
+	};
+	$kept = function ($more, $suitable = false, $reason = 'It is wrong', $control = false) use ($no) {
+		$text = site_keeper_second_control_test_said(array($no($more, 'aaaaaa', $suitable, $reason), $no(array(), 'bbbbbb', true, ''), $no(array(), 'cccccc', $control)));
+
+		return array_diff_key(ws_keeper_second_verdicts($text, array(9, 12), array('of' => array('aaaaaa' => 9, 'bbbbbb' => 12), 'control' => 'cccccc'))[9], array('ok' => 1, 'reason' => 1));
+	};
+	$claim = array('kind' => 'unsourced', 'sentence' => array('It weighs <b>9 kg</b> & "more".', ' Made in 1990. '));
+
+	pg_assert_same(array('kind' => 'unsourced', 'sentence' => array('It weighs <b>9 kg</b> & "more".', 'Made in 1990.')), $kept($claim), 'word for word');
+	pg_assert_same(array('kind' => 'order'), $kept(array('kind' => 'order', 'sentence' => array('x'))), 'a sentence belongs to unsourced alone');
+	pg_assert_same(array('kind' => 'checker'), $kept(array('kind' => 'checker')));
+	pg_assert_same(array('kind' => 'other'), $kept(array('kind' => 'other')));
+	pg_assert_same(array(), $kept(array()));
+	pg_assert_same(array(), $kept(array('kind' => 'fine')), 'the list is closed');
+	pg_assert_same(array(), $kept(array('kind' => array('unsourced'))));
+
+	foreach (array('none' => array(), 'text' => 'Made in 1990.', 'too many' => array('a', 'b', 'c', 'd', 'e', 'f'), 'an empty one' => array('a', ' '), 'no text' => array('a', 5)) as $name => $sentences) {
+		pg_assert_same(array(), $kept(array('kind' => 'unsourced', 'sentence' => $sentences)), $name);
+	}
+
+	pg_assert_same(array(), $kept(array('kind' => 'unsourced')), 'no sentences');
+	pg_assert_same(array(), $kept($claim, true), 'a yes has none');
+	pg_assert_same(array(), $kept($claim, null), 'nor what is no clear answer');
+	pg_assert_same(array(), $kept($claim, false, ''), 'nor a refusal without its reason');
+	pg_assert_same(array(), $kept($claim, false, 'As in bbbbbb'), 'nor one that speaks of another item');
+	pg_assert_same(array('turned' => 1), $kept($claim, false, 'It is wrong', true), 'nor an answer that cannot be relied on');
+}
+
+// A sentence is handed on whole or not at all, and never costs a reason.
+function test_site_keeper_second_control_a_named_sentence_is_never_cut()
+{
+	$item = function ($length, $reason) {
+		return array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => str_repeat('r', $reason), 'kind' => 'unsourced', 'sentence' => array(str_repeat('s', $length))));
+	};
+	$whole = json_decode(ws_keeper_second_said($item(3000, 200)), true)['items'][0];
+	pg_assert_same(array(200, 3000), array(strlen($whole['reason']), strlen($whole['sentence'][0])));
+	$long = json_decode(ws_keeper_second_said($item(4000, 200)), true)['items'][0];
+	pg_assert_same(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => str_repeat('r', 200)), $long);
+	pg_assert_same('{"items":[{"item":"aaaaaa","suitable":false,"reason":"It is wrong"},{"item":"bbbbbb","suitable":true}]}',
+		ws_keeper_second_said(array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => 'It is wrong'), array('item' => 'bbbbbb', 'suitable' => true, 'reason' => 'x', 'kind' => 'other'))));
+}

@@ -2352,6 +2352,9 @@ function ws_ai_step($row)
             if (isset($call['args']['items']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
                 $said = ws_keeper_second_said($call['args']['items']);
+            } elseif (isset($call['args']['edits']) && ((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_second_is($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+                $said = ws_keeper_try_is($row) ? ws_keeper_try_said($call['args']['edits']) : $said;
             }
 
             // A model assistant's emoji for the asking message; with no words

@@ -366,6 +366,11 @@ function ws_assist_job_tools($row, $types)
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+
+        if (ws_keeper_try_is($row)) {
+            return ws_keeper_try_tools($tools);
+        }
 
         return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
@@ -3229,13 +3234,21 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
     $job = ws_assist_job((int) $row['assist_job_id']);
     $card = $job ? (int) $job['message_id'] : 0;
 
-    // The second pair of eyes writes no change.
-    $rows = ws_assist_second_is($row) ? array() : $rows;
+    // The second pair of eyes writes no change. Of the Site keeper's second
+    // try the site makes the proposal, in the place of the first one.
+    $instead = 0;
+
+    if (ws_assist_second_is($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
+        $try = $job && ws_keeper_try_is($row);
+        $rows = $try ? ws_keeper_try_rows($job, $text) : array();
+        $instead = $try ? ws_keeper_try_change($job) : 0;
+    }
 
     // The Site keeper adds no second proposal of what waits already.
     if ($job && pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $rows = ws_keeper_rows_kept($job, $rows);
+        $rows = ws_keeper_rows_kept($job, $rows, $instead);
 
         // Its changes name the card they stand on.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');

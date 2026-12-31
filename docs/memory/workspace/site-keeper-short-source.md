@@ -9,7 +9,7 @@ description: Site keeper: why a short source makes a short article, which date t
 ## What is the run told?
 - With the facts of each source (`note` of `ws_keeper_source_read()`): few facts make a short article; no sentence explains, sums up or judges what the facts do not; an article never tells its readers that a source leaves something out, it leaves the matter out.
 - It stands in the site's note and not in the ready words of "Follow the news": those are the person's once the duty is set up, so a duty that runs already would never get the rule. "Write a blog post" reads by the same call and gets it too.
-- The check did not become milder for such sentences: it holds them as before.
+- The check did not become milder for such sentences: it holds them as before, and the writer may take them out once (`site-keeper-second-try.md`).
 
 ## Which date needs no quote?
 - The date and hour a news item was published, where the site itself read them from the feed (`at` of its entry). `ws_keeper_source_checked()` marks such an item `dated`, the job's `read_facts` keep the mark, and `ws_keeper_facts_text()` writes them as `Time:`.

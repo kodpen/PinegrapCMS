@@ -3187,6 +3187,7 @@
     "No shipping zone yet, so nothing can be shipped": "Pas encore de zone de livraison ; rien ne peut donc être expédié",
     "No shore power": "Sans électricité à quai",
     "No short link was imported: {var:1} line(s) skipped because a short link has the name already, {var:2} line(s) could not be used.": "Aucun lien court n’a été importé : {var:1} ligne(s) ignorée(s) car un lien court a déjà ce nom, {var:2} ligne(s) inutilisable(s).",
+    "No shorter text came of it: the first one waits for a person": "Aucun texte plus court n’en est sorti : le premier attend une personne",
     "No shortlist yet: apply the cut on the Applications tab, or show the whole round.": "Aucune présélection pour l’instant : appliquez le seuil dans l’onglet Candidatures, ou affichez tout le tour.",
     "No show planned here yet. Join the mailing list to hear about new dates first.": "Aucun concert prévu ici pour l’instant. Inscrivez-vous à la liste de diffusion pour connaître les nouvelles dates en premier.",
     "No shows played yet.": "Aucun concert joué pour l’instant.",
