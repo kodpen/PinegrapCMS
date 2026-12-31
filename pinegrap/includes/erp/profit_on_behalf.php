@@ -22,6 +22,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
 /**
  * The mark as a column to read beside others, empty until the site has it.
  *
@@ -123,7 +125,7 @@ function erp_profit_mark_on_behalf($items, $invoices = null, $aside = false)
             WHERE invoice_id IN (" . implode(',', $invoices) . ") AND on_behalf = 1"));
 
         if (!empty($with)) {
-            foreach ((array) db_items("SELECT id, invoice_id, product_id, on_behalf FROM erp_invoice_items
+            foreach ((array) db_items("SELECT id, invoice_id, product_id, on_behalf" . (erp_invoice_line_orders_ready() ? ', order_id' : '') . " FROM erp_invoice_items
                 WHERE invoice_id IN (" . implode(',', $with) . ") ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
                 $lines[(int) $line['invoice_id']][] = $line;
             }
@@ -138,7 +140,10 @@ function erp_profit_mark_on_behalf($items, $invoices = null, $aside = false)
                 $open[$key] = array('product_id' => $items[$key]['product_id'], 'tax_total' => $items[$key]['tax_total']);
             }
         } elseif (isset($lines[$invoices[$order_id]])) {
-            $order_lines = $lines[$invoices[$order_id]];
+            // An invoice of several orders holds each one's lines.
+            $order_lines = array_values(array_filter($lines[$invoices[$order_id]], function ($line) use ($order_id) {
+                return in_array((int) ($line['order_id'] ?? 0), array(0, (int) $order_id), true);
+            }));
             $map = erp_order_profit_return_map($order_lines, array_intersect_key($items, array_flip($keys)));
 
             foreach ($order_lines as $line) {

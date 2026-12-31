@@ -45,6 +45,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 // The two columns of a cost in a query.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
 // The sales read for what their rounded costs leave open
 // (erp_stock_sale_cost()).
@@ -333,7 +334,7 @@ function erp_stock_unsold_units($product_id)
     }
 
     $left = $bought + (float) db_value("SELECT " . $signed . " FROM erp_stock_moves m
-        INNER JOIN erp_invoices i ON i.id = m.invoice_id AND i.order_id = 0
+        INNER JOIN erp_invoices i ON i.id = m.invoice_id AND " . erp_invoice_typed_sql('i') . "
         LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
         WHERE m.product_id = '" . $id . "'
           AND (m.kind IN ('sale', 'sales_return')
@@ -1368,7 +1369,7 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
     }
 
     $purchase = ((string) $invoice['direction'] === 'purchase');
-    $from_order = ((int) $invoice['order_id'] > 0);
+    $from_order = !erp_invoice_is_typed($invoice);
     $foreign = !erp_document_in_base($invoice);
     $bundles = erp_stock_bundles_ready();
     $snapshots = $bundles ? erp_stock_invoice_components((int) $invoice['id']) : array();
@@ -2185,7 +2186,7 @@ function erp_stock_sale_short_warnings($invoice_id)
 function erp_stock_draft_short_warnings($invoice)
 {
     if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] !== 'invoice')
-        || ((int) $invoice['order_id'] > 0) || !erp_stock_documents_on()) {
+        || !erp_stock_documents_on() || !erp_invoice_is_typed($invoice)) {
         return array();
     }
 
@@ -2297,8 +2298,13 @@ function erp_stock_fraction_texts(array $rows, $counts_url)
  */
 function erp_stock_fraction_warnings($invoice_id)
 {
-    if (!erp_stock_ready() || !erp_stock_documents_on()
-        || ((int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1") > 0)) {
+    if (!erp_stock_ready() || !erp_stock_documents_on()) {
+        return array();
+    }
+
+    $invoice = db_item("SELECT id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+
+    if (is_array($invoice) && !erp_invoice_is_typed($invoice)) {
         return array();
     }
 

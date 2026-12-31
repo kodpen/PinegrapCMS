@@ -22,10 +22,10 @@ require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The body of the order invoice writer, up to its closing brace.
-function market_invoice_feed_test_writer()
+function market_invoice_feed_test_writer($name = 'erp_invoice_from_order_locked')
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php'));
-	$from = strpos($source, 'function erp_invoice_from_order_locked(');
+	$from = strpos($source, 'function ' . $name . '(');
 
 	if ($from === false) {
 		return '';
@@ -81,12 +81,16 @@ function test_market_invoice_writer_uses_the_order_currency()
 	pg_assert_true($body !== '', 'the writer is there');
 
 	pg_assert_contains("erp_order_invoice_currency(\$order, erp_base_currency())", $body, 'the order\'s currency is read');
-	pg_assert_contains("currency = '\" . escape(\$money['currency']) . \"'", $body, 'the invoice row\'s currency');
-	pg_assert_contains("escape(erp_rate_text(\$money['rate']))", $body, 'its rate');
-	pg_assert_contains("exchange_rate_source = '\" . escape(\$money['source']) . \"'", $body, 'its rate source');
-	pg_assert_contains("erp_home_value((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
-	pg_assert_true(substr_count($body, "'exchange_rate' => \$money['rate']") === 2, 'the ledger debit and the gift card credit convert alike');
-	pg_assert_true(strpos($body, "currency = '\" . escape(erp_base_currency()) . \"'") === false, 'no longer always the home currency');
+	pg_assert_contains("'money' => \$money,", $body, 'and handed to the row\'s writer');
+	pg_assert_contains("'exchange_rate' => \$money['rate']", $body, 'the gift card credit converts at it');
+
+	$row = market_invoice_feed_test_writer('erp_order_invoice_write');
+	pg_assert_contains("currency = '\" . escape(\$head['money']['currency']) . \"'", $row, 'the invoice row\'s currency');
+	pg_assert_contains("escape(erp_rate_text(\$head['money']['rate']))", $row, 'its rate');
+	pg_assert_contains("exchange_rate_source = '\" . escape(\$head['money']['source']) . \"'", $row, 'its rate source');
+	pg_assert_contains("erp_home_value((int) \$head['totals']['grand_total'], \$head['money']['rate'])", $row, 'the base total at the order\'s rate');
+	pg_assert_contains("'exchange_rate' => \$head['money']['rate']", $row, 'the ledger debit converts alike');
+	pg_assert_true(strpos($row, "currency = '\" . escape(erp_base_currency()) . \"'") === false, 'no longer always the home currency');
 
 	$refusal = strpos($body, "\$money['error'] === 'no_rate'");
 	$begin = strpos($body, 'erp_tx_begin(');

@@ -39,6 +39,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
@@ -971,8 +972,12 @@ function erp_order_profit_input($order, $rates)
     $moves = array();
 
     if (((int) $order['erp_invoice_id'] > 0) && function_exists('erp_stock_ready') && erp_stock_ready()) {
+        // An invoice of several orders holds the goods of each: the lines that
+        // name another order are not this one's.
         $moves = (array) db_items("SELECT product_id, quantity, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
-            WHERE invoice_id = '" . (int) $order['erp_invoice_id'] . "' AND kind = 'sale'");
+            WHERE invoice_id = '" . (int) $order['erp_invoice_id'] . "' AND kind = 'sale'" . (erp_invoice_line_orders_ready() ? "
+              AND NOT EXISTS (SELECT 1 FROM erp_invoice_items other_line
+                WHERE other_line.id = erp_stock_moves.line_id AND other_line.order_id NOT IN (0, '" . $order_id . "'))" : ''));
     }
 
     $kept = array();
