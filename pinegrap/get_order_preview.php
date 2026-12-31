@@ -114,12 +114,8 @@ function get_order_preview_content($properties) {
     
     // The buyer's details, where no page of the site takes them. Asked before
     // the tax, which follows the address the fields start with.
-    $billing_asked = array();
-
-    if (!$layout_data_only) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
-        $billing_asked = pg_order_preview_billing_open((int) $order_id, $form);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+    $billing_asked = pg_order_preview_billing_open((int) $order_id, $form);
 
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
@@ -1361,7 +1357,7 @@ function get_order_preview_content($properties) {
         // The fields stand in the block's place, open until the order is placed.
         if ($billing_asked) {
             $output_billing_block = '<div class="billing heading">' . h(lang('Billing Information')) . '</div>
-                <div class="billing data">' . pg_order_preview_billing_html($billing_asked, $form, true) . '</div>';
+                <div class="billing data">' . pg_order_preview_billing_html($billing_asked, $form, 'table') . '</div>';
         }
 
         $output_applied_gift_cards = '';
@@ -3300,6 +3296,7 @@ function get_order_preview_content($properties) {
             'purchase_now_button' => $purchase_now_button,
             'purchase_now_button_label' => $purchase_now_button_label,
             'billing_update_url' => $billing_update_url,
+            'billing_asked' => $billing_asked,
             'custom_field_1_label' => $custom_field_1_label,
             'custom_field_1' => $custom_field_1,
             'custom_field_2_label' => $custom_field_2_label,
@@ -3367,7 +3364,7 @@ function get_order_preview_content($properties) {
 
         $content = render_layout($layout_data);
             
-        $content = pg_order_preview_billing_into_layout($form->prepare($content), pg_order_preview_billing_html($billing_asked, $form, false));
+        $content = pg_order_preview_billing_into_layout($form->prepare($content), pg_order_preview_billing_html($billing_asked, $form, 'groups'));
 
         $form->remove();
 

@@ -119,14 +119,12 @@ function test_purchase_without_billing_details_goes_to_the_billing_step()
 	pg_assert_same(array('/shop/shipping?ship_to_id=8', array('shipping_address_and_arrival')), submit_order_step(8, 11, 20, array(), ''), 'the shipping goes first');
 	pg_assert_same(array('/shop/express', array('express_order')), submit_order_step(0, 11, 20, array(20), ''), 'an express order page takes them too');
 
-	// Past the check the submit goes on to the signed-in customer.
-	$on = submit_order_step(0, 11, 20, array(20, 31), '');
-	pg_assert_contains('USER_LOGGED_IN', (string) ($on['error'] ?? ''), 'a site without such a page sells from the widget as before');
 }
 
-// A classic page asks the billing details itself: one drawn before it had the
-// fields comes back with them, and the order goes no further.
-function test_purchase_from_a_classic_page_without_a_billing_page_asks_there()
+// The order preview asks the billing details itself, the classic page and the
+// designer's widget alike: a page drawn before it had the fields comes back
+// with them, and the order goes no further.
+function test_purchase_without_a_billing_page_asks_on_the_order_preview()
 {
 	$back = submit_order_step(0, 11, 20, array(20, 31), '', 60, array('payment_method' => 'Offline Payment'));
 
@@ -135,6 +133,8 @@ function test_purchase_from_a_classic_page_without_a_billing_page_asks_there()
 	}
 
 	pg_assert_same(array('/shop/preview#order_preview_billing', array('order_preview')), $back, 'back on the page, at the fields');
+	pg_assert_same(array('/shop/designed%20preview#order_preview_billing', array('order_preview')), submit_order_step(0, 11, 20, array(20, 31), '', 61, array('payment_method' => 'Offline Payment')), 'the widget too');
+	pg_assert_same(array('/shop/billing', array('billing_information')), submit_order_step(0, 11, 20, array(), '', 61, array('billing_asked' => '1')), 'the widget of a site with a billing page leads there as before');
 	pg_assert_same(array('/shop/billing', array('billing_information')), submit_order_step(0, 11, 20, array(), '', 60, array('billing_asked' => '1')), 'a site with a billing page is led there as before');
 
 	$paid = submit_order_step(0, 11, 20, array(20, 31), 'stripe_return', 60);
@@ -173,7 +173,7 @@ function test_order_preview_kept_as_the_billing_step_takes_no_billing_details()
 			return;
 		}
 
-		pg_assert_contains('USER_LOGGED_IN', (string) ($on['error'] ?? ''), $name . ', no billing page: the order goes on');
+		pg_assert_same(array('/shop/designed%20preview#order_preview_billing', array('order_preview')), $on, $name . ', no billing page: the order preview asks');
 
 		$back = submit_order_step(0, 11, $kept, array(20, 31), 'stripe_return');
 		pg_assert_contains('USER_LOGGED_IN', (string) ($back['error'] ?? ''), $name . ', no billing page: so does its payment');
