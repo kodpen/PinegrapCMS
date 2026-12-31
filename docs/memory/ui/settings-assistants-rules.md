@@ -7,6 +7,7 @@ description: Site Settings › Assistants and agents, start file: the rules ever
 - Owner (2026-12-28): several areas did the same thing in different ways, assistants were added under agents and given permissions elsewhere, and the Site keeper was not found. One place and one name a thing (`workflow/decisions-made-product-452.md`).
 
 ## What does every part keep?
+- The pane has one purpose line: "Who works on the site, what they may do and what runs by itself."
 - One button adds ("+ Add"), one drawer an assistant, one "Try" in its foot, one window for its permissions. A new part joins the list and the groups; it brings no second way.
 - Keys and addresses live in Connections: a row leads there and the way back opens the same place with nothing lost (`ui/settings-crossings-rule.md`). Typed in the pane are only the address of Azure OpenAI and Alibaba Cloud, and the address and key of a custom provider, which stay on the assistant (`api/ai-connections.md`).
 - One application an agent; none is saved without one.
