@@ -910,6 +910,24 @@ function ws_mail_send_attachments($rows, $local_copy)
 }
 
 /**
+ * A mail sent again passes by those who have it already, as the queue row of
+ * the attempt before holds them: a customer's address may be refused while a
+ * colleague in copy took the mail. Pure.
+ *
+ * @param array  $properties ws_mail_send_properties()
+ * @param string $before     the earlier row's stored properties, '' for none
+ * @return array
+ */
+function ws_mail_send_passing_by($properties, $before)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+
+    $stored = ((string) $before !== '') ? pg_mail_properties_decode($before) : false;
+
+    return pg_mail_with_delivered($properties, is_array($stored) ? (array) ($stored['delivered'] ?? array()) : array());
+}
+
+/**
  * Hands an item that waits (send_state queued) to the mail: the queue while
  * the general job runs, with the outcome handler, else email() at once and
  * the outcome handled here, since email()'s own queue option calls no
@@ -950,8 +968,10 @@ function ws_mail_send_dispatch($item, $previous)
     }
 
     $properties = ws_mail_send_properties($item, $box, $route, $files);
+    $properties = ws_mail_send_passing_by($properties, ((int) $previous > 0)
+        ? (string) db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $previous . "'") : '');
 
-    $leave = function ($state) use ($properties, $ref, $item, $previous) {
+    $leave = function ($properties, $state) use ($ref, $item, $previous) {
         $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)), $state);
 
         if ($outbox_id > 0) {
@@ -964,7 +984,7 @@ function ws_mail_send_dispatch($item, $previous)
         return $outbox_id > 0;
     };
 
-    if (pg_mail_waits_for_job() && $leave(null)) {
+    if (pg_mail_waits_for_job() && $leave($properties, null)) {
         return 'queued';
     }
 
@@ -974,7 +994,7 @@ function ws_mail_send_dispatch($item, $previous)
 
     // One that may still go is left for the job, where one runs at all.
     if (!$sent && pg_mail_job_alive() && !pg_mail_last_error_permanent()
-        && $leave(pg_mail_now_failed_state(pg_mail_last_error(), false, true))) {
+        && $leave(pg_mail_kept_with_delivered($properties), pg_mail_now_failed_state(pg_mail_last_error(), false, true))) {
         return 'queued';
     }
 
