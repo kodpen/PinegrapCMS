@@ -180,14 +180,16 @@ function pg_ai_quota_save($quota)
 }
 
 /**
- * Forgets the kept counter: a replaced subscription key is another licence,
- * whose count the gateway gives at its first answer.
+ * Forgets the kept counter and what was kept of the day's hold
+ * (ws_ai_allowance_hold_keep()): a replaced subscription key is another
+ * licence, whose count the gateway gives at its first answer.
  *
  * @return bool
  */
 function pg_ai_quota_forget()
 {
     pg_ai_quota_kept(null);
+    pg_config_text_save('ws_ai_allowance_hold', '');
 
     return pg_config_text_save('ws_ai_quota', '');
 }

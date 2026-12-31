@@ -228,3 +228,12 @@ function test_ai_quota_forgotten_with_the_old_key()
 	pg_assert_contains('pg_ai_quota_forget();', $block, 'the key change forgets the count');
 	pg_assert_true(function_exists('pg_ai_quota_forget'), 'the function is there');
 }
+// The wait of the old licence is not the new one's.
+function test_ai_quota_new_key_ends_the_old_wait()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$block = substr($source, (int) strpos($source, 'What the gateway said about the old key is forgotten'), 700);
+
+	pg_assert_contains("ws_ai_error = '', ws_ai_hold_until = 0", $block, 'the hold goes with its reason');
+	pg_assert_contains("pg_config_text_save('ws_ai_allowance_hold', '')", pg_test_function_source('pg_ai_quota_forget'), 'and what was kept of it');
+}
