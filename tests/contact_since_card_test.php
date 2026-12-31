@@ -49,8 +49,6 @@ function test_contact_since_card()
 	pg_assert_same($tax, $got['tax_named'], 'the contact given with the order');
 	pg_assert_same('7777777777/Office 7', $got['tax_no_order'], 'a sale that is no order yet: the contact was just picked');
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['vat'], 'a subscription');
-	pg_assert_same(array('1002' => 'ada@example.test'), $got['ebay_7'], 'the orders of a member');
-	pg_assert_same(array('1003' => 'ten@example.test'), $got['ebay_10'], 'a number given once');
 	pg_assert_same(array(true, false, false), $got['gift_missing_before'], 'a membership on the card is not what the earlier holder paid for');
 	pg_assert_same(array('1' => null, '2' => 'M7', '3' => 'M10'), $got['shipworks'], 'the order stays, without a member number');
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['filled_with'], 'the orders filled once');

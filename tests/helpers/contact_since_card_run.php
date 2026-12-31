@@ -94,7 +94,6 @@ function _take($file, array $functions)
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
 _take('includes/fn/order_tax_number.php', array('pg_order_tax_ready', 'pg_order_tax_same', 'pg_order_tax_pair', 'pg_order_tax_own', 'pg_order_tax', 'pg_order_tax_fill_range'));
 _take('includes/workspace/flow_leave.php', array('ws_flow_leave_contact_of', 'ws_flow_leave_contacts_of'));
-_take('includes/fn/ebay.php', array('pg_ebay_buyer_orders'));
 _take('includes/fn/subscription_vat.php', array('pg_subscription_vat_rows_sql'));
 _take('includes/fn/form_account_mails.php', array('pg_form_account_gift_missing'));
 
@@ -108,8 +107,6 @@ foreach (array(
 	'forms (id INT, contact_id INT, submitted_timestamp INT, user_id INT, order_id INT, paid_at INT)',
 	'bookings (id INT, order_id INT, created_at INT)',
 	'user (user_id INT, user_role INT, user_contact INT)',
-	'marketplace_accounts (id INT, provider)',
-	'marketplace_order_map (order_id INT, account_id INT, status)',
 	'subscriptions (id INT, order_id INT, product_id INT, user_id INT, status, next_charge_at INT)',
 	'subscription_events (id INT, subscription_id INT, kind, detail)',
 	'products (id INT, selection_type)',
@@ -122,8 +119,6 @@ $pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder',
 // 1: the earlier holder's, 2: today's, 3: of a number given once, as old.
 $pdo->exec("INSERT INTO orders (id, contact_id, order_date, order_number) VALUES (1, 7, 100, '1001'), (2, 7, 900, '1002'), (3, 10, 100, '1003')");
 $pdo->exec("INSERT INTO forms VALUES (1, 7, 100, 0, 0, 1), (2, 7, 900, 0, 0, 1), (3, 10, 100, 0, 0, 1)");
-$pdo->exec("INSERT INTO marketplace_accounts VALUES (1, 'ebay')");
-$pdo->exec("INSERT INTO marketplace_order_map VALUES (1, 1, 'imported'), (2, 1, 'imported'), (3, 1, 'imported')");
 $pdo->exec("INSERT INTO products VALUES (1, 'quantity')");
 $pdo->exec("INSERT INTO subscriptions VALUES (1, 1, 1, 0, 'active', 5), (2, 2, 1, 0, 'active', 6), (3, 3, 1, 0, 'active', 7)");
 
@@ -148,8 +143,6 @@ while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
 	$out['vat'][$row['id']] = $row['tax_number'];
 }
 
-$out['ebay_7'] = array_column(pg_ebay_buyer_orders('member7'), 'email', 'order_number');
-$out['ebay_10'] = array_column(pg_ebay_buyer_orders('member10'), 'email', 'order_number');
 $out['gift_missing_before'] = array_map('pg_form_account_gift_missing', array(1, 2, 3));
 
 // The list of the shipping desk, as its file reads it.

@@ -508,34 +508,37 @@ function pg_ebay_key_unknown($outcomes)
 }
 
 /**
- * The orders a member bought here through eBay, newest first: an eBay
- * order's contact carries the buyer's eBay username as its nickname. An order
- * of an earlier holder of the contact's number is not the member's.
+ * The orders of a member's contact that came through eBay, newest first: an
+ * eBay order's contact carries the buyer's eBay username as its nickname. An
+ * order of an earlier holder of the contact's number is not the member's: it
+ * comes with the day the number became theirs, and with nothing of its own.
  *
  * @param string $username
- * @return array id, order_number, email
+ * @return array id, order_number, email (the order's, else the card's),
+ *               left_out (0, or the day before which orders are left out)
  */
 function pg_ebay_buyer_orders($username)
 {
-    $rows = db_items(
-        "SELECT orders.id, orders.order_number, orders.billing_email_address, contacts.email_address
+    $rows = (array) db_items(
+        "SELECT orders.id, orders.contact_id, orders.order_date, orders.order_number, orders.billing_email_address, contacts.email_address
         FROM orders
         INNER JOIN marketplace_order_map ON (marketplace_order_map.order_id = orders.id) AND (marketplace_order_map.status = 'imported')
         INNER JOIN marketplace_accounts ON (marketplace_accounts.id = marketplace_order_map.account_id) AND (marketplace_accounts.provider = 'ebay')
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        WHERE contacts.nickname = '" . e(mb_substr((string) $username, 0, 50)) . "'" . pg_contact_since_sql('orders', null) . "
-        ORDER BY orders.id DESC
-        LIMIT 50");
+        WHERE contacts.nickname = '" . e(mb_substr((string) $username, 0, 50)) . "'
+        ORDER BY orders.id DESC");
 
     $orders = array();
 
-    foreach ((array) $rows as $row) {
-        $email = trim((string) $row['billing_email_address']);
+    foreach (pg_contact_since_rows('orders', $rows) as $index => $row) {
+        $theirs = ((int) $row['contact_id'] > 0);
+        $email = $theirs ? trim((string) $row['billing_email_address']) : '';
 
         $orders[] = array(
-            'id'           => (int) $row['id'],
-            'order_number' => (string) $row['order_number'],
+            'id'           => $theirs ? (int) $row['id'] : 0,
+            'order_number' => $theirs ? (string) $row['order_number'] : '',
             'email'        => ($email !== '') ? $email : trim((string) $row['email_address']),
+            'left_out'     => $theirs ? 0 : pg_contact_since((int) $rows[$index]['contact_id']),
         );
     }
 
@@ -544,8 +547,9 @@ function pg_ebay_buyer_orders($username)
 
 /**
  * The privacy request a notice about one of the shop's buyers becomes: an
- * erasure request whose address is the one on the buyer's latest order and
- * whose message names the orders. Pure.
+ * erasure request whose address is the one on the buyer's latest order, or
+ * on their card when none is theirs, and whose message names the latest
+ * fifty orders. Orders left out are counted in it, never named.
  *
  * @param array $payload pg_ebay_deletion_payload()
  * @param array $orders  pg_ebay_buyer_orders()
@@ -554,9 +558,19 @@ function pg_ebay_buyer_orders($username)
 function pg_ebay_deletion_request($payload, $orders)
 {
     $email = '';
+    $card_email = '';
     $numbers = array();
+    $left_out = 0;
+    $left_out_before = 0;
 
     foreach ($orders as $order) {
+        if (!empty($order['left_out'])) {
+            $left_out++;
+            $left_out_before = max($left_out_before, (int) $order['left_out']);
+            $card_email = ($card_email !== '') ? $card_email : $order['email'];
+            continue;
+        }
+
         if (($email === '') && ($order['email'] !== '')) {
             $email = $order['email'];
         }
@@ -564,24 +578,43 @@ function pg_ebay_deletion_request($payload, $orders)
         $numbers[] = ($order['order_number'] !== '') ? $order['order_number'] : '#' . $order['id'];
     }
 
-    if (!$numbers || ($email === '')) {
+    $email = ($email !== '') ? $email : $card_email;
+
+    if ($email === '') {
         return null;
+    }
+
+    if ($numbers) {
+        $message = lang(array(
+            'string' => 'eBay reports that its member {var:1} closed their eBay account and asks for their data to be erased. Their orders here: {var:2}.',
+            'vars'   => array($payload['username'], implode(', ', array_slice($numbers, 0, 50))),
+        ));
+    } else {
+        $message = lang(array(
+            'string' => 'eBay reports that its member {var:1} closed their eBay account and asks for their data to be erased. No order here is counted as theirs.',
+            'vars'   => array($payload['username']),
+        ));
+    }
+
+    if ($left_out > 0) {
+        $message .= ' ' . lang(array(
+            'string' => 'Orders left out as those of an earlier holder of the contact number, made before {var:1}: {var:2}. A person should check the orders.',
+            'vars'   => array(get_absolute_time(array('timestamp' => $left_out_before, 'type' => 'date', 'size' => 'long', 'format' => 'plain_text', 'timezone_type' => 'site')), $left_out),
+        ));
     }
 
     return array(
         'kind'    => 'erasure',
         'email'   => $email,
         'name'    => mb_substr($payload['username'], 0, 100),
-        'message' => lang(array(
-            'string' => 'eBay reports that its member {var:1} closed their eBay account and asks for their data to be erased. Their orders here: {var:2}.',
-            'vars'   => array($payload['username'], implode(', ', $numbers)),
-        )),
+        'message' => $message,
     );
 }
 
 /**
- * Records a notice: a privacy request and a line in the bell when the
- * member bought here and no request for them is on file yet.
+ * Records a notice, once a member: a privacy request and a line in the bell
+ * when eBay orders here are of the member's contact. With no address a
+ * request could be answered at, the line alone, naming the member.
  *
  * @param array $payload pg_ebay_deletion_payload()
  * @return int the new request's id, or 0
@@ -594,22 +627,27 @@ function pg_ebay_record_deletion($payload)
         return 0;
     }
 
-    $input = pg_ebay_deletion_request($payload, pg_ebay_buyer_orders($payload['username']));
+    $orders = pg_ebay_buyer_orders($payload['username']);
 
-    if ($input === null) {
+    if (!$orders) {
         return 0;
     }
 
-    $known = db_value("SELECT id FROM privacy_requests WHERE source = 'marketplace' AND name = '" . e($input['name']) . "' LIMIT 1");
+    $name = mb_substr($payload['username'], 0, 100);
+    $known = db_value("SELECT id FROM privacy_requests WHERE source = 'marketplace' AND name = '" . e($name) . "' LIMIT 1");
 
     if ($known !== null) {
         return 0;
     }
 
-    $added = pg_privacy_request_add($input, array('id' => 0), 'marketplace');
+    $input = pg_ebay_deletion_request($payload, $orders);
+    $added = ($input === null) ? array('errors' => array('email' => true), 'id' => 0) : pg_privacy_request_add($input, array('id' => 0), 'marketplace');
 
     if ($added['id'] > 0) {
         create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => (string) $added['id'], 'order_total' => 'marketplace', 'user' => 'system'));
+    } elseif (!empty($added['errors']['email'])
+        && ((int) db_value("SELECT COUNT(*) FROM notifications WHERE action = 'privacy_request' AND order_total = 'marketplace_no_address' AND title = '" . e($name) . "'") === 0)) {
+        create_notification(array('action' => 'privacy_request', 'type' => 'warning', 'title' => $name, 'order_total' => 'marketplace_no_address', 'user' => 'system'));
     }
 
     return (int) $added['id'];

@@ -410,7 +410,7 @@ function test_ebay_notice_becomes_an_erasure_request_naming_the_orders()
 
 function test_ebay_privacy_request_says_where_it_came_from()
 {
-	pg_assert_same(lang('From the buyer\'s latest order'), pg_privacy_request_source_text('marketplace', 'address'));
+	pg_assert_same(lang('From the buyer\'s order or contact card'), pg_privacy_request_source_text('marketplace', 'address'));
 	pg_assert_contains('eBay', pg_privacy_request_source_text('marketplace', 'hint'));
 	pg_assert_same(lang('Typed in by staff'), pg_privacy_request_source_text('staff', 'address'));
 	pg_assert_same(lang('Proven by its link'), pg_privacy_request_source_text('form', 'address'));
