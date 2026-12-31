@@ -18,7 +18,9 @@ module: contact_phone_held
 - WhatsApp's `pg_whatsapp_message_contact()` asks the same user's earlier messages only when the number stands on no card, or there is no number.
 
 ## Do the conversation and the kept WhatsApp row name the same contact?
-- Yes: `ws_mail_phone_ingest()` answers the conversation's contact (`contact_id`), and the `whatsapp_inbox` row and `whatsapp.received` take it, also when the message joins an open conversation. Without a conversation the row, the bell's link and the event have the function's own answer.
+- Yes, but for one case: `ws_mail_phone_ingest()` answers the conversation's contact (`contact_id`), and the `whatsapp_inbox` row and `whatsapp.received` take it, also when the message joins an open conversation.
+- The one case (`pg_phone_row_contact()`): the message is by itself another card's than the conversation's. The conversation keeps its contact, the row and the event name nobody: a row on the wrong card would go into that person's data export and be erased with them.
+- Without a conversation the row, the bell's link and the event have the function's own answer.
 
 ## What happens in a conversation without a contact?
 - `whatsapp.received` has `contact_id` 0 and no person's flow record; no customer's channel gets a line. The names shown are the sender's profile name or the number, never a card's.

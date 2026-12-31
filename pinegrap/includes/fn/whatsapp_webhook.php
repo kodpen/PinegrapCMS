@@ -519,7 +519,7 @@ function pg_whatsapp_webhook_update($table, $set, $where)
 /**
  * Keeps a customer's message once: a message Meta delivers again finds its
  * wamid taken and is neither kept nor announced twice. Its contact is
- * pg_whatsapp_message_contact()'s, or the one of the conversation it joined.
+ * pg_whatsapp_message_contact()'s, in a conversation pg_phone_row_contact()'s.
  *
  * @param array $event pg_whatsapp_webhook_events()'s message
  * @param int   $now
@@ -546,9 +546,9 @@ function pg_whatsapp_inbox_receive($event, $now)
 
     $ingested = pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);
 
-    // The row names whom its conversation names, or nobody as it does.
+    // The row goes by the conversation the message is in.
     if (is_array($ingested) && isset($ingested['contact_id']) && ((int) $ingested['contact_id'] !== $contact_id)) {
-        $contact_id = (int) $ingested['contact_id'];
+        $contact_id = pg_phone_row_contact($contact_id, (int) $ingested['contact_id']);
         db("UPDATE whatsapp_inbox SET contact_id = '" . $contact_id . "' WHERE id = '" . $inbox_id . "'");
     }
 

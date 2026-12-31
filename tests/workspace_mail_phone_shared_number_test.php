@@ -130,7 +130,8 @@ function test_workspace_mail_phone_shared_number_an_earlier_message_ties_nobody(
 }
 
 // An open conversation belongs to the number: whoever writes next from it
-// joins it, and the kept row names whom the conversation names.
+// joins it, and the kept row names whom the conversation names; nobody when
+// the profile name is that of another card with the number.
 function test_workspace_mail_phone_shared_number_open_conversation_is_joined()
 {
 	$got = _workspace_mail_phone_holder_run(array(
@@ -142,8 +143,8 @@ function test_workspace_mail_phone_shared_number_open_conversation_is_joined()
 	), 'whatsapp');
 
 	if ($got !== null) {
-		pg_assert_same(array(array(1, 1, 1), array(1, 1, 1), array(1, 1, 1)), $got['arrived'], 'a conversation with a contact');
-		pg_assert_same(array(1, 1, 1), $got['announced'], 'what is announced');
+		pg_assert_same(array(array(1, 1, 1), array(1, 1, 0), array(1, 1, 1)), $got['arrived'], 'a conversation with a contact');
+		pg_assert_same(array(1, 0, 1), $got['announced'], 'what is announced');
 	}
 
 	$got = _workspace_mail_phone_holder_run(array(PG_TEST_SHARED_NUMBER_CARDS, array('arrives', '491712345678', ''), array('arrives', '491712345678', 'Selin Aras')), 'whatsapp');

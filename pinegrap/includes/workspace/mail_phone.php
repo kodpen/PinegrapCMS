@@ -385,7 +385,7 @@ function ws_mail_phone_turn($box_id, $digits, $take = true)
  * when that conversation's contact no longer has the number
  * (ws_mail_phone_number_left()). The conversation's people are told by it
  * (mail_notice.php). contact_id answers whose the conversation is, 0 for
- * nobody: the row kept of the message names the same contact.
+ * nobody; the row kept of the message goes by it (pg_phone_row_contact()).
  *
  * status answers what happened: stored, duplicate (the wamid is in the box
  * already), held (WS_MAIL_SENDER_HOURLY from one number this hour), refused

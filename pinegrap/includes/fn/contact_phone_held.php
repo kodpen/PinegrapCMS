@@ -110,8 +110,7 @@ function pg_phone_cards_pick(array $cards, $name)
 
 /**
  * The contact a message from a number is tied to. Everything that names the
- * person of an incoming WhatsApp or SMS message asks here, so the
- * conversation and the row kept of the message never differ.
+ * person of an incoming WhatsApp or SMS message asks here.
  *
  * @param string $digits E.164 digits
  * @param string $name   the WhatsApp profile name, '' for an SMS
@@ -120,4 +119,23 @@ function pg_phone_cards_pick(array $cards, $name)
 function pg_phone_number_contact($digits, $name = '')
 {
     return pg_phone_cards_pick(pg_phone_number_cards($digits), $name);
+}
+
+/**
+ * The contact the row kept of a message names once the message is in a
+ * conversation: the conversation's, or nobody as the conversation does. A
+ * message whose sender is another contact of the number is neither one's: on
+ * the conversation's card it would be read as that person's. Pure.
+ *
+ * @param int $sender       whose the message is by itself, 0 for nobody
+ * @param int $conversation the conversation's contact, 0 for nobody
+ * @return int contact id, 0 for nobody
+ */
+function pg_phone_row_contact($sender, $conversation)
+{
+    if (((int) $sender > 0) && ((int) $sender !== (int) $conversation)) {
+        return 0;
+    }
+
+    return max(0, (int) $conversation);
 }
