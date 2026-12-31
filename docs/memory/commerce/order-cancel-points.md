@@ -17,7 +17,7 @@ module: store_credit_points
 - My Account and Edit User, both read from `user.user_reward_points`. The order screen shows no points and there is no points history; the activity log and the notes on `order_refunds` name what was taken.
 
 ## What does a restore do with reward points?
-- `process_order_cancellation()` takes the order's points (`store-credit-points-take-back.md`) and records what it took; `pg_order_restore_cancelled()` calls `pg_credit_points_order_restored()`, which gives the recorded figure (not today's) to the recorded account and closes the record.
+- `process_order_cancellation()` takes the order's points (`store-credit-points-take-back.md`) and records what it took; `pg_order_restore_cancelled()` calls `pg_credit_points_order_restored()`, which gives the recorded figure (not today's) to the recorded account and closes the record. Less the points of units refunded while it was cancelled (`pg_credit_points_of_restore()`, PR #23932): an unclear refund settled then notes its lines and takes no points, and the restore gave them all.
 - A cancellation with an open record takes nothing. After a restore the record is closed, so the next cancellation takes the points again, once.
 - Symptom fixed: cancel, restore, cancel took the points twice, and a restore left the customer without them.
 
