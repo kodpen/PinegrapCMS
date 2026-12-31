@@ -204,6 +204,7 @@
 - site-keeper-coordinator-direction.md: Direction, shut and not a plan yet (owner 2026-12-28): the Site keeper as a coordinator that runs agents of their own role, abilities and permissions; what is said, what waits for the owner
 - site-keeper-digest.md: Site keeper, the daily digest as one of its duties: what happens to the digest's own setting, one digest a day, the sheet the site gathers as the keeper's first reading
 - site-keeper-edges.md: Site keeper, the edges: who may give it an order, the whole site down, "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, planned articles, the share
+- site-keeper-later-shape.md: Site keeper in later versions (roadmap, not given out): modes on one switch, the face for visiting shopping assistants, the duties named for later; what each needs from today's design
 - site-keeper-lifecycle.md: Site keeper, its life: the first day and the site's profile, languages, the calendar, an assistant out of reach, the permission's history, removal, what leaves the site, how long things are kept
 - site-keeper-notebook-wakes.md: Site keeper, ruled on 2026-12-27 for SK6 and SK10: the site cleans the notebook with no model run, and how repeating, event and single wakes are kept
 - site-keeper-offered.md: Site keeper, where it is offered: the one check it shares with Pinegrap AI, what a person meets elsewhere, what a running keeper does when the check stops passing, why only this file says it
@@ -223,6 +224,7 @@
 - site-keeper-steps.md: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
 - site-keeper.md: Plan (owner 2026-12-27): the Site keeper, one assistant a site that does daily duties unattended after one permission, wakes itself and reports by e-mail; steps SK0-SK18
 - slow-screens-query-count.md: Plan (2026-12-22): five panel screens the problem reports show at 14 to 18 s on a slow database server; each step counts the screen's queries on a sandbox and cuts them; steps SQ1-SQ5
+- store-viewed-together-order.md: Roadmap, not given out: products viewed together come first for who looks again, gently and without personal data; the proposed shape and what it needs from today's design
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19, started by the owner 2026-12-23): public storefront API (customer sign-in, cart, checkout), base for the OpenAI ACP and Google UCP bindings; steps SF1-SF9
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route

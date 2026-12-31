@@ -384,7 +384,7 @@ function test_order_ship_mark_screens()
 	$orders = file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
 
 	pg_assert_contains('$mark_shipped_mail = pg_order_shipped_mail_status();', $orders);
-	pg_assert_contains('data-confirm-link-href="view_email_campaign_profiles.php"', $orders);
+	pg_assert_contains('data-confirm-link-href="\' . h(pg_mail_setup_door(\'order_shipped\', $user)) . \'"', $orders);
 
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 

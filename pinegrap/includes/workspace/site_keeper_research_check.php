@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
 /** Tokens the check may write: its answer is numbers. */
 define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 3000);
 
@@ -25,15 +27,20 @@ define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 3000);
  * What the check is asked. Pure.
  *
  * @param array[] $sheet ws_keeper_research_begun()['sheet']
- * @return array[] messages
+ * @return array[] messages, none where a line was not read to its end: it would be judged unseen
  */
 function ws_keeper_research_check_messages($sheet)
 {
     $lines = array();
+    $read = true;
 
     foreach (array_values($sheet) as $at => $fact) {
         // No text of a page starts a line, so none makes a number of its own.
-        $lines[] = preg_replace('/\s+/u', ' ', ($at + 1) . '. ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"');
+        $lines[] = ws_keeper_reading('replace', '/\s+/u', ($at + 1) . '. ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"', $read, ' ');
+    }
+
+    if (!$read) {
+        return array();
     }
 
     $system = implode("\n", array_merge(array(

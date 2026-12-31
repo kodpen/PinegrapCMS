@@ -15,7 +15,9 @@
 - erp-account-blank-currency.md: An ERP account whose currency column is empty is kept in the base currency; which doors could write one, why no money could be posted to it, the one function that reads it
 - erp-account-contact-address.md: An ERP account whose e-mail address is not its linked contact's: the notice with Use this address, the Accounts filter, the overdue digest, the API's contact_email [decision: here]
 - erp-account-contact-gone.md: ERP account whose linked contact was deleted: how the list, card and drawer read it, and what Create/Edit Account do when a picked contact is deleted before the save
-- erp-account-contact-link.md: ERP account to contact/user link: contact_id is the truth, mirror column, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
+- erp-account-contact-holder.md: Whose an ERP account is when its contact number was given out again: the card, the day of the account, undecided accounts, orders older than the number's day, the two buttons on the account form [decision: here]
+- erp-account-contact-link-writers.md: How the account's contact_id and the contact's erp_account_id are written: one transaction, the contact's row held, a new account saved with its link, updates by id against deadlocks.
+- erp-account-contact-link.md: ERP account to contact/user link: which side is asked, link function, account form card, prefilled add screen, an account opened from an order, bulk opening.
 - erp-account-country-rules.md: How the ERP applies a country's rules only to that country's accounts: tax number check and width, the tax id label, the Turkish address mapping (4.71) and the gates of Turkish-only features.
 - erp-account-csv-import-export.md: ERP account CSV import wizard (steps, matching, batches, defaults) and export profiles incl. Parasut XLSX templates and erp_export_log.
 - erp-account-csv-import-reading.md: How the ERP accounts CSV import reads a file (empty rows, sep= line, UTF-16) and matches rows: the e-mail rule across tax numbers, two rows of one file, TL/TRL currency, Turkish headings

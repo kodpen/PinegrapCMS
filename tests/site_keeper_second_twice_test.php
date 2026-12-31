@@ -113,6 +113,7 @@ function ws_assist_apply_at_once($job, $actor, $change, $item) {
 	ws_assist_log(1, 'not_applied', array('change' => $change['id'], 'why' => $why)); return false;
 }
 define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]'); define('WS_ASSIST_SECOND_REASON_MAX', 200); define('WS_KEEPER_SECOND_KINDS', array('unsourced', 'order', 'checker', 'other')); define('WS_KEEPER_SECOND_SENTENCES', 5); define('WS_KEEPER_TRY_NOTE', WS_ASSIST_SECOND_MARK . ' second try');
+require_once $pg_dir . '/includes/workspace/site_keeper_reading.php';
 foreach (array('site_keeper_second', 'site_keeper_second_control', 'site_keeper_second_try_guard') as $file) { preg_match_all('/^define\(.WS_KEEPER_(?!SECOND_KINDS|SECOND_SENTENCES).*?\);$/ms', file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), $defines); eval(implode("\n", $defines[0])); }
 foreach (array('assist_second', 'site_keeper_second_control', 'site_keeper_second', 'site_keeper_held', 'site_keeper_after_web', 'assist_picture_languages', 'site_keeper_second_try_guard', 'site_keeper_second_try') as $file) {
 	foreach (pg_test_functions_of_file('includes/workspace/' . $file . '.php') as $name => $text) {

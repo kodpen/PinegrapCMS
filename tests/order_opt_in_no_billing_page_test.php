@@ -32,7 +32,7 @@ function test_order_opt_in_every_checkout_asks_the_one_rule()
 function test_order_opt_in_without_a_billing_page_is_written()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$missing = strpos($source, '// A site without a page that takes the billing details still sells');
+	$missing = strpos($source, '// A site without a page that takes the billing details asks them on');
 	$block = substr($source, (int) $missing, (int) strpos($source, '// If billing info is not complete, show error.', (int) $missing) - (int) $missing);
 
 	pg_assert_true($missing !== false, 'where such an order is let through');

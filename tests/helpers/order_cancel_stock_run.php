@@ -106,6 +106,8 @@ function pg_credit_points_orders_counted(array $order_ids)
 
 	return $counts;
 }
+function pg_return_goods_waived_at($return_ids) { return array(); }
+function pg_return_holds_goods($return) { return !in_array($return['status'], array('rejected', 'closed', 'given_back'), true); }
 function pg_return_only_recorded_sql($table = 'order_returns') { return "(" . $table . ".refund_amount = 0)"; }
 function pg_order_part_title_ready() { return false; }
 function pg_order_part_name($title, $name) { return $title; }
@@ -125,7 +127,7 @@ $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, 
 	stock_taken INTEGER, stock_returned INTEGER, product_name TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER, stock_returned INTEGER)");
 $pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, number TEXT, status TEXT, source TEXT, delivered_at INTEGER, shipped_at INTEGER, created_at INTEGER)");
-$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, received_at INTEGER, refunded_at INTEGER, refund_amount INTEGER DEFAULT 1)");
+$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, received_at INTEGER, refunded_at INTEGER, refund_amount INTEGER DEFAULT 1, shipped_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER, fit_location_id INTEGER DEFAULT 0, unsent_quantity INTEGER)");
 
 const LAMP = 1;
@@ -148,7 +150,8 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * received (true unless said), amount, put, said (the units of the first line
  * typed as fit before the refund), ship (shipped units by the line's place,
  * typed after it), noted (units by the line's place an earlier refund by lines
- * gave back, into stock with noted_put), undone (its money did not go out after all)). Answers the
+ * gave back, into stock with noted_put), open (units of the first line another
+ * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)). Answers the
  * offer, and the stock after each step.
  */
 function play(array $case)
@@ -175,7 +178,7 @@ function play(array $case)
 	}
 
 	if (!empty($case['settled'])) {
-		db("INSERT INTO order_returns VALUES (" . $order_id . ", " . $order_id . ", 'received', " . time() . ", 0, 0)");
+		db("INSERT INTO order_returns (id, order_id, status, received_at, refunded_at, refund_amount) VALUES (" . $order_id . ", " . $order_id . ", 'received', " . time() . ", 0, 0)");
 		db("INSERT INTO order_return_items (return_id, order_item_id, quantity, fit_quantity) VALUES (" . $order_id . ", " . ($order_id * 100) . ", " . $case['settled'] . ", " . $case['settled'] . ")");
 	}
 
@@ -248,10 +251,15 @@ function refund_returns($order_id, array $returns)
 			}
 		}
 
-		db("INSERT INTO order_returns VALUES (" . $id . ", " . $order_id . ", 'refunded', " . (($more['received'] ?? true) ? time() : 0) . ", 0, " . $amount . ")");
+		db("INSERT INTO order_returns (id, order_id, status, received_at, refunded_at, refund_amount) VALUES (" . $id . ", " . $order_id . ", 'refunded', " . (($more['received'] ?? true) ? time() : 0) . ", 0, " . $amount . ")");
 
 		foreach ($return[0] as $line => $units) {
 			db("INSERT INTO order_return_items (return_id, order_item_id, quantity, fit_quantity) VALUES (" . $id . ", " . ($order_id * 100 + $line) . ", " . $units . ", " . ((($line === 0) && isset($more['said'])) ? $more['said'] : 'NULL') . ")");
+		}
+
+		if (isset($more['open'])) {
+			db("INSERT INTO order_returns (id, order_id, status, received_at, refunded_at, refund_amount) VALUES (" . ($id + 50) . ", " . $order_id . ", '" . (empty($more['arrived']) ? 'requested' : 'received') . "', " . (empty($more['arrived']) ? 0 : time()) . ", 0, 0)");
+			db("INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (" . ($id + 50) . ", " . ($order_id * 100) . ", " . $more['open'] . ")");
 		}
 
 		$count = pg_return_unsent_count(pg_return_load($id));

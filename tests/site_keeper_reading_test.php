@@ -32,6 +32,17 @@ require_once(__DIR__ . '/helpers/stopped_patterns.php');
 function _site_keeper_reading_files()
 {
 	return array(
+		'site_keeper_research.php'    => array(),
+		'site_keeper_research_run.php' => array(),
+		'site_keeper_research_check.php' => array(),
+		'site_keeper_second_facts.php' => array(),
+		'site_keeper_news_read.php'   => array(),
+		'site_keeper_plan.php'        => array(),
+		'site_keeper_second_try.php'  => array(),
+		'site_keeper_second_try_guard.php' => array(),
+		// Folds the spaces of a reason; without it a person reads "No reason given."
+		'site_keeper_second_control.php' => array('ws_keeper_second_verdicts' => 1),
+		'assist_second.php'           => array(),
 		'site_keeper_before.php'      => array(),
 		// Takes the number off a refusal's line, for the sentence a run gets.
 		'site_keeper_after_web.php'   => array('ws_keeper_after_web_stays_said' => 1),

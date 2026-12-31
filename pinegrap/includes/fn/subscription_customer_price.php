@@ -195,16 +195,37 @@ function pg_subscription_price_notices_log($noticed, $mailed)
 }
 
 /**
- * That nobody is mailed a changed price, with the way to the campaign
- * profiles for those who may open them. Pure but for the language.
+ * Where the warning about the price e-mail leads whoever reads it.
  *
- * @param bool $link pg_user_email_access()
+ * @param array $user
+ * @return string pg_mail_setup_door(), '' without the right to e-mail
+ */
+function pg_subscription_price_mail_door($user)
+{
+    if (!pg_user_email_access($user)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
+
+    return pg_mail_setup_door('subscription_price_changed', $user);
+}
+
+/**
+ * That nobody is mailed a changed price, with the way to set the e-mail up:
+ * the campaign profiles, or the e-mail's recipe on a site that has none.
+ * Pure but for the language.
+ *
+ * @param string $door pg_subscription_price_mail_door()
  * @return string HTML
  */
-function pg_subscription_price_unmailed_html($link)
+function pg_subscription_price_unmailed_html($door)
 {
-    return h(lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.'))
-        . ($link ? ' <a href="' . h(pg_product_picture_panel_url()) . 'view_email_campaign_profiles.php">' . h(lang('My Campaign Profiles')) . '</a>' : '');
+    $recipe = strpos((string) $door, 'workspace_flows.php') === 0;
+
+    return h($recipe ? lang('No e-mail tells the customers of a changed price.')
+            : lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.'))
+        . (((string) $door !== '') ? ' <a href="' . h(pg_product_picture_panel_url() . $door) . '">' . h($recipe ? lang('Set it up') : lang('My Campaign Profiles')) . '</a>' : '');
 }
 
 /**
@@ -214,10 +235,10 @@ function pg_subscription_price_unmailed_html($link)
  * @param int  $product_id
  * @param int  $count  pg_subscription_operator_renewing_counts()
  * @param bool $mailed pg_subscription_price_mail_on()
- * @param bool $link   pg_user_email_access()
+ * @param string $door pg_subscription_price_mail_door()
  * @return string HTML, '' for a product no subscription renews
  */
-function pg_subscription_price_hint_html($product_id, $count, $mailed, $link)
+function pg_subscription_price_hint_html($product_id, $count, $mailed, $door)
 {
     if ((int) $count <= 0) {
         return '';
@@ -226,7 +247,7 @@ function pg_subscription_price_hint_html($product_id, $count, $mailed, $link)
     return '<div class="form-text" data-pg-subscription-price>'
         . pg_product_off_sale_sentence(array('products' => 1, 'subscriptions' => array((int) $product_id => (int) $count)))
         . '<br>' . h(lang(array('string' => 'A changed price is charged from the first renewal that is at least {var:1} days away.', 'vars' => array(pg_subscription_price_notice_days()))))
-        . ' ' . ($mailed ? h(lang('The customers are e-mailed before.')) : pg_subscription_price_unmailed_html($link))
+        . ' ' . ($mailed ? h(lang('The customers are e-mailed before.')) : pg_subscription_price_unmailed_html($door))
         . '</div>';
 }
 
@@ -243,5 +264,11 @@ function pg_subscription_price_hint($product_id, $selection_type, $user)
 {
     $count = ((string) $selection_type === 'donation') ? 0 : (pg_subscription_operator_renewing_counts(array((int) $product_id))[(int) $product_id] ?? 0);
 
-    return ($count > 0) ? pg_subscription_price_hint_html($product_id, $count, pg_subscription_price_mail_on(), pg_user_email_access($user)) : '';
+    if ($count <= 0) {
+        return '';
+    }
+
+    $mailed = pg_subscription_price_mail_on();
+
+    return pg_subscription_price_hint_html($product_id, $count, $mailed, $mailed ? '' : pg_subscription_price_mail_door($user));
 }
