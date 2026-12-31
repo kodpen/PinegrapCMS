@@ -65,7 +65,7 @@ function ws_threads_ready() { return true; }
 function ws_forwards_ready() { return true; }
 function ws_message($id) { return db_item("SELECT * FROM ws_messages WHERE id = " . (int) $id); }
 function ws_tokens($body) { return preg_match_all('/<#contact:(\d+)>/', $body, $all) ? $all[1] : array(); }
-function ws_refs_store($type, $id, $channel, $tokens) { db::$told[] = 'refs:' . $id . ':' . implode(',', $tokens); }
+function ws_refs_store($type, $id, $channel, $tokens, $at = null) { db::$told[] = 'refs:' . $id . ':' . implode(',', $tokens) . (($at === 90) ? '' : ' without a day'); }
 function ws_highlights_remap($viewer, $message, $old, $new) { db::$told[] = 'highlights:' . $message['id']; }
 
 // As ws_change_told_by(): a channel's copy by the line it copies; by its number, else the undone one under the card.
@@ -100,7 +100,7 @@ db::$pdo = \pg_test_sqlite(array(
 	'RELEASE_LOCK' => function ($name) { db::$locks[] = '-' . $name; return 1; },
 ));
 db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER, message_id INTEGER, requested_by INTEGER, record_type, action, record_id INTEGER, fields, reason, snapshot, status, error, decided_by INTEGER, decided_at INTEGER, undone_at INTEGER, decision_message_id INTEGER)');
-db::$pdo->exec('CREATE TABLE ws_messages (id INTEGER, channel_id INTEGER, parent_id INTEGER, sender_id INTEGER, kind, locked INTEGER, deleted_at INTEGER, body)');
+db::$pdo->exec('CREATE TABLE ws_messages (id INTEGER, channel_id INTEGER, parent_id INTEGER, sender_id INTEGER, kind, locked INTEGER, deleted_at INTEGER, body, created_at INTEGER)');
 db::$pdo->exec('CREATE TABLE ws_thread_copies (channel_message_id INTEGER, thread_message_id INTEGER)');
 db::$pdo->exec('CREATE TABLE ws_message_forwards (message_id INTEGER, source_message_id INTEGER, body)');
 
@@ -131,7 +131,7 @@ foreach ($in['rows'] as $row) {
 }
 
 foreach ($in['messages'] ?? array() as $row) {
-	put('ws_messages', $row + array('channel_id' => 2, 'parent_id' => 0, 'sender_id' => 5, 'kind' => 'decision', 'locked' => 1, 'deleted_at' => 0));
+	put('ws_messages', $row + array('channel_id' => 2, 'parent_id' => 0, 'sender_id' => 5, 'kind' => 'decision', 'locked' => 1, 'deleted_at' => 0, 'created_at' => 90));
 }
 
 foreach ($in['items'] ?? array() as $row) {

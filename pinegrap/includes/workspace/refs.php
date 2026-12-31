@@ -1161,17 +1161,19 @@ function ws_mentions_typed_channel($body, $channel)
  * the merge still names the old number. Who may see that contact is asked by
  * the caller.
  *
- * @param int[] $ids
+ * @param int[]    $ids
+ * @param int|null $at when the text that names them was written, null for one
+ *                     of today (pg_contact_merged_into())
  * @return array old id => id of the contact that stayed
  */
-function ws_contacts_stayed($ids)
+function ws_contacts_stayed($ids, $at = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
 
     $stayed = array();
 
     foreach ((array) $ids as $id) {
-        $into = pg_contact_merged_into((int) $id);
+        $into = pg_contact_merged_into((int) $id, $at);
 
         if (($into > 0) && ($into !== (int) $id)) {
             $stayed[(int) $id] = $into;
@@ -1187,10 +1189,13 @@ function ws_contacts_stayed($ids)
  * and a text naming both holds one tag. Pure but for $read.
  *
  * @param array[]       $tokens type, id
- * @param callable|null $read   contact ids => old id => the one that stayed; ws_contacts_stayed()
+ * @param callable|null $read   contact ids, day => old id => the one that stayed; ws_contacts_stayed()
+ * @param int|null      $at     when the text was written, null for one of today
+ * @param int[]|null    $dated  the contacts $at is asked for, null for all;
+ *                              the others are tags of today
  * @return array[]
  */
-function ws_ref_tokens_stayed($tokens, $read = null)
+function ws_ref_tokens_stayed($tokens, $read = null, $at = null, $dated = null)
 {
     $contacts = array();
 
@@ -1200,7 +1205,12 @@ function ws_ref_tokens_stayed($tokens, $read = null)
         }
     }
 
-    $stayed = empty($contacts) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $contacts);
+    $stayed = array();
+    $old = ($at === null) ? array() : (($dated === null) ? $contacts : array_intersect($contacts, array_map('intval', $dated)));
+
+    foreach (array(array($old, $at), array(array_diff($contacts, $old), null)) as $group) {
+        $stayed += empty($group[0]) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $group[0], $group[1]);
+    }
 
     if (empty($stayed)) {
         return (array) $tokens;
@@ -1220,23 +1230,52 @@ function ws_ref_tokens_stayed($tokens, $read = null)
 }
 
 /**
+ * The contacts a text written before names by the numbers of its day: those
+ * it already had, but for one ws_refs keeps for it under that number, as a
+ * merge moves the tags it finds.
+ *
+ * @param string  $source_type
+ * @param int     $source_id
+ * @param array[] $was the tags the text had
+ * @return int[]
+ */
+function ws_ref_contacts_dated($source_type, $source_id, $was)
+{
+    $ids = array();
+
+    foreach ((array) $was as $token) {
+        if ($token['type'] === 'contact') {
+            $ids[] = (int) $token['id'];
+        }
+    }
+
+    return empty($ids) ? array() : array_diff($ids, array_map('intval', (array) db_values("SELECT ref_id FROM ws_refs
+        WHERE source_type = '" . e($source_type) . "' AND source_id = '" . (int) $source_id . "' AND ref_type = 'contact'")));
+}
+
+/**
  * Writes the tags of one message or task into ws_refs, replacing what was
  * there for it.
  *
- * @param string $source_type 'message' | 'task'
- * @param int    $source_id
- * @param int    $channel_id
- * @param array  $tokens      ws_tokens() output, or [type, id] pairs
+ * @param string       $source_type 'message' | 'task'
+ * @param int          $source_id
+ * @param int          $channel_id
+ * @param array        $tokens      ws_tokens() output, or [type, id] pairs
+ * @param int|null     $at          when a text that was there before was
+ *                                  written, null for a new one
+ * @param array[]|null $was         the tags it had, when it is being changed
  */
-function ws_refs_store($source_type, $source_id, $channel_id, $tokens)
+function ws_refs_store($source_type, $source_id, $channel_id, $tokens, $at = null, $was = null)
 {
+    $dated = ($at === null) ? null : ws_ref_contacts_dated($source_type, $source_id, $was ?? $tokens);
+
     db("DELETE FROM ws_refs WHERE source_type = '" . e($source_type) . "' AND source_id = '" . (int) $source_id . "'");
 
     $seen = array();
     $values = array();
     $now = time();
 
-    foreach (ws_ref_tokens_stayed($tokens) as $token) {
+    foreach (ws_ref_tokens_stayed($tokens, null, $at, $dated) as $token) {
         $key = $token['type'] . ':' . (int) $token['id'];
 
         // Asking an application is not talking about a record.
