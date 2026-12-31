@@ -99,7 +99,8 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
  * An order with the lines that sold membership days, each with the units its
  * refunded returns left, and the contact whose membership they renewed. An
  * order a marketplace sent gave no days (its import completes no lines), nor
- * did goods sent again or a line that waits for its payment.
+ * did goods sent again or a line that waits for its payment. A line whose
+ * recurring profile ended and expired the membership holds none any more.
  *
  * @param int $order_id
  * @return array|null null for no order or no days sold; else id, status,
@@ -119,7 +120,11 @@ function pg_order_membership_sold($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.membership_renewal > 0)" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
+            AND (products.membership_renewal > 0)
+            AND NOT ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_expire_membership = '1'))" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     if (!$lines) {

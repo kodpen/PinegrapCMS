@@ -306,4 +306,13 @@ shop();
 db_q('DELETE FROM aclfolder');
 $out['restored_running'] = array(pg_order_folder_access_restored(db_item('SELECT * FROM orders WHERE id = 5')), open());
 
+// The same of an order whose recurring profile ended and took the folder back.
+foreach (array('restored_profile_ended' => '0', 'restored_profile_running' => '1') as $story => $enabled) {
+	shop(array('id' => 4, 'order_id' => 99, 'order_item_id' => 99));
+	db_q('DELETE FROM aclfolder');
+	db_q("UPDATE order_items SET recurring_profile_id = 'I-1', recurring_profile_enabled = '" . $enabled . "'");
+	db_q('UPDATE products SET recurring_profile_disabled_perform_actions = 1, recurring_profile_disabled_revoke_private_access = 1');
+	$out[$story] = array(pg_order_folder_access_restored(db_item('SELECT * FROM orders WHERE id = 5')), open());
+}
+
 echo '@@RESULT@@' . json_encode($out);

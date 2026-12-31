@@ -142,4 +142,6 @@ function test_subscription_folder_access_is_given_again_by_a_purchase()
 	pg_assert_same(array(20 => ''), $run['paid_after'], 'a payment that came after the end');
 	pg_assert_same(array(0, array(20 => false)), $run['restored'], 'an order given back opens nothing that ended');
 	pg_assert_same(array(1, array(20 => '')), $run['restored_running']);
+	pg_assert_same(array(0, array()), $run['restored_profile_ended'], 'nor what ended with its recurring profile');
+	pg_assert_same(array(1, array(20 => '')), $run['restored_profile_running']);
 }

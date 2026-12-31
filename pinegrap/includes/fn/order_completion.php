@@ -3303,7 +3303,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
- *               private_folder, private_days, send_to_page
+ *               private_folder, private_days, send_to_page, profile_ended
+ *               (its recurring profile ended and took the access back)
  */
 function pg_order_folder_access_lines($order_id)
 {
@@ -3317,7 +3318,11 @@ function pg_order_folder_access_lines($order_id)
             products.grant_private_access,
             products.private_folder,
             products.private_days,
-            products.send_to_page
+            products.send_to_page,
+            ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_revoke_private_access = '1')) AS profile_ended
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
@@ -3642,7 +3647,8 @@ function pg_order_folder_access_cancelled(array $order)
 /**
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
- * home page is left as it is. What ended with its subscription stays closed.
+ * home page is left as it is. What ended with its subscription or its
+ * recurring profile stays closed.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3657,7 +3663,7 @@ function pg_order_folder_access_restored(array $order)
     }
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
-        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0)) {
+        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
             continue;
         }
 
