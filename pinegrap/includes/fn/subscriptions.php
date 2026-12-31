@@ -873,6 +873,46 @@ function pg_subscription_event_write($subscription_id, $kind, $order_id = 0, $am
 }
 
 /**
+ * Runs the writes of one move on a subscription as one: a request that ends
+ * between the row and its history leaves neither. Whatever sends something
+ * out stays outside of it.
+ *
+ * @param array    $io    together: function (callable $write); without it the
+ *                        writes are run as they are
+ * @param callable $write
+ * @return mixed what $write answers
+ */
+function pg_subscription_together(array $io, $write)
+{
+    return isset($io['together']) ? call_user_func($io['together'], $write) : $write();
+}
+
+/**
+ * The 'together' of the database: one transaction. On a table still on MyISAM
+ * the writes stand one by one, as without it. Never called inside another
+ * transaction: beginning one commits what is open.
+ *
+ * @param callable $write
+ * @return mixed what $write answers
+ */
+function pg_subscription_transaction($write)
+{
+    $begun = (bool) db_q("START TRANSACTION");
+    $written = false;
+
+    try {
+        $answer = $write();
+        $written = true;
+    } finally {
+        if ($begun) {
+            db_q($written ? "COMMIT" : "ROLLBACK");
+        }
+    }
+
+    return $answer;
+}
+
+/**
  * Makes a subscription from a paid order line. Only for a driver in store
  * mode: any other driver keeps its own recurring path.
  *

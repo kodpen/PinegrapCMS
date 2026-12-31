@@ -184,6 +184,7 @@ function pg_subscription_customer_io()
             return db_item(pg_subscription_with_skip_facts_sql($id));
         },
         'skip_move' => 'pg_subscription_skip_move',
+        'together' => 'pg_subscription_transaction',
         'announce' => 'pg_subscription_announce',
         // The day the customer was told, when the shop moved it.
         'mail' => function ($id, $day) {

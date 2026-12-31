@@ -767,12 +767,13 @@ function webhook_payloads_test_written()
 
 	// What a skip and its take back lay beside the payload.
 	foreach (array('skipped', 'skip_taken_back') as $kind) {
-		pg_subscription_skip_tell(2, $kind, '2026-12-17', 'customer', array(
+		pg_subscription_skip_write(array('id' => 2, 'next_charge_at' => 100), 200, $kind, '2026-12-17', 'customer', array(
+			'skip_move' => function () { return true; },
 			'event'    => function () { return 1; },
 			'announce' => function ($id, $kind, $before, $after, $order_id, $beside) use ($add) {
 				$add(pg_subscription_webhook_event($kind, $before, $after), array_keys($beside));
 			},
-		));
+		), 100);
 	}
 
 	// The site's own stock writers announce what pg_product_stock_events()
