@@ -64,11 +64,11 @@ foreach (array(
 	'privacy_old_numbers.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,
+	'privacy_number_talks.php' => null,
+	'privacy_workspace_names.php' => array('pg_privacy_ws_conversations'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
 	'privacy_tied_records.php' => null,
-	'privacy_number_talks.php' => null,
-	'privacy_workspace_names.php' => array('pg_privacy_ws_conversations'),
 ) as $file => $names) {
 	$source = is_file($root . '/includes/fn/' . $file) ? str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file)) : '';
 
@@ -279,13 +279,6 @@ $got['name'] = array(
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
 	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();
-$got['number'] = array();
-
-foreach (array('berk' => array('contact_id' => 6), 'ayse' => array('email' => 'ayse@example.com'), 'can' => array('contact_id' => 8), 'deniz' => array('contact_id' => 9), 'eda' => array('contact_id' => 10), 'one_name' => array('contact_id' => 11), 'two_names' => array('contact_id' => 12), 'fatma' => array('contact_id' => 13)) as $who => $input) {
-	$got['number'][$who] = of_number($input);
-	$got['number'][$who . '_ticked'] = of_number($input + array('number_only' => true));
-}
-
 /** The Workspace conversations a number finds, and what is said of the rest. */
 function of_talks(array $input)
 {
@@ -310,6 +303,13 @@ function of_talks(array $input)
 foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24) as $who => $id) {
 	$got['talks'][$who] = of_talks(array('contact_id' => $id));
 	$got['talks'][$who . '_ticked'] = of_talks(array('contact_id' => $id, 'number_only' => true));
+}
+
+$got['number'] = array();
+
+foreach (array('berk' => array('contact_id' => 6), 'ayse' => array('email' => 'ayse@example.com'), 'can' => array('contact_id' => 8), 'deniz' => array('contact_id' => 9), 'eda' => array('contact_id' => 10), 'one_name' => array('contact_id' => 11), 'two_names' => array('contact_id' => 12), 'fatma' => array('contact_id' => 13)) as $who => $input) {
+	$got['number'][$who] = of_number($input);
+	$got['number'][$who . '_ticked'] = of_number($input + array('number_only' => true));
 }
 
 echo json_encode($got);

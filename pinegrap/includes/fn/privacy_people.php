@@ -1006,8 +1006,7 @@ function pg_privacy_people_hidden(array $input)
 /**
  * The card of the export and erasure screens that asks who is meant; ''
  * when neither the address nor a number is shared. Records of the number
- * under another name are said where there is no tick to say it beside, and
- * so are the Workspace conversations of the number (pg_privacy_talks_said()).
+ * under another name are said where there is no tick to say it beside.
  *
  * @param string $action  the screen the form goes to
  * @param array  $found   pg_privacy_export_find()
@@ -1020,13 +1019,11 @@ function pg_privacy_people_hidden(array $input)
 function pg_privacy_people_card($action, array $found, array $input, $sent, $left)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
-    $named_text = (empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+    // The Workspace conversations of the number are said with or without a tick.
+    $named_text = trim(((empty($found['choose']) && empty($found['people']['number'])) ? pg_privacy_number_named_text($found['number']['named'] ?? 0) : '') . ' ' . pg_privacy_talks_said($found));
     $named_text = ($named_text !== '') ? '
             <div class="alert theme-warning">' . h($named_text) . '</div>' : '';
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
-    $talks_text = pg_privacy_talks_said($found);
-    $named_text .= ($talks_text !== '') ? '
-            <div class="alert theme-warning">' . h($talks_text) . '</div>' : '';
 
     if (empty($found['people'])) {
         return $named_text;
