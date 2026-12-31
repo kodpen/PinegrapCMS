@@ -515,6 +515,41 @@ function api_storefront_cart_message($type, $code, $html, $path = null) {
 
 }
 
+// Gives a recurring line the schedule the cart page gives it: the product's
+// own, unless the shopper chose one. It decides whether the line is charged
+// today, and no subscription is made of a line without it.
+function api_storefront_cart_schedules($order_id) {
+
+	pg_widget_load('cart');
+
+	foreach (api_rows("SELECT
+			order_items.id,
+			order_items.recurring_payment_period,
+			order_items.recurring_start_date,
+			products.recurring,
+			products.recurring_schedule_editable_by_customer,
+			products.payment_period,
+			products.number_of_payments AS product_number_of_payments,
+			products.start AS recurring_start_days
+		FROM order_items
+		INNER JOIN products ON products.id = order_items.product_id
+		WHERE (order_items.order_id = '" . (int)$order_id . "') AND (products.recurring = 1)" . pg_order_item_active_sql('order_items')) as $line) {
+
+		if (_pg_cart_recurring_needs_defaults($line, date('Y-m-d'))) {
+
+			$schedule = _pg_cart_recurring_defaults($line);
+			api_exec("UPDATE order_items
+				SET recurring_payment_period = '" . escape($schedule['period']) . "',
+					recurring_number_of_payments = '" . $schedule['payments'] . "',
+					recurring_start_date = '" . escape($schedule['start_date']) . "'
+				WHERE id = '" . (int)$line['id'] . "'");
+
+		}
+
+	}
+
+}
+
 // Brings the cart up to date with the steps of the cart page, in their order,
 // and gives what the page would tell the shopper as messages. Under
 // pg_storefront_with_cart().
@@ -584,6 +619,7 @@ function api_storefront_cart_refresh($order_id) {
 
 	}
 
+	api_storefront_cart_schedules($order_id);
 	update_order_item_prices();
 	apply_offers_to_cart();
 

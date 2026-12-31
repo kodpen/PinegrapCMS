@@ -41,6 +41,7 @@ class S
 }
 
 function api_row($sql) { $row = S::$pdo->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
+function api_rows($sql) { return S::$pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function api_exec($sql) { return S::$pdo->exec($sql); }
 function api_value($sql)
 {
@@ -282,6 +283,26 @@ foreach (array('guest_cart_guest' => array(1, 0), 'guest_cart_customer' => array
 	} catch (Refused $e) {
 		$out['refresh'][$name] = $e->getMessage();
 	}
+}
+
+// The schedule of recurring lines: products 1 and 2 have their own (2 with no
+// period, first charged in three days), the shopper sets the one of 4.
+function pg_order_item_active_sql($alias = '') { return " AND (" . (($alias !== '') ? $alias . '.' : '') . "saved_for_later = 0)"; }
+function pg_calendar_days_later($days, $now = null) { return strtotime('+' . (int) $days . ' days', ($now === null) ? time() : $now); }
+function pg_widget_load($family) { require_once PG_FUNCTIONS_DIR . '/includes/fn/widgets_' . $family . '.php'; }
+
+S::$pdo->exec('DROP TABLE order_items');
+S::$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, saved_for_later INT DEFAULT 0,
+	recurring_payment_period TEXT DEFAULT '', recurring_number_of_payments INT DEFAULT 0, recurring_start_date TEXT DEFAULT '0000-00-00')");
+S::$pdo->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, recurring INT, payment_period TEXT, number_of_payments INT, start INT, recurring_schedule_editable_by_customer INT)');
+S::$pdo->exec("INSERT INTO products VALUES (1, 1, 'Yearly', 5, 0, 0), (2, 1, '', 0, 3, 0), (3, 0, 'Weekly', 9, 9, 0), (4, 1, 'Weekly', 0, 0, 1)");
+S::$pdo->exec("INSERT INTO order_items (id, order_id, product_id) VALUES (1, 1, 1), (2, 1, 2), (3, 1, 3), (4, 1, 4), (6, 5, 1)");
+S::$pdo->exec("INSERT INTO order_items VALUES (5, 1, 4, 0, 'Quarterly', 2, '2001-01-01'), (7, 1, 1, 0, 'Yearly', 5, '2001-01-01'), (8, 1, 1, 1, '', 0, '0000-00-00')");
+api_storefront_cart_schedules(1);
+
+foreach (S::$pdo->query('SELECT id, recurring_payment_period, recurring_number_of_payments, recurring_start_date FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_NUM) as $row) {
+	$days = array(date('Y-m-d') => 'today', date('Y-m-d', strtotime('+3 days')) => 'in 3 days');
+	$out['schedules'][$row[0]] = $row[1] . ' ' . $row[2] . ' ' . ($days[$row[3]] ?? $row[3]);
 }
 
 echo json_encode($out);
