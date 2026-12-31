@@ -12,18 +12,18 @@ description: Who decides on an assistant job's proposals (flow's owner, chosen p
 - A box saved before: owner, Close, Go on: what it did (only the person the flow runs for applied; they or staff dismissed).
 
 ## How is a change decided?
-- `ws_change_apply()`, `ws_change_dismiss()` and their `*_check()` (changes.php) hand a job's change to `ws_assist_decide()` / `ws_assist_decide_check()` first; they answer null and today's routes decide when `ws_assist_decide_routed()` is false (owner + Go on), while `ws_assist_deciding()` is on, or while the job applies at once (`ws_assist_applying()`). So the card, Approve all, the API's apply and its dry run all go through here.
+- `ws_change_apply()`, `ws_change_dismiss()` and their `*_check()` (changes.php) hand a job's change to `ws_assist_decide()` / `ws_assist_decide_check()` first; they answer null and today's routes decide when `ws_assist_decide_routed()` is false (owner + Go on), while `ws_assist_deciding()` is on, or while the job applies at once (`ws_assist_applying()`). So every door goes through here.
 - Decider (`ws_assist_decider_is()`): owner = the person the flow runs for approves, they or staff set aside; chosen = a named person who writes in the report channel; channel = who writes there and may change the record (`ws_change_allowed()`).
 - An approval logs `approved` {change, by}; approvals are counted from the log (`ws_assist_approvals_of()`), one person once.
 - An approval still short of complete answers ok with `waiting => true`, nothing written. Approve all counts it apart: "2 approved, waiting for the other deciders.", amber toast; before #14454 it said "2 changes applied." in green (#14407).
-- Complete (`ws_assist_approvals_need()`: all chosen with `all`, else 1): the change is written by `ws_change_apply()` in the name of the person the flow runs for (`ws_assist_decide_apply()`), and the row's `decided_by` is set to who completed it.
-- A refusal logs `declined` and sets the row aside, whatever approvals it had.
+- Complete (`ws_assist_approvals_need()`: all chosen with `all`, else 1): the change is written by `ws_change_apply()` in the name of the person the flow runs for (`ws_assist_decide_apply()`), and the row's `decided_by` is set to who completed it, also while a bulk change is still being written.
+- A refusal sets the row aside, whatever approvals it had, and logs `declined`; after the row was applied it is refused.
 
 ## What does Apply none do?
 - An approved row is held (pending) until every pending proposal of the job has its approvals; then all are written (`ws_assist_approval_next()` `apply_all`). One refusal sets every other pending proposal aside: "Set aside: another proposal of the job was refused.".
 
 ## What does the card show?
-- `ws_assist_decide_entries()` rewrites each pending entry for the reader: `can_apply` only for a decider who has not approved yet, `can_dismiss` only for a decider, and `approvals` "1 / 2 approvals (Ayşe)" or "Approved, waits for the other proposals"; `ws_assist_card_change_row()` adds it to the row's line. Who decides nothing sees See the difference and the pill "Proposal".
+- `ws_assist_decide_entries()` rewrites each pending entry for the reader: `can_apply` only for a decider who has not approved yet, `can_dismiss` only for a decider, and `approvals` "1 / 2 approvals (Ayşe)" or "Approved, waits for the other proposals"; `ws_assist_card_change_row()` adds it to the row's line. Who decides nothing sees See the difference, the pill "Proposal" and whom it waits for (`ws_assist_decide_waits_for()`).
 
 ## What happens when the time ends?
 - The hourly look past `decide_until` calls `ws_assist_decide_close()` (no new clock). Close: every pending proposal "Closed unanswered.". Apply: each that the gate answers `apply` for now and that is not tier 3 (`ws_assist_change_tier()` < 3) is written as `applied_by_kind` assist (Undo on the card), log `decided` {applied_on_close}; the rest close (`ws_assist_close_plan()`); with Apply none one that may not be written closes them all.

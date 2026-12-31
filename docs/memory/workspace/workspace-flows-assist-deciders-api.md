@@ -13,6 +13,9 @@ module: assistant_panel
 ## What does the API's dry run answer?
 - `ws_assist_decide_laid()` (`assist_decide_record.php`, loaded by its callers, not by `bootstrap.php`): nothing about the record while the approval would only be counted (`ws_assist_decide_next()`), else what the write would check. It counts and writes nothing.
 
+## What does an apply that the record refuses leave?
+- What the card's press leaves: `ws_change_apply()` closes it as stale or failed, or lets it wait (the Recycle Bin). Only the dry run asks the record before; until #24000 the apply did too, and a stale change waited on for good.
+
 ## What does a refusal say?
 - `ws_assist_decide_refused()`, for both doors: whoever does not read the change's values (`ws_change_values_read()`), or an application without the scope that does, reads "It could not be applied."; the code stays (409 stale, 422). Sentences of the change's state or of a missing right stay as they are.
 
