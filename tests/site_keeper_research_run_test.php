@@ -118,7 +118,7 @@ function test_site_keeper_research_check_uses_no_page_it_did_not_judge()
 	pg_assert_same('n-', ws_keeper_research_check_whom(2, array(1 => 'n', 9 => 'w')), 'a number nobody asked about is passed over');
 }
 
-function test_site_keeper_research_check_takes_an_undecided_sentence_as_no_evidence()
+function test_site_keeper_research_check_takes_an_undecided_sentence_and_a_rule_for_texts_as_no_evidence()
 {
 	$fact = function ($n, $quote, $sentence, $before) { return array('sentence' => $sentence, 'before' => $before) + site_keeper_research_run_fact($n, 'https://a.example/1', $quote); };
 	$sheet = array(
@@ -129,18 +129,25 @@ function test_site_keeper_research_check_takes_an_undecided_sentence_as_no_evide
 		$fact(5, 'The bridge is new.', '', "The boat is late.\nThis is told:"),
 		$fact(6, 'The road is wide.', '', "The bridge is new.\nThis is told:"),
 	);
-	$kept = function ($text) use ($sheet) {
-		$kept = site_keeper_research_run_checked($sheet, array($text => 'u'));
-		pg_assert_same(array(), $kept[1], 'the page stays: ' . $text);
-		return $kept[0];
-	};
-	pg_assert_same(array('Fact 3', 'Fact 4', 'Fact 5', 'Fact 6'), $kept('The lamp is green.'), 'the fact in it and the one behind it leave; the same claim behind a clear line stays');
-	pg_assert_same(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 4'), $kept('This is told:'), 'every row under the line that opens the list leaves');
+
+	foreach (array('u', 't') as $letter) {
+		$kept = function ($text) use ($sheet, $letter) {
+			$kept = site_keeper_research_run_checked($sheet, array($text => $letter));
+			pg_assert_same(array(), $kept[1], 'the page stays: ' . $letter . ' ' . $text);
+			return $kept[0];
+		};
+		pg_assert_same(array('Fact 3', 'Fact 4', 'Fact 5', 'Fact 6'), $kept('The lamp is green.'), 'the fact in it and the one behind it leave; the same claim behind a clear line stays');
+		pg_assert_same(array('Fact 1', 'Fact 2', 'Fact 3', 'Fact 4'), $kept('This is told:'), 'every row under the line that opens the list leaves');
+	}
 
 	// Undecided on one page, it is on the other too, though the check was sure there.
 	$sheet = array($fact(1, 'The lamp is green.', '', ''), array('url' => 'https://b.example/2') + $fact(2, 'The lamp is green.', '', ''), array('url' => 'https://b.example/2') + $fact(3, 'The mill is open.', '', ''));
-	$judged = array('https://a.example/1' => array('to' => 'n', 'facts' => array(1)), 'https://b.example/2' => array('to' => 'un', 'facts' => array(1, 2)));
-	pg_assert_same(array('Fact 3'), array_column(ws_keeper_research_check_kept($sheet, $judged)['sheet'], 'fact'));
+
+	foreach (array('u' => 'undecided', 't' => 'text_rule') as $letter => $why) {
+		$kept = ws_keeper_research_check_kept($sheet, array('https://a.example/1' => array('to' => 'n', 'facts' => array(1)), 'https://b.example/2' => array('to' => $letter . 'n', 'facts' => array(1, 2))));
+		pg_assert_same(array('Fact 3'), array_column($kept['sheet'], 'fact'));
+		pg_assert_same(array(array('url' => 'https://a.example/1', 'why' => $why, 'said' => 'The lamp is green.'), array('url' => 'https://b.example/2', 'why' => $why, 'said' => 'The lamp is green.')), $kept['left'], 'the record names it on each page');
+	}
 }
 
 function test_site_keeper_research_check_has_room_for_the_longest_page()

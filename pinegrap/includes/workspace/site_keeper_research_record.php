@@ -19,6 +19,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** Lines of sentences left out that one check logs, and the characters of a sentence kept. */
+define('WS_KEEPER_LEFT_LINES', 20);
+define('WS_KEEPER_LEFT_SAID', 300);
+
 /**
  * The searches and pages a pass came to since a step before, as the values of
  * their log lines. Pure.
@@ -61,18 +65,44 @@ function ws_keeper_research_acts_log($job, $before, $after)
 }
 
 /**
- * Logs the addresses the check took off the sheet, under the research's line
- * too: a run that finds too little for its text has no other line that names
- * them.
+ * Logs the addresses the check took off the sheet and the sentences it left
+ * out, under the research's line too: a run that finds too little for its text
+ * has no other line that names them.
  *
- * @param array $job
- * @param array $dropped ws_keeper_research_check_kept()['dropped']
+ * @param array   $job
+ * @param array   $dropped ws_keeper_research_check_kept()['dropped']
+ * @param array[] $left    its left
  */
-function ws_keeper_research_dropped_log($job, $dropped)
+function ws_keeper_research_dropped_log($job, $dropped, $left)
 {
     foreach ($dropped as $url => $why) {
         ws_assist_log((int) $job['id'], 'pass_read', array('source' => 'web', 'name' => mb_substr(ws_assist_outside_address_label((string) $url), 0, 200), 'refused' => $why));
     }
+
+    foreach (array_slice($left, 0, WS_KEEPER_LEFT_LINES) as $at => $one) {
+        $more = ($at === WS_KEEPER_LEFT_LINES - 1) ? count($left) - WS_KEEPER_LEFT_LINES : 0;
+        ws_assist_log((int) $job['id'], 'left_out', array('name' => mb_substr(ws_assist_outside_address_label((string) $one['url']), 0, 200), 'why' => $one['why'], 'said' => mb_substr($one['said'], 0, WS_KEEPER_LEFT_SAID))
+            + (($more > 0) ? array('more' => $more) : array()));
+    }
+}
+
+/**
+ * A log without the words of the sentences left out: they are for the site's
+ * people, and an assistant that reads a job's log is given their number and
+ * reason alone. Pure.
+ *
+ * @param string $log ws_assist_jobs.log
+ * @return string
+ */
+function ws_keeper_left_untold($log)
+{
+    return implode('', array_map(function ($line) {
+        if ($line['kind'] === 'left_out') {
+            unset($line['values']['said']);
+        }
+
+        return ws_assist_log_line($line);
+    }, ws_assist_log_lines($log)));
 }
 
 /**
@@ -102,8 +132,8 @@ function ws_keeper_research_check_log($job)
 /**
  * The line of a pass, and of what the research did. Pure but for lang().
  *
- * @param string $kind   pass | pass_read
- * @param array  $values pass: part (research | writing | check), facts; pass_read: ws_keeper_research_acts() or ws_keeper_research_dropped_log()
+ * @param string $kind   pass | pass_read | left_out
+ * @param array  $values pass: part (research | writing | check), facts; pass_read: ws_keeper_research_acts() or ws_keeper_research_dropped_log(); left_out: the latter
  * @return array text, detail
  */
 function ws_keeper_research_sentence($kind, $values)
@@ -120,6 +150,18 @@ function ws_keeper_research_sentence($kind, $values)
         }
 
         return array('text' => ($part === 'check') ? lang('Check of the text') : lang('Research'), 'detail' => array());
+    }
+
+    if ($kind === 'left_out') {
+        $why = array(
+            'order'     => lang('it gives orders to whoever writes about it'),
+            'text_rule' => lang('it sets a rule for texts'),
+            'undecided' => lang('it is not clear whom it speaks to'),
+        );
+        $said = (string) ($values['said'] ?? '');
+
+        return array('text' => lang('Sentence left out'), 'detail' => array((string) ($values['name'] ?? ''), $why[$values['why'] ?? ''] ?? '', ($said === '') ? '' : '“' . $said . '”',
+            empty($values['more']) ? '' : lang(array('string' => 'and {var:1} more', 'vars' => (int) $values['more']))));
     }
 
     if (($values['source'] ?? '') === 'search') {

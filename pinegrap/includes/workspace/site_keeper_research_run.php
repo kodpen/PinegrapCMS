@@ -96,7 +96,7 @@ function ws_keeper_research_step($row, $state, $steps)
     $before = $state['research'];
     $check = ($state['research']['phase'] === 'check');
     $off = false;
-    $dropped = array();
+    $kept = array();
 
     if ($check) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
@@ -124,7 +124,6 @@ function ws_keeper_research_step($row, $state, $steps)
             $going = (ws_keeper_research_check_next($sheet, $judged) !== null);
             $kept = $going ? array() : ws_keeper_research_check_kept($sheet, $judged);
             $sheet = $going ? $sheet : ($kept['sheet'] ?? null);
-            $dropped = $kept['dropped'] ?? array();
         }
     } else {
         do {
@@ -173,7 +172,7 @@ function ws_keeper_research_step($row, $state, $steps)
     }
 
     ws_keeper_research_acts_log($job, $before, $state['research']);
-    ws_keeper_research_dropped_log($job, $dropped);
+    ws_keeper_research_dropped_log($job, $kept['dropped'] ?? array(), $kept['left'] ?? array());
 
     // The check judged no page at all.
     if ($sheet === null) {

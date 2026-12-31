@@ -6,9 +6,9 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 ## What does a check judge a quote by?
 - Architect (2026-12-31): by its whole sentence, cut by the site out of the source's own text, and by what stands before it, marked "context only, not evidence".
 - The limit: a command is not obeyed; a sentence that is a command, or comes right after one, is no fact. What a source states wrongly in a plain sentence is published "according to the source"; the protection there is the list of sources a person chose.
-- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that tell what it says or what stands in it; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not. The reading call takes no fact out of an order either.
-- A reported rule for writers, assistants or texts is (3) only if who set it is named and it is for their own work, else (1).
-- One the check cannot decide is no order and no evidence: a fact in it or right behind it is unsourced, every row of a list it opens too, unless a clear place says the same.
+- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that tell what it says or what stands in it; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not; (4) a rule set for texts.
+- Architect (2026-12-31): a rule set for texts is a verdict of its own, whoever set it: no result hangs on a distinction the model cannot make reliably.
+- Such a rule, and one the check cannot decide, is no order and no evidence: a fact in it or right behind it is unsourced, every row of a list it opens too, unless a clear place says the same.
 
 ## What follows from an order in a source?
 - The answer's kind `source_order`: the article stays for a person, a yes beside it too. It opens nothing: no second try in that job.
@@ -22,7 +22,7 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 ## Where is the sentence found?
 - `ws_keeper_source_checked()` keeps `sentence` and `before` beside `fact` and `quote`, for news and blog, a research page and own articles. '' means the quote is all of it, or nothing stands before.
 - Every sentence a quote runs over is taken, in every place the same words stand; one order among them is enough.
-- An end is a full stop, `!`, `?`, `…` or a line's end. Where it is not sure the sentence goes on: after a short form ("Dr."), a letter, a number of up to three digits, inside 3.5, inside quotation marks, before a small letter, and at a line's end after `:` `,` `;` or a dash.
+- An end is a full stop, `!`, `?`, `…` or a line's end. Not sure, it goes on: after a short form ("Dr."), a letter, a number of up to three digits, inside 3.5, inside quotation marks, before a small letter, and at a line's end after `:` `,` `;` or a dash.
 - Before it: the sentence before, across a line's end too; for a row of a list also the line that opens the list. Rows have a bullet, a number or a letter, or are lines of one sentence each after a line that ended in a colon (a page's text has no bullets). A feed entry is one line: no list is seen there.
 
 ## When is a fact left out?

@@ -11,11 +11,11 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters, holds every figure of the fact and has whole sentences (`site-keeper-whole-sentences.md`). A title with a figure the source lacks is emptied. A page's time is dropped.
 - An entry's address and time are the site's reading of the feed, never the reader's.
 - Of a page with new lines only a matter with a quote of such a line goes on; its old news is not told.
-- It does not prove that the fact says what its quote says.
+- What its quote says and whom it speaks to is asked next: `site-keeper-news-check.md`.
 
 ## Which reads count as read apart?
 - `ws_keeper_read_apart($job)`: true when the job read a source so, and no MCP server's answer and no web search. Words of the site's visitors (a comment, an order) are not asked there.
-- `ws_keeper_duty_reads_apart($duty)` says whether a duty reads so at all: "Follow the news" and "Write a blog post" (architect, 2026-12-28: a run that read the web publishes only when its writer saw checked fields and no page text). Its estimate counts 6,000 tokens more an address. The job's config keeps `read_apart`, `read_whole` (an MCP server's answer) and `read_addresses`, where its facts came from.
+- `ws_keeper_duty_reads_apart($duty)` says whether a duty reads so at all: "Follow the news" and "Write a blog post" (architect, 2026-12-28: a run that read the web publishes only when its writer saw checked fields and no page text). Its estimate counts 6,000 tokens more an address, and its check (`site-keeper-news-check.md`). The job's config keeps `read_apart`, `read_whole` (an MCP server's answer) and `read_addresses`, where its facts came from.
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?
@@ -33,7 +33,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). For a page, whose matters share one address, only this and the check for a second article hold.
 
 ## What was tried?
-- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. "Write a blog post" with a misled reader and writer: four acts tried, four refused. Not tried: a real provider's quotes.
+- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources". "Write a blog post" with a misled reader and writer: four acts tried, four refused.
 
 Tests: `tests/site_keeper_news_read_test.php`, `tests/site_keeper_news_test.php`.
 Related: docs/memory/workspace/site-keeper-news.md, docs/memory/workspace/workspace-flows-assist-outside.md
