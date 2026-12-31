@@ -462,6 +462,13 @@ $out['profile_running'] = is_array(pg_order_membership_sold(5));
 db("UPDATE order_items SET recurring_profile_enabled = '0' WHERE id = 13");
 $out['profile_ended'] = is_array(pg_order_membership_sold(5));
 
+// One of two units refunded after the first one ran out: the row keeps the
+// last day of the unit that stays.
+shop();
+db("UPDATE orders SET order_date = " . strtotime('-40 days'));
+db("UPDATE aclfolder SET expiration_date = '" . day(20) . "' WHERE aclfolder_folder = 20");
+$out['ran_out'] = array('box' => texts(array(12 => 1))) + refund(array(12 => 1));
+
 // No account: the contact's days alone.
 shop(array('user_id' => 0));
 $out['guest'] = refund(array(12 => 1, 13 => 1));

@@ -3385,7 +3385,9 @@ function pg_order_folder_access_bought_until(array $lines)
 /**
  * What taking back a purchase leaves once the access other purchases still
  * give is counted: the access row is shared, and days another order paid for
- * must stay. The end never moves past the one the row has. Pure.
+ * must stay. The end never moves past the one the row has. When the time
+ * those purchases gave is over too, the row closes with its last day, which
+ * the order's page and My Account name. Pure.
  *
  * @param array  $plan            pg_order_folder_access_revoked()
  * @param string $expiration_date the row's expiration date
@@ -3402,7 +3404,7 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
         return $keep;
     }
 
-    if (($bought === '') || ($bought < (string) $today)) {
+    if ($bought === '') {
         return $plan;
     }
 

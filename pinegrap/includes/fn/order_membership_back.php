@@ -53,8 +53,8 @@ function pg_order_membership_closed_end($today)
 /**
  * What taking days back does to a membership. The days come off its end in
  * calendar days, never below what the member's other orders give. An end in
- * the past closes it as an expiry does: it ended yesterday, the member id
- * stays. A membership with no end, whoever gave it, and one that has ended
+ * the past closes it as an expiry does: it ended yesterday, or on the last day
+ * the orders that stay gave, and the member id stays. A membership with no end, whoever gave it, and one that has ended
  * are left alone. Pure.
  *
  * @param mixed  $member_id the contact's member id
@@ -90,6 +90,11 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
 
     if ($plan['action'] === 'delete') {
         return array('action' => 'close', 'expiration_date' => pg_order_membership_closed_end($today));
+    }
+
+    // The days that stay are over too: it closes with their last one.
+    if (($plan['action'] === 'update') && ($plan['expiration_date'] < (string) $today)) {
+        return array('action' => 'close', 'expiration_date' => $plan['expiration_date']);
     }
 
     return ($plan['action'] === 'update') ? $plan : $none;
