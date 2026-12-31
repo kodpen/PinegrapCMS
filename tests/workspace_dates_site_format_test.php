@@ -101,7 +101,8 @@ echo json_encode(array(
 	'window'      => ws_channel_activity_windows(array($agent))[0]['words'],
 	'claude_today' => ws_assistants_list_claude($facts, $at + 60)['line'],
 	'claude_older' => ws_assistants_list_claude($facts, $at + 5 * 86400)['line'],
-	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => $at)), $context)['detail']),
+	// A moment of the running year: another year's is written with its year.
+	'decide_by'   => implode(' ', ws_assist_record_sentence(array('kind' => 'waiting', 'values' => array('pending' => 1, 'until' => mktime(16, 5, 9, 12, 24, (int) date('Y')))), $context)['detail']),
 	'record_time' => ws_assist_record_rows(array(array('t' => $at, 'kind' => 'waiting', 'values' => array('pending' => 1))), array(), 0, $context, array())[0]['time'],
 	'model_due'   => ws_status_ai_tasks(array(array('id' => 1, 'title' => 't', 'due' => 'x', 'due_date' => '2026-12-24', 'days' => 0)))[0],
 	'at_once'     => ws_scheduled_rule_text(array(), array('type' => 'at', 'date' => '2026-12-24', 'time' => '16:05', 'repeat' => 'none')),
