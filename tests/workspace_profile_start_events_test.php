@@ -35,7 +35,7 @@ function workspace_profile_start_events_list()
  */
 function workspace_profile_start_events_unannounced()
 {
-	return workspace_profile_start_events_list();
+	return array_values(array_diff(workspace_profile_start_events_list(), array('subscription.price_changed', 'subscription.updated')));
 }
 
 /**
@@ -157,5 +157,45 @@ function test_workspace_profile_start_events_wait_over_the_limit()
 		pg_assert_false(ws_starts_event_waits($event, 1), $event . ' of a run is a chain');
 		pg_assert_true(ws_starts_row_waits($row + array('context' => json_encode(array('event' => $event, 'payload' => array('id' => 1))))));
 		pg_assert_same('', ws_starts_there_sql(array('event' => $event, 'payload' => array('id' => 1))), $event . ' is no membership that may have ended');
+	}
+}
+
+// The places that ask whether the customer is told by mail count a flow that
+// mails them as well as a campaign profile.
+function test_workspace_profile_start_events_count_as_a_mail()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$profile = '';
+$flow = '';
+function e($text) { return addslashes((string) $text); }
+function db_value($sql) { return (($GLOBALS['profile'] !== '') && (strpos($sql, "'" . $GLOBALS['profile'] . "'") !== false)) ? '1' : '0'; }
+
+foreach (array('fn/subscription_customer_price' => array('pg_subscription_price_mail_on', 'pg_subscription_told_by_mail'), 'fn/subscription_change' => array('pg_subscription_change_mails')) as $file => $names) {
+	preg_match_all('/^function (\w+)\(.*?^\}/ms', str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/' . $file . '.php')), $found, PREG_SET_ORDER);
+
+	foreach ($found as $function) {
+		if (in_array($function[1], $names, true)) {
+			eval(preg_replace('/^\s*require_once\(.*$/m', '', $function[0]));
+		}
+	}
+}
+
+function pg_event_flow_mails($event) { return $GLOBALS['flow'] === $event; }
+$out = array();
+
+foreach (array(array('', ''), array('subscription_updated', ''), array('subscription_price_changed', ''), array('', 'subscription.updated'), array('', 'subscription.price_changed')) as $case) {
+	list($profile, $flow) = $case;
+	$out[] = array(pg_subscription_change_mails(), pg_subscription_price_mail_on());
+}
+
+echo json_encode($out);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array(false, false), array(true, false), array(false, true), array(true, false), array(false, true)), $run, 'change, price');
 	}
 }

@@ -22,7 +22,9 @@ require_once(__DIR__ . '/php_run.php');
 /**
  * @param array $world event, payload; row (subscriptions, null for a gone
  *                     one), item (false for a gone first order), newest (its
- *                     newest event), account (the account's address), contact
+ *                     newest event), told (its told events, latest first: kind,
+ *                     amount, detail), moved (its newest event about the day of
+ *                     a delivery), account (the account's address), contact
  *                     (the contact's address, null for none), readable (the
  *                     owner's right to the order), language (of the orders),
  *                     config (the box's settings beside its recipient)
@@ -40,7 +42,7 @@ define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('WS_STEP_TRIGGER', 'trigger');
 define('DATE_FORMAT', 'month_day');
-$world += array('row' => null, 'item' => true, 'newest' => null, 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array());
+$world += array('row' => null, 'item' => true, 'newest' => null, 'told' => array(), 'moved' => '', 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array());
 $mail = null;
 $held = null;
 $languages = array();
@@ -53,6 +55,7 @@ function db_item($sql) {
 	if (strpos($sql, 'FROM subscriptions') !== false) { return $world['row']; }
 	if (strpos($sql, 'FROM contacts') !== false) { return ($world['contact'] === null) ? null : array('email' => $world['contact'], 'contact_id' => 5, 'first_name' => 'Deniz', 'last_name' => 'Example'); }
 	if (strpos($sql, 'FROM orders') !== false) { return array('email' => 'billing@example.com', 'contact_id' => 0, 'type' => ''); }
+	if (strpos($sql, 'SELECT kind, amount, detail FROM subscription_events') === 0) { return $world['told'][0] ?? null; }
 	throw new Exception('db_item: ' . $sql);
 }
 function db_value($sql) {
@@ -62,10 +65,19 @@ function db_value($sql) {
 	if (strpos($sql, 'SELECT order_number') === 0) { return 'R-1042'; }
 	throw new Exception('db_value: ' . $sql);
 }
+function db_items($sql) {
+	global $world;
+	if (strpos($sql, 'SELECT amount, detail FROM subscription_events') === 0) { return $world['told']; }
+	throw new Exception('db_items: ' . $sql);
+}
+function pg_subscription_change_io() { global $world; return array('read' => function ($id) use ($world) { return array('told' => $world['told']) + $world['row']; }); }
+function pg_subscription_price_comparable($row) { return true; }
+function pg_subscription_price_reached($row, $line, $at) { return true; }
+function pg_subscription_skip_amount_text($row, $at) { return ''; }
 function pg_subscriptions_ready() { return true; }
 function pg_subscription_product_name_sql() { return 'PRODUCT_NAME'; }
-function pg_subscription_renewal_first_order($row) { global $world; return $world['item'] ? array('order' => array(), 'item' => array('quantity' => 2)) : null; }
-function pg_subscription_last_events($ids, $kinds) { global $world; return $world['newest'] ? array($ids[0] => $world['newest']) : array(); }
+function pg_subscription_renewal_first_order($row) { global $world; return $world['item'] ? array('order' => array(), 'item' => array('quantity' => 2), 'vat' => array('id' => 'DE123')) : null; }
+function pg_subscription_last_events($ids, $kinds) { global $world; if (strpos($kinds, 'skip_taken_back') !== false) { return array($ids[0] => array('kind' => $world['moved'])); } return $world['newest'] ? array($ids[0] => $world['newest']) : array(); }
 function pg_subscription_account_email($row) { global $world; return $world['account']; }
 function pg_subscription_mail_order_id($row, $order_id) { return $order_id ?: $row['order_id']; }
 function pg_subscription_operator_next_charge($row) { return (int) ($row['next_charge_at'] ?? 0); }
@@ -88,7 +100,7 @@ function ws_scheduled_fill($text, $context) { return $text; }
 function ws_scheduled_fill_cut($text, $limit) { return $text; }
 function ws_scheduled_text_limits() { return array('email_subject' => 250, 'email_body' => 20000); }
 function ws_scheduled_mail($to, $subject, $body) { global $mail; $mail = array('to' => $to, 'subject' => $subject, 'body' => $body); return count($to); }
-function prepare_form_data_for_output($value, $type, $html) { global $held; return ($type === 'date' && $value !== '') ? $value . '/' . $held : ($html ? h($value) : $value); }
+function prepare_form_data_for_output($value, $type, $html = true) { global $held; return ($type === 'date' && $value !== '') ? $value . '/' . $held : ($html ? h($value) : $value); }
 
 // The real functions of a file, but those stood in for above.
 $read = function ($file, $names = array()) use ($pg_dir) {
@@ -109,7 +121,13 @@ $read('workspace/flow_mail_fields_subscription');
 $read('workspace/scheduled', array('ws_scheduled_do'));
 $read('workspace/watch', array('ws_events_record_of'));
 $read('fn/mail', array('replace_variables', 'pg_auto_campaign_unless_named', 'pg_mail_body_ended', 'pg_mail_merge_contact_fields'));
-$read('fn/subscription_renewal', array('pg_subscription_mail_fields', 'pg_subscription_card_url', 'pg_subscription_card_token'));
+$read('fn/subscription_renewal', array('pg_subscription_mail_fields', 'pg_subscription_card_url', 'pg_subscription_card_token', 'pg_subscription_price_mail_fields', 'pg_subscription_price_notices', 'pg_subscription_price_changes', 'pg_subscription_price_open_notices', 'pg_subscription_price_on', 'pg_subscription_price_next_change'));
+$read('fn/subscription_line', array('pg_subscription_price_told_sql'));
+$read('fn/subscription_customer_price', array('pg_subscription_price_before'));
+$read('fn/subscription_own_currency', array('pg_subscription_own_notices'));
+$read('fn/subscription_vat', array('pg_subscription_notice_parts', 'pg_subscription_notice_reason_text'));
+$read('fn/subscription_change', array('pg_subscription_change_told', 'pg_subscription_change_due', 'pg_subscription_change_mail_fields'));
+$read('fn/subscription_skip', array('pg_subscription_skip_moved_text'));
 $read('fn/subscriptions_account', array('pg_subscription_customer_confirm_url'));
 $read('fn/subscription_card_account', array('pg_subscription_card_unknown_text'));
 function ws_flow_run_context($run) { return json_decode($run['context'], true); }

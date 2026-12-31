@@ -359,6 +359,7 @@ function test_subscription_change_by_the_shop_writes_the_goods_and_the_notice()
 
 	$set(array('mails' => function () { return false; }), $made);
 	pg_assert_same(array('mail' => array(7, 56, 'price_notice', 'active', 'active')), $made[5], 'the price mail when the shop sends none about a change');
+	pg_assert_same(array(array('mail' => array(7, 55, 'changed', 'active', 'active'))), array_slice($made, 6), 'the change too, for a flow that mails nobody');
 }
 
 // Asked for without the screen: what is not given stays, by the field.

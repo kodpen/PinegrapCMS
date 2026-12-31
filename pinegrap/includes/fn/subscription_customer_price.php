@@ -151,14 +151,29 @@ function pg_subscription_price_before($row, array $notices, $base = null, $today
 
 /**
  * Whether an e-mail tells the customers of a changed price: a campaign
- * profile with that action is on.
+ * profile with that action is on, or a live flow mails them.
  *
  * @return bool
  */
 function pg_subscription_price_mail_on()
 {
-    return (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
-        WHERE (enabled = 1) AND (action = 'subscription_price_changed') AND (action_item_id = 0)") > 0;
+    return pg_subscription_told_by_mail('subscription_price_changed', 'subscription.price_changed');
+}
+
+/**
+ * Whether a campaign profile of an action is on, or a live flow that starts
+ * on its event mails the customer (pg_event_flow_mails()).
+ *
+ * @param string $action email_campaign_profiles.action
+ * @param string $event  the start of a flow
+ * @return bool
+ */
+function pg_subscription_told_by_mail($action, $event)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    return ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles
+        WHERE (enabled = 1) AND (action = '" . e($action) . "') AND (action_item_id = 0)") > 0) || pg_event_flow_mails($event);
 }
 
 /**
