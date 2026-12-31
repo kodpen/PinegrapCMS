@@ -395,6 +395,7 @@
 - mail-rich-text-in-plain-text.md: How a text written in the rich text editor goes into a plain text e-mail with whole link addresses ({path} filled, scheme and host in front), and which callers of convert_html_to_text() were read
 - mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else [decision: here]
 - mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a) [decision: here]
+- mail-several-recipients-hunt.md: Bug hunt (2026-12-31, #23919) of a mail to several people when one address is bad: what was fixed, what read clean, what was left
 - mail-single-sends.md: Single e-mails (order cancellation, gift card error, Sage error, chat notice, form notifications): queued with a source, and the subject each gets when none is filled in
 - mail-single-server-down-hunt.md: Bug hunt of single e-mails while the site's mail server refuses or does not answer (2026-12-22, #18230): what waits, what is lost, what the screens say; what read clean, the open issues
 - mail-text-part.md: What the plain-text part of an HTML e-mail keeps: the letters of bold text and headings as written (codes, Turkish words), a heading's empty lines, a link's address wherever href stands in its tag
