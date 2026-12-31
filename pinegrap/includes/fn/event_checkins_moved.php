@@ -6,7 +6,8 @@
  * ticket names its date by the date's number in the series, so when the
  * first day or the repeat pattern changes the number stands for another day.
  * A ticket of an event that is no series is marked used on its own row
- * instead, so an event made a series turns that into the entry of its day.
+ * instead, so an event made a series turns that into the entry of its day,
+ * and one made a single event turns the entry of its day into that.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -123,7 +124,8 @@ function pg_event_checkins_before($event_id)
 /**
  * Brings the entries to the numbers their days have once the event is saved
  * (pg_event_checkins_moved()). An event made a series gets the entries of
- * the tickets used before; one that no longer is a series keeps its own.
+ * the tickets used before. In one that no longer is a series those entered on
+ * the day it has now are used, and the entries of other days stay.
  *
  * @param int   $event_id
  * @param array $before   pg_event_checkins_before()
@@ -133,7 +135,17 @@ function pg_event_checkins_follow($event_id, array $before)
 {
     $after = $before ? pg_event_checkins_days($event_id) : $before;
 
-    if (($after === $before) || !$after['series']) {
+    if ($after === $before) {
+        return;
+    }
+
+    if (!$after['series']) {
+        $number = $before['series'] ? pg_event_checkins_number($before['days'], $after['days']) : null;
+
+        if ($number !== null) {
+            pg_event_checkins_leave($event_id, $number);
+        }
+
         return;
     }
 
@@ -144,6 +156,41 @@ function pg_event_checkins_follow($event_id, array $before)
 
     pg_event_checkins_write(array_column($entries, 'id'), $plan);
     pg_event_checkins_enter($event_id, $used, $plan);
+}
+
+/**
+ * The number the one day of an event had while it was a series. Pure.
+ *
+ * @param array $before date number => 'Y-m-d' of the series
+ * @param array $after  the event's day under 0
+ * @return int|null null when the series had no such day
+ */
+function pg_event_checkins_number(array $before, array $after)
+{
+    $number = array_search($after[0] ?? '', $before, true);
+
+    return ($number === false) ? null : (int) $number;
+}
+
+/**
+ * Marks the tickets entered on a date of the series used on their own rows,
+ * as the door reads them once the event has that day alone. A void ticket
+ * stays void and keeps when it was used, for a restore of its order.
+ *
+ * @param int $event_id
+ * @param int $number the date's number in the series
+ * @return void
+ */
+function pg_event_checkins_leave($event_id, $number)
+{
+    $of = "(event_ticket_checkins.calendar_event_id = '" . (int) $event_id . "') AND (event_ticket_checkins.recurrence_number = '" . (int) $number . "')";
+
+    if (db_q("UPDATE event_tickets INNER JOIN event_ticket_checkins ON event_ticket_checkins.ticket_id = event_tickets.id
+            SET event_tickets.state = IF(event_tickets.state = 'valid', 'used', event_tickets.state),
+                event_tickets.used_at = event_ticket_checkins.checked_at, event_tickets.used_by = event_ticket_checkins.checked_by
+            WHERE " . $of . " AND (event_tickets.recurrence_number = 0)")) {
+        db_q("DELETE FROM event_ticket_checkins WHERE " . $of);
+    }
 }
 
 /**

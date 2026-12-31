@@ -104,6 +104,17 @@ function test_event_checkins_moved_one_entry_a_date()
 		), array(), event_checkins_moved_test_weeks('2026-12-14'), '2026-12-28'));
 }
 
+// A series made one event: the date of the series that is its day now, whose entries make their tickets used.
+function test_event_checkins_moved_series_made_one_event()
+{
+	$before = event_checkins_moved_test_weeks('2026-12-14');
+
+	pg_assert_same(2, pg_event_checkins_number($before, array('2026-12-28')));
+	pg_assert_same(0, pg_event_checkins_number($before, array('2026-12-14')));
+	pg_assert_same(null, pg_event_checkins_number($before, array('2026-12-29')));
+	pg_assert_same(null, pg_event_checkins_number($before, array()));
+}
+
 // The event screen, the API and the Workspace read the days before the event is saved and follow after.
 function test_event_checkins_moved_asked_by_every_writer()
 {
