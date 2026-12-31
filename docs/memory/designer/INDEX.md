@@ -1296,6 +1296,7 @@
 - form-steps-hunt.md: Bug hunt of a designed form split into steps (custom_form_steps.php, #16423): what was fixed, what read clean, what was left
 - form-survey-fields-hunt.md: Bug hunt of the Picture choice field, the "Other" option and the Summary tab of Submitted Forms (2026-12-11): what was fixed, what read clean, what was left
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
+- form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it at that moment, also a page the save does not write; which doors, the answers question, pages the saver may not edit [decision: here]
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
 - general-assembly-hunt.md: Bug hunt of an association's general assembly (2026-12-25, #20724): one answer a member, a saved form sent late, a vote from two devices; what read clean, what a voting module would need
