@@ -10,7 +10,7 @@ module: contact_phone_held
 - Before, SMS took the oldest card and WhatsApp the newest.
 
 ## Which cards count?
-- Those with the number as their mobile phone, however typed, read with the card's own countries. A number that is one card's mobile and another's home or business phone is the first one's.
+- Architect (2026-12-31): when a conversation is opened, the number's owner is read from the mobile field alone (however typed, with the card's own countries). A home or business phone does not make a number shared.
 - Fits: `pg_contact_of_person_fit()` above 0, so two cards of one person with the same name are "several".
 
 ## Where is it decided?
@@ -19,7 +19,7 @@ module: contact_phone_held
 
 ## Do the conversation and the kept WhatsApp row name the same contact?
 - Yes, but for one case: `ws_mail_phone_ingest()` answers the conversation's contact (`contact_id`), and the `whatsapp_inbox` row and `whatsapp.received` take it, also when the message joins an open conversation.
-- The one case (`pg_phone_row_contact()`): the message is by itself another card's than the conversation's. The conversation keeps its contact, the row and the event name nobody: a row on the wrong card would go into that person's data export and be erased with them.
+- The one case (architect, 2026-12-31; `pg_phone_row_contact()`): in an open conversation, the message is by itself another card's, as when the profile name fits that card. The conversation keeps its contact and is not split; the row and the event name nobody: a row on the wrong card would go into that person's data export and be erased with them.
 - Without a conversation the row, the bell's link and the event have the function's own answer.
 
 ## What happens in a conversation without a contact?
@@ -27,7 +27,7 @@ module: contact_phone_held
 - No screen ties it to a contact, so it does not say that the number stands on several cards.
 
 ## What is the known limit?
-- An open conversation belongs to the number. A person who writes later from a shared number lands in the conversation that is open, and the kept row goes by it.
+- An open conversation belongs to the number. A person who writes later from a shared number lands in the conversation that is open. While both cards keep the number, the conversation stays the first one's; only the kept row and the event leave the contact out, and only when the profile name tells the two apart.
 
 Tests: `tests/workspace_mail_phone_shared_number_test.php`, `tests/whatsapp_shared_number_test.php`.
 
