@@ -13075,7 +13075,7 @@
     "There is nothing under Decisions or Action items yet.": "Kararlar ya da Aksiyonlar altında henüz bir şey yok.",
     "There is one meeting on your calendar today, at {var:1}.": "Bugün takviminde bir toplantı var, saat {var:1}.",
     "There is one meeting on your calendar today.": "Bugün takviminde bir toplantı var.",
-    "There is room on the disk.": "Diskte yer var.",
+    "There is room on the disk of the server. A space limit of your hosting account cannot be read here, so look at it in your hosting panel if nothing moves.": "Sunucunun diskinde yer var. Barındırma hesabınızın alan sınırı buradan okunamaz; hiçbir şey ilerlemiyorsa barındırma panelinizden bakın.",
     "There is something new for you": "Sizin için yeni bir şey var",
     "There is something new in your panel.": "Panelinizde yeni bir şey var.",
     "There is something new under a blog post you follow. Read it below and answer on the page.": "Takip ettiğiniz bir blog yazısının altında yeni bir şey var. Aşağıda okuyun ve sayfada yanıtlayın.",

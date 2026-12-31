@@ -483,6 +483,6 @@ function pg_install_ui_watch()
         . $notice('maybe', 'warning', 'bi-exclamation-triangle', lang('This step takes long; the disk of the server may be full'),
             '<div class="mt-1">' . h($long) . ' ' . h(lang('The free space could not be read here, so check it if nothing moves.')) . '</div>' . $way_out)
         . $notice('slow', 'primary', 'bi-hourglass-split', lang('This step takes long'),
-            '<div class="mt-1">' . h($long) . ' ' . h(lang('There is room on the disk.')) . '</div>')
+            '<div class="mt-1">' . h($long) . ' ' . h(lang('There is room on the disk of the server. A space limit of your hosting account cannot be read here, so look at it in your hosting panel if nothing moves.')) . '</div>')
         . '</div>';
 }
