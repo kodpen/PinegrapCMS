@@ -191,13 +191,14 @@ function test_designer_publish_sheet_outcome()
 
 	pg_assert_same(array(
 		'live'  => array('New'),
+		'variant' => array(),
 		'draft' => array('Spring', 'Variant'),
 		'kept'  => array('About', 'Team'),
 		'views' => array(array('key' => 'c', 'id' => 0)),
 	), $got, 'the pages grouped by where the save left them');
 
 	$none = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, null, null)');
-	pg_assert_same(array('live' => array(), 'draft' => array(), 'kept' => array(), 'views' => array()), $none, 'no reply: nothing to list');
+	pg_assert_same(array('live' => array(), 'variant' => array(), 'draft' => array(), 'kept' => array(), 'views' => array()), $none, 'no reply: nothing to list');
 
 	$fresh = designer_publish_sheet_test_eval('PgDesignerPublish.outcome(rows, [{ key: "c", page_id: 41, draft: 0 }], [])');
 	pg_assert_same(array(array('key' => 'c', 'id' => 41)), $fresh['views'], 'a new page is found by the id the reply gave it');
@@ -218,7 +219,7 @@ function test_designer_publish_sheet_outcome_leaves_out_unchanged()
 		return;
 	}
 
-	pg_assert_same(array('live' => array('About'), 'draft' => array(), 'kept' => array(), 'views' => array(array('key' => 'p2', 'id' => 2))),
+	pg_assert_same(array('live' => array('About'), 'variant' => array(), 'draft' => array(), 'kept' => array(), 'views' => array(array('key' => 'p2', 'id' => 2))),
 		$got, 'only the page the save put on the site is listed');
 }
 
@@ -364,7 +365,7 @@ function test_designer_publish_sheet_version_outcome()
 		return;
 	}
 
-	pg_assert_same(array('live' => array('Team', 'New', 'About'), 'draft' => array('team-copy'), 'kept' => array(),
+	pg_assert_same(array('live' => array('Team', 'New', 'About'), 'variant' => array(), 'draft' => array('team-copy'), 'kept' => array(),
 		'views' => array(array('key' => 'p13', 'id' => 0), array('key' => 'c', 'id' => 0), array('key' => 'p12', 'id' => 0))),
 		$got, 'a replaced page is listed once, by its version, its address the live page\'s');
 }
@@ -453,7 +454,7 @@ function test_designer_publish_sheet_view_page()
 	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains("a.rel = 'noopener';", $sheet);
 	pg_assert_contains("a.target = '_blank';", $sheet);
-	pg_assert_contains("var one = out.live.length === 1 && !out.draft.length && !out.kept.length;", $sheet);
+	pg_assert_contains("var one = out.live.length === 1 && !out.draft.length && !out.kept.length && !out.variant.length;", $sheet);
 	pg_assert_contains("timer = setTimeout(function () { words.textContent = text('copy'); }, 2000);", $sheet);
 
 	$ed = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
@@ -596,4 +597,99 @@ function test_designer_publish_sheet_anyway_after_coming_back()
 	}
 
 	pg_assert_same(array('stay', 'stay', 'new', 'new', 'new', 'done', 'stay', 'new'), $got);
+}
+
+// The rows of a design whose running experiment's variant changed: `v` the
+// variant, `u` a second one that did not change, `s` a changed variant of an
+// experiment that does not run, `b` a changed page on the site.
+function designer_publish_sheet_test_variants($expr)
+{
+	return designer_publish_sheet_test_eval('(function () {'
+		. 'var P = PgDesignerPublish;'
+		. 'var v = { key: "v", name: "Offer B", state: "held", changed: true, running: true };'
+		. 'var u = { key: "u", name: "Offer C", state: "held", changed: false, running: true };'
+		. 'var s = { key: "s", name: "Offer D", state: "held", changed: true, running: false };'
+		. 'var b = { key: "b", name: "About", state: "live", changed: true };'
+		. 'return ' . $expr . '; })()');
+}
+
+// A running experiment's changed variant is ticked and Publish is on for it
+// alone. It is written by the save, never handed over as a page to put on
+// the site, which the server refuses.
+function test_designer_publish_sheet_running_variant_is_ticked()
+{
+	$got = designer_publish_sheet_test_variants('[P.defaults([v, u, s]), P.plan([v, u, s], P.defaults([v, u, s])), P.cameBack([v, b], { v: false }, {}), P.cameBack([v, b], {}, {})]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('v'), $got[0], 'the changed one alone; the others stay held');
+	pg_assert_true($got[1]['save'], 'Publish is on with only the variant changed');
+	pg_assert_false($got[1]['missing'], 'no reason is asked');
+	pg_assert_same(array(), $got[1]['publish'], 'not put on the site');
+	pg_assert_same(array(), $got[1]['reasons']);
+	pg_assert_same(array(), $got[1]['hold']);
+	pg_assert_same(array('b'), $got[2], 'unticked by hand, it stays so after coming back');
+	pg_assert_same(array('v', 'b'), $got[3]);
+}
+
+// Unticked while another page is published, the variant is held out of the
+// save; the other held rows are neither written nor held, as before.
+function test_designer_publish_sheet_running_variant_is_held_unticked()
+{
+	$got = designer_publish_sheet_test_variants('[P.plan([v, u, s, b], ["b"]), P.plan([v, u, s, b], ["b", "s", "u"]),'
+		. 'P.plan([v], [], {}, { blocked: { v: true } }), P.plan([v], ["v"], { v: "" }, { blocked: { v: true } }), P.plan([v], ["v"], { v: "Agreed" }, { blocked: { v: true } }),'
+		. 'P.anywayStays(v, [], []), P.anywayStays(s, [], [])]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('v'), $got[0]['hold']);
+	pg_assert_true($got[0]['save']);
+	pg_assert_same(array('v'), $got[1]['hold'], 'a variant that is not running is not in the plan');
+	pg_assert_same(array(), $got[1]['publish']);
+	pg_assert_same(array('v'), $got[2]['hold'], 'a blocking finding holds it, like a page on the site');
+	pg_assert_true($got[3]['missing'], 'it goes with a reason only');
+	pg_assert_same(array('v' => 'Agreed'), $got[4]['checks']);
+	pg_assert_same(array(), $got[4]['publish']);
+	pg_assert_true($got[4]['save']);
+	pg_assert_same('done', $got[5], 'without a blocking finding it needs no reason');
+	pg_assert_same('stay', $got[6]);
+}
+
+// After the save the variant is not told to be on the site, nor off it: its
+// visitors see the change. Held, its changes stay in the editor.
+function test_designer_publish_sheet_running_variant_outcome()
+{
+	$got = designer_publish_sheet_test_variants('[P.outcome([v, s, b], [{ key: "v", draft: 1 }, { key: "s", draft: 1 }, { key: "b", draft: 0 }], []),'
+		. 'P.outcome([v, b], [{ key: "v", draft: 1 }, { key: "b", draft: 0 }], ["v"]), P.outcome([v], [{ key: "v", page_id: 7 }], [])]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('Offer B'), $got[0]['variant']);
+	pg_assert_same(array('About'), $got[0]['live']);
+	pg_assert_same(array('Offer D'), $got[0]['draft']);
+	pg_assert_same(array(), $got[1]['variant']);
+	pg_assert_same(array('Offer B'), $got[1]['kept']);
+	pg_assert_same(array('Offer B'), $got[2]['kept'], 'another user holds it');
+}
+
+// The editor marks the row, the row says what its tick does, and a reason
+// given for a variant's blocking finding reaches the Site Log.
+function test_designer_publish_sheet_running_variant_wiring()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("running: state === 'held' && _pgVariantRunning(p),", $js, 'the row carries the mark');
+	$sheet = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains("if (variantChanged(r)) sub.appendChild(node('span', 'sd-publish-block-text', text('variant-sees')));", $sheet, 'the row\'s sentence');
+	pg_assert_contains("var one = out.live.length === 1 && !out.draft.length && !out.kept.length && !out.variant.length;", $sheet);
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("'variant-sees'", $screen);
+	pg_assert_contains("'result-variant'", $screen);
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_contains("'variant page ({var:1}) was saved with a blocking Publish check finding: {var:2}'", $save, 'the Site Log line');
 }

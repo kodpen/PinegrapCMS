@@ -109011,6 +109011,9 @@ const StyleDesigner = (function () {
                 // An administrator may publish a draft waiting for approval
                 // anyway (pg_proto_approval_editor_state()).
                 override: !!(hold && hold.override),
+                // Its visitors see a save at once: the sheet offers the
+                // change of a variant whose experiment runs.
+                running: state === 'held' && _pgVariantRunning(p),
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,

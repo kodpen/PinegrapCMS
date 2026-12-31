@@ -5237,6 +5237,14 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     if ($check_reason !== '' && $page_id > 0 && !$draft_plan['want']) {
         log_activity(lang(array('string' => 'page ({var:1}) was published with a blocking Publish check finding: {var:2}',
             'vars' => array($name, $check_reason))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+    } elseif ($check_reason !== '' && $page_id > 0 && function_exists('pg_experiment_variant_hold')) {
+        // A running experiment's variant stays a draft, but its visitors
+        // see the save: the reason is asked for it too.
+        $check_variant = pg_experiment_variant_hold($page_id);
+        if ($check_variant && $check_variant['status'] === 'running') {
+            log_activity(lang(array('string' => 'variant page ({var:1}) was saved with a blocking Publish check finding: {var:2}',
+                'vars' => array($name, $check_reason))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+        }
     }
 
     // Un-migrated database: the only place the tree can live is the style.

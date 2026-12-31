@@ -7,7 +7,7 @@ description: Save and Ctrl+S in the visual editor write only the open page to th
 - To the site only the page of the tab in front (owner 2026-12-31): a draft is saved and stays a draft, a page on the site is written without the Publish sheet.
 - The other changed live pages go into `saveAjax({ hold })`, the Publish sheet's own way (`designer-publish-sheet.md`): sent as `unchanged`, still unsaved in the editor (dot, leave warning, autosave record), on the site with Publish.
 - `_pgSaveHoldKeys(rows, written)` (pure) says which; `_pgSaveOpenPage(opts)` is the save. It holds a page for its own changes only (`_pgPageDirty()`): one that merely shows a changed shared component is written with it, because the server settles its form fields and page references then.
-- A running experiment's variant waits too: a draft, but its visitors see a save at once. On its own tab it is written; from the sheet it goes with any page published.
+- A running experiment's variant waits too: a draft, but its visitors see a save at once. On its own tab it is written; the sheet has a row for it (`designer-publish-sheet-variant-row.md`).
 - Not held: a page never saved, or picked from another design and not saved here yet. There is no stored row of this design to keep, so the save writes it.
 - A draft switch turned on another tab waits too, either way (`_pgStoredDraft()` reads the stored state from the baseline), and the answer leaves a held page's state alone (`_pgTabsAfterSave()`).
 - Finding (sandbox, 2026-12-31): a held page whose own form widget got a new field shows that field on the site at once, but the form has no row for it until the page is published. The sheet's unchecked rows do the same (confirmed 1, 2026-12-31).
