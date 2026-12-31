@@ -1355,6 +1355,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-493.md: What did the owner draw for the Site keeper's later versions? (owner, 2026-12-31)
 - decisions-made-product-493.md: What is in the picture, in his words?
 - decisions-made-product-493.md: What is not decided?
+- decisions-made-product-494.md: Which door refunds a counter sale's unit that was never handed over? (architect, 2026-12-31, issue #23899)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)

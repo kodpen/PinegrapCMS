@@ -847,6 +847,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_refund_rights`: [[order-refund-by-lines-gives-back]]
 - `order_refund_state`: [[order-refunded-with-card-part]]
 - `order_refund_stock`: [[order-refund-stock]]
+- `order_refund_till`: [[counter-sale-refund-by-lines]]
 - `order_reorder`: [[order-history-reorder]], [[order-reorder-new-price]], [[produce-wholesaler-hunt]], [[variant-set-changed-after-sale-hunt]]
 - `order_reorder_forms`: [[order-history-reorder]]
 - `order_report`: [[api-sales-report-group-by]], [[order-report-by-offer]], [[order-report-default-period]], [[order-report-empty-and-sort]], [[order-report-filters]], [[order-report-hunt]], [[order-report-level-storage]], [[order-report-screen]], [[order-report-totals]], [[phone-search-places]]
