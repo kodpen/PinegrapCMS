@@ -2190,6 +2190,7 @@
     "No flow can be started here. A flow is listed once it is published, started by hand, and its owner may write in this channel.": "Aucun scénario ne peut être démarré ici. Un scénario est listé une fois publié, démarré à la main, et si son propriétaire peut écrire dans ce canal.",
     "No flow can be started in this channel.": "Aucun scénario ne peut être démarré dans ce canal.",
     "No flow chosen": "Aucun scénario choisi",
+    "No flow could be told that the store credit of card {var:1} ends soon: {var:2}": "Aucun scénario n’a pu être averti que l’avoir de la carte {var:1} expire bientôt : {var:2}",
     "No flow goes past this": "Aucun scénario ne dépasse ceci",
     "No flow matches.": "Aucun scénario ne correspond.",
     "No flow starts an assistant's job": "Aucun scénario ne lance une tâche d’assistant",

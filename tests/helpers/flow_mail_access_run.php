@@ -35,6 +35,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('URL_SCHEME', 'https://');
 define('HOSTNAME_SETTING', 'shop.example');
 define('WS_STEP_TRIGGER', 'trigger');
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 $world += array('last_day' => '2027-05-10', 'sold' => true, 'account' => true, 'held' => 0, 'subscribed' => 0, 'readable' => true, 'language' => '', 'config' => array());
 $mail = null;
 $held = null;

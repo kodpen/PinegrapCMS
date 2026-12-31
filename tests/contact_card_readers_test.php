@@ -38,6 +38,7 @@ function _contact_card_readers_listed()
 			'edit_user.php' => array(''),
 			'includes/api/storefront_cart.php' => array('pg_storefront_with_cart'),
 			'includes/fn/auth.php' => array('pg_member_activate_write'),
+			'includes/fn/cart_left_flow.php' => array('pg_cart_left_ordered_since'),
 			'includes/fn/cart_quotes.php' => array('pg_cart_quote_create_check'),
 			'includes/fn/chat_requests.php' => array('pg_chat_request_make'),
 			'includes/fn/checkout_contact.php' => array('pg_checkout_contact_take'),
@@ -83,6 +84,8 @@ function _contact_card_readers_listed()
 			'includes/erp/accounts.php' => array('erp_accounts_unlinked_contacts_sql'),
 			'includes/erp/books_start.php' => array('erp_order_to_invoice_counts'),
 			'includes/erp/waybill_addresses.php' => array('erp_waybill_open_orders'),
+			// job.php asks for its rows.
+			'includes/fn/cart_left_flow.php' => array('pg_cart_left_flow_sql'),
 			'includes/fn/cart_recovery_weak.php' => array('pg_cart_recovery_weak_orders'),
 			'includes/fn/ebay.php' => array('pg_ebay_buyer_orders'),
 			'includes/fn/erp_account_address.php' => array('pg_erp_account_address', 'pg_erp_account_addresses'),

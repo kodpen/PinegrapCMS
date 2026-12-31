@@ -527,8 +527,8 @@ if (ECOMMERCE) {
 pg_job_part('order_abandoned');
 try {
 // If commerce is enabled and there is at least one enabled campaign profile
-// that creates auto campaigns for abandoned orders, then check if any orders
-// have been abandoned.
+// that creates auto campaigns for abandoned orders, or a live flow that waits
+// for one, then check if any orders have been abandoned.
 //
 // One run of the pass at a time: the general job is not locked against
 // itself, and two ticks side by side (a tick running past the next minute, a
@@ -539,13 +539,20 @@ try {
 // should a process be killed outright.
 define('PG_ORDER_ABANDONED_LOCK', 'job_order_abandoned');
 
-if (
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_left_flow.php');
+
+$abandoned_flow = (ECOMMERCE and pg_cart_left_flow_waits());
+
+$abandoned_profile = (
     ECOMMERCE
     and db_value(
         "SELECT id
         FROM email_campaign_profiles
         WHERE (enabled = '1') AND (action = 'order_abandoned')
-        LIMIT 1")
+        LIMIT 1"));
+
+if (
+    ($abandoned_profile or $abandoned_flow)
     and pg_cron_claim(PG_ORDER_ABANDONED_LOCK, 600)
 ) {
 
@@ -586,9 +593,21 @@ if (
                 LIMIT 1)
             AND " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()));
 
+    // The carts of the week the flows were told of: read once for the pass.
+    $abandoned_told = ($abandoned_flow and $orders)
+        ? pg_cart_left_flow_told(pg_contact_since_rows('orders', (array) db_items(pg_cart_left_flow_sql($week_ago_timestamp))))
+        : array();
+
     // A cart left by whoever had the contact's number before is not theirs.
     foreach (pg_contact_since_rows('orders', (array) $orders) as $order) {
         if ((int) $order['contact_id'] === 0) {
+            continue;
+        }
+
+        // A flow is told of one cart a customer a week, each once.
+        $abandoned_tell = ($abandoned_flow and !pg_cart_left_flow_held($abandoned_told, $order));
+
+        if (!$abandoned_profile and !$abandoned_tell) {
             continue;
         }
 
@@ -621,21 +640,7 @@ if (
         // was created, then don't create a campaign for this order,
         // because the other order that was completed was likely related/a duplicate
         // of this order, and we don't want to annoy the customer.
-        if (
-            db_value(
-                "SELECT orders.id
-                FROM orders
-                LEFT JOIN contacts ON orders.contact_id = contacts.id
-                WHERE
-                    (orders.status != 'incomplete')
-                    AND (orders.order_date > '" . $order['order_date'] . "')
-                    AND
-                    (
-                        (orders.contact_id = '" . $order['contact_id'] . "')
-                        OR (" . pg_email_address_sql('contacts.email_address', $order['contact_email_address']) . ")
-                    )
-                LIMIT 1")
-        ) {
+        if (pg_cart_left_ordered_since($order)) {
             continue;
         }
 
@@ -649,6 +654,11 @@ if (
             'action' => 'order_abandoned',
             'order_id' => $order['id'],
             'contact_id' => $order['contact_id']));
+
+        if ($abandoned_tell) {
+            pg_cart_left_flow_announce((int) $order['id'], time());
+            $abandoned_told = pg_cart_left_flow_told(array($order), $abandoned_told);
+        }
 
     }
 
