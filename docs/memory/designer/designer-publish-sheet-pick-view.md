@@ -18,7 +18,7 @@ description: The Publish sheet's pick view: the head's counting line, cards for 
 
 ## What is in the foot?
 - "More", a quiet button opening a menu upwards (`data-sdp-more`): "Save this page as a draft", "Save as a new version" with "The layout of the page on the site stays as it is." and the line on the design's styles (`designer-new-version-styles.md`) under it, a divider, "Take every page of the design off the site" in the danger colour. An item shows only when its action is offered; with none, the button goes. The result view shows Done only.
-- "Checking {n} pages…" beside the main button: "Publish" for one ticked page, "Publish {n} pages" for more (`data-sdp-publish-label`), dimmed with none ticked or as `plan()` says. The hold note stays above the foot.
+- "Checking {n} pages…" beside the main button, afterwards "{n} pages could not be checked" with "Check again" when some got no answer (`designer-publish-check-queue.md`). The main button: "Publish" for one ticked page, "Publish {n} pages" for more (`data-sdp-publish-label`), dimmed with none ticked or as `plan()` says. The hold note stays above the foot.
 
 ## How is it drawn?
 - On the Studio's own values, as variables on `.sd-publish-sheet` in `style_designer.css` (the values: `designer-publish-check-drawing.md`): window 560 px, radius 14, cards radius 10, buttons 28 px, the main one 32 px, the menu 330 px. No inline colours on the dialog.

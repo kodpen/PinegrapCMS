@@ -750,10 +750,10 @@ function ws_assist_api_job_schema()
         'card_message_id' => 'integer?',
         'progress'        => array('total' => 'integer', 'looked' => 'integer', 'skipped' => 'integer', 'left' => 'integer', 'questions' => 'integer',
             'proposed' => 'integer', 'applied' => 'integer', 'rejected' => 'integer', 'pending' => 'integer', 'undone' => 'integer'),
-        'tokens'          => array('input' => 'integer', 'output' => 'integer', 'total' => 'integer'),
+        'tokens'          => array('input' => 'integer', 'output' => 'integer', 'total' => 'integer', 'advisor' => 'integer'),
         'questions'       => array(array('item_id' => 'integer', 'position' => 'integer', 'record' => array('type' => 'string', 'id' => 'integer', 'name' => 'string'),
             'question' => 'string', 'choices' => 'string[]', 'answer' => 'string', 'open' => 'boolean')),
-        'log'             => array(array('at' => 'datetime?', 'kind' => 'string', 'text' => 'string', 'detail' => 'string', 'tokens' => 'integer')),
+        'log'             => array(array('at' => 'datetime?', 'kind' => 'string', 'text' => 'string', 'detail' => 'string', 'tokens' => 'integer', 'advisor' => 'integer')),
         'log_empty'       => 'string',
         'summary'         => 'string',
         'error'           => 'string',
@@ -888,7 +888,7 @@ function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach ($record['lines'] as $line) {
-        $log[] = array('at' => $stamp($line['t']), 'kind' => (string) $line['kind'], 'text' => (string) $line['text'], 'detail' => (string) $line['detail'], 'tokens' => (int) $line['tokens']);
+        $log[] = array('at' => $stamp($line['t']), 'kind' => (string) $line['kind'], 'text' => (string) $line['text'], 'detail' => (string) $line['detail'], 'tokens' => (int) $line['tokens'], 'advisor' => (int) $line['advisor']);
     }
 
     return array(
@@ -919,8 +919,9 @@ function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
             'pending'   => (int) $counts['pending'],
             'undone'    => (int) $counts['undone'],
         ),
-        // An open job's sum is its requests' as they stand (reader tokens).
-        'tokens'          => array('input' => $tokens_in, 'output' => $tokens_out, 'total' => isset($reader['tokens']) ? (int) $reader['tokens'] : $tokens_in + $tokens_out),
+        // An open job's sum is its requests' as they stand (reader tokens);
+        // the advisor's are in none of the three.
+        'tokens'          => array('input' => $tokens_in, 'output' => $tokens_out, 'total' => isset($reader['tokens']) ? (int) $reader['tokens'] : $tokens_in + $tokens_out, 'advisor' => (int) $record['advisor']),
         'questions'       => ws_assist_api_job_questions($items, $reader),
         'log'             => $log,
         'log_empty'       => (string) $record['empty'],

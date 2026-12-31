@@ -109149,8 +109149,8 @@ const StyleDesigner = (function () {
         // The Publish check (the part 'publishcheck'): the ticked pages'
         // results and findings, loaded the first time the sheet checks one.
         if (_sdPartUrls('publishcheck')) {
-            bridge.check = function (keys, done) {
-                _sdPartCall('publishcheck', 'check', [keys, done]).catch(function () {
+            bridge.check = function (keys, done, opts) {
+                _sdPartCall('publishcheck', 'check', [keys, done, opts]).catch(function () {
                     keys.forEach(function (k) { done(k, { state: 'failed' }); });
                 });
             };

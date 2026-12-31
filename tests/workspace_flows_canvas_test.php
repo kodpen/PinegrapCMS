@@ -5336,6 +5336,11 @@ state = { graph: { nodes: [{ id: 'assist_1', kind: 'assist' }, { id: 'post_1', k
 ], assist: [{ node_id: 'assist_1', pass: 0, record: record }] } };
 var card = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
 var lines = card.children.filter(function (child) { return child.className === 'wsf-assist-log'; })[0];
+var asked = JSON.parse(JSON.stringify(record));
+asked.advisor = 41000; asked.advisor_text = '41,000';
+asked.lines[1].advisor = 17000; asked.lines[1].advisor_text = '17,000';
+asked.lines[2].advisor = 24000; asked.lines[2].advisor_text = '24,000';
+var advised = assistRecord(nodeById('assist_1'), stepOf('assist_1'), { record: asked });
 var never = JSON.parse(JSON.stringify(record));
 never.figures = []; never.lines = []; never.empty = 'This run started no job.'; never.pill = null; never.card_url = '';
 state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
@@ -5354,6 +5359,8 @@ console.log(JSON.stringify({
     rows: lines.children.map(function (row) { return [row.className, row.children[0].tag, row.children[1].className, row.children.length]; }),
     role: [lines.attrs.role, lines.tabIndex],
     tokens: lines.children[2].children[3].attrs['aria-label'],
+    advisor: [advised.children[2].className, textOf(advised.children[2]), textOf(advised.children[3].children[0].children[2]), advised.children[3].children[0].children.length,
+        advised.children[3].children[1].children[3].attrs['aria-label'], textOf(advised.children[3].children[2].children[3]), advised.children[3].children[2].children[3].attrs['aria-label']],
     link: card.children[3].children[0].href,
     empty: [textOf(empty), empty.children.map(function (child) { return child.className; })],
     none: [assistRecord(nodeById('post_1'), stepOf('post_1')), otherPass],
@@ -5378,6 +5385,9 @@ JS
 	), $result['rows'], 'a row a line, its tone on the row and the tile; tokens only where it cost some');
 	pg_assert_same(array('list', 0), $result['role'], 'the log scrolls in its own area, reachable by Tab');
 	pg_assert_same('fl_assist_record_tokens 1,240', $result['tokens']);
+	pg_assert_same(array('pg-text-meta pg-tabular wsf-assist-advisor', 'fl_assist_record_advisor 41,000', 'Job started · Pinegrap AI · One job', 3,
+		'fl_assist_record_advisor 17,000', '1,240 fl_assist_record_advisor_short 24,000', 'fl_assist_record_tokens 1,240 · fl_assist_record_advisor 24,000'), $result['advisor'],
+		'the advisor under the figures and on the lines that used it, after their tokens; the record without it above has neither');
 	pg_assert_same('workspace.php?channel=2&message=70', $result['link']);
 	pg_assert_same(array('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI This run started no job.', array('wsf-assist-record-head', 'pg-text-2 wsf-assist-record-empty')), $result['empty']);
 	pg_assert_same(array(null, null), $result['none'], 'another kind or another pass draws nothing');

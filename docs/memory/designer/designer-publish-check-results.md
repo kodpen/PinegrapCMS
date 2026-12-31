@@ -4,17 +4,16 @@ description: The Publish check in the Publish sheet (PC4, PE1, PE3): pages check
 ---
 
 ## Where does it run?
-- The part `publishcheck` (`assets/js/style_designer_publishcheck.js`, bundle with `pg_publish_findings.js` and `pg_publish_content.js`), handed with the Publish sheet (full access, drafts ready, not a component alone). `_pgPublishSheet()` gives the sheet `bridge.check(keys, done)` and `bridge.findings(key, retry)`. No bar button; nothing runs while editing.
-- Built in #11577; Fix and Ignore in #11607.
+- The part `publishcheck` (`assets/js/style_designer_publishcheck.js`, bundle with `pg_publish_findings.js` and `pg_publish_content.js`), handed with the Publish sheet (full access, drafts ready, not a component alone). `_pgPublishSheet()` gives the sheet `bridge.check(keys, done, opts)` and `bridge.findings(key, retry)`. No bar button; nothing runs while editing.
 
 ## Which pages are checked, and when?
-- The ticked pages when the sheet opens, a page when it is ticked, all with "Select all". An unticked page has no result.
+- The ticked pages when the sheet opens, a page when it is ticked, all with "Select all". Four at a time, the others wait: `designer-publish-check-queue.md`.
 - Per page: `validateTree()` of its tree, one `prototype_map` read of its links (`PGProtoHotspots`), `seo_check` with `_sdSeoCheckBody(p, t)` (the audit panel's body, any tab) plus `weight: 1` for a saved page only, and `PgPublishContent` with the starters' samples (components' `defaultProps` and every block family's built tree, built once).
 - The answer is kept per page until its tree, name, title, description, keywords or search settings change (`_pcSig()`); reopening the sheet gives it at once.
 
 ## What does a row show?
-- `PgDesignerPublish.result()`, on the card's second line: "Checking…", then green "Ready to publish" and a quiet "{n} suggestions" for level `look`; red "{n} blocking" with, for one, its sentence and its button (the listing's own "Fix" or "Show me"), for more, "See them"; "Not checked" when the part could not run. The foot says "Checking {n} pages…"; Publish stays off while a ticked page is checked (`plan().waiting`).
-- "{n} suggestions", "See them" and "Not checked" open the page's findings as the sheet's second view (`designer-publish-sheet-suggestions.md`).
+- `PgDesignerPublish.result()`, on the card's second line: "Waiting", "Checking…", then green "Ready to publish" and a quiet "{n} suggestions" for level `look`; red "{n} blocking" with, for one, its sentence and its button (the listing's own "Fix" or "Show me"), for more, "See them"; a check without an answer: `designer-publish-check-queue.md`. Publish stays off while a ticked page is checked (`plan().waiting`).
+- "{n} suggestions", "See them" open the page's findings as the sheet's second view (`designer-publish-sheet-suggestions.md`).
 
 ## How are the findings shown?
 - In the suggestions view, "All" and the five groups in `PgPublishFindings.groups()` order. A failed check: a note naming its group, "This check could not run. It blocks nothing." and "Try again" (forgets the kept answer, checks again).

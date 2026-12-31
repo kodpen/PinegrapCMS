@@ -318,25 +318,30 @@ function test_designer_publish_findings_settings_place()
 }
 
 // summary(): "Ready", "n to look at" or "n blocking", with a count per
-// group; a failed check is counted on its own.
+// group; a failed check is counted on its own (`unread`, or `unrendered`
+// for the weight of a draft that did not render) and is never "Ready".
 function test_designer_publish_findings_summary()
 {
 	$got = designer_publish_findings_test_eval('(function () {'
 		. 'var f = PgPublishFindings.read({ audit: ['
 		. '  { rule: "img_alt", label: "a", node: { _id: "n1" } },'
 		. '  { rule: "form_no_action", label: "b", node: { _id: "n2" } }], links: false });'
-		. 'return [PgPublishFindings.summary([]), PgPublishFindings.summary(f), PgPublishFindings.summary(f.slice(2))];'
+		. 'return [PgPublishFindings.summary([]), PgPublishFindings.summary(f), PgPublishFindings.summary(f.slice(2)),'
+		. ' PgPublishFindings.summary(PgPublishFindings.read({ audit: [], seo: false, links: [] })),'
+		. ' PgPublishFindings.summary(PgPublishFindings.read({ audit: [], links: [], weight: false }))];'
 		. '})()');
 
 	if ($got === null) {
 		return;
 	}
 
-	pg_assert_same(array('state' => 'ready', 'block' => 0, 'look' => 0, 'failed' => 0,
+	pg_assert_same(array('state' => 'ready', 'block' => 0, 'look' => 0, 'failed' => 0, 'unread' => 0, 'unrendered' => 0,
 		'groups' => array('links' => 0, 'a11y' => 0, 'seo' => 0, 'weight' => 0, 'content' => 0)), $got[0]);
-	pg_assert_same(array('state' => 'block', 'block' => 1, 'look' => 1, 'failed' => 1,
+	pg_assert_same(array('state' => 'block', 'block' => 1, 'look' => 1, 'failed' => 1, 'unread' => 1, 'unrendered' => 0,
 		'groups' => array('links' => 2, 'a11y' => 1, 'seo' => 0, 'weight' => 0, 'content' => 0)), $got[1]);
 	pg_assert_same('look', $got[2]['state']);
+	pg_assert_same(array('unread', 2, 0), array($got[3]['state'], $got[3]['unread'], $got[3]['unrendered']), 'no answer is not "Ready"');
+	pg_assert_same(array('unread', 0, 1), array($got[4]['state'], $got[4]['unread'], $got[4]['unrendered']), 'nor is a draft that did not render');
 }
 
 // The weight answer of seo_check is read as findings in the Weight group; a

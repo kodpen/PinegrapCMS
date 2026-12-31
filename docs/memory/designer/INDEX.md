@@ -1119,6 +1119,7 @@
 - designer-prototype-viewer.md: prototype.php plays a design's saved drafts (roles 0-2, or a share link): a session-less frame signed for one browser, link kinds, inert forms, no tracking, link_resolve.php
 - designer-publish-check-drawing.md: The two drawings of the Publish sheet and its Publish check (PC4/PC5 boards P1-P7, plan designer-publish-ease boards A-G): where they are in git, what the owner said, what was built differently [decision: decisions-made-product-219.md]
 - designer-publish-check-fix-ignore.md: The Publish check's "Fix", "Show me" and "Ignore on this page" (PC5, #11607): which findings get Fix, the undo step, where the reason is kept, the ignored fold, what is not counted
+- designer-publish-check-queue.md: How many pages the Publish check asks the server about at once (four), what a waiting page shows, and what a page shows whose check got no answer (503, 403, network) [decision: here]
 - designer-publish-check-results.md: The Publish check in the Publish sheet (PC4, PE1, PE3): pages checked, a card's result line (Ready to publish, suggestions, blocking), the five groups, a path that selects the element, a blocking page
 - designer-publish-content.md: The Publish check's Content group (pg_publish_content.js): starters' sample words and pictures left, a link to the page itself, the audit's empty heading moved in
 - designer-publish-findings.md: The Publish check's finding shape (pg_publish_findings.js): what the four checks become, one concept kept once, the blocking table, a failed check, a page's summary
