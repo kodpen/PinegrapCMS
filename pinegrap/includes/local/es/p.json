@@ -1233,6 +1233,7 @@
     "People told by e-mail that the date takes place again: {var:1}.": "Personas avisadas por correo de que la fecha se celebra de nuevo: {var:1}.",
     "People told by text message that the date takes place again: {var:1}.": "Personas avisadas por mensaje de texto de que la fecha vuelve a celebrarse: {var:1}.",
     "People told of a record's changes": "Personas avisadas de los cambios de un registro",
+    "People undid this kind of change in two runs, so this one waits for you. To let the Site keeper go on with the next ones, delete one of the lessons about it in this duty's notebook.": "Este tipo de cambio se deshizo en dos ejecuciones, así que este le espera a usted. Para que el cuidador del sitio continúe con los siguientes, elimine una de las lecciones sobre él en el cuaderno de esta función.",
     "People waiting": "Personas en espera",
     "People we placed": "Personas que hemos colocado",
     "People were added to an existing workspace task (added lists them)": "Se añadieron personas a una tarea existente del espacio de trabajo (added las enumera)",
