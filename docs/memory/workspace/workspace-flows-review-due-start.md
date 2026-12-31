@@ -5,14 +5,14 @@ module: order_flow_starts, reviews, events
 ---
 
 ## Where is each announced? (#23831)
-- `order.review_due`: in `pg_review_request_start()`, beside the campaign profile's call, under the same conditions and lock. `order.product_ordered`: in `pg_order_complete_line_campaigns()`, once a line. The payloads are built in `includes/fn/order_flow_starts.php`.
+- `order.review_due`: in `pg_review_request_start()`, beside the campaign profile's call, under the same conditions and lock. `order.product_ordered`: in `pg_order_complete_line_campaigns()`, at the product's first line. The payloads are built in `includes/fn/order_flow_starts.php`.
 - For flows alone, read and kept only while a live flow starts on it (`pg_order_flow_start_waits()`), with the Workspace on or off: [[workspace-flows-mail-starts]]. No profile has to be on.
 - An order placed to send goods again or to exchange them announces no product, as it starts no profile.
 
 ## How often does one order start a flow?
 - Review: once. `_key` is the order, so a second parcel starts nothing. A renewal goes under the order its subscription began with (`pg_order_review_due_key()`), as the profile asks once a subscription.
 - An order a profile's request was already made for is not announced again. With a profile and a flow both on, each writes once.
-- Product: once for each product of the order (`<order>:<product>`). Its lines tell the same: `quantity` is the units of all its active lines, so the first line's start says the whole. A Condition on "Product" picks the product.
+- Product: once for each product of the order (`<order>:<product>`). `quantity` is the units of all its active lines, so the first line's start says the whole. A Condition on "Product" picks the product.
 - The key stays used: after a shipment put right or a parcel that came back, the next shipment starts no second run of the flow.
 
 ## Which fields does the review e-mail have?

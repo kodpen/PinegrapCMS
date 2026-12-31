@@ -40,9 +40,9 @@ function pg_order_flow_start_waits($event)
 }
 
 /**
- * Announces that a product was ordered, once for each product of an order:
- * its lines tell the same, the units of all of them together, so the second
- * line of a product finds the flow started.
+ * Announces that a product was ordered, once for each product of an order,
+ * with the units of all its lines together
+ * (pg_order_complete_line_campaigns()).
  *
  * @param array $line     product_id, product_name (its code),
  *                        short_description (its title) and quantity
