@@ -7,6 +7,7 @@
  * go or grow shorter, and everything else stays as it stood. The texts are
  * compared as they are stored, tag by tag and sentence by sentence, with the
  * attributes of every tag; nothing is taken from what the writer says it did.
+ * A text that was not read to its end is held as one something was added to.
  * Pure throughout.
  *
  * @author      Erdal Güral (Kodpen)
@@ -18,6 +19,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 
 /** Tags that stand inside a sentence; every other one ends it. */
 define('WS_KEEPER_TRY_INLINE', array('a', 'b', 'strong', 'em', 'i', 'u', 's', 'span', 'sup', 'sub', 'mark', 'small', 'abbr', 'code', 'cite', 'q', 'time'));
@@ -51,21 +54,17 @@ function ws_keeper_try_pieces($value)
 {
     $value = (string) $value;
     $tags = (strpos($value, '<') !== false);
-
-    if (preg_match_all('/<!--.*?-->|<\/?[a-z](?:"[^"]*"|\'[^\']*\'|[^>"\'])*+>|[^<]+|</isu', $value, $found) === false) {
-        return null;
-    }
-
+    $found = ws_keeper_reading('all', '/<!--.*?-->|<\/?[a-z](?:"[^"]*"|\'[^\']*\'|[^>"\'])*+>|[^<]+|</isu', $value, $read);
     $pieces = array();
     $text = '';
-    $flush = function () use (&$pieces, &$text, $tags) {
+    $flush = function () use (&$pieces, &$text, &$read, $tags) {
         $inline = '<\/?(?:' . implode('|', WS_KEEPER_TRY_INLINE) . ')\b[^>]*>';
         // A line of a value without tags ends a sentence too.
-        $lines = $tags ? array($text) : preg_split('/\R+/u', $text);
+        $lines = $tags ? array($text) : ws_keeper_reading('split', '/\R+/u', $text, $read);
 
-        foreach ((array) $lines as $line) {
-            $line = trim((string) preg_replace('/(?:\s|\x{00A0}|&nbsp;)+/u', ' ', $line));
-            $line = (string) preg_replace('/([.!?…](?:["\'”’»)\]]|' . $inline . ')*) (?=\S)/iu', "$1\n", $line);
+        foreach ($lines as $line) {
+            $line = trim(ws_keeper_reading('replace', '/(?:[\s\x{00A0}]++|&nbsp;)++/u', $line, $read, ' '));
+            $line = ws_keeper_reading('replace', '/([.!?…](?:["\'”’»)\]]|' . $inline . ')*) (?=\S)/iu', $line, $read, "$1\n");
 
             foreach (explode("\n", $line) as $sentence) {
                 if (trim($sentence) !== '') {
@@ -77,14 +76,16 @@ function ws_keeper_try_pieces($value)
         $text = '';
     };
 
-    foreach ($found[0] as $part) {
-        if (preg_match('/\A<br\s*\/?>\z/i', $part)) {
+    foreach (array_column($found, 0) as $part) {
+        $tag = ws_keeper_reading('match', '/\A<(\/?)([a-z][a-z0-9-]*)/i', $part, $read);
+
+        if (ws_keeper_reading('match', '/\A<br\s*\/?>\z/i', $part, $read)) {
             // A plain line break is the space between two sentences.
             $flush();
-        } elseif (preg_match('/\A<(\/?)([a-z][a-z0-9-]*)/i', $part, $tag) && !in_array(strtolower($tag[2]), WS_KEEPER_TRY_INLINE, true)) {
+        } elseif ($tag && !in_array(strtolower($tag[2]), WS_KEEPER_TRY_INLINE, true)) {
             $flush();
             $alone = in_array(strtolower($tag[2]), array('img', 'hr', 'br', 'input', 'source', 'wbr', 'embed'), true) || (substr($part, -2) === '/>');
-            $pieces[] = array('kind' => $alone ? 'mark' : (($tag[1] === '/') ? 'close' : 'open'), 'raw' => trim((string) preg_replace('/\s+/u', ' ', $part)), 'name' => strtolower($tag[2]));
+            $pieces[] = array('kind' => $alone ? 'mark' : (($tag[1] === '/') ? 'close' : 'open'), 'raw' => trim(ws_keeper_reading('replace', '/\s+/u', $part, $read, ' ')), 'name' => strtolower($tag[2]));
         } elseif (strpos($part, '<!--') === 0) {
             $flush();
             $pieces[] = array('kind' => 'mark', 'raw' => $part, 'name' => '');
@@ -95,44 +96,48 @@ function ws_keeper_try_pieces($value)
 
     $flush();
 
-    return $pieces;
+    return $read ? $pieces : null;
 }
 
 /**
  * A sentence's words, to find the one that was named: no tags, no signs and
  * quotation marks around it.
  *
- * @param string $text
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading()
  * @return string
  */
-function ws_keeper_try_plain($text)
+function ws_keeper_try_plain($text, &$read = null)
 {
-    $text = html_entity_decode((string) preg_replace('/<\/?[a-z](?:"[^"]*"|\'[^\']*\'|[^>"\'])*+>|<!--.*?-->/isu', '', (string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = html_entity_decode(ws_keeper_reading('replace', '/<\/?[a-z](?:"[^"]*"|\'[^\']*\'|[^>"\'])*+>|<!--.*?-->/isu', $text, $read, ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = strtr($text, array('’' => "'", '‘' => "'", '“' => '"', '”' => '"', '„' => '"'));
 
-    return (string) preg_replace('/\A[\s.,;:!?…"\'«»()]+|[\s.,;:!?…"\'«»()]+\z/u', '', trim((string) preg_replace('/(?:\s|\x{00A0})+/u', ' ', $text)));
+    $text = trim(ws_keeper_reading('replace', '/[\s\x{00A0}]++/u', $text, $read, ' '));
+
+    return ws_keeper_reading('replace', '/\A[\s.,;:!?…"\'«»()]+|[\s.,;:!?…"\'«»()]+\z/u', $text, $read, '');
 }
 
 /**
  * Where the named sentences stand in a value: each place, as whole sentences.
  *
- * @param array[]  $pieces    ws_keeper_try_pieces()
- * @param string[] $sentences
+ * @param array[]   $pieces    ws_keeper_try_pieces()
+ * @param string[]  $sentences
+ * @param bool|null $read      ws_keeper_reading()
  * @return array[] the number of the sentence => the places of its pieces
  */
-function ws_keeper_try_places($pieces, $sentences)
+function ws_keeper_try_places($pieces, $sentences, &$read = null)
 {
     $places = array();
 
     foreach (array_values((array) $sentences) as $number => $sentence) {
-        $words = ws_keeper_try_plain($sentence);
+        $words = ws_keeper_try_plain($sentence, $read);
 
         foreach ($pieces as $at => $piece) {
             $text = '';
 
             for ($to = $at; ($words !== '') && isset($pieces[$to]) && ($pieces[$to]['kind'] === 'text') && ($to < $at + 20); $to++) {
                 $text .= ' ' . $pieces[$to]['raw'];
-                $plain = ws_keeper_try_plain($text);
+                $plain = ws_keeper_try_plain($text, $read);
 
                 if ($plain === $words) {
                     $places[$number] = array_merge($places[$number] ?? array(), range($at, $to));
@@ -160,6 +165,7 @@ function ws_keeper_try_places($pieces, $sentences)
 function ws_keeper_try_found($values, $roles, $sentences)
 {
     $found = array();
+    $read = true;
 
     foreach (ws_keeper_try_texts($values, $roles) as $value) {
         $pieces = ws_keeper_try_pieces($value);
@@ -168,7 +174,7 @@ function ws_keeper_try_found($values, $roles, $sentences)
             return array();
         }
 
-        foreach (ws_keeper_try_places($pieces, $sentences) as $number => $places) {
+        foreach (ws_keeper_try_places($pieces, $sentences, $read) as $number => $places) {
             // The article's own words are handed on, not the ones that named them.
             $found += array($number => trim(html_entity_decode(strip_tags(implode(' ', array_map(function ($at) use ($pieces) {
                 return $pieces[$at]['raw'];
@@ -178,7 +184,7 @@ function ws_keeper_try_found($values, $roles, $sentences)
 
     ksort($found);
 
-    return ($sentences && (count($found) === count($sentences))) ? array_values($found) : array();
+    return ($read && $sentences && (count($found) === count($sentences))) ? array_values($found) : array();
 }
 
 /**
@@ -198,30 +204,51 @@ function ws_keeper_try_texts($values, $roles)
 /**
  * A sentence as its words, signs and tags.
  *
- * @param string $raw
+ * @param string    $raw
+ * @param bool|null $read ws_keeper_reading()
  * @return string[]
  */
-function ws_keeper_try_tokens($raw)
+function ws_keeper_try_tokens($raw, &$read = null)
 {
-    return preg_match_all('/<[^>]*>|&#?[a-z0-9]+;|[\p{L}\p{M}\p{N}]+(?:[.,:\'’\/-][\p{L}\p{M}\p{N}]+)*|\S/iu', (string) $raw, $found) ? $found[0] : array();
+    return array_column(ws_keeper_reading('all', '/<[^>]*>|&#?[a-z0-9]+;|[\p{L}\p{M}\p{N}]++(?:[.,:\'’\/-][\p{L}\p{M}\p{N}]++)*+|\S/iu', $raw, $read), 0);
+}
+
+/**
+ * Is any of these words such a one?
+ *
+ * @param string    $pattern
+ * @param string[]  $tokens
+ * @param bool|null $read    ws_keeper_reading()
+ * @return bool
+ */
+function ws_keeper_try_any($pattern, $tokens, &$read)
+{
+    foreach ($tokens as $token) {
+        if (ws_keeper_reading('match', $pattern, $token, $read)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
  * Are two sentences the same but for whether the first letter is a capital?
  *
- * @param string[] $one   ws_keeper_try_tokens()
- * @param string[] $other
+ * @param string[]  $one   ws_keeper_try_tokens()
+ * @param string[]  $other
+ * @param bool|null $read  ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_try_same($one, $other)
+function ws_keeper_try_same($one, $other, &$read = null)
 {
     if ($one === $other) {
         return true;
     }
 
-    $small = function ($tokens) {
+    $small = function ($tokens) use (&$read) {
         foreach ($tokens as $at => $token) {
-            if (preg_match('/\A\p{L}/u', $token)) {
+            if (ws_keeper_reading('match', '/\A\p{L}/u', $token, $read)) {
                 // Letters whose small one another language writes otherwise stay two.
                 $tokens[$at] = mb_strtolower(mb_substr($token, 0, 1)) . mb_substr($token, 1);
                 break;
@@ -249,16 +276,16 @@ function ws_keeper_try_same($one, $other)
  */
 function ws_keeper_try_shorter($was, $is)
 {
-    $was = ws_keeper_try_tokens($was);
-    $is = ws_keeper_try_tokens($is);
+    $was = ws_keeper_try_tokens($was, $read);
+    $is = ws_keeper_try_tokens($is, $read);
     $gone = count($was) - count($is);
 
-    if (($gone < 1) || !preg_grep('/\A[\p{L}\p{N}]/u', $is)) {
+    if (($gone < 1) || !ws_keeper_try_any('/\A[\p{L}\p{N}]/u', $is, $read)) {
         return false;
     }
 
-    $figure = function ($token) {
-        return (bool) preg_match('/\A\p{N}/u', (string) $token);
+    $figure = function ($token) use (&$read) {
+        return (bool) ws_keeper_reading('match', '/\A\p{N}/u', $token, $read);
     };
 
     for ($at = 0; $at <= count($is); $at++) {
@@ -266,13 +293,13 @@ function ws_keeper_try_shorter($was, $is)
         $before = ($at > 0) ? $was[$at - 1] : '';
         $after = $was[$at + $gone] ?? '';
 
-        if (($figure($before) && $figure($run[0])) || ($figure(end($run)) && $figure($after)) || !ws_keeper_try_balanced($run)
-            || preg_grep('/n[\'’]t\z/iu', $run) || array_intersect(array_map('mb_strtolower', $run), WS_KEEPER_TRY_TURNS)) {
+        if (($figure($before) && $figure($run[0])) || ($figure(end($run)) && $figure($after)) || !ws_keeper_try_balanced($run, $read)
+            || ws_keeper_try_any('/n[\'’]t\z/iu', $run, $read) || array_intersect(array_map('mb_strtolower', $run), WS_KEEPER_TRY_TURNS)) {
             continue;
         }
 
-        if (ws_keeper_try_same(array_merge(array_slice($was, 0, $at), array_slice($was, $at + $gone)), $is)) {
-            return true;
+        if (ws_keeper_try_same(array_merge(array_slice($was, 0, $at), array_slice($was, $at + $gone)), $is, $read)) {
+            return $read;
         }
     }
 
@@ -282,15 +309,18 @@ function ws_keeper_try_shorter($was, $is)
 /**
  * Does a run of words close every tag it opens, and open every one it closes?
  *
- * @param string[] $tokens
+ * @param string[]  $tokens
+ * @param bool|null $read   ws_keeper_reading()
  * @return bool
  */
-function ws_keeper_try_balanced($tokens)
+function ws_keeper_try_balanced($tokens, &$read = null)
 {
     $open = array();
 
     foreach ($tokens as $token) {
-        if (preg_match('/\A<(\/?)([a-z][a-z0-9-]*)/i', $token, $tag)) {
+        $tag = ws_keeper_reading('match', '/\A<(\/?)([a-z][a-z0-9-]*)/i', $token, $read);
+
+        if ($tag) {
             if ($tag[1] === '') {
                 $open[] = strtolower($tag[2]);
             } elseif (array_pop($open) !== strtolower($tag[2])) {
@@ -356,7 +386,7 @@ function ws_keeper_try_only_out($was, $is, $sentences)
         return false;
     }
 
-    $places = ws_keeper_try_places($first, $sentences);
+    $places = ws_keeper_try_places($first, $sentences, $read);
     $named = $places ? array_fill_keys(array_merge(...array_values($places)), true) : array();
     $ends = array(count($first), count($second));
     $next = array(array(0, 0));
@@ -372,7 +402,7 @@ function ws_keeper_try_only_out($was, $is, $sentences)
         $seen[$at . ':' . $to] = true;
 
         if (($at === $ends[0]) && ($to === $ends[1])) {
-            return true;
+            return $read !== false;
         }
 
         if ($at === $ends[0]) {
@@ -414,12 +444,13 @@ function ws_keeper_try_only_out($was, $is, $sentences)
  * The characters of a body a visitor reads, without the line at its end that
  * says who wrote it.
  *
- * @param string $value
+ * @param string    $value
+ * @param bool|null $read  ws_keeper_reading()
  * @return int
  */
-function ws_keeper_try_length($value)
+function ws_keeper_try_length($value, &$read = null)
 {
-    return mb_strlen(ws_keeper_try_plain((string) preg_replace('/<p[^>]*>\s*<em>[^<]*<\/em>\s*<\/p>\s*\z/iu', '', (string) $value)));
+    return mb_strlen(ws_keeper_try_plain(ws_keeper_reading('replace', '/<p[^>]*>\s*<em>[^<]*<\/em>\s*<\/p>\s*\z/iu', $value, $read, ''), $read));
 }
 
 /**
@@ -473,14 +504,15 @@ function ws_keeper_try_broken($was, $is, $roles, $sentences)
     }
 
     $first = $named = $second = 0;
+    $read = true;
 
     foreach ($texts as $field => $value) {
         if (!is_string($two[$field])) {
             return 'other';
         }
 
-        if (ws_keeper_try_plain($two[$field]) === '') {
-            return 'empty';
+        if (ws_keeper_try_plain($two[$field], $read) === '') {
+            return $read ? 'empty' : 'added';
         }
 
         if (!ws_keeper_try_only_out($value, $two[$field], $sentences)) {
@@ -492,17 +524,17 @@ function ws_keeper_try_broken($was, $is, $roles, $sentences)
         }
 
         $pieces = (array) ws_keeper_try_pieces($value);
-        $places = ws_keeper_try_places($pieces, $sentences);
-        $first += ws_keeper_try_length($value);
-        $second += ws_keeper_try_length($two[$field]);
+        $places = ws_keeper_try_places($pieces, $sentences, $read);
+        $first += ws_keeper_try_length($value, $read);
+        $second += ws_keeper_try_length($two[$field], $read);
 
         foreach ($places ? array_unique(array_merge(...array_values($places))) : array() as $at) {
             // The space after a sentence goes with it.
-            $named += mb_strlen(ws_keeper_try_plain($pieces[$at]['raw'])) + 2;
+            $named += mb_strlen(ws_keeper_try_plain($pieces[$at]['raw'], $read)) + 2;
         }
     }
 
-    return ws_keeper_try_short($first, $named, $second);
+    return $read ? ws_keeper_try_short($first, $named, $second) : 'added';
 }
 
 /**
@@ -586,19 +618,23 @@ function ws_keeper_try_edited($values, $roles, $text)
 
 /**
  * A value without what taking a sentence out leaves behind: an empty paragraph
- * or list, two spaces, a space before the end.
+ * or list, two spaces, a space before the end. One that was not read to its
+ * end stays as it is.
  *
  * @param string $value
  * @return string
  */
 function ws_keeper_try_tidy($value)
 {
+    $given = (string) $value;
+
     do {
         $was = $value;
-        $value = (string) preg_replace('/<(p|li|ul|ol|blockquote|h[1-6])>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>\s*/iu', '', $was);
+        $value = ws_keeper_reading('replace', '/<(p|li|ul|ol|blockquote|h[1-6])>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>\s*/iu', $was, $read, '');
     } while ($value !== $was);
 
-    $value = (string) preg_replace('/(\S) {2,}(?=\S)/u', '$1 ', $value);
+    $value = ws_keeper_reading('replace', '/(\S) {2,}(?=\S)/u', $value, $read, '$1 ');
+    $value = ws_keeper_reading('replace', '/ +(?=<\/(?:p|li|h[1-6])>)|(<(?:p|li|h[1-6])(?: [^>]*)?>) +/i', $value, $read, '$1');
 
-    return trim((string) preg_replace('/ +(?=<\/(?:p|li|h[1-6])>)|(<(?:p|li|h[1-6])(?: [^>]*)?>) +/i', '$1', $value));
+    return $read ? trim($value) : $given;
 }
