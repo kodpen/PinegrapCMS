@@ -100,6 +100,16 @@ function test_workspace_change_applied_said_doors()
 	pg_assert_same(2, substr_count($read('workspace_assist'), 'appliedSaid(shown.h, answer)') + substr_count($read('workspace_assist'), 'appliedSaid(h, answer);'), 'a job\'s work card and its difference drawer');
 }
 
+// On a phone a long address in a sentence stays inside the channel's card, as
+// it does in the job's row and on the Assistant's card (their sheet wraps it).
+function test_workspace_change_applied_said_long_words_wrap()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($source, 'besideNode: function (card, lines) {');
+	pg_assert_true($start !== false);
+	pg_assert_contains("el('ul', 'pg-text-meta text-break ", substr($source, $start, 300));
+}
+
 function test_workspace_change_applied_said_talk_card()
 {
 	$card = array('id' => 4, 'chosen' => array('Chosen'), 'found' => array('lines' => array('Found')), 'ways_in' => array('pieces' => array(array('text' => 'Ways', 'url' => '', 'list' => false))));
