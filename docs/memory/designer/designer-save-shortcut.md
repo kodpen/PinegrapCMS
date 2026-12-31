@@ -8,14 +8,19 @@ description: Save and Ctrl+S in the visual editor write only the open page to th
 - The other changed live pages go into `saveAjax({ hold })`, the Publish sheet's own way (`designer-publish-sheet.md`): sent as `unchanged`, still unsaved in the editor (dot, leave warning, autosave record), on the site with Publish.
 - `_pgSaveHoldKeys(rows, front)` (pure) says which; `_pgSaveOpenPage(opts)` is the save. It holds a page for its own changes only (`_pgPageDirty()`): one that merely shows a changed shared component is written with it, because the server settles its form fields and page references then.
 - Not held: a page never saved, or picked from another design and not saved here yet. There is no stored row of this design to keep, so the save writes it.
+- A draft switch turned on another tab waits too, either way (`_pgStoredDraft()` reads the stored state from the baseline), and the answer leaves a held page's state alone (`_pgTabsAfterSave()`).
+- Finding (sandbox, 2026-12-31): a held page whose own form widget got a new field shows that field on the site at once, but the form has no row for it until the page is published. The sheet's unchecked rows do the same (confirmed 1, 2026-12-31).
 - As before: every draft of the design is saved off the site; shared components and the design's styles go on the site at once.
 
 ## Who saves this way?
-- `_sdSaveShortcut()`, the main button on a draft (`_pgPublishClick()`), the phone preview's Save and Clean up's "Save and look again". The phone's amber line counts only what its Save writes; Clean up needs the whole design stored, so with pages waiting it asks for Publish.
+- `_sdSaveShortcut()`, the main button on a draft (`_pgPublishClick()`), the script API's `saveAjax`, the phone preview's Save and Clean up's "Save and look again". The phone's amber line counts only what its Save writes; Clean up needs the whole design stored, so with pages waiting it asks for Publish.
 - Without a sheet (no drafts on the site, a person who cannot change states) the main button reads Publish and writes every changed page, else a held page had no way out.
 
 ## What does the message say?
 - What the save did, then "{n} changed pages wait for Publish." (`_pgWaitingText()`), counted after the answer. With nothing of the open page to write it starts with "Saved.", not "Published".
+
+## What does the site log say?
+- The line Publish writes for a page already on the site: "page (x) was modified", for the written page alone.
 
 ## What does Ctrl+S do in the editor?
 - `_sdSaveShortcut()`: nothing while the main button is disabled, a message while a save runs (`designer-save-publish-focus.md`). The code view's own save is tried first (`_sdCodeSaveShortcut()`).

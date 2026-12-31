@@ -76839,7 +76839,7 @@ const StyleDesigner = (function () {
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff') + ' me-1';
         btn.disabled = !main || main.disabled || !_collab.mayEdit;
         btn.title = draft ? _pgDraftSaveTip(_pgActivePage(), '')
-                          : _sdT('Saves the design; its pages on the site show the changes at once.');
+                          : _pgPublishTip();
     }
 
     // Every setting's sentence describes its control for a screen reader.
@@ -101756,8 +101756,8 @@ const StyleDesigner = (function () {
             }
         }
 
-        // Serialise EVERY tab — one save persists the whole design. The
-        // active tree was validated above; _pgTabsSerialize() validates the
+        // Serialise EVERY tab — one save carries the whole design, a page
+        // held out of it as unchanged. The active tree was validated above; _pgTabsSerialize() validates the
         // parked ones the same way and bails (with its own toast) on the
         // first failure so no half-valid payload leaves the browser.
         _sdSharedCatchEdits();
@@ -102071,7 +102071,7 @@ const StyleDesigner = (function () {
             _sdSaveButtonBusy(btn, false);
             lost.take(res.data);
             _sdSharedCatchEdits();
-            if (!isDirty() && !Object.keys(_sharedDirty).length) {
+            if (!isDirty(opts.hold) && !Object.keys(_sharedDirty).length) {
                 lost.tell(res.data, opts);
                 return;
             }
@@ -102227,25 +102227,28 @@ const StyleDesigner = (function () {
         // already surfaced its own toast — bail out quietly.
         var _abandon = function () { _pgSaveHold = {}; if (typeof opts.onError === 'function') opts.onError(); };
         _sdLgCancel(true);
+        // Pages left out of this save (the Publish sheet's unchecked ones,
+        // _pgSaveOpenPage()'s): sent as unchanged, so the server keeps their
+        // stored rows, and still unsaved after it.
+        _pgSaveHold = {};
+        (Array.isArray(opts.hold) ? opts.hold : []).forEach(function (k) { _pgSaveHold[k] = true; });
         // Saving a draft is not publishing it, and the reply says which it
-        // was. Read before the save serialises and flushes: one save writes
-        // the whole design, so a change waiting on a page on the site (or in
-        // the design's settings, or in a shared component) goes live with it.
+        // was. Read before the save serialises and flushes: a page on the
+        // site it writes, the design's settings and a shared component go
+        // live with it.
         _sdSharedCatchEdits();
         var _asDraft  = _pgActiveIsDraft();
         var _asKey    = _activeKey;
         // A design never saved has nothing on the site yet: its template's
         // widgets and style count as changed but go live nowhere.
-        var _liveToo  = _asDraft && !!(_design && _design.styleId) && (_pages.some(function (p) {
-                            return !p.page_draft && p.access !== 'locked' && _pgPageDirty(p);
-                        }) || Object.keys(_sharedDirty).length > 0);
+        var _asStored = !!(_design && _design.styleId);
+        var _asLive   = _pages.some(function (p) {
+                            return !p.page_draft && p.access !== 'locked' && !_pgSaveHold[p.key] && _pgPageDirty(p);
+                        });
+        var _asShared = _asStored && Object.keys(_sharedDirty).length > 0;
         var _asPage   = _pgActivePage();
         var _asStyles = _asDraft && _pgDesignOnSite() &&
                         _pgStylesGoLive(_pgStyleJSON(), _pgLeaveStart ? _pgLeaveStart.style : _styleBaseline, _pgRefOffSite);
-        // Pages left out of this save (the Publish sheet): sent as unchanged,
-        // so the server keeps their stored rows, and still unsaved after it.
-        _pgSaveHold = {};
-        (Array.isArray(opts.hold) ? opts.hold : []).forEach(function (k) { _pgSaveHold[k] = true; });
         // The autosave entries this save makes needless, removed once the
         // server has the pages: the design's key part and the keys of the
         // pages sent, as they are called before the reply renames them.
@@ -102294,8 +102297,8 @@ const StyleDesigner = (function () {
             var _okDur = _okMsg ? 4500 : 2500;
             var _keptDraft = _asDraft && (Array.isArray(data.pages) ? data.pages : []).some(function (m) { return m && m.key === _asKey && m.draft; });
             if (!_okMsg && _keptDraft) {
-                _okMsg = _pgDraftSavedText(_asPage, _liveToo, _asStyles);
-                _okDur = _asStyles ? 9000 : (_liveToo ? 4500 : 2500);
+                _okMsg = _pgDraftSavedText(_asPage, _asStored && _asLive, _asShared, _asStyles);
+                _okDur = _asStyles ? 9000 : ((_asStored && _asLive) || _asShared ? 4500 : 2500);
             }
             // The canvas's classic system regions are drawn from the saved pages.
             _sdLegacyRegionForget();
@@ -102324,7 +102327,13 @@ const StyleDesigner = (function () {
             // the sheet keeps its progress until then.
             var _ok = null;
             if (_redir || !(typeof opts.reportSaved === 'function' && opts.reportSaved(data))) {
-                _ok = { text: _okMsg || _pgSavedMessage(data), view: _pgSavedViewUrl(_pgActivePage(), data), ms: _okDur };
+                var _waiting = _pgWaitingCount(_asHold);
+                if (!_okMsg) _okMsg = (_waiting && !_asLive) ? _sdT('Saved.') : _pgSavedMessage(data);
+                if (_waiting) {
+                    _okMsg += ' ' + _pgWaitingText(_waiting);
+                    _okDur = Math.max(_okDur, 4500);
+                }
+                _ok = { text: _okMsg, view: _pgSavedViewUrl(_pgActivePage(), data), ms: _okDur };
                 // Refused with nothing else to save: the warning is the answer.
                 var _noneSaved = _notSaved.length > 0 && _asChangedKeys.every(function (k) { return _notSaved.indexOf(k) !== -1; });
                 if (!_redir && !_noneSaved) _sdSavedToast(_ok.text, _ok.view, _ok.ms);
@@ -102826,19 +102835,22 @@ const StyleDesigner = (function () {
         var text = note ? _sdT('Saves the design.') + ' ' + note
                  : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
                                          : _sdT('Saves the design. This page stays a draft, off the site.'));
-        return _pgDesignOnSite() ? text + ' ' + _sdT('The design\'s styles go on the site at once.') : text;
+        return _pgDesignOnSite() ? text + ' ' + _sdT('Changed pages on the site wait for Publish; the design\'s styles go on the site at once.') : text;
     }
-    // What a draft's save did: `pages` a page on the site or a shared
-    // component changed with it, `styles` _pgStylesGoLive().
-    function _pgDraftSavedText(p, pages, styles) {
+    // What a draft's save did: `pages` a page went on the site with it (one
+    // it cannot hold, _pgSaveHoldKeys()), `shared` a shared component
+    // changed, `styles` _pgStylesGoLive().
+    function _pgDraftSavedText(p, pages, shared, styles) {
         var text = _pgVariantRunning(p) ? _sdT('Saved. Visitors who get this variant see it now.')
-                 : (pages ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
-                          : _sdT('Saved. This page is a draft, off the site.'));
+                                        : _sdT('Saved. This page is a draft, off the site.');
+        if (pages) text += ' ' + _sdT('New pages that are not drafts are on the site now.');
+        if (shared) text += ' ' + _sdT('The changes to shared components show on every page that uses them.');
         return styles ? text + ' ' + _sdT('The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.') : text;
     }
 
     // Replaces the old isDirty(): any page, or the shared design, changed.
-    function isDirty() {
+    // `hold`: page keys to read past (what a save holding them would write).
+    function isDirty(hold) {
         // A shared component opened on its own: only the component is saved.
         if (_sdComponentOnly()) {
             _sdSharedCatchEdits();
@@ -102847,7 +102859,9 @@ const StyleDesigner = (function () {
         if (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline) return true;
         if (Object.keys(_swFormColl).length) return true;
         if (Object.keys(_swTrField).length) return true;
-        for (var i = 0; i < _pages.length; i++) if (_pgPageDirty(_pages[i])) return true;
+        for (var i = 0; i < _pages.length; i++) {
+            if ((hold || []).indexOf(_pages[i].key) === -1 && _pgPageDirty(_pages[i])) return true;
+        }
         return false;
     }
 
@@ -107338,8 +107352,8 @@ const StyleDesigner = (function () {
     }
 
     // ── Serialise for save ────────────────────────────────────────────────
-    // Every tab, not just the active one: a single save persists the whole
-    // design. Returns null when a tree fails validation (toast already shown).
+    // Every tab, not just the active one: the save carries the whole design,
+    // the pages it holds as unchanged. Returns null when a tree fails validation (toast already shown).
     // `onlyKey` serialises that one tab (a new version's start).
     function _pgTabsSerialize(onlyKey) {
         _pgTabsPersistActive();
@@ -107441,7 +107455,8 @@ const StyleDesigner = (function () {
                 // The state the server left the page in: a draft of the home
                 // page is refused (pg_designer_page_draft_plan()). The stored
                 // state is the page's choice from here on, as after a reload.
-                if (p && typeof m.draft !== 'undefined') {
+                // A page held out of the save keeps the state chosen here.
+                if (p && typeof m.draft !== 'undefined' && !_pgSaveHold[p.key]) {
                     p.page_draft = m.draft ? 1 : 0;
                     delete p._draftByChoice;
                 }
@@ -108306,7 +108321,11 @@ const StyleDesigner = (function () {
         return {
             styleId: _design.styleId,
             page: { id: saved ? p.page_id : 0, name: p ? String(p.page_title || p.page_name || '') : '', saved: !!(p && p.page_id > 0) },
-            dirty: function () { return _pages.some(_pgPageDirty); },
+            // What its Save would write; a page waiting for Publish is not.
+            dirty: function () {
+                var hold = _pgSaveHoldNow();
+                return _pages.some(function (q) { return hold.indexOf(q.key) === -1 && _pgPageDirty(q); });
+            },
             version: function () {
                 var q = p ? _pgPageByKey(p.key) : null;
                 return (q && !q.page_draft && _pgPageDirty(q)) ? _pgVersionDoorOf(q) : '';
@@ -108322,7 +108341,7 @@ const StyleDesigner = (function () {
             save: function (done) {
                 var b = document.getElementById('sd-ajax-save');
                 if (!b || b.disabled) { done(); return; }
-                saveAjax({ button: b, onSuccess: function () { done(); }, onError: function () { done(); } });
+                _pgSaveOpenPage({ button: b, onSuccess: function () { done(); }, onError: function () { done(); } });
             }
         };
     }
@@ -108356,9 +108375,16 @@ const StyleDesigner = (function () {
     // HTML and the canvas's stylesheets to draw it with.
     function _sdCleanupHost() {
         var phone = _sdPhoneHost();
+        var shared = function () { return Object.keys(_sharedDirty).some(function (k) { return !!_sharedDirty[k]; }); };
         return {
             styleId: _design.styleId,
-            dirty: function () { return isDirty() || Object.keys(_sharedDirty).some(function (k) { return !!_sharedDirty[k]; }); },
+            dirty: function () { return isDirty() || shared(); },
+            // The line about the pages waiting for Publish when nothing else
+            // is unsaved: Save would not write them. '' otherwise.
+            waiting: function () {
+                var hold = _pgSaveHoldNow();
+                return (hold.length && !shared() && !isDirty(hold)) ? _pgWaitingText(hold.length) : '';
+            },
             save: phone.save,
             // "Remove": the snapshot "Before clean-up" (true when stored),
             // the design's stylesheets and variables without the removed
@@ -108744,12 +108770,65 @@ const StyleDesigner = (function () {
     // The keys of the editor's save, as the panel writes a shortcut.
     var _SD_SAVE_KEYS = 'Ctrl+S | \u2318+S';
 
-    // Ctrl+S / Cmd+S: the one save of the whole design (the main button's
-    // Publish without the sheet), or nothing while it cannot.
+    // ── Save writes the open page ──
+    // Save and Ctrl+S write to the site only the page of the tab in front.
+    // The other changed pages on the site are held out of the save, as the
+    // Publish sheet holds an unchecked one: still unsaved in the editor, on
+    // the site with Publish. Drafts, shared components and the design's
+    // styles are written.
+
+    // The keys to hold. rows: { key, live, stored, changed, locked } per tab;
+    // front: the key of the tab in front. A page never saved in this design
+    // has no stored row the server could keep, so it is not held.
+    function _pgSaveHoldKeys(rows, front) {
+        return rows.filter(function (r) {
+            return r.key !== front && r.live && r.stored && r.changed && !r.locked;
+        }).map(function (r) { return r.key; });
+    }
+
+    // Whether a page was a draft when it was last saved, from its baseline
+    // (_pgBaselineOf()): the settings follow the tree, so the last match is
+    // theirs. A page without a baseline has only its state here.
+    function _pgStoredDraft(p) {
+        var m = String(p.baseline || '').match(/^[\s\S]*"page_draft":([01])/);
+        return m ? m[1] === '1' : !!p.page_draft;
+    }
+
+    function _pgSaveHoldNow() {
+        return _pgSaveHoldKeys(_pages.map(function (p) {
+            var changed = _pgPageDirty(p);
+            return {
+                key: p.key,
+                // A page whose draft switch was turned counts as one of the
+                // site either way: writing it takes it off or puts it on.
+                live: changed && (!p.page_draft || !_pgStoredDraft(p)),
+                stored: p.page_id > 0 && !p.pickedPending,
+                changed: changed,
+                locked: p.access === 'locked'
+            };
+        }), _activeKey);
+    }
+
+    function _pgSaveOpenPage(opts) {
+        saveAjax(Object.assign({}, opts, { hold: _pgSaveHoldNow() }));
+    }
+
+    // How many of a save's held pages are still changed, and how it is said.
+    function _pgWaitingCount(hold) {
+        return _pages.filter(function (p) { return hold[p.key] && _pgPageDirty(p); }).length;
+    }
+    function _pgWaitingText(n) {
+        if (!n) return '';
+        return (n > 1) ? _sdT('{var} changed pages wait for Publish.', n) : _sdT('1 changed page waits for Publish.');
+    }
+    // ── end of Save writes the open page
+
+    // Ctrl+S / Cmd+S: the open page's save, on the site without the Publish
+    // sheet when the page is on it, or nothing while the main button cannot.
     function _sdSaveShortcut() {
         if (_sdCodeSaveShortcut()) return;
         var b = document.getElementById('sd-ajax-save');
-        if (b && !b.disabled) saveAjax({ button: b });
+        if (b && !b.disabled) _pgSaveOpenPage({ button: b });
     }
 
     // A toolbar button's hint. The panel gives every titled element a hover
@@ -108766,6 +108845,12 @@ const StyleDesigner = (function () {
         } else {
             el.title = text;
         }
+    }
+
+    // What the main button does on a page on the site.
+    function _pgPublishTip() {
+        return _pgPublishHasSheet() ? _sdT('Publish: choose the pages to put on the site.')
+                                    : _sdT('Publish: puts every changed page on the site.');
     }
 
     // The main button says what it does to the page on screen: a draft is
@@ -108791,8 +108876,8 @@ const StyleDesigner = (function () {
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff');
         btn.classList.toggle('sd-publish-draft', draft);
         var note = _pgScheduleNote(a);
-        var title = (draft ? _pgDraftSaveTip(a, note)
-                           : (note ? _sdT('Publish') + '. ' + note : _sdT('Publish'))) + ' (' + _SD_SAVE_KEYS + ')';
+        var title = draft ? _pgDraftSaveTip(a, note) + ' (' + _SD_SAVE_KEYS + ')'
+                          : (note ? note + ' ' : '') + _pgPublishTip() + ' ' + _sdT('{var}: puts only this page on the site, at once.', _SD_SAVE_KEYS);
         if (!btn.classList.contains('sd-saving-blocked')) _sdSetButtonTitle(btn, title);
         btn.dataset.origTitle = title;
         // A draft has two actions side by side: Save keeps it off the site,
@@ -109018,13 +109103,20 @@ const StyleDesigner = (function () {
         }).observe(sheet, { childList: true, subtree: true });
     }
 
-    // Publish: the sheet where the design can have drafts; a plain save
-    // where it cannot (a shared component, a site without drafts, a user
-    // who cannot change states, or the sheet's script missing).
+    // The sheet's element where the design can have drafts; null where it
+    // cannot open (a shared component, a site without drafts, a user who
+    // cannot change states, or the sheet's script missing).
+    function _pgPublishHasSheet() {
+        if (typeof window.PgDesignerPublish === 'undefined' || _sdComponentOnly() || !_pgDraftsReady() || !_pgDraftsCanChange()) return null;
+        return document.getElementById('sdPublishSheet');
+    }
+
+    // Publish: the sheet, or a plain save of every changed page where there
+    // is none.
     function _pgPublishSheet(opts) {
         opts = opts || {};
-        var sheet = (typeof window.PgDesignerPublish !== 'undefined') && document.getElementById('sdPublishSheet');
-        if (!sheet || _sdComponentOnly() || !_pgDraftsReady() || !_pgDraftsCanChange()) { saveAjax(opts); return; }
+        var sheet = _pgPublishHasSheet();
+        if (!sheet) { saveAjax(opts); return; }
         if (_sharedLoadInFlight > 0) {
             sdToast(_sdT('The shared components are still loading — wait a second.'), 'info', 2400);
             return;
@@ -109168,7 +109260,7 @@ const StyleDesigner = (function () {
     // The main button: Save on a draft (it stays off the site), the Publish
     // sheet on a page on the site.
     function _pgPublishClick(opts) {
-        if (_pgActiveIsDraft()) { saveAjax(opts); return; }
+        if (_pgActiveIsDraft()) { _pgSaveOpenPage(opts); return; }
         _pgPublishSheet(opts);
     }
 
@@ -109485,8 +109577,8 @@ const StyleDesigner = (function () {
     function _protectMainForm() {
         var form = document.getElementById('style_designer_form');
         if (!form) return;
-        // Ctrl+S / Cmd+S is the editor's own, everywhere in it: what the
-        // main button says (_sdSaveShortcut()). The panel-wide shortcut
+        // Ctrl+S / Cmd+S is the editor's own, everywhere in it: the open
+        // page's save (_sdSaveShortcut()). The panel-wide shortcut
         // (backend.js) submits the form around the focused element, or the
         // page's first form when there is none - the account menu's, the
         // search box - and puts its hint on a button once, while the main
@@ -110098,7 +110190,7 @@ const StyleDesigner = (function () {
         if (!_sdShortcutsModalEl) {
             var _cats = [
                 { title: _sdT('Editing'), rows: [
-                    ['Ctrl+S',              _sdT('What the main button does: Save on a draft, Publish on a page on the site')],
+                    ['Ctrl+S',              _sdT('Save the open page: a draft stays off the site, a page on the site is updated at once')],
                     ['Ctrl+Z',              _sdT('Undo')],
                     ['Ctrl+Y / Ctrl+Shift+Z', _sdT('Redo')],
                     ['Ctrl+D',              _sdT('Duplicate the selected element')],
@@ -110300,7 +110392,7 @@ const StyleDesigner = (function () {
             // ── Save / Preview / Snapshot ───────────────────────────
             // The main button's word: a draft is saved and stays off the site.
             { id: 'act_save', label: _pgActiveIsDraft() ? _sdT('Save') : _sdT('Publish'),
-              icon: _pgActiveIsDraft() ? 'bi-floppy' : 'bi-rocket-takeoff', hint: 'Ctrl+S', action: function() {
+              icon: _pgActiveIsDraft() ? 'bi-floppy' : 'bi-rocket-takeoff', hint: _pgActiveIsDraft() ? 'Ctrl+S' : '', action: function() {
                 var b = document.getElementById('sd-ajax-save'); if (b) b.click();
             }},
             { id: 'act_preview', label: _sdT('Preview'), icon: 'bi-box-arrow-up-right', hint: 'Ctrl+Alt+P', action: function() { openPreview(); } },
@@ -118187,7 +118279,7 @@ const StyleDesigner = (function () {
         },
         undo: undo,
         redo: redo,
-        saveAjax: saveAjax,
+        saveAjax: _pgSaveOpenPage,
         publish: _pgPublishClick,
         aiBridge: _sdAiBridge,
         perf: _sdPerfReport,

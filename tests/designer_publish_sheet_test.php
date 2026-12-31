@@ -154,11 +154,11 @@ function test_designer_publish_sheet_editor_wiring()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains('publish: _pgPublishClick,', $js, 'StyleDesigner.publish');
-	pg_assert_contains("if (_pgActiveIsDraft()) { saveAjax(opts); return; }", $js, 'a draft tab\'s main button saves');
+	pg_assert_contains("if (_pgActiveIsDraft()) { _pgSaveOpenPage(opts); return; }", $js, 'a draft tab\'s main button saves');
 	pg_assert_contains("pubPage.addEventListener('click', function () { _pgPublishSheet({ button: pubPage }); });", $js, 'the draft\'s Publish opens the sheet');
 	pg_assert_contains("if ((_pgSaveHold[p.key] && p.page_id > 0 && !p.pickedPending) || _pgPageUnchanged(p, t, vr)) rec.unchanged = 1;", $js, 'a held page goes as unchanged');
 	pg_assert_true(substr_count($js, 'if (_pgSaveHold[p.key]) return;') === 2, 'a held page keeps its name and baseline after the save');
-	pg_assert_contains("if (b && !b.disabled) saveAjax({ button: b });", $js, 'Ctrl+S saves without the sheet');
+	pg_assert_contains("if (b && !b.disabled) _pgSaveOpenPage({ button: b });", $js, 'Ctrl+S saves without the sheet');
 	pg_assert_false(strpos($js, 'data-sd-status') !== false, 'the publishing menu is gone from the editor');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');

@@ -249,9 +249,9 @@ function test_designer_versions_save_says_what_goes_live()
 		take();
 		_state = { role: 'variant', status: 'draft', held: true }; take();
 		_state = { role: 'variant', status: 'running', held: true }; take();
-		said.push(_pgDraftSavedText(_pages[1], false, false), _pgDraftSavedText(_pages[1], false, true));
+		said.push(_pgDraftSavedText(_pages[1], false, false, false), _pgDraftSavedText(_pages[1], false, false, true));
 		_state = null;
-		said.push(_pgDraftSavedText(_pages[1], false, false), _pgDraftSavedText(_pages[1], true, false), _pgDraftSavedText(_pages[1], false, true), _pgDraftSavedText(_pages[1], true, true));
+		said.push(_pgDraftSavedText(_pages[1], false, false, false), _pgDraftSavedText(_pages[1], true, false, false), _pgDraftSavedText(_pages[1], false, true, false), _pgDraftSavedText(_pages[1], false, false, true), _pgDraftSavedText(_pages[1], true, true, true));
 		tips.push(_pgDraftSaveTip(_pages[1], 'Goes on Friday.'));
 		_pages[0].page_draft = 1; take();
 		_pages[0].page_draft = 0; _design.styleId = 0; take();
@@ -261,14 +261,15 @@ function test_designer_versions_save_says_what_goes_live()
 		return;
 	}
 
-	$styles = ' The design\'s styles go on the site at once.';
+	$styles = ' Changed pages on the site wait for Publish; the design\'s styles go on the site at once.';
 	$draft = 'Saves the design. This page stays a draft, off the site.';
 	$running = 'Saves the design. Visitors who get this variant see the change at once.';
 	pg_assert_same(array($draft . $styles, $draft . $styles, $running . $styles, 'Saves the design. Goes on Friday.' . $styles, $draft, $draft), $out['tips'], 'the button\'s tip');
 
 	$changed = ' The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.';
 	$kept = 'Saved. This page is a draft, off the site.';
-	$pages = 'Saved. This page is a draft, off the site; the changes made to pages on the site are live.';
+	$pages = ' New pages that are not drafts are on the site now.';
+	$shared = ' The changes to shared components show on every page that uses them.';
 	$variant = 'Saved. Visitors who get this variant see it now.';
-	pg_assert_same(array($variant, $variant . $changed, $kept, $pages, $kept . $changed, $pages . $changed), $out['said'], 'the styles are named only when one changed');
+	pg_assert_same(array($variant, $variant . $changed, $kept, $kept . $pages, $kept . $shared, $kept . $changed, $kept . $pages . $shared . $changed), $out['said'], 'the styles are named only when one changed');
 }
