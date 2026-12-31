@@ -110,9 +110,11 @@ function pg_form_field_rename_programme(array $eligibility, array $blind, array 
  *
  * @param int   $page_id the custom form's page
  * @param array $names   old => new (pg_form_field_renames())
+ * @param array $written columns of custom_form_pages that name the fields as
+ *                       they are now already
  * @return void
  */
-function pg_form_fields_renamed($page_id, array $names)
+function pg_form_fields_renamed($page_id, array $names, array $written = array())
 {
     $page_id = (int) $page_id;
 
@@ -168,7 +170,7 @@ function pg_form_fields_renamed($page_id, array $names)
 
     pg_form_field_rename_columns(
         'custom_form_pages',
-        array('administrator_email_subject', 'administrator_email_body', 'submitter_email_subject', 'submitter_email_body', 'confirmation_message', 'return_message'),
+        array_values(array_diff(array('administrator_email_subject', 'administrator_email_body', 'submitter_email_subject', 'submitter_email_body', 'confirmation_message', 'return_message'), $written)),
         "page_id = '" . $page_id . "'",
         $names);
 

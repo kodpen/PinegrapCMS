@@ -43,7 +43,8 @@ function _test_fws_run($script)
 			"CREATE TABLE style (style_id INT, style_tree_json TEXT DEFAULT \'\')",
 			"CREATE TABLE shared_components (id INT, name TEXT DEFAULT \'\', tree_json TEXT, system_region_config TEXT, updated_at INT DEFAULT 0)",
 			"CREATE TABLE custom_form_pages (id INTEGER PRIMARY KEY, page_id INT, form_name TEXT, enabled INT,
-				administrator_email_body TEXT DEFAULT \'\', submitter_email_body TEXT DEFAULT \'\')",
+				administrator_email_body TEXT DEFAULT \'\', submitter_email_body TEXT DEFAULT \'\', administrator_email_subject TEXT DEFAULT \'\',
+				submitter_email_subject TEXT DEFAULT \'\', confirmation_message TEXT DEFAULT \'\', return_message TEXT DEFAULT \'\')",
 			"CREATE TABLE log (log_description TEXT)",
 			"CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT, file_id INT DEFAULT 0)",
 			"CREATE TABLE form_field_options (id INTEGER PRIMARY KEY, page_id INT, form_field_id INT, label TEXT, value TEXT,
@@ -107,8 +108,6 @@ function _test_fws_run($script)
 		function pg_record_old_file_delete($column, $id) { }
 		function pg_tr_field_on($type, $name, $value = null) { return true; }
 		function pg_email_one_spelling($address) { return (string) $address; }
-		function pg_form_field_renames($before, $after) { return array(); }
-		function pg_form_fields_renamed($page_id, $renames) { return 0; }
 		function pg_multi_page_design_ready() { return true; }
 		function pg_page_tree_sql_expr() { return "COALESCE(page.page_tree_json, style.style_tree_json)"; }
 		function pg_page_tree_json($page_id) { return db_value("SELECT page_tree_json FROM page WHERE page_id = " . (int) $page_id); }
@@ -128,6 +127,7 @@ function _test_fws_run($script)
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_widget_settle.php\');",
 				"require_once(PG_FUNCTIONS_DIR . \'/includes/fn/form_answers.php\');"), "", test_list_rows_source("includes/fn/" . $file . ".php")));
 		}
+		require $pg_dir . "/includes/fn/form_field_rename.php";
 		require $pg_dir . "/includes/fn/custom_form_kind.php";
 		require $pg_dir . "/includes/fn/form_option_names.php";
 		require $pg_dir . "/includes/fn/form_date_order.php";
@@ -809,6 +809,29 @@ function test_fws_a_question_renamed_to_the_name_of_one_taken_off()
 		test_write(array("name" => $first), $all);
 		$out[] = test_fields();
 		echo json_encode($out);', 'each keeps its own row and answers: no form has two fields of one name');
+}
+
+function test_fws_the_mails_of_two_questions_that_swap_their_names()
+{
+	_test_fws_same(array(
+		array('name: ^^phone^^ phone: ^^name^^', 'Of ^^phone^^, ^^name^^', '^^phone^^'),
+		array('name: ^^mobile^^ phone: ^^name^^ phone: ^^phone^^', 'Of ^^mobile^^, ^^name^^', '^^mobile^^'),
+	), '
+		// Labels stay what they were: the controls carry them.
+		$write = function ($names) {
+			$tree = test_tree(array_combine($names, array_slice(array(array("id" => "n1"), array("id" => "n2"), array("id" => "n3")), 0, count($names))));
+			foreach (array("name", "phone", "phone") as $i => $label) if (isset($tree["children"][$i])) $tree["children"][$i]["props"]["_cf"] = array("label" => $label);
+			$before = pg_form_widget_before(9, json_encode($tree), false, array("session_key" => "other"), array());
+			db("UPDATE shared_components SET tree_json = \'" . e(json_encode(pg_form_widget_carry_ids($tree, $before["tree"]))) . "\' WHERE id = 9");
+			pg_form_widget_settle(9, 1, $before["opts"]);
+			$row = db_item("SELECT * FROM custom_form_pages WHERE page_id = 1");
+			return array(preg_replace("/\s+/", " ", $row["administrator_email_body"]), $row["submitter_email_body"], $row["administrator_email_subject"]);
+		};
+		$write(array("name", "phone"));
+		db("UPDATE custom_form_pages SET submitter_email_body = \'Of ^^name^^, ^^phone^^\', administrator_email_subject = \'^^name^^\'");
+		$out = array($write(array("phone", "name")));
+		$out[] = $write(array("mobile", "name", "phone"));
+		echo json_encode($out);', 'the list made from the fields is not renamed a second time, a text of the operator once');
 }
 
 function test_fws_a_free_name_is_not_taken_twice()

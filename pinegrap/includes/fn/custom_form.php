@@ -1960,16 +1960,19 @@ function pg_cf_notify_email_refused($text = null)
  * the moment an operator edits one, it is theirs and we stop touching it.
  * $old_fields is the field set as it was BEFORE this save, which is what makes
  * that comparison possible.
+ *
+ * Returns the columns of the e-mail bodies written, which name the fields as
+ * they are now.
  */
 function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields)
 {
     $page_id = (int)$page_id;
-    if ($page_id <= 0 || !is_array($settings)) return;
+    if ($page_id <= 0 || !is_array($settings)) return array();
 
     $row = db_item(
         "SELECT administrator_email_body, submitter_email_body
          FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
-    if (!is_array($row)) return;
+    if (!is_array($row)) return array();
 
     $set = array();
 
@@ -2095,10 +2098,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         }));
     }
 
-    if (empty($set)) return;
+    if (empty($set)) return array();
     $sql = array();
     foreach ($set as $col => $val) $sql[] = $col . " = '" . e($val) . "'";
     db("UPDATE custom_form_pages SET " . implode(', ', $sql) . " WHERE page_id = '$page_id'");
+    return array_values(array_intersect(array('administrator_email_body', 'submitter_email_body'), array_keys($set)));
 }
 
 /**
@@ -2433,19 +2437,19 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $was_pretty = check_if_pretty_urls_are_enabled($page_id) == true;
 
     foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
-    pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
+    $lists = pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
 
     // Fields taken out of the translation, or no text fields any more. After
     // the settings: whether the form is a collection has a say.
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
     pg_tr_form_fields_saved($page_id);
 
-    // After the settings: a mail body still the generated one is written new
+    // After the settings: a mail body still the generated one was written new
     // there, one the operator changed only has its variables renamed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
     pg_form_fields_renamed($page_id, pg_form_field_renames(array_map(function ($row) {
         return $row['name'];
-    }, $existing), $kept + $moved));
+    }, $existing), $kept + $moved), $lists);
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
 
