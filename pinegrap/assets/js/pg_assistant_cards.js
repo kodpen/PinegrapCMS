@@ -473,17 +473,21 @@
         }
     }
 
-    // What the write of a change this person applied had to say, by the
-    // change: the server says it once, in the answer of the press, and a card
-    // drawn again keeps it while the page is open.
+    // What the write of an applied change had to say, by the change: a card
+    // drawn again without it keeps it while the page is open. An undone card
+    // says what undoing it did alone.
     var heard = {};
 
     function hear(data) {
-        if (data && data.said) {
+        if (!data || data.status !== "applied") {
+            return (data && data.status === "undone" && data.said) || null;
+        }
+
+        if (data.said) {
             heard[data.id] = data.said;
         }
 
-        return (data && data.status === "applied") ? heard[data.id] : null;
+        return heard[data.id] || null;
     }
 
     // Whether the focus is nowhere: the button that held it was drawn over.

@@ -139,7 +139,7 @@ function ws_order_parasut_warning($action, $read)
  * @param string $action
  * @param int    $order_id
  * @return array ok, error, made (the order: Paraşüt's record is no record
- *               here), told
+ *               here), told, kinds
  */
 function ws_order_parasut_write($action, $order_id)
 {
@@ -166,7 +166,8 @@ function ws_order_parasut_write($action, $order_id)
         return array('ok' => false, 'error' => trim($failed . ': ' . (string) ($done['error'] ?? '') . ' ' . implode(' ', $notices)));
     }
 
-    return array('ok' => true, 'error' => '', 'made' => array('type' => 'order', 'id' => (int) $order_id), 'told' => array_merge(array($told . ' (ID: ' . $id . ')' . $late), $notices));
+    return array('ok' => true, 'error' => '', 'made' => array('type' => 'order', 'id' => (int) $order_id))
+        + ws_change_said_told(array(array(array('order' => (int) $order_id), array_merge(array($told . ' (ID: ' . $id . ')' . $late), $notices))));
 }
 
 /**

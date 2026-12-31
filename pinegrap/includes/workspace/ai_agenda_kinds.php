@@ -711,7 +711,9 @@ function ws_change_write_booking($viewer, $action, $record, $values)
     pg_booking_agenda_move_announce($record, $status, $now, array('user_id' => (int) $viewer['id']));
     $order = ($status === 'cancelled') ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($id)) : null;
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => ($order === null) ? '' : $order['text']);
+    $notice = ($order === null) ? '' : $order['text'];
+
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice, 'kinds' => ws_change_said_kinds($notice, array('booking' => $id, 'order' => 0)));
 }
 
 /* ---------------------------------------------------------------------------

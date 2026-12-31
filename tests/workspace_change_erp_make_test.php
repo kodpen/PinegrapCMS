@@ -178,8 +178,9 @@ function test_workspace_change_erp_make_tells_what_the_stock_gave()
 	pg_assert_false(strpos(implode('', $said), '<'), 'no markup');
 
 	$source = pg_test_function_source('ws_change_write_erp_make');
-	pg_assert_contains("'notice' => implode(\"\\n\", ws_erp_make_plain(erp_stock_shortage_texts(", $source, 'in the decision, which the channel shows');
-	pg_assert_contains("'told' => ws_erp_make_plain(erp_stock_waiting_notices())", $source);
+	pg_assert_contains('$short = ws_erp_make_plain(erp_stock_shortage_texts(', $source);
+	pg_assert_contains("array('erp_make' => \$id, 'product' => 0)", $source, 'the pieces by the rights of the make and the products');
+	pg_assert_contains("array(array('order' => 0, 'product' => 0), erp_stock_waiting_notices())", $source, 'the orders that waited by theirs');
 }
 
 // Each write is the ERP's own function, and no table is written here.

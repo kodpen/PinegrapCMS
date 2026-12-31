@@ -713,7 +713,7 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => $sentence, 'vars' => array(ws_change_types()[$type]['label'], ($name !== '') ? $name : '#' . $id))));
     ws_ai_setting_pages_old();
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $renamed);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $renamed, 'kinds' => ws_change_said_kinds($renamed, array($type => $id, 'order' => 0)));
 }
 
 /**

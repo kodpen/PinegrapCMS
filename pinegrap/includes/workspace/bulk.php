@@ -1674,11 +1674,12 @@ function ws_bulk_step($change_id)
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
         }
 
-        // What the writer has to say beside a record's change, for the
-        // decision at the end (ws_bulk_finish()).
-        foreach (ws_change_notice_lines($done) as $said) {
+        // What the writer has to say beside a record's change, for the card
+        // (change_said.php).
+        foreach (ws_change_said_list(ws_change_notice_lines($done), (array) ($done['kinds'] ?? array())) as $said) {
             if (count($state['said'] ?? array()) < 10) {
-                $state['said'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said;
+                $state['said'][] = array('text' => '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said['text']) + $said;
+                $state['said_for'] = (int) $viewer['id'];
             }
         }
     }
@@ -1962,10 +1963,6 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_pressed_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
-    }
-
-    if (!empty($state['said']) && $named) {
-        $body .= "\n" . implode("\n", $state['said']);
     }
 
     // What every visitor reads of them, said and kept for its card.

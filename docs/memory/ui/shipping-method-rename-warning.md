@@ -23,7 +23,7 @@ module: shipping_method_rename
 - Every door gives the one sentence of `pg_shipping_method_renamed_text()` (`includes/fn/shipping_method_rename.php`), after `pg_shipping_method_has_orders()`; the save goes through in every case. The same name asks the database nothing.
 - Quick edit, All Shipping Methods: the answer to a changed Name carries it as a toast (`notice_html`). The list never asks while it is drawn.
 - `POST` or `PATCH /store/shipping-methods/{id}` and its MCP tool: `warnings`, a list that is empty when there is nothing to say; a dry run too (`api_answer_warnings()`, `StoreShippingMethodUpdated`).
-- The Workspace's change card of the kind `shipping_method`: its warning line while it waits, for who may read its values, and the question of Apply. After it, the writer's `notice`: the applied answer, the decision, the record drawer's quick edit, an Undo and a scheduled change say it.
+- The Workspace's change card of the kind `shipping_method`: its warning line while it waits, for who may read its values, and the question of Apply. After it, the writer's `notice`: the applied answer, the card, the record drawer's quick edit and an Undo say it to who holds the right of orders, no decision; a scheduled change says it in the Site Log (`workspace/workspace-change-said-by-right.md`).
 - A waiting card asks each time it is drawn: 0.4 to 0.8 s at a million addresses for a method nobody ordered with (above).
 
 ## Which doors are left out?

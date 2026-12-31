@@ -676,8 +676,8 @@ function ws_order_document_way_back($action)
  * @param string $action
  * @param array  $record
  * @param array  $values
- * @return array ok, error, id, made (type, id), told (sentences for the
- *               person who pressed, which name the document)
+ * @return array ok, error, id, made (type, id), told (sentences for who reads
+ *               the change, which name the document), kinds (change_said.php)
  */
 function ws_order_documents_write($viewer, $action, $record, $values)
 {
@@ -712,6 +712,8 @@ function ws_order_documents_write($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
         $done = erp_order_flow_run((int) $record['id'], $read['run'], (int) $viewer['id']);
+        // They name the order's invoice or its delivery note.
+        $done += ws_change_said_told(array(array(array('order' => (int) $record['id'], 'invoice' => 0), (array) $done['messages'])));
     }
 
     if ($road !== 'erp') {
@@ -726,12 +728,12 @@ function ws_order_documents_write($viewer, $action, $record, $values)
         $word = ws_order_document_word($action, array(array('name' => 'part', 'to' => $values['part'] ?? '')));
         ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$word]))));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages']) + (isset($done['made']) ? array('made' => $done['made']) : array());
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages'], 'kinds' => $done['kinds']) + (isset($done['made']) ? array('made' => $done['made']) : array());
     }
 
     ws_change_log(lang(array('string' => 'A document of order ({var:1}) was written in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$action]))));
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'made' => $done['made'], 'told' => array_values(array_map('strval', $done['messages'])));
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'made' => $done['made'], 'told' => array_values(array_map('strval', $done['messages'])), 'kinds' => $done['kinds']);
 }
 
 /**
