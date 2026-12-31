@@ -123,9 +123,10 @@ function erp_return_later_waiting(array $parent, array $parent_lines, $order_id)
 
 /**
  * One part that comes back, as a line of a return invoice: worth its amount,
- * tax included. It takes its share of the set's taxes, never more than earlier
- * returns left of them, and all of what is left when it takes the last of the
- * set's money. Pure.
+ * tax included. It takes its share of the set's taxes, worked out over all that
+ * came back so far, so that a set given back part by part leaves no cent of
+ * tax behind; never more than earlier returns left of them, and all of what is
+ * left when it takes the last of the set's money. Pure.
  *
  * @param array  $sold        the set's invoice line
  * @param array  $back        what every return line of it gave back so far:
@@ -156,7 +157,7 @@ function erp_return_part_line(array $sold, array $back, $product_id, array $part
     foreach (array('tax_total', 'tax2_amount', 'withholding_amount') as $field) {
         $left = max(0, (int) ($sold[$field] ?? 0) - (int) ($back[$field] ?? 0));
         $taxes[$field] = ($amount === $rest) ? $left
-            : min($left, (int) pg_round_to_step((int) round((int) ($sold[$field] ?? 0) * ($amount / $paid)), $step));
+            : min($left, max(0, (int) pg_round_to_step((int) round((int) ($sold[$field] ?? 0) * (($paid - $rest + $amount) / $paid)), $step) - (int) ($back[$field] ?? 0)));
     }
 
     // What is left may be more tax than money, after a line of no tax.

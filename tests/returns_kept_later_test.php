@@ -312,6 +312,25 @@ function test_returns_kept_later_invoice_lines_add_up()
 	}
 }
 
+// Two sets of 47.99 with 8.00 tax each: the first came back without two mugs,
+// 24.89 with 4.15 tax. The mugs come one by one, then the second set.
+function test_returns_kept_later_tax_of_a_set_given_back_part_by_part()
+{
+	$sold = returns_kept_later_test_sold(array('line_total' => 7998, 'discount_amount' => 0, 'tax_total' => 1600));
+	$back = array('line_total' => 2074, 'tax_total' => 415) + array_fill_keys(array('discount_amount', 'tax2_amount', 'withholding_amount'), 0);
+
+	foreach (array(1155, 1155) as $amount) {
+		$line = erp_return_part_line($sold, $back, 90, array('units' => 1, 'amount' => $amount), 'Mug');
+		pg_assert_same($amount, returns_kept_later_test_payable($line));
+
+		foreach ($back as $field => $sum) {
+			$back[$field] = $sum + $line[$field];
+		}
+	}
+
+	pg_assert_same(array(4799, 800), array(returns_kept_later_test_payable($back), $back['tax_total']), 'the first set is back with its own tax, no cent more');
+}
+
 function test_returns_kept_later_stock_moves_of_the_part()
 {
 	$move = function ($product, $quantity) {

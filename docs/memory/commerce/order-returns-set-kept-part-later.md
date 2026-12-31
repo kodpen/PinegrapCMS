@@ -20,7 +20,7 @@ module: returns_kept_later
 - The refund plan's remaining money caps it as any refund. Known limit: a part already refunded by hand on the order's screen, tied to no return, is not recognised; only that cap holds.
 
 ## What of the return invoice?
-- `includes/erp/return_kept_later.php`: a line of the part's own product, `parent_line_id` the set's invoice line, its tax inside the share. It does not raise the set line's `returned_qty`. It never credits more than is left of the set's line, tax included.
+- `includes/erp/return_kept_later.php`: a line of the part's own product, `parent_line_id` the set's invoice line, its tax inside the share, worked out over all that came back of the line so far (each part rounded alone credited a cent of tax too much, #23891). It does not raise the set line's `returned_qty`. It never credits more than is left of the set's line, tax included.
 - Opened from the return (`return_id` of the hand-off) the set's line comes with 0 and the parts beside it. A second press credits nothing.
 - View Order's "Issue the return invoice" finds the part whose refund somebody else made, the first refunded first (`erp_return_later_waiting()`, #23891). Before, that form had only the set's empty line, so whoever refunds without the ERP left a paper nobody could write.
 - It is written also when every set of the line is back already.
