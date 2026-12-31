@@ -11,6 +11,10 @@ Code: `includes/workspace/change_return_open.php`, loaded where a return's card 
 - A line that reserved an event date is named with it, there and on the card (`pg_withdrawal_line_name()`): four nights of one stay read as one product, and neither the assistant nor the person who pressed could tell which one was given back (#22790).
 - What the form asks before it records is one function for both: `pg_return_staff_asked()` (`includes/fn/returns.php`): whole quantities, what is left on a line, the delivery, and which timing rule of the customer's the return breaks.
 
+## What if a line is named twice, or cannot be read?
+- The return is refused with "Name what comes back in lines…", which lists what the order can still give back: `ws_return_open_quantities()` answers null. `lines` is marked `'each'` in `ws_return_open_fields()`, so `ws_change_value()` keeps both entries; without the mark "5 x 1" sent twice opened a return of one unit (#23902).
+- In one text a comma before a digit ends no entry: "5 x 1, 79 x 2" and new lines are two lines, "5 x 1,79 x 2" is one that cannot be read and is refused.
+
 ## What about a return after its time?
 - The card says the sentence of the form at a tick (`workspace-change-choices.md`, choice `late`); without it nothing is recorded and a chain waits at that step. The decision says that it was ticked.
 
