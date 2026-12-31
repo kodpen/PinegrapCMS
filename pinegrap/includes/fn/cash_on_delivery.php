@@ -409,7 +409,8 @@ function pg_order_erp_received_amount_sql()
         return $settled;
     }
 
-    $before = pg_order_erp_returned_amount_sql('orders', '(erp_invoices.created_at <= orders.paid_at)');
+    // An order all of whose lines went back is not marked paid with the invoice.
+    $before = pg_order_erp_returned_amount_sql('orders', '((orders.paid_at = 0) OR (erp_invoices.created_at <= orders.paid_at))');
 
     return "(CASE WHEN " . erp_order_shares_invoice_sql() . " THEN COALESCE((SELECT CASE
             WHEN own_bill.paid_total >= own_bill.grand_total THEN CAST(orders.total AS SIGNED)

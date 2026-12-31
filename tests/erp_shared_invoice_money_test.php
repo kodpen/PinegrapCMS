@@ -199,8 +199,10 @@ function test_erp_shared_invoice_money_what_went_back_is_the_orders_own()
 		$out[] = $read("pg_order_erp_returned");
 		$out[] = $read("pg_order_erp_received");
 		db("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 8");
-		$out[] = $read("pg_order_erp_returned");',
-		array(array(0, 9000, 0), array(12000, 15000, 41000), array(12000, 9000, 1200), array(12000, 15000, 41000), array(0, 9000, 0)),
+		$out[] = $read("pg_order_erp_returned");
+		db("UPDATE orders SET paid_at = 0 WHERE id = 2");
+		$out[] = $read("pg_order_erp_received");',
+		array(array(0, 9000, 0), array(12000, 15000, 41000), array(12000, 9000, 1200), array(12000, 15000, 41000), array(0, 9000, 0), array(12000, 15000, 41000)),
 		'the parts come to the receipt of 680.00; what goes back once it is paid had been paid for');
 }
 
