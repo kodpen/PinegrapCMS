@@ -13,7 +13,7 @@ module: order_proof_panel, order_proof_ship
 ## When does a line stop waiting?
 - Approved, or nothing of it is left to send: `pg_order_proof_line_done_sql()`. Sent in full (a typed quantity, or a parcel that left), or refunded or returned whole.
 - A marketplace's own cargo number does not count until the package is shipped (its address then gets a ship date): Trendyol gives the number with an open package.
-- A counter sale is paid at the till and made later, so only a refund or return ends its wait.
+- A counter sale is paid at the till and made later, so only a refund or return ends its wait. A pre-order sold there keeps its handed over units, which count as sent (`counter-sale-preorder.md`).
 - The list, the block and every door read this one condition (`pg_order_proof_line_waits_sql()`, of an address `pg_order_proof_address_waits_sql()`).
 
 ## Which doors refuse a line that waits?
