@@ -9491,6 +9491,7 @@
     "The quantity must be a number greater than 0.": "Miktar 0'dan büyük bir sayı olmalıdır.",
     "The quantity must be a whole number from 1 to 1,000,000.": "Miktar 1 ile 1.000.000 arasında tam sayı olmalı.",
     "The quantity must be a whole number from 1 to 9999.": "Adet 1 ile 9999 arasında tam sayı olmalı.",
+    "The quantity of the current product cannot be changed here. Choose another product to see what it costs.": "Şimdiki ürünün adedi burada değiştirilemez. Tutarını görmek için başka bir ürün seçin.",
     "The quantity of this product is always {var:1}.": "Bu ürünün adedi her zaman {var:1} olur.",
     "The quantity of {var:1} has been lowered to {var:2}: no more can be pre-ordered.": "{var:1} için adet {var:2} olarak düşürüldü: ön satışta daha fazlası alınamıyor.",
     "The quantity of {var:1} is too large.": "{var:1} için girilen miktar çok büyük.",
