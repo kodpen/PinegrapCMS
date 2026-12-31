@@ -2678,7 +2678,7 @@ function pg_picture_tr_may_write($user)
  *
  *   { file_id, language, texts: [{ string, text, drawn }] } -> { status,
  *   results: [{ string, result, text, message? }], language: the language's
- *   row of picture_languages }
+ *   row of picture_languages, hash: the document that row is of }
  *
  * drawn: the translation the box was drawn with; left out it counts as none,
  * so a reviewed translation is never written over unseen. result: saved,
@@ -2752,7 +2752,7 @@ function pg_picture_tr_texts_answer($request, $user)
 
     $rows = pg_picture_tr_language_rows($file_id, array($language), $canvas);
 
-    return array(array('status' => 'success', 'results' => $results, 'language' => $rows[0]), 200);
+    return array(array('status' => 'success', 'results' => $results, 'language' => $rows[0], 'hash' => $canvas['hash']), 200);
 }
 
 /**

@@ -24,7 +24,7 @@ module: picture_translation
 
 ## What does it answer?
 - `results`, one a text, in the order sent: `saved`, `unchanged` (the same words already reviewed, no write; a machine translation sent back as it is becomes reviewed), `removed` (emptied box), `changed_elsewhere` with the text stored now, `refused` with the check's sentence in `message`. One refused text does not stop the others.
-- `language`: the language's fresh row, as `picture_languages` gives it (`pg_picture_tr_language_rows()`).
+- `language`: the language's fresh row, as `picture_languages` gives it (`pg_picture_tr_language_rows()`); `hash`: the document that row is of.
 
 ## Where is it tested?
 - `tests/picture_language_texts_test.php` on the SQLite layer (`tests/helpers/picture_language_texts_world.php`); the screen's save in `tests/outside_translator_test.php`.
