@@ -3059,7 +3059,7 @@
     "{var:1} records match the filters.": "{var:1} enregistrements correspondent aux filtres.",
     "{var:1} records match the filters; none was tried.": "{var:1} enregistrements correspondent aux filtres ; aucun n’a été essayé.",
     "{var:1} records match the filters; records {var:2}–{var:3} were tried.": "{var:1} enregistrements correspondent aux filtres ; les enregistrements {var:2}–{var:3} ont été essayés.",
-    "{var:1} records of this address are left out: they carry only the address, or the name of somebody who is not ticked.": "{var:1} enregistrements de cette adresse sont laissés de côté : ils ne portent que l’adresse, ou le nom d’une personne non cochée.",
+    "{var:1} records of this address are left out: they carry only the address, or the name of somebody who is not ticked.": "{var:1} enregistrements de cette adresse sont laissés de côté : ils ne portent que l’adresse, ou le nom d’une personne non cochée.",
     "{var:1} records reach the period": "{var:1} enregistrements atteignent la durée",
     "{var:1} records read. Nothing was written.": "{var:1} enregistrements lus. Rien n’a été écrit.",
     "{var:1} records were changed since or cannot be put back, and stay as they are.": "{var:1} enregistrements ont changé depuis ou ne peuvent pas être rétablis, et restent tels quels.",
