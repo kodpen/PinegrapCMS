@@ -54,16 +54,16 @@ function ws_flow_mail_credit_build($event, $payload, $owner, $to, $now)
     $contact_id = (int) ($content['card']['user_contact'] ?? 0);
     $readable = $content && (($contact_id > 0) ? ws_step_record_get_read($owner, 'contact', $contact_id) : !empty($owner['ecommerce']));
 
-    if (!empty($to['person'])) {
-        $why = ($event === 'credit.expiring') ? ws_flow_mail_credit_not_due($content, $now) : '';
-        $why = (($why === '') && $content && !$readable) ? lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.') : $why;
+    $why = ($event === 'credit.expiring') ? ws_flow_mail_credit_not_due($content, $now) : '';
+    $why = (($why === '') && $content && !$readable) ? lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.') : $why;
 
-        if ($why !== '') {
-            return array('not_due' => $why);
-        }
+    // Only the customer's own mail stops: a notice to anybody else goes
+    // whatever became of the card, its fields empty.
+    if (($why !== '') && !empty($to['person'])) {
+        return array('not_due' => $why);
     }
 
-    return array('fields' => ws_flow_mail_credit_fields($readable ? $content['fields'] : pg_credit_mail_fields(array()), $to));
+    return array('fields' => ws_flow_mail_credit_fields((($why === '') && $readable) ? $content['fields'] : pg_credit_mail_fields(array()), $to));
 }
 
 /**

@@ -74,23 +74,19 @@ function ws_flow_mail_cart_build($event, $payload, $owner, $to, $now)
     $row = ws_flow_mail_cart_row($payload);
     $readable = $row && ws_step_record_get_read($owner, 'order', (int) $row['id']);
 
+    $why = ($row && !$readable)
+        ? lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.')
+        : ws_flow_mail_cart_not_due($row);
+
     // Only the customer's own mail stops: a notice to anybody else goes
-    // whatever became of the cart.
-    if (empty($to['person'])) {
-        return array('fields' => ws_flow_mail_cart_fields($readable ? (int) ($payload['found_at'] ?? $now) : 0, ''));
-    }
-
-    if ($row && !$readable) {
-        return array('not_due' => lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.'));
-    }
-
-    $why = ws_flow_mail_cart_not_due($row);
-
+    // whatever became of the cart, its fields empty.
     if ($why !== '') {
-        return array('not_due' => $why);
+        return !empty($to['person']) ? array('not_due' => $why) : array('fields' => ws_flow_mail_cart_fields(0, ''));
     }
 
-    return array('fields' => ws_flow_mail_cart_fields((int) ($payload['found_at'] ?? $now), empty($to['copied']) ? (string) $row['reference_code'] : ''));
+    $alone = !empty($to['person']) && empty($to['copied']);
+
+    return array('fields' => ws_flow_mail_cart_fields((int) ($payload['found_at'] ?? $now), $alone ? (string) $row['reference_code'] : ''));
 }
 
 /**

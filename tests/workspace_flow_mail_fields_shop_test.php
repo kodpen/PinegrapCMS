@@ -109,9 +109,9 @@ function test_workspace_flow_mail_shop_cart_not_due()
 		pg_assert_same(null, $sent['mail'], $name);
 		pg_assert_true($sent['not_due'] !== '', $name . ' is told');
 
-		// A notice to staff goes on, every field there.
+		// A notice to staff goes on, every field there and empty.
 		$typed = workspace_flow_mail_shop_cart($over + array('config' => array('recipient' => 'address')));
-		pg_assert_contains('open=?r= at=', $typed['mail']['body'], $name . ', to a typed address');
+		pg_assert_same('open=?r= at=', trim($typed['mail']['body']), $name . ', to a typed address');
 	}
 
 	$unread = workspace_flow_mail_shop_cart(array('readable' => false));
@@ -163,7 +163,7 @@ function test_workspace_flow_mail_shop_credit_not_due()
 
 		pg_assert_same(null, $sent['mail'], $name);
 		pg_assert_true($sent['not_due'] !== '', $name . ' is told');
-		pg_assert_contains('left=', workspace_flow_mail_shop_credit($over + array('config' => array('recipient' => 'address')))['mail']['body'], $name . ', to a typed address');
+		pg_assert_same('left= until= go=', trim(workspace_flow_mail_shop_credit($over + array('config' => array('recipient' => 'address')))['mail']['body']), $name . ', to a typed address');
 	}
 
 	// An issued or ended card is told whatever is left on it.
