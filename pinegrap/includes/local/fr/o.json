@@ -917,6 +917,7 @@
     "One invoice can stand for {var:1} orders at most.": "Une facture peut regrouper {var:1} commandes au maximum.",
     "One invoice for all your temporary staff": "Une facture pour tout votre personnel intérimaire",
     "One invoice for several orders comes with the software update; run the update to use it.": "Une facture pour plusieurs commandes arrive avec la mise à jour du logiciel ; lancez la mise à jour pour l’utiliser.",
+    "One invoice for the selected orders": "Une facture pour les commandes sélectionnées",
     "One invoice for the whole team": "Une facture pour toute l’équipe",
     "One is enough": "Un seul suffit",
     "One item a line, or a list a box before gave.": "Un élément par ligne, ou une liste donnée par un bloc précédent.",

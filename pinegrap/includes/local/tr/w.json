@@ -4249,6 +4249,7 @@
     "Write the hourly rate.": "Saatlik ücreti yazın.",
     "Write the https address of the chat API, such as {var:1}.": "Sohbet API'sinin https adresini yazın, örneğin {var:1}.",
     "Write the icon as a Bootstrap Icons class, such as bi-briefcase.": "Simgeyi bir Bootstrap Icons sınıfı olarak yazın, örneğin bi-briefcase.",
+    "Write the invoice": "Faturayı yaz",
     "Write the item first.": "Önce maddeyi yazın.",
     "Write the label's name.": "Etiketin adını yazın.",
     "Write the launch of {{node.which.answer}} by hand": "{{node.which.answer}} tanıtımını elle yazın",

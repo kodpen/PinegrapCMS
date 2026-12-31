@@ -4249,6 +4249,7 @@
     "Write the hourly rate.": "Écrivez le taux horaire.",
     "Write the https address of the chat API, such as {var:1}.": "Écrivez l’adresse https de l’API de chat, comme {var:1}.",
     "Write the icon as a Bootstrap Icons class, such as bi-briefcase.": "Écrivez l’icône sous forme de classe Bootstrap Icons, comme bi-briefcase.",
+    "Write the invoice": "Établir la facture",
     "Write the item first.": "Écrivez d’abord l’élément.",
     "Write the label's name.": "Écrivez le nom du libellé.",
     "Write the launch of {{node.which.answer}} by hand": "Écrire à la main le lancement de {{node.which.answer}}",

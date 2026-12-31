@@ -1530,6 +1530,7 @@
     "Invoice {var:1} total": "Total de la facture {var:1}",
     "Invoice {var:1} was e-mailed in the Workspace, on Claude's proposal.": "La facture {var:1} a été envoyée par e-mail dans l’Espace de travail, sur proposition de Claude.",
     "Invoice {var:1} was issued in the Workspace, on Claude's proposal.": "La facture {var:1} a été émise dans l’Espace de travail, sur proposition de Claude.",
+    "Invoice {var:1} was written for {var:2} orders.": "La facture {var:1} a été établie pour {var:2} commandes.",
     "Invoice {var:1}, {var:2}.": "Facture {var:1}, {var:2}.",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}) and by what you owe it ({var:3}).": "Facture {var:1} : couverte par l’argent non affecté du compte ({var:2}) et par ce que vous lui devez ({var:3}).",
     "Invoice {var:1}: covered by the unallocated money on the account ({var:2}).": "Facture {var:1} : couverte par l’argent non affecté du compte ({var:2}).",
