@@ -235,7 +235,7 @@ if ($ws_admin && ws_voice_schema_ready() && isset($_POST['ws_voice_url'])) {
 }
 
 if ($ws_claude !== null) {
-    $ws_refused = ws_claude_settings_save($ws_claude);
+    $ws_refused = ws_claude_settings_save($ws_claude, $ws_viewer);
 
     foreach ($ws_refused['refused'] as $ws_field => $ws_sentence) {
         $liveform->mark_error('ws_claude_' . $ws_field, $ws_sentence);
@@ -246,6 +246,10 @@ if ($ws_claude !== null) {
     }
 
     log_activity(lang('the Claude connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
+
+    if ($ws_refused['standing'] !== '') {
+        $liveform->add_notice($ws_refused['standing']);
+    }
 }
 
 if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {
@@ -293,10 +297,15 @@ if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
 if ($ws_agent !== null) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 
-    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent);
+    $ws_standing = '';
+    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent, $ws_standing);
 
     if ($ws_saved_id > 0) {
         $liveform->add_notice(lang('The agent was saved.'));
+
+        if ($ws_standing !== '') {
+            $liveform->add_notice($ws_standing);
+        }
 
         // A schedule set here by somebody outside one of its private channels.
         if (((int) $ws_agent['values']['wake_every'] > 0) && ((int) $ws_agent['values']['wake_every'] !== (int) ($ws_agent['current']['wake_every'] ?? 0))) {
@@ -323,7 +332,7 @@ $ws_warn = function ($sentence) use ($liveform) {
 };
 
 if ($ws_ai !== null) {
-    ws_ai_settings_write($ws_ai, $liveform, $ws_warn);
+    ws_ai_settings_write($ws_ai, $liveform, $ws_warn, $ws_viewer);
 }
 
 // Its switch "Web search", apart from the connection: it checks no licence.
@@ -368,6 +377,13 @@ foreach (array('keeper_pause' => false, 'keeper_go_on' => true) as $ws_action =>
 }
 
 foreach ($ws_permissions as $ws_permission) {
+    // A window is about the application it was drawn with: one chosen anew by
+    // this same save, above, is given nothing by it.
+    if ((int) (ws_permission_window_subject($ws_permission[0]['key'])['app']['id'] ?? 0) !== (int) $ws_permission[0]['app']['id']) {
+        $liveform->add_warning(lang('Another application is chosen for this assistant now.'));
+        continue;
+    }
+
     ws_permission_window_save($ws_viewer, $ws_permission[0], $ws_permission[1], api_scope_groups(), $liveform, $ws_warn);
 }
 

@@ -77,6 +77,8 @@ function test_designer_clicks_record_is_told_by_the_one_rule()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer_clicks.php');
 
 	pg_assert_same(1, substr_count($source, '= pg_content_named('), 'asked in one place');
+	preg_match('/\nfunction pg_designer_clicks_told\(.*?\n\}\n/s', $source, $told);
+	pg_assert_true(strpos($told[0], 'SELECT') === false, 'no condition of its own');
 
 	foreach (array('pg_designer_clicks_one' => 'pg_designer_clicks_told(', 'pg_designer_clicks_records' => 'pg_designer_clicks_told_keys(', 'pg_designer_clicks_told_keys' => 'pg_designer_clicks_told(') as $name => $call) {
 		preg_match('/\nfunction ' . $name . '\(.*?\n\}\n/s', $source, $body);

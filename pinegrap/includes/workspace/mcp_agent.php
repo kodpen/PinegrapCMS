@@ -2350,9 +2350,10 @@ function ws_mcp_agent_preamble_field($server, $admin, $form = null)
  * @param array    $rules  the rules just saved
  * @param liveform $liveform
  * @param array|null $input the tools form's fields (null: what was posted)
+ * @param array    $viewer who saves
  * @return bool saved as asked
  */
-function ws_mcp_agent_settings_save($server, $rules, $liveform, $input = null)
+function ws_mcp_agent_settings_save($server, $rules, $liveform, $input, $viewer)
 {
     $post = is_array($input) ? $input : $_POST;
 
@@ -2381,10 +2382,20 @@ function ws_mcp_agent_settings_save($server, $rules, $liveform, $input = null)
     }
 
     if ($wanted !== trim((string) ($server['agent_tool'] ?? ''))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+        $standing = ws_standing_site_apps();
+
         db("UPDATE ws_mcp_servers SET agent_tool = '" . e($wanted) . "', updated_at = '" . time() . "' WHERE id = '" . (int) $server['id'] . "'");
         ws_mcp_servers(true);
 
         log_activity(lang(array('string' => ($wanted !== '') ? 'the MCP server @{var:1} answers its messages itself' : 'the MCP server @{var:1} is answered by Pinegrap AI again', 'vars' => $server['alias'])), (string) ($_SESSION['sessionusername'] ?? ''));
+
+        // An agent itself works through no application, a helper through Pinegrap AI's.
+        $standing = ws_standing_site_moved($viewer, $standing);
+
+        if ($standing !== '') {
+            $liveform->add_notice($standing);
+        }
     }
 
     return $ok;

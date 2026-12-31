@@ -1640,6 +1640,7 @@
     "{var:1} expired payment records": "{var:1} enregistrements de paiement expirés",
     "{var:1} expiring within 7 days": "{var:1} expirent dans les 7 jours",
     "{var:1} extra H1 heading{suffix:1}": "{var:1} titre(s) H1 en trop",
+    "{var:1} fact{suffix:1}": "{var:1} info{suffix:1}",
     "{var:1} failed": "{var:1} en échec",
     "{var:1} failed attempts": "{var:1} tentatives échouées",
     "{var:1} failed in 1 hour": "{var:1} échecs en 1 heure",

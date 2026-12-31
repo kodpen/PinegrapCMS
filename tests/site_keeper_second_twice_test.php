@@ -79,6 +79,7 @@ function ws_assist_job_settle($id) {
 	if (!db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE status = 'queued'")) { db("UPDATE ws_assist_jobs SET status = 'waiting'"); }
 }
 function ws_keeper_look_mends($job) { return $GLOBALS['mends'] ?? true; }
+function ws_keeper_research_check_log($job) { }
 function ws_keeper_facts_jobs($job, $changes) { return $GLOBALS['writers'] ?? array(array('assistant' => 'ai')); }
 function ws_keeper_facts_unseen($assistant) { return $assistant === 'mcp:1'; }
 function ws_keeper_facts_behind($jobs) { return $GLOBALS['facts'] ?? array('a fact'); }

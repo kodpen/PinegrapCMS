@@ -236,19 +236,19 @@ function test_erp_edoc_parasut_invoice_payload_lines_and_header()
 // An order the order screen's E-Shipment shipped (orders.parasut_shipment_id,
 // carried as order_shipment_id) holds a real Paraşüt record id: digits.
 // Anything else, and a typed invoice, names no shipment document.
-function test_erp_edoc_parasut_order_shipment_id()
+function test_erp_edoc_parasut_order_shipment_ids()
 {
-	pg_assert_same('1094785', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '1094785'))));
-	pg_assert_same('1094785', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => ' 1094785 '))), 'trimmed');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => ''))), 'not shipped');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443))), 'column not read');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '?'))), 'a mark');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '0'))), 'zero');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => 'irsaliye'))), 'not an id');
-	pg_assert_same('', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 0, 'order_shipment_id' => '1094785'))), 'typed invoice');
+	pg_assert_same(array('1094785'), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '1094785'))));
+	pg_assert_same(array('1094785'), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => ' 1094785 '))), 'trimmed');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => ''))), 'not shipped');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443))), 'column not read');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '?'))), 'a mark');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '0'))), 'zero');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => 'irsaliye'))), 'not an id');
+	pg_assert_same(array(), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 0, 'order_shipment_id' => '1094785'))), 'typed invoice');
 
 	// Paraşüt ids outgrow a 32-bit integer; the id is kept as written.
-	pg_assert_same('98765432101', erp_edoc_parasut_order_shipment_id(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '98765432101'))));
+	pg_assert_same(array('98765432101'), erp_edoc_parasut_order_shipment_ids(pg_test_parasut_invoice(array('order_id' => 443, 'order_shipment_id' => '98765432101'))));
 }
 
 // The sales invoice of an order shipped by E-Shipment goes without shipment
@@ -292,12 +292,15 @@ function test_erp_edoc_parasut_invoice_payload_legacy_shipment()
 // so the payload gets it from the order row and not from the caller.
 function test_erp_edoc_parasut_send_invoice_reads_the_order_shipment()
 {
-	$function = new ReflectionFunction('erp_edoc_parasut_send_invoice');
-	$source = implode('', array_slice(pg_test_read_source_lines($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	$source = function ($name) {
+		$function = new ReflectionFunction($name);
 
-	pg_assert_true((bool) preg_match('/SELECT [^"]*parasut_shipment_id[^"]* FROM orders WHERE id/', $source), 'the order read takes parasut_shipment_id');
-	pg_assert_contains("\$invoice['order_shipment_id']", $source);
-	pg_assert_contains("!isset(\$invoice['order_shipment_id'])", $source);
+		return implode('', array_slice(pg_test_read_source_lines($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	};
+
+	pg_assert_contains('$invoice = erp_edoc_with_orders($invoice, $lines);', $source('erp_edoc_parasut_send_invoice'));
+	pg_assert_true((bool) preg_match('/SELECT [^"]*parasut_shipment_id[^"]* FROM orders WHERE id/', $source('erp_edoc_with_orders')), 'the order read takes parasut_shipment_id');
+	pg_assert_contains("'order_shipment_id' => trim((string) \$order['parasut_shipment_id']),", $source('erp_edoc_with_orders'));
 }
 
 function pg_test_parasut_vat_line($base, $vat, $overrides = array())

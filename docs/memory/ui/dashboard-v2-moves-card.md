@@ -18,9 +18,9 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 
 ## Which records are named?
 - The card asks the right to see Visitors. Articles are records of a collection's form, never of another form; products only where commerce is on.
-- A user (role 3) sees an article in a folder they may edit, or one the site shows them on its record page; and a product that is enabled, unless they manage commerce. Others see all.
+- A user (role 3) sees an article in a folder they may edit, or one the site shows them on its record page; and a product or a product group that is enabled, unless they manage commerce. Others see all. A product group stands in the lists of Visitors, never on this card.
 - What a person may not see is left out before the three are picked, so the lists stay full.
-- One function holds the rule, `pg_content_named($user, array('form' => $ids, 'product' => $ids))`: the ids named, by kind. The card and the Content tab of Visitors call it; a new list that names records does too, never a copy.
+- One function holds the rule, `pg_content_named($user, array('form' => $ids, 'product' => $ids, 'product_group' => $ids))`: the ids named, by kind. The card and the Content tab of Visitors call it; a new list that names records does too, never a copy.
 - For rows with `item_type` and `item_id` call `pg_content_named_lists(array('name' => $rows), $user)` once for all lists, before they are cut: it takes out what a user (role 3) is not told and leaves others' rows as they are.
 
 ## Is a product written by its name or its code?
