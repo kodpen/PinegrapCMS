@@ -54,6 +54,12 @@ function test_site_keeper_allow_card_says_what_it_does_not_touch()
 	pg_assert_same(false, strpos($off, '<details class="pg-sub-fold" open'));
 	pg_assert_same('', ws_keeper_allow_touch_html(site_keeper_allow_test_duty(array('areas' => array('products' => 'read')))), 'a duty that only looks has none');
 
+	// The site's list stands above the duty's own lines, without a switch.
+	$site = ws_keeper_allow_touch_html($duty, array(array('type' => 'page', 'id' => 4, 'label' => 'Home <1>')));
+	pg_assert_same(4, substr_count($site, 'data-touch="'));
+	pg_assert_same(1, preg_match('/The site&#0?39;s list.*Home &lt;1&gt;.*Added for this duty.*data-touch="/s', $site));
+	pg_assert_false(strpos($html, 'data-ws-keeper-site-never') !== false, 'nothing about a list that is empty');
+
 	$facts = ws_keeper_allow_facts_html(array('id' => 1), array('touch' => array('prices')) + $duty, array('products'));
 	pg_assert_contains(h(lang('Legal pages')), $facts);
 	pg_assert_same(false, strpos($facts, h(lang('Prices, discounts and tax'))));

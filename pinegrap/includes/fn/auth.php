@@ -727,16 +727,12 @@ function pg_member_register_write($form, array $opts, $email)
             $columns[$column] = (string) $value;
         }
     }
-    $sql_columns = array();
-    $sql_values  = array();
+    $contact_set = '';
     foreach ($columns as $column => $value) {
-        $sql_columns[] = $column;
-        $sql_values[]  = "'" . escape($value) . "'";
+        $contact_set .= $column . " = '" . escape($value) . "', ";
     }
-    $sql_columns[] = 'timestamp';
-    $sql_values[]  = 'UNIX_TIMESTAMP()';
-    db("INSERT INTO contacts (" . implode(', ', $sql_columns) . ") VALUES (" . implode(', ', $sql_values) . ")");
-    $contact_id = (int) mysqli_insert_id(db::$con);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+    $contact_id = pg_contact_insert($contact_set . 'timestamp = UNIX_TIMESTAMP()');
 
     // The other contacts that have the address keep their own answers until it
     // is confirmed.

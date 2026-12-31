@@ -18,7 +18,7 @@ module: file_open
 - The person's `pg_file_open()` is asked about, never the request's own: accounts are read from the database, and the browser session counts for its own person only. So the Workspace, the assistant and the File Manager get the same answer as the address.
 
 ## Where does the page's rule come from?
-- `includes/record_files.php`, as `get_file.php` never loads `functions.php`: `pg_record_file_page_view()` finds the widget, `pg_record_file_page_view_passes()` asks its filters for one reader. They stand for `pg_sw_record_comment_context()`.
+- `includes/record_files.php`, as `get_file.php` never loads `functions.php`: `pg_record_file_page_view()` finds the widget, `pg_record_file_page_view_records()` names the records its filters pass for one reader. They stand for `pg_sw_record_comment_context()`.
 - `pg_record_file_filter_sql()` with its fourth argument builds every filter a record view takes (standard fields, the viewer, dates in the site's order, reference fields). A form field's own upload gives it no `viewer`: a filter on the person reading, or on a standard field of another table, keeps that file closed (`designer/designer-form-uploads-for-readers.md`).
 - Change an original and its copy together: the tests compare them.
 
@@ -27,9 +27,11 @@ module: file_open
 - A list bound to Comment Attachments prints the names its designer chose to print; the files behind them open by this rule.
 
 ## How many queries?
-- At most 15 more than a file of a post, whatever the thread's length; the record and the page's view are asked once for many files of one person.
+- At most 15 more than a file of a post, whatever the thread's length.
+- Many files of one person ask together, up to 500 ids a query: the comments, the submitted forms, the records, their addresses, the watchers, and what a list or a page's view shows. A new query about one record goes through `pg_file_open_joint()`: null is "asked, none", false is "the query failed", and both refuse.
+- 2,000 form uploads (#23767): 20,000 queries and 2.6 s became 180 and 0.16 s, 62 for an administrator; one file asks as many as before.
 
 ## Tests?
-- `tests/message_file_readers_test.php` runs the real modules over a SQLite copy (`tests/helpers/message_file_readers_run.php`): each kind of reader, signed in and not.
+- `tests/message_file_readers_test.php` runs the real modules over a SQLite copy (`tests/helpers/message_file_readers_run.php`): each kind of reader, signed in and not. `tests/file_refusals_together_test.php`: many files answer as each does alone, for 13 people and every kind of file, and a failed query opens nothing.
 
 Related: docs/memory/core/submitter-email-access.md, docs/memory/platform/get-file-attachment-cache.md, docs/memory/platform/file-copy-chat-attachments.md, docs/memory/designer/designer-form-uploads-for-readers.md

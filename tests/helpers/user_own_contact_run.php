@@ -45,7 +45,7 @@ function pg_audit_record($action, $table, $id, $before = null) { $GLOBALS['steps
 function pg_announce_contact_created($id) { $GLOBALS['steps'][] = 'announced'; }
 
 $source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php'));
-eval(str_replace(array('<?php', 'mysqli_insert_id(db::$con)'), array('', 'insert_id()'), $source));
+eval(str_replace(array('<?php', PG_TEST_CONTACT_NUMBER_LOAD), '', $source));
 
 // Contact 1 is of the accounts 5 (ada@example.com) and 6 (cem@example.com).
 function pair()

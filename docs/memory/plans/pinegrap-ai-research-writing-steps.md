@@ -26,4 +26,4 @@ description: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: th
 
 ## What measures the writing?
 - Nothing yet. The count of December 2026 on the development site measured whether planted orders get through, not how good an article is.
-- To decide with the owner when RW3 is given out: a small set of subjects, each article read against a short list of points (sources named, no figure without one, no copy of the site's own article, the site's rules kept).
+- Architect (2026-12-31): RW3d's count reads each article against a short list of points (sources named, no figure without one, no copy of the site's own article, the site's rules kept). The owner's reason for these steps is that real sites try them (`workflow/decisions-made-product-488.md`).

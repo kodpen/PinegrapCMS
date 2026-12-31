@@ -97,6 +97,7 @@ function db_items($sql)
 	}
 	return $rows;
 }
+function pg_schema_has() { return true; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'out_for_delivery', 'delivered', 'returned', 'exception'); }
 function db_value($sql)

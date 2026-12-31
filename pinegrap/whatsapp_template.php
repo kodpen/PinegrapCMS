@@ -590,7 +590,7 @@ echo
 pg_page_shell(
     array(
         'title'               => lang('WhatsApp template'),
-        'help'                => 'campaigns',
+        'help'                => 'campaigns#message-templates',
         'extra classes'       => 'campaign pg-measure-edit pg-wa-designer',
         'icon'                => 'campaign',
         'heading'             => lang('WhatsApp template'),

@@ -255,7 +255,7 @@ echo pg_page_shell(array(
     'title' => $qr_place['name'] . ' · ' . lang('Report'),
     'extra classes' => 'calendar',
     'icon' => 'calendar',
-    'help' => 'calendars',
+    'help' => 'calendars#queue',
     'heading' => h($qr_place['name']) . ' ' . pg_waiting_place_pill($qr_place['status']),
     'heading_description' => lang('How long people waited, how long each number took and how many desks each hour needs.'),
     'breadcrumb' => array(
