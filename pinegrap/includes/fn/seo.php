@@ -4909,7 +4909,8 @@ function pg_sfv_backfill_chunk($cursor, $upper)
  * page with no link, never as the home page its empty name would suggest.
  *
  * @param  array $rows Rows carrying item_type, item_id and page_name, optionally deleted
- * @return array       Same rows with 'label' and 'url' filled in
+ * @return array       Same rows with 'label' and 'url' filled in, and
+ *                     'product_code' on a product that has one
  */
 function pg_visitor_label_content_rows($rows)
 {
@@ -4927,16 +4928,15 @@ function pg_visitor_label_content_rows($rows)
         }
     }
 
-    // One query per type. `name` is a product's primary label and
-    // short_description is its fallback, matching how add_product.php derives
-    // an address name when one is not given.
+    // One query per type. A product's name is its short_description and `name`
+    // its code (pg_product_store_name()); a product group's name is `name`.
     //
     // address_name / reference_code come along because the link needs them:
     // the recorded page name is the template that displayed the item, so on
     // its own it points at a page that cannot show anything without the
     // item's own segment.
     $sources = array(
-        'product'       => "SELECT id, CASE WHEN name <> '' THEN name ELSE short_description END AS label, address_name, '' AS reference_code, 0 AS form_page_id FROM products WHERE id IN (%s)",
+        'product'       => "SELECT id, name AS label, short_description, address_name, '' AS reference_code, 0 AS form_page_id FROM products WHERE id IN (%s)",
         'product_group' => "SELECT id, CASE WHEN name <> '' THEN name ELSE short_description END AS label, address_name, '' AS reference_code, 0 AS form_page_id FROM product_groups WHERE id IN (%s)",
         'form'          => "SELECT id, address_name AS label, address_name, reference_code, page_id AS form_page_id FROM forms WHERE id IN (%s)",
     );
@@ -4958,7 +4958,8 @@ function pg_visitor_label_content_rows($rows)
 
         while ($r = @mysqli_fetch_assoc($result)) {
             $items[$type . ':' . (int) $r['id']] = array(
-                'label'          => trim((string) $r['label']),
+                'label'          => trim(($type === 'product') ? pg_product_store_name($r['short_description'], $r['label']) : (string) $r['label']),
+                'code'           => ($type === 'product') ? trim((string) $r['label']) : '',
                 'address_name'   => trim((string) $r['address_name']),
                 'reference_code' => trim((string) $r['reference_code']),
                 'form_page_id'   => (int) $r['form_page_id'],
@@ -5080,6 +5081,10 @@ function pg_visitor_label_content_rows($rows)
 
         $rows[$key]['label'] = $label;
         $rows[$key]['url']   = $url;
+
+        if ($item && ($item['code'] !== '')) {
+            $rows[$key]['product_code'] = $item['code'];
+        }
     }
 
     return $rows;
