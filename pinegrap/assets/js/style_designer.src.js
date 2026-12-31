@@ -95092,8 +95092,9 @@ const StyleDesigner = (function () {
     // The Publish check of the run's pages before "Site is ready"
     // (the part 'publishcheck'), one page after another: each page's
     // findings ({ id, code }) by its tab, a missing H1 fixed as the sheet's
-    // "Fix" does (the first heading made the H1). A page the check could
-    // not read answers no findings.
+    // "Fix" does (the first heading made the H1). `unread`: a check of the
+    // page got no answer, so what was found is not all there is to say; a
+    // page closed meanwhile is not one.
     function _sdSiteRunReview(keys) {
         return _sdPartLoad('publishcheck').then(function () {
             var pc = _sdPartApis.publishcheck;
@@ -95103,12 +95104,14 @@ const StyleDesigner = (function () {
                     return new Promise(function (resolve) {
                         pc.forget([key]);
                         pc.check([key], function () {
-                            var shown = pc.state(key).shown || [];
+                            var now = pc.state(key);
+                            var shown = now.shown || [];
                             var fixed = 0;
                             shown.forEach(function (f) { if (f.code === 'h1_missing' && pc.fix(key, f.id)) fixed++; });
                             var p = _pgPageByKey(key);
                             out.push({ key: key, name: p ? String(p.page_title || p.page_name || '') : '', fixed: fixed,
-                                       found: shown.map(function (f) { return { id: f.id, code: f.code }; }) });
+                                       found: shown.map(function (f) { return { id: f.id, code: f.code }; }),
+                                       unread: !!p && (now.sum.unread > 0 || now.sum.state === 'failed') });
                             resolve();
                         });
                     });

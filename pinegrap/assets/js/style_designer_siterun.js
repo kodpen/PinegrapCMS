@@ -632,6 +632,14 @@ StyleDesigner.definePart('siterun', function (K) {
         return parts.length ? _sdT('Check before you publish: {var:1}.', parts.join('; ')) : '';
     }
 
+    // The last line's words of the pages a check got no answer for: they
+    // are not pages without findings. '' when every check answered.
+    function unreadLine(rows) {
+        var n = (Array.isArray(rows) ? rows : []).filter(function (r) { return r && r.unread; }).length;
+        if (!n) return '';
+        return n === 1 ? _sdT('1 page could not be checked: run the Publish check before you publish.') : _sdT('{var:1} pages could not be checked: run the Publish check before you publish.', n);
+    }
+
     // The pages the site needs to work, counted apart from the plan's on
     // the last line (#17170); '' when the run added none.
     function counted(kitCount) {
@@ -931,7 +939,7 @@ StyleDesigner.definePart('siterun', function (K) {
     // through the Publish check (host.review()), which fixes a missing H1;
     // what is left is named on the last line. A failed check leaves the
     // pages as they are and the site is ready all the same; the last line
-    // says that the pages were not checked.
+    // says that the pages were not checked, or how many got no answer.
     function review() {
         if (typeof host.review !== 'function' || run.left) { finish('teal', '', false); return; }
         var tok = ++run.tok;
@@ -971,6 +979,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 // A plan page goes by the name the run's line gave it.
                 var own = made.filter(function (m) { return m.tab.key === r.key; })[0];
                 l.name = own ? own.name : String(r.name || '');
+                l.unread = !!r.unread;
                 return l;
             });
             finish('teal', '', false);
@@ -1155,6 +1164,8 @@ StyleDesigner.definePart('siterun', function (K) {
             if (missed) forms += ' ' + missed;
             var checked = reviewLine(run.left, run.loose);
             if (checked) forms += ' ' + checked;
+            var unread = unreadLine(run.left);
+            if (unread) forms += ' ' + unread;
             if (run.unchecked) forms += ' ' + _sdT('The pages were not checked: run the Publish check before you publish.');
             if (run.later.length) forms += ' ' + _sdT('Legal pages left for later: {var:1}.', run.later.join(', '));
             return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
@@ -1222,6 +1233,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, tabRows: tabRows, beside: beside, apart: apart, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoStopped: photoStopped, photoWhy: photoWhy, samplesLine: samplesLine, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, unreadLine: unreadLine, caps: CAPS, capAt: capAt, listAt: listAt, capsMenu: capsMenu, tabRows: tabRows, beside: beside, apart: apart, capsMade: capsMade, capsCounted: capsCounted, capsMissed: capsMissed, spotBox: spotBox, dropSpots: dropSpots, entryAddress: entryAddress, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoStopped: photoStopped, photoWhy: photoWhy, samplesLine: samplesLine, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });
