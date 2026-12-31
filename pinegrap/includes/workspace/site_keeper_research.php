@@ -72,6 +72,7 @@ function ws_keeper_research($job, $duty, $written)
 
     return ws_keeper_research_pass($duty, $written, array(
         'today'  => date('Y-m-d'),
+        'own'    => ws_keeper_research_hosts(),
         'turn'   => 'ws_keeper_research_turn',
         'search' => function ($body) {
             $response = ws_ai_http('POST', '/search', $body, WS_AI_WEB_TIMEOUT);
@@ -94,6 +95,47 @@ function ws_keeper_research($job, $duty, $written)
             return ws_keeper_research_may($now) ? ws_keeper_job_stop($now, null, time()) : 'search_off';
         },
     ));
+}
+
+/**
+ * The hosts this site is known by: its Hostname, the one the request named and
+ * those it had before.
+ *
+ * @return string[] ws_keeper_research_hosts_of()
+ */
+function ws_keeper_research_hosts()
+{
+    return ws_keeper_research_hosts_of(array_merge(pg_link_own_hosts(), array_column(pg_booking_uid_hosts_read(pg_config_text('booking_uid_hosts')), 1)));
+}
+
+/**
+ * Hosts as an address is compared with them: without "www.", and one in letters
+ * of its own language as the DNS knows it. Pure.
+ *
+ * @param string[] $names
+ * @return string[]
+ */
+function ws_keeper_research_hosts_of($names)
+{
+    return array_values(array_unique(array_filter(array_map(function ($name) {
+        return pg_link_host_plain((string) parse_url(ws_assist_outside_address((string) $name), PHP_URL_HOST));
+    }, (array) $names), 'strlen')));
+}
+
+/**
+ * Is this the address of a page of the site itself? A text is not its own
+ * proof, so the pass takes none. A subdomain the site does not know is another
+ * site. Pure.
+ *
+ * @param mixed    $url
+ * @param string[] $hosts ws_keeper_research_hosts_of()
+ * @return bool
+ */
+function ws_keeper_research_own($url, $hosts)
+{
+    $host = ws_keeper_research_hosts_of(array(is_string($url) ? $url : ''));
+
+    return $host && in_array($host[0], (array) $hosts, true);
 }
 
 /**
@@ -139,7 +181,7 @@ function ws_keeper_research_turn($messages, $tools, $choice)
  *
  * @param array    $duty    ws_keeper_duty()
  * @param string[] $written titles of the articles written already
- * @param array    $ways    today (Y-m-d), turn (ws_keeper_research_turn()), search (the gateway's body, answers as
+ * @param array    $ways    today (Y-m-d), own (ws_keeper_research_hosts()), turn (ws_keeper_research_turn()), search (the gateway's body, answers as
  *                          ws_ai_http()), web (an address, answers as api_http_request()), read (messages, answers
  *                          as pg_ai_chat()), stop (why the job stops now, '' while it goes on)
  * @return array ended, why, sheet (url, time, read, fact, quote each), searches (string[]), pages (address, state:
@@ -149,7 +191,7 @@ function ws_keeper_research_pass($duty, $written, $ways)
 {
     $messages = ws_keeper_research_start($duty, $written, $ways['today']);
     $tools = ws_keeper_research_tools();
-    $state = array('sheet' => array(), 'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array());
+    $state = array('sheet' => array(), 'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array());
 
     for ($turn = 0; $turn < WS_KEEPER_RESEARCH_TURNS; $turn++) {
         $why = (string) $ways['stop']();
@@ -183,7 +225,7 @@ function ws_keeper_research_pass($duty, $written, $ways)
             } elseif ($call['args'] === null) {
                 $result = array('error' => 'The arguments were not valid JSON. Call the tool again with valid JSON.');
             } elseif ($name === 'search_web') {
-                $result = ws_keeper_research_search($state, $call['args'], $ways['search']);
+                $result = ws_keeper_research_search($state, $call['args'], $ways);
             } else {
                 // A page is a call of the reader's, as long as a turn.
                 $why = (string) $ways['stop']();
@@ -288,22 +330,29 @@ function ws_keeper_research_tools()
 }
 
 /**
- * Runs search_web, and keeps the day the search gives an address.
+ * Runs search_web, and keeps the day the search gives an address. The site's
+ * own pages are taken out of what was found before anything sees them.
  *
  * @param array    $state by reference: searches, web (ws_ai_web_search()), days
  * @param array    $args  query
- * @param callable $search
+ * @param array    $ways  ws_keeper_research_pass()
  * @return array what the pass is told
  */
-function ws_keeper_research_search(&$state, $args, $search)
+function ws_keeper_research_search(&$state, $args, $ways)
 {
     if (count($state['searches']) >= WS_KEEPER_RESEARCH_SEARCHES) {
         return array('error' => 'No more searches: read pages found already, or end.');
     }
 
-    return ws_ai_web_search($state['web'], $args, function ($body) use (&$state, $search) {
+    return ws_ai_web_search($state['web'], $args, function ($body) use (&$state, $ways) {
         $state['searches'][] = $body['query'];
-        $response = (array) $search($body);
+        $response = (array) $ways['search']($body);
+
+        if (is_array($response['json']['results'] ?? null)) {
+            $response['json']['results'] = array_values(array_filter($response['json']['results'], function ($one) use ($ways) {
+                return !is_array($one) || !ws_keeper_research_own($one['url'] ?? '', $ways['own']);
+            }));
+        }
 
         foreach ((ws_ai_web_refusal($response)['reason'] === '') ? ws_ai_web_results($response['json']['results']) : array() as $one) {
             if (empty($state['days'][$one['url']])) {
@@ -318,9 +367,10 @@ function ws_keeper_research_search(&$state, $args, $search)
 /**
  * Runs read_web_page: the page is fetched, read apart and checked, and what
  * was proved goes on the sheet. A page whose reading does not come to its end
- * is unread: nothing of it is taken.
+ * is unread: nothing of it is taken. A page of the site itself is no source: it
+ * is refused at every step of a redirect and is not counted among the pages.
  *
- * @param array $state by reference: pages, sheet
+ * @param array $state by reference: pages, sheet, home (addresses that led to the site itself)
  * @param array $args  address
  * @param array $ways  ws_keeper_research_pass()
  * @return array what the pass is told
@@ -329,6 +379,12 @@ function ws_keeper_research_read(&$state, $args, $ways)
 {
     $address = ws_assist_outside_address($args['address'] ?? '');
     $found = (array) ($state['web']['web_found'] ?? array());
+    $home = array('error' => 'Not read: this is a page of this site, not a source.');
+
+    // The way to it is not walked a second time either.
+    if (ws_keeper_research_own($address, $ways['own']) || in_array($address, $state['home'], true)) {
+        return $home;
+    }
 
     if (!ws_assist_outside_asked($address, array(), $found)) {
         return array('error' => 'Not read: only an address one of your searches found is read, exactly as it stands there.');
@@ -343,16 +399,25 @@ function ws_keeper_research_read(&$state, $args, $ways)
     }
 
     $body = '';
+    $led = false;
     // A redirect is followed to an address that was found too, and to no other.
     $read = ws_assist_outside_fetch($address, array(), function ($hop) use ($ways, &$body) {
         $answer = (array) $ways['web']($hop);
         $body = (string) ($answer['body'] ?? '');
 
         return $answer;
-    }, function ($hop) use ($found) {
-        return ws_assist_outside_asked($hop, array(), $found);
+    }, function ($hop) use ($found, $ways, &$led) {
+        $led = ws_keeper_research_own($hop, $ways['own']);
+
+        return !$led && ws_assist_outside_asked($hop, array(), $found);
     });
     $page = array('address' => $address, 'state' => 'refused', 'facts' => 0, 'cut' => false);
+
+    if ($led) {
+        $state['home'][] = $address;
+
+        return $home;
+    }
 
     if (!$read['ok']) {
         $state['pages'][$address] = $page;
