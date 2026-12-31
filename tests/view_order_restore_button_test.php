@@ -97,3 +97,14 @@ function test_view_order_restore_button_outside_shipping_branch()
 	pg_assert_true(($call > $no_ship_to) && ($call < $currency), 'built after both branches of the shipping cards');
 	pg_assert_same(1, substr_count($source, 'name="submit_restore_order"') + substr_count($source, 'pg_order_view_restore_button('), 'one place builds it');
 }
+
+// The cancel window reads the order's subscriptions on an order that is not
+// cancelled, where the restore's sentences and their modules are not loaded.
+function test_view_order_cancel_window_loads_its_module()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
+	$call = strpos($source, '$cancel_subscriptions_switch = pg_order_subscriptions_switch(');
+	$load = strpos($source, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');");
+
+	pg_assert_true(($call !== false) && ($load !== false) && ($load < $call) && ($call - $load < 300), 'loaded right before it');
+}

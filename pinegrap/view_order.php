@@ -2812,6 +2812,7 @@ if (!$_POST) {
 
         // The switch for the subscriptions this order started, drawn only
         // while one runs; on, as a cancel with no window does.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
         $cancel_subscriptions_switch = pg_order_subscriptions_switch(pg_order_subscriptions_running($cancel_order_id), function ($timestamp) {
             return prepare_form_data_for_output(date('Y-m-d', $timestamp), 'date');
         });
