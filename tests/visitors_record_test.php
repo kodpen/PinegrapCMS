@@ -110,3 +110,78 @@ function test_visitors_record_scroll_depth_never_says_more_than_was_measured()
 	pg_assert_same(pg_visitors_percent(50, 0), $rows[3]['share']);
 	pg_assert_same(array(), pg_visitors_record_depth(array()), 'nothing without a measured view');
 }
+
+// The dashed line is the whole earlier day: only the figure beside it stops
+// at the hour the period has reached.
+function test_visitors_record_earlier_line_is_not_cut_at_this_hour()
+{
+	$row = function ($day, $hour, $views) {
+		return array('stat_date' => $day, 'stat_hour' => $hour, 'page_id' => 4, 'views' => $views);
+	};
+	$period = visitors_record_test_period('today');
+	$stats = pg_visitors_record_earlier(array($row('2026-11-15', 9, 5), $row('2026-11-15', 20, 7), $row('2026-11-16', 9, 3), $row('2026-11-14', 9, 8)), $period);
+	$series = pg_visitors_record_series($stats, array(), false, $period['previous_from'], $period['previous_to'], $period['grain']);
+
+	pg_assert_same(5, $series['2026-11-15 09:00']['visits']);
+	pg_assert_same(7, $series['2026-11-15 20:00']['visits'], 'after the hour of now');
+	pg_assert_same(24, count($series), 'the earlier day alone');
+}
+
+// Days nobody counted are no zeros: the counter is compared only when it was
+// already running on the first day the record was viewed.
+function test_visitors_record_counter_is_compared_from_its_start()
+{
+	$period = visitors_record_test_period();
+	$views = array(array('stat_date' => '2026-10-20', 'views' => 4), array('stat_date' => '2026-09-19', 'views' => 9), array('stat_date' => '2026-11-02', 'views' => 5));
+	$day = function ($day, $kind = 'view') {
+		return array('day' => $day, 'kind' => $kind, 'depth' => 0, 'hits' => 1);
+	};
+	$asked = 0;
+	$since = function ($first) use (&$asked) {
+		return function () use ($first, &$asked) {
+			$asked++;
+
+			return $first;
+		};
+	};
+
+	pg_assert_same('2026-10-17', $period['previous_to']);
+	pg_assert_same(true, pg_visitors_record_counted_before($views, array($day('2026-09-19')), $period, $since('')), 'counted from its first viewed day');
+	pg_assert_same(0, $asked, 'the record\'s own rows are enough');
+	pg_assert_same(false, pg_visitors_record_counted_before($views, array($day('2026-10-14')), $period, $since('2026-10-14')), 'four counted days are not thirty');
+	pg_assert_same(true, pg_visitors_record_counted_before($views, array($day('2026-10-14')), $period, $since('2026-08-01')), 'the page was counted, nobody measured came to the record');
+	pg_assert_same(false, pg_visitors_record_counted_before($views, array($day('2026-10-14', 'element')), $period, $since('')), 'never counted');
+	pg_assert_same(false, pg_visitors_record_counted_before(array(), array(), $period, $since('2026-08-01')), 'nothing before');
+}
+
+// The Clicks layer knows articles, products and their groups; of another
+// form's record it would only say that it could not be shown.
+function test_visitors_record_clicks_button_leads_to_a_record_the_layer_knows()
+{
+	pg_assert_same(true, pg_visitors_record_on_layer('form', true));
+	pg_assert_same(false, pg_visitors_record_on_layer('form', false), 'another form\'s record');
+	pg_assert_same(true, pg_visitors_record_on_layer('product', false));
+	pg_assert_same(true, pg_visitors_record_on_layer('product_group', false));
+}
+
+// A name with one long word breaks: its column keeps to a phone's width.
+function test_visitors_record_long_name_breaks_on_a_phone()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_visitors.src.css');
+
+	pg_assert_true(preg_match('/#button_bar\.pg-visitors-record-head \.pg-title-screen \{\s*overflow-wrap: anywhere;/', $css) === 1);
+}
+
+function test_visitors_record_uncounted_days_have_no_line()
+{
+	$period = visitors_record_test_period('7d');
+	$series = array('2026-11-15' => array('visits' => 3, 'page_views' => 2));
+	$own = array('measures' => array('visits' => 'Views', 'page_views' => 'Clicks'));
+	$lines = function ($previous) use ($period, $series, $own) {
+		return substr_count(pg_visitors_overview_traffic($period, $series, $previous, $own), '"dashed":true');
+	};
+
+	pg_assert_same(2, $lines(pg_visitors_record_known($series, true, false)));
+	pg_assert_same(1, $lines(pg_visitors_record_known($series, false, false)), 'the views alone: the clicks were not counted');
+	pg_assert_same(0, $lines(pg_visitors_record_known($series, false, true)), 'by device the views are the counter\'s too');
+}

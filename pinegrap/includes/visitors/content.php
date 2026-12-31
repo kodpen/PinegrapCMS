@@ -807,7 +807,7 @@ function pg_visitors_content_data(array $period, array $user, array $request)
     $other = $unnamed ? array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM forms WHERE id IN (" . implode(',', $unnamed) . ")")), true) : array();
 
     if (!empty($ids['product_group'])) {
-        $groups = array_flip(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")")));
+        $groups = array_flip(array_map('intval', (array) db_values("SELECT id FROM product_groups WHERE id IN (" . implode(',', $ids['product_group']) . ")" . pg_catalog_bin_live_sql('product_groups'))));
         $read = array_filter($read, function ($row) use ($groups) {
             return ($row['item_type'] !== 'product_group') || isset($groups[$row['item_id']]);
         });
