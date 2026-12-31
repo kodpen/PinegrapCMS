@@ -29,6 +29,6 @@ module: erp_orders_one_invoice
 - The scan sees a row by the query that fills it or by its name (`$invoice`, `$parent`, `$doc`); a row handed to a function under another name escapes it.
 
 ## What does a refund of one of its orders ask?
-- `pg_order_has_return()`: a return counts for the order whose line went back, not for the others. With foreign currencies off, `erp_receipt_money_invoice()` takes the shared invoice's currency and rate, the order's own invoice first.
+- `pg_order_has_return()`: a return counts for the order whose line went back, not for the others. With foreign currencies off, `erp_receipt_money_invoice()` takes the currency and rate of the order's newest invoice, shared or its own: an order that has received money enters no shared invoice, so the money came in after an older cancelled one.
 
 Related: docs/memory/erp/invoice-several-orders.md, docs/memory/erp/invoice-several-orders-screens.md, docs/memory/erp/erp-books-start-date.md, docs/memory/commerce/orders-bulk-payment-received.md

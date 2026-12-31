@@ -87,6 +87,6 @@ echo json_encode(array($of(1), $of(2), $of(3), $of(4), $of(1, array("currency" =
 	);
 
 	if ($seen !== null) {
-		pg_assert_same(array(6, 5, 7, null, null, null), $seen, 'the shared one, its own before the shared one, its own, none, another currency, another account');
+		pg_assert_same(array(6, 6, 7, null, null, null), $seen, 'the shared one, the shared one after its own cancelled one, its own, none, another currency, another account');
 	}
 }

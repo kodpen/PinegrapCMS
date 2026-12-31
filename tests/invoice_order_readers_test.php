@@ -29,7 +29,6 @@ function invoice_order_readers_test_allowed()
 	return array(
 		'add_erp_return.php top level' => 'hands it to erp_return_unsent_html() beside the orders of the lines',
 		'includes/erp/auto_receipt_writer.php erp_auto_receipt_freed_note' => 'looks for the 0 itself, of the invoices the lines name',
-		'includes/erp/cash.php erp_receipt_money_invoice' => 'puts the order\'s own invoice before the shared one, both found by erp_invoice_of_orders_sql()',
 		'includes/erp/edoc/order_facts.php erp_edoc_order_rows' => $own,
 		'includes/erp/edoc/order_facts.php erp_edoc_with_orders' => $own,
 		'includes/erp/edoc/service.php erp_edoc_invoice_document_missing' => $own,
