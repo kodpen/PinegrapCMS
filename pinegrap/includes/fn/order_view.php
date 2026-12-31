@@ -256,19 +256,23 @@ function pg_order_view_line_event($event, $gone)
 
 /**
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
- * whose sale took fewer units than its quantity (stock_taken recorded and
- * below it; a back order line too) while its product tracks stock; ''
- * otherwise. Units a refund put back are neither asked nor missed.
+ * that holds fewer units than it still needs (stock_taken recorded and below
+ * them; a back order line too) while its product tracks stock; '' otherwise.
+ * Units refunded before they were sent are neither asked nor missed, whether
+ * a refund put them back or they had not come in. One that was put back is in
+ * both figures, so the larger counts.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
  * @param mixed $tracked  products.inventory (1 tracks stock)
  * @param mixed $returned the row's stock_returned
+ * @param int   $refunded the units refunded before sending, as
+ *                        pg_units_to_send() counts them
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0, $refunded = 0)
 {
-    $quantity = max(0, (int) $quantity - max(0, (int) $returned));
+    $quantity = max(0, (int) $quantity - max(0, (int) $returned, (int) $refunded));
 
     if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
@@ -280,24 +284,27 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $ret
 /**
  * The "Contents" part of a bundle line's grey line: the products the line
  * was sold with (order_item_components), counted for the whole line, so an
- * edit of the bundle since then changes nothing. A component whose sale took
- * fewer units than it asked says how many ("Taken from stock"), as a plain
- * line does. '' for a line that is not a bundle. Pure.
+ * edit of the bundle since then changes nothing. A component that holds fewer
+ * units than the line still needs says how many ("Taken from stock"), as a
+ * plain line does. '' for a line that is not a bundle. Pure.
  *
  * @param array $components the line's pg_pick_pack_bundle_components() rows
  * @param int   $quantity   the line's quantity
  * @param bool  $stock      false leaves "Taken from stock" out (a cancelled
  *                          order: its put-back lowered stock_taken)
+ * @param int   $refunded   units of the line refunded before sending
+ *                          (pg_units_to_send())
  * @return string
  */
-function pg_order_view_contents_fact(array $components, $quantity, $stock = true)
+function pg_order_view_contents_fact(array $components, $quantity, $stock = true, $refunded = 0)
 {
     $parts = array();
 
     foreach ($components as $component) {
-        $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
+        $each = max(0, (int) ($component['quantity'] ?? 0));
+        $units = $each * max(0, (int) $quantity);
         $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
-        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0) : '';
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0, $each * max(0, (int) $refunded)) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
 

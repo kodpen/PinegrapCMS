@@ -996,6 +996,11 @@ if (!$_POST) {
     $ship_mark_address = pg_order_ship_mail_address(array('id' => $id, 'contact_id' => $contact_id, 'billing_email_address' => $billing_email_address));
     $unshipped_ships = false;
 
+    // What of every line was sent, refunded before that and is still to send,
+    // read once for the addresses and for the lines without one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $order_units = pg_orders_units_to_send(array($id))[(int) $id] ?? array();
+
     if ($ship_to_exists == true) {
         // get all custom shipping form data for this order
         $query =
@@ -1047,10 +1052,8 @@ if (!$_POST) {
         $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
 
         // What every address below asks of the whole order, read once.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
-        $order_units = $ship_to_exists ? (pg_orders_units_to_send(array($id))[(int) $id] ?? array()) : array();
         $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
@@ -1860,8 +1863,8 @@ if (!$_POST) {
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
+                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                         pg_order_view_line_places($id, $order_item_id),
                         pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -2171,8 +2174,8 @@ if (!$_POST) {
                 'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? '')))),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
+                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                     pg_order_view_line_places($id, $order_item_id),
                     pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
