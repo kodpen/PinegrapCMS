@@ -47,7 +47,6 @@ function _contact_card_readers_listed()
 			'includes/fn/form_gives.php' => array('pg_form_contact_part'),
 			'includes/fn/local_order.php' => array('pg_local_order_complete', 'pg_local_order_customer_read'),
 			'includes/fn/membership_activation.php' => array('pg_membership_activation_done', 'pg_membership_activation_staff'),
-			'includes/fn/order_receipt_notes.php' => array('pg_order_receipt_notes'),
 			'includes/fn/person_records.php' => array('pg_person_rows'),
 			'includes/fn/widgets_booking.php' => array('pg_booking_widget_visitor'),
 			'includes/fn/widgets_express_order.php' => array('_eo_prefill_billing_fields', '_eo_sms_box_shown'),

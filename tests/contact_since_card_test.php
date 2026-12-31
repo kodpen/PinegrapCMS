@@ -51,5 +51,8 @@ function test_contact_since_card()
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['vat'], 'a subscription');
 	pg_assert_same(array(true, false, false), $got['gift_missing_before'], 'a membership on the card is not what the earlier holder paid for');
 	pg_assert_same(array('1' => null, '2' => 'M7', '3' => 'M10'), $got['shipworks'], 'the order stays, without a member number');
+	pg_assert_same(array('', 'M7|page', 'M10|page', 'M7|account'), $got['paid_mail'], 'an order without an account names no number of today\'s card; an account\'s own does');
+	pg_assert_same(array('', 'R1|page', 'R1|page', '|account'), $got['receipt_page'], 'the page of the order');
+	pg_assert_same(array('', 'R1|page', 'R1|page', 'R1|account'), $got['receipt_placed'], 'an order being placed gets the number it gives');
 	pg_assert_same(array('1' => '', '2' => '7777777777', '3' => '1010101010'), $got['filled_with'], 'the orders filled once');
 }

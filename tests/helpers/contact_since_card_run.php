@@ -74,6 +74,24 @@ function pg_form_gives_kept($form_id) { return array('member_days' => 30); }
 function pg_form_payment_ended_sql($alias) { return '0'; }
 function pg_form_payment_state($row) { return 'paid'; }
 
+// The receipt of an order that sold a membership: 40 is the account's order.
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'shop.example.test');
+function pg_order_receipt_note_lines($order_id) { return array(array('order_item_id' => 5, 'membership_renewal' => 365, 'quantity' => 1)); }
+function pg_order_receipt_return_shipping($order_id) { return ''; }
+function pg_withdrawal_receipt_url($order_id) { return ''; }
+function pg_booking_deposit_of_order($order_id) { return null; }
+function pg_bundle_order_contents($order_id) { return array(); }
+function pg_order_receipt_no_renewal($order_id, $lines, $placed) { return false; }
+function pg_subscription_checkout_priced_lines($lines) { return false; }
+function pg_order_paid_access_waiting_lines($order_id) { return array(); }
+function pg_account_opening_same_receipt($order_id) { return false; }
+function pg_order_new_account_entry() { return array(); }
+function pg_order_access_waiting($order_id) { return array('membership' => false); }
+function pg_order_receipt_member_path() { return '/members'; }
+function pg_order_line_name_sql() { return "'Membership'"; }
+function pg_tr_data_text($text) { return $text; }
+
 /**
  * The named functions of a product file, as they are.
  *
@@ -86,8 +104,9 @@ function _take($file, array $functions)
 
 	foreach ($functions as $function) {
 		$start = strpos($source, "\nfunction " . $function . '(');
-		eval(str_replace(array('mysqli_affected_rows(db::$con)', "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');"), array('$GLOBALS[\'changed\']', ''),
-			substr($source, $start, strpos($source, "\n}", $start) + 2 - $start)));
+		// The modules a function reads for itself are the stand-ins above.
+		eval(str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']',
+			preg_replace('/^\s*require_once.*$/m', '', substr($source, $start, strpos($source, "\n}", $start) + 2 - $start))));
 	}
 }
 
@@ -96,26 +115,32 @@ _take('includes/fn/order_tax_number.php', array('pg_order_tax_ready', 'pg_order_
 _take('includes/workspace/flow_leave.php', array('ws_flow_leave_contact_of', 'ws_flow_leave_contacts_of'));
 _take('includes/fn/subscription_vat.php', array('pg_subscription_vat_rows_sql'));
 _take('includes/fn/form_account_mails.php', array('pg_form_account_gift_missing'));
+_take('includes/fn/order_receipt_notes.php', array('pg_order_receipt_notes', 'pg_order_receipt_before_lines', 'pg_order_receipt_member_after', 'pg_order_receipt_member_lines', 'pg_order_receipt_member_number_shown'));
+_take('includes/fn/auth.php', array('pg_order_receipt_audience'));
+_take('includes/fn/order_paid_mail.php', array('pg_order_paid_mail_memberships', 'pg_order_paid_mail_member_note'));
+_take('includes/fn/order_access_account.php', array('pg_order_access_membership_units'));
+_take('includes/fn/order_completion.php', array('pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_membership_lifetime', 'pg_order_membership_counted_end', 'pg_order_extended_until', 'pg_order_membership_renewal_until'));
 
 foreach (array(
 	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json)',
-	'contacts (id INT, email_address, first_name, last_name, nickname, member_id, tax_number, tax_office)',
+	'contacts (id INT, email_address, first_name, last_name, nickname, member_id, tax_number, tax_office, expiration_date DEFAULT \'2027-06-01\')',
 	"orders (id INT, contact_id INT, order_date INT, order_number DEFAULT '', last_modified_timestamp INT DEFAULT 1, user_id INT DEFAULT 0, status DEFAULT 'complete',
 		billing_first_name, billing_last_name, billing_company, billing_address_1, billing_address_2, billing_city, billing_state, billing_zip_code, billing_country,
 		billing_phone_number, billing_email_address DEFAULT '', tax_number DEFAULT '', tax_office DEFAULT '', tax_exempt INT DEFAULT 1, vat_id DEFAULT 'DE1',
-		vat_checked_at INT DEFAULT 0, vat_request_id DEFAULT '')",
+		vat_checked_at INT DEFAULT 0, vat_request_id DEFAULT '', type DEFAULT '', reference_code DEFAULT 'R1')",
 	'forms (id INT, contact_id INT, submitted_timestamp INT, user_id INT, order_id INT, paid_at INT)',
 	'bookings (id INT, order_id INT, created_at INT)',
-	'user (user_id INT, user_role INT, user_contact INT)',
+	'user (user_id INT, user_role INT, user_contact INT, user_email)',
 	'subscriptions (id INT, order_id INT, product_id INT, user_id INT, status, next_charge_at INT)',
 	'subscription_events (id INT, subscription_id INT, kind, detail)',
 	'products (id INT, selection_type)',
+	'order_items (id INT, product_id INT)',
 ) as $table) {
 	$pdo->exec('CREATE TABLE ' . $table);
 }
 
 $pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}')");
-$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', 'member7', 'M7', '7777777777', 'Office 7'), (10, 'ten@example.test', 'Ten', 'Once', 'member10', 'M10', '1010101010', 'Office 10')");
+$pdo->exec("INSERT INTO contacts (id, email_address, first_name, last_name, nickname, member_id, tax_number, tax_office) VALUES (7, 'ada@example.test', 'Ada', 'Holder', 'member7', 'M7', '7777777777', 'Office 7'), (10, 'ten@example.test', 'Ten', 'Once', 'member10', 'M10', '1010101010', 'Office 10')");
 // 1: the earlier holder's, 2: today's, 3: of a number given once, as old.
 $pdo->exec("INSERT INTO orders (id, contact_id, order_date, order_number) VALUES (1, 7, 100, '1001'), (2, 7, 900, '1002'), (3, 10, 100, '1003')");
 $pdo->exec("INSERT INTO forms VALUES (1, 7, 100, 0, 0, 1), (2, 7, 900, 0, 0, 1), (3, 10, 100, 0, 0, 1)");
@@ -151,6 +176,27 @@ $start = strpos($source, '$orders = db_items(');
 $start_timestamp = 0;
 eval(substr($source, $start, strpos($source, 'ASC");', $start) + 6 - $start));
 $out['shipworks'] = array_column($orders, 'member_id', 'id');
+
+// The member number in the mail of a recorded payment, on the page and in the
+// e-mail of an order being placed. 4 is as old as 1, of an account of today's
+// holder; the page writes a guest the number the order itself gave.
+$pdo->exec("INSERT INTO user VALUES (40, 3, 7, 'ada@example.test')");
+$pdo->exec("INSERT INTO orders (id, contact_id, order_date, user_id, billing_email_address) VALUES (4, 7, 100, 40, 'ada@example.test')");
+$pdo->exec("INSERT INTO order_items VALUES (5, 1)");
+$note = function ($notes) { return $notes ? $notes['number'] . '|' . $notes['where'] : ''; };
+$out['paid_mail'] = array_map(function ($id) use ($note) {
+	$rows = pg_order_paid_mail_memberships(db_item('SELECT * FROM orders WHERE id = ' . $id), 'ada@example.test');
+	return $note($rows ? $rows[0]['note'] : null);
+}, array(1, 2, 3, 4));
+
+foreach (array('page' => 'screen', 'placed' => 'customer') as $door => $audience) {
+	pg_order_receipt_audience($audience);
+	$pdo->exec("UPDATE contacts SET member_id = '" . (($door === 'page') ? 'R1' : '') . "'");
+	$out['receipt_' . $door] = array_map(function ($id) use ($note) { return $note(pg_order_receipt_notes($id)['members'][5] ?? null); }, array(1, 2, 3, 4));
+}
+
+pg_order_receipt_audience('screen');
+$pdo->exec('DELETE FROM orders WHERE id = 4');
 
 // The orders placed before the columns, last: it writes on them.
 $out['filled'] = pg_order_tax_fill_range(0, 100);
