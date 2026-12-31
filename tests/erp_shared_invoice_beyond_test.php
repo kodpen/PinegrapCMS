@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/own_debt.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/mail.php');
 
 // The orders as erp_overdue_orders() gives them, all on invoice 5; $changes
 // by order id.
@@ -115,4 +116,22 @@ function test_erp_shared_invoice_beyond_a_paid_and_cancelled_order_is_no_cancell
 	$all = erp_shared_invoice_beyond_test_orders(array_fill_keys(array(1, 2, 3), array('status' => 'cancelled')));
 
 	pg_assert_same(0, erp_overdue_cancelled_open(array('id' => 5, 'order_id' => 0, 'open' => 77000), $all), 'every order cancelled: the document itself is weighed last');
+}
+
+// Orders of the invoice paid through a service: the invoice waits for the
+// receipt, and its e-mail asks for the unpaid ones alone, as My Invoices does.
+function test_erp_shared_invoice_beyond_the_invoice_mail_asks_for_the_unpaid_orders()
+{
+	$due = function ($paid, $more = array()) {
+		$row = $more + array('id' => 5, 'order_id' => 0, 'grand_total' => 77000, 'paid_total' => 0, 'returned_total' => 0);
+		$row = erp_mail_invoice_orders_asked($row, erp_shared_invoice_beyond_test_orders(array_fill_keys($paid, array('paid_at' => 1000))));
+
+		return array(erp_mail_invoice_amount_due($row), !empty($row['order_paid']));
+	};
+
+	pg_assert_same(array(77000, false), $due(array()));
+	pg_assert_same(array(53000, false), $due(array(2)), 'one of them paid');
+	pg_assert_same(array(0, true), $due(array(1, 2, 3)), 'all of them: the mail says paid');
+	pg_assert_same(array(47000, false), $due(array(), array('paid_total' => 30000)), 'a part receipt alone');
+	pg_assert_same(array(13000, false), $due(array(2), array('paid_total' => 64000)), 'never more than is open');
 }

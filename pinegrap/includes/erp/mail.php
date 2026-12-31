@@ -159,6 +159,10 @@ function erp_mail_invoice_orders($row, $has_language)
 
     $row['orders'] = $orders;
 
+    if ((string) $row['doc_type'] === 'invoice') {
+        $row = erp_mail_invoice_orders_asked($row, erp_overdue_orders(array($row)));
+    }
+
     if ($has_language) {
         $spoken = array();
 
@@ -173,6 +177,22 @@ function erp_mail_invoice_orders($row, $has_language)
     }
 
     return $row;
+}
+
+/**
+ * What an invoice of several orders still asks for by the reminders' own rule
+ * (erp_overdue_unpaid_documents()): an order paid through a service leaves the
+ * invoice open until its receipt is written, and is asked for no more. Pure.
+ *
+ * @param array $row     erp_invoices row (id, order_id, grand_total)
+ * @param array $orders  erp_overdue_orders() of it
+ * @return array  the row with order_paid (none is left to pay) and orders_asked
+ */
+function erp_mail_invoice_orders_asked($row, $orders)
+{
+    $asked = erp_overdue_unpaid_documents(array(array('open' => (int) $row['grand_total']) + $row), $orders);
+
+    return array('order_paid' => !$asked, 'orders_asked' => $asked ? (int) $asked[0]['open'] : 0) + $row;
 }
 
 /**
@@ -502,11 +522,13 @@ function erp_mail_invoice_attachments($invoice, $rehearse = false)
  * overdue reminders count it. A return credits the invoice without a
  * payment, so leaving it out asked the customer for goods they had sent back.
  * On the invoice of an exchange order it is at most the difference its buyer
- * still owes; on that of a paid order it is nothing, though the invoice waits
- * for the receipt, as My Invoices says (erp_storefront_paid_ids()).
+ * still owes, on that of several orders what the unpaid ones come to; on that
+ * of a paid order it is nothing, though the invoice waits for the receipt, as
+ * My Invoices says (erp_storefront_paid_ids()).
  *
  * @param array $invoice  grand_total, paid_total, returned_total (kurus),
  *                        exchange_asked (erp_exchange_orders_asked()) or none,
+ *                        orders_asked (erp_mail_invoice_orders_asked()) or none,
  *                        order_paid or none
  * @return int  kurus, never below 0
  */
@@ -518,7 +540,9 @@ function erp_mail_invoice_amount_due($invoice)
 
     $open = max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
 
-    return isset($invoice['exchange_asked']) ? min($open, (int) $invoice['exchange_asked']) : $open;
+    $at_most = $invoice['exchange_asked'] ?? $invoice['orders_asked'] ?? null;
+
+    return ($at_most !== null) ? min($open, (int) $at_most) : $open;
 }
 
 /**
