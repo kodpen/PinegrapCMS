@@ -34,7 +34,7 @@ function _workspace_mail_phone_holder_run(array $steps, $transport)
 	}
 
 	$pipes = array();
-	$process = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/workspace_mail_phone_holder_run.php'), array(array('pipe', 'r'), array('pipe', 'w'), array('redirect', 1)), $pipes);
+	$process = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/workspace_mail_phone_holder_run.php') . ' 2>&1', array(array('pipe', 'r'), array('pipe', 'w')), $pipes);
 	fwrite($pipes[0], json_encode($steps));
 	fclose($pipes[0]);
 	$said = stream_get_contents($pipes[1]);
