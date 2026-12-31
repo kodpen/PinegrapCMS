@@ -639,7 +639,7 @@ foreach ($lines as $line) {
     if (($line['order_heading'] ?? '') !== '') {
         $output_lines .= '
         <tr>
-            <th colspan="' . $output_line_columns . '" scope="colgroup" class="align-middle fg-secondary">' . h($line['order_heading']) . '</th>
+            <th colspan="' . $output_line_columns . '" scope="rowgroup" class="align-middle fg-secondary">' . h($line['order_heading']) . '</th>
         </tr>';
     }
 

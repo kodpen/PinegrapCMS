@@ -77,7 +77,7 @@ function pg_order_search_reference_code($text)
  * The orders an ERP paper was made for, by the whole number printed on it:
  * the invoice's or the return's own or the one the revenue administration
  * gave it, or the delivery note's. '' when the text cannot be one: a number
- * of a series holds letters and digits and no space. Pure.
+ * of a series holds letters and digits and no space.
  *
  * @param mixed $text
  * @return string '' or an SQL condition on orders
