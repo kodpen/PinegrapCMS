@@ -12,7 +12,7 @@ description: Start file of the visual designer's Publish sheet and its Publish c
 - Owner (2026-11-24): the check goes in, no new bar button, defaults need no choice, parts load on first use (`designer-light-and-simple.md`). No table or column: what a page keeps (an ignored finding's reason) lives in its tree.
 - Owner (2026-12-12): the sheet strained (a missing H1 took minutes, a page was hard to see on the site after saving); it was redrawn for ease and the drawing approved (`workflow/decisions-made-product-219.md`). A finding that blocks nothing is a suggestion, shown quietly; only a blocking one is red.
 - Kept by that redraw: which pages open ticked, what Publish writes, the hold of an unticked changed page, the blocking table, "Publish anyway" and its reason, held rows, the one save and its requests. No table, column, endpoint or bar button was added.
-- No existing check is rewritten: each is read into one finding shape. A check that cannot run says so and blocks nothing. Weight never blocks.
+- No existing check is rewritten: each is read into one finding shape. A check that cannot run says so and blocks nothing; four pages are checked at a time (`designer-publish-check-queue.md`). Weight never blocks.
 
 ## Which file holds what?
 - Pick view (head's count, cards, unchanged row, More, phone sheet): `designer-publish-sheet-pick-view.md`. After publishing ("View page", "Copy link", "View"): `designer-publish-sheet-view-page.md`.

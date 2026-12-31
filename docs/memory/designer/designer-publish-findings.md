@@ -24,7 +24,7 @@ description: The Publish check's finding shape (pg_publish_findings.js): what th
 
 ## What does a failed check give?
 - `audit: false`, `links: false`, `leftovers: false`, or an SEO answer that is `false` or not `status: 'success'`: one `failed` finding in its group (the SEO check gives one in Accessibility and one in Search engines, its message as `detail`), which blocks nothing. A source left out (null) was not asked for and gives none.
-- `summary(found)`: `state` `block`, `look` or `ready` ("n blocking", "n to look at", "Ready"), the counts, and a count per group; failed ones are counted apart and change no state. Sorted by `read()`: blocking first, then the groups' order.
+- `summary(found)`: `state` `block`, `look`, `unread` or `ready`, the counts, and a count per group. Failed ones are counted apart: `unread` (no answer) and `unrendered` (`weight_failed`: the draft did not render). `block` and `look` stay as they are beside them; with nothing else found the state is `unread`, never `ready` (`designer-publish-check-queue.md`). Sorted by `read()`: blocking first, then the groups' order.
 - A page not saved yet and where "Show me" leads for a finding of the page: `designer-publish-page-settings-findings.md`.
 
 Test: `tests/designer_publish_findings_test.php`.
