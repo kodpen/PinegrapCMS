@@ -16,7 +16,7 @@ module: returns_kept_later
 - Open units: the kept units of the returns whose goods are in, less the later returns that are not refused or closed.
 
 ## What does it give back?
-- `pg_return_later_worth()`: the kept units are laid over the first returns in order, and each later return takes the difference of two running sums. So one unit at a time or all at once gives the same total, never above what was taken off.
+- `pg_return_later_worth()`: the kept units are laid over the first returns in order, and each later return takes the difference of two running sums. So one unit at a time or all at once gives the same total, never above what was taken off. A refund that took nothing off leaves nothing to give, and no return invoice opens for such a part.
 - The refund plan's remaining money caps it as any refund. Known limit: a part already refunded by hand on the order's screen, tied to no return, is not recognised; only that cap holds.
 
 ## What of the return invoice?

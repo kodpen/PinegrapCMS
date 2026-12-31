@@ -254,6 +254,18 @@ function test_returns_kept_later_invoice_line_with_coupon_and_tax()
 	pg_assert_same(null, erp_return_part_line(returns_kept_later_test_sold(), $all, 90, array('units' => 1, 'amount' => 1), 'Knob'));
 }
 
+function test_returns_kept_later_hands_over_only_parts_with_money()
+{
+	$figures = array('erp' => array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array()), 'credited' => null, 'map' => array(7 => 51),
+		'source' => array('source' => 'invoice', 'invoice_id' => 3, 'invoice_number' => 'A3'));
+	$handed = function ($amount) use ($figures) {
+		return pg_return_later_hand_off($figures, array(7 => array(90 => array('units' => 1, 'amount' => $amount))));
+	};
+
+	pg_assert_same(array(3, array(51 => 0)), array($handed(720)['invoice_id'], $handed(720)['quantities']));
+	pg_assert_same($figures['erp'], $handed(0), 'its money went back with the set: no return invoice opens');
+}
+
 // Whatever the rounding, the lines of a set never add up to more than it was
 // sold for, nor their taxes to more than its tax.
 function test_returns_kept_later_invoice_lines_add_up()
