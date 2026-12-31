@@ -5,12 +5,13 @@ module: payments
 ---
 
 ## What does a visitor read when Stripe refuses the shop's key?
-- "This payment method is not available.", the sentence PayPal Checkout gives for the same case. Before, the visitor read Stripe's own words about the key ("Invalid API Key provided: sk_live_***…").
-- `pg_payment_stripe_call_error($call, $setup)` picks it for the calls a visitor waits for: the payment, the Customer of a subscription's first payment, BLIK, and a card saved without a payment (Customer and SetupIntent). Any other refusal goes on to `pg_payment_stripe_visitor_error()`.
+- "This payment method is not available.", as PayPal Checkout says.
+- `pg_payment_stripe_call_error($call, $setup)` picks it for the calls a visitor waits for: the payment, the Customer of a subscription's first payment, BLIK, and a card saved without a payment (Customer, SetupIntent, and its reading after the bank's page, #23852). Any other refusal goes on to `pg_payment_stripe_visitor_error()`.
 - A new call whose refusal a visitor reads uses `pg_payment_stripe_call_error()`, never `pg_payment_stripe_visitor_error()` with the call's message.
 
 ## When does a visitor read Stripe's own words?
-- Architect (2026-12-30): only when the error's `type` is `card_error`. Another type, or none, reads "The payment was not accepted."; before, the buyer read "No such confirmationtoken: …" or "Your account cannot currently make live charges."
+- Architect (2026-12-30): only when the error's `type` is `card_error`. Another type, or none, reads "The payment was not accepted."
+- A card saved without a payment (`pg_payment_stripe_setup_error()`): where a payment reads that general sentence, "Your card could not be saved. Please try again or use another card." (#23852).
 - `pg_payment_stripe_visitor_error($code, $message, $type)` decides, in this order: the site's sentence for a known code (`pg_payment_stripe_known_error()`), Stripe's words for a `card_error`, the general sentence.
 - `last_payment_error` and `last_setup_error` carry a `type` of their own, passed the same way.
 - Stripe (classic), `submit_order.php`: `pg_payment_stripe_classic_error($exception)` reads the bundled library's exception and follows the same rule, a refused key included.
