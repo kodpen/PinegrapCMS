@@ -3233,8 +3233,9 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // proposed (a canvas or live page made or edited is done, not
         // proposed):
         // nothing was changed, and the words must not say so. The fields of
-        // the Site keeper's second check are no such words: its start alone
-        // sets the mark (ws_keeper_second_start()).
+        // the Site keeper's second check and of the writer's second try are
+        // no such words: their starts alone set the mark
+        // (ws_keeper_second_start(), ws_keeper_try_start()).
         $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer the request alone, without a word on whether anything was changed.');
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {

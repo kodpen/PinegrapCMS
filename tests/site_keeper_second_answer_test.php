@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the answer of the Site keeper's second check on its way through
- * ws_ai_finish_answer(): its fields are data, so a word of a reason ("removed")
- * is not read as a claim of the assistant's own work. Every other answer is.
+ * Tests for the answers of the Site keeper's second check and of the writer's
+ * second try on their way through ws_ai_finish_answer(): their fields are data,
+ * so a word in them ("removed") is not read as a claim of the assistant's own
+ * work. Every other answer is.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -79,7 +81,7 @@ PHP
 	);
 }
 
-/** What the check's own start puts into its state, beside the conversation. */
+/** What the two starts put into their state, beside the conversation. */
 function site_keeper_second_answer_test_mark()
 {
 	return array('answer_is_data' => 1);
@@ -168,7 +170,35 @@ function test_site_keeper_second_answer_one_that_cannot_be_read_still_holds()
 	}
 }
 
-// The mark is set in one place, the start of the check, and read in one.
+// The writer's replacements quote the article: a sentence with such a word is
+// taken out at the first answer.
+function test_site_keeper_second_answer_a_word_of_a_replacement_is_no_claim()
+{
+	$values = array('head' => 'An oak table', 'body' => '<p>The table folds. The old varnish is removed first. It stands on four legs.</p>');
+	$roles = array('head' => 'title', 'body' => 'text');
+	$text = ws_keeper_try_said(array(array('field' => 'f2', 'from' => ' The old varnish is removed first.', 'to' => '')));
+	$ran = site_keeper_second_answer_test_run(array(
+		'marked'   => array('job' => 7, 'text' => $text, 'state' => site_keeper_second_answer_test_mark()),
+		'unmarked' => array('job' => 7, 'text' => $text, 'state' => array()),
+		'words'    => array('job' => 7, 'text' => 'I have removed the sentence.', 'state' => site_keeper_second_answer_test_mark()),
+		'no list'  => array('job' => 7, 'text' => ws_keeper_try_said('removed'), 'state' => site_keeper_second_answer_test_mark()),
+	));
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array('done', null), array($ran['marked']['done'], $ran['marked']['told']));
+	pg_assert_same('<p>The table folds. It stands on four legs.</p>', ws_keeper_try_edited($values, $roles, $ran['marked']['said'])['body'] ?? null);
+	pg_assert_same('step', $ran['unmarked']['done']);
+
+	foreach (array('words', 'no list') as $name) {
+		pg_assert_same('done', $ran[$name]['done'], $name);
+		pg_assert_same(null, ws_keeper_try_edited($values, $roles, $ran[$name]['said']), $name . ': no second text comes of it');
+	}
+}
+
+// The mark is set by the starts of the check and of the try, and read in one place.
 function test_site_keeper_second_answer_nobody_else_sets_the_mark()
 {
 	$places = array();
@@ -186,7 +216,8 @@ function test_site_keeper_second_answer_nobody_else_sets_the_mark()
 	}
 
 	ksort($places);
-	pg_assert_same(array('ai.php' => 1, 'site_keeper_second.php' => 1), $places);
+	pg_assert_same(array('ai.php' => 1, 'site_keeper_second.php' => 1, 'site_keeper_second_try.php' => 1), $places);
 	pg_assert_same(1, substr_count(pg_test_function_source('ws_ai_finish_answer'), "empty(\$state['answer_is_data'])"), 'read here');
 	pg_assert_same(1, substr_count(pg_test_function_source('ws_keeper_second_start'), "\$state['answer_is_data'] = 1;"), 'set here');
+	pg_assert_same(1, substr_count(pg_test_function_source('ws_keeper_try_start'), "\$state['answer_is_data'] = 1;"), 'and here');
 }
