@@ -1483,7 +1483,8 @@ function ws_change_value($field, $value)
 
         case 'lines':
             // [at most, longest]. A list, or lines in one text; the empty list
-            // takes them all away.
+            // takes them all away. An entry said twice is one, except in a
+            // field marked 'each', whose own check tells of it.
             if (is_object($value) || (!is_array($value) && !is_scalar($value) && ($value !== null))) {
                 return null;
             }
@@ -1505,7 +1506,7 @@ function ws_change_value($field, $value)
                     return null;
                 }
 
-                if (!in_array($line, $lines, true)) {
+                if ((($field[4] ?? '') === 'each') || !in_array($line, $lines, true)) {
                     $lines[] = $line;
                 }
             }

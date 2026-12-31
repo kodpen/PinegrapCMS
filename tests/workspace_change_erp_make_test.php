@@ -81,6 +81,20 @@ function test_workspace_change_erp_make_reads_a_line()
 	pg_assert_same(array(), ws_erp_make_lines(array()));
 }
 
+// Two equal lines were merged into one: 48 boxes were used and 24 left the stock.
+function test_workspace_change_erp_make_keeps_a_line_named_twice_to_refuse_it()
+{
+	$field = array('lines', array(200, 40), 'What went in', '', 'each');
+
+	pg_assert_same(array('79 x 24', '79 x 24'), ws_change_value($field, array('79 x 24', '79 x 24')), 'erp_make_check() refuses the second one');
+	pg_assert_same(array('79 x 24', '80 x 1'), ws_change_value($field, "79 x 24, 80 x 1\n"));
+	pg_assert_same(array('a'), ws_change_value(array('lines', array(5, 10), 'Choices', ''), array('a', 'a')), 'a list of choices holds each once');
+
+	foreach (array('What went in', 'What came out') as $side) {
+		pg_assert_contains("lang('" . $side . "'), '', 'each')", pg_test_function_source('ws_erp_make_kinds'));
+	}
+}
+
 function test_workspace_change_erp_make_input_is_the_erps()
 {
 	pg_assert_same(array(

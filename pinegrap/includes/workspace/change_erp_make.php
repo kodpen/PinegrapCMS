@@ -75,8 +75,8 @@ function ws_erp_make_kinds()
             'cancel_reason' => array('text', 255, lang('Reason'), 'cancel_reason'),
         ),
         'create'     => array(
-            'used'      => array('lines', array($most, 40), lang('What went in'), ''),
-            'made'      => array('lines', array($most, 40), lang('What came out'), ''),
+            'used'      => array('lines', array($most, 40), lang('What went in'), '', 'each'),
+            'made'      => array('lines', array($most, 40), lang('What came out'), '', 'each'),
             'make_date' => array('date', 0, lang('Date'), ''),
             'share_by'  => array('enum', array('weight', 'quantity'), lang('Cost shared by'), ''),
             'note'      => array('text', 255, lang('Note'), ''),
