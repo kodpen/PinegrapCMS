@@ -342,7 +342,7 @@ function api_storefront_confirm_place($shopper, $params) {
 // POST /storefront/checkout/confirm
 function api_storefront_checkout_confirm($params) {
 
-	$shopper = api_storefront_checkout_open();
+	$shopper = api_storefront_checkout_open(true);
 
 	if (!api_storefront_checkout_started(api_storefront_checkout_row($shopper['order_id']))) {
 

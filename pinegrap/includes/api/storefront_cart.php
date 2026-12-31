@@ -205,8 +205,9 @@ function api_storefront_cart_rehearsed() {
 // The cart is held for the call, so that two calls on one cart follow each
 // other, and is closed while it is being paid for, as it is on the website. A
 // guest's cart sent beside a customer token becomes the customer's
-// (api_storefront_cart_join()), but not in a rehearsal.
-function api_storefront_cart_open($required = true) {
+// (api_storefront_cart_join()), but not in a rehearsal. $places: the call
+// places the order (api_storefront_cart_hold()).
+function api_storefront_cart_open($required = true, $places = false) {
 
 	$shopper = api_storefront_shopper();
 	$order = api_storefront_cart_of_token();
@@ -246,7 +247,7 @@ function api_storefront_cart_open($required = true) {
 
 	}
 
-	$order = api_storefront_cart_hold($order);
+	$order = api_storefront_cart_hold($order, $places);
 	$joined = false;
 
 	if ($guest && ($shopper['kind'] === 'customer') && !api_storefront_cart_rehearsed()) {
@@ -294,13 +295,25 @@ function api_storefront_cart_payment_look() {
 
 // Holds the cart until the call ends and reads it again: what was read before
 // the wait may have been ordered, or have changed hands, in it.
-function api_storefront_cart_hold($order) {
+//
+// The call that places the order asks the payment service itself, and an
+// earlier payment found taken completes the order, as a second press does on
+// the website: the first confirm may have got no answer. Not in a rehearsal,
+// and not with a gift card among the lines, which no application makes.
+function api_storefront_cart_hold($order, $places = false) {
 
 	$order_id = (int)$order['id'];
 
+	if ($places) {
+
+		require_once(dirname(__FILE__) . '/resources/storefront_checkout.php');
+		$places = !api_storefront_cart_rehearsed() && (api_storefront_checkout_unsupported($order_id) === array());
+
+	}
+
 	api_storefront_cart_lock('SELECT GET_LOCK(' . pg_payment_order_lock_name($order_id) . ', 10)');
 
-	$state = pg_order_under_payment($order_id, api_storefront_cart_payment_look());
+	$state = pg_order_under_payment($order_id, $places ? array() : api_storefront_cart_payment_look(), $places);
 	$held = api_storefront_cart_row($order_id);
 
 	if (($state === 'taken') || !api_storefront_cart_is_open($held)) {

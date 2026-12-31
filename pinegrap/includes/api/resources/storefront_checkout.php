@@ -579,10 +579,10 @@ function api_storefront_checkout_write($order_id, $params, $order, $values, $act
 
 }
 
-// The cart of a call that changes its checkout.
-function api_storefront_checkout_open() {
+// The cart of a call that changes its checkout, or places its order.
+function api_storefront_checkout_open($places = false) {
 
-	$shopper = api_storefront_cart_open();
+	$shopper = api_storefront_cart_open(true, $places);
 	api_storefront_cart_limit($shopper);
 
 	if (!api_storefront_checkout_filled($shopper['order_id'])) {

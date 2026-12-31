@@ -105,12 +105,29 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has() { return true; }
 function pg_encryption_key_own() { return 'key'; }
 function pg_payment_order_lock_name($order_id) { return "'cart'"; }
-function pg_order_under_payment($order_id, $io) { return S::$says['payment'] ?? 'free'; }
+function pg_order_under_payment($order_id, $io, $ask_again = false)
+{
+	if ((S::$says['payment'] ?? '') !== 'paid') {
+		return S::$says['payment'] ?? 'free';
+	}
+
+	// A payment found taken: without a stand-in the site's own completion.
+	S::$steps[] = $ask_again ? 'service asked' : 'kept answer';
+
+	if (isset($io['complete'])) {
+		return ($io['complete'](array('id' => $order_id), array(), 'stripe')['status'] === 'completed') ? 'taken' : 'open';
+	}
+
+	S::$pdo->exec("UPDATE orders SET status = 'complete', order_number = 1001 WHERE id = " . (int) $order_id);
+
+	return 'taken';
+}
+function api_storefront_checkout_unsupported($order_id) { return S::$says['gift card line'] ?? array(); }
 function pg_buyer($set = null) { return array('id' => 0); }
 function pg_market_cart_place($set) {}
 
 // The checkout, as storefront_checkout.php answers it.
-function api_storefront_checkout_open() { return api_storefront_cart_open(); }
+function api_storefront_checkout_open($places = false) { return api_storefront_cart_open(true, $places); }
 function api_storefront_checkout_row($order_id) { return array('billing_email_address' => 'a@example.com'); }
 function api_storefront_checkout_started($order) { return true; }
 function api_storefront_checkout_state($order_id, $messages = array(), $credit = true)
@@ -285,6 +302,16 @@ $out['two at once'][] = sent();
 $out['two at once'][] = count(preg_grep('/^placed/', S::$steps));
 fresh();
 $out['one after the other'] = array(sent(), sent(), count(preg_grep('/^placed/', S::$steps)));
+
+// A first confirm whose charge got no answer had taken the money.
+$out['paid before'] = asked(array('payment' => 'paid'));
+$out['paid before, rehearsed'] = (function () {
+	fresh(array('payment' => 'paid'));
+	S::$dry = true;
+
+	return array(sent(), S::$pdo->query('SELECT status FROM orders')->fetchColumn());
+})();
+$out['paid before, a gift card line'] = asked(array('payment' => 'paid', 'gift card line' => array('line')));
 
 // The write found the order taken: nothing is placed twice.
 $out['taken at the write'] = asked(array('complete' => array('status' => 'nothing')));

@@ -100,6 +100,18 @@ function test_storefront_confirm_two_calls_at_once_make_one_order()
 	pg_assert_same('410 cart_closed number 1001', $run['taken at the write'][0], 'the write finds the order taken');
 }
 
+// The first confirm was told to wait for the store: asked again, the payment
+// turns out to be taken and the order is placed, as a second press does on the
+// website.
+function test_storefront_confirm_after_a_lost_answer_places_the_paid_order()
+{
+	$run = _storefront_confirm_run();
+
+	pg_assert_same(array('410 cart_closed number 1001', array('service asked')), $run['paid before'], 'nothing is charged again');
+	pg_assert_same(array('409 cart_being_paid', 'incomplete'), $run['paid before, rehearsed'], 'a rehearsal places nothing');
+	pg_assert_same('409 cart_being_paid', $run['paid before, a gift card line'][0], 'no call of an application makes a gift card');
+}
+
 function test_storefront_confirm_a_retry_is_told_by_the_token_of_the_ordered_cart()
 {
 	pg_assert_same(array(1, '410 cart_closed number 1001', '401 cart_token_invalid', '401 cart_token_expired'), _storefront_confirm_run()['token']);

@@ -152,7 +152,7 @@ function api_storefront_pay_confirm_route($route) {
 
 	$route['description'] = str_replace(
 		array('Places the order of a checkout that is paid offline or for which nothing is due,', 'the method is not offered, or goes through a payment service, which this API does not start yet.'),
-		array('Places the order of a checkout that is paid offline, with a card in the payment service\'s own fields, or for which nothing is due,', 'the method is not offered, or only the website takes it. For a card, total is the one of POST /storefront/checkout/payment-intent, payment_token is needed, and so is an Idempotency-Key (400 idempotency_key_required). 409 payment_unclear: the service gave no clear answer or took money the order could not be completed with; the shop is told, and the shopper should not pay again before it has looked.'),
+		array('Places the order of a checkout that is paid offline, with a card in the payment service\'s own fields, or for which nothing is due,', 'the method is not offered, or only the website takes it. For a card, total is the one of POST /storefront/checkout/payment-intent, payment_token is needed, and so is an Idempotency-Key (400 idempotency_key_required). 409 payment_unclear: the service gave no clear answer or took money the order could not be completed with; the shop is told, and the shopper should not pay again before it has looked. A later confirm asks the service about that payment first: 410 cart_closed with order_number, it was taken and the order is placed; 409 cart_being_paid, still not known; nothing is charged beside it.'),
 		$route['description']);
 	$route['details'] .= ' For a card, payment_status is paid, held (the shop takes the money later) or settling (the service reports it later).';
 
