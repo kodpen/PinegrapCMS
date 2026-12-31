@@ -341,7 +341,7 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
         }
 
         $email = (string) $row['customer_email'];
-        $contact_id = (int) $row['contact_id'];
+        $contact_id = pg_contact_since_of('ws_mail_conversations', $id, $row['contact_id']);
     } elseif ($kind === 'erp_quote') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quote_person.php');
         $person = ws_flow_quote_person($owner, $id);
@@ -370,11 +370,15 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
                     return array('error' => ws_flow_marketplace_buyer_line()) + $none;
                 }
 
+                if (is_array($row)) {
+                    $row['contact_id'] = pg_contact_since_of('orders', $id, $row['contact_id']);
+                }
+
                 break;
 
             case 'form':
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
-                $row = array('email' => (string) get_submitter_email_address((int) $id), 'contact_id' => (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'"));
+                $row = array('email' => (string) get_submitter_email_address((int) $id), 'contact_id' => pg_contact_since_of('forms', $id, (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'")));
                 break;
 
             case 'booking':

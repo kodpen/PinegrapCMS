@@ -528,7 +528,7 @@ function pg_calendar_event_notice_holders($event_id, array $dates = array())
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN user ON (orders.user_id > 0) AND (user.user_id = orders.user_id)
-        " . ($counter ? "LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)" : "") . "
+        " . ($counter ? "LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)" . pg_contact_since_sql('orders', null) : "") . "
         WHERE (" . $where . ")
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
             AND (order_items.quantity > " . pg_calendar_event_returned_sql() . ")

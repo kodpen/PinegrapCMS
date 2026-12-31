@@ -468,7 +468,7 @@ function pg_volunteer_reminders_run($now)
 
         foreach ((array) db_items("SELECT volunteers.id, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteer_signups
             INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id
-            LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+            LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
             WHERE volunteer_signups.shift_id = '" . (int) $shift['id'] . "' AND volunteer_signups.state = 'signed' AND volunteers.state <> 'left'") as $person) {
             $told += (pg_volunteer_send($programme, $shift, $person, 'reminder', $allowed, $provider) !== '') ? 1 : 0;
         }
@@ -523,7 +523,7 @@ function pg_volunteer_document_notices_run($today)
         FROM volunteer_documents
         INNER JOIN volunteers ON volunteers.id = volunteer_documents.volunteer_id
         INNER JOIN volunteer_programmes ON volunteer_programmes.id = volunteers.programme_id
-        LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        LEFT JOIN contacts ON (contacts.id = volunteers.contact_id)" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteers.state <> 'left' AND volunteer_documents.notice_sent < 3
             AND volunteer_documents.valid_until >= '" . escape($today) . "' AND volunteer_documents.valid_until <= '" . escape(pg_volunteer_add_days($today, 30)) . "'
             AND NOT EXISTS (SELECT 1 FROM volunteer_documents AS newer WHERE newer.volunteer_id = volunteer_documents.volunteer_id

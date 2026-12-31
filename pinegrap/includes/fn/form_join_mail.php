@@ -32,7 +32,7 @@ function pg_form_join_mail_groups($contact_id, $group_id)
     $since = time() - pg_fs_ttl();
     $from = "FROM forms
         INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id";
-    $where = "WHERE (forms.contact_id = '" . (int) $contact_id . "')
+    $where = "WHERE (forms.contact_id = '" . (int) $contact_id . "')" . pg_contact_since_sql('forms', $contact_id) . "
             AND (custom_form_pages.double_opt_in = 1)"
             . (((int) $group_id > 0) ? " AND (custom_form_pages.contact_group_id = '" . (int) $group_id . "')" : '') . "
             AND ((forms.submitted_timestamp >= '" . $since . "')" . (pg_form_payment_ready() ? " OR (forms.paid_at >= '" . $since . "')" : '') . ")";

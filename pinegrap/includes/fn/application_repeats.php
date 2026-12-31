@@ -71,7 +71,8 @@ function pg_application_submitter_address(array $contact_answers, $account_email
 /**
  * One entry as pg_application_repeat_rows() gives it. Pure.
  *
- * @param array $row             the entry with its submission's account
+ * @param array $row             the entry with its submission's account; contact_earlier
+ *                               when its contact number was somebody else's then
  * @param array $contact_answers answers of the fields connected to the contact's e-mail address
  * @param array $field_answers   answers of every e-mail field
  * @return array
@@ -80,9 +81,18 @@ function pg_application_repeat_row(array $row, array $contact_answers, array $fi
 {
     $staff = ($row['user_role'] !== null) && (((int) $row['user_role'] < 3) || ($row['user_manage_forms'] === 'yes'));
     $contact_id = (int) $row['contact_id'];
+    $typed = $staff && ($contact_id !== (int) $row['user_contact']);
+
+    // An earlier holder of the contact number: nothing of today's holder, and
+    // for an entry staff typed in nothing of staff either.
+    if (!empty($row['contact_earlier'])) {
+        $row['contact_email'] = '';
+        $row['user_email'] = $typed ? '' : $row['user_email'];
+        $contact_id = 0;
+    }
 
     // Typed in by staff for a customer: the customer's address, not staff's.
-    $customer_email = ($staff && ($contact_id !== (int) $row['user_contact'])) ? (string) ($row['contact_email'] ?? '') : '';
+    $customer_email = $typed ? (string) ($row['contact_email'] ?? '') : '';
 
     return array(
         'id' => (int) $row['id'],
@@ -113,6 +123,7 @@ function pg_application_repeat_rows(array $program)
     $entry = null;
     $result = db_q("SELECT application_entries.id, application_entries.form_id, application_entries.decision, application_entries.mailed_at,
             forms.reference_code, forms.user_id, forms.contact_id,
+            NOT ((1 = 1)" . pg_contact_since_sql('forms', null) . ") AS contact_earlier,
             user.user_email, user.user_role, user.user_manage_forms, user.user_contact, contacts.email_address AS contact_email,
             form_fields.contact_field, form_fields.type AS field_type, form_data.id AS answer_id, form_data.data AS answer
         FROM application_entries

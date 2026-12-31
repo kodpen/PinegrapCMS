@@ -105,6 +105,18 @@ $out['asked_unpaid'] = array(
 	$count(function () { pg_contact_since_rows('orders', array(array('id' => 21, 'contact_id' => 10, 'order_date' => 0))); }),
 );
 
+$out['of'] = array(
+	pg_contact_since_of('orders', 1, 10),
+	pg_contact_since_of('forms', 1, 7),
+	pg_contact_since_of('forms', 2, 7),
+	pg_contact_since_of('forms', 99, 7),
+	pg_contact_since_of('forms', 1, 0),
+);
+$out['asked_of'] = array(
+	$count(function () { pg_contact_since_of('forms', 1, 7); }),
+	$count(function () { pg_contact_since_of('forms', 1, 10); }),
+);
+
 // The trail grows past the lines read again each time.
 $fill = $pdo->prepare('INSERT INTO audit_log (id, created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $fill->execute(array(5000, 1900, 'order', 1, 'update', '', ''));

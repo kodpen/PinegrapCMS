@@ -22,7 +22,7 @@ module: contact_number_since
 - Architect (2026-12-31): a record of an earlier holder takes nothing from today's holder's card. Where the record holds an address or name of its own, that is used; where it does not, nothing is sent, and the log or record the place already has says why.
 - `pg_contact_since_of($table, $id, $contact_id)`: the contact a record may be read with, 0 when it is an earlier holder's. No extra query for a number never given again.
 - `create_auto_email_campaigns()` is told the record in `record`, `array($table, $id)`; it asks once for every caller.
-- A place that reads a card by a record's contact number stands in the closed list of `tests/contact_card_readers_test.php`, as asking or with why it need not; a new one turns the test red.
+- A place that reads a card by a record's contact number asks, or stands in the closed list of `tests/contact_card_readers_test.php` (`given`, `fact`, `next`: still to ask); a new one turns the test red.
 
 ## Which rows does a reader keep all the same?
 - A marketing refusal: it goes on stopping mail and SMS under the number. A permission does not go on.

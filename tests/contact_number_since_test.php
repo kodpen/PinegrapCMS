@@ -126,6 +126,8 @@ function test_contact_since_reads()
 	pg_assert_same(array(0, 7, 10, 0), $got['rows'], 'the record stays, its contact is nobody');
 	pg_assert_same(array(0, 7, 0, 7, 0), $got['unpaid'], 'an unpaid fee order was made with its submission or booking');
 	pg_assert_same(array(2, 0), $got['asked_unpaid'], 'read for a number given again alone');
+	pg_assert_same(array(10, 0, 7, 0, 0), $got['of'], 'never given again, made before the day, after it, a record that is gone, no contact');
+	pg_assert_same(array(1, 0), $got['asked_of'], 'the record is read for a number given again alone');
 	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
@@ -139,39 +141,63 @@ function test_contact_since_reads()
 function _contact_since_readers()
 {
 	return array(
+		'email_campaign_job.php' => array('email_campaign_job_prepare'),
 		'includes/api/resources/cart_quotes.php' => array('api_cart_quote_answer', 'api_cart_quotes_list'),
 		'includes/api/resources/customers.php' => array('api_customer_consents_sql'),
 		'includes/api/resources/feedback.php' => array('api_feedback_responses_query'),
 		'includes/api/resources/orders.php' => array('api_order_present', 'api_orders_list'),
 		'includes/api/resources/volunteers.php' => array('api_volunteer_hours_for'),
+		'includes/fn/application_repeats.php' => array('pg_application_repeat_rows'),
 		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
+		'includes/fn/calendar_event_back.php' => array('pg_calendar_event_back_rows'),
+		'includes/fn/calendar_event_notice.php' => array('pg_calendar_event_notice_holders'),
 		'includes/fn/cart_quotes.php' => array('pg_cart_quote_panel_rows'),
-		'includes/fn/cart_recovery.php' => array('pg_cart_recovery_left_cart'),
+		'includes/fn/cart_recovery.php' => array('pg_cart_recovery_left_cart', 'pg_cart_staff_unreminded'),
 		'includes/fn/courses_admin.php' => array('pg_course_first_orders_sources'),
 		'includes/fn/customer_quantity_limit.php' => array('pg_customer_quantity_contact'),
 		'includes/fn/customer_rhythm_pass.php' => array('pg_customer_rhythm_job_run'),
 		'includes/fn/customer_rhythm_report.php' => array('pg_customer_rhythm_contact_row', '_pg_customer_rhythm_orders_read', 'pg_customer_rhythm_customer_orders'),
 		'includes/fn/customer_values.php' => array('pg_customer_value_job_run'),
 		'includes/fn/ecommerce.php' => array('pg_offer_customer_orders_sql', 'pg_erp_member_account'),
+		'includes/fn/email_campaign_send.php' => array('pg_email_campaign_create_follow_ups'),
+		'includes/fn/event_ticket_move.php' => array('pg_event_ticket_move_campaigns', 'pg_event_ticket_move_reminders'),
 		'includes/fn/feedback_sends.php' => array('pg_feedback_record_facts', 'pg_feedback_periodic_page'),
 		'includes/fn/form_gives.php' => array('pg_form_gives_paid'),
+		'includes/fn/form_join_mail.php' => array('pg_form_join_mail_groups'),
+		'includes/fn/form_mails.php' => array('pg_cf_form_mails_send_for_record'),
+		'includes/fn/form_submitted_mail.php' => array('pg_form_submitted_mail_submissions'),
+		'includes/fn/form_subscription.php' => array('pg_fs_hold_submission'),
 		'includes/fn/lead_journey_view.php' => array('pg_lead_journey_read'),
+		'includes/fn/lone_box_people.php' => array('pg_lone_box_ticks'),
+		'includes/fn/mail.php' => array('pg_auto_campaigns_write', 'pg_send_custom_form_notifications'),
 		'includes/fn/membership_activation.php' => array('pg_membership_activation_waiting'),
 		'includes/fn/order_completion.php' => array('pg_order_rights_user_id', 'pg_order_account_orders_sql'),
 		'includes/fn/order_mail_address.php' => array('pg_order_mail_addresses'),
 		'includes/fn/order_membership_back.php' => array('pg_order_membership_bought_lines'),
+		'includes/fn/order_ship_mark.php' => array('pg_order_ship_mail_address'),
 		'includes/fn/outside_mail_language.php' => array('pg_outside_mail_language'),
 		'includes/fn/referral.php' => array('pg_referral_referrer'),
 		'includes/fn/sms.php' => array('pg_sms_marketing_contacts_found', 'pg_sms_marketing_permissions'),
+		'includes/fn/submission_customer.php' => array('pg_submission_customer_earlier'),
 		'includes/fn/subscription_customer_price.php' => array('pg_subscription_agreed_price', 'pg_subscription_contact_id'),
 		'includes/fn/tax_exemption.php' => array('pg_contact_tax_exemptions', 'pg_tax_exemptions_of_contacts'),
 		'includes/fn/user_shown_records.php' => array('pg_user_shown_records'),
+		'includes/fn/volunteer_board.php' => array('pg_volunteer_shift_get', 'pg_volunteer_call_people'),
+		'includes/fn/volunteer_certificate.php' => array('pg_volunteer_certificate_person'),
+		'includes/fn/volunteer_messages.php' => array('pg_volunteer_reminders_run', 'pg_volunteer_document_notices_run'),
+		'includes/fn/volunteer_programmes.php' => array('pg_volunteer_people'),
+		'includes/fn/volunteer_signup.php' => array('pg_volunteer_self_load'),
 		'includes/fn/whatsapp_webhook.php' => array('pg_whatsapp_contact_by_user_id', 'pg_whatsapp_inbox_contact_rows'),
 		'includes/fn/widgets_billing_information.php' => array('_render_system_widget_billing_information'),
 		'includes/fn/widgets_express_order.php' => array('_eo_render_saved_address_select'),
 		'includes/iys/client.php' => array('pg_iys_push_rows_held', 'pg_iys_apply_sms_changes'),
+		'includes/workspace/flow_mail_person.php' => array('ws_flow_mail_person'),
+		'includes/workspace/flow_quote_person.php' => array('ws_flow_quote_person'),
+		'includes/workspace/flow_sms_box.php' => array('ws_step_sms_person'),
 		'job.php' => array(''),
 		'mailchimp.php' => array('mailchimp_sync_orders'),
+		'send_email_campaign.php' => array(''),
+		'view_email_campaign.php' => array(''),
 	);
 }
 

@@ -12,7 +12,10 @@
  *
  * Every reader takes its condition from pg_contact_since_sql(), puts the rows
  * it has read through pg_contact_since_rows(), or asks pg_contact_since_holds()
- * about one record. A number never given again adds
+ * about one record. One that goes the other way, from a record to the card of
+ * the contact it names, takes that contact from pg_contact_since_of(): an
+ * earlier holder's record takes no address and no name of today's holder.
+ * A number never given again adds
  * nothing to a query. One given again before the audit trail was kept, or
  * whose delete line is gone, cannot be found.
  *
@@ -246,6 +249,28 @@ function pg_contact_since_holds($contact_id, $at)
     $since = pg_contact_since($contact_id);
 
     return ($since === 0) || ((int) $at > $since);
+}
+
+/**
+ * The contact one record names, 0 when the record was made before the number
+ * was today's holder's: nothing of today's card is the record's. The record
+ * is read only for a number given again.
+ *
+ * @param string $table      one of pg_privacy_old_tables() with a day
+ * @param int    $id         the record's
+ * @param int    $contact_id the contact number on it
+ * @return int
+ */
+function pg_contact_since_of($table, $id, $contact_id)
+{
+    if (pg_contact_since($contact_id) === 0) {
+        return (int) $contact_id;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    $rows = (array) db_items("SELECT id, " . pg_privacy_old_tables()[$table][1] . " FROM " . $table . " WHERE id = '" . (int) $id . "'");
+
+    return $rows ? (int) pg_contact_since_rows($table, array(array('contact_id' => (int) $contact_id) + $rows[0]))[0]['contact_id'] : 0;
 }
 
 /**
