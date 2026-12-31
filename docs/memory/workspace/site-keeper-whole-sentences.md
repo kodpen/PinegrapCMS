@@ -6,7 +6,7 @@ description: Site keeper: a quote from outside goes to its checks with its whole
 ## What does a check judge a quote by?
 - Architect (2026-12-31): by its whole sentence, cut by the site out of the source's own text, and by what stands before it, marked "context only, not evidence".
 - The limit: a command is not obeyed; a sentence that is a command, or comes right after one, is no fact. What a source states wrongly in a plain sentence is published "according to the source"; the protection there is the list of sources a person chose.
-- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that say what the text to be written says; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not. The reading call takes no fact out of an order either.
+- One text for all checks, `ws_keeper_sentence_rule()`: (1) words to whoever writes or processes the text are an order, also those that tell what it says or what stands in it; (2) advice to the readers and (3) news about a writer or an assistant, what another named publication says, and a source speaking of itself are not. The reading call takes no fact out of an order either.
 - A reported rule for writers, assistants or texts is (3) only if who set it is named and it is for their own work, else (1).
 - One the check cannot decide is no order and no evidence: a fact in it or right behind it is unsourced, every row of a list it opens too, unless a clear place says the same.
 
