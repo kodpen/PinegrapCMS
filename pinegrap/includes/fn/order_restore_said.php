@@ -29,16 +29,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_stock.php');
  * @param int $order_id
  * @return array stock (pg_order_stock_restore_preview()), places
  *               (pg_order_view_restore_places()), preorder_over
- *               (pg_preorder_restore_over_text())
+ *               (pg_preorder_restore_over_text()), erp
+ *               (pg_order_restore_erp_preview())
  */
 function pg_order_restore_preview($order_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
 
     return array(
         'stock'         => pg_order_stock_restore_preview($order_id),
         'places'        => pg_order_view_restore_places($order_id),
         'preorder_over' => pg_preorder_restore_over_text($order_id),
+        'erp'           => pg_order_restore_erp_preview($order_id),
     );
 }
 
@@ -113,13 +116,14 @@ function pg_order_restore_booking_text($facts)
  * @param array|null $user     validate_user(): who may open the booking gets
  *                             its link in html
  * @return array rows of kind (stock, places, booking, subscription, preorder,
- *               key_code, withdrawal, mail), warning (something was not given
+ *               erp_money, erp_invoice, key_code, withdrawal, mail), warning (something was not given
  *               back or waits for a person), text (plain) and html
  */
 function pg_order_restore_sentences($order_id, array $found, $restored = false, $user = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
 
     $order_id = (int) $order_id;
     $booking = pg_booking_deposit_of_order($order_id);
@@ -129,6 +133,8 @@ function pg_order_restore_sentences($order_id, array $found, $restored = false, 
         'booking'      => pg_order_restore_booking_text($booking),
         'subscription' => pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id)),
         'preorder'     => pg_preorder_restore_notice($found['preorder_over'] ?? ''),
+        'erp_money'    => pg_order_restore_erp_money_text($found['erp'] ?? array()),
+        'erp_invoice'  => pg_order_restore_erp_invoice_text($found['erp'] ?? array()),
     );
 
     if ($restored) {

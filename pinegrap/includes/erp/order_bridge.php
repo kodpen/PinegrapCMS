@@ -1865,6 +1865,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // The receipt the payment wrote before there was an invoice.
     erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
 
+    // The money of an invoice returned in full before the order was restored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    erp_order_let_go_money_move($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 
@@ -1887,8 +1891,9 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
  * still empty (erp_waybill_write_back()).
  *
  * An order has one invoice and a note for each address, so every open note
- * takes it. A note written before the invoice names none, or an invoice since
- * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
+ * takes it. A note written before the invoice names none, an invoice since
+ * cancelled (erp_order_flow_waybill_takes_invoice()), or one the restored
+ * order let go of (erp_order_invoices_let_go()). Done by the invoice
  * writer, so every way an order is invoiced - the order screen's card,
  * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
@@ -1904,6 +1909,8 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    $let_go = array_map('intval', array_column(erp_order_invoices_let_go($order_id), 'id'));
     $written_back = array();
 
     foreach ((array) db_items("SELECT id, invoice_id FROM erp_waybills
@@ -1912,7 +1919,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         $old_invoice_id = (int) $waybill['invoice_id'];
         $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
 
-        if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+        if (!in_array($old_invoice_id, $let_go, true) && !erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
             continue;
         }
 

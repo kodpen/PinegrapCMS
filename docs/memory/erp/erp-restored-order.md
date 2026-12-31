@@ -1,7 +1,7 @@
 ---
 name: erp-restored-order
 description: A cancelled order restored after the ERP answered the cancel: money paid back from the order's card, an invoice returned in full, the new invoice and the receipt that closes it (#23946)
-module: order_restore_said
+module: order_restore_erp
 ---
 
 ## Is an order restored whose money was paid back from the ERP card?

@@ -16629,7 +16629,14 @@ function pg_order_restore_refused($order_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    return pg_order_return_paid_spent($order_id);
+    if (pg_order_return_paid_spent($order_id)) {
+        return true;
+    }
+
+    // Paid back from the ERP's card of the order, which writes nothing on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
+
+    return is_array($row) && pg_order_restore_erp_paid_back($order_id);
 }
 
 // Why pg_order_restore_refused() refuses order $order_id, plain text.
@@ -16754,6 +16761,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     }
 
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
+
+    // An invoice returned in full is no invoice of a sale that stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
+    pg_order_restore_erp_free($order_id);
 
     // And sent there again.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');

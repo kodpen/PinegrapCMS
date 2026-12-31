@@ -111,6 +111,7 @@ function test_order_restore_said_list()
 	pg_assert_same(array('subscription'), array_column(array_filter($seen['all'], function ($one) { return !$one['warning']; }), 'kind'), 'the others are warnings');
 	pg_assert_same(array('stock', 'places', 'booking', 'subscription', 'preorder'), array_column($seen['question'], 'kind'), 'the question');
 	pg_assert_same('Lamp: 3 asked, 1 in stock now.', $seen['question'][0]['text']);
+	pg_assert_same(array('erp_money', 'erp_invoice'), array_column($seen['erp'], 'kind'), 'what the ERP already took back');
 	pg_assert_same($booking . ' <a href="edit_booking.php?id=9">Open the booking</a>', $seen['opens'][0]['html'], 'who may open it gets the link');
 	pg_assert_same($booking, $seen['opens not'][0]['html'], 'nobody else');
 }

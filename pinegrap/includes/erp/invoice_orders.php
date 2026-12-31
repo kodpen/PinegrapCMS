@@ -302,7 +302,9 @@ function erp_invoice_is_shared($invoice)
 
 /**
  * The sales invoice an order stands on, cancelled ones left out: its own, or
- * the one it shares with other orders.
+ * the one it shares with other orders. One of its own that was returned in
+ * full and that the order names no more is left out too: the order was
+ * cancelled and restored (erp_order_returned_invoice_free()).
  *
  * @param int $order_id
  * @return int  Invoice id, or 0
@@ -318,6 +320,9 @@ function erp_invoice_of_order($order_id)
     $live = "direction = 'sales' AND doc_type = 'invoice' AND status <> 'cancelled'";
     $invoice_id = (int) db_value("SELECT id FROM erp_invoices
         WHERE order_id = '" . $order_id . "' AND " . $live . "
+          AND NOT (id <> COALESCE((SELECT o.erp_invoice_id FROM orders o WHERE o.id = '" . $order_id . "'), id)
+            AND grand_total <= (SELECT COALESCE(SUM(back.grand_total), -1) FROM erp_invoices back
+                WHERE back.parent_invoice_id = erp_invoices.id AND back.doc_type = 'return' AND back.status <> 'cancelled'))
         LIMIT 1");
 
     if (($invoice_id > 0) || !erp_invoice_line_orders_ready()) {
@@ -325,7 +330,7 @@ function erp_invoice_of_order($order_id)
     }
 
     return (int) db_value("SELECT id FROM erp_invoices
-        WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND " . $live . "
+        WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND order_id <> '" . $order_id . "' AND " . $live . "
         LIMIT 1");
 }
 
