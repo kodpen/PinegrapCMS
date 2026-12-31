@@ -1564,6 +1564,10 @@ function ws_scheduled_rule_input($viewer, $rule)
                 $out['untracked'] = true;
             }
 
+            if (ws_flow_event_takes_days($event)) {
+                $out['days_before'] = pg_event_days_before($rule['days_before'] ?? null);
+            }
+
             if ($info['filter'] === 'page') {
                 $page_id = max(0, (int) ($rule['page_id'] ?? 0));
 
@@ -2774,6 +2778,11 @@ function ws_scheduled_rule_text($viewer, $rule)
 
             if (ws_flow_event_takes_untracked($rule['event'])) {
                 $text .= ' · ' . (!empty($rule['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            }
+
+            if (ws_flow_event_takes_days($rule['event'])) {
+                $days = pg_event_days_before($rule['days_before'] ?? null);
+                $text .= ' · ' . lang(array('string' => '{var:1} day{suffix:1} before the last day', 'vars' => $days, 'suffix' => ($days === 1) ? '' : 's'));
             }
 
             if ($status !== '') {

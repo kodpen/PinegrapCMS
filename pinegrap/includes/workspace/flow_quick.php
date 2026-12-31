@@ -1019,6 +1019,10 @@ function ws_flow_quick_graph($catalogue, $choices)
         if (ws_flow_event_takes_untracked($start['event'])) {
             $config += array('untracked' => true);
         }
+
+        if (ws_flow_event_takes_days($start['event'])) {
+            $config += array('days_before' => PG_EVENT_DAYS_BEFORE);
+        }
     }
 
     $build = array('nodes' => array(array('id' => 'start', 'kind' => $start['kind'], 'label' => '', 'x' => 0, 'y' => 0, 'config' => $config)),

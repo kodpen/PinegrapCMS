@@ -35,10 +35,17 @@ function ws_flow_mail_families()
         'words' => 'ws_flow_mail_subscription_words',
     );
 
+    $access = array(
+        'file'  => 'flow_mail_fields_access.php',
+        'build' => 'ws_flow_mail_access_build',
+        'words' => 'ws_flow_mail_access_words',
+    );
+
     return array(
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'access.ending'          => $access,
     );
 }
 

@@ -35,7 +35,7 @@ function workspace_profile_start_events_list()
  */
 function workspace_profile_start_events_unannounced()
 {
-	return workspace_profile_start_events_list();
+	return array_values(array_diff(workspace_profile_start_events_list(), array('access.ending')));
 }
 
 /**

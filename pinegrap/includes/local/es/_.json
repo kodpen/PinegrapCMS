@@ -1500,6 +1500,7 @@
     "{var:1} days: {var:2} right · {var:3} wrong": "{var:1} días: {var:2} correctos · {var:3} incorrectos",
     "{var:1} day{suffix:1}": "{var:1} día{suffix:1}",
     "{var:1} day{suffix:1} ago": "Hace {var:1} día(s)",
+    "{var:1} day{suffix:1} before the last day": "Días antes del último día: {var:1}",
     "{var:1} day{suffix:1} left": "Queda(n) {var:1} día(s)",
     "{var:1} day{suffix:1} overdue": "{var:1} día(s) de atraso",
     "{var:1} day{suffix:1} {var:2}": "{var:2} {var:1} día(s)",

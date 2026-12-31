@@ -71,8 +71,9 @@ function test_workspace_flow_catalogue_covers_every_kind()
 			pg_assert_same('tell', array_pop($keys), $kind . ' lists tell last');
 		}
 
-		// Kept only when on, so an empty box does not show it.
+		// Kept with one event alone, so an empty box does not show them.
 		if ($kind === 'event') {
+			pg_assert_same('days_before', array_pop($keys));
 			pg_assert_same('untracked', array_pop($keys));
 		}
 

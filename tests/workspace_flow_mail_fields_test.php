@@ -222,7 +222,7 @@ function test_workspace_flow_mail_fields_are_no_start_values()
 	foreach (array_keys(ws_flow_mail_families()) as $event) {
 		$outputs = array_column(ws_flow_event_outputs($event), 'key');
 
-		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason') as $key) {
+		foreach (array('subscription_card_url', 'subscription_confirm_url', 'subscription_card_reason', 'access_buy_url') as $key) {
 			pg_assert_false(in_array($key, $outputs, true), $event . ' starts without ' . $key);
 			pg_assert_false(in_array($key, $data, true), 'the webhook goes without ' . $key);
 		}
@@ -237,7 +237,7 @@ function test_workspace_flow_mail_fields_words_of_the_editor()
 	require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 	$words = ws_flow_mail_family_words();
-	$meanings = pg_email_campaign_profile_subscription_fields();
+	$meanings = pg_email_campaign_profile_subscription_fields() + pg_access_ending_field_meanings();
 
 	pg_assert_same(array_keys(ws_flow_mail_families()), array_keys($words), 'every start with a family');
 	pg_assert_same(array('subscription_product', 'subscription_quantity', 'subscription_amount', 'subscription_next_date', 'subscription_card_url', 'subscription_card_reason', 'subscription_confirm_url'),

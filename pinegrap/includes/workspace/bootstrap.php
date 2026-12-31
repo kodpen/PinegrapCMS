@@ -167,6 +167,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields_subscription.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_sms_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_whatsapp_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_conditions.php');
