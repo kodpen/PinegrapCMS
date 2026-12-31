@@ -1,0 +1,211 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the mark a charge without an answer leaves on its order
+ * (includes/fn/payment_unanswered.php): what is a definite answer of each
+ * gateway, when the mark goes and when it stays. No service is reached and
+ * every value is made up.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php');
+
+// A stand-in order row and what was done around it.
+function payment_unanswered_charge_test_io(&$order, &$did)
+{
+	$did = array();
+
+	return array(
+		'change'  => function ($id, $from, $to) use (&$order) {
+			if (($order['status'] !== 'incomplete') || ((string) $order['transaction_id'] !== (string) $from)) {
+				return false;
+			}
+
+			$order['transaction_id'] = $to;
+
+			return true;
+		},
+		'started' => function ($id) use (&$did) { $did[] = 'started'; },
+		'log'     => function ($line) use (&$did) { $did[] = 'log'; },
+		'alert'   => function ($line, $row) use (&$did) { $did[] = 'alert'; },
+		'keep'    => function ($id) use (&$did) { $did[] = 'stock kept'; },
+		'leave'   => function ($sentence) use (&$did) { $did[] = 'leave'; },
+		'now'     => 1798700000,
+	);
+}
+
+function test_payment_unanswered_charge_way_is_known()
+{
+	$card = 'Credit/Debit Card';
+
+	pg_assert_same('authorizenet', pg_payment_unanswered_way($card, 'Authorize.Net', ''));
+	pg_assert_same('firstdata', pg_payment_unanswered_way($card, 'First Data Global Gateway', ''));
+	pg_assert_same('clearcommerce', pg_payment_unanswered_way($card, 'ClearCommerce', ''));
+	pg_assert_same('payflow', pg_payment_unanswered_way($card, 'PayPal Payflow Pro', ''));
+	pg_assert_same('paymentspro', pg_payment_unanswered_way($card, 'PayPal Payments Pro', ''));
+	pg_assert_same('sage', pg_payment_unanswered_way($card, 'Sage', ''));
+	pg_assert_same('stripeclassic', pg_payment_unanswered_way($card, 'Stripe', ''));
+	pg_assert_same('express', pg_payment_unanswered_way('PayPal Express Checkout', 'Sage', 'paypal_express_checkout_return'));
+
+	// Going to PayPal takes no money; the rest charges nothing here.
+	pg_assert_same('', pg_payment_unanswered_way('PayPal Express Checkout', 'Sage', ''));
+	pg_assert_same('', pg_payment_unanswered_way('Offline Payment', 'Sage', ''));
+	pg_assert_same('', pg_payment_unanswered_way($card, '', ''));
+	pg_assert_same('', pg_payment_unanswered_way($card, 'Iyzipay', ''));
+}
+
+function test_payment_unanswered_charge_mark_is_read_back()
+{
+	$mark = pg_payment_unanswered_value('stripeclassic', '', 1798700000);
+	pg_assert_same('unanswered-stripeclassic-1798700000', $mark);
+	pg_assert_same(array('way' => 'stripeclassic', 'token' => '', 'at' => 1798700000), pg_payment_unanswered_read($mark));
+
+	$mark = pg_payment_unanswered_value('express', 'EC-1AB23456CD789012E', 1798700000);
+	pg_assert_true(strlen($mark) <= 50);
+	pg_assert_same(array('way' => 'express', 'token' => 'EC-1AB23456CD789012E', 'at' => 1798700000), pg_payment_unanswered_read($mark));
+
+	// A token of another shape is not written into the row.
+	pg_assert_same('unanswered-express-1798700000', pg_payment_unanswered_value('express', "EC-1' OR", 1798700000));
+
+	foreach (array('', 'pi_1', 'EC-1AB23456CD789012E', 'unanswered-none-1798700000', 'unanswered-sage-', "unanswered-sage-1\n") as $other) {
+		pg_assert_same(null, pg_payment_unanswered_read($other));
+	}
+}
+
+function test_payment_unanswered_charge_never_left()
+{
+	foreach (array(5, 6, 7, 35, 60) as $errno) {
+		pg_assert_true(pg_payment_unanswered_never_left($errno));
+	}
+
+	foreach (array(0, 28, 52, 55, 56) as $errno) {
+		pg_assert_false(pg_payment_unanswered_never_left($errno));
+	}
+
+	// No connection within the time: nothing was sent, where that is known.
+	pg_assert_true(pg_payment_unanswered_never_left(28, 0));
+	pg_assert_false(pg_payment_unanswered_never_left(28, 412));
+	pg_assert_false(pg_payment_unanswered_never_left(0, 0));
+}
+
+function test_payment_unanswered_charge_refusals()
+{
+	$refused = array(
+		array('authorizenet', '2,1,2,This transaction has been declined.,,P,0'),
+		array('authorizenet', '3,1,13,The merchant login ID is invalid.,,P,0'),
+		array('clearcommerce', '<a><CcErrCode DataType="S32">50</CcErrCode></a>'),
+		array('clearcommerce', '<a><Text DataType="String">Invalid user</Text></a>'),
+		array('firstdata', '<r_approved>DECLINED</r_approved><r_error>SGS-000001: D</r_error>'),
+		array('payflow', array('RESULT' => '12', 'RESPMSG' => 'Declined')),
+		array('payflow', array('RESULT' => '-1', 'RESPMSG' => 'Failed to connect to host')),
+		array('paymentspro', array('ACK' => 'Failure', 'L_ERRORCODE0' => '15005')),
+		array('sage', "\x02E000005DECLINED"),
+		array('sage', "\x02X911911SECURITY VIOLATION"),
+		array('express', array('ACK' => 'Failure', 'L_ERRORCODE0' => '10419')),
+	);
+
+	foreach ($refused as $case) {
+		pg_assert_true(pg_payment_unanswered_is_refusal($case[0], $case[1]), $case[0] . ' ' . json_encode($case[1]));
+	}
+
+	$unclear = array(
+		// Held for review: the card is authorized.
+		array('authorizenet', '4,1,253,Your order has been received.,,P,20'),
+		array('authorizenet', '<html><head>a,b,c,d</head></html>'),
+		array('clearcommerce', '<html>502</html>'),
+		array('firstdata', '<html>502</html>'),
+		array('payflow', array('RESULT' => '104', 'RESPMSG' => 'Timeout waiting for processor response')),
+		array('payflow', array('RESULT' => '126', 'RESPMSG' => 'Under review')),
+		array('payflow', array('RESULT' => '-12', 'RESPMSG' => 'Timeout waiting for response')),
+		array('payflow', array('<html>502</html>' => '')),
+		array('paymentspro', array('ACK' => 'Failure', 'L_ERRORCODE0' => '10001')),
+		array('paymentspro', array('ACK' => 'SuccessWithWarning', 'L_ERRORCODE0' => '11610')),
+		array('sage', '<html>502</html>'),
+		array('express', array('ACK' => 'Failure', 'L_ERRORCODE0' => '10415')),
+		array('express', array('ACK' => 'Failure', 'L_ERRORCODE0' => '10001')),
+	);
+
+	foreach ($unclear as $case) {
+		pg_assert_false(pg_payment_unanswered_is_refusal($case[0], $case[1]), $case[0] . ' ' . json_encode($case[1]));
+	}
+
+	foreach (array_keys(pg_payment_unanswered_ways()) as $way) {
+		pg_assert_false(pg_payment_unanswered_is_refusal($way, false), $way);
+		pg_assert_false(pg_payment_unanswered_is_refusal($way, ''), $way);
+		pg_assert_false(pg_payment_unanswered_is_refusal($way, array()), $way);
+	}
+}
+
+function test_payment_unanswered_charge_refusal_lifts()
+{
+	$order = array('id' => 41, 'status' => 'incomplete', 'transaction_id' => 'pi_old');
+	$io = payment_unanswered_charge_test_io($order, $did);
+
+	pg_assert_true(pg_payment_unanswered_begin($order, 'sage', '', $io));
+	pg_assert_same('unanswered-sage-1798700000', $order['transaction_id']);
+
+	pg_payment_unanswered_refused("\x02E000005DECLINED");
+	pg_assert_same('pi_old', $order['transaction_id']);
+	pg_assert_same(array('started'), $did);
+
+	// Nothing stands any more.
+	pg_payment_unanswered_no_answer(28, 'timed out');
+	pg_assert_same(array('started'), $did);
+}
+
+function test_payment_unanswered_charge_no_answer_keeps()
+{
+	$order = array('id' => 42, 'status' => 'incomplete', 'transaction_id' => '');
+	$io = payment_unanswered_charge_test_io($order, $did);
+
+	pg_payment_unanswered_begin($order, 'authorizenet', '', $io);
+	pg_payment_unanswered_no_answer(28, 'Operation timed out');
+
+	pg_assert_same('unanswered-authorizenet-1798700000', $order['transaction_id']);
+	pg_assert_same(array('started', 'log', 'alert', 'stock kept', 'leave'), $did);
+}
+
+function test_payment_unanswered_charge_neither_counts_as_none()
+{
+	$order = array('id' => 43, 'status' => 'incomplete', 'transaction_id' => '');
+	$io = payment_unanswered_charge_test_io($order, $did);
+
+	pg_payment_unanswered_begin($order, 'payflow', '', $io);
+	pg_payment_unanswered_refused(array('RESULT' => '104'));
+
+	pg_assert_same('unanswered-payflow-1798700000', $order['transaction_id']);
+	pg_assert_true(in_array('leave', $did, true));
+}
+
+function test_payment_unanswered_charge_unsent_leaves_no_mark()
+{
+	$order = array('id' => 44, 'status' => 'incomplete', 'transaction_id' => '');
+	$io = payment_unanswered_charge_test_io($order, $did);
+
+	pg_payment_unanswered_begin($order, 'firstdata', '', $io);
+	pg_payment_unanswered_no_answer(6, 'Could not resolve host');
+	pg_assert_same('', $order['transaction_id']);
+
+	// The body goes on to its own error, whose refusal line finds nothing.
+	pg_payment_unanswered_refused(false);
+	pg_assert_same(array('started'), $did);
+}
+
+function test_payment_unanswered_charge_changed_order_starts_none()
+{
+	$order = array('id' => 45, 'status' => 'incomplete', 'transaction_id' => 'unanswered-sage-1798600000');
+	$read = array('transaction_id' => '') + $order;
+
+	pg_assert_false(pg_payment_unanswered_begin($read, 'sage', '', payment_unanswered_charge_test_io($order, $did)));
+	pg_assert_same('unanswered-sage-1798600000', $order['transaction_id']);
+	pg_assert_same(array(), $did);
+}
