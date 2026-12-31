@@ -28,7 +28,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php')
  * The fields of a form whose answers a run is given of a record visitors
  * read: those the record's page draws. A classic page has no such list; of
  * its fields the ones that hold a way to reach somebody and a file stay out.
- * Never one for office use only or one that fills a contact. Pure.
+ * Never one for office use only, one that fills a contact or one whose type
+ * could not be read. Pure.
  *
  * @param array[]    $rows  form_fields: id, name, type, office_use_only, contact_field
  * @param array|null $drawn the names the page draws, null when it has no list
@@ -40,8 +41,9 @@ function ws_keeper_shown_of($rows, $drawn)
     $out = array();
 
     foreach ((array) $rows as $row) {
+        $read = true;
         $shown = ($drawn === null)
-            ? !preg_match('/e-?mail|phone|address|file/i', (string) $row['type'])
+            ? (!ws_keeper_reading('match', '/e-?mail|phone|address|file/i', $row['type'], $read) && $read)
             : in_array(mb_strtolower((string) $row['name']), $drawn, true);
 
         if ($shown && ((string) $row['name'] !== '') && ((int) $row['office_use_only'] === 0) && ((string) $row['contact_field'] === '')) {
@@ -106,7 +108,10 @@ function ws_keeper_shown_texts_of($uses, $id, $shown)
     $out = array();
 
     foreach ((array) $uses as $use) {
-        if (preg_match('/\Ar(\d+):(\d+)(?:[#@]|\z)/', (string) $use['field'], $of) && ((int) $of[1] === (int) $id) && isset($shown[(int) $of[2]])) {
+        // One that could not be read is none of them.
+        $of = ws_keeper_reading('match', '/\Ar(\d+):(\d+)(?:[#@]|\z)/', $use['field'], $read);
+
+        if ($of && ((int) $of[1] === (int) $id) && isset($shown[(int) $of[2]])) {
             $out[(int) $use['string_id']] = (int) $use['string_id'];
         }
     }

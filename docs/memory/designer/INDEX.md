@@ -1296,6 +1296,7 @@
 - form-steps-hunt.md: Bug hunt of a designed form split into steps (custom_form_steps.php, #16423): what was fixed, what read clean, what was left
 - form-survey-fields-hunt.md: Bug hunt of the Picture choice field, the "Other" option and the Summary tab of Submitted Forms (2026-12-11): what was fixed, what read clean, what was left
 - form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved [decision: here]
+- form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it at that moment, also a page the save does not write; which doors, the answers question, pages the saver may not edit [decision: here]
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
 - general-assembly-hunt.md: Bug hunt of an association's general assembly (2026-12-25, #20724): one answer a member, a saved form sent late, a vote from two devices; what read clean, what a voting module would need
@@ -1736,7 +1737,7 @@
 - site-printed-pages.md: Printing a visitor's page (Ctrl+P) — the print block of themes/base.css, site_print.css for designs without it, entrance effects on paper (pg_fx), what is hidden
 - site-run-booking-words.md: The booking pages a "Describe it" run or add_capability cuts from the salon template: neutral words, the form's answers, one source for the opening hours and the sample staff's, the tests
 - site-run-capabilities.md: How a "Describe it" run makes the capabilities its plan names (SC5b): a forum, booking or jobs opened with the site kit, the plan page that shows the list, the shop's catalog, menu, last line
-- site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
+- site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line [decision: here]
 - site-run-from-assistant.md: The Assistant tab's "Build the site from a description" (SA11): the box's text as the brief, the question first, new sketch frames only, the plan's kit and capabilities, the run's line
 - site-run-held-pages.md: A site built from a description in a design that has pages (#17506): how a kit page or a capability it has already is told, not made twice and linked to, and what its header keeps
 - site-run-new-design-tab.md: A "Describe it" site in the New design window: the blank start tab gives way to the plan's pages, their order, and the design named after the brief (#17154)

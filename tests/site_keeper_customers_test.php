@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 // An order by its number, state, sums and lines; a contact by its number.
 function test_site_keeper_customers_a_record_by_its_closed_list()
@@ -329,4 +330,126 @@ function test_site_keeper_customers_the_record_in_hand_is_cut_too()
 		$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record', array('type' => (string) \$item['record_type'], 'id' => (int) \$item['record_id'])");
 		pg_assert_true(($cut !== false) && ($cut < strpos($source, 'ws_assist_record_brief(')), $function);
 	}
+}
+
+/** A visitor's texts and the parts of each that no run is given. */
+function site_keeper_customers_test_private()
+{
+	return array(
+		'Card 4111 1111 1111 1111 please'                => array('4111', '1111'),
+		'My number is 10000000146, thanks'               => array('10000000146'),
+		'Pay to DE89 3704 0044 0532 0130 00'             => array('DE89', '3704'),
+		'Ring +90 532 123 45 67 or jo.doe@shop.example.com' => array('532', 'jo.doe', 'shop.example'),
+		str_repeat('7', 400) . ' 4111111111111111'       => array('4111'),
+	);
+}
+
+// Broken letters are no text a pattern reads: closed whole, whatever is in it.
+function test_site_keeper_customers_a_broken_text_is_closed_whole()
+{
+	foreach (array("jo\xC3@doe.com", "Call 0532\xFF123 45 67", "Nice \xE2\x82", "4111 1111 \xC0 1111 1111") as $text) {
+		foreach (array('ws_keeper_visitor_text', 'ws_keeper_bounded_text') as $function) {
+			ws_keeper_unread(null);
+			pg_assert_same('[covered]', $function($text), $function . ' ' . bin2hex($text));
+			pg_assert_same(1, ws_keeper_unread(null), $function . ': one text, counted once');
+		}
+	}
+
+	$told = ws_keeper_bounded_text("<<<outside source>>>\nThe pier opens\nCall 0532\xFF1234567\n<<<end outside source>>>");
+	pg_assert_same(pg_ai_data_block('outside source', '[covered]'), $told, 'whole, and still in its frame');
+	pg_assert_same(1, ws_keeper_unread(null), 'one text');
+
+	pg_assert_same('', ws_keeper_visitor_text(''), 'nothing written is nothing');
+	pg_assert_same('', ws_keeper_visitor_text("\u{200B}\u{00AD}"), 'nor is a text nobody sees');
+	pg_assert_same(0, ws_keeper_unread(null));
+}
+
+// However early the patterns give up: covered, or closed whole.
+function test_site_keeper_customers_a_covering_that_stops_gives_nothing()
+{
+	$closed = 0;
+
+	foreach (site_keeper_customers_test_private() as $text => $private) {
+		foreach (array('ws_keeper_visitor_text', 'ws_keeper_bounded_text') as $function) {
+			foreach (array(0, 1, 2, 3, 5, 8, 12, 20, 35, 60, 100, 200, 400, 1000) as $steps) {
+				ws_keeper_unread(null);
+				$told = pg_test_patterns_stopped(function () use ($function, $text) {
+					return $function($text);
+				}, $steps);
+				$unread = ws_keeper_unread(null);
+				$closed += $unread;
+				pg_assert_true($told !== '', $function . ' at ' . $steps . ': never empty');
+				pg_assert_same(($unread > 0) ? '[covered]' : $told, $told, $function . ' at ' . $steps . ': closed whole');
+
+				foreach ($private as $part) {
+					pg_assert_same(false, strpos($told, $part), $function . ' at ' . $steps . ': ' . $part);
+				}
+			}
+		}
+	}
+
+	pg_assert_true($closed > 20, 'texts were closed: ' . $closed);
+}
+
+// A name that could not be read is one of a part to take out.
+function test_site_keeper_customers_a_name_not_read_goes_out()
+{
+	$one = array('id' => 4, 'first_name' => 'Jo', 'staff_note' => 'Difficult', 'message' => 'Nice', 'address' => 'High Street 5');
+
+	foreach (array('', 'comments') as $kind) {
+		ws_keeper_unread(null);
+		pg_assert_same(array(), pg_test_patterns_stopped(function () use ($one, $kind) {
+			return ws_keeper_visitor_part($one, $kind);
+		}), 'kind ' . $kind);
+		pg_assert_same(5, ws_keeper_unread(null), 'each counted');
+
+		for ($steps = 1; $steps < 200; $steps += 3) {
+			$told = pg_test_patterns_stopped(function () use ($one, $kind) {
+				return ws_keeper_visitor_part($one, $kind);
+			}, $steps);
+			pg_assert_same(array(), array_intersect_key($told, array('first_name' => 1, 'address' => 1) + (($kind !== '') ? array('staff_note' => 1) : array())), 'at ' . $steps);
+		}
+	}
+}
+
+// A row of a search whose tag could not be read is told as a person's is.
+function test_site_keeper_customers_a_tag_not_read_is_a_persons()
+{
+	$found = array('results' => array(array('tag' => '<#contact:3>', 'name' => 'Jo Doe', 'about' => 'jo@doe.com', 'details' => array('first_name' => 'Jo'))));
+	$told = pg_test_patterns_stopped(function () use ($found) {
+		return ws_keeper_answer_of('search_records', array('type' => 'all'), $found);
+	});
+	pg_assert_same(false, strpos((string) json_encode($told), 'Jo'));
+	pg_assert_same('<#contact:3>', $told['results'][0]['tag']);
+}
+
+// A frame that could not be read apart leaves nothing out of the covering.
+function test_site_keeper_customers_a_frame_not_read_is_covered_with_its_text()
+{
+	$block = pg_ai_data_block('outside source', "The pier opens\nCall 05321234567");
+	pg_assert_same(array('', $block, ''), pg_test_patterns_stopped(function () use ($block) {
+		return ws_keeper_block_parts($block);
+	}), 'the whole text is its body');
+
+	for ($steps = 0; $steps < 400; $steps += 7) {
+		$told = pg_test_patterns_stopped(function () use ($block) {
+			return ws_keeper_bounded_text($block);
+		}, $steps);
+		pg_assert_same(false, strpos($told, '0532'), 'at ' . $steps);
+		pg_assert_contains('[covered]', $told, 'at ' . $steps);
+	}
+}
+
+// The run's record holds how many were closed, and no word of them.
+function test_site_keeper_customers_the_run_keeps_the_number_alone()
+{
+	$config = array('instruction' => 'x', 'keeper' => array('calls' => 2, 'opened' => array('form:1')));
+	$kept = ws_keeper_unread_in($config, 3);
+	pg_assert_same(array('calls' => 2, 'opened' => array('form:1'), 'unread' => 3), array_merge(array('calls' => 0, 'opened' => 0, 'unread' => 0), $kept['keeper']));
+	pg_assert_same(5, ws_keeper_unread_in($kept, 2)['keeper']['unread'], 'added up over the run');
+	pg_assert_same(array('unread' => 1), ws_keeper_unread_in(array(), 1)['keeper']);
+
+	$source = pg_test_function_source('ws_keeper_answer');
+	pg_assert_true(strpos($source, 'ws_keeper_unread(null)') < strpos($source, 'ws_keeper_answer_of('), 'what was counted before is another answer\'s');
+	pg_assert_contains('ws_keeper_unread_in($config, $unread)', $source);
 }
