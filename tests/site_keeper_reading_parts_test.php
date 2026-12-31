@@ -23,8 +23,8 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-foreach (array('page', 'pictures', 'second_names', 'whose_words', 'article_fields', 'alone_list', 'guards') as $part) {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $part . '.php');
+foreach (array('page', 'pictures', 'second_names', 'whose_words', 'article_fields', 'alone_list', 'guards') as $keeper_file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $keeper_file . '.php');
 }
 
 require_once(__DIR__ . '/helpers/function_text.php');
