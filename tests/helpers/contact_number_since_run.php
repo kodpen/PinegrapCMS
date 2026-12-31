@@ -39,10 +39,10 @@ function pg_privacy_normalize_email($email) { return strtolower(trim((string) $e
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
 
-$pdo->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, action TEXT, label TEXT, before_json TEXT)");
+$pdo->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, action TEXT, label TEXT, before_json TEXT, after_json TEXT)");
 $pdo->exec("CREATE TABLE contacts (id INT, email_address TEXT, first_name TEXT, last_name TEXT)");
 $pdo->exec("CREATE TABLE orders (id INT, contact_id INT, order_date INT)");
-$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder'), (8, 'eve@example.test', 'Eve', 'Back'), (10, 'zoe@example.test', 'Zoe', 'Only'), (12, 'max@example.test', 'Max', 'Twice')");
+$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder'), (8, 'eve@example.test', 'Eve', 'Back'), (10, 'zoe@example.test', 'Zoe', 'Only'), (12, 'max@example.test', 'Max', 'Twice'), (20, 'tom@example.test', 'Tom', 'Third'), (22, 'una@example.test', 'Una', 'After'), (23, 'ida@example.test', 'Ida', 'Waits'), (24, 'leo@example.test', 'Leo', 'Kept')");
 $line = $pdo->prepare('INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?)');
 
 foreach (array(
@@ -55,6 +55,21 @@ foreach (array(
 	array(640, 'contact', 12, 'delete', '', ''),
 ) as $row) {
 	$line->execute($row);
+}
+
+// Erasures of the contacts whose numbers 20, 22 and 24 were given again: of
+// the first the delete line of an earlier holder is there too, the last is a
+// line the retention made short. That of 23 stopped before its contact went.
+$line->execute(array(300, 'contact', 20, 'delete', 'ann@example.test', '{"first_name":"Ann"}'));
+$erased = $pdo->prepare("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json, after_json) VALUES (?, 'person', 0, 'erase', '', NULL, ?)");
+
+foreach (array(
+	array(600, '{"person":"x","user_ids":"","contact_ids":"19,20","deleted":{"contacts":2},"anonymised":{"orders":1}}'),
+	array(650, '{"person":"y","user_ids":"4","contact_ids":"22","deleted":{"contacts":1},"anonymised":[]}'),
+	array(660, '{"person":"z","user_ids":"","contact_ids":"23","deleted":{"forms":1},"anonymised":[],"partial":true}'),
+	array(670, '{"contact_ids":"24","deleted":{"contacts":1}}'),
+) as $row) {
+	$erased->execute($row);
 }
 
 $pdo->exec("INSERT INTO orders VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 7, 900), (5, NULL, 100), (6, 10, 100), (7, 7, NULL), (8, NULL, NULL), (9, 10, NULL)");
@@ -73,6 +88,8 @@ $out['asked'] = array(
 	$count(function () { pg_contact_since(7); pg_contact_since(10); pg_contact_since_sql('orders', 10); }),
 );
 $out['list'] = pg_contact_since_list(array(7, 8, 9, 10, 12, 0, -3));
+$out['erased'] = pg_contact_since_list(array(19, 20, 22, 23, 24));
+ksort($out['erased']);
 $out['all'] = pg_contact_since_all();
 ksort($out['list']);
 ksort($out['all']);
@@ -104,6 +121,13 @@ $out['asked_unpaid'] = array(
 	$count(function () use ($unpaid) { pg_contact_since_rows('orders', $unpaid); }),
 	$count(function () { pg_contact_since_rows('orders', array(array('id' => 21, 'contact_id' => 10, 'order_date' => 0))); }),
 );
+
+// 20's accounts: one of each earlier holder, one the card names, one since.
+$pdo->exec("ALTER TABLE contacts ADD COLUMN erp_account_id INT DEFAULT 0");
+$pdo->exec("CREATE TABLE erp_accounts (id INT, contact_id INT, created_at INT)");
+$pdo->exec("INSERT INTO erp_accounts VALUES (31, 20, 200), (32, 20, 450), (33, 20, 600), (34, 20, 601), (35, 20, 100), (36, 19, 100)");
+$pdo->exec("UPDATE contacts SET erp_account_id = 35 WHERE id = 20");
+$out['accounts'] = array_map('intval', db_values('SELECT id FROM erp_accounts WHERE ' . pg_contact_since_account_older(array(20 => pg_contact_since(20))) . ' ORDER BY id'));
 
 // The trail grows past the lines read again each time.
 $fill = $pdo->prepare('INSERT INTO audit_log (id, created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?, ?)');
