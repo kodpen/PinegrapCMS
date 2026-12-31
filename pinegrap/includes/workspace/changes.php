@@ -9145,22 +9145,18 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // meanwhile, or when its money went back in full
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-            $restored_over = pg_preorder_restore_over_text((int) $record['id']);
-            $restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places((int) $record['id']), true);
-            if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
+            $restore_found = array();
+            if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal, $restore_found)) {
                 $restore_answers = array('refunded' => pg_order_restore_refused_text((int) $record['id']), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
                 return array('ok' => false, 'error' => $restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
 
-            // Its one-use key code stays with the order that used it since.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
-            $say(pg_order_key_code_elsewhere_text((int) $record['id']));
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
-            $say(pg_withdrawal_restored_text((int) $record['id']));
-            $say(pg_preorder_restore_notice($restored_over));
-            $say($restored_places);
+            // What it could not give back, and what waits for a person.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+            foreach (pg_order_restore_sentences((int) $record['id'], $restore_found, true) as $restored_said) {
+                $say($restored_said['text'], $restored_said['names']);
+            }
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.

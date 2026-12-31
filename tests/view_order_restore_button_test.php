@@ -76,10 +76,6 @@ function test_view_order_restore_notice_reads_before_the_restore()
 	pg_assert_contains("pg_order_restore_cancelled(\$order_id, 'complete', \$restore_refusal, \$restore_found)", $screen);
 	pg_assert_contains('pg_order_restore_sentences($order_id, $restore_found, true, $user)', $screen, 'the answer');
 	pg_assert_contains('pg_order_restore_sentences($id, pg_order_restore_preview($id))', $screen, 'the question');
-
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/changes.php');
-	$read = strpos($source, '$restored_places = pg_order_view_restore_places_text(pg_order_view_restore_places((int) $record[\'id\']), true);');
-	pg_assert_true(($read !== false) && ($read < strpos($source, 'if (!pg_order_restore_cancelled((int) $record[\'id\'],')), 'the Workspace reads the places before the restore');
 }
 
 // The screen builds the button after the shipping branch and its else, so an
