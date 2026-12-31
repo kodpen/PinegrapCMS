@@ -5773,9 +5773,11 @@ else {
 			// Update the charset for the db so that when future tables are created,
 			// they will have the correct charset. A server that refuses it says why: db() would
 			// end the request without an answer for the screen.
-			if (!@mysqli_query(db::$con,
+			$install_database_quoted = '`' . str_replace('`', '``', $liveform->get_field_value('db_database')) . '`';
 
-			"ALTER DATABASE `" . e($liveform->get_field_value('db_database')) . "`
+			if (!db_q(
+
+			"ALTER DATABASE " . $install_database_quoted . "
 
 				CHARACTER SET = " . $character_set . "
 
