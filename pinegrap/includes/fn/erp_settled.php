@@ -87,9 +87,13 @@ function pg_erp_settlements_sql($where, $undone = false)
  */
 function pg_erp_settled_exchange_sql($table = 'orders', $only = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    // The first order may stand on an invoice with others; the exchange order
+    // has one of its own.
     $moved = "(et.created_at < " . $table . ".order_date) OR ((ec.order_id > 0) AND (ec.order_id = " . $table . ".follows_order_id))
             OR EXISTS (SELECT 1 FROM erp_settlements ef INNER JOIN erp_invoices fi ON fi.id = ef.invoice_id
-                WHERE (ef.account_txn_id = e.account_txn_id) AND (fi.order_id = " . $table . ".follows_order_id))";
+                WHERE (ef.account_txn_id = e.account_txn_id) AND " . erp_invoice_of_order_sql('fi', $table . '.follows_order_id') . ")";
 
     return "(SELECT COALESCE(GREATEST(SUM(CASE WHEN " . $moved . " THEN 0 ELSE e.amount END),
             SUM(e.amount) - CAST(" . $table . ".return_paid AS SIGNED), 0), 0)
@@ -97,7 +101,7 @@ function pg_erp_settled_exchange_sql($table = 'orders', $only = '')
         INNER JOIN erp_invoices ei ON (ei.id = e.invoice_id) AND (ei.doc_type = 'invoice') AND (ei.status <> 'cancelled')
         INNER JOIN erp_account_transactions et ON (et.id = e.account_txn_id) AND (et.doc_type = 'collection')
         LEFT JOIN erp_cash_transactions ec ON ec.id = et.doc_id
-        WHERE (ei.order_id = " . $table . ".id) AND (" . $table . ".follows_kind = 'exchange')" . (($only === '') ? '' : ' AND ' . $only) . ")";
+        WHERE (" . erp_invoice_one_order_sql('ei') . " = " . $table . ".id) AND (" . $table . ".follows_kind = 'exchange')" . (($only === '') ? '' : ' AND ' . $only) . ")";
 }
 
 /**

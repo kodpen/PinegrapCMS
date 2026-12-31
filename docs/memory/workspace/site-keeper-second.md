@@ -19,7 +19,7 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 
 ## What if it says no, or nothing?
 - `ws_keeper_words_said()` leaves its answer as it is: it names the items by a code, which the run never read, so its lines were taken out and every change was held.
-- The change waits for a person with "Held by the second check." and the reason in its row. A failure, no answer and an unclear answer are a no.
+- The change waits for a person with "Held by the second check." and the reason in its row. A failure, no answer and an unclear one are a no. One second try: `site-keeper-second-try.md`.
 
 ## Who checks, and who pays?
 - Architect (2026-12-27): the keeper's own assistant with an empty context; another one only by a setting (`ws_keeper_second_save()`), as nobody chose to spend another key. It counts on the keeper's share, whichever it is.

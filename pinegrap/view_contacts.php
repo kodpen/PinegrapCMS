@@ -632,24 +632,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     pg_time_limit(0);
     pg_ignore_user_abort(true);
 
-    $contacts_to_merge = array();
-    
-    // get contacts to be merged information
-    $query = 
-        "SELECT " . pg_contact_merge_select(pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())) . "
-        " . $list_filter['from'] . "
-        " . $list_filter['where'] . "
-        ORDER BY contacts.email_address ASC";
-    $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
-    while($row = mysqli_fetch_assoc($result)) {
-        $contacts_to_merge[] = $row;
-    }
-
     // Merges the contacts, then shows the screen with a notice. The view also
     // lists contacts that share only a phone number: a person merges those
     // (Merge Selected), never the whole view.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
-    $contacts_to_merge = pg_contact_duplicates_by_address($contacts_to_merge);
+    $contacts_to_merge = pg_contact_duplicates_to_merge($list_filter);
     $number_of_merged_contacts = merge_contacts($contacts_to_merge, $refused_groups);
 
     if ($number_of_merged_contacts > 0) {
@@ -1141,9 +1128,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // the list's selection bar, shown while rows are selected, and post the
     // selection to edit_contacts.php.
     if ($filter == 'all_duplicate_contacts') {
+        // The contacts are read for the question only when a number of this
+        // site has been given again.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+        $output_merge_left = pg_contact_since_all() ? pg_contact_merge_left_text(pg_contact_merge_left_count(pg_contact_duplicates_to_merge($list_filter), false)) : '';
+        $output_merge_left = ($output_merge_left !== '') ? ' ' . h($output_merge_left) : '';
         $output_merge_contacts_button = '
          <div class="btn-group btn-group-sm">
-             <button type="submit" name="submit_data" value="Merge Contacts" class="pg-button pg-button-ghost fg-emphasis-warning" data-confirm-content="' . lang('WARNING: All contacts that match the filters will be permanently merged together. This includes contacts from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to merge. An update will allow you to see which contacts will be merged before you actually merge them. If you would like to continue with the merge, please click OK. Otherwise, please click Cancel.') . ' ' . h(lang('Different notes (Description) of one person are all kept, one under the other.') . ' ' . lang('An address whose contacts have different first names is left as it is.') . ' ' . lang('Contacts that share only a phone number are left as they are: select them and use Merge Selected.')) . '"><span class="material-icons" aria-hidden="true">healing</span>' . lang(array('string'=>'Merge') ) . '</button>
+             <button type="submit" name="submit_data" value="Merge Contacts" class="pg-button pg-button-ghost fg-emphasis-warning" data-confirm-content="' . lang('WARNING: All contacts that match the filters will be permanently merged together. This includes contacts from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to merge. An update will allow you to see which contacts will be merged before you actually merge them. If you would like to continue with the merge, please click OK. Otherwise, please click Cancel.') . ' ' . h(lang('Different notes (Description) of one person are all kept, one under the other.') . ' ' . lang('An address whose contacts have different first names is left as it is.') . ' ' . lang('Contacts that share only a phone number are left as they are: select them and use Merge Selected.')) . $output_merge_left . '"><span class="material-icons" aria-hidden="true">healing</span>' . lang(array('string'=>'Merge') ) . '</button>
          </div>';
         
         $output_modify_selected_buttons = '<button type="button" value="Merge Selected" class="btn btn-sm btn-solid theme-warning" data-confirm-ask="merge_question" data-confirm-content="' . h(pg_contact_merge_selected_text()) . '"><i class="bi bi-bandaid me-1" aria-hidden="true"></i>' . lang('Merge Selected') . '</button>';

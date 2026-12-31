@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 function erp_api_allocations_test_ledger($change = array())
 {
 	$invoice = function ($id, $total, $more = array()) {
-		return array_merge(array('id' => $id, 'account_id' => 3, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'issued',
+		return array_merge(array('id' => $id, 'account_id' => 3, 'order_id' => 0, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'issued',
 			'currency' => 'USD', 'exchange_rate' => '1', 'full_number' => 'INV-' . $id, 'grand_total' => $total, 'paid_total' => 0), $more);
 	};
 
@@ -83,6 +83,9 @@ function answer($status, $body, $code = '', $field = '', $message = '')
 		'calls' => $GLOBALS['calls'], 'settlements' => $GLOBALS['l']['settlements'], 'open_transaction' => !empty($GLOBALS['before'])));
 	exit(0);
 }
+
+// The lines name no order in this schema.
+function pg_schema_has($table, $column = '') { return $column !== 'order_id'; }
 
 function lang($text)
 {
@@ -147,7 +150,7 @@ function db_item($sql)
 	if (strpos($sql, 'AS cash_account_name') !== false) { return (strpos($sql, "c.id = '" . $l['receipt']['id'] . "'") !== false) ? $l['receipt'] : null; }
 	if (strpos($sql, 'FROM erp_account_transactions t') !== false) { return array('id' => 70) + $l['receipt']; }
 	if (preg_match("/FROM erp_invoices i WHERE i\.id = '(\d+)'/", $sql, $m)) { return $l['invoices'][(int) $m[1]] ?? null; }
-	if (preg_match("/SELECT order_id, grand_total, paid_total FROM erp_invoices WHERE id = '(\d+)'/", $sql, $m)) { return ($l['invoices'][(int) $m[1]] ?? array()) + array('order_id' => 0); }
+	if (preg_match("/SELECT id, order_id, grand_total, paid_total FROM erp_invoices WHERE id = '(\d+)'/", $sql, $m)) { return ($l['invoices'][(int) $m[1]] ?? array()) + array('id' => (int) $m[1], 'order_id' => 0); }
 	if (preg_match("/live_account_title.*WHERE i\.id = '(\d+)'/s", $sql, $m)) { return $l['invoices'][(int) $m[1]] ?? null; }
 	if (preg_match("/FROM erp_settlements e.*e\.invoice_id = '(\d+)'/s", $sql, $m)) {
 		return held($m[1]) ? array('id' => 500 + $m[1], 'amount' => held($m[1]), 'doc_date' => $l['receipt']['doc_date'], 'status' => $l['invoices'][(int) $m[1]]['status']) : null;
@@ -223,6 +226,8 @@ function erp_over_allocated_free($invoice_id, $seen, $by, $txn_id)
 	$GLOBALS['l']['over'] = array('over' => 0, 'rows' => array());
 	return array('success' => true, 'freed' => $seen, 'rows' => $rows, 'error' => '');
 }
+
+require_once($pg_dir . '/includes/erp/invoice_orders.php');
 
 // The real checks: only the functions stubbed above are left out.
 foreach (array('held_deposit.php', 'settlement.php', 'cash.php', 'over_allocated.php', 'api_resources.php') as $name) {

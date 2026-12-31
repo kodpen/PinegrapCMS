@@ -999,7 +999,13 @@ function pg_accounting_sync_erp_event($event, array $payload)
 
     $written = pg_accounting_sync_write($target, $row['kind'], $row['local_table'], $row['local_id']);
 
-    return $written + (($row['kind'] === 'refund') ? pg_accounting_sync_payouts_of_return($target, (int) ($payload['order_id'] ?? 0)) : 0);
+    if ($row['kind'] === 'refund') {
+        foreach ((array) ($payload['order_ids'] ?? array()) as $order_id) {
+            $written += pg_accounting_sync_payouts_of_return($target, (int) $order_id);
+        }
+    }
+
+    return $written;
 }
 
 /**

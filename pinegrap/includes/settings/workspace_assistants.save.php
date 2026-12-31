@@ -11,7 +11,8 @@
  * person may set (ws_talk_max_tokens) with the pane's Save, an agent
  * from its drawer
  * (ws_agent_save, value its id, 0 for a new one), an assistant's permissions
- * from its window (ws_permission_save, value its key:
+ * from its window (ws_permission_save, value its key, and with any other save
+ * what was moved in a window shut since:
  * includes/workspace/assistants_permission_save.php), then the job of the card
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
@@ -127,6 +128,16 @@ if ($ws_admin && isset($_POST['ws_content_rules']) && pg_schema_has('config_text
     $ws_rules = $ws_rules['text'];
 }
 
+// "Do not touch" takes so many records: one more is refused, not dropped.
+if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_assist_ready') && ws_assist_ready()) {
+    $ws_refused = ws_assist_site_never_refused($_POST, ws_assist_site_settings());
+
+    if ($ws_refused !== '') {
+        $liveform->mark_error('ws_assist_never_add', h($ws_refused));
+        return;
+    }
+}
+
 // An agent's drawer asked for this save: its own fields, by its id, checked
 // before anything is written.
 $ws_agent_id = post_value('ws_agent_save');
@@ -144,36 +155,40 @@ if (($ws_agent_id !== null) && is_scalar($ws_agent_id)) {
     }
 }
 
-// An assistant's permission window asked for this save: its own fields, by its
-// key, checked before anything is written. Its own check of the person, as
-// Application Access lets roles 0 to 2 change an application.
-$ws_permission_key = post_value('ws_permission_save');
-$ws_permission = null;
+// The assistants' permission windows: the one whose Save asked for this save,
+// and any other one something was moved in. Each by its key, checked before
+// anything is written. Its own check of the person, as Application Access lets
+// roles 0 to 2 change an application.
+$ws_permissions = array();
 
-if (is_string($ws_permission_key)) {
+if ((post_value('ws_permission_save') !== null) || isset($_POST['ws_permission_was']) || isset($_POST['ws_permission_asked_was'])) {
     pg_api_panel_require('scopes');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_permission_save.php');
 
-    $ws_permission_of = function ($field) use ($ws_permission_key) {
-        return is_array($_POST[$field] ?? null) ? ($_POST[$field][$ws_permission_key] ?? null) : null;
-    };
-    $ws_permission_subject = ws_permission_window_subject($ws_permission_key);
-    $ws_permission = ws_permission_window_check($ws_viewer, $ws_permission_subject, array(
-        'was'       => $ws_permission_of('ws_permission_was'),
-        'choices'   => $ws_permission_of('ws_permission'),
-        'app_id'    => is_scalar($ws_permission_of('ws_permission_app')) ? (int) $ws_permission_of('ws_permission_app') : 0,
-        'asked_was' => $ws_permission_of('ws_permission_asked_was'),
-        'asked'     => $ws_permission_of('ws_permission_asked'),
-    ), api_scope_groups());
+    foreach (ws_permission_window_sent($_POST, post_value('ws_permission_save')) as $ws_permission_key) {
+        $ws_permission_of = function ($field) use ($ws_permission_key) {
+            return is_array($_POST[$field] ?? null) ? ($_POST[$field][$ws_permission_key] ?? null) : null;
+        };
+        $ws_permission_subject = ws_permission_window_subject($ws_permission_key);
+        $ws_permission = ws_permission_window_check($ws_viewer, $ws_permission_subject, array(
+            'was'       => $ws_permission_of('ws_permission_was'),
+            'choices'   => $ws_permission_of('ws_permission'),
+            'app_id'    => is_scalar($ws_permission_of('ws_permission_app')) ? (int) $ws_permission_of('ws_permission_app') : 0,
+            'asked_was' => $ws_permission_of('ws_permission_asked_was'),
+            'asked'     => $ws_permission_of('ws_permission_asked'),
+        ), api_scope_groups());
 
-    if ($ws_permission['error'] !== '') {
-        $liveform->mark_error('ws_permission[' . $ws_permission_key . '][' . $ws_permission['field'] . ']', h($ws_permission['error']));
+        if ($ws_permission['error'] !== '') {
+            $liveform->mark_error('ws_permission[' . $ws_permission_key . '][' . $ws_permission['field'] . ']', h($ws_permission['error']));
 
-        if ($ws_permission_subject) {
-            pg_settings_drawer_refused(ws_permission_window_id($ws_permission_subject['key']));
+            if ($ws_permission_subject) {
+                pg_settings_drawer_refused(ws_permission_window_id($ws_permission_subject['key']));
+            }
+
+            return;
         }
 
-        return;
+        $ws_permissions[] = array($ws_permission_subject, $ws_permission);
     }
 }
 
@@ -352,9 +367,8 @@ foreach (array('keeper_pause' => false, 'keeper_go_on' => true) as $ws_action =>
     }
 }
 
-if ($ws_permission !== null) {
-    pg_api_panel_require('scopes');
-    ws_permission_window_save($ws_viewer, $ws_permission_subject, $ws_permission, api_scope_groups(), $liveform, $ws_warn);
+foreach ($ws_permissions as $ws_permission) {
+    ws_permission_window_save($ws_viewer, $ws_permission[0], $ws_permission[1], api_scope_groups(), $liveform, $ws_warn);
 }
 
 // An agent's Delete, and a request row's buttons.

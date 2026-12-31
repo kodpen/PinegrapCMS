@@ -60,6 +60,7 @@ function erp_aging_due_sql($alias) { return $alias . '.due_date'; }
 function erp_overdue_orders() { return array(); }
 function erp_overdue_unpaid_documents() { return array(); }
 
+require $pg_dir . '/includes/erp/invoice_orders.php';
 require $pg_dir . '/includes/erp/storefront.php';
 
 $out = array();

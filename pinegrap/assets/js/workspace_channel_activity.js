@@ -176,7 +176,7 @@
             }
 
             row.assistant = !!agent.assistant || (row.kind === 'model');
-            row.state = row.assistant ? 'idle' : (row.state || (row.active === false ? 'paused' : 'idle'));
+            row.state = row.assistant ? (row.active === false ? 'paused' : 'idle') : (row.state || (row.active === false ? 'paused' : 'idle'));
             row.at = index;
 
             return row;
@@ -209,7 +209,7 @@
     // Before the read lands a working or a ready row shows its word alone.
     // Pure.
     function agentsLine(agent, t) {
-        if (agent.assistant) {
+        if (agent.assistant && (agent.state !== 'paused')) {
             return { word: t('cm_assistant'), rest: t('agents_always'), warn: '', tone: '' };
         }
 
@@ -513,7 +513,7 @@
         face.appendChild(h.agentFace(agent));
 
         // The agents' one state mark (.ws-agent-dot); ready draws none.
-        if (!agent.assistant && ['working', 'waiting', 'late', 'paused'].indexOf(agent.state) !== -1) {
+        if ((!agent.assistant || (agent.state === 'paused')) && ['working', 'waiting', 'late', 'paused'].indexOf(agent.state) !== -1) {
             var dot = h.el('span', 'ws-agent-dot is-' + agent.state);
 
             dot.setAttribute('aria-hidden', 'true');

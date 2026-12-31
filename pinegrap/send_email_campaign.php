@@ -337,7 +337,8 @@ if (!$already_complete && ((mysqli_num_rows($result) > 0) || ($number_of_held_em
              WHERE id = ?";
         $row = null;
         // Manually entered recipients are stored with contact_id 0 and have no contact row.
-        if ((int) $email_recipient['contact_id'] > 0) {
+        // An earlier holder of the contact number gets no name of today's.
+        if (((int) $email_recipient['contact_id'] > 0) && pg_contact_since_holds($email_recipient['contact_id'], $created_timestamp)) {
             $result = db_q($query, array((int) $email_recipient['contact_id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
         }

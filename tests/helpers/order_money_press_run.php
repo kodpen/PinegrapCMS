@@ -119,6 +119,7 @@ function pg_order_gift_card_short_waits($order) { return ($order['gift_card_shor
 function pg_order_gift_card_short_paid($id, $user) { db("UPDATE orders SET gift_card_short = 0 WHERE id = " . (int) $id . " AND gift_card_short > 0"); log_activity('part paid'); return $GLOBALS['affected']; }
 function pg_order_payment_not_arrived($order) { return ((int) $order['paid_at'] === 0) && ($order['status'] === 'complete'); }
 function pg_order_erp_received($id) { return 0; }
+function pg_order_shared_invoice_refusal($id, $numbered) { return ''; }
 function pg_order_erp_returned($id) { return 0; }
 function pg_order_touch_sql() { return 'touched = touched + 1'; }
 function pg_order_paid_log_text($number, $user) { return 'paid'; }

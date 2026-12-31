@@ -1289,8 +1289,13 @@ function pg_accounting_sync_quickbooks_erp_document(array $context, array $row, 
         $document['lines'] = pg_accounting_one_piece_sold($document['lines']);
     }
 
-    $order_number = ((int) $invoice['order_id'] > 0)
-        ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1") : '';
+    $orders = erp_invoice_order_numbers($invoice, $document['lines']);
+    $order_note = '';
+
+    if ($orders) {
+        $order_note = lang(array('string' => (count($orders) > 1) ? 'Orders: {var:1}' : 'Order {var:1}', 'vars' => pg_accounting_sync_order_numbers($orders, 3900)));
+    }
+
     $number = (string) $invoice['full_number'];
 
     return pg_accounting_sync_quickbooks_send_document($context, $row, $entity, pg_accounting_sync_xero_erp_buyer($invoice), $document['lines'], array(
@@ -1299,7 +1304,7 @@ function pg_accounting_sync_quickbooks_erp_document(array $context, array $row, 
         'currency' => (string) $invoice['currency'],
         'number'   => $number,
         'note'     => trim(((mb_strlen($number) > 21) ? $number . ' ' : '')
-            . (($order_number !== '') ? lang(array('string' => 'Order {var:1}', 'vars' => $order_number)) : '')),
+            . $order_note),
     ));
 }
 

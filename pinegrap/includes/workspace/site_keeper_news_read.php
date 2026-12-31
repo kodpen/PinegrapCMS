@@ -630,6 +630,21 @@ function ws_keeper_read_apart($job)
 }
 
 /**
+ * The titles of what the duty's runs of a week wrote.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return string[]
+ */
+function ws_keeper_source_written($job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+    return array_filter(array_map(function ($texts) {
+        return mb_substr(trim(ws_ai_posts_title($texts, array())), 0, 200);
+    }, ws_keeper_news_texts("assist_job_id IN (SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND created_at > '" . (time() - 7 * 86400) . "')")), 'strlen');
+}
+
+/**
  * The run's list of its sources, with those that have something new and the
  * titles of what the duty's runs of a week wrote, so that no matter is told
  * twice.
@@ -641,10 +656,7 @@ function ws_keeper_read_apart($job)
  */
 function ws_keeper_source_list($job, $duty, $answer)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
-    $written = array_filter(array_map(function ($texts) {
-        return mb_substr(trim(ws_ai_posts_title($texts, array())), 0, 200);
-    }, ws_keeper_news_texts("assist_job_id IN (SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND created_at > '" . (time() - 7 * 86400) . "')")), 'strlen');
+    $written = ws_keeper_source_written($job);
     $answer += $written ? array('written' => pg_ai_data_block('written already', "- " . implode("\n- ", $written)), 'about_written' => 'These articles are written already or wait for a person: write no second one on such a matter.') : array();
     list($new, $later) = ws_keeper_sources_new(ws_keeper_news_kept(ws_keeper_text_now(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'], $duty['web']);
 

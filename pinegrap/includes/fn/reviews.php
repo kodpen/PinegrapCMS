@@ -1387,10 +1387,15 @@ function pg_review_request_lock_name($order_id)
  * order: two saves of one order at once (parallel shipment posts, a retried
  * call) would otherwise both find none and both start one.
  *
- * @param int $order_id
- * @return bool whether create_auto_email_campaigns() was asked to start it
+ * The flows that wait for a due review start with it
+ * (pg_order_review_due_event()), once an order.
+ *
+ * @param int  $order_id
+ * @param bool $flows_alone asks the flows and not the campaign profiles
+ *                          (pg_order_review_due_for_flows_alone())
+ * @return bool whether the request was asked for
  */
-function pg_review_request_start($order_id)
+function pg_review_request_start($order_id, $flows_alone = false)
 {
     $order_id = (int) $order_id;
 
@@ -1451,10 +1456,18 @@ function pg_review_request_start($order_id)
             return false;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');
+        pg_order_review_due_event($order_id, $order['order_number']);
+
+        if ($flows_alone) {
+            return true;
+        }
+
         create_auto_email_campaigns(array(
             'action'        => 'order_review_request',
             'order_id'      => $order_id,
             'contact_id'    => $order['contact_id'],
+            'record'        => array('orders', $order_id),
             'email_address' => $order['billing_email_address'],
             'fields'        => function () use ($order, $targets, $detail_page) {
                 return pg_review_request_fields($order['order_number'], pg_review_request_links($targets, $detail_page));

@@ -55,7 +55,7 @@ function erp_money_out_currency($amount, $currency, $symbol = true) { return num
 // drawer passed; erp_balance_fc_text() itself is tested on its own.
 function erp_balance_fc_text($fc, $base, $currency) { return number_format(abs($fc) / 100, 2, '.', ',') . ' ' . $currency . ' [' . (int) $fc . '/' . (int) $base . ']'; }
 function erp_invoice_open_amount($invoice) { return (int) $invoice['grand_total'] - (int) $invoice['paid_total']; }
-function erp_order_link_html($id, $number, $exists, $class) { return ''; }
+function erp_invoice_order_links_html($invoice, $class) { return array(); }
 function erp_tax_label($kind) { return 'VAT'; }
 function erp_tax2_name() { return ''; }
 function erp_invoice_lines_have_tax2() { return false; }

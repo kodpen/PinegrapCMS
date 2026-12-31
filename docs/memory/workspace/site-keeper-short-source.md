@@ -1,6 +1,6 @@
 ---
 name: site-keeper-short-source
-description: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the feed's own "Time:" line), why a page's time is handed to nobody; #23679
+description: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the "Time:" line, or "Time: not known"), why a page's time is handed to nobody; #23679
 ---
 
 ## Why were clean articles held for a person?
@@ -9,14 +9,14 @@ description: Site keeper: why a short source makes a short article, which date t
 ## What is the run told?
 - With the facts of each source (`note` of `ws_keeper_source_read()`): few facts make a short article; no sentence explains, sums up or judges what the facts do not; an article never tells its readers that a source leaves something out, it leaves the matter out.
 - It stands in the site's note and not in the ready words of "Follow the news": those are the person's once the duty is set up, so a duty that runs already would never get the rule. "Write a blog post" reads by the same call and gets it too.
-- The check did not become milder for such sentences: it holds them as before.
+- The check did not become milder for such sentences: it holds them as before, and the writer may take them out once (`site-keeper-second-try.md`).
 
 ## Which date needs no quote?
 - The date and hour a news item was published, where the site itself read them from the feed (`at` of its entry). `ws_keeper_source_checked()` marks such an item `dated`, the job's `read_facts` keep the mark, and `ws_keeper_facts_text()` writes them as `Time:`.
 - Said of the publication alone, and the same date: another one, or this one said of an event, still needs a quote.
-- A page has no such line. The reading call is not asked for its time, and `ws_keeper_source_checked()` drops one it gives all the same: neither the writer nor the check sees it. A date a page writes enters an article by a quote alone, as any other fact of the page.
-- A time a job kept before without the mark `dated` is not handed over either (`ws_keeper_facts_text()`).
-- A source cannot write the `Time:` line: its texts are put on one line each, behind a label or a dash.
+- An address without such a time gets `Time: not known` from the site: a page, an entry without one, a time kept without the mark `dated`; the page of a dated entry stands under its time. Under it no date of publication passes without a quote. Without it 20 of 60 wrong dates passed.
+- The reading call is not asked for a page's time, and `ws_keeper_source_checked()` drops one it gives all the same: neither the writer nor the check sees it. A date a page writes enters an article by a quote alone.
+- A source cannot write that line, with either value: its texts are put on one line each, behind a label or a dash.
 - An Atom entry with no `published` gives its `updated` time there (`ws_keeper_feed_entries()`).
 
 ## What did the count of the new words find?

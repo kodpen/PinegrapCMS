@@ -299,7 +299,7 @@ function test_form_answers_are_asked_before_the_write()
 	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	$from = (int) strpos($widget, "case 'update':");
 	$update = substr($widget, $from, (int) strpos($widget, "case 'content_update':") - $from);
-	$asked = strpos($update, 'pg_form_answers_refusal(');
+	$asked = strpos($update, "respond(\$sc_form['refusal'])");
 	pg_assert_true(($asked !== false) && ($asked < strpos($update, 'UPDATE shared_components')), 'the widget');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
@@ -327,7 +327,7 @@ function test_designer_asks_before_it_sends_the_word()
 	$code_js = substr($source, $from, (int) strpos($source, "\n    }\n", $flush) + 7 - $from);
 	$script = tempnam(sys_get_temp_dir(), 'pgfa');
 	file_put_contents($script, 'const sent = [], asked = [], offered = []; let answer;
-		const esc = String, _sdT = String, sdToast = () => {}, _sdCoVarFinish = () => {}, _sdIsContentLevel = () => false, _sdEditableInvalidate = () => {}, render = () => {};
+		const esc = String, _sdT = String, sdToast = () => {}, _sdCoVarFinish = () => {}, _sdIsContentLevel = () => false, _sdEditableInvalidate = () => {}, _collabKey = () => "k", render = () => {};
 		const _sdSharedTreeJSON = JSON.stringify, _sharedSnapshots = {}, _sharedBase = {}, _pgActivePage = () => ({ page_id: 8 });
 		let _sharedDirty, _sharedCache = { 5: { tree: { type: "root" } } }, questions = [{ id: 31, text: "Age (501)" }];
 		const document = { querySelectorAll: () => [{ value: "keep", dataset: { field: "31" } }, { value: "delete", dataset: { field: "32" } }] };
@@ -375,7 +375,7 @@ function test_form_writer_callers_are_known()
 	}
 
 	sort($found);
-	// All but designer_screen.php write a page they have just made, or
-	// (page_copy_parts.php) give every field the page has.
-	pg_assert_same(array('assist_form_new.php', 'collection_pages.php', 'custom_form.php', 'designer.php', 'designer_screen.php', 'page_copy_parts.php'), $found, 'callers');
+	// All but designer_screen.php and form_widget_settle.php, which ask, write a page they have just made, or
+	// (page_copy_parts.php) give every field the page has; the update's step (2026.11.0.php) only adds.
+	pg_assert_same(array('2026.11.0.php', 'assist_form_new.php', 'assist_page_new.php', 'collection_pages.php', 'custom_form.php', 'design.php', 'designer.php', 'designer_screen.php', 'form_widget_settle.php', 'page_copy_parts.php'), $found, 'callers');
 }

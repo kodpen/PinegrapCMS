@@ -795,7 +795,9 @@ function pg_comments_like_pressed_class($html, $attribute = 'data-pg-comment-lik
         return $html;
     }
 
-    return preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/', function ($m) use ($attribute, $class) {
+    // Possessive: a "<" in a long script is read to the next ">", and a
+    // pattern that remembers each character on the way runs out of its stack.
+    $marked = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>/', function ($m) use ($attribute, $class) {
         if (!preg_match('/\s' . $attribute . '="[0-9]+"/', $m[2]) || !preg_match('/\saria-pressed="true"/', $m[2])) {
             return $m[0];
         }
@@ -809,6 +811,8 @@ function pg_comments_like_pressed_class($html, $attribute = 'data-pg-comment-lik
 
         return '<' . $m[1] . $attrs . '>';
     }, $html);
+
+    return is_string($marked) ? $marked : $html;
 }
 
 /**

@@ -194,7 +194,7 @@ if (!$_POST) {
                 contacts.tax_office AS contact_tax_office
              FROM orders
              LEFT JOIN user ON orders.user_id = user.user_id
-             LEFT JOIN contacts ON orders.contact_id = contacts.id
+             LEFT JOIN contacts ON orders.contact_id = contacts.id" . pg_contact_since_sql('orders', null) . "
              WHERE orders.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
@@ -283,6 +283,18 @@ if (!$_POST) {
                         ? lang('Stripe has not settled this payment yet (a bank debit can take several days) and may still report it failed. Wait for it before shipping: the order is marked paid when Stripe reports that it succeeded.')
                         : lang('PayPal has not settled this payment yet and may still deny it. Check it on PayPal before shipping, and record it with Payment Received once PayPal completes it.')) . '</div>
                 </div>
+            </div>'
+        : '';
+
+    // The payment of an order whose unpaid invoice stands for other orders too
+    // is recorded on that invoice: the sentence stands here instead of the
+    // Payment Received button.
+    $order_shared_invoice = $order_awaiting_payment
+        ? pg_order_shared_invoice_refusal_html($id, ((int) $user['role'] < 3) || !empty($user['manage_erp'])) : '';
+    $output_shared_invoice_banner = ($order_shared_invoice !== '')
+        ? '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <div class="flex-grow-1">' . $order_shared_invoice . '</div>
             </div>'
         : '';
 
@@ -981,10 +993,7 @@ if (!$_POST) {
     $ship_mark_shown = false;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
     $units_left_marks = ($status === 'cancelled') ? array() : pg_units_left_marks($id);
-    $ship_mark_address = ((string) $contact_id !== '')
-        ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
-        : '';
-    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : pg_privacy_shown_address($billing_email_address);
+    $ship_mark_address = pg_order_ship_mail_address(array('id' => $id, 'contact_id' => $contact_id, 'billing_email_address' => $billing_email_address));
     $unshipped_ships = false;
 
     if ($ship_to_exists == true) {
@@ -2494,7 +2503,7 @@ if (!$_POST) {
     // because the button bar sits outside the order form and a nested form
     // would not post.
     $output_mark_paid_button = '';
-    if ($order_awaiting_payment) {
+    if ($order_awaiting_payment && ($order_shared_invoice === '')) {
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
@@ -3372,6 +3381,7 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . $output_payment_pending_banner . '
+                ' . $output_shared_invoice_banner . '
                 ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
                 ' . $output_refund_attempt . $output_refund_banner . '
@@ -3757,6 +3767,10 @@ if (!$_POST) {
 
         if (($paid_refusal === '') && ($paid_total !== '') && ((int) $paid_total !== (int) $paid_row['total'])) {
             $paid_refusal = lang('The total of this order changed since the page was opened, so nothing was recorded. Compare it with what arrived, then record the payment again.');
+        }
+
+        if ($paid_refusal === '') {
+            $paid_refusal = pg_order_shared_invoice_refusal($order_id, ((int) $user['role'] < 3) || !empty($user['manage_erp']));
         }
 
         if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row), ($paid_total === '') ? null : (int) $paid_total)) {

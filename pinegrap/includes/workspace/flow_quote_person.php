@@ -52,7 +52,7 @@ function ws_flow_quote_person($owner, $id)
 
     $paper = erp_quote_document_source($quote)['invoice'];
     $account = erp_account((int) $quote['account_id']);
-    $contact_id = is_array($account) ? (int) $account['contact_id'] : 0;
+    $contact_id = is_array($account) ? pg_contact_since_of('erp_accounts', $account['id'], $account['contact_id']) : 0;
 
     if (($contact_id > 0) && !db_value("SELECT id FROM contacts WHERE id = '" . $contact_id . "'")) {
         $contact_id = 0;

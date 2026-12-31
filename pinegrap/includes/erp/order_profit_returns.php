@@ -35,7 +35,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
  *
  * @param array         $orders  orders rows with erp_invoice_id
  * @param callable|null $reader  invoice ids => rows of id, parent_invoice_id, grand_total; null for the documents
- * @return array  returns: return invoice id => total, empty for none; returns_kept: what the buyers
+ * @return array  returns: return invoice id => total, on an invoice of several orders what this one's
+ *                lines come to, empty for none; returns_kept: what the buyers
  *                kept of the returned sets of such an order (erp_order_profit_kept_parts())
  */
 function erp_order_profit_with_returns($orders, $reader = null)
@@ -50,20 +51,32 @@ function erp_order_profit_with_returns($orders, $reader = null)
     }
 
     $returns = array();
+    $shares = array();
 
     if (!empty($ids)) {
-        $rows = ($reader !== null) ? call_user_func($reader, $ids) : db_items("SELECT id, parent_invoice_id, grand_total FROM erp_invoices
+        $rows = ($reader !== null) ? call_user_func($reader, $ids) : db_items("SELECT id, parent_invoice_id, grand_total, order_id FROM erp_invoices
             WHERE parent_invoice_id IN (" . implode(',', $ids) . ") AND doc_type = 'return' AND status NOT IN ('draft', 'cancelled')
             ORDER BY id");
 
         foreach ((array) $rows as $row) {
             $returns[(int) $row['parent_invoice_id']][(int) $row['id']] = (int) $row['grand_total'];
         }
+
+        $shares = erp_order_profit_return_shares((array) $rows);
     }
 
     foreach ($orders as $key => $order) {
         $invoice_id = (int) ($order['erp_invoice_id'] ?? 0);
-        $orders[$key]['returns'] = ($invoice_id > 0) ? ($returns[$invoice_id] ?? array()) : array();
+        $orders[$key]['returns'] = array();
+
+        foreach (($invoice_id > 0) ? ($returns[$invoice_id] ?? array()) : array() as $return_id => $total) {
+            // A return of another order of the invoice is none of this one's.
+            if (!isset($shares[$return_id])) {
+                $orders[$key]['returns'][$return_id] = $total;
+            } elseif (isset($shares[$return_id][(int) ($order['id'] ?? 0)])) {
+                $orders[$key]['returns'][$return_id] = $shares[$return_id][(int) $order['id']];
+            }
+        }
     }
 
     if ($returns && ($reader === null)) {
@@ -79,6 +92,39 @@ function erp_order_profit_with_returns($orders, $reader = null)
     }
 
     return $orders;
+}
+
+/**
+ * What each order has in the return invoices of an invoice of several orders.
+ *
+ * @param array $rows  return invoices with id and order_id; one that names an order, or a row
+ *                     without order_id, is that order's whole
+ * @return array  return invoice id => order id => total of its lines
+ */
+function erp_order_profit_return_shares($rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if (isset($row['order_id']) && ((int) $row['order_id'] === 0)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    $shares = array();
+
+    if (!$ids || !erp_invoice_line_orders_ready()) {
+        return $shares;
+    }
+
+    foreach ((array) db_items("SELECT l.invoice_id, l.order_id, SUM(" . erp_invoice_line_payable_sql('l') . ") AS total
+        FROM erp_invoice_items l
+        WHERE l.invoice_id IN (" . implode(',', $ids) . ") AND l.order_id > 0
+        GROUP BY l.invoice_id, l.order_id") as $row) {
+        $shares[(int) $row['invoice_id']][(int) $row['order_id']] = (int) $row['total'];
+    }
+
+    return $shares;
 }
 
 /**
@@ -171,48 +217,45 @@ function erp_order_profit_return_map($invoice_lines, $items)
  */
 function erp_order_profit_returns_read($orders, $items)
 {
-    $by_invoice = array();
+    $by_order = array();
 
     foreach ((array) $orders as $order) {
         if (!empty($order['returns'])) {
-            $by_invoice[(int) $order['erp_invoice_id']] = $order;
+            $by_order[(int) $order['id']] = $order;
         }
     }
 
     $out = array();
 
-    foreach (array_chunk($by_invoice, 200, true) as $chunk) {
+    foreach (array_chunk($by_order, 200, true) as $chunk) {
         $out += erp_order_profit_returns_read_chunk($chunk, $items);
     }
 
     return $out;
 }
 
-/** erp_order_profit_returns_read() for at most 200 orders, by their invoice. */
-function erp_order_profit_returns_read_chunk($by_invoice, $items)
+/** erp_order_profit_returns_read() for at most 200 orders, by their id. */
+function erp_order_profit_returns_read_chunk($by_order, $items)
 {
     $documents = array();
-    $order_ids = array();
+    $order_ids = array_keys($by_order);
 
-    foreach ($by_invoice as $invoice_id => $order) {
-        $order_ids[] = (int) $order['id'];
-
-        foreach (array_keys($order['returns']) as $return_id) {
-            $documents[(int) $return_id] = $invoice_id;
-        }
+    foreach ($by_order as $order) {
+        $documents[(int) $order['erp_invoice_id']] = true;
+        $documents += array_fill_keys(array_keys($order['returns']), true);
     }
 
-    $in = implode(',', array_merge(array_keys($by_invoice), array_keys($documents)));
+    $in = implode(',', array_keys($documents));
     $lines = array();
 
-    foreach ((array) db_items("SELECT id, invoice_id, parent_line_id, product_id, quantity, line_total, discount_amount" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
+    foreach ((array) db_items("SELECT id, invoice_id, parent_line_id, product_id, quantity, line_total, discount_amount" . (erp_invoice_line_orders_ready() ? ', order_id' : '') . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
         FROM erp_invoice_items WHERE invoice_id IN (" . $in . ")
         ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
         $lines[(int) $line['invoice_id']][] = $line;
     }
 
-    $headers = array_column((array) db_items("SELECT id, currency, exchange_rate, grand_total, grand_total_base, withholding_total
-        FROM erp_invoices WHERE id IN (" . implode(',', array_keys($documents)) . ")"), null, 'id');
+    $headers = array_column((array) db_items("SELECT id, order_id, currency, exchange_rate, grand_total, grand_total_base, withholding_total
+        FROM erp_invoices WHERE id IN (" . $in . ")"), null, 'id');
 
     // The cost the profit and loss report takes for the same lines.
     $costs = array();
@@ -226,13 +269,16 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
     $cards = erp_profit_gift_card_products(array_unique(array_map('intval', array_column(array_merge(array(), ...array_values($lines)), 'product_id'))));
     $out = array();
 
-    foreach ($by_invoice as $invoice_id => $order) {
-        $order_id = (int) $order['id'];
-        $map = erp_order_profit_return_map($lines[$invoice_id] ?? array(), $items[$order_id] ?? array());
+    foreach ($by_order as $order_id => $order) {
+        $invoice_id = (int) $order['erp_invoice_id'];
+        $sold_lines = erp_invoice_order_lines($headers[$invoice_id] ?? array(), $lines[$invoice_id] ?? array(), $order_id);
+        // Whether the invoice has lines of other orders as well.
+        $shared = count($sold_lines) < count($lines[$invoice_id] ?? array());
+        $map = erp_order_profit_return_map($sold_lines, $items[$order_id] ?? array());
         $read = array('lines' => array(), 'sold' => array(), 'refunds' => array());
         $products = array();
 
-        foreach ($lines[$invoice_id] ?? array() as $line) {
+        foreach ($sold_lines as $line) {
             $line_id = (int) $line['id'];
             $products[$line_id] = (int) $line['product_id'];
             $read['sold'][$line_id] = array(
@@ -249,6 +295,10 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
             $grosses = erp_order_profit_return_amounts($order, $document, $lines[$return_id] ?? array(), 'erp_order_profit_line_with_tax');
 
             foreach ($lines[$return_id] ?? array() as $index => $line) {
+                if ($shared && ((int) ($line['order_id'] ?? 0) !== $order_id)) {
+                    continue;
+                }
+
                 $sold_id = isset($read['sold'][(int) $line['parent_line_id']]) ? (int) $line['parent_line_id'] : 0;
                 $product_id = ((int) $line['product_id'] > 0) ? (int) $line['product_id'] : ($products[$sold_id] ?? 0);
                 $cost = $costs['sales_return:' . (int) $line['id']] ?? null;
@@ -296,7 +346,7 @@ function erp_order_profit_returns_read_chunk($by_invoice, $items)
                     return array('id' => $order_line, 'product_id' => $products[$line_id]);
                 }, array_keys($map), $map);
                 $units = erp_order_refund_noted_lines(array($refund['notes']), $order_lines, $noted_invoices[$order_id] ?? array(),
-                    $invoice_id, $lines[$invoice_id] ?? array());
+                    $invoice_id, $sold_lines);
             }
 
             $read['refunds'][] = array('amount' => (int) $refund['amount_cents'], 'lines' => $units, 'lump' => ($refund['request'] > 0));
@@ -351,7 +401,7 @@ function erp_order_profit_refund_notes($order_ids)
     foreach ($noted_invoices as $order_id => $noted) {
         foreach ((array) db_items("SELECT i.id, i.invoice_id, i.product_id FROM erp_invoice_items i
             INNER JOIN erp_invoices d ON d.id = i.invoice_id
-            WHERE i.invoice_id IN (" . implode(',', array_keys($noted)) . ") AND d.order_id = '" . (int) $order_id . "'
+            WHERE i.invoice_id IN (" . implode(',', array_keys($noted)) . ") AND " . erp_invoice_line_order_sql('i', 'd') . " = '" . (int) $order_id . "'
             ORDER BY i.line_no ASC, i.id ASC") as $line) {
             $noted_invoices[$order_id][(int) $line['invoice_id']][] = $line;
         }

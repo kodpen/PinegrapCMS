@@ -116,7 +116,7 @@ function pg_panel_backend_search($request, $action)
 
         return db_items(
             "SELECT " . $entry['id'] . " AS id, $columns
-             FROM " . $entry['from'] . "
+             FROM " . ws_record_search_from($kind) . "
              WHERE " . pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader) . $where . "
              " . $rank($entry['title'], ($tie !== '') ? $tie : $entry['id'], isset($entry['number']) ? $words : null) . "
              LIMIT $per_limit"

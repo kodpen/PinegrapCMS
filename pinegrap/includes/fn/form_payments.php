@@ -538,7 +538,7 @@ function pg_form_payment_mark_paid($order_id, $now = null)
  * campaign with an order is read as one about a cart. Their language is the
  * one the payer ordered in, as the form's own e-mails.
  *
- * @param array $record forms row: page_id, contact_id; legal_acceptance of
+ * @param array $record forms row: id, page_id, contact_id; legal_acceptance of
  *                      the fee's order
  * @return void
  */
@@ -554,7 +554,8 @@ function pg_form_payment_campaigns(array $record)
         create_auto_email_campaigns(array(
             'action'         => 'custom_form_submitted',
             'action_item_id' => (int) $record['page_id'],
-            'contact_id'     => (int) $record['contact_id']));
+            'contact_id'     => (int) $record['contact_id'],
+            'record'         => array('forms', (int) $record['id'])));
     });
 }
 

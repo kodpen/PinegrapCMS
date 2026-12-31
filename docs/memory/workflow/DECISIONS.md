@@ -1349,6 +1349,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-49.md: Do a customer's WhatsApp message and SMS land in a channel, and are they answered there? (owner, 2026-11-13, #9151)
 - decisions-made-product-49.md: Are the image editor's rows on a phone approved? (owner, 2026-11-13, #8863)
 - decisions-made-product-49.md: Can a layer go under the photo in the image editor? (owner, 2026-11-08, #9198)
+- decisions-made-product-490.md: What does the account ask when an invoice of several orders goes to Paraşüt lower? (owner, 2026-12-31, poll 13735)
+- decisions-made-product-491.md: May the frozen gateways be touched to stop a second charge? (owner, 2026-12-31, poll 13769)
+- decisions-made-product-492.md: What does a shop without a billing page ask its buyer? (owner, 2026-12-31, poll 13808)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2417,6 +2420,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pasted-order-list.md: An order pasted as a list of codes and quantities (#19418): the one function that reads it, how a line is parted, the box of the Order Form widget, its switch, limit and answers
 - commerce/payment-callback-known-refund.md: A refund message for no more than orders.refunded_amount, or the total of an order the cancellation voided, raises no payment_notice alert (owner 2026-12-03, #13057, #13059)
 - commerce/payment-current-reference.md: Money is taken only by a return or a notice whose reference is the order's own current one; how an order lets go of a payment that ran out, what a return and a late message then do
+- commerce/payment-driver-layer-decisions.md: Decisions of the finished payment driver layer plan (2026-10-19 to #3070): drivers vs the frozen legacy six, ENUM appends, completion from a message, PayTR installments, next
 - commerce/payment-driver-paytr-attempts.md: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order for its total, is told to the store otherwise
 - commerce/payment-gateway-secrets.md: Legacy gateway secrets sealed in config (pgenc2, AES-256-GCM since #3058; pgenc1 still read), drawn masked, opened in init.php; plain values still read; the 41-character limit
 - commerce/payment-iyzico-refusals.md: iyzico card refusals (PR #8517): the visitor sentence by error code, the Site Log line with order, payment id, error group and mdStatus, the 3-D Secure return stopping at a failed verification
@@ -2588,8 +2592,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
+- core/contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
-- core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records by contact number leaves out what was made before that day, through one function; its list, limits, speed
+- core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed
 - core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
 - core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
@@ -2861,7 +2866,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-publish-check-queue.md: How many pages the Publish check asks the server about at once (four), what a waiting page shows, and what a page shows whose check got no answer (503, 403, network)
 - designer/designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them (made easier 2026-12-12), their parts by label, which file holds each part
 - designer/designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway
+- designer/designer-publish-sheet-variant-row.md: The Publish sheet's row for a running experiment's changed variant: ticked it is written and stays a draft, unticked it is held; its sentence, result and Site Log line
 - designer/designer-right-column.md: The designer's right column (Options, Design and Assistant tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state
+- designer/designer-save-shortcut.md: Save and Ctrl+S in the visual editor write only the open page to the site and hold the other changed live pages for Publish; who else saves this way, the message, Ctrl+S's listeners, toolbar hints
 - designer/designer-screens-without-side-bar.md: The designer's own screens without a coloured left-edge bar (side-stripe SS5 #14765): which rows are chosen, kind cards or states, the look each took in the --sd tokens, and what stays
 - designer/designer-select-similar-matcher.md: Why "Select similar" exists in the designer, what is never chosen, the pure matcher PGSelectSimilar.find() (ways of alike, places, left out), not across pages; SE1 #11530, SE2 #11649
 - designer/designer-shared-marks-drawing.md: The drawing of shared components and system widgets on the canvas, boards Q1 to Q4: nothing at rest, the frame and tag under the pointer and when chosen, the View switch "Shared parts"
@@ -2890,6 +2897,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-mail-option-text.md: The e-mails of a form made in the designer print a choice's text ("Istanbul"), not its stored value ("34"); a classic form prints the stored value as before, and what stays the value everywhere
 - designer/form-option-renamed-lists.md: A designed list, record page and feed after a choice is renamed: address and fixed filters, order, search, conditions, files, what is left
 - designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
+- designer/form-widget-pages-completed.md: The update step 11.0.467 that completes the forms of pages showing a form widget: what it adds, when a field stops being required, what it leaves alone, how long it takes
+- designer/form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it, inside another component too: which doors, the answers question, pages the saver may not edit
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
 - designer/layout-convert-widget-gap.md: What the layout converter does with a piece a page type's layout has and its widget lacks (LE10b to LE10d): a state, a carried setting, a page link, a second form or list; the guest button
@@ -2977,6 +2986,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message
 - designer/signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export.
 - designer/site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part
+- designer/site-run-check.md: The check of a "Describe it" run before "Site is ready" (SC7): sample buttons and renamed links fixed, every made page through the Publish check, what is left named on the last line
 - designer/site-search-record-rows.md: Site search finds a record by the Record rows its page shows (#20706): what the entry holds, what is left out, when a changed or deleted row renews it, other languages, cost
 - designer/sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
@@ -3112,6 +3122,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/erp-zero-price-asked.md: Issuing an ERP invoice with a line that comes to 0.00 is refused until the person says yes: which lines, form, repeat, API (confirm_zero_price), what is not asked
+- erp/invoice-several-orders.md: Which orders an invoice stands for (includes/erp/invoice_orders.php): on its header or on its lines (erp_invoice_items.order_id), when it is typed, how an order on a shared invoice is paid
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
 - erp/purchase-order-above-minimum.md: New purchase order from Minimum stock offers one more than what is missing, as a count at the minimum is still Low (#22807)
 - platform/activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
@@ -3630,7 +3641,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes
 - workflow/architect-work-is-a-plan-step.md: Work the architect hands on is a plan step the free-work list shows or a bug issue, never only a coordinator named in the agent channel; how a step line is written and checked
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
-- workflow/bug-hunt.md: A bug hunt (owner 2026-11-15; stopped since 2026-12-29): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
+- workflow/bug-hunt.md: A bug hunt (owner 2026-11-15; beside the work since 2026-12-31): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line
 - workflow/coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators
 - workflow/coordinator-no-plans.md: Design template work: no new template is made (owner 2026-12-23), the shipped ones are updated, their second round is done; low priority; bug issues are work like plan steps
@@ -3638,7 +3649,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts stopped, a file an open PR holds is left alone, work kept apart in the agent channel
+- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts beside the work, a file an open PR holds is left alone, work kept apart in the agent channel
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
@@ -3659,7 +3670,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording
 - workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
-- workflow/hunts-stopped.md: Bug hunts are stopped since 2026-12-29 until the owner says otherwise; their places go to rounds that close the open issues, one issue per worker and PR
+- workflow/hunts-beside-work.md: Bug hunts are given out again since 2026-12-31, beside the work and never before it: a plan step or a fix never waits for a place a hunt holds; the rounds that close the open issues
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
 - workflow/keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
 - workflow/large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built
@@ -3853,6 +3864,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-members-agents.md: A channel's agents and guests among its members (#8936, GV2, #11617): agent faces in the head; People, the agents block, Guests in Channel info; last seen for a manager
 - workspace/channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep
 - workspace/channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken
+- workspace/channel-memory-secrets.md: What no Workspace memory keeps (passwords, keys, card numbers; where others read, e-mails and phones): the doors, where each line is drawn, the code memory_not_kept, the System Status tile
 - workspace/channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab
 - workspace/channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back
 - workspace/channel-note-owned.md: A channel's note (ws_notes.owner_channel_id): access from the channel, off My Notes and its limit (ws_note_own_sql(), guard test), WS_NOTE_CHANNEL_LIMIT, who deletes it, deleted with its channel
@@ -3990,8 +4002,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
 - workspace/site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
+- workspace/site-keeper-checks-unread.md: What a check of a Site keeper's run says of a text a pattern could not read to its end (broken letters, a step limit): not clean, in every reading of site_keeper_proof.php that decides
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report
+- workspace/site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed
 - workspace/site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes
+- workspace/site-keeper-date-line-count.md: The count of 2026-12-31 on the "Time: not known" line of the Site keeper's second check (#23850): wrong dates passed, real articles held, the two lists left unchanged
 - workspace/site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day
 - workspace/site-keeper-dismissed.md: What a person's "Dismiss" of a proposal means to the Site keeper (site_keeper_dismissed.php): a lesson line, the field only proposed, the value and an article's subject not proposed again
 - workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
@@ -4024,6 +4039,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes
 - workspace/site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside: an article known to be another hand's comes by number, dates and shape; how it is judged
 - workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
+- workspace/site-keeper-research-pass.md: The Site keeper's research pass (site_keeper_research.php): two tools, only addresses its own searches found, checked facts with quotes on the sheet, how it ends
 - workspace/site-keeper-rhythm-proposal.md: The Site keeper proposes another rhythm for a duty of its own (site_keeper_rhythm.php, kind keeper_rhythm, tool propose_rhythm); a card with both costs, set by an administrator's press alone
 - workspace/site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown
 - workspace/site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; a publication needs two; whose facts stand behind a change, what a run opened included
@@ -4031,7 +4047,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
-- workspace/site-keeper-short-source.md: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the feed's own "Time:" line), why a page's time is handed to nobody; #23679
+- workspace/site-keeper-short-source.md: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the "Time:" line, or "Time: not known"), why a page's time is handed to nobody; #23679
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list

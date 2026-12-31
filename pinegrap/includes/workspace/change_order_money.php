@@ -61,6 +61,10 @@ function ws_order_money_plan($action, $order, $facts, $values)
             return $no(lang('This order is not awaiting payment.'));
         }
 
+        if (($status !== 'cancelled') && (($facts['shared'] ?? '') !== '')) {
+            return $no($facts['shared']);
+        }
+
         // That one is written on no invoice, so it cannot go into a till.
         if (($awaited['part'] === 'gift_card_short') && ((int) ($values['cash_account_id'] ?? 0) > 0)) {
             return $no(lang(array('string' => 'This order waits for {var:1}, what its gift cards were short of, which is recorded whole and into no till. Propose it with no amount and no till.', 'vars' => array(ws_order_money_out($order, $awaited['amount'])))));
@@ -198,7 +202,8 @@ function ws_order_money_awaited($order)
  * @param array  $values the change's fields
  * @param array  $viewer who it is for, asked for a part of a payment
  * @return array awaited for "paid", with the order's currency where one is
- *               named and receipt (ws_order_part_paid_read()) where a part is
+ *               named, shared (why it is recorded on an invoice of several
+ *               orders, or '') and receipt (ws_order_part_paid_read()) where a part is
  *               asked for; for "credit" owed and credit (minor
  *               units, credit null without a known rate), account, given,
  *               held (a refund nobody knows the end of), elsewhere (money
@@ -208,8 +213,9 @@ function ws_order_money_facts($action, $order, $values = array(), $viewer = arra
 {
     if ($action === 'paid') {
         $awaited = ws_order_money_awaited($order);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
 
-        return array('awaited' => $awaited)
+        return array('awaited' => $awaited, 'shared' => pg_order_shared_invoice_refusal((int) $order['id'], !empty($viewer['erp'])))
             + (isset($values['currency']) ? array('currency' => pg_order_amount_currency($order, pg_shop_currency_code())) : array())
             + (ws_order_part_paid_asked($awaited, $values) ? array('receipt' => ws_order_part_paid_read($viewer, $order, $awaited, $values)) : array());
     }

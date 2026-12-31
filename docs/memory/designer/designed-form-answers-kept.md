@@ -18,7 +18,7 @@ module: form_answers, page_copy_parts, custom_form
 
 ## What happens when a save would delete a field that has answers?
 - `includes/fn/form_answers.php` works out the loss before anything is written; the refusal has `code` `form_answers`, the sentence (page, question, number of answers), the field ids and page ids. The editor asks and sends the ids back as `form_answers` (delete) or `form_answers_keep` (`designed-form-question-retired.md`); a word for one field is none for another.
-- Asked at two writes: the widget (`shared_component` `update`, every page it stands on outside the Recycle Bin, only what this change takes away) and the page save (`pg_designer_screen_post()`, all the page would lose). One save asks about a field once.
+- Asked at two writes: the widget (`shared_component` `update`, every page it stands on whose content the person may edit now, only what this change takes away; `form-widget-settles-pages.md`) and the page save (`pg_designer_screen_post()`, all the page would lose). One save asks about a field once.
 - An answer is a submission whose value or file is not empty. A field without answers goes as before.
 - The writer is the last guard: without the word `pg_cf_sync_page_form()` keeps the row and its answers, sets it not required, clears its visitor rules but not its kind, its "Other" texts and the values its options had, and returns its id in `kept`. So a caller that never asks (API, MCP, assistant, a content editor's save) deletes nothing.
 - A no stops the save; nothing is lost and the edit stays unsaved in the editor.

@@ -248,21 +248,25 @@ function pg_cart_staff_unreminded($order_id)
         WHERE (order_id = ?) AND (action = 'order_abandoned') AND (status IN ('ready', 'paused'))",
         array($order_id));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_left_flow.php');
+
     // The subject and the sender are a profile's, one switched off included:
-    // it may be switched on within the week the job looks back. A shop that
-    // has no such profile sends no reminder and gets no row.
+    // it may be switched on within the week the job looks back. A shop with
+    // no such profile gets a row without them while a flow waits for left
+    // carts, and none when nothing reminds.
     $written = db_q(
         "INSERT INTO email_campaigns
             (type, action, order_id, from_name, from_email_address, reply_email_address, subject, format, body,
             start_time, status, purpose, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
-        SELECT 'automatic', 'order_abandoned', orders.id, profiles.from_name, profiles.from_email_address, profiles.reply_email_address, profiles.subject, 'plain_text', '',
-            NOW(), 'cancelled', profiles.purpose, profiles.created_user_id, UNIX_TIMESTAMP(), 0, UNIX_TIMESTAMP()
-        FROM orders, email_campaign_profiles AS profiles
+        SELECT 'automatic', 'order_abandoned', orders.id, COALESCE(profiles.from_name, ''), COALESCE(profiles.from_email_address, ''), COALESCE(profiles.reply_email_address, ''), COALESCE(profiles.subject, ''), 'plain_text', '',
+            NOW(), 'cancelled', COALESCE(profiles.purpose, 'commercial'), COALESCE(profiles.created_user_id, 0), UNIX_TIMESTAMP(), 0, UNIX_TIMESTAMP()
+        FROM orders
+        LEFT JOIN email_campaign_profiles AS profiles ON profiles.action = 'order_abandoned'
         WHERE
             (orders.id = ?)
             AND (orders.status = 'incomplete')" . (pg_schema_has('orders', 'type') ? "
             AND (orders.type <> 'local')" : '') . "
-            AND (profiles.action = 'order_abandoned')
+            AND (" . (pg_cart_left_flow_waits() ? '1 = 1' : 'profiles.id IS NOT NULL') . ")
             AND NOT EXISTS (SELECT 1 FROM email_campaigns AS made WHERE made.order_id = orders.id)
         ORDER BY profiles.enabled DESC, profiles.id
         LIMIT 1",
@@ -278,7 +282,7 @@ function pg_cart_staff_unreminded($order_id)
         SELECT ?, 'automatic', contacts.email_address, contacts.id
         FROM orders
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        WHERE (orders.id = ?) AND (contacts.email_address <> '')",
+        WHERE (orders.id = ?) AND (contacts.email_address <> '')" . pg_contact_since_sql('orders', null),
         array((int) mysqli_insert_id(db::$con), $order_id));
 }
 

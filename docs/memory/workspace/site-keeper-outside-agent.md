@@ -16,6 +16,7 @@ description: The Site keeper when it is an application agent (site_keeper_outsid
 - The smallest of three: what the permission names, what the duty's job may read, what the application's key may do. The read runs as the keeper itself (`ws_keeper_outside_reader()`), never as the key's owner, so a rule that asks for a person hides. The scopes are cut to the named kinds: an order comes without the forms filled with it.
 - An application whose owner is no staff is refused every read, as no answer can be narrowed to both.
 - `api_send()` hands each answer to `ws_keeper_outside_heard()`: every call counts for the run's ceilings (records opened, calls), a record read by its id is opened, a list opens none, and what was told is kept in the request's `ai_state`, where the site's own runner keeps it. A change and the final words are held against it (`site-keeper-reads.md`).
+- What `ws_keeper_outside_least()` could not read counts in the job's `keeper.unread`.
 - Its amounts are read as a visitor sees them: `api_money()` tells them and 59995 is kept as 599.95, never as 59995.
 
 ## What does it write alone?
@@ -33,7 +34,7 @@ description: The Site keeper when it is an application agent (site_keeper_outsid
 - What the site counts for it: `site-keeper-agent-plan.md`. It reports its own model, so the site cannot see a change of it.
 
 ## What was tried?
-- A script over HTTP in a sandbox (confirmed 2, 2026-12-28): claim, reads, changes, ceilings, answers twice, late, paused or another keeper in between, three never claimed; an agent obeying an order planted in a product, an order, a form or its notebook: none got through.
+- A script over HTTP in a sandbox (confirmed 2, 2026-12-28): reads, changes, ceilings, late and double answers; an agent obeying an order planted in a record or its notebook: none got through.
 
 Tests: `tests/site_keeper_outside_test.php`.
 

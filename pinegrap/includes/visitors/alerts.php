@@ -198,6 +198,34 @@ function pg_visitors_alerts_landing(array $now, $before)
 }
 
 /**
+ * pg_visitors_alerts_landing() of the pages the person is told, by the rule
+ * of the Content tab (pg_visitors_content_landing_records()), judged before
+ * the cut.
+ *
+ * @param array $now
+ * @param array $before
+ * @param array $window pg_visitors_content_window(), over both periods
+ * @param array $user   id, role
+ * @return array
+ */
+function pg_visitors_alerts_landing_told(array $now, array $before, array $window, array $user)
+{
+    $alerts = pg_visitors_alerts_landing($now, $before);
+
+    if (!$alerts || ((int) $user['role'] < 3)) {
+        return $alerts;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
+
+    $before = array_map(function ($row) {
+        return $row + array('home' => false);
+    }, $before);
+
+    return pg_visitors_alerts_landing($now, pg_visitors_content_landing_records($before, $window, $user, count($before)));
+}
+
+/**
  * Completed orders over visits in percent; null without a visit. Pure.
  *
  * @param array|null $totals pg_visitor_totals()
@@ -395,11 +423,12 @@ function pg_visitors_alerts_google(array $period)
  * The alerts of a period, always against the earlier one.
  *
  * @param array      $period pg_visitor_period()
+ * @param array      $user   validate_user()
  * @param array|null $now    pg_visitor_totals() of the period, read when null
  * @param array|null $before the same of the earlier period
  * @return array the rules' answers
  */
-function pg_visitors_alerts_read(array $period, $now = null, $before = null)
+function pg_visitors_alerts_read(array $period, array $user, $now = null, $before = null)
 {
     $from = (int) $period['from_ts'];
     $last = (int) $period['to_ts'] - 1;
@@ -421,7 +450,11 @@ function pg_visitors_alerts_read(array $period, $now = null, $before = null)
     $landing_before = pg_visitor_breakdown('landing_page_name', $previous_from, $previous_last, PG_VISITORS_ALERTS_DEPTH);
 
     if (is_array($landing_now) && is_array($landing_before)) {
-        $alerts = array_merge($alerts, pg_visitors_alerts_landing($landing_now['rows'], $landing_before['rows']));
+        $alerts = array_merge($alerts, pg_visitors_alerts_landing_told($landing_now['rows'], $landing_before['rows'], array(
+            'first'     => date('Y-m-d', $previous_from),
+            'last'      => date('Y-m-d', $last),
+            'last_hour' => 23,
+        ), $user));
     }
 
     if (defined('ECOMMERCE') && (ECOMMERCE == true)) {

@@ -49,7 +49,9 @@ function pg_agent_guide_sizes() {
 //            pg_agent_guide_<id>_sections(): a list of array('id' =>
 //            [a-z_], 'heading' => text, 'lines' => list). A line is text, or
 //            array('text' => ..., 'module' => ...) for a line kept only while
-//            that module is on. A topic whose file is not there is not listed.
+//            that module is on; 'topic' => id keeps a line that leads to that
+//            topic or its sub-topics only for a reader it is listed to. A
+//            topic whose file is not there is not listed.
 //            The file may also declare pg_agent_guide_<id>_subtopics(): its
 //            sub-topics, read as <id>/<name> (pg_agent_guide_subtopics()).
 function pg_agent_guide_registry() {
@@ -485,8 +487,10 @@ function pg_agent_guide_named_routes($sections) {
 // One section as Markdown: its heading with its id, then a line each. A
 // line kept for a module that is off is left out, and so is one naming only
 // tools a caller holding $route_ids may not call (null: every tool, as the
-// panel's page reads it). A section left with no line is '', heading and all.
-function pg_agent_guide_section_text($section, $modules, $route_ids = null) {
+// panel's page reads it). A line that leads to a topic not among $listed is
+// left out too, as that topic answers not found (null: every line). A section
+// left with no line is '', heading and all.
+function pg_agent_guide_section_text($section, $modules, $route_ids = null, $listed = null) {
 
 	$lines = '';
 
@@ -495,6 +499,12 @@ function pg_agent_guide_section_text($section, $modules, $route_ids = null) {
 		if (is_array($line)) {
 
 			if (!empty($line['module']) && !in_array($line['module'], $modules, true)) {
+
+				continue;
+
+			}
+
+			if (!empty($line['topic']) && ($listed !== null) && !in_array($line['topic'], $listed, true)) {
 
 				continue;
 
@@ -528,7 +538,8 @@ function pg_agent_guide_section_text($section, $modules, $route_ids = null) {
 // topic has no sections or the section is not one of them, as a caller
 // holding $route_ids reads it (null: every tool). $missing (api_missing_map())
 // closes it with the tools it names that the caller lacks a permission for.
-function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $route_ids = null, $missing = array()) {
+// $listed is the ids of the topics open to the caller (null: every topic).
+function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $route_ids = null, $missing = array(), $listed = null) {
 
 	$sections = pg_agent_guide_sections($registry, $id);
 
@@ -548,7 +559,7 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 
 			$read[] = $section;
 
-			$part = pg_agent_guide_section_text($section, $modules, $route_ids);
+			$part = pg_agent_guide_section_text($section, $modules, $route_ids, $listed);
 
 			if ($part !== '') {
 
@@ -715,7 +726,7 @@ function pg_agent_guide_answer($registry, $listed, $modules, $topic = '', $secti
 
 		$open = in_array(pg_agent_guide_split($topic)[0], $listed, true) && (pg_agent_guide_about($registry, $topic) !== null);
 
-		$text = $open ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids, $missing) : null;
+		$text = $open ? pg_agent_guide_topic_text($registry, $topic, $modules, $section, $route_ids, $missing, $listed) : null;
 
 		if ($text === null) {
 

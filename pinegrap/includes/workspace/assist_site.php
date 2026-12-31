@@ -245,11 +245,72 @@ function ws_assist_site_builder($viewer)
 }
 
 /**
+ * "Do not touch" as its drawer posts it, laid over the stored list: a record
+ * ticked off goes, the one of the add field ("type:id") joins, and what
+ * somebody else added or took off since the drawer was drawn stays as it is
+ * stored. The mark "was:type:id,…" among the boxes says what was drawn; a
+ * form without it is taken as the whole list. Pure.
+ *
+ * @param array   $post
+ * @param array[] $stored {type, id}
+ * @return array[] {type, id}, each once, not yet held to WS_ASSIST_SITE_NEVER_MAX
+ */
+function ws_assist_site_never_input($post, $stored)
+{
+    $list = array();
+
+    foreach ((array) $stored as $entry) {
+        $list[$entry['type'] . ':' . (int) $entry['id']] = true;
+    }
+
+    // Only when the drawer was drawn.
+    if (isset($post['ws_assist_never_list'])) {
+        $ticked = array();
+        $was = null;
+
+        foreach (is_array($post['ws_assist_never'] ?? null) ? $post['ws_assist_never'] : array() as $entry) {
+            if (is_string($entry) && (strpos($entry, 'was:') === 0)) {
+                $was = explode(',', substr($entry, 4));
+            } elseif (is_string($entry)) {
+                $ticked[trim($entry)] = true;
+            }
+        }
+
+        $list = ($was === null) ? $ticked : array_diff_key($list, array_diff_key(array_flip($was), $ticked));
+        $add = $post['ws_assist_never_add'] ?? '';
+        $list += is_string($add) ? array(trim($add) => true) : array();
+    }
+
+    $out = array();
+
+    foreach (array_keys($list) as $entry) {
+        if (preg_match('/^([a-z][a-z_]{0,19}):([1-9][0-9]{0,9})$/', (string) $entry, $match)) {
+            $out[] = array('type' => $match[1], 'id' => (int) $match[2]);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Why the posted "Do not touch" cannot be kept: it would hold more records
+ * than the list takes. Pure but for lang().
+ *
+ * @param array $post
+ * @param array $stored ws_assist_site_settings()
+ * @return string plain text, '' when it can
+ */
+function ws_assist_site_never_refused($post, $stored)
+{
+    return (count(ws_assist_site_never_input($post, $stored['never'])) > WS_ASSIST_SITE_NEVER_MAX)
+        ? lang(array('string' => '"Do not touch" holds {var:1} records at most. Untick one to add another.', 'vars' => WS_ASSIST_SITE_NEVER_MAX)) : '';
+}
+
+/**
  * The settings as the Site Settings card posts them, laid over what is
  * stored: a switch not posted is off; a number that is not digits, a choice
  * not offered or a list not posted keeps the stored value. "Do not touch"
- * comes from the drawer's ticked entries and its add field ("type:id"),
- * only when the drawer was drawn (ws_assist_never_list). Pure.
+ * is ws_assist_site_never_input(). Pure.
  *
  * @param array $post   $_POST
  * @param array $stored ws_assist_site_settings()
@@ -286,17 +347,7 @@ function ws_assist_site_input($post, $stored)
         $out['outside_areas'] = is_array($post['ws_assist_outside_areas'] ?? null) ? array_values(array_filter($post['ws_assist_outside_areas'], 'is_string')) : array();
     }
 
-    if (isset($post['ws_assist_never_list'])) {
-        $entries = is_array($post['ws_assist_never'] ?? null) ? $post['ws_assist_never'] : array();
-        $entries[] = $post['ws_assist_never_add'] ?? '';
-        $out['never'] = array();
-
-        foreach ($entries as $entry) {
-            if (is_string($entry) && preg_match('/^([a-z][a-z_]{0,19}):([1-9][0-9]{0,9})$/', trim($entry), $match)) {
-                $out['never'][] = array('type' => $match[1], 'id' => (int) $match[2]);
-            }
-        }
-    }
+    $out['never'] = ws_assist_site_never_input($post, $out['never']);
 
     return ws_assist_site_normalize($out);
 }

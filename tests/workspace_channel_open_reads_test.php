@@ -67,6 +67,7 @@ $out = array();
 
 PHP;
 
+	$world .= 'require_once(' . var_export(__DIR__ . '/helpers/contact_since_none.php', true) . ");\n";
 	$result = pg_test_php_run($world . $sources . $body . "\n" . 'echo json_encode($out);');
 
 	if (isset($result['error'])) {

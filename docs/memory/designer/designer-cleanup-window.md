@@ -5,7 +5,7 @@ module: design_cleanup_list
 ---
 
 ## What opens it?
-- The command palette's "Clean up" (`act_cleanup`, hint "Design"), shown by `_sdCleanupReady()`: the part `cleanup` is handed (full designers), not a component alone, a saved design, the person may edit. No bar button, no menu row, no key.
+- The command palette's "Clean up" (`act_cleanup`, hint "Design"), shown by `_sdCleanupReady()`: the part `cleanup` is handed (full designers), not a component alone, a saved design, the person may edit. No button, menu row or key.
 - The Publish check's fold "Rules no page of the design uses" ends with a quiet "Clean up" (`K._sdCleanupOpen('publishcheck')`): the window opens over the Publish sheet (a second top-layer dialog), "Style rules" open; closing it gives the sheet back.
 
 ## Where does it live?
@@ -23,7 +23,7 @@ module: design_cleanup_list
 ## What does the window show?
 - Head "Clean up" and the design's name; the lead sentence; four lists in fixed order, the first with rows open (from the Publish check: the rules). A list head: fold, a box ticking the list (dash while some), name, count, size for rules and files. Past eight rows the list scrolls.
 - A row: box, picture/swatch/icon, name (selector or token, fixed-width), why, size, "Show"/"Hide": a rule's text (cut at 4,000 bytes on a letter boundary, #15460), a picture, another file in a new tab, a component in a sandboxed frame with the canvas's stylesheets. A variable has no Show.
-- States: unsaved changes ("Save the design first", "Save and look again" saves, then reads); a spinner while reading; a failed read with "Try again"; "This design has nothing unused" with Close; under 768 px it fills the screen.
+- States: unsaved changes ("Save the design first", "Save and look again"); only pages waiting for Publish ("Publish the changed pages first"); a spinner while reading; a failed read ("Try again"); "nothing unused"; full screen under 768.
 - Foot: "Nothing is ticked." or "{n} ticked · {size} lighter." with what can be brought back, Close, "Remove {n}" (off while nothing is ticked). What Remove does: `designer-cleanup-removal.md`.
 
 Tests: `tests/design_cleanup_list_test.php`, `tests/designer_parts_test.php`.

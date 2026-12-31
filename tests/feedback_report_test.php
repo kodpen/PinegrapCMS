@@ -295,6 +295,7 @@ $GLOBALS['calls'] = array();
 function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = array('db_q', $sql, $params); return false; }
 function db_items($sql, $key_column = '') { $GLOBALS['calls'][] = array('db_items', $sql, $key_column); return array(); }
 function db_item($sql) { $GLOBALS['calls'][] = array('db_item', $sql, null); return array(); }
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
@@ -361,6 +362,7 @@ $GLOBALS['calls'] = array();
 function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = $sql; return false; }
 function db_items($sql, $key_column = '') { return array(); }
 function db_item($sql) { return array(); }
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
@@ -503,6 +505,7 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function get_absolute_time($spec) { return 'DATE'; }
 function pg_schema_has() { return true; }
+require_once(PG_FUNCTIONS_DIR . '/../tests/helpers/contact_since_none.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');

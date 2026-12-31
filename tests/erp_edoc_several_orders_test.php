@@ -411,6 +411,21 @@ $out["one"] = erp_edoc_with_orders(array("id" => 2, "order_id" => 5), array(arra
 $out["given"] = erp_edoc_with_orders(array("id" => 2, "order_id" => 5, "order_number" => "given"), array());
 $out["several"] = erp_edoc_with_orders(array("id" => 9, "order_id" => 0), $lines)["order_facts"];
 $out["asked"] = array_column(erp_edoc_with_orders(array("id" => 9, "order_id" => 0))["order_facts"], "number");
+require $pg_dir . "/includes/erp/invoice_ship_date.php";
+function erp_order_shipment($order_id)
+{
+	return ($order_id === 6) ? array("shipment_date" => "2026-12-26", "carrier_title" => "Kargo A", "carrier_vkn" => "1") : array("shipment_date" => "0000-00-00", "carrier_title" => "", "carrier_vkn" => "");
+}
+$pdo->exec("CREATE TABLE erp_waybills (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT, carrier_title TEXT, carrier_vkn TEXT, status TEXT)");
+$noted = function () {
+	$facts = erp_edoc_orders_sale_facts(erp_edoc_with_orders(array("id" => 9, "order_id" => 0, "is_internet_sale" => 1)));
+
+	return array($facts["shipment_date"], $facts["carrier_title"] ?? "", $facts["carrier_vkn"] ?? "");
+};
+$pdo->exec("INSERT INTO erp_waybills VALUES (1, 5, \'2026-12-29\', \'Kargo C\', \'3\', \'cancelled\')");
+$out["cancelled note"] = $noted();
+$pdo->exec("INSERT INTO erp_waybills VALUES (2, 5, \'2026-12-27\', \'Kargo B\', \'2\', \'issued\'), (3, 6, \'2026-12-30\', \'Kargo C\', \'3\', \'issued\')");
+$out["note"] = $noted();
 echo json_encode($out);');
 
 	if ($out === null) {
@@ -425,4 +440,6 @@ echo json_encode($out);');
 		array('id' => 5, 'number' => '1005', 'date' => '2026-12-25', 'shipment_id' => '501', 'parasut_invoice_id' => '', 'goods' => true, 'internet' => true, 'payment_date' => '2026-12-25'),
 	), $out['several']);
 	pg_assert_same(array('1006', '1005'), $out['asked'], 'without the lines the database is asked');
+	pg_assert_same('0000-00-00', $out['cancelled note'][0], 'a cancelled delivery note states no day');
+	pg_assert_same(array('2026-12-27', 'Kargo B', '2'), $out['note'], 'a day only its delivery note holds; an order\'s own goes before its note\'s');
 }

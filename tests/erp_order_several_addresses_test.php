@@ -149,7 +149,7 @@ function test_erp_waybill_whole_order_note_is_bound_to_no_address()
 	pg_assert_same(3, substr_count($source, "['recipient']['id'] ?? 0)"), 'the reader (note and carrier) and the writer');
 
 	$from = strpos($source, 'function erp_waybill_data_from_invoice(');
-	pg_assert_contains('erp_waybill_data_from_order((int) $invoice[\'order_id\']', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
+	pg_assert_contains('erp_waybill_data_from_order($pick[\'order_id\']', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
 }
 
 // One open note for each address; an earlier note for the whole order holds

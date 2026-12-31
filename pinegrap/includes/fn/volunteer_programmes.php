@@ -810,7 +810,7 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id, $progr
         db_value("SELECT GET_LOCK(" . $lock . ", 5)");
         $volunteer_id = 0;
 
-        if (((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'") === 0)
+        if (((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'" . pg_contact_since_sql('volunteers', $contact_id)) === 0)
             && db_q("INSERT INTO volunteers (programme_id, contact_id, form_id, state, skills, hours, applied_at, updated_at) VALUES (?, ?, ?, 'applied', ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", array(
                 $programme['id'], (int) $contact_id, (int) $form_id, json_encode($values['skills'], JSON_UNESCAPED_UNICODE), json_encode((object) $values['hours']),
             ))) {
@@ -858,10 +858,10 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
     $people = array();
 
     foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
-        LEFT JOIN contacts ON contacts.id = volunteers.contact_id
+        LEFT JOIN contacts ON contacts.id = volunteers.contact_id" . pg_contact_since_sql('volunteers', null) . "
         WHERE volunteers.programme_id = '" . $programme['id'] . "' AND volunteers.state IN (" . $in . ")" . (($volunteer_id > 0) ? " AND volunteers.id = '" . (int) $volunteer_id . "'" : '') . "
         ORDER BY volunteers.applied_at DESC, volunteers.id DESC") as $row) {
-        $row['name'] = _pg_volunteer_row_name($row);
+        $row['name'] = _pg_volunteer_row_name($row) ?: lang('No name');
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));
         $row['hours'] = pg_booking_hours_clean($row['hours']);
         $row['documents'] = array();
@@ -981,5 +981,5 @@ function pg_volunteer_account_ids($contact_id)
         return array();
     }
 
-    return array_map('intval', (array) db_values("SELECT id FROM volunteers WHERE contact_id = '" . (int) $contact_id . "' AND state <> 'left' ORDER BY applied_at, id"));
+    return array_map('intval', (array) db_values("SELECT id FROM volunteers WHERE contact_id = '" . (int) $contact_id . "' AND state <> 'left'" . pg_contact_since_sql('volunteers', $contact_id) . " ORDER BY applied_at, id"));
 }

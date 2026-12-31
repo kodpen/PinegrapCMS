@@ -50,6 +50,7 @@ $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INTEGER, t
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER DEFAULT 7, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', amount_base INTEGER, doc_type DEFAULT '', doc_id INTEGER DEFAULT 0, held_deposit INTEGER DEFAULT 0, opening_number DEFAULT '', opening_date DEFAULT '0000-00-00', opening_due_date DEFAULT '0000-00-00')");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, doc_date, direction, amount INTEGER, currency, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, transfer_pair_id INTEGER, order_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, opening_txn_id INTEGER DEFAULT 0, account_txn_id INTEGER, doc_date, amount INTEGER, amount_base INTEGER, created_at DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER DEFAULT 7, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number DEFAULT '', currency DEFAULT 'GBP', exchange_rate REAL DEFAULT 1, issue_date, due_date, grand_total INTEGER, grand_total_base INTEGER, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)");
 $pdo->exec("INSERT INTO erp_accounts (id, credit_limit) VALUES (7, 100000)");
 
@@ -70,6 +71,7 @@ function pg_order_cod_on_road_sql($alias, $day) { return ''; }
 function pg_erp_returns_join_sql($day) { return "LEFT JOIN (SELECT 0 AS id, 0 AS returned, 0 AS returned_base, '' AS last_return) ret ON ret.id = i.id"; }
 require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/fn/erp_settled.php';
+require $pg_dir . '/includes/erp/invoice_orders.php';
 foreach (array('money', 'fx', 'held_deposit', 'open_deposits', 'aging', 'credit', 'books_start', 'storefront') as $file) {
 	$code = preg_replace('/^<\?php/', '', (string) file_get_contents($pg_dir . '/includes/erp/' . $file . '.php'));
 	eval(preg_replace_callback('/^function (\w+)\(/m', function ($m) { return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '('; }, str_replace('__DIR__', var_export($pg_dir . '/includes/erp', true), $code)));
@@ -103,7 +105,9 @@ function erp_account($id) { return db_item("SELECT id, credit_limit, balance FRO
 function listed() { return (int) db_value('SELECT ' . erp_credit_owed_sql() . ' FROM erp_accounts WHERE id = 7'); }
 function left() { return erp_storefront_on_account_hold(7, 1)['available']; }
 PHP
-	. "\n" . pg_test_function_text('includes/erp/notify.php', 'erp_overdue_orders') . "\n" . pg_test_function_text('includes/erp/notify.php', 'erp_overdue_unpaid_documents') . "\n" . $steps);
+	. "\n" . implode("\n", array_map(function ($name) {
+		return pg_test_function_text('includes/erp/notify.php', $name);
+	}, array('erp_overdue_orders', 'erp_overdue_orders_read', 'erp_overdue_shared_orders', 'erp_overdue_shared_order_owes', 'erp_overdue_row_key', 'erp_overdue_document_at_most', 'erp_overdue_unpaid_documents'))) . "\n" . $steps);
 }
 
 function erp_on_account_paid_test_is($expected, $steps, $message)

@@ -11,7 +11,7 @@ module: parasut
 ## What does the document say of its orders?
 - The description, at both providers: the invoice number and every order number ("Orders #5001, #5002"), cut at 255 characters with the rest counted (`erp_edoc_document_description()`). An unanswered create is found again by these words.
 - Paraşüt's `order_no` and `order_date` hold one order: with several neither is sent.
-- An internet sale's payment day and dispatch day: the last of the orders'; one unknown day leaves the issue date. Different payment methods go as `DIGER`. What the invoice holds goes first. Decided in `erp_edoc_orders_sale_decided()`, for the send and for "what is missing".
+- An internet sale's payment day and dispatch day: the last of the orders'; one unknown day leaves the issue date. An order's day and carrier are read as for the invoice's row, its open delivery note included (`erp_invoice_order_shipments()`). Different payment methods go as `DIGER`. What the invoice holds goes first. Decided in `erp_edoc_orders_sale_decided()`, for the send and for "what is missing".
 - Internet sales beside other orders are refused for an e-Archive buyer (`erp_edoc_orders_mixed_refusal()`): the document states those facts for the whole invoice. An e-Invoice goes.
 - The carrier, name and number, is the one of the dispatch day's shipment; where no order left that day, or two carriers did, it is missing and the sentence names them. A person writes one in the e-Document card.
 

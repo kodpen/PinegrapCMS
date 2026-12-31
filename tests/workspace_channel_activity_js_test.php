@@ -173,6 +173,7 @@ var stale = Object.assign({}, ready, { stale: true, reported: "reported 7 d ago"
 var unreported = { key: "agent-5", id: 5, read: true, kind: "app", name: "K3", handle: "k3", wake_fact: "When mentioned", state: "idle", state_words: "Ready", model: "", reported_at: null, reported_ago: "", seen: "4 min ago", seen_state: "on", waiting: 0 };
 var paused = { key: "agent-6", id: 6, read: true, kind: "app", name: "K2", state: "paused", state_words: "Paused" };
 var assistant = { key: "claude", name: "Claude", handle: "Claude", assistant: true, seen: "Always ready", seen_state: "ready" };
+var assistantOff = agentsRows([{ key: "agent-17", id: 17, name: "Gem", kind: "model", assistant: true, active: false, state: "paused", state_words: "Paused" }], null)[0];
 var early = Object.assign({}, working, { read: false });
 var earlyReady = Object.assign({}, ready, { read: false });
 ';
@@ -186,7 +187,7 @@ console.log(JSON.stringify({
 	note: agentsLine(working, t), asker: agentsLine(asker, t), bare: agentsLine(bare, t),
 	w2: agentsLine(waiting2, t), w1: agentsLine(waiting1, t), late: agentsLine(late, t),
 	ready: agentsLine(ready, t), stale: agentsLine(stale, t), none: agentsLine(unreported, t),
-	paused: agentsLine(paused, t), assistant: agentsLine(assistant, t),
+	paused: agentsLine(paused, t), assistant: agentsLine(assistant, t), assistantOff: agentsLine(assistantOff, t),
 	early: agentsLine(early, t), earlyReady: agentsLine(earlyReady, t)
 }));');
 
@@ -205,6 +206,7 @@ console.log(JSON.stringify({
 	pg_assert_same('agents_no_report', $result['none']['rest'], 'no report yet');
 	pg_assert_same(array('word' => 'Paused', 'rest' => '', 'warn' => '', 'tone' => ''), $result['paused'], 'paused: the word alone');
 	pg_assert_same(array('word' => 'cm_assistant', 'rest' => 'agents_always', 'warn' => '', 'tone' => ''), $result['assistant'], 'an assistant: Assistant · always ready');
+	pg_assert_same(array('word' => 'Paused', 'rest' => '', 'warn' => '', 'tone' => ''), $result['assistantOff'], 'an assistant switched off: Paused, never ready');
 	pg_assert_same('', $result['early']['rest'], 'before the read lands a working row shows its word alone');
 	pg_assert_same('', $result['earlyReady']['rest'], 'and a ready one');
 }

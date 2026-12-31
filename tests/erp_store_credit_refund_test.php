@@ -106,6 +106,15 @@ function test_erp_store_credit_refund_is_one_transaction()
 	}
 }
 
+// An invoice of several orders does not say whose store credit it is.
+function test_erp_store_credit_refund_names_its_order()
+{
+	$body = erp_store_credit_refund_body('includes/fn/returns.php', 'pg_return_refund');
+	$call = substr($body, (int) strpos($body, 'erp_store_credit_given('), 220);
+
+	pg_assert_contains("'order_id'   => (int) \$return['order_id']", $call);
+}
+
 function test_erp_store_credit_refund_cancel_reverses_the_rest()
 {
 	$body = erp_store_credit_refund_body('includes/erp/settlement.php', 'erp_unsettle_gift_card');

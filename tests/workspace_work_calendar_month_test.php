@@ -128,6 +128,7 @@ function ws_day_label($date) { return $date; }
 function ws_workdays_ready() { return false; }
 function ws_weekday_short_names() { return array(1 => 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'); }
 
+require $argv[3];
 require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/list_period.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/geo.php';
@@ -139,7 +140,7 @@ PHP;
 
 	file_put_contents($file, "<?php\n" . $script);
 	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . escapeshellarg(base64_encode(json_encode($asked))) . ' 2>&1', $output);
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR) . ' ' . escapeshellarg(base64_encode(json_encode($asked))) . ' ' . escapeshellarg(__DIR__ . '/helpers/contact_since_none.php') . ' 2>&1', $output);
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $output), true);

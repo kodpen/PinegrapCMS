@@ -595,8 +595,8 @@
     scroll-margin-top: calc(var(--pg-navbar-h, 3.5rem) + 1rem);
   }
 
-  /* The words for screen readers in the cells scroll with the table. */
-  .pg-visitors-records .pg-report-frame-body {
+  /* The words for screen readers in the cells scroll with their table. */
+  .pg-visitors .pg-report-frame-body {
     position: relative;
   }
 
@@ -967,6 +967,11 @@
 
   #button_bar.pg-visitors-record-head {
     margin-bottom: 12px;
+  }
+
+  /* One long word must not hold the name's column wider than a phone. */
+  #button_bar.pg-visitors-record-head .pg-title-screen {
+    overflow-wrap: anywhere;
   }
 
   /* What the record is: a quiet tag without a dot, as it is no state. */

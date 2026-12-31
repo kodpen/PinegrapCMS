@@ -386,6 +386,10 @@ function pg_assistant_permission_give($user, $agent, $scopes, $app_id = 0)
         return $fail(lang('The permission could not be given.'));
     }
 
+    // One given again comes alone: "Without asking" is chosen by itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+    ws_standing_site_follow($user, $id, $stored);
+
     if (function_exists('pg_audit_record')) {
         pg_audit_record('update', 'api_apps', $id, (array) $before);
     }

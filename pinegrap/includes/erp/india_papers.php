@@ -113,7 +113,7 @@ function erp_india_supply_text($places)
 }
 
 /**
- * The place of supply of a sales document: its order's, else the state of the
+ * The place of supply of a sales document: its orders', else the state of the
  * account it is written to.
  *
  * @param array $invoice  a row of erp_invoices
@@ -127,20 +127,33 @@ function erp_india_place_of_supply($invoice, $account, $seller)
         return '';
     }
 
-    $order_id = (int) ($invoice['order_id'] ?? 0);
-    $order = ($order_id > 0)
-        ? db_item("SELECT billing_country, billing_state, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . $order_id . "'")
-        : null;
+    $ids = erp_invoice_orders($invoice);
+    $orders = $ids ? array_column((array) db_items("SELECT id, billing_country, billing_state, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders
+        WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
 
-    if (!is_array($order)) {
+    if (!$orders) {
         return erp_india_supply_text(array(array('country' => (string) ($account['country'] ?? ''), 'state' => (string) ($account['state'] ?? ''))));
     }
 
-    return erp_india_supply_text(erp_india_supply_places($order, (array) db_items("SELECT order_items.ship_to_id, ship_tos.country, ship_tos.state
+    $sent = array();
+
+    foreach ((array) db_items("SELECT order_items.order_id, order_items.ship_to_id, ship_tos.country, ship_tos.state
         FROM order_items
         LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
-        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
-        ORDER BY order_items.id"), (string) ($seller['state'] ?? '')));
+        WHERE order_items.order_id IN (" . implode(', ', $ids) . ")" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $item) {
+        $sent[(int) $item['order_id']][] = $item;
+    }
+
+    $places = array();
+
+    foreach ($ids as $order_id) {
+        if (isset($orders[$order_id])) {
+            $places = array_merge($places, erp_india_supply_places($orders[$order_id], $sent[$order_id] ?? array(), (string) ($seller['state'] ?? '')));
+        }
+    }
+
+    return erp_india_supply_text($places);
 }
 
 /**
@@ -177,30 +190,33 @@ function erp_india_is_gstin($number)
  */
 function erp_india_title_of_goods($order, $lines, $tax, $buyer_number)
 {
-    if (!$lines || !empty($order['tax_exempt'])) {
-        return '';
-    }
+    return erp_india_title_of_orders(array(array('order' => $order, 'lines' => $lines)), $tax, $buyer_number);
+}
 
+/**
+ * erp_india_title_of_goods() of a paper that stands for several orders: one
+ * title over the goods of all of them, and the invoice where one order's are
+ * not told. Pure.
+ *
+ * @param array  $sold  list of [order, lines]
+ * @param int    $tax   the paper's tax, minor units
+ * @param string $buyer_number
+ * @return string '' | bill | invoice_and_bill
+ */
+function erp_india_title_of_orders($sold, $tax, $buyer_number)
+{
     $taxed = ((int) $tax !== 0);
     $exempt = false;
 
-    foreach ($lines as $line) {
-        // Collected at the shop, or sold at its counter, the goods stay here.
-        if (((string) ($order['type'] ?? '') !== 'local') && empty($line['pickup'])) {
-            $country = strtoupper(trim((string) (((int) $line['ship_to_id'] > 0) ? $line['ship_country'] : ($order['billing_country'] ?? ''))));
+    foreach ($sold as $sale) {
+        $goods = erp_india_goods_of_order($sale['order'], $sale['lines']);
 
-            if (($country !== '') && ($country !== 'IN')) {
-                return '';
-            }
-        }
-
-        if (pg_order_tax_reason_is_goods($line['tax_reason'] ?? '')) {
-            $exempt = true;
-        } elseif ((float) ($line['tax_rate'] ?? 0) > 0) {
-            $taxed = true;
-        } else {
+        if ($goods === null) {
             return '';
         }
+
+        $taxed = $taxed || $goods['taxed'];
+        $exempt = $exempt || $goods['exempt'];
     }
 
     if (!$exempt) {
@@ -212,6 +228,44 @@ function erp_india_title_of_goods($order, $lines, $tax, $buyer_number)
     }
 
     return erp_india_is_gstin($buyer_number) ? '' : 'invoice_and_bill';
+}
+
+/**
+ * Whether an order's lines hold taxed goods and exempt ones. Pure.
+ *
+ * @param array $order  type, tax_exempt, billing_country
+ * @param array $lines  of pg_orders_tax_reason_lines()
+ * @return array|null  taxed, exempt; null where a line is not told or leaves India
+ */
+function erp_india_goods_of_order($order, $lines)
+{
+    if (!$lines || !empty($order['tax_exempt'])) {
+        return null;
+    }
+
+    $taxed = false;
+    $exempt = false;
+
+    foreach ($lines as $line) {
+        // Collected at the shop, or sold at its counter, the goods stay here.
+        if (((string) ($order['type'] ?? '') !== 'local') && empty($line['pickup'])) {
+            $country = strtoupper(trim((string) (((int) $line['ship_to_id'] > 0) ? $line['ship_country'] : ($order['billing_country'] ?? ''))));
+
+            if (($country !== '') && ($country !== 'IN')) {
+                return null;
+            }
+        }
+
+        if (pg_order_tax_reason_is_goods($line['tax_reason'] ?? '')) {
+            $exempt = true;
+        } elseif ((float) ($line['tax_rate'] ?? 0) > 0) {
+            $taxed = true;
+        } else {
+            return null;
+        }
+    }
+
+    return array('taxed' => $taxed, 'exempt' => $exempt);
 }
 
 /**
@@ -237,20 +291,38 @@ function erp_india_invoice_titles($invoice_ids)
     }
 
     $invoices = (array) db_items("SELECT i.id, i.direction, i.status, i.issue_date, i.order_id, i.tax_total, i.account_title, i.account_tax_number,
-            a.title AS live_title, a.tax_number AS live_tax_number,
-            o.order_date, o.tax_exempt, o.billing_country, " . (pg_schema_has('orders', 'type') ? 'o.type' : "'online' AS type") . "
+            a.title AS live_title, a.tax_number AS live_tax_number
         FROM erp_invoices i
-        INNER JOIN orders o ON o.id = i.order_id
         LEFT JOIN erp_accounts a ON a.id = i.account_id
         WHERE i.id IN (" . implode(', ', $invoice_ids) . ") AND i.direction = 'sales' AND i.doc_type = 'invoice'");
-    $lines = pg_orders_tax_reason_lines(array_column($invoices, 'order_id'));
+    $stands_for = erp_invoice_orders_read($invoices);
+    $ids = $stands_for ? array_values(array_unique(array_column(array_merge(...array_values($stands_for)), 'id'))) : array();
     $titles = array();
 
+    if (!$ids) {
+        return $titles;
+    }
+
+    $orders = array_column((array) db_items("SELECT id, order_date, tax_exempt, billing_country, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . "
+        FROM orders WHERE id IN (" . implode(', ', $ids) . ")"), null, 'id');
+    $lines = pg_orders_tax_reason_lines($ids);
+
     foreach ($invoices as $invoice) {
-        // A recurring line that had not started is not on the invoice.
-        $title = erp_india_title_of_goods(
-            $invoice,
-            erp_order_charged_items($invoice, $lines[(int) $invoice['order_id']] ?? array()),
+        $sold = array();
+
+        foreach ($stands_for[(int) $invoice['id']] as $order) {
+            $row = $orders[$order['id']] ?? null;
+
+            // A recurring line that had not started is not on the invoice; an
+            // order that is gone tells nothing.
+            $sold[] = array(
+                'order' => (array) $row,
+                'lines' => ($row !== null) ? erp_order_charged_items($row, $lines[$order['id']] ?? array()) : array(),
+            );
+        }
+
+        $title = erp_india_title_of_orders(
+            $sold,
             (int) $invoice['tax_total'],
             (string) (erp_invoice_reads_live_account($invoice) ? $invoice['live_tax_number'] : $invoice['account_tax_number'])
         );

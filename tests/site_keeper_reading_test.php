@@ -36,10 +36,17 @@ function _site_keeper_reading_files()
 		// Takes the number off a refusal's line, for the sentence a run gets.
 		'site_keeper_after_web.php'   => array('ws_keeper_after_web_stays_said' => 1),
 		'site_keeper_customers.php'   => array(),
+		// Asks whether a text's letters are whole; on any other answer they are mended.
+		'site_keeper_proof.php'       => array('ws_keeper_letters_whole' => 1),
 		'site_keeper_shown.php'       => array(),
+		'memory_secrets.php'          => array(),
 		'site_keeper_brief_apart.php' => array(),
 		// Checks the name of a setting; one it cannot read is refused.
 		'site_keeper_second.php'      => array('ws_keeper_second_save' => 1),
+		'site_keeper_words.php'       => array(),
+		// Whether a value holds words: one it cannot read does, and waits.
+		'site_keeper_last_hand.php'   => array('ws_keeper_words_in' => 2),
+		'site_keeper_photo.php'       => array(),
 	);
 }
 

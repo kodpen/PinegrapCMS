@@ -624,7 +624,7 @@ function ws_step_records_find_source($viewer, $kind, $page_id, $now)
             break;
 
         case 'cart_quote':
-            $from = 'cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id';
+            $from = 'cart_quotes AS q LEFT JOIN contacts AS c ON c.id = q.contact_id' . pg_contact_since_sql('cart_quotes', null, 'q');
             $statuses = "'" . implode("', '", array_map('e', pg_cart_quote_statuses())) . "'";
             // pg_cart_quote_state().
             $own = array(

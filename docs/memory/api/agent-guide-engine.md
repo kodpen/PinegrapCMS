@@ -7,7 +7,7 @@ module: agent_guide, agent_guide_start
 ## What is the guide, and where does a topic live?
 - `pg_agent_guide_registry()` (`includes/fn/agent_guide.php`) names ten topics: start, designer, 3d, content, forms, store, workspace, erp, panel, easy_to_miss. Each: title, when (one sentence), module (`''`, store, workspace, erp, `drawing_3d` while 3D is offered), tools (route id prefixes), file.
 - Sub-topics (`<id>/<name>`, declared by `pg_agent_guide_<id>_subtopics()`): `designer/assistant-recipes.md`, `agent-guide-job-recipes.md`, `agent-guide-content-recipes.md`.
-- A topic's text is built by its own file, `includes/fn/agent_guide_<id>.php`, declaring `pg_agent_guide_<id>_sections()`: a list of `id` (`[a-z_]`), `heading`, `lines`. A line is text, or `array('text', 'module')` kept only while that module is on. A topic whose file is not there is not listed: adding a topic is adding its file.
+- A topic's text is built by its own file, `includes/fn/agent_guide_<id>.php`, declaring `pg_agent_guide_<id>_sections()`: a list of `id` (`[a-z_]`), `heading`, `lines`. A line is text, or an array: `module` keeps it while that module is on, `topic` for a reader that topic is listed to (a line naming another topic's recipe needs it). A topic with no file is not listed.
 - Built in #10710; each topic's memory file is listed in `agent-guide-overview.md`.
 
 ## How does a line name a tool?

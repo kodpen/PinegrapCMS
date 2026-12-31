@@ -93,7 +93,8 @@ function test_designer_save_messages_without_storage()
 function test_designer_save_messages_first_save_draft_text()
 {
 	$source = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("var _liveToo  = _asDraft && !!(_design && _design.styleId) &&", $source, 'a design never saved says nothing of changes gone live');
+	pg_assert_contains('var _asShared = _asStored && Object.keys(_sharedDirty).length > 0;', $source, 'a design never saved says nothing of changes gone live');
+	pg_assert_contains('_pgDraftSavedText(_asPage, _asStored && _asLive, _asShared, _asStyles)', $source, 'nor of its first pages');
 	pg_assert_contains('setTimeout(_sdShowCarriedSaveMessages, 600);', $source, 'the editor shows carried messages once it is drawn');
 }
 

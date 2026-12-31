@@ -41,6 +41,22 @@ function test_order_receipt_copies_new_account_without_bcc()
 	pg_assert_same(array(array('to' => 'c@example.com', 'bcc' => array(), 'audience' => 'customer')), pg_order_receipt_copies('c@example.com', array(), true));
 }
 
+// An order sent without a billing page has no address: the store reads it all
+// the same, and nothing goes to nobody.
+function test_order_receipt_copies_without_a_customer_address()
+{
+	$store = array(
+		array('to' => 'shop@example.com', 'bcc' => array(), 'audience' => 'store'),
+		array('to' => 'x@example.com', 'bcc' => array(), 'audience' => 'store'),
+	);
+
+	foreach (array('', null, ' ') as $none) {
+		pg_assert_same($store, pg_order_receipt_copies($none, array('shop@example.com', 'x@example.com'), false), 'one copy for each address');
+		pg_assert_same($store, pg_order_receipt_copies($none, array('shop@example.com', 'x@example.com'), true), 'also when the customer\'s copy is apart');
+		pg_assert_same(array(), pg_order_receipt_copies($none, array(), false), 'nobody to send to');
+	}
+}
+
 // The customer's e-mail always; the page only for the customer's own
 // session; the store's copy never.
 function test_order_new_account_for_customer()

@@ -298,12 +298,53 @@ function ws_customer_tie_readable($type)
 
 /**
  * The kind and the record a channel is about; a channel written before the
- * kinds (only contact_id) is about its contact.
+ * kinds (only contact_id) is about its contact. Nobody where the contact's
+ * number was somebody else's then (ws_channel_as_held()).
  *
  * @param array $channel
  * @return array type ('' for none), id
  */
 function ws_channel_customer_of($channel)
+{
+    return ws_channel_customer_written(ws_channel_as_held($channel));
+}
+
+/**
+ * A channel's row as its contact number is held today: one from before the
+ * number was its holder's is about nobody. A user or a current account it is
+ * about stays.
+ *
+ * @param array $channel ws_channels row
+ * @return array
+ */
+function ws_channel_as_held($channel)
+{
+    if ((int) ($channel['contact_id'] ?? 0) <= 0) {
+        return $channel;
+    }
+
+    $held = pg_contact_since_rows('ws_channels', array($channel + array('id' => 0, 'created_at' => 0)))[0];
+
+    if ((int) $held['contact_id'] === 0) {
+        $channel['contact_id'] = 0;
+
+        if ((string) ($channel['customer_type'] ?? '') === 'contact') {
+            $channel['customer_type'] = '';
+            $channel['customer_id'] = 0;
+        }
+    }
+
+    return $channel;
+}
+
+/**
+ * The kind and the record written in a channel's row, whoever holds the
+ * number today. Pure.
+ *
+ * @param array $channel
+ * @return array type ('' for none), id
+ */
+function ws_channel_customer_written($channel)
 {
     $type = (string) ($channel['customer_type'] ?? '');
     $id = (int) ($channel['customer_id'] ?? 0);
@@ -410,7 +451,7 @@ function ws_customer_channels($type, $id)
     $contact_id = ws_customer_contact_of($type, $id);
 
     if ($contact_id > 0) {
-        $where[] = "contact_id = '" . $contact_id . "'";
+        $where[] = "(contact_id = '" . $contact_id . "'" . pg_contact_since_sql('ws_channels', $contact_id) . ")";
     }
 
     if (ws_customer_ready() && ($type !== 'contact')) {
@@ -1463,7 +1504,8 @@ function ws_customer_order_where($identity, $with_accounts, $with_type)
     $account_ids = $with_accounts ? ws_customer_ids($identity['erp_account_ids'] ?? array()) : array();
 
     if ($contact_id > 0) {
-        $where[] = "contact_id = '" . $contact_id . "'";
+        $since = pg_contact_since_sql('orders', $contact_id);
+        $where[] = ($since === '') ? "contact_id = '" . $contact_id . "'" : "(contact_id = '" . $contact_id . "'" . $since . ")";
     }
 
     if (!empty($user_ids)) {
@@ -1601,7 +1643,7 @@ function ws_customer_cart_quote_rows($identity, $limit)
         return array('count' => 0, 'rows' => array());
     }
 
-    $where = "q.contact_id = '" . $contact_id . "' AND q.status = 'open' AND (q.valid_until = 0 OR q.valid_until >= '" . time() . "')";
+    $where = "q.contact_id = '" . $contact_id . "' AND q.status = 'open' AND (q.valid_until = 0 OR q.valid_until >= '" . time() . "')" . pg_contact_since_sql('cart_quotes', $contact_id, 'q');
 
     return array(
         'count' => (int) db_value("SELECT COUNT(*) FROM cart_quotes AS q WHERE " . $where),
@@ -1633,7 +1675,7 @@ function ws_customer_form_rows($viewer, $identity, $limit)
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
-        WHERE f.contact_id = '" . $contact_id . "'
+        WHERE f.contact_id = '" . $contact_id . "'" . pg_contact_since_sql('forms', $contact_id, 'f') . "
         ORDER BY f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 

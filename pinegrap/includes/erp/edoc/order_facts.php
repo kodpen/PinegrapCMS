@@ -217,7 +217,7 @@ function erp_edoc_last_day($days)
 /**
  * An internet sale of several orders as its e-Archive document states it, for
  * every reader of what the document says or misses: the orders' shipments are
- * read here, and erp_edoc_orders_sale_decided() says the rest. Any other
+ * read here as for the invoice's own row (erp_invoice_order_shipments()), and erp_edoc_orders_sale_decided() says the rest. Any other
  * invoice comes back as it was.
  *
  * @param array $invoice  An erp_invoices row that passed erp_edoc_with_orders()
@@ -229,10 +229,13 @@ function erp_edoc_orders_sale_facts($invoice)
         return $invoice;
     }
 
-    foreach ($invoice['order_facts'] as $key => $row) {
-        if (!isset($row['shipment_date'])) {
-            $invoice['order_facts'][$key] += erp_order_shipment((int) $row['id']);
-        }
+    $unread = array_filter($invoice['order_facts'], function ($row) {
+        return !isset($row['shipment_date']);
+    });
+    $shipments = erp_invoice_order_shipments(array_column($unread, 'id'));
+
+    foreach ($unread as $key => $row) {
+        $invoice['order_facts'][$key] += $shipments[(int) $row['id']];
     }
 
     return erp_edoc_orders_sale_decided($invoice);

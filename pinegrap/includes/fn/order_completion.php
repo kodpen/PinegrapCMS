@@ -5422,9 +5422,10 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 
 /**
  * Starts the product_ordered auto e-mail campaigns of the line's product,
- * naming the order as pg_order_complete_campaigns() does.
+ * naming the order as pg_order_complete_campaigns() does, and the flows that
+ * wait for an ordered product (pg_order_product_ordered_event()).
  *
- * @param array $line       product_id
+ * @param array $line       product_id, product_name, short_description, quantity
  * @param int   $contact_id the order's contact
  * @param int   $order_id
  * @return void
@@ -5436,6 +5437,9 @@ function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
         'order_id' => (int) $order_id,
         'action_item_id' => $line['product_id'],
         'contact_id' => $contact_id));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');
+    pg_order_product_ordered_event($line, $order_id);
 }
 
 /**
