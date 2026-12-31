@@ -13,7 +13,7 @@ module: form_payment_step
 - The order's billing (`pg_form_payment_contact()`): the contact's business address, or its home address whole when the form filled only that one; phone business, mobile, home.
 - `pg_form_payment_answer_outcome()`: paid/authorized/pending → `pg_form_payment_finish()`: `pg_form_payment_settle_query()` (method, payment id, subtotal = total) then `pg_order_complete_from_payment()`, the webhook's own path (plain receipt, no checkout page). Redirect → the settle query first, so the callback finds the order. Offline → completed, unpaid.
 - Session `software.form_payment.<page id>` holds record, order, reference, send_to, driver, state, the last error. Return mode is taken in `custom_form.php` before the token check (`pg_form_payment_return()`, `complete($order, $total, $_POST, $state)`).
-- Refused: the visitor goes back to the form page, which shows only the payment (`pg_form_payment_retry_html()`: amount from the order, the reason once, Pay, "Start a new submission"); `pg_form_payment_retry()` charges the same order. An order with a payment id shows "If you have just paid…". Paid elsewhere → the confirmation message.
+- Refused: the visitor goes back to the form page, which shows only the payment (`pg_form_payment_retry_html()`: amount from the order, the reason once, Pay, "Start a new submission"); `pg_form_payment_retry()` charges the same order. An order with a payment id shows "If you have just paid…", not once the return says it was refused (`pg_form_payment_may_be_paid()`; a deposit too). Paid elsewhere → the confirmation message.
 - Paid: the visitor goes to the form's confirmation (`pg_form_payment_confirmation_url()`; the alternative page for a contact group is not applied there).
 
 ## When is no fee asked? (#20476)

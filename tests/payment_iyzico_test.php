@@ -927,6 +927,35 @@ function test_payment_iyzico_threeds_start_failure_names_iyzicos_reason()
 	pg_assert_same(1, count($kept), 'the row is written before iyzico is asked, as before');
 }
 
+// iyzico's words about the store's keys and cURL's about the connection are
+// the shop's: a page or a 3-D Secure payment that could not be started is told in
+// the site's sentence, and the log keeps them.
+function test_payment_iyzico_shop_side_start_failure_is_not_shown()
+{
+	$cases = array(
+		'the API key'   => array('1001', 'api bilgileri bulunamadı', lang('This payment method is not available.')),
+		'the signature' => array('1000', 'Geçersiz imza', lang('This payment method is not available.')),
+		'not reached'   => array('curl_7', 'Failed to connect to api.iyzipay.com port 443', lang('The payment service could not be reached.')),
+	);
+
+	foreach ($cases as $label => $case) {
+		list($code, $message, $sentence) = $case;
+		$refused = array('status' => 'failure', 'errorCode' => $code, 'errorMessage' => $message);
+		payment_iyzico_test_http(array('/payment/3dsecure/initialize' => $refused, '/payment/pay-with-iyzico/initialize' => $refused));
+
+		$answers = array(
+			'3-D Secure'      => payment_iyzico_test_authorize(payment_iyzico_test_settings(array('threeds' => true)), payment_iyzico_test_payment(), $kept),
+			'Pay With Iyzico' => pg_payment_answer('authorize', pg_payment_pay_with_iyzico_authorize_with(payment_iyzico_test_order(), 10714, payment_iyzico_test_payment(), payment_iyzico_test_settings())),
+		);
+
+		foreach ($answers as $way => $answer) {
+			pg_assert_false($answer['success'], $label . ', ' . $way);
+			pg_assert_same($sentence, $answer['error'], $label . ', ' . $way);
+			pg_assert_contains($message, implode("\n", $answer['log']), $label . ', ' . $way);
+		}
+	}
+}
+
 function test_payment_iyzico_payment_failure_and_fraud()
 {
 	// A refusal is told by its code, as on the 3-D Secure return: the bank's

@@ -151,3 +151,48 @@ function test_stripe_library_calls_no_deprecated_function()
 
 	pg_assert_same(array(), $found, 'deprecated calls in the Stripe library');
 }
+
+// The certificate check opens a socket of its own before the charge. A peer
+// that does not speak TLS, or whose certificate is not trusted, leaves the
+// error number 0: it must be the library's exception, not a PHP error.
+function test_stripe_library_untrusted_certificate_is_a_connection_error()
+{
+	$server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+
+	if ($server === false) {
+		return;
+	}
+
+	$address = stream_socket_get_name($server, false);
+	$script = tempnam(sys_get_temp_dir(), 'pg_stripe');
+	$code = '<?php
+error_reporting(0);
+require ' . var_export(PG_FUNCTIONS_DIR . '/includes/stripe/lib/Stripe.php', true) . ';
+Stripe::setApiKey("sk_test_local");
+Stripe::$apiBase = "https://' . $address . '";
+try {
+	Stripe_Charge::create(array("amount" => 100, "currency" => "usd"));
+	echo "answered";
+} catch (Throwable $e) {
+	echo get_class($e);
+}
+';
+	file_put_contents($script, $code);
+	$process = proc_open(array(PHP_BINARY, $script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+
+	// Answers the TLS greeting with plain text and hangs up.
+	$peer = @stream_socket_accept($server, 10);
+
+	if ($peer !== false) {
+		fread($peer, 1024);
+		fwrite($peer, "HTTP/1.1 400 Bad Request\r\n\r\n");
+		fclose($peer);
+	}
+
+	$output = (string) stream_get_contents($pipes[1]);
+	proc_close($process);
+	fclose($server);
+	unlink($script);
+
+	pg_assert_same('Stripe_ApiConnectionError', trim($output));
+}

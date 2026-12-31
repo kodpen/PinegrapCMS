@@ -3179,7 +3179,18 @@ function submit_order($type) {
                             // The log keeps Stripe's words, the visitor reads them for a card error only.
                             require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 
-                            $liveform->mark_error('payment_gateway', h(pg_payment_stripe_classic_error($e)));
+                            $payment_gateway_sentence = pg_payment_stripe_classic_error($e);
+
+                            // Nobody knows whether the card was charged: the visitor is
+                            // asked not to pay again, and the staff are told.
+                            if (pg_payment_stripe_classic_unclear($e)) {
+                                $payment_unanswered = pg_payment_stripe_charge_unanswered($payment_order, array('message' => $e->getMessage(), 'status' => (int) $e->getHttpStatus(), 'code' => ''));
+                                $payment_gateway_sentence = $payment_unanswered['error'];
+                                log_activity($payment_unanswered['log'][0]);
+                                pg_payment_unclear_alert($payment_unanswered['log'][0], $payment_order, false);
+                            }
+
+                            $liveform->mark_error('payment_gateway', h($payment_gateway_sentence));
 
                             pg_stock_hold_release($stock_hold_order_id);
                             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
