@@ -383,6 +383,22 @@ switch ($argv[1]) {
 		pg_tr_widget_records_saved($pg_rt_widget);
 		break;
 
+	// The last list of the form is deleted: the next reading of the forms, or
+	// of a page with a list that does not include the records.
+	case 'widget_deleted':
+		pg_tr_forms_records_left(pg_tr_record_forms());
+		break;
+
+	case 'widget_deleted_other':
+		db("INSERT INTO shared_components VALUES (2, '" . e($pg_rt_widget) . "')");
+		pg_tr_forms_records_left(pg_tr_record_forms());
+		break;
+
+	case 'widget_off_read':
+		db("INSERT INTO shared_components VALUES (1, '" . e($pg_rt_off) . "')");
+		pg_tr_extract_widget_records($pg_rt_off);
+		break;
+
 	case 'reworded_once':
 		pg_rt_reword(12, 2, '<p>First, new</p><p>Second of twelve</p>');
 		break;

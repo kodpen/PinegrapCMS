@@ -337,3 +337,25 @@ function test_translation_record_texts_saved_one_after_the_other()
 		pg_assert_same(array(), array_values(array_diff(array('Title of 12', 'Title of 13'), $run['strings_left'])), 'both titles are in the store');
 	}
 }
+
+// A list deleted, not switched off: the first reading that finds the form in
+// no list lets its records' texts go as the switch does.
+function test_translation_record_texts_last_list_deleted()
+{
+	$gone = translation_record_texts_test_run('widget_switched');
+
+	foreach (array('widget_deleted', 'widget_off_read') as $road) {
+		$run = translation_record_texts_test_run($road);
+
+		if ($run !== null) {
+			pg_assert_same($gone['uses_gone'], $run['uses_gone'], $road . ': uses');
+			pg_assert_same($gone['strings_gone'], $run['strings_gone'], $road . ': texts');
+			pg_assert_same(0, $run['orphans'], $road . ': translations');
+		}
+	}
+
+	translation_record_texts_test_gone('widget_deleted_other', array(), array());
+	$forms = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	pg_assert_true(preg_match('/^function pg_tr_extract_forms\(.*?\n\}\n/ms', (string) $forms, $match) === 1, 'the reading of the forms');
+	pg_assert_contains('pg_tr_forms_records_left($record_forms)', $match[0], 'asked by it');
+}

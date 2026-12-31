@@ -2098,8 +2098,8 @@ function pg_tr_extract_forms()
         $summary['segments'] += pg_tr_extract_form_records($form_page_id);
     }
 
-    db("DELETE FROM translation_uses WHERE owner_type = 'form_records'"
-        . ($record_forms ? " AND owner_id NOT IN (" . implode(',', array_map('intval', $record_forms)) . ")" : ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+    pg_tr_forms_records_left($record_forms);
 
     return $summary;
 }
@@ -2501,7 +2501,8 @@ function pg_tr_extract_widget_records($config_json)
     $shown = pg_tr_widget_record_form($config_json, false);
 
     if (($shown > 0) && !in_array($shown, pg_tr_record_forms(), true)) {
-        db("DELETE FROM translation_uses WHERE owner_type = 'form_records' AND owner_id = '$shown'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
+        pg_tr_form_records_drop($shown);
     }
 
     return 0;
