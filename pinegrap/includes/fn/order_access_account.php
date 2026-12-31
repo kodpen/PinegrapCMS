@@ -635,11 +635,13 @@ function pg_order_access_refunded_products(array $lines)
 
 /**
  * The folders an order sold that its account can no longer open because the
- * time it bought has ended.
+ * time it bought has ended, or because the subscription or the recurring
+ * profile that gave it did.
  *
  * @param int   $order_id
  * @param array $lines    rows with grant_private_access and private_folder
- * @return array folder id => last day, Y-m-d
+ * @return array folder id => last day, Y-m-d; '' for one that closed with its
+ *               subscription, which keeps no day
  */
 function pg_order_access_ended_folders($order_id, array $lines)
 {
@@ -666,9 +668,19 @@ function pg_order_access_ended_folders($order_id, array $lines)
         return array();
     }
 
+    $over = null;
+
     foreach (array_keys($folders) as $folder_id) {
-        if (pg_folder_private_access($folder_id, $user_id, $account['user_role'])['expired']) {
+        $held = pg_folder_private_access($folder_id, $user_id, $account['user_role']);
+
+        if ($held['expired']) {
             $folders[$folder_id] = pg_order_access_ended_until($folder_id, $user_id);
+        } elseif (!$held['access']) {
+            $over = $over ?? pg_order_access_over_folders($order_id);
+
+            if (in_array($folder_id, $over, true)) {
+                continue;
+            }
         }
 
         if (!pg_order_access_ended_since($folders[$folder_id], $order['order_date'])) {
@@ -677,6 +689,29 @@ function pg_order_access_ended_folders($order_id, array $lines)
     }
 
     return $folders;
+}
+
+/**
+ * The folders whose every line of an order gave its access up when the line's
+ * subscription or recurring profile ended.
+ *
+ * @param int $order_id
+ * @return int[]
+ */
+function pg_order_access_over_folders($order_id)
+{
+    $lines = array_filter(pg_order_folder_access_lines($order_id), function ($line) {
+        return (int) $line['quantity'] > 0;
+    });
+    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
+    $over = array();
+
+    foreach ($lines as $line) {
+        $folder = (int) $line['private_folder'];
+        $over[$folder] = ($over[$folder] ?? true) && (!empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']]));
+    }
+
+    return array_keys(array_filter($over));
 }
 
 /**
@@ -738,7 +773,7 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
         } elseif (isset($refunded[$product_id])) {
             $sentence = lang('The access you bought was refunded.');
         } elseif (isset($ended[$folder_id])) {
-            $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
+            $sentence = ($ended[$folder_id] === '') ? lang('Your access to what you bought has ended.') : lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
         } else {
             $message = trim((string) ($line['order_receipt_message'] ?? ''));
 

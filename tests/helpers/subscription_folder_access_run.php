@@ -84,6 +84,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
+	'includes/fn/order_access_account.php' => array('pg_order_access_over_folders'),
 ), __NAMESPACE__);
 
 function insert($table, array $row)
@@ -305,6 +306,19 @@ $out['restored'] = array(pg_order_folder_access_restored(db_item('SELECT * FROM 
 shop();
 db_q('DELETE FROM aclfolder');
 $out['restored_running'] = array(pg_order_folder_access_restored(db_item('SELECT * FROM orders WHERE id = 5')), open());
+
+// What the order's page asks: the folders its lines gave up.
+shop();
+insert('order_items', array('id' => 52, 'order_id' => 5, 'product_id' => 2, 'quantity' => 1));
+$out['over_running'] = pg_order_access_over_folders(5);
+pg_subscription_set_status(1, 'ended');
+$out['over'] = pg_order_access_over_folders(5);
+insert('order_items', array('id' => 53, 'order_id' => 5, 'product_id' => 4, 'quantity' => 1));
+$out['over_beside_another'] = pg_order_access_over_folders(5);
+shop(array('id' => 4, 'order_id' => 99, 'order_item_id' => 99));
+db_q("UPDATE order_items SET recurring_profile_id = 'I-1'");
+db_q('UPDATE products SET recurring_profile_disabled_perform_actions = 1, recurring_profile_disabled_revoke_private_access = 1');
+$out['over_profile'] = pg_order_access_over_folders(5);
 
 // The same of an order whose recurring profile ended and took the folder back.
 foreach (array('restored_profile_ended' => '0', 'restored_profile_running' => '1') as $story => $enabled) {

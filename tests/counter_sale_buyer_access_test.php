@@ -84,7 +84,8 @@ function get_page_type_url($type) { return '/my-order'; }
 function prepare_form_data_for_output($data) { return $data; }
 function pg_folder_private_access($folder_id, $user_id, $role) {
 	$until = pg_order_access_ended_until($folder_id, $user_id);
-	return array('expired' => ($until !== '') && ($until < '2026-12-24'));
+	$expired = ($until !== '') && ($until < '2026-12-24');
+	return array('access' => !$expired, 'expired' => $expired);
 }
 // functions.php loads it for a page or a mail, a file request goes without.
 if (!$file_request) { require_once PG_FUNCTIONS_DIR . '/includes/fn/preorder.php'; }

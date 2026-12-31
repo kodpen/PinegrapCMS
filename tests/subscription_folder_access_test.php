@@ -129,6 +129,21 @@ function test_subscription_folder_access_closes_with_the_move_alone()
 	_subscription_folder_access_check(array('ended_row' => array('ended', array(20 => ''))));
 }
 
+// The order's page says that the access has ended, not "Download now".
+function test_subscription_folder_access_that_ended_is_told_on_the_order()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _subscription_folder_access_run();
+
+	pg_assert_same(array(), $run['over_running']);
+	pg_assert_same(array(20), $run['over'], 'the folder of the subscription, not the other one of the order');
+	pg_assert_same(array(), $run['over_beside_another'], 'another line of the order still sells it');
+	pg_assert_same(array(20), $run['over_profile'], 'a recurring profile that ended');
+}
+
 function test_subscription_folder_access_is_given_again_by_a_purchase()
 {
 	if (!extension_loaded('pdo_sqlite')) {
