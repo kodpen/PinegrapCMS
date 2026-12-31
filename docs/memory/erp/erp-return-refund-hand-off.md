@@ -13,7 +13,9 @@ module: return_refund_less
 - Each refund has its own key: two refunds of one invoice in two tabs do not mix. The last `ERP_RETURN_HAND_OFFS_KEPT` are kept.
 
 ## What if less was given back than the goods are worth?
-- The quantities are still whole pieces, and the screen warns: what was refunded, what the goods are worth, what the store would owe, and that 0.5 is half of one piece (`pg_return_refund_less_text()`, `includes/fn/return_refund_less.php`; the worth is `suggested` of `pg_return_refund_plan()`, read before the refund).
+- The quantities are still whole pieces, and the screen warns: what was refunded, what the goods are worth, what the store would owe, and that 0.5 is half of one piece (`pg_return_refund_less_text()`, `includes/fn/return_refund_less.php`; the worth is `pg_return_refund_less_worth()` of the plan read before the refund: `rest`, no more than payment and gift card still hold).
+- Of a set's part that came back later it does not name the quantity: the part has none on that screen, so the paper credits it in full, and the warning says to refund the rest or wait (#23891).
+- An order paid in part by a gift card is warned about too: the payment service gives back its own part alone, the paper credits the goods whole (#23891; before, the card's suggested amount hid it).
 - Before, a course left after two of its four days (216.50 of 433.00 given back) got a return invoice of 433.00 with nothing said, and View Order's "Record the refund" then asked for the whole 433.00.
 
 ## What if the session no longer has them?
