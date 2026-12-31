@@ -44,3 +44,18 @@ function test_contact_number_hunt_a_new_holders_yes_is_recorded()
 	pg_assert_same(array('email:group:3' => 'refused', 'sms:marketing' => 'granted'), $got['since'], 'their own answer counts');
 	pg_assert_same(array('sms:marketing' => 'granted'), $got['cem'], 'a number never given again: as before');
 }
+
+// A channel tied to the merged contact by hand, a browser and a visit tied to
+// it, are its own by the day of the tie, as on every screen before the merge.
+function test_contact_number_hunt_a_merge_takes_what_was_tied_since()
+{
+	$got = _contact_number_hunt_run();
+	pg_assert_true(is_array($got), 'the helper answers');
+
+	if (!is_array($got) || !empty($got['skipped'])) {
+		return;
+	}
+
+	pg_assert_same(array('orders' => array(1), 'ws_channels' => array(11), 'lead_browsers' => array(21), 'lead_visits' => array(31, 32)), $got['stays'], 'what stays with the earlier holder');
+	pg_assert_same(array(), $got['stays_never_again'], 'a number never given again: everything moves');
+}

@@ -82,4 +82,33 @@ $asked = 0;
 pg_consent_log_rows(array('contact_id' => 8));
 $out['asked'] = $asked;
 
+// A merge of 7 into another contact: what stays with its earlier holder.
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
+
+function pg_contact_holders()
+{
+	return array(
+		'orders'        => array('column' => 'contact_id', 'merge' => 'move'),
+		'ws_channels'   => array('column' => 'contact_id', 'merge' => 'move'),
+		'lead_browsers' => array('column' => 'contact_id', 'merge' => 'move'),
+		'lead_visits'   => array('column' => 'contact_id', 'merge' => 'move'),
+	);
+}
+
+$pdo->exec("CREATE TABLE orders (id INT, contact_id INT, order_date INT)");
+$pdo->exec("CREATE TABLE ws_channels (id INT, contact_id INT, created_at INT)");
+$pdo->exec("CREATE TABLE ws_messages (channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT)");
+$pdo->exec("CREATE TABLE lead_browsers (id INT, contact_id INT, tied_at INT, created_at INT)");
+$pdo->exec("CREATE TABLE lead_visits (id INT, browser_id INT, contact_id INT, started_at INT)");
+$pdo->exec("CREATE TABLE contact_journey (contact_id INT, kind INT, at INT, visit_id INT)");
+$pdo->exec("INSERT INTO orders VALUES (1, 7, 300), (2, 7, 700)");
+$pdo->exec("INSERT INTO ws_channels VALUES (11, 7, 300), (12, 7, 300), (13, 7, 700)");
+$pdo->exec("INSERT INTO ws_messages VALUES (12, 'system', 'system', '<@user:1> tied this channel to <#contact:7>.', 600)");
+$pdo->exec("INSERT INTO lead_browsers VALUES (21, 7, 100, 50), (22, 7, 650, 50)");
+$pdo->exec("INSERT INTO lead_visits VALUES (31, 21, 7, 300), (32, 21, 7, 700), (33, 22, 7, 300)");
+$out['stays'] = array_map(function ($entry) {
+	return $entry['ids'];
+}, pg_contact_merge_left(array(7)));
+$out['stays_never_again'] = pg_contact_merge_left(array(8));
+
 echo json_encode($out);
