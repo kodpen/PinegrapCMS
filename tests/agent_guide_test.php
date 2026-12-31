@@ -377,3 +377,25 @@ function test_agent_guide_line_of_a_topic()
 	pg_assert_contains('Leads there.', pg_agent_guide_section_text($section, array(), null, array('start', 'content')));
 	pg_assert_contains('Leads there.', pg_agent_guide_section_text($section, array()), 'kept for a reader with no list');
 }
+
+// The same of every area's topic and recipes, read by somebody whose guide
+// lists that area alone: a forms manager, a Workspace member.
+function test_agent_guide_areas_name_only_topics_that_open()
+{
+	$registry = pg_agent_guide_registry();
+	$modules = array('store', 'workspace', 'erp');
+
+	foreach (array('designer', 'content', 'forms', 'store', 'workspace', 'erp') as $area) {
+		$listed = array('start', $area, 'panel', 'easy_to_miss');
+
+		foreach (array_merge(array($area), array_keys(pg_agent_guide_subtopics($registry, $area))) as $id) {
+			$text = pg_agent_guide_answer($registry, $listed, $modules, $id)['body']['text'];
+
+			preg_match_all('#(?<![\w/])(?:designer|content|store|workspace)/[a-z][a-z-]+#', $text, $named);
+
+			foreach (array_unique($named[0]) as $other) {
+				pg_assert_same(200, pg_agent_guide_answer($registry, $listed, $modules, $other)['status'], $id . ' names ' . $other);
+			}
+		}
+	}
+}
