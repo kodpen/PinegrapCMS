@@ -285,4 +285,42 @@ site(array(
 $out['tied_holder'] = ask(array('email' => 'bora@example.com'));
 $out['tied_before'] = ask($ada);
 
+// Two holders deleted, and nobody or a third with the number now. Every
+// channel but the last is older than the first delete line.
+foreach (array('nobody' => array(), 'third' => array(array('first_name' => 'Cem', 'last_name' => 'Su', 'email_address' => 'cem@example.com'))) as $now => $live) {
+	$number = ($now === 'nobody') ? 41 : 42;
+	$say = function ($channel, $at, $who = null) use ($tie, $number) {
+		return array('body' => '<@user:2> tied this channel to <#contact:' . ($who ?? $number) . '>.') + $tie($channel, $at);
+	};
+	$channel = function ($id, $at = 500) use ($number) {
+		return array('id' => $id, 'contact_id' => $number, 'created_at' => $at);
+	};
+	site(array(
+		'contacts' => $live ? array(array('id' => $number) + $live[0]) : array(),
+		'audit_log' => array(line('delete', $number, 1000, 'ada@example.com', 'Ada', 'Ak'), line('delete', $number, 2000, 'bora@example.com', 'Bora', 'Er')),
+		'ws_channels' => array($channel(1), $channel(2), $channel(3), $channel(4), $channel(5), $channel(6), $channel(7, 1500)),
+		// 2 tied in the second's time, 3 in both, 4 in the first's, 5 to
+		// another contact, 6 after both.
+		'ws_messages' => array($say(2, 1200), $say(3, 1200), $say(3, 700), $say(4, 700), $say(5, 1200, 43), $say(6, 2500)),
+	));
+	$out['tie_first_' . $now] = ask($ada);
+	$out['tie_second_' . $now] = ask(array('email' => 'bora@example.com'));
+
+	if ($live) {
+		$out['tie_third_' . $now] = ask(array('email' => 'cem@example.com'));
+	}
+}
+
+// Another contact was merged into the number of its holder of today. What was
+// there before their day may have come with it; one tied by hand since did not.
+site(array(
+	'contacts' => array(array('id' => 44) + $bora),
+	'audit_log' => array(line('delete', 44, 1000, 'ada@example.com', 'Ada', 'Ak'), line('delete', 45, 1100, 'bora@example.com', 'Bora', 'Er', 'm1'),
+		array('after_json' => '{"merged_ids":"45"}') + line('merge', 44, 1100, '', '', '', 'm1')),
+	'ws_channels' => array(array('id' => 1, 'contact_id' => 44, 'created_at' => 500), array('id' => 2, 'contact_id' => 44, 'created_at' => 500)),
+	'ws_messages' => array(array('body' => '<@user:2> tied this channel to <#contact:44>.') + $tie(2, 1200)),
+));
+$out['tie_merged_first'] = ask($ada);
+$out['tie_merged_holder'] = ask(array('email' => 'bora@example.com'));
+
 echo json_encode($out);

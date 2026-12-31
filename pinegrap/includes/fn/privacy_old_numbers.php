@@ -371,8 +371,8 @@ function pg_privacy_old_addresses()
 }
 
 /**
- * The rows of one table, with a channel tied by hand to whoever has its
- * number today made after every other holder's time.
+ * The rows of one table, a channel tied by hand to the number it has as made
+ * on the day of the last tie: it is of whoever had the number then.
  *
  * @param string  $table
  * @param array[] $rows  see pg_privacy_old_sort()
@@ -385,10 +385,10 @@ function pg_privacy_old_tied($table, array $rows)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
-    $tied = pg_contact_since_channels_tied(pg_contact_since_list(array_column($rows, 'contact_id')), array_column($rows, 'id'));
+    $ties = pg_contact_since_channel_ties(array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
 
     foreach ($rows as $index => $row) {
-        $rows[$index]['made'] = isset($tied[(int) $row['id']]) ? PHP_INT_MAX : $row['made'];
+        $rows[$index]['made'] = max((int) $row['made'], $ties[(int) $row['id']]['at'] ?? 0);
     }
 
     return $rows;

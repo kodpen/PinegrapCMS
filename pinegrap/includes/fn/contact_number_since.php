@@ -498,28 +498,51 @@ function pg_contact_since_rows($table, array $rows)
  */
 function pg_contact_since_channels_tied(array $since, $channel_ids = null)
 {
-    $ids = array_filter(array_map('intval', (array) $channel_ids));
-
-    if (!$since || (($channel_ids !== null) && !$ids)) {
-        return array();
-    }
-
     $tied = array();
 
-    foreach ((array) db_items("SELECT ws_channels.id, ws_channels.contact_id, ws_messages.body, ws_messages.created_at
-        FROM ws_channels
-        INNER JOIN ws_messages ON (ws_messages.channel_id = ws_channels.id) AND (ws_messages.kind = 'system') AND (ws_messages.sender_kind = 'system')
-        WHERE (ws_channels.contact_id IN (" . implode(', ', array_map('intval', array_keys($since))) . "))"
-        . ($ids ? " AND (ws_channels.id IN (" . implode(', ', $ids) . "))" : '') . "
-        AND (ws_messages.created_at > " . (int) min($since) . ") AND (ws_messages.body LIKE '%<#contact:%')") as $row) {
-        $contact_id = (int) $row['contact_id'];
-
-        if (((int) $row['created_at'] > $since[$contact_id]) && pg_contact_since_line_ties($row['body'], $contact_id)) {
-            $tied[(int) $row['id']] = $contact_id;
+    foreach ($since ? pg_contact_since_channel_ties(array_keys($since), $channel_ids, min($since)) : array() as $id => $tie) {
+        if ($tie['at'] > $since[$tie['contact_id']]) {
+            $tied[$id] = $tie['contact_id'];
         }
     }
 
     return $tied;
+}
+
+/**
+ * When channels were last tied by hand to the contact number they have.
+ *
+ * @param int[]      $contact_ids
+ * @param int[]|null $channel_ids null for every channel of these numbers
+ * @param int        $after       only lines written after it
+ * @return array channel id => contact_id, at
+ */
+function pg_contact_since_channel_ties(array $contact_ids, $channel_ids = null, $after = 0)
+{
+    $numbers = array_filter(array_map('intval', $contact_ids));
+    $ids = array_filter(array_map('intval', (array) $channel_ids));
+
+    if (!$numbers || (($channel_ids !== null) && !$ids)) {
+        return array();
+    }
+
+    $ties = array();
+
+    foreach ((array) db_items("SELECT ws_channels.id, ws_channels.contact_id, ws_messages.body, ws_messages.created_at
+        FROM ws_channels
+        INNER JOIN ws_messages ON (ws_messages.channel_id = ws_channels.id) AND (ws_messages.kind = 'system') AND (ws_messages.sender_kind = 'system')
+        WHERE (ws_channels.contact_id IN (" . implode(', ', $numbers) . "))"
+        . ($ids ? " AND (ws_channels.id IN (" . implode(', ', $ids) . "))" : '') . "
+        AND (ws_messages.created_at > " . (int) $after . ") AND (ws_messages.body LIKE '%<#contact:%')") as $row) {
+        $id = (int) $row['id'];
+        $at = (int) $row['created_at'];
+
+        if (($at > ($ties[$id]['at'] ?? 0)) && pg_contact_since_line_ties($row['body'], (int) $row['contact_id'])) {
+            $ties[$id] = array('contact_id' => (int) $row['contact_id'], 'at' => $at);
+        }
+    }
+
+    return $ties;
 }
 
 /**
