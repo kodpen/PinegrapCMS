@@ -188,6 +188,7 @@ function ws_standing_ready() { return true; } function ws_assistants() { return 
 function ws_change_standing_kinds() { return array('product' => array(), 'offer' => array()); }
 function ws_change_allowed($viewer, $kind) { return in_array($kind, $viewer['can'], true); }
 function ws_permission_window_asked() { return $GLOBALS['asked']; }
+function ws_standing_site_follow($viewer, $app_id, $before) { return true; }
 function ws_standing_site_card_save($viewer, $was, $on) { $GLOBALS['cards'][] = array($was, $on); return true; }
 function check($viewer, $was, $choices, $more = array(), $subject = null) {
 	$done = ws_permission_window_check($viewer, $subject ?: $GLOBALS['subject'], $more + array('was' => $was, 'choices' => $choices, 'app_id' => 2, 'asked_was' => null, 'asked' => null), $GLOBALS['groups']);
@@ -245,13 +246,13 @@ function test_settings_permission_window_write()
 {
 	$ran = settings_permission_window_test_run(<<<'PHP'
 $app = $subject['app'];
-$out['same'] = array(ws_permission_window_write($app, array('offers' => 'alone'), $groups, 'ada'), $ran);
-$out['read'] = array(ws_permission_window_write($app, array('orders' => 'write'), $groups, 'ada'), $ran); $ran = array();
-$out['none'] = array(ws_permission_window_write($app, array('offers' => '', 'orders' => ''), $groups, 'ada'), $ran[0]); $ran = array();
+$out['same'] = array(ws_permission_window_write($admin, $app, array('offers' => 'alone'), $groups, 'ada'), $ran);
+$out['read'] = array(ws_permission_window_write($admin, $app, array('orders' => 'write'), $groups, 'ada'), $ran); $ran = array();
+$out['none'] = array(ws_permission_window_write($admin, $app, array('offers' => '', 'orders' => ''), $groups, 'ada'), $ran[0]); $ran = array();
 $hits = array(0, 1);
-$out['again'] = array(ws_permission_window_write($app, array('orders' => 'write'), $groups, 'ada'), count($ran)); $ran = array();
+$out['again'] = array(ws_permission_window_write($admin, $app, array('orders' => 'write'), $groups, 'ada'), count($ran)); $ran = array();
 $hits = array(0, 0);
-$out['lost'] = array(ws_permission_window_write($app, array('orders' => 'write'), $groups, 'ada'), in_array('audit', $ran, true));
+$out['lost'] = array(ws_permission_window_write($admin, $app, array('orders' => 'write'), $groups, 'ada'), in_array('audit', $ran, true));
 ws_permission_window_leaves($admin, 'claude', array('orders' => 'write'));
 $out['no leave'] = count($cards);
 ws_permission_window_leaves($admin, 'claude', array('products' => 'alone', 'offers' => ''));
