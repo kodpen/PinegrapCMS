@@ -1075,7 +1075,7 @@
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
 - payment-stripe-two-calls.md: A Stripe payment is opened, kept on the order, then confirmed; a lost confirm is read by its id and never repeated, what an earlier payment's state leads to, one open payment per order
-- payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked
+- payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked [decision: here]
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
 - payment-without-answer-hunt.md: Bug hunt of a payment the service did not answer (2026-12-31): a second press, a deposit whose time is gone, the next day, an Express return; what was fixed, read clean, left
