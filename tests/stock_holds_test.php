@@ -307,12 +307,14 @@ function test_stock_holds_submit_releases_on_way_back()
 
 	pg_assert_true(substr_count($part, $back) > 10, 'the ways back are found');
 
-	// Two ways back keep the units: another request is paying for the order,
-	// or it is not known whether the order was paid.
+	// Three ways back keep the units: another request is paying for the order,
+	// it is not known whether the order was paid, or a charge had no answer.
 	$kept = array(
 		'busy'    => "h(pg_payment_wait_busy_sentence()));\n        " . $back,
 		'unclear' => "if (!\$payment_answer['unclear']) {\n                pg_stock_hold_release(\$stock_hold_order_id);\n            }\n\n            " . $back,
 	);
+
+	$kept['unanswered'] = "h(\$sentence));\n            " . $back;
 
 	foreach ($kept as $label => $way) {
 		pg_assert_same(1, substr_count($part, $way), $label);

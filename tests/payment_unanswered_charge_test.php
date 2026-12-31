@@ -377,3 +377,49 @@ function test_payment_unanswered_charge_staff_take_the_mark_off()
 	pg_assert_true(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
 	pg_assert_same('EC-1AB23456CD789012E', $order['transaction_id']);
 }
+
+function test_payment_unanswered_charge_panel_only_for_an_open_marked_order()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered_panel.php');
+
+	$order = array('id' => 46, 'status' => 'incomplete', 'transaction_id' => 'unanswered-sage-1790000000');
+	$html = pg_payment_unanswered_panel($order, '<i>token</i>');
+
+	pg_assert_contains('value="unanswered-sage-1790000000"', $html, 'the button carries the mark that was shown');
+	pg_assert_contains('<i>token</i>', $html);
+	pg_assert_contains('data-confirm-content=', $html);
+	pg_assert_same('', pg_payment_unanswered_panel(array('status' => 'complete') + $order, ''), 'a placed order');
+	pg_assert_same('', pg_payment_unanswered_panel(array('transaction_id' => 'pi_1') + $order, ''), 'another payment');
+}
+
+function test_payment_unanswered_charge_brings_no_cart_reminder()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery.php');
+
+	$sql = pg_abandoned_order_lines_sql('', false);
+
+	pg_assert_contains(pg_payment_unanswered_none_sql(), $sql);
+	pg_assert_same(array('(', ')'), array($sql[0], substr($sql, -1)), 'one condition, so a NOT before it takes all of it');
+}
+
+// The two lines of each frozen way, and the mark before the ways part.
+function test_payment_unanswered_charge_checkout_marks_before_the_ways()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$begin = strpos($source, 'pg_payment_unanswered_begin(');
+	$places = array("case 'Authorize.Net':", "case 'ClearCommerce':", "case 'First Data Global Gateway':", "case 'PayPal Payflow Pro':", "case 'PayPal Payments Pro':", "case 'Sage':", "case 'Stripe':");
+
+	foreach ($places as $i => $place) {
+		$places[$i] = strpos($source, $place, $begin);
+		pg_assert_true($places[$i] > $begin, $place);
+	}
+
+	for ($i = 0; $i < 6; $i++) {
+		$body = substr($source, $places[$i], $places[$i + 1] - $places[$i]);
+		pg_assert_same(array(1, 1, 2), array(
+			substr_count($body, 'pg_payment_unanswered_no_answer('),
+			substr_count($body, 'pg_payment_unanswered_refused('),
+			substr_count($body, 'pg_payment_unanswered_'),
+		), 'way ' . $i);
+	}
+}

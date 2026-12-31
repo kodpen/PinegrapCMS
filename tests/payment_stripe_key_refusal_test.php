@@ -280,6 +280,6 @@ function test_payment_stripe_classic_lost_answer_is_unclear()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$catch = substr($source, strpos($source, 'Stripe_Charge::create('), 3500);
 	pg_assert_contains('pg_payment_stripe_classic_unclear($e)', $catch);
-	pg_assert_contains('pg_payment_stripe_charge_unanswered($payment_order', $catch);
-	pg_assert_contains('pg_payment_unclear_alert(', $catch);
+	pg_assert_contains('pg_payment_unanswered_no_answer(0, ', $catch);
+	pg_assert_same(false, strpos($catch, 'pg_payment_unclear_alert('), 'one alert, the shared one');
 }
