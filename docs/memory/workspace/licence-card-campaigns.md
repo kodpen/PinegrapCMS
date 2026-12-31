@@ -29,7 +29,7 @@ module: ai_quota
 ## What is shown of the advisor?
 - On the card "Advisor today" with `advisor_tokens`, drawn as the day's figure is; in Pinegrap AI's drawer "Advisor today: 1,234 tokens" after "Licence today". Nothing before the gateway sent the field.
 - `advisor_daily` and `advisor_used` come without a unit, so neither is printed: only their ratio draws the 3px bar and the tone (amber from 80%, red at the limit). No limit named or no use sent: no bar.
-- A run's record does not say how many of its tokens were the advisor's: no field of a call's answer names them.
+- A job's record names the advisor's tokens of its own calls: `ai-advisor-tokens-of-a-job.md`.
 
 ## What happens when the day ends?
 - The advisor's and the extra allowance's used figures count 0 with the day's own (`pg_ai_quota_view_more()`); the campaigns stay until the next licence answer.

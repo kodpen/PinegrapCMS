@@ -223,7 +223,9 @@ function ws_agent_activity_counts_text($counts)
  *
  * @param mixed $json the decoded answer
  * @return array in (everything sent, the cached part included), out,
- *               cache_read, cache_written (int, never below 0)
+ *               cache_read, cache_written (int, never below 0), and advisor:
+ *               the tokens of a second model the gateway asked during the
+ *               call, which are in none of the others and added to none
  */
 function ws_ai_usage_tokens($json)
 {
@@ -245,6 +247,7 @@ function ws_ai_usage_tokens($json)
             'out'           => $sum($number($meta['candidatesTokenCount'] ?? 0), $number($meta['thoughtsTokenCount'] ?? 0)),
             'cache_read'    => min($number($meta['cachedContentTokenCount'] ?? 0), $number($meta['promptTokenCount'] ?? 0)),
             'cache_written' => 0,
+            'advisor'       => 0,
         );
     }
 
@@ -261,6 +264,7 @@ function ws_ai_usage_tokens($json)
 
     $in = $read(array('prompt_tokens', 'input_tokens'));
     $out = $read(array('completion_tokens', 'output_tokens'));
+    $advisor = $read(array('advisor_tokens'));
 
     // Anthropic's own shape: input_tokens is only what followed the last
     // cache mark. An OpenAI-compatible gateway in front of Claude sends the
@@ -271,7 +275,7 @@ function ws_ai_usage_tokens($json)
         $cache_read = $read(array('cache_read_input_tokens'));
         $cache_written = $read(array('cache_creation_input_tokens'));
 
-        return array('in' => $sum($in, $cache_read, $cache_written), 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written);
+        return array('in' => $sum($in, $cache_read, $cache_written), 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written, 'advisor' => $advisor);
     }
 
     // Gemini's OpenAI address leaves the thinking out of completion_tokens
@@ -297,7 +301,7 @@ function ws_ai_usage_tokens($json)
         $cache_read = $read(array('prompt_cache_hit_tokens', 'cache_read_input_tokens'));
     }
 
-    return array('in' => $in, 'out' => $out, 'cache_read' => min($cache_read, $in), 'cache_written' => 0);
+    return array('in' => $in, 'out' => $out, 'cache_read' => min($cache_read, $in), 'cache_written' => 0, 'advisor' => $advisor);
 }
 
 /**
@@ -679,7 +683,9 @@ function ws_ai_usage_request($set = false)
 }
 
 /**
- * Adds one answer's tokens to the request being answered.
+ * Adds one answer's tokens to the request being answered. The advisor's go
+ * beside them on the job of the request (ws_assist_advisor_add()); a request
+ * outside a job keeps none.
  *
  * @param array $response ws_ai_http()
  * @return void
@@ -693,6 +699,10 @@ function ws_ai_usage_add($response)
     }
 
     $tokens = ws_ai_usage_tokens($response['json'] ?? null);
+
+    if ($tokens['advisor'] > 0) {
+        ws_assist_advisor_add($request_id, $tokens['advisor']);
+    }
 
     if (($tokens['in'] + $tokens['out']) <= 0) {
         return;

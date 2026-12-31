@@ -2916,8 +2916,8 @@ function pg_look_examples_assist_record_pattern()
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     $start = mktime(9, 0, 0, 12, 3, 2026);
-    $line = function ($at, $kind, $values = array(), $item = 0) use ($start) {
-        return ws_assist_log_line(array('t' => $start + $at, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => $item));
+    $line = function ($at, $kind, $values = array(), $item = 0, $advisor = 0) use ($start) {
+        return ws_assist_log_line(array('t' => $start + $at, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => $item, 'advisor' => $advisor));
     };
     $page = function ($id) {
         return array('record_type' => 'page', 'record_id' => $id);
@@ -2930,13 +2930,13 @@ function pg_look_examples_assist_record_pattern()
     }
 
     $log = $line(2, 'started', array('assistant' => 'ai', 'mode' => 'list', 'taken' => 5, 'left_over' => 3)) . $line(4, 'memory_read', array('ids' => array(1, 2)))
-        . $line(9, 'record_read', $page(1), 1) . $line(40, 'proposed', $page(1) + array('change' => 5121), 1) . $line(70, 'skipped', $page(2), 2) . $line(70, 'skipped', $page(3), 3)
-        . $line(80, 'record_read', $page(4), 4) . $line(96, 'proposed', $page(4) + array('change' => 5122), 4)
+        . $line(9, 'record_read', $page(1), 1, 24000) . $line(40, 'proposed', $page(1) + array('change' => 5121), 1) . $line(70, 'skipped', $page(2), 2) . $line(70, 'skipped', $page(3), 3)
+        . $line(80, 'record_read', $page(4), 4, 17000) . $line(96, 'proposed', $page(4) + array('change' => 5122), 4)
         . $line(104, 'refused', array('tool' => 'propose_change', 'record_type' => 'product', 'action' => 'update', 'record_id' => 8))
         . $line(130, 'record_read', $page(5), 5) . $line(150, 'question', $page(5), 5) . $line(254, 'waiting', array('pending' => 2))
         . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied'))
         . $line(2465, 'not_applied', $page(4) + array('change' => 5122, 'error' => lang(array('string' => 'The record changed after {var:1} proposed this, so it was not applied. Ask {var:1} again.', 'vars' => 'Pinegrap AI'))), 4) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
-    $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
+    $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'config' => '{"advisor_tokens":{"1":24000,"2":17000}}', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
     $reader = array('told' => true, 'sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
@@ -2947,7 +2947,7 @@ function pg_look_examples_assist_record_pattern()
     return array(
         'id'      => 'pattern-assist-record',
         'title'   => lang('Assistant job record'),
-        'classes' => array('.wsf-assist-record', '.wsf-assist-record-head', '.wsf-assist-record-words', '.wsf-assist-record-kicker', '.wsf-assist-record-title', '.wsf-assist-figures', '.wsf-assist-log', '.wsf-assist-line', '.wsf-assist-line-time', '.wsf-assist-line-tile', '.wsf-assist-line-text', '.wsf-assist-line-tokens', '.wsf-assist-record-empty', '.wsf-assist-record-foot', '.pg-figure-grid', '.pg-pill', '.pg-icon-tile'),
+        'classes' => array('.wsf-assist-record', '.wsf-assist-record-head', '.wsf-assist-record-words', '.wsf-assist-record-kicker', '.wsf-assist-record-title', '.wsf-assist-figures', '.wsf-assist-advisor', '.wsf-assist-log', '.wsf-assist-line', '.wsf-assist-line-time', '.wsf-assist-line-tile', '.wsf-assist-line-text', '.wsf-assist-line-tokens', '.wsf-assist-line-advisor', '.wsf-assist-record-empty', '.wsf-assist-record-foot', '.pg-figure-grid', '.pg-pill', '.pg-icon-tile'),
         'html'    => '<div class="d-flex flex-wrap gap-3 align-items-start"><div style="width: 320px; max-width: 100%">' . ws_assist_record_html(ws_assist_record_data($job, $items, $changes, $reader, $start), $kicker) . '</div>'
             . '<div style="width: 320px; max-width: 100%">' . ws_assist_record_html($never, $kicker) . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a flow\'s run view, under an assistant box\'s result: the job\'s figures, then its log a row a line with the time, a tile by the line\'s kind, the sentence and the tokens it cost. A refusal is rose, a question violet, a proposal amber, an applied change teal. A job that never started says why in place of the log.')) . '</p>',
