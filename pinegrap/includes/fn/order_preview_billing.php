@@ -197,6 +197,23 @@ function pg_order_preview_billing_open($order_id, $form)
 }
 
 /**
+ * The tax-exempt box of a page that asks the billing details itself: it has
+ * none, so the certificate of the signed-in buyer answers for it, as on a
+ * billing page whose layout has no box.
+ *
+ * Called after pg_checkout_exempt_settle(), which says why a certificate no
+ * longer holds, and before the page takes the tax.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_order_preview_billing_exempt($order_id)
+{
+    pg_checkout_exempt_open((int) $order_id);
+    pg_checkout_exempt_drawn((int) $order_id, false);
+}
+
+/**
  * The fields as HTML, with the labels, marks and widths of the billing page.
  *
  * @param string[] $asked  pg_order_preview_billing_open()

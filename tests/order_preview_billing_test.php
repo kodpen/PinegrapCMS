@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
 require_once(__DIR__ . '/submit_order_incomplete_step_test.php');
+require_once(__DIR__ . '/tax_exemption_checkout_test.php');
 
 function test_order_preview_billing_asks_who_and_where_it_is_needed_the_address()
 {
@@ -156,4 +157,28 @@ function test_order_preview_billing_is_kept_when_a_purchase_comes_back_early()
 	$incomplete = strpos($submit, 'if ($incomplete_recipient_id) {');
 
 	pg_assert_contains($keep, substr($submit, (int) $incomplete, (int) strpos($submit, '$ask_shipping_again($incomplete_recipient_id') - (int) $incomplete), 'a recipient whose shipping is asked again');
+}
+
+// The page has no tax-exempt box: the buyer's certificate answers for it.
+function test_order_preview_billing_certificate_holds_without_a_box()
+{
+	$texas = array('certificates' => array(array('US', 'TX', null)), 'lines' => array(11 => array(0, 10000)), 'ship_tos' => array());
+
+	$ran = exempt_checkout_test_run($texas + array('billing' => array('US', 'TX'), 'steps' => array(array('preview'), array('settle'))));
+	pg_assert_same(array(1, 1, ''), array($ran[0]['flag'], $ran[1]['flag'], $ran[1]['answer']), 'drawn, then sent');
+
+	$ran = exempt_checkout_test_run($texas + array('billing' => array('US', 'CA'), 'steps' => array(array('preview'), array('bill', 'US', 'TX'), array('settle'))));
+	pg_assert_same(array(0, 1, ''), array($ran[0]['flag'], $ran[2]['flag'], $ran[2]['answer']), 'the covered address typed on the page');
+
+	$ran = exempt_checkout_test_run($texas + array('billing' => array('US', 'TX'), 'steps' => array(array('preview'), array('bill', 'US', 'CA'), array('settle'), array('preview'))));
+	pg_assert_same(array(1, 0, 0), array($ran[0]['flag'], $ran[2]['flag'], $ran[3]['flag']), 'another address');
+	pg_assert_contains('does not hold where it goes', (string) $ran[2]['answer']);
+
+	$ran = exempt_checkout_test_run(array('certificates' => array()) + $texas + array('billing' => array('US', 'TX'), 'steps' => array(array('preview'), array('settle'))));
+	pg_assert_same(array(0, 0, ''), array($ran[0]['flag'], $ran[1]['flag'], $ran[1]['answer']), 'no certificate');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+	$settled = (int) strpos($source, '$vat_notice = pg_checkout_exempt_settle($order_id);');
+	$asked = strpos($source, "if (\$billing_asked) {\n            pg_order_preview_billing_exempt((int) \$order_id);");
+	pg_assert_true(($settled > 0) && ($asked > $settled) && ($asked < strpos($source, 'update_order_item_taxes();')), 'only where the page asks, before the tax');
 }
