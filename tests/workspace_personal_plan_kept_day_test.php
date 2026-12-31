@@ -165,6 +165,7 @@ function ws_team_ids() { return array(1, 2, 3); }
 function ws_is_team_member($id) { return true; }
 function ws_people($ids) { return array(); }
 function ws_inbox_delete($where) { }
+function pg_contact_since_holds($contact_id, $at) { return true; }
 require $pg_dir . "/includes/workspace/plan_night.php";
 eval(substr(str_replace(array("mysqli_insert_id(db::\$con)", "__DIR__"), array("plan_insert_id()", "PG_FUNCTIONS_DIR . \"/includes/workspace\""), file_get_contents($pg_dir . "/includes/workspace/personal_plans.php")), 5));
 $me = array("id" => 3, "member" => true);

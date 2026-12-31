@@ -291,7 +291,8 @@ function ws_flow_runs_at_node($runs, $node, $state)
 /**
  * The name of the contact each run listed is about, only for the contacts
  * the person may open with the contacts right (ws_flow_run_contact_readable());
- * a run about nobody, or about somebody they do not read, has no line.
+ * a run about nobody, about somebody they do not read, or about an earlier
+ * holder of the contact's number, has no line.
  *
  * @param array   $viewer
  * @param array[] $runs ws_flow_runs rows listed
@@ -302,7 +303,8 @@ function ws_flow_runs_about($viewer, $runs)
     $about = array();
 
     foreach ((array) $runs as $run) {
-        if (((string) ($run['subject_type'] ?? '') === 'contact') && ((int) ($run['subject_id'] ?? 0) > 0)) {
+        if (((string) ($run['subject_type'] ?? '') === 'contact') && ((int) ($run['subject_id'] ?? 0) > 0)
+            && pg_contact_since_holds((int) $run['subject_id'], (int) ($run['started_at'] ?? 0))) {
             $about[(int) $run['id']] = (int) $run['subject_id'];
         }
     }
