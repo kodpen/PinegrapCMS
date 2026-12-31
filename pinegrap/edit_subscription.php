@@ -179,7 +179,7 @@ echo
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Subscription now')) . '</h2>
                     <div class="card-body pt-0">
                         <dl class="pg-kv">
-                            <div><dt>' . h(lang('Customer')) . '</dt><dd class="text-break">' . h((string) $facts['customer_name']) . '</dd></div>
+                            <div><dt>' . h(lang('Customer')) . '</dt><dd class="text-break">' . h(pg_subscription_operator_customer_text($facts)) . '</dd></div>
                             <div><dt>' . h(lang('Product')) . '</dt><dd class="text-break">' . h((string) $facts['product_name']) . '</dd></div>
                             <div><dt>' . h(lang('Quantity')) . '</dt><dd>' . (int) $facts['line_quantity'] . '</dd></div>
                             <div><dt>' . h(lang('Amount')) . '</dt><dd>' . h(trim(pg_money_figure((int) $facts['amount'] / 100, (string) $facts['currency']) . ' ' . (string) $facts['currency'])) . '</dd></div>
