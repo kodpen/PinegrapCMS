@@ -1451,7 +1451,7 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
             }
         }
 
-        ws_refs_store('task', $task['id'], (int) ($clean['channel_id'] ?? $task['channel_id']), $tokens);
+        ws_refs_store('task', $task['id'], (int) ($clean['channel_id'] ?? $task['channel_id']), $tokens, (int) $task['created_at'], ws_tokens($task['description']));
     }
 
     // The messages it was made from show its title.

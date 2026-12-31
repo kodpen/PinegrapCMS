@@ -134,6 +134,21 @@ function test_privacy_old_numbers_of_the_holder_of_today()
 	pg_assert_same(array(0, 7, 0, 8, 0), $got['then'] ?? null, 'whose a record of a day is');
 }
 
+// A channel older than the day of the number, tied to its holder of today by
+// hand, is theirs: the erasure and the export say so alike.
+function test_privacy_old_numbers_of_a_channel_tied_by_hand()
+{
+	$got = _privacy_old_numbers_run();
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach (array('tied_holder' => array(32, 34), 'tied_before' => array(31, 33)) as $who => $channels) {
+		pg_assert_same(array($channels, $channels, 0), array($got[$who]['channels'], $got[$who]['export']['channels'], $got[$who]['old_left']), $who);
+	}
+}
+
 // A request stays with the person it came from.
 function test_privacy_old_numbers_a_request_stays_with_its_person()
 {

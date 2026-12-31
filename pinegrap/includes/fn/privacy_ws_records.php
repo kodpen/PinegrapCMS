@@ -653,7 +653,7 @@ function _pg_privacy_ws_message_write(array $message, $body)
 
     db("UPDATE ws_messages SET body = '" . e($body) . "' WHERE id = '" . $id . "'");
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    ws_refs_store('message', $id, (int) $message['channel_id'], ws_tokens($body));
+    ws_refs_store('message', $id, (int) $message['channel_id'], ws_tokens($body), (int) $message['created_at']);
     ws_highlights_remap(array('id' => 0), $message, (string) $message['body'], $body);
     ws_message_touch($id);
 

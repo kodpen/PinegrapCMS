@@ -2109,7 +2109,7 @@ function ws_thread_copy_sync($message_id)
                 . ($locked ? ", locked = '" . (int) ($message['locked'] ?? 0) . "'" : '') . "
             WHERE id = '" . (int) $copied['id'] . "'");
 
-        ws_refs_store('message', (int) $copied['id'], (int) $parent['id'], ws_tokens($message['body']));
+        ws_refs_store('message', (int) $copied['id'], (int) $parent['id'], ws_tokens($message['body']), (int) $message['created_at'], ws_tokens($copied['body']));
         ws_message_touch($copied['id']);
 
         return;
@@ -2142,7 +2142,7 @@ function ws_thread_copy_sync($message_id)
     db("INSERT INTO ws_thread_copies (channel_message_id, thread_channel_id, thread_message_id, title, created_at)
         VALUES ('" . $copy_id . "', '" . (int) $channel['id'] . "', '" . (int) $message['id'] . "', '" . e((string) $channel['name']) . "', '" . $now . "')");
 
-    ws_refs_store('message', $copy_id, (int) $parent['id'], ws_tokens($message['body']));
+    ws_refs_store('message', $copy_id, (int) $parent['id'], ws_tokens($message['body']), (int) $message['created_at']);
 
     // A task card: the task's own message is the channel's, which outlives
     // the discussion.

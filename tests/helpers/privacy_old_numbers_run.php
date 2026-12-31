@@ -35,7 +35,7 @@ function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH
 function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
-function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log'), true) && ($column !== 'type'); }
+function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log', 'ws_channels'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_email_one_spelling($address) { return (string) $address; }
@@ -43,6 +43,7 @@ function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
 function pg_privacy_normalize_actor($actor) { return (string) $actor; }
 function pg_privacy_export_phones(array $rows) { return array(); }
+function pg_software_languages() { return array('en' => 'English'); }
 function pg_privacy_people_with_numbers(array $found, array $input) { return $found; }
 
 // --- the product's functions -------------------------------------------------
@@ -55,6 +56,7 @@ $wanted = array(
 	'privacy_own_forms.php' => null,
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'contact_number_since.php' => null,
 	'person_marks.php' => null,
 	'audit.php' => null,
 );
@@ -97,6 +99,8 @@ function site(array $rows)
 		'forms' => 'id INT, contact_id INT, submitted_timestamp INT, user_id INT, form_editor_user_id INT',
 		'form_data' => 'form_id INT, data TEXT',
 		'email_recipients' => 'id INT, contact_id INT, email_address TEXT',
+		'ws_channels' => 'id INT, contact_id INT, created_at INT',
+		'ws_messages' => 'id INTEGER PRIMARY KEY, channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT',
 		'audit_log' => 'id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT',
 	) as $table => $columns) {
 		state::$pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');
@@ -145,7 +149,9 @@ function ask(array $input)
 		'forms'  => $read('forms', $has ? pg_privacy_scope_contact_rows('forms', $scope) : _pg_privacy_export_in('contact_id', $person['contact_ids'])),
 		'mails'  => $read('email_recipients', pg_privacy_erase_where(array('contact_id' => 'contact_ids'), $scope, 'email_recipients')),
 	);
+	$out['channels'] = $read('ws_channels', pg_privacy_scope_contact_rows('ws_channels', $scope));
 	$out['export'] = array(
+		'channels' => $read('ws_channels', pg_privacy_contact_rows_where('ws_channels', $plain, $old)),
 		'orders' => $read('orders', _pg_privacy_export_any(array(pg_privacy_export_orders_where($person['user_ids'], $plain, $person['emails'], false, $meant), _pg_privacy_export_in('id', $old['orders'] ?? array())))),
 		'forms'  => $read('forms', $has ? pg_privacy_contact_rows_where('forms', $plain, $old) : ''),
 	);
@@ -263,5 +269,20 @@ $out['by_number_gone'] = ask(array('contact_id' => 7));
 if (function_exists(__NAMESPACE__ . '\\pg_privacy_number_then')) {
 	$out['then'] = array(pg_privacy_number_then(7, 500), pg_privacy_number_then(7, 1500), pg_privacy_number_then(7, 2500), pg_privacy_number_then(8, 500), pg_privacy_number_then(0, 500));
 }
+
+// Channels of a number given out again: 31 from before the day, 32 and 33
+// from before it with the line of a tie, after the day and before it, 34 since.
+$tie = function ($channel, $at) {
+	return array('channel_id' => $channel, 'kind' => 'system', 'sender_kind' => 'system', 'body' => '<@user:2> tied this channel to <#contact:17>.', 'created_at' => $at);
+};
+site(array(
+	'contacts' => array(array('id' => 17) + $bora),
+	'audit_log' => array(line('delete', 17, 1000, 'ada@example.com', 'Ada', 'Ak')),
+	'ws_channels' => array(array('id' => 31, 'contact_id' => 17, 'created_at' => 500), array('id' => 32, 'contact_id' => 17, 'created_at' => 500),
+		array('id' => 33, 'contact_id' => 17, 'created_at' => 500), array('id' => 34, 'contact_id' => 17, 'created_at' => 1500)),
+	'ws_messages' => array($tie(32, 1200), $tie(33, 700)),
+));
+$out['tied_holder'] = ask(array('email' => 'bora@example.com'));
+$out['tied_before'] = ask($ada);
 
 echo json_encode($out);
