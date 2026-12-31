@@ -18,6 +18,7 @@ module: contact_account
 - No account is opened for the contact, automatic invoices and receipts wait, and staff get the usual refusal notice with the account's number (`account_undecided`).
 - The account form shows no linked contact but a notice with "Link the contact" (writes both sides) and "Not this contact's" (the account lets go of the number). A plain save changes neither side.
 - API `PATCH /erp/accounts/{id}`: only a `contact_id` that was sent is a choice; sending the same number links it deliberately.
+- The offers to take over the contact's e-mail and postal address (`erp_account_address.php`, `erp_account_postal.php`) come only where the card names the account.
 
 ## Who repairs a silent card?
 - Only a writer that looked for the account in order to write (`erp_account_for_contact()`), and only where the days decided. Lists and reads never write.

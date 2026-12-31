@@ -234,7 +234,7 @@ function pg_erp_postal_rows($after, $limit, $account_id = 0)
             c.business_address_1, c.business_address_2, c.business_city, c.business_state, c.business_zip_code, c.business_country,
             c.company, c.home_address_1, c.home_address_2, c.home_city, c.home_state, c.home_zip_code, c.home_country
         FROM erp_accounts a
-        INNER JOIN contacts c ON c.id = a.contact_id
+        INNER JOIN contacts c ON (c.id = a.contact_id) AND (c.erp_account_id = a.id)
         WHERE a.id > " . (int) $after . (((int) $account_id > 0) ? " AND a.id = " . (int) $account_id : '') . "
             AND a.contact_id > 0 AND a.is_person = 1
             AND (TRIM(COALESCE(c.business_address_1, '')) <> '' OR TRIM(COALESCE(c.business_address_2, '')) <> ''

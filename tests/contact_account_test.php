@@ -122,7 +122,7 @@ function test_contact_account_has_a_closed_list_of_queries()
 		'includes/fn/contact_account.php: pg_contact_of_account',
 		'includes/fn/contact_merge_move.php: pg_contact_holder_left', // less what pg_contact_account_held() holds
 		'includes/fn/ecommerce.php: pg_erp_member_account',
-		'includes/fn/erp_account_address.php: pg_erp_account_address',
+		'includes/fn/erp_account_address.php: pg_erp_account_address', // the three of addresses: named by the card too
 		'includes/fn/erp_account_address.php: pg_erp_account_addresses',
 		'includes/fn/erp_account_postal.php: pg_erp_postal_rows',
 		'includes/fn/local_order.php: pg_local_order_account_open', // asks pg_contact_account_holder() next
