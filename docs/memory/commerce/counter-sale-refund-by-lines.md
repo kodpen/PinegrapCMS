@@ -16,8 +16,8 @@ module: order_refund_till
 - `pg_order_refund_till_may()`: with the ERP on, `local_sale_can_cash()`. Asked by the button, the preview and the save.
 
 ## And with the ERP off?
-- Nobody: a refund by lines exists only with the ERP (`pg_order_refund_by_lines()`). A sum names no lines, so the unit would go on waiting, be kept for the order when goods come in and be handed over though its money went back.
-- The Refund button opens a window that says so, and the save refuses (`lines_unavailable`). Known limit: the money of one unit not handed over cannot be given back alone there; the whole sale is cancelled. Picking lines without the ERP: issue #23931.
+- A refund can pick lines there too (#23931): from the till and through a payment service. Lines are optional; without them it is a sum, as before.
+- The lines are the order's own, read without loading the ERP.
 
 ## How is it made?
 - The path of every refund by lines (`order-refund-by-lines-gives-back.md`): plan, lock, booking, what follows. `pg_order_refund_send()` books at once instead of asking a service, so there is no attempt. The row is `refund_type` `refund` with an empty `transaction_id` and the lines in its note.
