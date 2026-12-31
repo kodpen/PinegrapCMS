@@ -107,7 +107,7 @@ function pg_tr_scope_extract($scope, $deadline = 0, $from = 0)
     // A form's records, read only while a widget still includes them.
     if (preg_match('/^records:(\d+)$/', (string) $scope, $m)) {
         $form_page_id = (int) $m[1];
-        $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id) : 0;
+        $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id, true) : 0;
 
         return array('pages' => 0, 'segments' => $segments);
     }
@@ -199,7 +199,9 @@ function pg_tr_job_waiting($job_id, $limit = 100, $reach = '')
  * translation in the job's language by now: written by another job of the
  * same texts, by hand, by the API or by an import since the job was opened.
  * A job is opened only with texts that had none, so anything found here
- * would otherwise go to a paid engine a second time. Skipped items count as
+ * would otherwise go to a paid engine a second time. An item whose string
+ * has left the store (a deleted record's, record_texts.php) is closed too:
+ * nobody is asked for it, so it would keep the job open. Skipped items count as
  * done, as pg_tr_job_item_done() counts them. A job left with nothing
  * waiting is closed here: a consumer that finds no items stops without
  * closing it (Claude's items endpoint), and a job left running is queued
@@ -212,15 +214,22 @@ function pg_tr_job_skip_translated($job_id)
 {
     $job_id = (int) $job_id;
 
-    if (!db("UPDATE translation_job_items i
-             INNER JOIN translation_jobs j ON j.id = i.job_id
-             INNER JOIN translations t ON t.string_id = i.string_id AND t.language = j.language
-             SET i.status = 'skipped'
-             WHERE i.job_id = '$job_id' AND i.status = 'waiting'")) {
-        return 0;
-    }
+    $skipped = 0;
 
-    $skipped = max(0, (int) mysqli_affected_rows(db::$con));
+    foreach (array(
+        "UPDATE translation_job_items i
+         INNER JOIN translation_jobs j ON j.id = i.job_id
+         INNER JOIN translations t ON t.string_id = i.string_id AND t.language = j.language
+         SET i.status = 'skipped'
+         WHERE i.job_id = '$job_id' AND i.status = 'waiting'",
+        "UPDATE translation_job_items SET status = 'skipped'
+         WHERE job_id = '$job_id' AND status = 'waiting'
+           AND NOT EXISTS (SELECT 1 FROM translation_strings WHERE translation_strings.id = translation_job_items.string_id)",
+    ) as $sql) {
+        if (db($sql)) {
+            $skipped += max(0, (int) mysqli_affected_rows(db::$con));
+        }
+    }
 
     if ($skipped > 0) {
         db("UPDATE translation_jobs SET done_count = done_count + $skipped WHERE id = '$job_id'");
@@ -858,9 +867,9 @@ function pg_tr_job_open($language, $engine, $spec, $scope, $string_ids, $user_id
  * the engine again. What the later save added is picked up by the next save
  * or update once that job is finished.
  *
- * A menu's items are saved one after the other under the menu's one scope,
- * so there a later save opens a job of its own, with only the texts no open
- * job of the scope carries.
+ * A menu's items, and a form's records, are saved one after the other under
+ * the menu's or the form's one scope, so there a later save opens a job of its
+ * own, with only the texts no open job of the scope carries.
  *
  * @param array  $languages code => site_languages row
  * @param string $scope
@@ -896,8 +905,8 @@ function pg_tr_auto_update($languages, $scope, $user_id = 0)
         $waiting = (int) db_value("SELECT COUNT(*) FROM translation_jobs
             WHERE language = '" . e($code) . "' AND scope = '" . e($scope) . "' AND status IN ('queued', 'sent', 'running')");
 
-        $menu = (strpos((string) $scope, 'menu:') === 0);
-        $pending = (($waiting > 0) && !$menu) ? array() : pg_tr_pending_string_ids($code, $owners);
+        $several = (preg_match('/^(menu|records):/', (string) $scope) === 1);
+        $pending = (($waiting > 0) && !$several) ? array() : pg_tr_pending_string_ids($code, $owners);
 
         if ($pending && ($waiting > 0)) {
             $pending = array_diff($pending, array_map('intval', (array) db_values("SELECT i.string_id

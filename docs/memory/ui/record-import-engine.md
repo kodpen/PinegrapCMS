@@ -23,7 +23,7 @@ module: record_import
 - A new line is added by the add screen's write, without asking for required fields (as Import Submitted Forms) and without e-mails. It gets its key too.
 
 ## What does the write do?
-- Per record, under the lock of the Preview's own save: rights again, the record's hash against the preview, the checks again, the answers in one transaction, last modified, address, page cache, History (`edit`, `restore`), log, translations. A quiz is not scored again, as on the edit screen.
+- Per record, under the lock of the Preview's own save: rights again, the record's hash against the preview, the checks again, the answers in one transaction, last modified, address, page cache, History (`edit`, `restore`), log. Texts go to the languages once a part. A quiz is not scored again, as on the edit screen.
 - A request cut in between goes on from its place: `record-import-cut-off.md`.
 
 ## How is it undone?
