@@ -279,12 +279,13 @@ function test_storefront_cart_writes_the_schedule_of_a_recurring_line()
 		1 => 'Yearly 5 today',
 		2 => 'Monthly 0 in 3 days',
 		3 => ' 0 0000-00-00',
-		4 => 'Weekly 0 today',
-		5 => 'Quarterly 2 2001-01-01',
+		4 => 'Weekly 0 in 3 days',
+		5 => 'Quarterly 2 in 3 days',
 		6 => ' 0 0000-00-00',
 		7 => 'Yearly 5 today',
 		8 => ' 0 0000-00-00',
-	), _storefront_cart_run()['schedules'], 'the product\'s own, the shopper\'s kept, a passed start moved; not a line of no schedule, of another cart or saved for later');
+		9 => 'Quarterly 2 2999-01-01',
+	), _storefront_cart_run()['schedules'], 'the product\'s own, the shopper\'s kept, a passed start alone moved; not a line of no schedule, of another cart or saved for later');
 	pg_assert_true(preg_match('/api_storefront_cart_schedules\(\$order_id\);\s+update_order_item_prices\(\);\s+apply_offers_to_cart\(\);/', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/storefront_cart.php')) === 1, 'before the cart is priced');
 }
 

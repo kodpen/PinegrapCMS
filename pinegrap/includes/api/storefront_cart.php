@@ -517,7 +517,10 @@ function api_storefront_cart_message($type, $code, $html, $path = null) {
 
 // Gives a recurring line the schedule the cart page gives it: the product's
 // own, unless the shopper chose one. It decides whether the line is charged
-// today, and no subscription is made of a line without it.
+// today, and no subscription is made of a line without it. The website refuses
+// a start date that has passed and has the shopper choose again; no call takes
+// one here, so it moves to the product's own day; left alone it would be
+// charged today whatever the product says.
 function api_storefront_cart_schedules($order_id) {
 
 	pg_widget_load('cart');
@@ -535,14 +538,21 @@ function api_storefront_cart_schedules($order_id) {
 		INNER JOIN products ON products.id = order_items.product_id
 		WHERE (order_items.order_id = '" . (int)$order_id . "') AND (products.recurring = 1)" . pg_order_item_active_sql('order_items')) as $line) {
 
-		if (_pg_cart_recurring_needs_defaults($line, date('Y-m-d'))) {
+		$today = date('Y-m-d');
+		$start = (string)$line['recurring_start_date'];
+		$schedule = _pg_cart_recurring_defaults($line);
 
-			$schedule = _pg_cart_recurring_defaults($line);
+		if (_pg_cart_recurring_needs_defaults($line, $today)) {
+
 			api_exec("UPDATE order_items
 				SET recurring_payment_period = '" . escape($schedule['period']) . "',
 					recurring_number_of_payments = '" . $schedule['payments'] . "',
 					recurring_start_date = '" . escape($schedule['start_date']) . "'
 				WHERE id = '" . (int)$line['id'] . "'");
+
+		} elseif (($start !== '') && ($start !== '0000-00-00') && ($start < $today)) {
+
+			api_exec("UPDATE order_items SET recurring_start_date = '" . escape($schedule['start_date']) . "' WHERE id = '" . (int)$line['id'] . "'");
 
 		}
 
