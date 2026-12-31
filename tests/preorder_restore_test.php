@@ -40,14 +40,12 @@ function test_preorder_restore_button_asks()
 	pg_assert_same(false, strpos(pg_order_view_restore_button('cancelled'), 'pre-order limit'), 'nothing goes over');
 }
 
-// The order screen (includes/fn/order_restore_said.php), the Workspace and,
+// The order screen and the Workspace (includes/fn/order_restore_said.php) and,
 // for every door, the Site Log.
 function test_preorder_restore_doors_say_it()
 {
-	foreach (array('/includes/fn/order_restore_said.php', '/includes/workspace/changes.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
-		pg_assert_same(1, preg_match('/=>? pg_preorder_restore_over_text\(/', $source), $file . ' reads it');
-	}
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+	pg_assert_contains('=> pg_preorder_restore_over_text($order_id)', $source, 'the one list reads it');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_same(true, strpos($source, '$found = pg_order_restore_preview($order_id)') < strpos($source, 'db(pg_order_restore_sql($order_id'), 'read before its own units count as sold');

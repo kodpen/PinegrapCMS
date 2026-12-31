@@ -63,7 +63,7 @@ eval('namespace PgOrderRestoreSaid; ?>' . preg_replace('/^\s*require_once\(.*\);
 $lamp = array('label' => 'Lamp', 'asked' => 3, 'had' => 1, 'closed' => '');
 $short = array('stock' => array($lamp));
 $booking = array('booking' => array('id' => 9, 'staff_id' => 2, 'state' => 'cancelled', 'service' => 'Fitting', 'when' => '3 May'));
-$everything = $short + array('places' => array(array('label' => 'Harvest', 'asked' => 4, 'free' => 2)), 'preorder_over' => 'Map × 1');
+$everything = $short + array('places' => array(array('event_id' => 3, 'label' => 'Harvest', 'asked' => 4, 'free' => 2)), 'preorder_over' => 'Map × 1');
 $all = $booking + array('subscriptions' => 1, 'key_code' => 'Key code.', 'withdrawal' => 'Withdrawal.', 'unsent' => true);
 
 // Name => the order's facts, what the restore found, the answer, the reader.
@@ -74,6 +74,7 @@ $stories = array(
 	'booking'      => array($booking, array()),
 	'subscription' => array(array('subscriptions' => 1), array()),
 	'all'          => array($all, $everything),
+	'two events'   => array(array(), array('places' => array(array('event_id' => 3, 'label' => 'Harvest', 'asked' => 4, 'free' => 2), array('event_id' => 5, 'label' => 'Walk', 'asked' => 1, 'free' => 0)))),
 	'question'     => array($all, $everything, false),
 	'opens'        => array($booking, array(), true, array('staff_id' => 2)),
 	'opens not'    => array($booking, array(), true, array('staff_id' => 5)),

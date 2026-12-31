@@ -120,7 +120,7 @@ function test_withdrawal_restore_lets_it_wait_again()
 	pg_assert_same(array($run[0], true, array(0, 'received')), $run[6], 'the money is due from the first statement');
 	pg_assert_same(array(0, 'handled'), $run[7], 'what a person answered stays');
 
-	foreach (array('includes/fn/ecommerce.php' => 'pg_withdrawals_order_restored($order_id, $cancelled_order[\'cancelled_at\'] ?? 0);', 'includes/fn/order_restore_said.php' => 'pg_withdrawal_restored_text($order_id)', 'includes/workspace/changes.php' => 'pg_withdrawal_restored_text((int) $record[\'id\'])') as $file => $call) {
+	foreach (array('includes/fn/ecommerce.php' => 'pg_withdrawals_order_restored($order_id, $cancelled_order[\'cancelled_at\'] ?? 0);', 'includes/fn/order_restore_said.php' => 'pg_withdrawal_restored_text($order_id)') as $file => $call) {
 		pg_assert_contains($call, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
 	}
 }
