@@ -319,6 +319,7 @@ if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
 	php "$ROOT/tools/sandbox_closed.php" --write || { echo "data/config.php could not be written." >&2; exit 1; }
 	(inside php "$ROOT/tools/sandbox_closed.php" --check) || {
 		$SUDO kill "$SERVER_PID" 2>/dev/null || true
+		wait "$SERVER_PID" 2>/dev/null || true
 		echo "The site could ask an outside server. Its server was stopped; do not start it by hand." >&2
 		echo "Run this script again on a machine where 'ip netns add' works." >&2
 		exit 1
