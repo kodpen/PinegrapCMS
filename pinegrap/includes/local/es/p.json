@@ -948,6 +948,7 @@
     "Paused · {var:1}": "En pausa · {var:1}",
     "Paused, as it was undone twice: {var:1}": "En pausa, porque se deshizo dos veces: {var:1}",
     "Paused, as people undid it in two runs: {var:1}. To let it go on, delete one of these lessons.": "En pausa, porque alguien lo deshizo en dos ejecuciones: {var:1}. Para que continúe, elimine una de estas lecciones.",
+    "Paused, as people undid this kind of change in two runs. To let it go on, delete one of its lessons in this duty's notebook.": "En pausa, porque alguien deshizo este tipo de cambio en dos ejecuciones. Para que continúe, elimine una de sus lecciones en el cuaderno de esta función.",
     "Paused, waiting for a person: {var:1}.": "En pausa, espera a una persona: {var:1}.",
     "Paused. Files already moved stay where they are.": "En pausa. Los archivos ya movidos se quedan donde están.",
     "Paused: no duty starts and one at work stops. Its permission stays as it is.": "En pausa: no se inicia ninguna función y la que está en marcha se detiene. Su permiso queda como está.",

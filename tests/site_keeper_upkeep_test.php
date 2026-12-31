@@ -146,6 +146,45 @@ function test_site_keeper_upkeep_the_gate_and_the_tools()
 	pg_assert_false(strpos(pg_test_function_source('ws_assist_tools'), 'keeper_note'));
 }
 
+// A held change of a kind undone in two runs: the card names the pause, by the
+// gate's own lines, and the permission where that no longer holds the change.
+function test_site_keeper_upkeep_the_pause_is_the_reason_of_a_held_change()
+{
+	$gate = pg_test_function_source('ws_assist_gate');
+	$from = strpos($gate, 'if ($duty && $change');
+	$pause = substr($gate, $from, strpos($gate, "\$facts['person'] = ", $from) - $from);
+	$plain = function ($source) {
+		return preg_replace('~require_once\([^;]*;~', '', $source);
+	};
+	// What is asked after the gate answers first: the change got past it.
+	$out = site_keeper_notebook_run('
+		function ws_keeper_duty_of($keeper, $job) { return array("key" => "blog"); }
+		function ws_flow_run_open($status) { return true; }
+		function ws_keeper_held_now() { return 0; }
+		function ws_keeper_publish_after_words($job, $change) { return false; }
+		function ws_assist_change_fields($change) { return array("title"); }
+		function asked_next($key) { return "asked next"; }
+		function ws_assist_gate($job, $type, $action, $id, $fields) { $duty = array("key" => "blog"); $change = true; $allowed = $GLOBALS["holds"] ? "apply" : "read"; ' . $plain($pause) . ' return $allowed; }
+		' . str_replace('ws_site_keeper_assistant_refusal(', 'asked_next(', $plain(pg_test_function_source('ws_keeper_apply_why'))) . '
+		$pdo->exec("CREATE TABLE IF NOT EXISTS ws_flow_runs (id INTEGER, status TEXT)");
+		$change = array("id" => 9, "record_type" => "page", "action" => "update", "record_id" => 5, "fields" => "[]");
+		$held = job("blog");
+		$pdo->exec("ALTER TABLE ws_assist_jobs ADD status TEXT");
+		$pdo->exec("UPDATE ws_assist_jobs SET status = \'running\'");
+		$why = function ($holds = true) use ($change, $held) { $GLOBALS["holds"] = $holds; return ws_keeper_apply_why(array("run_id" => 1) + ws_assist_job($held), $change, 3000); };
+		ws_keeper_lesson($admin, array("assist_job_id" => job("blog")) + $change, 2000);
+		$out["one"] = $why();
+		$last = ws_keeper_lesson($admin, array("assist_job_id" => job("blog")) + $change, 2100);
+		$out["two"] = $why(); $out["taken away"] = $why(false);
+		$out["deleted"] = array(ws_keeper_notebook_delete($admin, $last)["ok"] ?? null, $why());');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('one' => 'assistant', 'two' => 'undone', 'taken away' => 'permission', 'deleted' => array(true, 'assistant')), $out);
+}
+
 // "Good" and "Not like this" are lines the later runs read; they pause
 // nothing, and one press a morning does not fill the page.
 function test_site_keeper_upkeep_a_run_is_judged()
