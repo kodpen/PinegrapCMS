@@ -40,6 +40,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
 
 // Where a call starts. Live is the host the Swagger file names (the platform
 // call then answers with the real API base for the account); test is the
@@ -757,11 +758,16 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
         return $fail(lang('The invoice has no lines.'));
     }
 
-    // The order's number, the one its buyer and the panel know; the
-    // erp_invoices row carries only the order's row id.
-    if (((int) ($invoice['order_id'] ?? 0) > 0) && !isset($invoice['order_number'])) {
-        $invoice['order_number'] = trim((string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1"));
+    // The numbers of its orders, the ones their buyer and the panel know; the
+    // invoice's own rows carry only the orders' row ids.
+    $invoice = erp_edoc_with_orders($invoice, $lines);
+    $mixed_refusal = erp_edoc_orders_mixed_refusal($invoice, function_exists('erp_edoc_invoice_expected_kind') ? erp_edoc_invoice_expected_kind($invoice) : '');
+
+    if ($mixed_refusal !== '') {
+        return $fail($mixed_refusal);
     }
+
+    $invoice = erp_edoc_orders_sale_facts($invoice);
 
     $payload = erp_edoc_isbasi_invoice_payload($invoice, $lines, array('card_names' => erp_edoc_isbasi_card_names($invoice)) + $options);
 
@@ -1169,7 +1175,7 @@ function erp_edoc_isbasi_line_detail($line, $sku = '', $card = '')
 }
 
 /**
- * The names of the products an order's lines reserved an event's date with.
+ * The names of the products its orders' lines reserved an event's date with.
  * Such a line's description ends in its date (erp_order_line_description()),
  * and the card İşbaşı opens with the first of them stands for every later
  * date, so the card is named by the product alone.
@@ -1179,9 +1185,13 @@ function erp_edoc_isbasi_line_detail($line, $sku = '', $card = '')
  */
 function erp_edoc_isbasi_card_names($invoice)
 {
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $order_ids = array_column(erp_edoc_order_rows($invoice), 'id');
 
-    if ($order_id <= 0) {
+    if ($order_ids === array()) {
+        $order_ids = isset($invoice['id']) ? erp_invoice_orders($invoice) : array();
+    }
+
+    if ($order_ids === array()) {
         return array();
     }
 
@@ -1190,7 +1200,7 @@ function erp_edoc_isbasi_card_names($invoice)
     foreach ((array) db_items("SELECT order_items.product_id, " . pg_order_line_name_sql() . " AS name
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.calendar_event_id > 0 AND order_items.product_id > 0
+        WHERE order_items.order_id IN (" . implode(', ', $order_ids) . ") AND order_items.calendar_event_id > 0 AND order_items.product_id > 0
         ORDER BY order_items.id DESC") as $row) {
         $names[(int) $row['product_id']] = trim((string) $row['name']);
     }
@@ -1388,16 +1398,13 @@ function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
     // Shipping, surcharges and gift cards are lines of their own on the
     // Pinegrap invoice (the bridge writes them so); nothing to add here.
     $currency = strtoupper(trim((string) $invoice['currency']));
-    // The order is named by its number, never by its row id; an order
-    // without a number is not named at all.
-    $order_number = ((int) ($invoice['order_id'] ?? 0) > 0) ? trim((string) ($invoice['order_number'] ?? '')) : '';
     $payload = array(
         'invoiceId' => 0,
         'customer' => $customer,
         'invoiceDate' => date('Y-m-d H:i:s', strtotime((string) $invoice['issue_date'] . ' 12:00:00')),
         'currency' => ($currency === 'TRY') ? 'TL' : $currency,
         'exchangeRate' => ($currency === 'TRY') ? 1 : (float) $invoice['exchange_rate'],
-        'description' => trim((string) $invoice['full_number'] . (($order_number !== '') ? ' / ' . lang(array('string' => 'Order #{var:1}', 'vars' => $order_number)) : '')),
+        'description' => erp_edoc_document_description($invoice),
         'vatIncluded' => false,
         'salesInvoiceDetails' => $details,
     );

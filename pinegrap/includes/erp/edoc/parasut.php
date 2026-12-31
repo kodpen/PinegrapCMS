@@ -55,6 +55,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
 
 // A trackable job answers for fifteen minutes (API documentation); after
 // that the document itself is asked.
@@ -1443,7 +1444,8 @@ function erp_edoc_parasut_total_refusal($lines, $currency)
 }
 
 /**
- * The lines as they go to Paraşüt for an order whose prices hold their tax.
+ * The lines as they go to Paraşüt for an invoice that may go lower
+ * (erp_edoc_parasut_goes_lower()): an order whose prices hold their tax.
  * The buyer paid the price as it stands, so nothing on such an order moves to
  * where Paraşüt's VAT can follow: a rate whose total no amount reaches there
  * (57.93 at 20%) goes the fewest kurus lower that one does (57.92). They come
@@ -1491,9 +1493,26 @@ function erp_edoc_parasut_lowered_lines($lines)
 }
 
 /**
+ * Whether an invoice goes to Paraşüt the kurus lower that its VAT can reach
+ * (erp_edoc_parasut_lowered_lines()) instead of being refused for its total:
+ * one order's when the order's prices hold their tax, and every invoice of
+ * several orders. Each order's own total is one Paraşüt reaches; their sum at
+ * a rate need not be, about one such invoice in six, and no order can change.
+ *
+ * @param int[] $order_ids  The orders the invoice stands for
+ * @return bool
+ */
+function erp_edoc_parasut_goes_lower($order_ids)
+{
+    $order_ids = array_values($order_ids);
+
+    return (count($order_ids) > 1) || (($order_ids !== array()) && pg_order_include_tax((int) $order_ids[0]));
+}
+
+/**
  * How many kurus lower than the ERP an order's invoice goes to Paraşüt
- * (erp_edoc_parasut_lowered_lines()): 0 for a typed invoice and for an order
- * whose prices do not hold their tax.
+ * (erp_edoc_parasut_lowered_lines()): 0 for one that does not go lower
+ * (erp_edoc_parasut_goes_lower()).
  *
  * @param array      $invoice  An erp_invoices row (id, order_id)
  * @param array|null $lines    Its lines; null reads them
@@ -1501,7 +1520,7 @@ function erp_edoc_parasut_lowered_lines($lines)
  */
 function erp_edoc_parasut_invoice_left($invoice, $lines = null)
 {
-    if (!pg_order_include_tax((int) ($invoice['order_id'] ?? 0))) {
+    if (!erp_edoc_parasut_goes_lower(($lines === null) ? erp_invoice_orders($invoice) : erp_invoice_orders_from($invoice, $lines))) {
         return 0;
     }
 
@@ -1529,35 +1548,64 @@ function erp_edoc_parasut_left_text($total, $left, $currency)
 }
 
 /**
- * The outgoing shipment document an order's sales invoice names: the one the
- * order screen's E-Shipment wrote at Paraşüt (orders.parasut_shipment_id),
- * typically for an order shipped before the store switched the ERP's
- * Paraşüt provider on. A real record id is digits, kept as a string (ids
- * outgrow a 32-bit integer); an empty column, anything else in it and a
- * typed invoice name none. The unsure mark of an unanswered E-Shipment
- * names none either: the send refuses it first
+ * The outgoing shipment documents a sales invoice names: the ones the order
+ * screen's E-Shipment wrote at Paraşüt for its orders
+ * (orders.parasut_shipment_id), typically for an order shipped before the
+ * store switched the ERP's Paraşüt provider on. A real record id is digits,
+ * kept as a string (ids outgrow a 32-bit integer); an empty column, anything
+ * else in it and a typed invoice name none. The unsure mark of an unanswered
+ * E-Shipment names none either: the send refuses it first
  * (erp_edoc_parasut_legacy_shipment_refusal()).
  *
- * @param array $invoice  An erp_invoices row; an order's invoice carries
- *                        order_shipment_id (orders.parasut_shipment_id)
- * @return string  The shipment document's id, '' for none
+ * @param array $invoice  An erp_invoices row that passed erp_edoc_with_orders()
+ * @return string[]  The shipment documents' ids
  */
-function erp_edoc_parasut_order_shipment_id($invoice)
+function erp_edoc_parasut_order_shipment_ids($invoice)
 {
-    if ((int) ($invoice['order_id'] ?? 0) <= 0) {
+    return array_values(array_unique(array_filter(array_column(erp_edoc_order_rows($invoice), 'shipment_id'), function ($id) {
+        return preg_match('/^[1-9][0-9]*$/', $id) === 1;
+    })));
+}
+
+/**
+ * Why an invoice of several orders cannot go while only some of them have
+ * their shipment document at Paraşüt, or '' when it can. An invoice goes with
+ * its shipment or without it, whole: with it, the goods of the shipped orders
+ * leave stock twice; without it, those of the others never leave. An order
+ * with no product whose stock is counted needs no document. Pure.
+ *
+ * @param array $invoice  An erp_invoices row that passed erp_edoc_with_orders()
+ * @return string
+ */
+function erp_edoc_parasut_part_shipped_refusal($invoice)
+{
+    if (erp_edoc_parasut_order_shipment_ids($invoice) === array()) {
         return '';
     }
 
-    $id = trim((string) ($invoice['order_shipment_id'] ?? ''));
+    $without = array();
 
-    return preg_match('/^[1-9][0-9]*$/', $id) ? $id : '';
+    foreach (erp_edoc_order_rows($invoice) as $row) {
+        if ($row['goods'] && !preg_match('/^[1-9][0-9]*$/', $row['shipment_id'])) {
+            $without[] = '#' . (($row['number'] !== '') ? $row['number'] : $row['id']);
+        }
+    }
+
+    if ($without === array()) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Some orders of this invoice already have their shipment document at Paraşüt and these do not: {var:1}. One invoice there goes with its shipment or without it, so goods would be counted out twice or not at all. Nothing was sent to Paraşüt: cancel this invoice and invoice the shipped orders apart from the others.',
+        'vars' => implode(', ', $without),
+    ));
 }
 
 /**
  * The Paraşüt ids an invoice's send takes from what Pinegrap keeps rather
  * than asks Paraşüt for, as parasut_send_once_more() reads them: its lines'
- * product cards (parasut_kept_product_cards()) and the order's shipment
- * document (erp_edoc_parasut_order_shipment_id()). The buyer card is not
+ * product cards (parasut_kept_product_cards()) and its orders' shipment
+ * documents (erp_edoc_parasut_order_shipment_ids()). The buyer card is not
  * among them: erp_edoc_parasut_contact_for() reads it first.
  *
  * @param array      $invoice        An erp_invoices row (order_id, order_shipment_id)
@@ -1576,11 +1624,9 @@ function erp_edoc_parasut_kept_ids($invoice, $product_cards)
         }
     }
 
-    $shipment_id = erp_edoc_parasut_order_shipment_id($invoice);
-
     return array(
         'Product' => $cards,
-        'ShipmentDocument' => ($shipment_id !== '') ? array($shipment_id) : array(),
+        'ShipmentDocument' => erp_edoc_parasut_order_shipment_ids($invoice),
     );
 }
 
@@ -1588,7 +1634,7 @@ function erp_edoc_parasut_kept_ids($invoice, $product_cards)
  * Why an order's invoice is not sent while the order's shipment column
  * holds the unsure mark of an E-Shipment that got no answer
  * (parasut_order_shipment_unsure()): Paraşüt may hold the shipment
- * document, and erp_edoc_parasut_order_shipment_id() names none for the
+ * document, and erp_edoc_parasut_order_shipment_ids() names none for the
  * mark, so the invoice would go with the shipment and count the goods out
  * twice. Only E-Shipment's own search settles the mark, and the order
  * screen draws that button only while no provider is on, so the refusal
@@ -1697,6 +1743,35 @@ function erp_edoc_parasut_legacy_invoice_check($value, $get, $invoice = array())
 }
 
 /**
+ * One order's part of an invoice of several, as the total check of a record
+ * written for that order alone reads it (erp_edoc_parasut_total_check()): what
+ * its lines come to, and the kurus the order screen's invoice went lower when
+ * the order's prices hold their tax.
+ *
+ * @param array $invoice   An erp_invoices row
+ * @param array $lines     Its lines as the ERP charged them
+ * @param int   $order_id
+ * @return array ['grand_total' => int, 'parasut_left' => int]
+ */
+function erp_edoc_parasut_order_part($invoice, $lines, $order_id)
+{
+    $total = 0;
+    $own = array();
+
+    foreach ((array) $lines as $line) {
+        if (erp_invoice_line_order($invoice, $line) === (int) $order_id) {
+            $own[] = $line;
+            $total += (int) $line['line_total'] - (int) $line['discount_amount'] + (int) $line['tax_total'];
+        }
+    }
+
+    return array(
+        'grand_total' => $total,
+        'parasut_left' => erp_edoc_parasut_goes_lower(array($order_id)) ? erp_edoc_parasut_lowered_lines($own)['left'] : 0,
+    );
+}
+
+/**
  * A line's text at Paraşüt: its name, and the SKU in brackets behind it
  * unless the name already says it. The name is cut to make room, never the
  * SKU; an SKU that leaves no room for a name is left out.
@@ -1759,13 +1834,14 @@ function erp_edoc_parasut_own_cards_taken($lines, $taken)
  * (erp_edoc_parasut_vat_shift()); a total it cannot keep is refused.
  *
  * An order that already has its outgoing shipment document at Paraşüt
- * (erp_edoc_parasut_order_shipment_id()) is invoiced without shipment,
- * naming that document; any other invoice carries no shipment field and
+ * (erp_edoc_parasut_order_shipment_ids()) is invoiced without shipment,
+ * naming that document, and several orders naming each one's; any other invoice carries no shipment field and
  * Paraşüt keeps its default, the shipment included.
  *
  * @param array  $invoice     An erp_invoices row; an order's invoice also carries
  *                            order_number, order_date (Y-m-d) and
- *                            order_shipment_id (orders.parasut_shipment_id); a caller
+ *                            order_shipment_id (orders.parasut_shipment_id), one of
+ *                            several orders order_facts (erp_edoc_with_orders()); a caller
  *                            that knows what the sale took out of stock gives
  *                            stock_taken (parasut_invoice_stock_taken())
  * @param array  $lines
@@ -1780,6 +1856,12 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 
     if ($shift['refusal'] !== array()) {
         return array('error' => erp_edoc_parasut_total_refusal($lines, (string) ($invoice['currency'] ?? '')));
+    }
+
+    $part_shipped = erp_edoc_parasut_part_shipped_refusal($invoice);
+
+    if ($part_shipped !== '') {
+        return array('error' => $part_shipped);
     }
 
     // What the invoice's sale already took out of Pinegrap's count, per
@@ -1865,10 +1947,6 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
         );
     }
 
-    // The order as its buyer knows it: the number on the receipt and in the
-    // account, not the row id behind it.
-    $order_number = ((int) ($invoice['order_id'] ?? 0) > 0) ? trim((string) ($invoice['order_number'] ?? '')) : '';
-
     $currency = strtoupper(trim((string) $invoice['currency']));
     $attributes = array(
         'item_type' => 'invoice',
@@ -1879,12 +1957,14 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     );
 
     // The order number and date go together or not at all: Paraşüt refuses
-    // to turn an invoice into an e-document when only one of them is set.
-    $order_date = trim((string) ($invoice['order_date'] ?? ''));
+    // to turn an invoice into an e-document when only one of them is set. The
+    // two fields hold one order: an invoice of several leaves both out, and
+    // its description names every one.
+    $orders = erp_edoc_order_rows($invoice);
 
-    if (($order_number !== '') && preg_match('/^\d{4}-\d{2}-\d{2}$/', $order_date)) {
-        $attributes['order_no'] = $order_number;
-        $attributes['order_date'] = $order_date;
+    if ((count($orders) === 1) && ($orders[0]['number'] !== '') && preg_match('/^\d{4}-\d{2}-\d{2}$/', $orders[0]['date'])) {
+        $attributes['order_no'] = $orders[0]['number'];
+        $attributes['order_date'] = $orders[0]['date'];
     }
 
     if (($currency !== '') && ($currency !== 'TRY') && ((float) ($invoice['exchange_rate'] ?? 0) > 0)) {
@@ -1907,11 +1987,9 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     // 201). The link is made here or never: a shipment document PUT with
     // relationships.invoices answers 200 and links nothing. A document that
     // no longer exists answers 404 and nothing is written.
-    $shipment_id = erp_edoc_parasut_order_shipment_id($invoice);
-
-    if ($shipment_id !== '') {
+    foreach (erp_edoc_parasut_order_shipment_ids($invoice) as $shipment_id) {
         $attributes['shipment_included'] = false;
-        $relationships['shipment_documents'] = array('data' => array(array('type' => 'shipment_documents', 'id' => $shipment_id)));
+        $relationships['shipment_documents']['data'][] = array('type' => 'shipment_documents', 'id' => $shipment_id);
     }
 
     return array('data' => array(
@@ -1922,19 +2000,16 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 }
 
 /**
- * The description a sales invoice carries at Paraşüt: the ERP number, and
- * for an order's invoice the order's number (orders.order_number, the one on
- * the receipt). The search for the record of a send that got no answer
+ * The description a sales invoice carries at Paraşüt: the ERP number and the
+ * numbers of its orders (erp_edoc_document_description()). The search for the record of a send that got no answer
  * matches by it (erp_edoc_parasut_written_matches()).
  *
- * @param array $invoice  An erp_invoices row; an order's invoice also carries order_number
+ * @param array $invoice  An erp_invoices row that passed erp_edoc_with_orders()
  * @return string
  */
 function erp_edoc_parasut_invoice_description($invoice)
 {
-    $order_number = ((int) ($invoice['order_id'] ?? 0) > 0) ? trim((string) ($invoice['order_number'] ?? '')) : '';
-
-    return mb_substr(trim((string) $invoice['full_number'] . (($order_number !== '') ? ' / ' . lang(array('string' => 'Order #{var:1}', 'vars' => $order_number)) : '')), 0, 255);
+    return mb_substr(erp_edoc_document_description($invoice), 0, 255);
 }
 
 /**
@@ -2337,35 +2412,17 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
 
     $context = array('doc_type' => 'invoice', 'doc_id' => (int) $invoice['id']);
 
-    // The order's number and day (orders.order_date is a UNIX timestamp; the
-    // document wants the day), the shipment document the order screen's
-    // E-Shipment wrote for it (erp_edoc_parasut_order_shipment_id()) and the
-    // sales invoice its Create Invoice wrote (orders.parasut_invoice_id).
-    if (((int) ($invoice['order_id'] ?? 0) > 0)
-        && (!isset($invoice['order_date']) || !isset($invoice['order_number']) || !isset($invoice['order_shipment_id']) || !isset($invoice['order_parasut_invoice_id']))) {
-        $order = db_item("SELECT order_number, order_date, parasut_shipment_id, parasut_invoice_id FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1");
+    // Its orders' numbers and days, the shipment documents the order screen's
+    // E-Shipment wrote for them (erp_edoc_parasut_order_shipment_ids()) and
+    // the sales invoices its Create Invoice wrote.
+    $invoice = erp_edoc_with_orders($invoice, $lines);
+    $orders = erp_edoc_order_rows($invoice);
+    $charged = $lines;
 
-        if (!isset($invoice['order_parasut_invoice_id'])) {
-            $invoice['order_parasut_invoice_id'] = is_array($order) ? trim((string) $order['parasut_invoice_id']) : '';
-        }
-
-        if (!isset($invoice['order_number'])) {
-            $invoice['order_number'] = is_array($order) ? trim((string) $order['order_number']) : '';
-        }
-
-        if (!isset($invoice['order_date'])) {
-            $stamp = is_array($order) ? (int) $order['order_date'] : 0;
-            $invoice['order_date'] = ($stamp > 0) ? date('Y-m-d', $stamp) : '';
-        }
-
-        if (!isset($invoice['order_shipment_id'])) {
-            $invoice['order_shipment_id'] = is_array($order) ? trim((string) $order['parasut_shipment_id']) : '';
-        }
-    }
-
-    // An order whose prices hold their tax goes the kurus lower that Paraşüt's
-    // VAT can reach; what is sent and what comes back are held to that.
-    if (pg_order_include_tax((int) ($invoice['order_id'] ?? 0))) {
+    // An invoice that may go lower (erp_edoc_parasut_goes_lower()) goes the
+    // kurus lower that Paraşüt's VAT can reach; what is sent and what comes
+    // back are held to that.
+    if (erp_edoc_parasut_goes_lower(array_column($orders, 'id'))) {
         $lowered = erp_edoc_parasut_lowered_lines($lines);
         $lines = $lowered['lines'];
         $invoice['parasut_left'] = $lowered['left'];
@@ -2378,21 +2435,23 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     // is looked for or opened, so a refused send writes nothing at Paraşüt.
     // A record deleted there since is no invoice of the sale: its id is
     // cleared once the invoice's own refusals have passed (a refused send
-    // keeps it, and the next send reads it again).
-    $legacy_notice = '';
-    $legacy_gone = '';
+    // keeps it, and the next send reads it again). Asked of every order the
+    // invoice stands for, each against its own part of it.
+    $legacy_notices = array();
+    $legacy_gone = array();
 
-    if ((int) ($invoice['order_id'] ?? 0) > 0) {
-        $legacy = erp_edoc_parasut_legacy_invoice_check((string) ($invoice['order_parasut_invoice_id'] ?? ''), function ($path) use ($context) {
+    foreach ($orders as $order) {
+        $legacy = erp_edoc_parasut_legacy_invoice_check($order['parasut_invoice_id'], function ($path) use ($context) {
             return erp_edoc_parasut_request('GET', $path, null, $context);
-        }, $invoice);
+        }, ((count($orders) > 1) && ($order['parasut_invoice_id'] !== '')) ? erp_edoc_parasut_order_part($invoice, $charged, $order['id']) : $invoice);
 
         if ($legacy['refusal'] !== '') {
-            return $fail($legacy['refusal']);
+            return $fail(erp_edoc_order_said($order, count($orders), $legacy['refusal']));
         }
 
         if ($legacy['state'] === 'gone') {
-            $legacy_gone = (string) $legacy['id'];
+            $legacy_gone[$order['id']] = (string) $legacy['id'];
+            $legacy_notices[] = erp_edoc_order_said($order, count($orders), $legacy['notice']);
         }
     }
 
@@ -2400,12 +2459,24 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     // at Paraşüt: an invoice with the shipment would count the goods out a
     // second time beside it, and the document cannot be named while its id
     // is not known.
-    if ((int) ($invoice['order_id'] ?? 0) > 0) {
-        $shipment_refusal = erp_edoc_parasut_legacy_shipment_refusal((string) ($invoice['order_shipment_id'] ?? ''));
+    foreach ($orders as $order) {
+        $shipment_refusal = erp_edoc_parasut_legacy_shipment_refusal($order['shipment_id']);
 
         if ($shipment_refusal !== '') {
-            return $fail($shipment_refusal);
+            return $fail(erp_edoc_order_said($order, count($orders), $shipment_refusal));
         }
+    }
+
+    $part_shipped = erp_edoc_parasut_part_shipped_refusal($invoice);
+
+    if ($part_shipped !== '') {
+        return $fail($part_shipped);
+    }
+
+    $mixed_refusal = erp_edoc_orders_mixed_refusal($invoice, function_exists('erp_edoc_invoice_expected_kind') ? erp_edoc_invoice_expected_kind($invoice) : '');
+
+    if ($mixed_refusal !== '') {
+        return $fail($mixed_refusal);
     }
 
     // Refused before anything is written at Paraşüt, so that the buyer's
@@ -2472,7 +2543,7 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
 
     // What the send takes from what Pinegrap keeps rather than asks Paraşüt
     // for, noted before the body is built (a card the build opens is not a
-    // kept one): its lines' product cards and the order's shipment document.
+    // kept one): its lines' product cards and its orders' shipment documents.
     $kept = erp_edoc_parasut_kept_ids($invoice, parasut_kept_product_cards(array_column($lines, 'product_id')));
     $kept['Product'] = array_merge($kept['Product'], erp_edoc_parasut_one_piece_cards(array_column($lines, 'product_id')));
     $payload = erp_edoc_parasut_invoice_payload($invoice, $lines, $contact['id']);
@@ -2484,9 +2555,13 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     // Every local refusal has passed and the invoice is about to be written:
     // the order's deleted legacy record is cleared, only while the order
     // still holds it, and every outcome from here says so.
-    if ($legacy_gone !== '') {
-        _parasut_order_forget_record((int) $invoice['order_id'], 'parasut_invoice_id', $legacy_gone);
-        $legacy_notice = $legacy['notice'];
+    $legacy_notice = implode(' ', $legacy_notices);
+
+    foreach ($legacy_gone as $order_id => $gone_id) {
+        _parasut_order_forget_record($order_id, 'parasut_invoice_id', $gone_id);
+    }
+
+    if ($legacy_notice !== '') {
         $fail = function ($error) use ($fail, $legacy_notice) {
             return $fail($legacy_notice . ' ' . $error);
         };
@@ -2576,14 +2651,21 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         // a definite answer, not an unsure one. The default product/service
         // is a setting: it refuses in words that name it.
         $sent = parasut_send_once_more($create, defined('PARASUT_DEFAULT_PRODUCT_ID') ? (string) PARASUT_DEFAULT_PRODUCT_ID : '', function ($type, $id) use ($lines, $contact, &$invoice, &$payload) {
-            _parasut_forget_kept_id($type, $id, (int) ($invoice['order_id'] ?? 0));
+            if ($type === 'ShipmentDocument') {
+                $invoice['order_facts'] = erp_edoc_order_rows($invoice);
+
+                foreach ($invoice['order_facts'] as $index => $order) {
+                    if ($order['shipment_id'] === (string) $id) {
+                        _parasut_forget_kept_id($type, $id, $order['id']);
+                        $invoice['order_facts'][$index]['shipment_id'] = '';
+                    }
+                }
+            } else {
+                _parasut_forget_kept_id($type, $id);
+            }
 
             if ($type === 'Product') {
                 erp_edoc_parasut_one_piece_forget(array_column($lines, 'product_id'), $id);
-            }
-
-            if ($type === 'ShipmentDocument') {
-                $invoice['order_shipment_id'] = '';
             }
 
             $payload = erp_edoc_parasut_invoice_payload($invoice, $lines, $contact['id']);
@@ -2900,6 +2982,13 @@ function erp_edoc_parasut_submit_invoice($invoice, $external_id = '')
     // internet sale's e-Arşiv document has to carry; that is refused here
     // rather than converted without them.
     if ($kind === 'earchive') {
+        $invoice = erp_edoc_orders_sale_facts(erp_edoc_with_orders($invoice, $lines));
+        $mixed_refusal = erp_edoc_orders_mixed_refusal($invoice, 'earchive');
+
+        if ($mixed_refusal !== '') {
+            return $fail($mixed_refusal);
+        }
+
         $document_missing = erp_edoc_parasut_document_missing($invoice, 'earchive');
 
         if (!empty($document_missing)) {
@@ -3916,11 +4005,8 @@ function erp_edoc_parasut_cancel_invoice($invoice, $reason = '')
         }
 
         // A send that got no answer may have written the record all the
-        // same; it carries the order's number in its description.
-        if (((int) ($invoice['order_id'] ?? 0) > 0) && !isset($invoice['order_number'])) {
-            $order = db_item("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1");
-            $invoice['order_number'] = is_array($order) ? trim((string) $order['order_number']) : '';
-        }
+        // same; it carries the numbers of its orders in its description.
+        $invoice = erp_edoc_with_orders($invoice);
 
         $taken = erp_edoc_parasut_cancel_unsure($invoice, $unsure, function ($method, $path) use ($context) {
             return erp_edoc_parasut_request($method, $path, null, $context);

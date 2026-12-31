@@ -146,10 +146,11 @@ function test_parasut_order_gates_erp_invoice_reads_the_orders_sales_invoice()
 	$body = parasut_order_gates_test_source('parasut_order_erp_invoice');
 
 	pg_assert_contains("waf_table_has_column('erp_invoices', 'edoc_external_id')", $body);
-	pg_assert_contains("SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status FROM erp_invoices", $body);
-	pg_assert_contains("WHERE order_id = '\" . (int) \$order_id . \"' AND direction = 'sales' AND doc_type = 'invoice'", $body);
-	pg_assert_contains("AND status <> 'cancelled'", $body);
-	pg_assert_contains('return parasut_order_erp_invoice_record(', $body);
+	pg_assert_contains("SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status, id, order_id FROM erp_invoices", $body);
+	pg_assert_contains('$invoice_id = erp_invoice_of_order($order_id);', $body);
+	pg_assert_contains("WHERE id = '\" . \$invoice_id . \"'", $body);
+	pg_assert_false(strpos($body, 'WHERE order_id') !== false, 'the header is not asked');
+	pg_assert_contains('parasut_order_erp_invoice_record($row)', $body);
 }
 
 // Create Invoice on an order the ERP invoiced through a provider is refused
@@ -391,7 +392,7 @@ function test_parasut_order_gates_erp_badge_follows_the_edoc_state()
 	pg_assert_contains(h(lang('Check Paraşüt')), $unsure);
 
 	// The order screen reads the state with the rest of the row.
-	pg_assert_contains('SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status FROM erp_invoices', parasut_order_gates_test_source('parasut_order_erp_invoice'));
+	pg_assert_contains('SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status, id, order_id FROM erp_invoices', parasut_order_gates_test_source('parasut_order_erp_invoice'));
 }
 
 // The order screen: a post refuses a status before the contact and VKN/TCKN

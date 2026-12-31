@@ -78,9 +78,12 @@ if (!empty($_POST['orders'])) {
             $number_of_orders = 0;
             // Cancelled orders and open carts are not sales: left out, counted.
             $parasut_skipped = 0;
+            // Invoiced together with other orders in the ERP: not sent by themselves.
+            $parasut_on_shared = array();
             // Marked as exported once their file is written.
             $parasut_order_ids = array();
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
             foreach ($_POST['orders'] as $order_id) {
                 //$invoice_cells is the invoice sheet, $contact_cells the customers sheet.
                 //we generate 2 file to merge, parasut wants first customer information before complete E-Invoice.
@@ -126,6 +129,14 @@ if (!empty($_POST['orders'])) {
                     $parasut_skipped++;
                     continue;
                 }
+
+                $parasut_erp_invoice = parasut_order_erp_invoice((int) $row['id']);
+
+                if (!empty($parasut_erp_invoice['shared'])) {
+                    $parasut_on_shared[] = '#' . $row['order_number'] . ' (' . $parasut_erp_invoice['number'] . ')';
+                    continue;
+                }
+
                 $billing_first_name = $row['billing_first_name'];
                 $billing_last_name = $row['billing_last_name'];
                 $order_date = $row['order_date'];
@@ -300,7 +311,12 @@ if (!empty($_POST['orders'])) {
             // Nothing to send: no empty workbooks.
             if ($number_of_orders === 0) {
                 $liveform_view_orders = new liveform('view_orders');
-                $liveform_view_orders->add_warning(lang(array('string'=>'{var:1} order(s) were not completed or were cancelled and skipped','vars'=>array(pg_format_number($parasut_skipped, 0)) )) );
+                if (($parasut_skipped > 0) || empty($parasut_on_shared)) {
+                    $liveform_view_orders->add_warning(lang(array('string'=>'{var:1} order(s) were not completed or were cancelled and skipped','vars'=>array(pg_format_number($parasut_skipped, 0)) )) );
+                }
+                if (!empty($parasut_on_shared)) {
+                    $liveform_view_orders->add_warning(h(parasut_export_shared_text($parasut_on_shared)));
+                }
                 break;
             }
 
@@ -373,6 +389,9 @@ if (!empty($_POST['orders'])) {
             $liveform_view_orders->add_notice(lang(array('string'=>'{var:1} order(s) and the information of the contact(s) they are connected to have been exported with {var:2}.zip file.','vars'=>array(pg_format_number($number_of_orders, 0),$temp_folder_name) )) );
             if ($parasut_skipped > 0) {
                 $liveform_view_orders->add_warning(lang(array('string'=>'{var:1} order(s) were not completed or were cancelled and skipped','vars'=>array(pg_format_number($parasut_skipped, 0)) )) );
+            }
+            if (!empty($parasut_on_shared)) {
+                $liveform_view_orders->add_warning(h(parasut_export_shared_text($parasut_on_shared)));
             }
 
 			header('Content-Description: File Transfer');

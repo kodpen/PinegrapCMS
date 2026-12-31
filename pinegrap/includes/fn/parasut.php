@@ -2333,13 +2333,16 @@ function parasut_order_erp_invoice_record($row)
 }
 
 /**
- * parasut_order_erp_invoice_record() of the order's ERP sales invoice that is
- * not cancelled, the one the ERP counts as the order's (erp_invoice_for_order()).
+ * parasut_order_erp_invoice_record() of the ERP sales invoice the order stands
+ * on that is not cancelled: its own, or the one it shares with other orders
+ * (erp_invoice_of_order()). A shared one carries 'shared', and its state is
+ * 'shared' where an order's own would be 'none': it speaks for the order
+ * before it has gone anywhere, since the order cannot leave it alone.
  * The ERP's tables are installed whether the module is on or not; its rows
  * stay when the module or its provider is switched off.
  *
  * @param int $order_id  orders.id
- * @return array As parasut_order_erp_invoice_record()
+ * @return array As parasut_order_erp_invoice_record(), with 'shared' => true for one of several orders
  */
 function parasut_order_erp_invoice($order_id)
 {
@@ -2347,13 +2350,78 @@ function parasut_order_erp_invoice($order_id)
         return parasut_order_erp_invoice_record(null);
     }
 
-    $row = db_item("SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status FROM erp_invoices
-        WHERE order_id = '" . (int) $order_id . "' AND direction = 'sales' AND doc_type = 'invoice'
-          AND status <> 'cancelled'
-        ORDER BY id ASC
+    // The file answers only behind the ERP's gate; the rest of the ERP is not
+    // needed to ask it.
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    $invoice_id = erp_invoice_of_order($order_id);
+
+    if ($invoice_id <= 0) {
+        return parasut_order_erp_invoice_record(null);
+    }
+
+    $row = db_item("SELECT full_number, edoc_provider, edoc_external_id, parasut_invoice_id, edoc_status, id, order_id FROM erp_invoices
+        WHERE id = '" . $invoice_id . "'
         LIMIT 1");
 
-    return parasut_order_erp_invoice_record(is_array($row) ? $row : null);
+    if (!is_array($row)) {
+        return parasut_order_erp_invoice_record(null);
+    }
+
+    return parasut_order_erp_invoice_shared(parasut_order_erp_invoice_record($row), $row, count(erp_invoice_orders($row)));
+}
+
+/**
+ * An order's record of its ERP invoice, as an invoice of several orders gives
+ * it (parasut_order_erp_invoice()). Pure.
+ *
+ * @param array $record  parasut_order_erp_invoice_record()
+ * @param array $row     The invoice's row: full_number, edoc_status
+ * @param int   $orders  How many orders the invoice stands for
+ * @return array The record, unchanged for an invoice of one order
+ */
+function parasut_order_erp_invoice_shared($record, $row, $orders)
+{
+    if ($orders < 2) {
+        return $record;
+    }
+
+    if ($record['state'] === 'none') {
+        $record = array(
+            'state' => 'shared',
+            'id' => '',
+            'number' => trim((string) ($row['full_number'] ?? '')),
+            'edoc_status' => trim((string) ($row['edoc_status'] ?? '')),
+        );
+    }
+
+    return $record + array('shared' => true);
+}
+
+/**
+ * What the orders list says of the orders an export for parasut.com left out
+ * because they stand on an ERP invoice together with other orders: the file
+ * would invoice them there a second time.
+ *
+ * @param string[] $orders  '#<order number> (<ERP invoice number>)' each
+ * @return string
+ */
+function parasut_export_shared_text($orders)
+{
+    $shown = implode(', ', array_slice($orders, 0, 10));
+
+    if (count($orders) > 10) {
+        $shown = lang(array('string' => '{var:1} and {var:2} more', 'vars' => array($shown, count($orders) - 10)));
+    }
+
+    return lang(array(
+        'string' => 'These orders were not exported, since each stands on an ERP invoice together with other orders and is invoiced with it: {var:1}.',
+        'vars' => $shown,
+    ));
 }
 
 /**
@@ -2364,7 +2432,8 @@ function parasut_order_erp_invoice($order_id)
  * E-Shipment judges a Paraşüt record as the order's own invoice
  * (parasut_shipment_invoice_id()); only a send that got no answer stops it,
  * as the order's own unsure mark does, while the order has no invoice id of
- * its own. An ERP invoice with no provider record (on paper) stops neither.
+ * its own. An ERP invoice with no provider record (on paper) stops neither,
+ * unless it stands for other orders too: this one is not invoiced apart from it.
  *
  * @param array  $record          parasut_order_erp_invoice_record()
  * @param string $action          'invoice' | 'shipment'
@@ -2397,6 +2466,13 @@ function parasut_order_erp_invoice_refusal($record, $action, $own_invoice_id = '
     if ($state === 'unsure') {
         return lang(array(
             'string' => 'This order was invoiced through the ERP, and the send of its invoice {var:1} to Paraşüt got no answer, so Paraşüt may hold it. A second sales invoice was not created.',
+            'vars' => array($number),
+        ));
+    }
+
+    if ($state === 'shared') {
+        return lang(array(
+            'string' => 'This order stands on ERP invoice {var:1} together with other orders, so it is not invoiced at Paraşüt by itself. Send that invoice from the ERP, or cancel it first to invoice this order alone.',
             'vars' => array($number),
         ));
     }
@@ -2768,9 +2844,9 @@ function parasut_order_stock_taken($order, $lines)
  *   Invoice gives it (parasut_order_stock_taken()).
  * - An order's invoice: its lines, when the order took them
  *   (parasut_order_took_stock()) and the invoice goes with the shipment.
- *   One naming the order's shipment document goes without shipment and
- *   moves no stock (erp_edoc_parasut_order_shipment_id()). The invoice
- *   itself changes no count (erp_stock_post_invoice()).
+ *   One naming its orders' shipment documents goes without shipment and
+ *   moves no stock (erp_edoc_parasut_order_shipment_ids()). Of several
+ *   orders each answers for its own lines. The invoice itself changes no count (erp_stock_post_invoice()).
  * - A typed invoice: what its own sale moves took out, wanted and applied
  *   to the count (erp_stock_apply_pending()). A move not applied yet has
  *   not lowered the count; applied later, it brings Pinegrap to where the
@@ -2801,16 +2877,27 @@ function parasut_invoice_stock_taken($invoice, $lines, $read = null)
         $read = '_parasut_stock_taken_read';
     }
 
-    $order_id = (int) ($invoice['order_id'] ?? 0);
+    $orders = erp_edoc_order_rows($invoice, $lines);
 
-    if ($order_id > 0) {
-        if (erp_edoc_parasut_order_shipment_id($invoice) !== '') {
+    if ($orders !== array()) {
+        if (erp_edoc_parasut_order_shipment_ids($invoice) !== array()) {
             return array();
         }
 
-        $order = $read('order', $order_id);
+        $took = array();
 
-        return (is_array($order) && parasut_order_took_stock($order)) ? $units : array();
+        foreach ($orders as $row) {
+            $order = $read('order', $row['id']);
+            $took[$row['id']] = is_array($order) && parasut_order_took_stock($order);
+        }
+
+        if (count($orders) === 1) {
+            return $took[$orders[0]['id']] ? $units : array();
+        }
+
+        return parasut_stock_taken_units(array_filter($lines, function ($line) use ($invoice, $took) {
+            return !empty($took[erp_invoice_line_order($invoice + array('order_id' => 0), $line)]);
+        }));
     }
 
     return parasut_stock_taken_units((array) $read('moves', (int) ($invoice['id'] ?? 0)));
@@ -3617,8 +3704,9 @@ function parasut_order_invoice_lines($order, $items, $charges_taxed = null, $cle
  * What an order's invoice comes to at Paraşüt when that is lower than the
  * total (erp_edoc_parasut_lowered_lines()), for the order screen's totals;
  * null for an order whose prices do not hold their tax, one that gets no
- * invoice, one whose invoice does not go to Paraşüt and one that goes there
- * at its total.
+ * invoice, one whose invoice does not go to Paraşüt, one that goes there at
+ * its total and one on an invoice of several orders, whose figure is that
+ * invoice's and not this order's.
  *
  * @param array $order  orders row
  * @return array|null ['total' => int kurus of the invoice, 'left' => int kurus lower at Paraşüt]
@@ -3631,10 +3719,11 @@ function parasut_order_document_lower($order)
     }
 
     _parasut_order_invoice_load();
-    $state = parasut_order_erp_invoice((int) $order['id'])['state'];
+    $record = parasut_order_erp_invoice((int) $order['id']);
+    $state = $record['state'];
     $goes = parasut_order_documents_in_erp() ? (erp_edoc_active() === 'parasut') : parasut_order_buttons_on();
 
-    if (($state === 'other') || (($state === 'none') && !$goes)) {
+    if (!empty($record['shared']) || ($state === 'other') || (($state === 'none') && !$goes)) {
         return null;
     }
 
