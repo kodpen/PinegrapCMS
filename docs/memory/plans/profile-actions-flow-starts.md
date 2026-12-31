@@ -25,8 +25,8 @@ The plan's holder marks lines `free`; a line without the word waits. Red tests f
 - PF4 (M) `free` after PF1: `order.abandoned` and `credit.expiring`.
 - PF5 (M) `free` after PF1: `access.ending` with the box's days. Screen check.
 Steps PF2 to PF5 run side by side: each keeps to its action's files and a file of its own for its fields.
-- PF6 (M) after PF2-PF5: the converter learns the seven and counts the fields PF1 to PF5 fill as filled; the update step that marks a new conversion; the dry-run report (`core/campaign-profile-overview.md`, "How is a new part added?").
-- PF7 (M) after PF2-PF5, beside PF6: the doors. A ready recipe for each of the seven in the quick setup; a warning's link to My Campaign Profiles leads to its recipe where no profile is left. Screen check.
+- PF6 (M) `free` after PF2-PF5: the converter learns the seven and counts the fields PF1 to PF5 fill as filled; the update step that marks a new conversion; the dry-run report (`core/campaign-profile-overview.md`, "How is a new part added?").
+- PF7 (M) `free` after PF2-PF5, beside PF6: the doors. A ready recipe for each of the seven in the quick setup; a warning's link to My Campaign Profiles leads to its recipe where no profile is left. Screen check.
 - PF8 (S) after PF6 and PF7, by the architect: `core/campaign-profile-flow-map.md`, `-gaps.md`, `-screens-left.md` and the overview written anew, the agent guide's and the user documentation's lines, these files deleted.
 
 ## What may no step do?
