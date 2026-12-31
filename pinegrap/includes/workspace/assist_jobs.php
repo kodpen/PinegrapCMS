@@ -251,7 +251,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
-    if ($duty && $change) {
+    // as_unpaused is no column: ws_keeper_apply_why() asks whether the pause
+    // alone stands in the way.
+    if ($duty && $change && empty($job['as_unpaused'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         $allowed = ws_keeper_paused($duty['key'], $type, $action) ? ws_assist_level_min($allowed, 'read') : $allowed;
     }

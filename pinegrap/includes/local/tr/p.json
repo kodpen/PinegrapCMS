@@ -1233,6 +1233,7 @@
     "People told by e-mail that the date takes place again: {var:1}.": "Etkinliğin bu tarihte yeniden yapılacağı e-postayla bildirilen kişi: {var:1}.",
     "People told by text message that the date takes place again: {var:1}.": "Etkinliğin bu tarihte yeniden yapılacağı kısa mesajla bildirilen kişi: {var:1}.",
     "People told of a record's changes": "Bir kaydın değişikliklerinden haberdar edilen kişiler",
+    "People undid this kind of change in two runs, so this one waits for you. To let the Site keeper go on with the next ones, delete one of the lessons about it in this duty's notebook.": "Bu tür değişiklik iki çalışmada geri alındığı için bu değişiklik sizi bekliyor. Site bekçisinin sonrakilere devam etmesi için bu görevin defterindeki ilgili derslerden birini silin.",
     "People waiting": "Bekleyen kişiler",
     "People we placed": "İşe yerleştirdiğimiz kişiler",
     "People were added to an existing workspace task (added lists them)": "Mevcut bir çalışma alanı görevine kişiler eklendi (added onları listeler)",
