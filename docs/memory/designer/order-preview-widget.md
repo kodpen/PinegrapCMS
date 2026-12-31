@@ -1,11 +1,11 @@
 ---
 name: order-preview-widget
-description: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out.
+description: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections.
 module: widgets_order_preview
 ---
 
 ## What is it?
-- Kind `order_preview` (`includes/fn/widgets_order_preview.php`), the last classic checkout widget ([[system-widget-page-types]]). Posts to `order_preview.php` (gift card apply, else `submit_order('order preview')`) with the classic names.
+- Kind `order_preview` (`includes/fn/widgets_order_preview.php`) ([[system-widget-page-types]]). Posts to `order_preview.php` (gift card apply, else `submit_order('order preview')`) with the classic names.
 
 ## Where do the totals come from?
 - From `get_order_preview()`: with `layout_data_only` its custom-layout branch returns the array it would hand `render_layout()` (form included). So every figure, payment method, default method, surcharge and installment table is the classic computation (owner decision 2026-10-19).
@@ -26,9 +26,6 @@ module: widgets_order_preview
 - On Account: `pg_op_offer_on_account()`, never with a recurring line. Counted in `number_of_payment_methods`; making one method two drops the hidden `payment_method` of `$d['system']` (`init_payment_method()` reads it first).
 - One method alone is named where the radios would stand (`pg_op_single_method()`), not the card; the account alone opens section and button too ([[checkout-on-account-custom-layout]]).
 
-## Where does it ask the billing details?
-- On a site without a page that takes them, in place of the tree's billing details: `commerce/order-preview-asks-billing-widget.md` (#23925).
-
 ## What is left out?
-- Nothing: hosted card fields come with `$d['system']` (`commerce/payment-hosted-classic-pages.md`); currency picker [[checkout-currency-picker]].
-- A background, SEO score or search index render draws nothing (#4019); step links and post-save SEO: [[order-preview-step-links-and-installments]].
+- Nothing; hosted card fields: `$d['system']` (`commerce/payment-hosted-classic-pages.md`); currency picker [[checkout-currency-picker]].
+- A background, SEO score or search index render draws nothing (#4019); billing fields: `commerce/order-preview-asks-billing-widget.md`; step links, post-save SEO: [[order-preview-step-links-and-installments]].
