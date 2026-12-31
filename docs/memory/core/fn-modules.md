@@ -129,7 +129,7 @@ description: Generated from the module field of the memory files: each includes/
 - `booking_agenda`: [[booking-agenda]], [[booking-agenda-hunt]], [[booking-agenda-start-rules]], [[booking-disabled-staff]], [[booking-done-frees-time]], [[booking-past-midnight]], [[booking-staff-leaves-hunt]], [[driving-school-hunt]], [[tyre-shop-season-hunt]], [[workspace-booking-record]], [[workspace-bookings]]
 - `booking_agenda_notes`: [[booking-agenda]], [[booking-cancel-series-hunt]], [[indoor-playground-hunt]]
 - `booking_agenda_rooms`: [[bicycle-shop-hunt]], [[booking-agenda-rooms]]
-- `booking_cancel_order`: [[booking-cancel-deposit-order]], [[booking-cancel-series-hunt]]
+- `booking_cancel_order`: [[booking-cancel-deposit-order]], [[booking-cancel-series-hunt]], [[workspace-change-warning-by-right]]
 - `booking_contact`: [[booking-contact]]
 - `booking_deposit_back`: [[booking-deposit-given-back]]
 - `booking_deposit_pay`: [[booking-deposit-gateway-return]], [[booking-deposit-payment]], [[booking-payment-waiting-mark]], [[booking-widget-two-tabs-back-pay]], [[payment-without-answer-hunt]]
