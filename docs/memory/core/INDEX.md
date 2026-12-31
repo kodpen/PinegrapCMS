@@ -160,6 +160,7 @@
 - contact-merged-into.md: pg_contact_merged_into(): the contact a merged contact became, read from the audit trail; who asks it (a subscription link, a Workspace tag, an old contact link) and its limits
 - contact-number-hunt.md: Bug hunt of a contact's number or address that changes hands (2026-12-31, #23892): deleted and merged contacts, consent, visitor journey, Lead sources; what was fixed, what read clean, what was left
 - contact-number-since-lists.md: How a panel list, a search box or a customer panel leaves out what an earlier holder of a contact number left: the condition in the join, the "No name" cell, a Workspace channel tied by hand, speed
+- contact-number-since-proposals.md: With which day a proposed change asks whether a contact number is still the same person's: a stored value with its record's day, a proposed value with the proposal's day; what Apply does then
 - contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed [decision: here]
 - contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464) [decision: here]
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest

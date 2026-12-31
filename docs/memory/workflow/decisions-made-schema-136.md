@@ -18,4 +18,4 @@ description: Decisions made, schema part 136 (2026-12-28): a subscription's own 
 - No schema is needed: `email_campaign_profiles.action` and `email_campaigns.action` are plain text since this version (`decisions-made-schema-96.md`). `subscription_updated` is one more entry of `pg_email_campaign_profile_actions()`, with no migration step.
 - The move for all subscriptions of a product needs no schema.
 
-Related: docs/memory/workflow/decisions-made-schema-135.md, docs/memory/plans/subscription-skip-change.md, docs/memory/workflow/decisions-made-product-415.md
+Related: docs/memory/workflow/decisions-made-schema-135.md, docs/memory/commerce/subscriptions-own-line.md, docs/memory/workflow/decisions-made-product-415.md

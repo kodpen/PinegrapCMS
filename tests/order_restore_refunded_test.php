@@ -74,13 +74,13 @@ function test_order_not_refunded_in_full()
 // The order screen does not offer Restore on such an order and says why.
 function test_order_restore_button_refused_when_refunded()
 {
-	$button = pg_order_view_restore_button('cancelled', 3, true);
+	$button = pg_order_view_restore_button('cancelled', true);
 
 	pg_assert_true(strpos($button, 'name="submit_restore_order"') === false, 'nothing to post');
 	pg_assert_contains(' disabled', $button, 'the button is disabled');
 	pg_assert_contains(h(pg_order_restore_refunded_message()), $button, 'it says why');
-	pg_assert_contains('name="submit_restore_order" value="restore"', pg_order_view_restore_button('cancelled', 3, false), 'offered otherwise');
-	pg_assert_same('', pg_order_view_restore_button('complete', 0, true), 'only on a cancelled order');
+	pg_assert_contains('name="submit_restore_order" value="restore"', pg_order_view_restore_button('cancelled'), 'offered otherwise');
+	pg_assert_same('', pg_order_view_restore_button('complete', true), 'only on a cancelled order');
 }
 
 // The one restore path refuses, and the three callers answer with its words.
@@ -93,7 +93,7 @@ function test_order_restore_callers_answer_the_refusal()
 	foreach (array('view_order.php', 'includes/api/resources/orders.php', 'includes/workspace/changes.php') as $file) {
 		$source = (string) file_get_contents($root . $file);
 		pg_assert_contains('pg_order_restore_refused_text(', $source, $file . ' answers that the payment was refunded');
-		pg_assert_true(preg_match('/pg_order_restore_cancelled\([^;]*\$restore_refusal\)/', $source) === 1, $file . ' reads the refusal');
+		pg_assert_true(preg_match('/pg_order_restore_cancelled\([^;]*\$restore_refusal[,)]/', $source) === 1, $file . ' reads the refusal');
 	}
 
 	pg_assert_contains('pg_order_restore_refused(', (string) file_get_contents($root . 'view_order.php'), 'the screen asks before drawing the button');

@@ -401,50 +401,20 @@ function pg_whatsapp_inbox_notice($inbox_id, $event)
 }
 
 /**
- * The contact a number belongs to: of the contacts whose mobile phone is that
- * number, however it was typed, the one of the name the message was sent
- * under, else the newest; 0 for none.
+ * Whose a customer's message is: of its number (pg_phone_number_contact()).
+ * The earlier messages of the same WhatsApp user are asked only when the
+ * number, if there is one, stands on no contact card: with several cards
+ * they would name one the message itself does not.
  *
- * @param string $digits pg_sms_number()
- * @param string $name   the sender's WhatsApp profile name, '' for none
- * @return int
+ * @param array $event pg_whatsapp_webhook_events()'s message
+ * @return int contact id, 0 for nobody
  */
-function pg_whatsapp_contact_by_number($digits, $name = '')
+function pg_whatsapp_message_contact($event)
 {
-    $variants = ((string) $digits !== '') ? pg_sms_number_variants((string) $digits) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_held.php');
+    $cards = pg_phone_number_cards((string) $event['from']);
 
-    if (!$variants) {
-        return 0;
-    }
-
-    $in = "('" . implode("', '", array_map('e', $variants)) . "')";
-    $contacts = array();
-
-    foreach ((array) db_items("SELECT id, first_name, last_name, company, mobile_phone, home_country, business_country FROM contacts
-        WHERE (mobile_phone <> '') AND (" . pg_sms_number_sql('mobile_phone') . " IN " . $in . ")
-        ORDER BY id DESC") as $row) {
-        // The same digits typed the local way are another number elsewhere.
-        if (pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row)) === (string) $digits) {
-            $contacts[] = $row;
-        }
-    }
-
-    return pg_whatsapp_contact_pick($contacts, $name);
-}
-
-/**
- * Who of the people with one phone number wrote: the contact the profile
- * name fits, else the newest. Pure.
- *
- * @param array[] $contacts the newest first: id, first_name, last_name, company
- * @param string  $name     the sender's WhatsApp profile name
- * @return int contact id, 0 for none
- */
-function pg_whatsapp_contact_pick(array $contacts, $name)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
-
-    return pg_contact_of_person_pick($contacts, (string) $name, 0);
+    return $cards ? pg_phone_cards_pick($cards, (string) $event['profile_name']) : pg_whatsapp_contact_by_user_id($event['from_user_id']);
 }
 
 /**
@@ -548,8 +518,8 @@ function pg_whatsapp_webhook_update($table, $set, $where)
 
 /**
  * Keeps a customer's message once: a message Meta delivers again finds its
- * wamid taken and is neither kept nor announced twice. The contact is the
- * one the number belongs to, else the one the same WhatsApp user wrote as.
+ * wamid taken and is neither kept nor announced twice. Its contact is
+ * pg_whatsapp_message_contact()'s, in a conversation pg_phone_row_contact()'s.
  *
  * @param array $event pg_whatsapp_webhook_events()'s message
  * @param int   $now
@@ -557,12 +527,7 @@ function pg_whatsapp_webhook_update($table, $set, $where)
  */
 function pg_whatsapp_inbox_receive($event, $now)
 {
-    $contact_id = pg_whatsapp_contact_by_number($event['from'], $event['profile_name']);
-
-    if ($contact_id === 0) {
-        $contact_id = pg_whatsapp_contact_by_user_id($event['from_user_id']);
-    }
-
+    $contact_id = pg_whatsapp_message_contact($event);
     $at = ((int) $event['at'] > 0) ? min((int) $event['at'], (int) $now) : (int) $now;
 
     $written = db_q("INSERT IGNORE INTO whatsapp_inbox
@@ -579,11 +544,19 @@ function pg_whatsapp_inbox_receive($event, $now)
 
     $inbox_id = (int) mysqli_insert_id(db::$con);
 
+    $ingested = pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);
+
+    // The row goes by the conversation the message is in.
+    if (is_array($ingested) && isset($ingested['contact_id']) && ((int) $ingested['contact_id'] !== $contact_id)) {
+        $contact_id = pg_phone_row_contact($contact_id, (int) $ingested['contact_id']);
+        db("UPDATE whatsapp_inbox SET contact_id = '" . $contact_id . "' WHERE id = '" . $inbox_id . "'");
+    }
+
     // A message of a conversation is told by the conversation alone
     // (includes/workspace/mail_notice.php): to who may open it, one line
     // however many messages come. A bell row of its own would show its text
     // to everybody with the contacts right.
-    if (!pg_whatsapp_inbox_in_conversation(pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now))) {
+    if (!pg_whatsapp_inbox_in_conversation($ingested)) {
         pg_whatsapp_inbox_wake((int) create_notification(pg_whatsapp_inbox_notice($inbox_id, $event)), $inbox_id, $event);
     }
 

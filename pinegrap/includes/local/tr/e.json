@@ -3500,6 +3500,7 @@
     "erp movement (#{var:1}): {var:2} of the deposit was set against invoice ({var:3})": "erp hareketi (#{var:1}): depozitonun {var:2} tutarı ({var:3}) faturasına sayıldı",
     "erp movement (#{var:1}): {var:2} was marked as a deposit to be given back": "erp hareketi (#{var:1}): {var:2} geri verilecek depozito olarak işaretlendi",
     "erp next number of the series {var:1} was set to {var:2}": "erp {var:1} serisinin sonraki numarası {var:2} yapıldı",
+    "erp opening balance of account #{var:1} ({var:2}) in {var:3} line(s) was moved from {var:4} to {var:5}": "#{var:1} numaralı cari hesabın ({var:2}) {var:3} satırlık erp açılış bakiyesinin günü değiştirildi: eski {var:4}, yeni {var:5}",
     "erp opening balance of account #{var:1} ({var:2}) was changed from {var:3} to {var:4}": "#{var:1} numaralı cari hesabın ({var:2}) erp açılış bakiyesi değiştirildi: eski {var:3}, yeni {var:4}",
     "erp opening balance of account #{var:1} ({var:2}) was entered in {var:3} line(s): {var:4}, dated {var:5}": "#{var:1} numaralı cari hesabın ({var:2}) erp açılış bakiyesi {var:3} satır olarak girildi: {var:4}, tarih {var:5}",
     "erp opening balances were entered for {var:1} account(s), dated {var:2}": "{var:1} cari hesap için {var:2} tarihli erp açılış bakiyesi girildi",

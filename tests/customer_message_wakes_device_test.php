@@ -241,6 +241,6 @@ function test_customer_message_wakes_device_not_beside_a_conversation()
 	pg_assert_false(pg_whatsapp_inbox_in_conversation(array('status' => 'refused')), 'no number, or the channel is archived');
 
 	$receive = pg_test_function_source('pg_whatsapp_inbox_receive');
-	$asked = strpos($receive, 'if (!pg_whatsapp_inbox_in_conversation(pg_whatsapp_inbox_to_channel(');
+	$asked = strpos($receive, 'if (!pg_whatsapp_inbox_in_conversation($ingested))');
 	pg_assert_true(($asked !== false) && ($asked < strpos($receive, 'create_notification(')), 'the conversation first, then the row it did not make needless');
 }

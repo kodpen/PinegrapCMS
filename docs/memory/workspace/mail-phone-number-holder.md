@@ -14,8 +14,7 @@ module: contact_phone_held
 - A contact merged into another is followed to the one that stayed (`pg_contact_phone_held()`). A deleted contact has it no more, nor has a contact number that is another person's since the conversation was opened (`core/contact-number-since.md`).
 
 ## Which contact does the new conversation get?
-- The only contact with the number as its mobile phone; with none or several, no contact (`ws_mail_phone_new_contact()`).
-- A conversation opened because none was open keeps the contact its caller found: with several, SMS takes the oldest contact, WhatsApp the one of the profile name, else the newest.
+- The one every first message of the number gets: `mail-phone-shared-number.md`.
 - No screen ties a phone conversation to a contact by hand; only a merge changes its contact.
 
 ## What does somebody who answers see?
@@ -27,4 +26,4 @@ module: contact_phone_held
 
 Pinned by `tests/workspace_mail_phone_holder_test.php`.
 
-Related: docs/memory/workspace/mail-phone-conversations.md, docs/memory/core/contact-number-since.md
+Related: docs/memory/workspace/mail-phone-shared-number.md, docs/memory/workspace/mail-phone-conversations.md, docs/memory/core/contact-number-since.md

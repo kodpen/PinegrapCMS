@@ -7,6 +7,8 @@ description: Which functions of the Site Settings window compare with the fields
 - The server is ready: a save module takes a part only when its marker or its fields came, so an absent part is left as stored.
 - The window's shared script (`backend.src.js`, `pgSettingsModal`) is not: it compares with what came with the first draw. A field that arrives later is not in it, on any category.
 
+- Architect (2026-12-31): the drawers stay in the first answer. What was slow there was the time, and that was mended (`ui/settings-pane-later-parts.md`); only size is left. This save path is every category's, and one wrong comparison writes over what somebody else saved.
+
 ## Which places compare with the first draw?
 - The paint keeps `arrived` (the pane's `html` and `modals`), `opened` (`serializeArray()` of the form) and `baseline` (`snapshot()`), once.
 - `review()` lights Save where `snapshot()` differs from `baseline`: a late field makes the pane look changed as soon as anything is touched.
