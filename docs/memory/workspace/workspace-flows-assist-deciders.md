@@ -4,7 +4,7 @@ description: Who decides on an assistant job's proposals (flow's owner, chosen p
 ---
 
 ## Where is it?
-- `includes/workspace/assist_deciders.php` (prefix `ws_assist_decide_`, `ws_assist_approval*`, `ws_assist_decider_*`), loaded after `assist_card.php`; the first groups of the "Limits and approval" tab (`assets/js/workspace_flow_assist_limits.js`, `drawDeciders()`, `drawDecisions()`); tests `tests/workspace_assist_deciders_test.php`.
+- `includes/workspace/assist_deciders.php` (prefix `ws_assist_decide_`, `ws_assist_approval*`, `ws_assist_decider_*`), loaded after `assist_card.php`; the first groups of the "Limits and approval" tab (`assets/js/workspace_flow_assist_limits.js`, `drawDeciders()`, `drawDecisions()`).
 
 ## Which keys?
 - `deciders` {kind owner|chosen|channel, ids (up to `WS_ASSIST_DECIDERS_MAX` 10), need one|all} (`ws_step_assist_deciders_normalize()`): chosen with nobody is owner; `all` only with two people or more.
@@ -29,4 +29,4 @@ description: Who decides on an assistant job's proposals (flow's owner, chosen p
 - The hourly look past `decide_until` calls `ws_assist_decide_close()` (no new clock). Close: every pending proposal "Closed unanswered.". Apply: each that the gate answers `apply` for now and that is not tier 3 (`ws_assist_change_tier()` < 3) is written as `applied_by_kind` assist (Undo on the card), log `decided` {applied_on_close}; the rest close (`ws_assist_close_plan()`); with Apply none one that may not be written closes them all.
 - The tab offers Apply only while an area of the Permissions tab is at "Applies" (`appliesSomewhere()`); one kept from before still shows.
 
-Related: docs/memory/workspace/workspace-flows-assist-limits.md, docs/memory/workspace/workspace-flows-assist-card.md, docs/memory/workspace/workspace-flows-assist-applies.md
+Related: docs/memory/workspace/workspace-flows-assist-limits.md, docs/memory/workspace/workspace-flows-assist-card.md, docs/memory/workspace/workspace-flows-assist-applies.md, docs/memory/workspace/approval-disabled-person.md
