@@ -591,6 +591,8 @@ function ws_mail_forward_is_line($row, $item)
  */
 function ws_mail_forward_line_html($item)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
     $conversation = $item['conversation'] ?? null;
     $url = 'workspace.php?channel=' . (is_array($conversation) ? (int) $conversation['channel_id'] : 0) . '&message=' . (int) $item['message_id'];
 

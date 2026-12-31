@@ -47,7 +47,7 @@ function _mail_missed_run($script)
 {
 	$source = '';
 
-	foreach (array('pg_mail_missed_call', 'pg_mail_missed_given_up', 'pg_mail_handler_run', 'ws_mail_send_addresses', 'ws_mail_send_ref_parse') as $name) {
+	foreach (array('pg_mail_handler_run', 'ws_mail_send_addresses', 'ws_mail_send_ref_parse') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}
 

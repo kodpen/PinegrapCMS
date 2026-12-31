@@ -519,6 +519,8 @@ function ws_api_mail_read_by($item, $viewer)
  */
 function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
     $out = ((string) $item['direction'] === 'out');
     $text = ws_api_mail_text_cut((string) $item['body_text'], $text_max);
     $body_html = (string) ($item['body_html'] ?? '');

@@ -526,6 +526,8 @@ function ws_mail_pane_item_html($item, $base = '')
         $html .= '<div class="mt-1">' . ws_mail_draft_app_pill(lang(array('string' => 'Sent by {var:1}', 'vars' => (string) $item['sent_app']))) . '</div>';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
     // A mail that left needs no word here but for those it did not reach
     // (mail_missed.php); one that waits or failed gets the card's badge
     // (includes/workspace/mail_send.php).

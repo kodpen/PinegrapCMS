@@ -1154,38 +1154,6 @@ function pg_mail_outcome_call($properties, $outbox_id, $outcome, $error, $mime, 
         array((int) $outbox_id, (string) $outcome, $ref, (string) $error, empty($properties['keep_mime']) ? '' : (string) $mime), $handlers);
 }
 
-// Tells the handler a message names in 'on_missed' who of its recipients did
-// not get it: it gets the row id (0 for a message sent at once), the
-// message's 'missed_ref', address => reason, and the addresses that did get
-// it. Told after a message went out and after one left for the rest of the
-// recipients (pg_mail_for_the_rest()) was given up; not while a later try is
-// kept. A message that names no handler tells nobody.
-//
-// Returns whether a handler was called. $handlers is for the tests.
-function pg_mail_missed_call($properties, $outbox_id, array $missed, array $got, $handlers = null)
-{
-    $name = (is_array($properties) && isset($properties['on_missed']) && is_string($properties['on_missed'])) ? $properties['on_missed'] : '';
-    $ref = (isset($properties['missed_ref']) && is_scalar($properties['missed_ref'])) ? (string) $properties['missed_ref'] : '';
-
-    return ($missed || $got) && pg_mail_handler_run($name, $outbox_id, array((int) $outbox_id, $ref, $missed, $got), $handlers);
-}
-
-// pg_mail_missed_call() for a message that is given up. One with an outcome
-// of its own (the whole message failed) tells that and nothing more. $before
-// and $after are its properties before and after this attempt, $said the
-// server's word on single addresses.
-function pg_mail_missed_given_up($before, $after, $outbox_id, $error, array $said = array(), $handlers = null)
-{
-    if (!is_array($before) || !is_array($after) || empty($after['on_missed']) || !empty($after['on_outcome'])) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
-
-    return pg_mail_missed_call($after, $outbox_id, pg_mail_missed_reasons($after, $error, $said),
-        array_values(array_diff(pg_mail_still_waiting($before), pg_mail_still_waiting($after))), $handlers);
-}
-
 // Calls one handler of pg_mail_outcome_handlers() by its name, as
 // pg_mail_outcome_call() says.
 function pg_mail_handler_run($name, $outbox_id, array $arguments, $handlers = null)
@@ -1261,6 +1229,7 @@ function pg_mail_queue_delete($id)
         $properties = pg_mail_properties_decode($row['properties']);
 
         pg_mail_outcome_call($properties, $id, $outcome, lang('It was deleted from the mail queue before it was sent.'), '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
         pg_mail_missed_given_up($properties, $properties, $id, lang('It was deleted from the mail queue before it was sent.'));
     }
 

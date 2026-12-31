@@ -970,6 +970,7 @@ function ws_mail_send_dispatch($item, $previous)
     $properties = ws_mail_send_properties($item, $box, $route, $files);
     $properties = ws_mail_send_passing_by($properties, ((int) $previous > 0)
         ? (string) db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $previous . "'") : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
     $properties += array('on_missed' => WS_MAIL_MISSED_HANDLER, 'missed_ref' => $ref);
 
     $leave = function ($properties, $state) use ($ref, $item, $previous) {
@@ -1375,6 +1376,8 @@ function ws_mail_send_badge_html($item)
     }
 
     if ($state === 'failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
         $reason = ws_mail_missed_reason_shown($item);
 
         return '<span class="badge theme-danger"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Not sent')) . '</span>'
