@@ -241,3 +241,32 @@ function test_mail_given_up_names_who_did_not_get_it()
 	$run = pg_test_function_source('pg_mail_queue_run');
 	pg_assert_same(2, substr_count($run, "'recipient' => pg_mail_missed_by("));
 }
+
+// The buyer has the message and is blocked before the copy that was refused
+// for now is tried again: the copy still goes. With nobody left it stops.
+function test_mail_blocked_recipient_who_has_it_stops_nobody_else()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php';
+
+	$blocks = function ($addresses) {
+		return function (array $asked) use ($addresses) {
+			return array_fill_keys(array_intersect($asked, $addresses), true);
+		};
+	};
+	$rest = array('to' => 'buyer@example.com', 'bcc' => 'shop@example.com', 'delivered' => array('buyer@example.com'));
+
+	pg_assert_same('buyer@example.com', pg_mail_queue_gate($rest, $blocks(array('buyer@example.com'))));
+
+	// Not sent yet: To decides, as before.
+	unset($rest['delivered']);
+	pg_assert_same(null, pg_mail_queue_gate($rest, $blocks(array('buyer@example.com'))));
+	pg_assert_same('buyer@example.com', pg_mail_queue_gate($rest, $blocks(array('shop@example.com'))));
+
+	$two = array('to' => array('a@example.com', 'b@example.com'));
+	pg_assert_same(array('b@example.com'), pg_mail_queue_gate($two, $blocks(array('a@example.com'))));
+	pg_assert_same(null, pg_mail_queue_gate($two, $blocks(array('a@example.com', 'b@example.com'))));
+
+	// The one who waited is blocked, the other has it: nothing to send.
+	pg_assert_same(null, pg_mail_queue_gate($two + array('delivered' => array('b@example.com')), $blocks(array('a@example.com'))));
+}
