@@ -81,7 +81,7 @@ function test_return_event_date_in_the_refund_box()
 	pg_assert_same(array('Kennel: December 30', 'Kennel: December 31', ''), array_column(erp_order_refund_lines_events($invoice, $events, array(91 => 5, 92 => 7, 93 => -1)), 'event'), 'an invoice\'s lines stand for the order\'s');
 	pg_assert_same(array('', '', ''), array_column(erp_order_refund_lines_events($invoice, $events, array()), 'event'), 'an invoice that does not line up names none');
 
-	$dialog = pg_test_function_source('erp_order_refund_dialog');
+	$dialog = pg_test_function_source('erp_order_refund_table_html');
 	pg_assert_contains("h((string) \$refund_line['event'])", $dialog);
 }
 

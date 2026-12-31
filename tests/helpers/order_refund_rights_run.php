@@ -143,7 +143,9 @@ function process_order_cancellation($order_id, $reason, $admin, $user, $void, $a
 
 	return array('status' => 'success');
 }
-function erp_order_refund_lines($order_id) { return pg_order_refund_source($order_id, array()); }
+function pg_order_refund_erp_on() { return true; }
+function pg_order_refund_lines_load() {}
+function pg_order_refund_lines($order_id) { return pg_order_refund_source($order_id, array()); }
 function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0); }
 function pg_refund_elsewhere_asks($elsewhere, $said) { return false; }
 

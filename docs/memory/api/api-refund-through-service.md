@@ -12,6 +12,7 @@ module: order_refund
 ## Is it an amount or lines?
 - With the ERP on and an owner with ERP rights (`pg_order_refund_by_lines()`) lines, as the screen asks: without them 422, whose `errors` name each open `line_id`. `amount` is then only compared (409 `amount_mismatch`).
 - On an invoiced order the ids are the invoice's lines, and `return_invoice_id` names the invoice a return is due on: `POST /erp/invoices/{id}/return` takes the same lines.
+- With the ERP off `lines` are optional and `amount` may be lower than they come to (`commerce/order-refund-lines-without-erp.md`).
 - Else `amount`, in hundredths. More than total less refunded_amount: 409 with the screen's sentence.
 - What the lines gave goes back with them (`commerce/order-refund-by-lines-gives-back.md`): 409 `gift_card_spent` names a used gift card, 409 `gift_card_busy` one an order is using now.
 

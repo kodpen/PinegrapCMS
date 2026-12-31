@@ -76,7 +76,7 @@ function ws_order_refund_plan($order, $facts, $values)
 function ws_order_refund_ask($viewer, $order, $values)
 {
     $user = array('id' => (int) ($viewer['id'] ?? 0), 'role' => (int) ($viewer['role'] ?? 3), 'manage_erp' => !empty($viewer['erp']));
-    $source = pg_order_refund_source((int) $order['id'], $user);
+    $source = pg_order_refund_lines_needed($user) ? pg_order_refund_source((int) $order['id'], $user) : null;
     $lines = array();
 
     foreach (is_array($source) ? $source['lines'] : array() as $line) {
