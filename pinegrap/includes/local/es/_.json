@@ -1640,6 +1640,7 @@
     "{var:1} expired payment records": "{var:1} registros de pago caducados",
     "{var:1} expiring within 7 days": "{var:1} caducan en 7 días",
     "{var:1} extra H1 heading{suffix:1}": "{var:1} encabezado(s) H1 de más",
+    "{var:1} fact{suffix:1}": "{var:1} dato{suffix:1}",
     "{var:1} failed": "{var:1} fallidos",
     "{var:1} failed attempts": "{var:1} intentos fallidos",
     "{var:1} failed in 1 hour": "{var:1} fallidos en 1 hora",

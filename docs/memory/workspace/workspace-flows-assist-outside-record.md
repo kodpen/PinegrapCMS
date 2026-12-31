@@ -11,6 +11,9 @@ description: The job record's line of an outside read: "Source read", "Outside i
 - A search of Pinegrap AI (`search_web`) is kept with the same kind and source `search`, its name the words. `ws_assist_record_is_search()` tells it: "Searched the web · <words>", or "The web was not searched · <words>" (the log keeps no reason), tile `bi-globe`; the row's `kind`, in the API's `log` too, is `web_searched`. Before, it read "Source read" with the words as if they were a source.
 - What counts opened sources asks for source `web` (`ws_link_preview_opened()`); a new count of `source_read` lines leaves `search` out.
 
+## Is what a research read the same line?
+- No: its searches and pages have the kind `pass_read` and count as no source the writer opened (`site-keeper-research-record.md`).
+
 ## When is it "Outside its permission"?
 - Only for a read the job's permission did not allow: `not_listed`, `redirect_out`, `private`, `port`. Line: "Outside its permission · wanted to read <name> · not done".
 

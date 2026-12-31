@@ -144,7 +144,7 @@ function test_settings_workspace_assistants_save_module()
 
 	// The old screen's case calls the same save, not a copy.
 	$post = settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_settings_post');
-	pg_assert_contains('ws_claude_settings_save(ws_claude_settings_input($_POST));', $post, 'the old screen\'s save');
+	pg_assert_contains('ws_claude_settings_save(ws_claude_settings_input($_POST), $viewer);', $post, 'the old screen\'s save');
 	pg_assert_false(strpos($post, 'UPDATE config') !== false, 'no write of its own');
 
 	// A key refused on the old screen is an error there, as before.
@@ -214,7 +214,7 @@ function test_settings_workspace_assistants_pinegrap_ai()
 	// The old screen's case checks and writes through the same functions.
 	$post = settings_workspace_assistants_test_function('includes/workspace/ai.php', 'ws_ai_settings_post');
 	pg_assert_contains('ws_ai_settings_check($input, (int) ws_claude_config()[\'app_id\']);', $post, 'the old screen\'s check');
-	pg_assert_contains('ws_ai_settings_write($input, $liveform, $refuse);', $post, 'the old screen\'s write');
+	pg_assert_contains('ws_ai_settings_write($input, $liveform, $refuse, $viewer);', $post, 'the old screen\'s write');
 
 	$drawer = settings_workspace_assistants_test_function('includes/workspace/ai.php', 'ws_ai_drawer_html');
 	pg_assert_false(strpos($drawer, '<form') !== false, 'no form of its own');

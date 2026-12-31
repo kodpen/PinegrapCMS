@@ -72,13 +72,14 @@ $rows = array(
 		'grand_total' => 60000, 'tax2_total' => 0, 'notes' => '', 'account_title' => 'Ayşe Yılmaz', 'account_tax_number' => '11111111110', 'account_tax_office' => '', 'account_email' => 'ayse@example.com',
 		'account_address' => 'Atatürk Cad. 1', 'account_district' => 'Kadıköy', 'account_city' => 'İstanbul', 'account_country_code' => 'TR', 'account_postcode' => '34710',
 		'edoc_kind' => '', 'edoc_status' => 'none', 'edoc_provider' => '', 'edoc_external_id' => '', 'edoc_error' => '', 'edoc_sent_at' => 0, 'gib_uuid' => '', 'gib_number' => '', 'updated_at' => 1790000000),
-	'erp_invoice_items' => array('id' => 1, 'invoice_id' => 1, 'line_no' => 1, 'product_id' => 0, 'description' => 'Hizmet', 'quantity' => '1.0000', 'unit_price' => 50000, 'discount_rate' => '0.000',
+	'erp_invoice_items' => array('id' => 1, 'invoice_id' => 1, 'line_no' => 1, 'order_id' => 0, 'product_id' => 0, 'description' => 'Hizmet', 'quantity' => '1.0000', 'unit_price' => 50000, 'discount_rate' => '0.000',
 		'discount_amount' => 0, 'tax_rate' => '20.000', 'tax_total' => 10000, 'line_total' => 50000, 'unit_code' => 'C62', 'withholding_rate' => '0.000', 'withholding_code' => '', 'vat_exemption_code' => ''),
 );
 
 foreach ($rows as $table => $row) {
 	$row = ($case[($table === 'erp_invoices') ? 'invoice' : 'line'] ?? array()) + $row;
-	$pdo->exec('CREATE TABLE ' . $table . ' (' . implode(', ', array_keys($row)) . ')');
+	// Without a type SQLite keeps a bound '0' as text, and text is greater than 0.
+	$pdo->exec('CREATE TABLE ' . $table . ' (' . str_replace(' order_id,', ' order_id INTEGER,', implode(', ', array_keys($row))) . ')');
 	$pdo->prepare('INSERT INTO ' . $table . ' VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
 }
 
@@ -99,6 +100,7 @@ function erp_db_error() { return ''; }
 function db_items($sql) { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
+function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
 function lang($text)

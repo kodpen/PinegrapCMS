@@ -94,12 +94,12 @@ function test_visitors_content_split_by_kind()
 	$row = function ($type, $id, $page) {
 		return array('item_type' => $type, 'item_id' => $id, 'page_id' => $page, 'page_name' => '', 'now' => 5, 'before' => 0);
 	};
-	$rows = array($row('form', 1, 50), $row('', 0, 50), $row('', 0, 7), $row('form', 2, 51), $row('form', 3, 52), $row('product', 4, 60), $row('product', 5, 60), $row('product_group', 6, 61));
-	$kinds = pg_visitors_content_split($rows, array('form' => array(1 => array('form_page_id' => 9)), 'product' => array(4 => array())), array(2 => true), array());
+	$rows = array($row('form', 1, 50), $row('', 0, 50), $row('', 0, 7), $row('form', 2, 51), $row('form', 3, 52), $row('product', 4, 60), $row('product', 5, 60), $row('product_group', 6, 61), $row('product_group', 7, 61));
+	$kinds = pg_visitors_content_split($rows, array('form' => array(1 => array('form_page_id' => 9)), 'product' => array(4 => array()), 'product_group' => array(6 => array())), array(2 => true), array());
 
 	pg_assert_same(array(1), array_column($kinds['article'], 'item_id'));
 	pg_assert_same(array(9), array_column($kinds['article'], 'collection'), 'an article with its collection');
-	pg_assert_same(array(4, 6), array_column($kinds['product'], 'item_id'), 'a product the reader is not told has no row, a group stands among them');
+	pg_assert_same(array(4, 6), array_column($kinds['product'], 'item_id'), 'a product or a group the reader is not told has no row, the groups stand among the products');
 	pg_assert_same(array(':7', 'form:51'), array_map(function ($row) { return $row['item_type'] . ':' . $row['page_id']; }, $kinds['page']), 'the page that draws a record leaves, a record nobody finds too');
 }
 

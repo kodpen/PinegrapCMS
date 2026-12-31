@@ -290,7 +290,7 @@ function ws_keeper_own_quotes_given() { return array(); }
 function ws_keeper_own_quotes_text() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }
 function ws_assist_second_ids($note) { return array(1, 2); }
-function ws_assist_second_state($system, $text, $records) { return $text; }
+function ws_assist_second_state($system, $text, $records) { return array('text' => $text); }
 function ws_assist_config_change($id, $change) { $GLOBALS['kept'] = $change($GLOBALS["before"] ?? array()); return empty($GLOBALS['busy']); }
 eval(preg_replace('/^\s*require_once\(.*(own_draft|after_web).*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_second_facts.php'), 5)));
 eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_second_start')));
@@ -300,7 +300,7 @@ $ask = function ($types, $of) use (&$job) {
 	$GLOBALS['changes'] = array(); $GLOBALS['rows'] = $of;
 	foreach ($types as $at => $type) { $GLOBALS['changes'][] = array('id' => $at + 1, 'record_type' => $type, 'record_id' => $at + 1); }
 	$start = ws_keeper_second_start(array('id' => 1, 'note_text' => ''), $job);
-	return $start['ok'] ? $start['state'] : false;
+	return $start['ok'] ? $start['state']['text'] . (($start['state'] === array('text' => $start['state']['text'], 'answer_is_data' => 1)) ? '' : ' without its mark') : false;
 };
 $of = function ($id, $config) { return array(array('id' => $id, 'assistant' => 'model:1', 'config' => $config)); };
 $gone = array(array('id' => 9, 'assistant' => null, 'config' => null));
@@ -458,7 +458,7 @@ function ws_keeper_after_web_open($job) { return true; }
 function ws_assist_gate() { return 'apply'; }
 function ws_keeper_after_web_given_up($args) { return false; }
 function ws_keeper_job_duty($job) { return array(); }
-function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? ''); }
+function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? '', 'every' => false); }
 function ws_outside_words_mark() {}
 function db_items($sql) { return array_map(function ($id) { return array('id' => $id, 'complete' => 1, 'submitted_timestamp' => 1000); }, array(9, 8, 7)); }
 function ws_keeper_site_texts($ids, $titles) { return array(9 => true, 7 => true); }

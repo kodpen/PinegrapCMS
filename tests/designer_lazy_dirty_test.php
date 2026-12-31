@@ -44,6 +44,7 @@ function designer_lazy_dirty_run($script)
 		. 'var _sdEditEpoch = 1, _activeKey = "open", tree = { t: "open" };'
 		. 'function _sdComponentOnly() { return componentOnly; }'
 		. 'function _pgReadFieldsIntoPage() { read++; }'
+		. 'function _swTurnedOf() { return { any: false }; }'
 		. 'function _pgTreeOf(p) { return p.key === _activeKey ? tree : p.tree; }'
 		. 'function _pgSettingsJSON(p) { return JSON.stringify({ name: p.page_name || "" }); }'
 		. 'function _pgBaselineOf(p) { serialised++; return JSON.stringify(_pgTreeOf(p)) + "|" + _pgSettingsJSON(p); }'

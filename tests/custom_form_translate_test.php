@@ -220,8 +220,8 @@ function test_custom_form_translate_switch_wiring()
 	pg_assert_contains("'form_translate_fields' => (object)", $save, 'and says which were written');
 
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_contains("_sdFillSwitches(form, 'form_translate_fields', _swTrField)", $js);
-	pg_assert_same(2, substr_count($js, 'if (Object.keys(_swTrField).length) return true;'), 'a switch turned is a change to save, and to leave');
+	pg_assert_contains("_sdFillSwitches(form, 'form_translate_fields', turned.field)", $js);
+	pg_assert_contains('if (Object.keys(_swTrField).length) return true;', $js, 'a switch turned is a change to leave; to save: designer_publish_form_switch_test.php');
 	pg_assert_contains('_swTrFieldSet(el.dataset.form, el.dataset.field, el.checked)', $js, 'the list of a record widget');
 	pg_assert_contains('_swTrFieldSet(_pgActivePage().page_id, hit.id, el.checked, _cfTranslateAsked(lead, hit.translate_values))', $js, 'the Form Field panel of a field that has a row');
 }

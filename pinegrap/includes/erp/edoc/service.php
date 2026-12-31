@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 // erp_edoc_fix_fields(), erp_edoc_fix_summary(): the bell words them too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
 
 /**
  * The words the screens print for erp_invoices.edoc_status.
@@ -199,6 +200,12 @@ function erp_edoc_invoice_document_missing($invoice)
     if (((string) ($invoice['direction'] ?? 'sales') !== 'sales')
         || ((string) ($invoice['doc_type'] ?? 'invoice') !== 'invoice')) {
         return $none;
+    }
+
+    // The header of an invoice of several orders leaves empty what its orders
+    // differ in; the document states what they come to, as the send does.
+    if (((int) ($invoice['order_id'] ?? 0) === 0) && ((int) ($invoice['is_internet_sale'] ?? 0) === 1)) {
+        $invoice = erp_edoc_orders_sale_facts(erp_edoc_with_orders($invoice));
     }
 
     $fields = erp_edoc_call('document_missing', array($invoice), $provider);
