@@ -1854,6 +1854,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // The lines whose access waits for the payment (pg_order_paid_access_open()).
     $access_waits = array();
 
+    // The products whose product_ordered campaigns the order has started.
+    $campaign_products = array();
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -2046,7 +2049,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         }, true);
 
         if (($order['product_campaigns'] ?? true) !== false) {
-            pg_order_complete_line_campaigns($product, $contact_id, $order_id);
+            pg_order_complete_line_campaigns($product, $contact_id, $order_id, $campaign_products);
         }
     }
 
@@ -5423,15 +5426,27 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 /**
  * Starts the product_ordered auto e-mail campaigns of the line's product,
  * naming the order as pg_order_complete_campaigns() does, and the flows that
- * wait for an ordered product (pg_order_product_ordered_event()).
+ * wait for an ordered product (pg_order_product_ordered_event()). Once for each
+ * product of an order: a product on two lines (other choices, another
+ * recipient) is written about once.
  *
  * @param array $line       product_id, product_name, short_description, quantity
  * @param int   $contact_id the order's contact
  * @param int   $order_id
+ * @param array $done       the products the order's lines before it told of, as
+ *                          keys; the line's product joins them
  * @return void
  */
-function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
+function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id, array &$done)
 {
+    $product_id = (int) $line['product_id'];
+
+    if (isset($done[$product_id])) {
+        return;
+    }
+
+    $done[$product_id] = true;
+
     create_auto_email_campaigns(array(
         'action' => 'product_ordered',
         'order_id' => (int) $order_id,
