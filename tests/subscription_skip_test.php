@@ -375,3 +375,33 @@ function test_subscription_skip_hides_no_step_of_a_card_move()
 		pg_assert_same(false, strpos($source, "'" . $name . "' =>"), $name . ' is the card move\'s alone');
 	}
 }
+
+// A request that ends between the two would leave a moved day no one skipped.
+function test_subscription_skip_and_its_history_are_written_as_one()
+{
+	$row = subscription_skip_test_row();
+	$store = $row;
+	$calls = array();
+	$io = subscription_skip_test_io($store, $calls);
+	$io['together'] = function ($write) use (&$calls) {
+		$calls[] = array('begin');
+		$answer = $write();
+		$calls[] = array('commit');
+
+		return $answer;
+	};
+	$order = array('lock', 'begin', 'move', 'event', 'commit', 'announce', 'unlock');
+
+	pg_assert_true(pg_subscription_store_move($row, 'skip', 'customer', $io));
+	pg_assert_same($order, array_column($calls, 0));
+
+	$row = subscription_skip_test_row(array('next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2097),
+		'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-28 customer'));
+	$store = $row;
+	$calls = array();
+	pg_assert_true(pg_subscription_store_move($row, 'unskip', 'customer', $io));
+	pg_assert_same($order, array_column($calls, 0));
+
+	pg_assert_same('pg_subscription_transaction', pg_subscription_customer_io()['together']);
+	pg_assert_same('pg_subscription_transaction', pg_subscription_change_io()['together']);
+}

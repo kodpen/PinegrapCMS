@@ -410,7 +410,7 @@ function pg_subscription_skip_detail_parts($kind, $detail)
  * @param array    $row    the row the skip was asked for
  * @param string   $detail who skips it, for the history
  * @param array    $io     read; skip_move (writes the new date while the row still
- *                         holds the one read); event; announce
+ *                         holds the one read); event; announce; together
  * @param int|null $now    null is the current time
  * @return bool false when nothing was written
  */
@@ -424,13 +424,7 @@ function pg_subscription_skip($row, $detail, array $io, $now = null)
         return false;
     }
 
-    if (!$io['skip_move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_date($fresh), $now)) {
-        return false;
-    }
-
-    pg_subscription_skip_tell((int) $fresh['id'], 'skipped', pg_subscription_skip_shown_day($fresh, 'skip'), $detail, $io);
-
-    return true;
+    return pg_subscription_skip_write($fresh, pg_subscription_skip_date($fresh), 'skipped', pg_subscription_skip_shown_day($fresh, 'skip'), $detail, $io, $now);
 }
 
 /**
@@ -454,31 +448,42 @@ function pg_subscription_skip_take_back($row, $detail, array $io, $now = null)
         return false;
     }
 
-    if (!$io['skip_move']((int) $fresh['id'], (int) $fresh['next_charge_at'], pg_subscription_skip_back_date($fresh), $now)) {
-        return false;
-    }
-
-    pg_subscription_skip_tell((int) $fresh['id'], 'skip_taken_back', pg_subscription_skip_left_out($fresh), $detail, $io);
-
-    return true;
+    return pg_subscription_skip_write($fresh, pg_subscription_skip_back_date($fresh), 'skip_taken_back', pg_subscription_skip_left_out($fresh), $detail, $io, $now);
 }
 
 /**
- * Writes the event of a skip or of a skip taken back and, once it is written,
- * announces it to the webhooks and the flows. The mail about a skip the
+ * Writes the new date of a skip or of a skip taken back and its event as one,
+ * then announces it to the webhooks and the flows. The mail about a skip the
  * customer knew of and the shop takes back is pg_subscription_store_move()'s.
  *
- * @param int    $id
+ * @param array  $row    the row read inside the lock
+ * @param int    $to     the new next_charge_at
  * @param string $kind   skipped or skip_taken_back
  * @param string $day    Y-m-d, the day left out
  * @param string $detail who made the move
- * @param array  $io     event and announce
+ * @param array  $io     skip_move, event, announce and, for the database, together
+ * @param int    $now
+ * @return bool false when nothing was written
  */
-function pg_subscription_skip_tell($id, $kind, $day, $detail, array $io)
+function pg_subscription_skip_write($row, $to, $kind, $day, $detail, array $io, $now)
 {
-    if ((int) $io['event']($id, $kind, pg_subscription_skip_detail($day, (string) $detail)) > 0) {
+    $id = (int) $row['id'];
+
+    $event_id = pg_subscription_together($io, function () use ($io, $row, $id, $to, $kind, $day, $detail, $now) {
+        return $io['skip_move']($id, (int) $row['next_charge_at'], $to, $now)
+            ? (int) $io['event']($id, $kind, pg_subscription_skip_detail($day, (string) $detail))
+            : false;
+    });
+
+    if ($event_id === false) {
+        return false;
+    }
+
+    if ($event_id > 0) {
         call_user_func($io['announce'], $id, $kind, 'active', 'active', 0, array('skipped_date' => $day));
     }
+
+    return true;
 }
 
 /**

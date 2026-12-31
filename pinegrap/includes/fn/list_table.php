@@ -2024,7 +2024,7 @@ function pg_list_table_printed_lists()
         'view_styles', 'view_themes', 'view_design_files', 'view_containers',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',
-        'view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions',
+        'view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions', 'edit_subscriptions',
         'view_arrival_dates', 'view_ship_date_adjustments', 'view_order_reports',
         'view_countries', 'view_states', 'view_zones', 'view_tax_zones', 'view_currencies', 'view_markets', 'view_referral_sources',
         'view_contact_groups', 'view_calendars', 'view_calendar_event_locations', 'view_auto_dialogs',

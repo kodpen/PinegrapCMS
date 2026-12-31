@@ -615,3 +615,23 @@ function test_subscription_change_is_refused_once_what_was_shown_moved()
 	pg_assert_same('amount', $save($open, array('line_answers' => '[]') + $open, $b, 2000, false), 'other answers');
 	pg_assert_same('amount', $save($open, array('told' => array(array('amount' => 1500, 'detail' => date('Y-m-d', $open['next_charge_at'])))) + $open, $b, 2000, false), 'a price told since');
 }
+
+// A request that ends between them would leave a dearer line no one was told of.
+function test_subscription_change_line_history_and_notice_are_written_as_one()
+{
+	$row = array('amount' => 2000) + subscription_change_test_row();
+	$made = array();
+	$result = pg_subscription_change_set(7, null, array('product_id' => 45, 'quantity' => 2, 'answers' => null), subscription_change_test_shown($row, 3000, true),
+		'operator: ayse (#5)', subscription_change_test_io($row, $made, array('together' => function ($write) use (&$made) {
+			$made[] = 'begin';
+			$answer = $write();
+			$made[] = 'commit';
+
+			return $answer;
+		})), SUBSCRIPTION_CHANGE_NOW);
+	pg_assert_same('done', $result['result']);
+	$kinds = array_map(function ($one) {
+		return is_string($one) ? $one : (isset($one['mail']) ? 'mail' : (isset($one['notice']) ? 'notice' : (isset($one['product_id']) ? 'row' : 'event')));
+	}, $made);
+	pg_assert_same(array('lock', 'begin', 'row', 'event', 'notice', 'commit', 'unlock', 'mail'), $kinds);
+}

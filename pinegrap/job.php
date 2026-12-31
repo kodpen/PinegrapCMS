@@ -1594,6 +1594,16 @@ pg_import_waiting_sweep();
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('subscription_runs');
+try {
+// The runs of a skip or a change for every subscription of a product
+// (includes/fn/subscription_bulk.php): 30 days after their last line.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_bulk.php');
+pg_subscription_bulk_sweep();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('booking_retention');
 try {
 // Cancelled appointment bookings past 400 days since their last change
