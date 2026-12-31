@@ -16824,7 +16824,7 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
-    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
+    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0, $found);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 

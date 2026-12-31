@@ -13126,6 +13126,7 @@
     "These are Files that were uploaded with a Submitted Form or a Comment.": "Son archivos que se subieron con un formulario enviado o un comentario.",
     "These are Public Pages that appear in the sitemap.xml file so search engines can find them.": "Son páginas públicas que aparecen en el archivo sitemap.xml para que los buscadores puedan encontrarlas.",
     "These are Public Pages that are able to broadcast RSS feeds.": "Son páginas públicas que pueden emitir feeds RSS.",
+    "These are missing from your order at the moment:": "En su pedido faltan por el momento:",
     "These are not browser origins: {var:1}. An origin is https:// and a host, such as https://app.example.com, or the fixed origin of an app shell.": "Estos no son orígenes de navegador: {var:1}. Un origen es https:// y un host, como https://app.example.com, o el origen fijo del contenedor de una aplicación.",
     "These are not fixed yet:": "Estos aún no están corregidos:",
     "These are not the instructions the site gives out now. Read them again with GET /workspace/claude/instructions and follow the new text.": "Estas no son las instrucciones que el sitio da ahora. Léalas de nuevo con GET /workspace/claude/instructions y siga el texto nuevo.",
