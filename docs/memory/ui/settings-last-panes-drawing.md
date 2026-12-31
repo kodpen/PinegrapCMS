@@ -19,7 +19,7 @@ description: The sheet of the last six Site Settings panes as folded rows (SEO, 
 - "Working week" is the name of the row that holds today's "Defaults" card; the card id `pgset-ws-defaults` stays, and "Defaults" stays among its search words.
 - A target language and a team member are list rows with "Edit"; the fields sit in a drawer and are saved by the pane's Save (`settings-drawer-card-form.md`). On a phone "Edit" is a pencil button.
 - "Remove language" in the drawer's foot marks the language for removal; the row then says "Removed when the settings are saved" with "Undo". Nothing is removed before Save.
-- "Add a language", "New template", "New department", "Add a holiday" are quiet with a plus: Save is the pane's one filled button.
+- "Add a language", "New template", "New department", "Add a holiday or a leave" are quiet with a plus: Save is the pane's one filled button.
 - A list inside a row shows five rows, then "Show all N" (`settings-assistants-long-lists.md`).
 
 ## What is not drawn?

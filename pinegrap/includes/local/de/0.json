@@ -228,6 +228,7 @@
     "1 record carries only the address and is left out: it cannot be told whose it is.": "1 Datensatz enthält nur die Adresse und wird ausgelassen: Es lässt sich nicht feststellen, zu wem er gehört.",
     "1 record carries only the phone number.": "1 Datensatz trägt nur die Telefonnummer.",
     "1 record in 1 section": "1 Datensatz in 1 Abschnitt",
+    "1 record is read and never changed": "1 Datensatz wird gelesen und nie geändert",
     "1 record is tied to the number of a deleted contact and is left out: it cannot be told whether it is this person's.": "1 Datensatz gehört zur Nummer eines gelöschten Kontakts und wird ausgelassen: Es lässt sich nicht sagen, ob er zu dieser Person gehört.",
     "1 record matches the filters.": "1 Datensatz passt zu den Filtern.",
     "1 record matches the filters; it was not tried.": "1 Datensatz passt zu den Filtern; er wurde nicht ausprobiert.",

@@ -135,6 +135,34 @@ function ws_assist_site_normalize($settings)
 }
 
 /**
+ * The site's "Do not touch" entries with their names as a reader sees them,
+ * for the settings row, the assistant box and the Site keeper's step. One
+ * read a request, one query a kind of record.
+ *
+ * @param array $viewer
+ * @return array[] type, id, label ("#4" for a record the reader may not see)
+ */
+function ws_assist_site_never_named($viewer)
+{
+    static $read = array();
+
+    $entries = ws_assist_site_settings()['never'];
+    $key = (int) ($viewer['id'] ?? 0) . ':' . md5(serialize($entries));
+
+    if (!isset($read[$key])) {
+        $refs = ($entries && function_exists('ws_refs_resolve')) ? ws_refs_resolve($viewer, $entries) : array();
+        $read[$key] = array();
+
+        foreach ($entries as $entry) {
+            $ref = $refs[$entry['type'] . ':' . (int) $entry['id']] ?? null;
+            $read[$key][] = array('type' => (string) $entry['type'], 'id' => (int) $entry['id'], 'label' => !empty($ref['known']) ? (string) $ref['label'] : '#' . (int) $entry['id']);
+        }
+    }
+
+    return $read[$key];
+}
+
+/**
  * May a person of this role add the box to a flow? Designers always,
  * managers while the site leaves the box to managers and designers, a
  * role-3 member never. Pure.

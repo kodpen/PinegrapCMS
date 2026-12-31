@@ -47,7 +47,7 @@ function test_my_account_profile_reads_the_account_by_user_id()
 function test_my_account_profile_new_contact_has_the_account_address()
 {
 	$source = my_account_profile_hunt_test_source('includes/fn/member_profile.php');
-	$at = strpos($source, 'INSERT INTO contacts');
+	$at = strpos($source, 'pg_contact_insert(');
 	$before = substr($source, 0, $at);
 	$after = substr($source, $at, strpos($source, 'pg_audience_door_join', $at) - $at);
 

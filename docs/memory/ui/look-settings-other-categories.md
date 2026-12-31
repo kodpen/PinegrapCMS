@@ -8,7 +8,7 @@ description: Site Settings Privacy to General and the settings page toolbar in l
 - `tools/check_look.php` counts 0 old buttons in all of them; their baseline entries are gone.
 
 ## What changed in the cards?
-- Card and row buttons are `pg-button pg-button-quiet pg-button-sm` (Connect a Google account, Read the figures now, Open the Translations screen, Search and audits, Block All Search Engines, robots.txt, llms.txt, Look me up, Lift, Try again, Reset widgets, Release, Update Bot IP Lists, New department, Add a holiday, Add a calendar address).
+- Card and row buttons are `pg-button pg-button-quiet pg-button-sm` (Connect a Google account, Read the figures now, Open the Translations screen, Search and audits, Block All Search Engines, robots.txt, llms.txt, Look me up, Lift, Try again, Reset widgets, Release, Update Bot IP Lists, New department, Add a holiday or a leave, Add a calendar address).
 - Stop using this property and the Fediverse Block are `pg-button-danger pg-button-sm`.
 - A department's Edit and a calendar's Days are `pg-button-ghost pg-button-sm`, its archive button `pg-icon-button pg-icon-button-sm`.
 - The holiday and calendar drawers' Add / Add and read are the drawer's one `pg-button-fill`, no icon.

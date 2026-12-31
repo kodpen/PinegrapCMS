@@ -737,6 +737,8 @@ function ws_js_strings()
         'images'                 => lang('Pictures'),
         'least_tasks'            => lang('Least work'),
         'mark_leave_day'         => lang('Mark the day as leave'),
+        'mark_leave_day_of'      => ws_js_template('Mark the day as leave: {var:1}', 1),
+        'mark_leave_day_mine'    => lang('Mark the day as my leave'),
         'mark_waiting'           => lang('Mark as waiting'),
         'messages_count'         => ws_js_template('{var:1} message{suffix:1}', 1),
         'month_in_figures'       => lang('The month in figures'),

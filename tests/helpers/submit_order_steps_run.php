@@ -72,7 +72,7 @@ function db_q($sql, $params) { return run($sql, $params); }
 function mysqli_query($con, $sql) { return run($sql); }
 function mysqli_fetch_assoc($result) { return $result->rows[$result->at++] ?? null; }
 function mysqli_num_rows($result) { return count($result->rows); }
-function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
+function pg_contact_insert($set, array $params = array()) { run('INSERT INTO contacts SET ' . $set, $params); return (int) db::$con->lastInsertId(); }
 function db($sql) { $row = run($sql)->rows[0] ?? array(''); return reset($row); }
 function db_value($sql) { return db($sql); }
 function db_item($sql) { return run($sql)->rows[0] ?? array(); }

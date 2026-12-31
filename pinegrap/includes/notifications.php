@@ -1841,11 +1841,17 @@ function pg_notification_display($notification, $reader_role = null)
 		// title holds the request's id, order_total the days really
 		// left when it was written (0 once the time has passed),
 		// or 'marketplace' for an erasure eBay asked for when one of the
-		// shop's buyers closed their eBay account (includes/fn/ebay.php).
+		// shop's buyers closed their eBay account (includes/fn/ebay.php),
+		// or 'api' for one an application opened (POST /privacy/requests).
 		if ((string) ($notification['order_total'] ?? '') === 'marketplace') {
 			$display['title']       = h(lang('An eBay buyer closed their eBay account'));
 			$display['short']       = lang('eBay account deletion');
 			$display['description'] = h(lang('eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.'));
+		} elseif ((string) ($notification['order_total'] ?? '') === 'api') {
+			$display['title']       = h(lang('An application sent an erasure request'));
+			$display['short']       = lang('Erasure request');
+			$display['brief']       = $display['title'];
+			$display['description'] = h(lang('Answer it from Contacts › Privacy centre › Data requests.'));
 		} else {
 			$days_left = (int) ($notification['order_total'] ?? 0);
 

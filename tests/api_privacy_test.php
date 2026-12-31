@@ -189,7 +189,8 @@ function test_api_privacy_requests_503_before_the_table()
 	pg_assert_contains("api_fail(503, 'service_unavailable'", $file);
 }
 
-// Three read routes under privacy:read, offered to manager and up; no write.
+// Three read routes under privacy:read, offered to manager and up; the one
+// write is tests/api_privacy_request_open_test.php.
 function test_api_privacy_routes_and_scope()
 {
 	$expect = array('privacy.inventory' => '/privacy/inventory', 'privacy.requests' => '/privacy/requests', 'privacy.request' => '/privacy/requests/{id}');
@@ -204,7 +205,17 @@ function test_api_privacy_routes_and_scope()
 
 	$groups = api_scope_groups();
 	pg_assert_same('privacy:read', $groups['privacy']['read']);
-	pg_assert_same('', $groups['privacy']['write'], 'writes stay on the panel');
+	pg_assert_same('privacy:write', $groups['privacy']['write']);
+
+	$writes = array();
+
+	foreach (api_schema() as $route) {
+		if (strpos($route['path'], '/privacy/') === 0 && $route['method'] !== 'GET') {
+			$writes[] = $route['id'];
+		}
+	}
+
+	pg_assert_same(array('privacy.requests.create'), $writes, 'answering, erasing and refusing stay on the panel');
 
 	foreach (array(0 => true, 1 => true, 2 => true, 3 => false) as $role => $offered) {
 		$owner = array('role' => $role, 'manage_ecommerce' => false, 'manage_contacts' => true, 'manage_forms' => false);

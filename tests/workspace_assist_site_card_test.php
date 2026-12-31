@@ -6,7 +6,8 @@
  * (includes/workspace/assist_site_card.php) and what its settings do: the
  * card's posted fields read through ws_assist_site_input() and the
  * normalize, the outside filter of a job's reads, Pinegrap AI's share of the
- * day, the day's line, the drawn card, and the places that read them.
+ * day, the day's line, the drawn card, the card "Do not touch", and the
+ * places that read them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -143,18 +144,17 @@ function test_workspace_assist_site_card_html()
 	$v = array(
 		'settings'  => ws_assist_site_normalize(array('outside' => 'areas', 'outside_areas' => array('files'), 'tier3' => true)),
 		'today'     => array('jobs' => 3, 'changes' => 11, 'tokens' => 41300, 'open' => 1),
-		'never'     => array(array('key' => 'page:4', 'label' => 'Home')),
+		'never'     => array(array('type' => 'page', 'id' => 4, 'label' => 'Home')),
 		'areas'     => array('page_info' => 'Page information', 'files' => 'Files'),
 		'admin'     => true,
 		'form'      => 'pg_settings_modal_form',
-		'in_dialog' => true,
 	);
 	$html = ws_assist_site_card_html($v);
 
 	pg_assert_contains('id="pgset-ws-assist"', $html);
 	pg_assert_contains('name="ws_assist_card" value="1"', $html);
 
-	foreach (array('Highest level', 'Jobs that cannot be undone', 'Who may build the box', 'Changes a day', 'Pinegrap AI token share', 'Content sent to outside assistants', 'Do not touch', 'Today') as $index => $name) {
+	foreach (array('Highest level', 'Jobs that cannot be undone', 'Who may build the box', 'Changes a day', 'Pinegrap AI token share', 'Content sent to outside assistants', 'Today') as $index => $name) {
 		pg_assert_true(strpos($html, '>' . $name . '<') !== false, $name . ' is a row');
 
 		if ($index > 0) {
@@ -170,7 +170,6 @@ function test_workspace_assist_site_card_html()
 	pg_assert_contains('3 jobs ran · 11 changes · 41,300 tokens', $html);
 	pg_assert_contains('name="ws_assist_stop_all" value="1" form="pg_settings_modal_form"', $html);
 	pg_assert_contains('return confirm(', $html, 'Stop all asks first');
-	pg_assert_contains('data-pgdrawer="open" data-bs-target="#pgset-ws-assist-never"', $html, 'Edit opens the drawer in the dialog');
 
 	// With no job open the button is there for a run that would be gone on with.
 	foreach (array(array(0, 0, true), array(0, 1, false), array(2, 0, false)) as $case) {
@@ -186,28 +185,73 @@ function test_workspace_assist_site_card_html()
 	pg_assert_contains('Only an administrator can change this.', $html);
 }
 
-// The row says what the list does, then how many records are on it.
-function test_workspace_assist_site_card_says_what_do_not_touch_does()
+/**
+ * The values of the card "Do not touch" with this many pages on the list.
+ */
+function workspace_assist_site_card_test_never($count, $more = array())
 {
-	$line = 'An assistant job in a flow reads these records at most and never changes them';
-	$v = array(
-		'settings' => ws_assist_site_defaults(), 'today' => array(), 'never' => array(), 'areas' => array(),
-		'admin'    => true, 'form' => 'pg_settings_modal_form', 'in_dialog' => true,
-	);
-	$html = ws_assist_site_card_html($v);
-	pg_assert_contains('<span class="pg-value-row-line">' . $line . ' · None yet</span>', $html);
+	$never = array();
 
-	$v['never'] = array(array('key' => 'page:4', 'label' => 'Home'), array('key' => 'form:9', 'label' => 'Blog'));
-	$html = ws_assist_site_card_html($v);
-	pg_assert_contains('<span class="pg-value-row-line">' . $line . ' · On the list: 2</span>', $html);
-	pg_assert_contains('>Home</span>', $html, 'and names them');
-	pg_assert_false(strpos($html, 'None yet') !== false);
+	for ($id = 1; $id <= $count; $id++) {
+		$never[] = array('type' => 'page', 'id' => $id, 'label' => 'Page <' . $id . '>');
+	}
+
+	return $more + array('settings' => ws_assist_site_defaults(), 'today' => array(), 'never' => $never, 'areas' => array(), 'admin' => true, 'form' => 'pg_settings_modal_form', 'keeper' => true);
+}
+
+// "Do not touch" is a row of its own, for the whole site: the flows' card
+// holds nothing of it, and the row's line says how many records are on it.
+function test_workspace_assist_site_card_do_not_touch_is_its_own_row()
+{
+	$v = workspace_assist_site_card_test_never(2, array('never' => array(array('type' => 'page', 'id' => 4, 'label' => 'Home'), array('type' => 'file', 'id' => 9, 'label' => '#9'))));
+	$card = ws_assist_site_card_html($v);
+	pg_assert_false(strpos($card, 'Do not touch') !== false);
+	pg_assert_false(strpos($card, WS_ASSIST_SITE_NEVER_DRAWER) !== false);
+
+	$html = ws_assist_never_card_html($v, $all);
+	pg_assert_contains('id="pgset-ws-never"', $html);
+	pg_assert_contains('data-bs-toggle="drawer" data-bs-target="#pgset-ws-assist-never"', $html, 'the drawer kept its id');
+	pg_assert_same(1, preg_match('/>Home<.*>Page<.*>#9<.*>File</s', $html), 'each record with its kind');
+	pg_assert_same('', $all);
+	pg_assert_false(strpos($html, 'name="') !== false, 'the card posts nothing');
+
+	pg_assert_same('No record yet', ws_assistants_fold_never(0)['line']);
+	pg_assert_same('1 record is read and never changed', ws_assistants_fold_never(1)['line']);
+	pg_assert_same(array('line' => '12 records are read and never changed', 'pill' => null, 'attention' => false), ws_assistants_fold_never(12));
+	pg_assert_same(array('ws-permissions', 'ws-never', 'ws-content-rules'), array_column(ws_assistants_fold_groups(), 'rows', 'key')['ws-may']);
+}
+
+// The site's list is the one everybody keeps to; the others can only add.
+function test_workspace_assist_site_card_do_not_touch_says_who_adds()
+{
+	pg_assert_contains(h('A flow\'s box and a duty of the Site keeper can only add to this list.'), ws_assist_never_card_html(workspace_assist_site_card_test_never(0)));
+	$html = ws_assist_never_card_html(workspace_assist_site_card_test_never(0, array('keeper' => false)));
+	pg_assert_contains(h('A flow\'s box can only add to this list.'), $html);
+	pg_assert_false(strpos($html, 'Site keeper') !== false, 'not named where it is not offered');
+	pg_assert_contains('No record yet', $html);
 
 	// What the sentence says is the gate's answer, whatever else allows it.
 	$facts = array('may_read' => true, 'may_change' => true, 'never' => true, 'kind_level' => 'apply', 'action_level' => 'apply', 'inside' => true,
 		'ceiling' => 'apply', 'action' => 'update', 'tier3_box' => true, 'tier3_site' => true, 'may_publish' => true);
 	pg_assert_same('read', ws_assist_gate_answer($facts));
 	pg_assert_same('apply', ws_assist_gate_answer(array('never' => false) + $facts));
+}
+
+function test_workspace_assist_site_card_do_not_touch_long_list_and_other_roles()
+{
+	$html = ws_assist_never_card_html(workspace_assist_site_card_test_never(5), $all);
+	pg_assert_same(array(5, ''), array(substr_count($html, 'pg-icon-tile'), $all));
+
+	$html = ws_assist_never_card_html(workspace_assist_site_card_test_never(7, array('admin' => false)), $all);
+	pg_assert_same(array(5, 7), array(substr_count($html, 'pg-icon-tile'), substr_count($all, 'pg-icon-tile')), 'five in the pane, every one in the drawer');
+	pg_assert_contains('data-bs-target="#pgset-ws-never-all"', $html);
+	pg_assert_contains('Page &lt;1&gt;', $html);
+	pg_assert_false(strpos($html, WS_ASSIST_SITE_NEVER_DRAWER) !== false, 'another role edits nothing');
+	pg_assert_contains('Only an administrator can change this.', $html);
+
+	$drawer = ws_settings_assist_never_drawer(workspace_assist_site_card_test_never(2), true);
+	pg_assert_contains('name="ws_assist_never[]" value="page:2"', $drawer, 'posted as before');
+	pg_assert_contains('name="ws_assist_never_list" value="1"', $drawer);
 }
 
 // In Turkish an imperative reads as "the touch list": the name says that the
@@ -220,9 +264,9 @@ function test_workspace_assist_site_card_do_not_touch_in_turkish()
 		$words += (array) json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/' . $shard . '.json'), true);
 	}
 
-	pg_assert_same('Dokunulmayacak kayıtlar', $words['Do not touch']);
+	pg_assert_same('Dokunulmayacaklar', $words['Do not touch']);
 	pg_assert_same('Dokunulmayacaklara ekle', $words['Add to "Do not touch"']);
-	pg_assert_contains('dokunulmayacak kayıtlar', $words['workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants']);
+	pg_assert_contains('dokunulmayacak kayıtlar', $words['workspace, assistant, do not touch, never change, protected records, page, form, product, file']);
 }
 
 function test_workspace_assist_site_card_read_where_the_box_reads()

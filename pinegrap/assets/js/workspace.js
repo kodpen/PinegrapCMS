@@ -37634,10 +37634,7 @@
                                 eventForm(null, { people: [row.person.id], start: day.date }, load);
                             } },
                             { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
-                                    planItemSaved(answer);
-                                    load();
-                                }).catch(fail);
+                                markLeave([row.person.id], day.date, load);
                             } },
                             '-'
                         ].concat(personMenu(row.person).slice(1));
@@ -37724,7 +37721,8 @@
 
             ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, [
                 { icon: 'bi-check2-square', label: t('new_task'), action: function () { taskDrawer.open(0, { assignees: [member.id], due_date: date }, load); } },
-                { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { people: [member.id], start: date }, load); } }
+                { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { people: [member.id], start: date }, load); } },
+                { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () { markLeave([member.id], date, load); } }
             ]);
         }
 
@@ -38304,6 +38302,18 @@
             return state.person_id ? [state.person_id] : [BOOT.me.id];
         }
 
+        // Whose leave the day menu writes: the picked person's, by name, or
+        // the reader's own.
+        function leaveLabel() {
+            var member = person(forWhom()[0]);
+
+            if (forWhom()[0] === BOOT.me.id) {
+                return t('mark_leave_day_mine');
+            }
+
+            return member ? t('mark_leave_day_of', member.name) : t('mark_leave_day');
+        }
+
         // A day's whole list for the card "+N more" opens, in the cell's
         // order and with what the bar shows: tasks, plan items, channels.
         function dayItems(day) {
@@ -38369,12 +38379,7 @@
                 '-',
                 { icon: 'bi-check2-square', label: t('new_task_here'), action: function () { taskDrawer.open(0, { due_date: day.date, assignees: forWhom() }, load); } },
                 { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { start: day.date, people: forWhom() }, load); } },
-                { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
-                        planItemSaved(answer);
-                        load();
-                    }).catch(fail);
-                } },
+                { icon: 'bi-airplane', label: leaveLabel(), action: function () { markLeave(forWhom(), day.date, load); } },
                 '-',
                 { icon: 'bi-calendar-week', label: t('open_board_week'), action: function () { window.location.href = CFG.urls.board + '?from=' + day.date + (state.person_id ? '&person=' + state.person_id : ''); } }
             ];
@@ -38734,6 +38739,14 @@
         } else {
             toast(t('plan_saved'), 'success');
         }
+    }
+
+    // One day written as leave from a day's menu.
+    function markLeave(people, date, onDone) {
+        api('ws_event_save', { kind: 'leave', scope: 'people', people: people, start: date, end: date, all_day: 1 }).then(function (answer) {
+            planItemSaved(answer);
+            onDone();
+        }).catch(fail);
     }
 
     // The plan item form: a meeting, a visit, leave, a holiday. Built from

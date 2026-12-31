@@ -21,7 +21,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 ## How is it kept?
 - `ws_step_assist_normalize()` keys `areas` (every area, a missing or unknown level takes its default), `scope`, `never`, `tier3` (true only, default false). A box without `areas` is "Content editor". One that lacks only an area added later (`ws_assist_areas_late()`: makes, page_design) has there what its preset means, off with levels of its own; the tab reads the same maps.
 - `scope`: `records` {forms: custom form page ids, ≤50}, a page area {folder}, `translations` {languages}; nothing chosen, no key. The tab sets them in Narrow: form chips from the list's form sources, the folder from `ws_assist_folders_offered()` (the Pages list's folder choices for the person).
-- `never` [{type, id, label}] ≤50, added by searching `ws_ref_search` over page, form, product, file. The site's list (`ws_assist_site_settings()['never']`) shows as chips marked "site", not removable here.
+- `never` [{type, id, label}] ≤50, added by searching `ws_ref_search` over page, form, product, file. The site's list (`ws_assist_site_settings()['never']`) shows above the box's own under "The site's list", not removable here.
 
 ## In which order does the gate decide?
 - `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (`-never-owner.md`): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).

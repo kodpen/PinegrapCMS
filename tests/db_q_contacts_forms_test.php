@@ -58,7 +58,7 @@ function db_q_contacts_forms_test_calls($path)
 			continue;
 		}
 
-		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q'), true)) {
+		if ($token[0] !== T_STRING || !in_array($token[1], array('mysqli_query', 'db_q', 'pg_contact_insert'), true)) {
 			continue;
 		}
 
@@ -110,7 +110,8 @@ function db_q_contacts_forms_test_calls($path)
 
 		$calls[] = array(
 			'line' => $token[2],
-			'call' => $token[1],
+			// A contact written with values goes to db_q() inside pg_contact_insert().
+			'call' => ($token[1] === 'pg_contact_insert') ? (isset($arguments[1]) ? 'db_q' : 'db') : $token[1],
 			'text' => $sql,
 			'sql' => $sql_argument,
 			'values' => isset($arguments[1]) ? $arguments[1] : '',
@@ -158,7 +159,7 @@ function db_q_contacts_forms_test_files()
 // Clause variables a raw query may still be completed by.
 function db_q_contacts_forms_test_built($text)
 {
-	return (bool) preg_match('/\$(sql_affiliate|sql_file_id|sql_image|where|my_contacts_where|sql_form_editor|sql_data_joins|form_type_filter|sql_upload_folder_id|sql_translate_values|sql_upload_folder_id_value|sql_translate_values_value|data_list|sql_design|sql_size|sql_social_networking_position|system_theme_properties_for_sql|in_list|quoted_v4|date_type_column)\b/', $text);
+	return (bool) preg_match('/\$(contact_values|sql_affiliate|sql_file_id|sql_image|where|my_contacts_where|sql_form_editor|sql_data_joins|form_type_filter|sql_upload_folder_id|sql_translate_values|sql_upload_folder_id_value|sql_translate_values_value|data_list|sql_design|sql_size|sql_social_networking_position|system_theme_properties_for_sql|in_list|quoted_v4|date_type_column)\b/', $text);
 }
 
 function test_db_q_contacts_forms_value_queries_use_db_q()

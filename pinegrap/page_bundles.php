@@ -50,7 +50,7 @@ $shell = function () use (&$heading, &$crumbs) {
         'icon' => 'page',
         'heading' => $heading,
         'heading_description' => lang('Prepare several pages as drafts, look at them together and publish them at one moment. A bundle holds new pages and copies of pages on the site. Their layouts wait until the bundle is published; a change to a design\'s styles goes on the site as soon as it is saved.'),
-        'help' => 'visual-page-editor#editor',
+        'help' => 'visual-page-editor#publish-bundles',
         'breadcrumb' => $crumbs,
     ));
 };

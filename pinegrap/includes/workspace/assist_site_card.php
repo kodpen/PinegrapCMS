@@ -5,10 +5,11 @@
  * Workspace - the Site Settings card "Assistant jobs in flows" (Assistants
  * and agents): the site's settings for the "Complete with an assistant" box
  * (assist_site.php) as rows of a name, one line of help and the control at
- * the row's end, "Do not touch" with the drawer that edits it, and the
- * day's count with "Stop all". The fields are named ws_assist_* and join
+ * the row's end, and the day's count with "Stop all"; and the card "Do not
+ * touch", the site's list of records no assistant job changes, with the
+ * drawer that edits it. The fields are named ws_assist_* and join
  * the settings form by its id; includes/settings/workspace_assistants.save.php
- * reads them through ws_assist_site_input(). An administrator's card: for
+ * reads them through ws_assist_site_input(). An administrator's cards: for
  * anybody else the fields are drawn disabled and not posted.
  *
  * @author      Erdal Güral (Kodpen)
@@ -21,11 +22,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The drawer "Do not touch" opens from the card. */
+/** The drawer that edits the card "Do not touch". */
 define('WS_ASSIST_SITE_NEVER_DRAWER', 'pgset-ws-assist-never');
 
 /**
- * What the card shows, read once: the settings, the day's count, the
+ * What the two cards show, read once: the settings, the day's count, the
  * "Do not touch" entries with their names as the viewer reads them, and
  * the ready areas an outside assistant may be given.
  *
@@ -39,13 +40,6 @@ function ws_assist_site_card_values($viewer, $form)
         return null;
     }
 
-    $never = array();
-
-    foreach (ws_assist_site_settings()['never'] as $entry) {
-        $ref = ws_assist_record_ref($viewer, (string) $entry['type'], (int) $entry['id']);
-        $never[] = array('key' => $entry['type'] . ':' . (int) $entry['id'], 'label' => $ref ? (string) $ref['label'] : '#' . (int) $entry['id']);
-    }
-
     $areas = array();
 
     foreach (ws_assist_areas() as $key => $area) {
@@ -57,7 +51,7 @@ function ws_assist_site_card_values($viewer, $form)
     return array(
         'settings' => ws_assist_site_settings(),
         'today'    => ws_assist_site_today(),
-        'never'    => $never,
+        'never'    => ws_assist_site_never_named($viewer),
         'areas'    => $areas,
         'admin'    => ((int) $viewer['role'] === 0),
         'form'     => (string) $form,
@@ -67,7 +61,7 @@ function ws_assist_site_card_values($viewer, $form)
 /**
  * The card's markup. Pure but for lang().
  *
- * @param array $v ws_assist_site_card_values() (in_dialog added)
+ * @param array $v ws_assist_site_card_values()
  * @return string HTML
  */
 function ws_assist_site_card_html($v)
@@ -110,16 +104,6 @@ function ws_assist_site_card_html($v)
                         <span class="d-inline-flex align-items-center gap-2"><input type="checkbox" class="pg-checkbox" name="ws_assist_outside_areas[]" value="' . h($key) . '" id="ws_assist_outside_' . h($key) . '"' . (in_array($key, $s['outside_areas'], true) ? ' checked' : '') . $off . '><label class="pg-text-2" for="ws_assist_outside_' . h($key) . '">' . h($label) . '</label></span>';
     }
 
-    $chips = '';
-
-    foreach ((array) $v['never'] as $entry) {
-        $chips .= '<span class="pg-pill pg-tone-gray">' . h($entry['label']) . '</span>';
-    }
-
-    $listed = count((array) $v['never']);
-    $never_line = lang('An assistant job in a flow reads these records at most and never changes them') . ' · '
-        . (($listed > 0) ? lang(array('string' => 'On the list: {var:1}', 'vars' => $listed)) : lang('None yet'));
-    $open = ($v['in_dialog'] ?? false) ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"';
     $today = (array) $v['today'];
     $stop = '<button type="submit" name="ws_assist_stop_all" value="1" form="' . $form . '" class="pg-button pg-button-danger pg-button-sm"'
         . (($admin && ((int) ($today['open'] ?? 0) + (int) ($today['carries'] ?? 0) > 0)) ? '' : ' disabled')
@@ -149,10 +133,6 @@ function ws_assist_site_card_html($v)
                     <div class="pg-value-row flex-wrap gap-3 ws-assist-site-areas"' . (($s['outside'] === 'areas') ? '' : ' hidden') . ' role="group" aria-label="' . h(lang('Chosen areas')) . '">' . $checks . '
                     </div>
                     <div class="pg-value-row">
-                        <span class="pg-value-row-text"><span class="pg-value-row-name">' . h(lang('Do not touch')) . '</span><span class="pg-value-row-line">' . h($never_line) . '</span>' . (($chips !== '') ? '<span class="pg-value-row-line d-flex flex-wrap gap-2 mt-1">' . $chips . '</span>' : '') . '</span>
-                        ' . ($admin ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" ' . $open . ' data-bs-target="#' . WS_ASSIST_SITE_NEVER_DRAWER . '" aria-controls="' . WS_ASSIST_SITE_NEVER_DRAWER . '">' . h(lang('Edit')) . '</button>' : '') . '
-                    </div>
-                    <div class="pg-value-row">
                         <span class="pg-value-row-text"><span class="pg-value-row-name">' . h(lang('Today')) . '</span><span class="pg-value-row-line">' . h(ws_assist_site_today_line($today)) . '</span></span>
                         ' . $stop . '
                     </div>
@@ -161,6 +141,89 @@ function ws_assist_site_card_html($v)
             </div>
         </div>
     </div>';
+}
+
+/**
+ * A record of the list as a row: its kind's icon, its name, its kind. Pure
+ * but for lang().
+ *
+ * @param array $entry one of ws_assist_site_never_named()
+ * @return string HTML
+ */
+function ws_assist_never_row_html($entry)
+{
+    $kinds = array(
+        'page'    => array('bi-file-richtext', lang('Page')),
+        'form'    => array('bi-ui-checks', lang('Form')),
+        'product' => array('bi-box-seam', lang('Product')),
+        'file'    => array('bi-file-earmark', lang('File')),
+    );
+    $kind = $kinds[$entry['type']] ?? array('bi-lock', '');
+
+    return '
+                    <div class="pg-value-row"><span class="pg-icon-tile pg-tone-gray" aria-hidden="true"><i class="bi ' . $kind[0] . '"></i></span>'
+        . '<span class="pg-value-row-text"><span class="pg-value-row-name">' . h($entry['label']) . '</span>' . (($kind[1] !== '') ? '<span class="pg-value-row-line">' . h($kind[1]) . '</span>' : '') . '</span></div>';
+}
+
+/**
+ * The card "Do not touch": what the site's list does and who may add to it,
+ * its records, five of them, and Edit. Pure but for lang().
+ *
+ * @param array  $v    ws_assist_site_card_values() (keeper added: the Site
+ *                     keeper is offered here)
+ * @param string $all  set to every row when the list is cut, '' otherwise
+ * @return string HTML
+ */
+function ws_assist_never_card_html($v, &$all = '')
+{
+    $all = '';
+    $rows = array_map('ws_assist_never_row_html', array_values((array) $v['never']));
+    $help = !empty($v['keeper'])
+        ? lang('The assistant jobs of flows and the Site keeper read these records and never change them. A flow\'s box and a duty of the Site keeper can only add to this list.')
+        : lang('The assistant jobs of flows read these records and never change them. A flow\'s box can only add to this list.');
+
+    if (count($rows) > 5) {
+        $all = '<div class="pg-card-inner">' . implode('', $rows) . '</div>';
+    }
+
+    return '
+    <div id="pgset-ws-never" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">' . h(lang('Do not touch')) . '</div>
+            <div class="card-body">
+                <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+                    <p class="pg-text-2 fg-secondary mb-0">' . h($help) . '</p>
+                    ' . (!empty($v['admin']) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm flex-shrink-0" data-bs-toggle="drawer" data-bs-target="#' . WS_ASSIST_SITE_NEVER_DRAWER . '" aria-controls="' . WS_ASSIST_SITE_NEVER_DRAWER . '">' . h(lang('Edit')) . '</button>' : '') . '
+                </div>
+                <div class="pg-card-inner">' . ($rows ? implode('', array_slice($rows, 0, 5)) : '<div class="pg-value-row pg-text-meta">' . h(lang('No record yet')) . '</div>') . '
+                </div>
+                ' . ws_assistants_show_all_html('ws-never', count($rows)) . '
+                ' . (!empty($v['admin']) ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can change this.')) . '</div>') . '
+            </div>
+        </div>
+    </div>';
+}
+
+/**
+ * The folded row of "Do not touch": how many records are on it. Pure but
+ * for lang().
+ *
+ * @param int $count
+ * @return array line, pill, attention
+ */
+function ws_assistants_fold_never($count)
+{
+    $count = (int) $count;
+
+    if ($count === 0) {
+        $line = lang('No record yet');
+    } elseif ($count === 1) {
+        $line = lang('1 record is read and never changed');
+    } else {
+        $line = lang(array('string' => '{var:1} records are read and never changed', 'vars' => $count));
+    }
+
+    return array('line' => $line, 'pill' => null, 'attention' => false);
 }
 
 /**
@@ -180,7 +243,7 @@ function ws_settings_assist_never_drawer($v, $in_dialog)
 
     foreach ((array) $v['never'] as $index => $entry) {
         $rows .= '
-                        <div class="pg-value-row"><input type="checkbox" class="pg-checkbox" form="' . $form . '" name="ws_assist_never[]" value="' . h($entry['key']) . '" id="ws_assist_never_' . (int) $index . '" checked>'
+                        <div class="pg-value-row"><input type="checkbox" class="pg-checkbox" form="' . $form . '" name="ws_assist_never[]" value="' . h($entry['type'] . ':' . (int) $entry['id']) . '" id="ws_assist_never_' . (int) $index . '" checked>'
             . '<label class="pg-value-row-text pg-text-2" for="ws_assist_never_' . (int) $index . '">' . h($entry['label']) . '</label></div>';
     }
 

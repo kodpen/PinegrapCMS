@@ -21,7 +21,7 @@ module: agent_guide_content_recipes
 
 ## When are the picture's words listed for translation?
 - At the page's or record's save, or the first visit in another language (`core/picture-text-record-rows.md`). A record sent with `complete` false lists them once it is saved complete, so `translations_strings_list` with group `pictures` is empty until then.
-- An article's only when a list or record widget of its form has "Include the contents in translation" on (`translate_records`, off by default, no tool sets it) and the texts were scanned after that ("Scan for new texts" or `translations_refresh`). An article saved earlier is saved again, or opened in the other language.
+- An article's only when a list or record widget of its form has "Include the contents in translation" on (`translate_records`: on in a new widget of a collection, `designer/widget-translated-by-default.md`; else off, and no tool sets it) and the texts were scanned after that ("Scan for new texts" or `translations_refresh`). An article saved earlier is saved again, or opened in the other language.
 - Without the switch nothing is listed and no error is given (confirmed 1, 2026-12-30); the recipe says the same of the article's own texts, and the Translations screen names the form (`ui/translations-screen-records-left-out.md`).
 
 ## Were the steps carried out?

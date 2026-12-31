@@ -113,16 +113,15 @@ function test_audit_approve_affiliate_is_recorded()
 	pg_assert_true(($read < $update) && ($update < $record), 'read before the update, record after it');
 }
 
-// The campaign's new recipient contact gets a create line, its id read before the line's own insert.
+// The campaign's new recipient contact gets a create line under the id the insert answered.
 function test_audit_email_campaign_recipient_contact_is_recorded()
 {
 	// The create screen and POST /campaigns pick recipients through
 	// includes/fn/email_campaign_create.php.
 	$source = audit_contact_writers_test_source('includes/fn/email_campaign_create.php');
-	$insert = strpos($source, 'INSERT INTO contacts');
-	$id = strpos($source, '$new_contact_id = (int) mysqli_insert_id(db::$con);');
+	$insert = strpos($source, '$new_contact_id = pg_contact_insert(');
 	$record = strpos($source, "pg_audit_record('create', 'contacts', \$new_contact_id);");
 
-	pg_assert_true(($insert !== false) && ($id !== false) && ($record !== false), 'insert, id and record');
-	pg_assert_true(($insert < $id) && ($id < $record), 'id read after the insert, record after it');
+	pg_assert_true(($insert !== false) && ($record !== false), 'insert and record');
+	pg_assert_true($insert < $record, 'the record has the id of the insert');
 }
