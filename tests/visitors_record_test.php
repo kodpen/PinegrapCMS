@@ -171,3 +171,17 @@ function test_visitors_record_long_name_breaks_on_a_phone()
 
 	pg_assert_true(preg_match('/#button_bar\.pg-visitors-record-head \.pg-title-screen \{\s*overflow-wrap: anywhere;/', $css) === 1);
 }
+
+function test_visitors_record_uncounted_days_have_no_line()
+{
+	$period = visitors_record_test_period('7d');
+	$series = array('2026-11-15' => array('visits' => 3, 'page_views' => 2));
+	$own = array('measures' => array('visits' => 'Views', 'page_views' => 'Clicks'));
+	$lines = function ($previous) use ($period, $series, $own) {
+		return substr_count(pg_visitors_overview_traffic($period, $series, $previous, $own), '"dashed":true');
+	};
+
+	pg_assert_same(2, $lines(pg_visitors_record_known($series, true, false)));
+	pg_assert_same(1, $lines(pg_visitors_record_known($series, false, false)), 'the views alone: the clicks were not counted');
+	pg_assert_same(0, $lines(pg_visitors_record_known($series, false, true)), 'by device the views are the counter\'s too');
+}

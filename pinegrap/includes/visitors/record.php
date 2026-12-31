@@ -270,6 +270,28 @@ function pg_visitors_record_series(array $stats, array $days, $views, $first, $l
 }
 
 /**
+ * The earlier series without the figures the counter does not know for those
+ * days, so no line of zeros is drawn for them. Pure.
+ *
+ * @param array $series  pg_visitors_record_series() of the earlier period
+ * @param bool  $counted the counter knows the earlier period
+ * @param bool  $views   the views are the counter's too
+ * @return array
+ */
+function pg_visitors_record_known(array $series, $counted, $views)
+{
+    if ($counted) {
+        return $series;
+    }
+
+    return $views ? array() : array_map(function ($bucket) {
+        unset($bucket['page_views']);
+
+        return $bucket;
+    }, $series);
+}
+
+/**
  * What a clicked element is, in small letters after its name: a link of the
  * navigation is the menu's. Pure.
  *
@@ -574,7 +596,7 @@ function pg_visitors_record(array $period, array $user, array $asked)
         $chart = pg_visitors_overview_traffic(
             $period,
             pg_visitors_record_series($now['stats'], $sums['days'], $by_device, $period['from'], $period['to'], $period['grain']),
-            $period['compare'] ? pg_visitors_record_series(pg_visitors_record_earlier($views, $period), $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']) : array(),
+            $period['compare'] ? pg_visitors_record_known(pg_visitors_record_series(pg_visitors_record_earlier($views, $period), $old['days'], $by_device, $period['previous_from'], $period['previous_to'], $period['grain']), $matched, $by_device) : array(),
             array('id' => 'pg_visitors_record_chart', 'title' => lang('Views'), 'measures' => $measures)
         );
     }

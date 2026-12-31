@@ -217,7 +217,8 @@ function pg_visitors_overview_figures(array $figures, array $period)
  *
  * @param array $period   pg_visitor_period()
  * @param array $series   pg_visitor_traffic() of the period
- * @param array $previous the same of the earlier period, array() for none
+ * @param array $previous the same of the earlier period, array() for none; a
+ *                        measure its buckets do not hold has no dashed line
  * @param array $own      what another tab words or adds itself
  * @return string HTML
  */
@@ -236,7 +237,7 @@ function pg_visitors_overview_traffic(array $period, array $series, array $previ
     foreach ($measures as $figure => $label) {
         $chart['series'][] = array('label' => $label, 'group' => $figure, 'data' => pg_visitors_traffic_values($series, $figure, count($keys), pg_visitors_traffic_cut($period)));
 
-        if ($previous) {
+        if ($previous && isset(reset($previous)[$figure])) {
             $chart['series'][] = array(
                 'label'  => lang(array('string' => '{var:1}, earlier period', 'vars' => array($label))),
                 'group'  => $figure,
