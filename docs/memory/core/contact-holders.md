@@ -25,7 +25,7 @@ module: contacts, contact_merge_move
 - Not covered by the test: a typed column under another name (`record_id` with a new kind). Add by hand.
 
 ## What about the ERP mirror?
-- `mirror` (`erp_accounts`: `contacts.erp_account_id`, as `erp_account_link_contact()` keeps it): set on the contact that stays when the account moves to it.
+- `mirror` (`erp_accounts`: `contacts.erp_account_id`, as `erp_account_link_contact()` keeps it): set on the contact that stays for the account that moves to it, only then.
 
 ## Which columns does the merge read?
 - `pg_contact_merge_select()`, one list for both merge screens (`core/contact-merge-columns.md`).

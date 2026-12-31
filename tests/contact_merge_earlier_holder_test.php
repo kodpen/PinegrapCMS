@@ -81,6 +81,74 @@ function test_contact_merge_counts_what_it_leaves()
 	pg_assert_same(array('erp_accounts'), array_keys($got['conflicts'][1]), 'one of the contact that stays counts as it did');
 }
 
+function test_contact_merge_moves_an_older_account_its_card_names()
+{
+	$got = _contact_merge_earlier_run();
+
+	if ($got === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$named = $got['named'];
+	pg_assert_same(array(4 => 40, 5 => 42, 7 => 44), $named['accounts'], 'named by the card: moves; not named: stays');
+	pg_assert_same(array(array(5)), $named['left'], 'only the one that stays is counted');
+	pg_assert_same(array(40 => 4, 44 => 0), $named['cards'], 'the card that stays names the account that moved, never an earlier holder\'s under its own number');
+	pg_assert_same(array(), $named['one_moves'], 'one moves and one stays: merged');
+	pg_assert_same(array(41, 43), array_values($named['two_move']['erp_accounts'] ?? array()), 'two that would both move: refused');
+}
+
+/**
+ * Every function that writes contacts.erp_account_id, as file: function.
+ */
+function _contact_card_account_writers()
+{
+	$found = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		if ($file->getExtension() !== 'php') {
+			continue;
+		}
+
+		$source = str_replace("\r", '', (string) file_get_contents($file->getPathname()));
+
+		if ((strpos($source, 'erp_account_id') === false) && (strpos($source, "['mirror']") === false)) {
+			continue;
+		}
+
+		// Cut at every top-level function; the first part is the file's own code.
+		foreach (preg_split('/^(?=function )/m', $source) as $part) {
+			if (!preg_match('/\b(UPDATE|INTO)\s+`?contacts`?[\s(]|\bpg_contact_insert\(/i', $part) || !preg_match('/erp_account_id|\[\'mirror\'\]/', $part)) {
+				continue;
+			}
+
+			$name = preg_match('/^function (\w+)/', $part, $match) ? $match[1] : '';
+			$found[] = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1)) . ': ' . $name;
+		}
+	}
+
+	sort($found);
+
+	return $found;
+}
+
+/**
+ * An account older than the day of its contact number is today's holder's
+ * when their card names it (pg_contact_since_account_older()). That holds
+ * only while nothing copies the link from erp_accounts.contact_id onto the
+ * card: under a number given again that column may still be an earlier
+ * holder's. A new writer goes on this list once it writes the card for an
+ * account that is the contact's by its own act, never from that column.
+ */
+function test_contact_card_account_has_a_closed_list_of_writers()
+{
+	pg_assert_same(array(
+		'includes/erp/accounts.php: erp_account_for_contact',
+		'includes/erp/accounts.php: erp_account_link_contact',
+		'includes/fn/contact_merge_move.php: pg_contact_holders_move',
+	), _contact_card_account_writers(), 'who writes contacts.erp_account_id: the rule for an older account rests on this list');
+}
+
 function test_contact_merge_trail_does_not_hand_the_left_records_on()
 {
 	$got = _contact_merge_earlier_run();

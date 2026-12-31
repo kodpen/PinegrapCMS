@@ -19,7 +19,12 @@ module: contact_merge_move
 - No day of its own: a campaign recipient (`email_recipients`) stays when the number was given again; a workspace table link takes its row's `created_at`, an assist item its `started_at`, a workflow box result the start of its run.
 - An order without a day stays, except a fee order, dated by its form or booking.
 - What a nightly job recalculates (`customer_rhythm`, scores) is not counted.
-- The ERP account goes by its own day too; one that stays does not refuse the merge.
+
+## Which ERP account moves?
+- Architect (2026-12-31): one newer than the day of its number, or one the merged contact's own card names (`contacts.erp_account_id`); the card of the contact that stays is turned to it. An older one no card names stays and is counted.
+- `pg_contact_since_account_older()` (`contact_number_since.php`) is that condition; whoever reads ERP accounts by contact number asks it too.
+- One that will move still refuses a merge of two accounts; one that stays under a merged number does not. An account under the number of the contact that stays always counts.
+- The rule rests on who writes `contacts.erp_account_id`: a closed list in the test. Nothing may copy the link from `erp_accounts.contact_id` onto the card; the merge writes the card only for the account that moves.
 
 ## What about the trail after a merge?
 - The merged number gets a `delete` line at the merge, so whoever had it later would start at the merge: nothing left behind becomes theirs.

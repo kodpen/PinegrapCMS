@@ -114,7 +114,26 @@ $row = db::$con->prepare('INSERT INTO ws_wtable_rows VALUES (?, 1, 1, ?, ?, 0)')
 $row->execute(array(1, '{"1":{"kind":"contact","id":7},"2":{"kind":"contact","id":9}}', 100));
 $row->execute(array(2, '{"1":{"kind":"contact","id":7}}', 700));
 
+// 41, 42, 43 and 44 were Ben's until 500 and have an account from before it;
+// the cards of 41 and 43 name theirs. 40 and 44 stay in a merge.
+db::$con->exec("INSERT INTO contacts VALUES (40, 'zoe@example.test', 'Zoe', 'Holder', 0), (41, 'zoe@example.test', 'Zoe', 'Holder', 4), (42, 'zoe@example.test', 'Zoe', 'Holder', 0), (43, 'zoe@example.test', 'Zoe', 'Holder', 6), (44, 'zoe@example.test', 'Zoe', 'Holder', 0), (45, 'zoe@example.test', 'Zoe', 'Holder', 0)");
+db::$con->exec("INSERT INTO erp_accounts VALUES (4, 41, 100), (5, 42, 100), (6, 43, 100), (7, 44, 100)");
+
+foreach (array(41, 42, 43, 44) as $id) {
+	db_q("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json, after_json, request_id) VALUES (500, 'contact', ?, 'delete', 'ben@example.test', '{\"first_name\":\"Ben\"}', '', 'old')", array($id));
+}
+
 $out = array();
+$out['named'] = array(
+	'left'      => array_column(pg_contact_merge_left(array(41, 42)), 'ids'),
+	'one_moves' => earlier_holder_conflicts(array(40, 41, 42)),
+	'two_move'  => earlier_holder_conflicts(array(40, 41, 43)),
+);
+pg_contact_holders_move(array(41, 42), 40);
+pg_contact_holders_move(array(45), 44);
+$out['named']['accounts'] = array_map('intval', array_column(db_items('SELECT id, contact_id FROM erp_accounts WHERE id IN (4, 5, 7) ORDER BY id'), 'contact_id', 'id'));
+$out['named']['cards'] = array_map('intval', array_column(db_items('SELECT id, erp_account_id FROM contacts WHERE id IN (40, 44) ORDER BY id'), 'erp_account_id', 'id'));
+db::$con->exec('DELETE FROM erp_accounts WHERE id > 3');
 $left = pg_contact_merge_left(array(7, 9));
 $out['left'] = array_map(function ($entry) { return $entry['ids']; }, $left);
 $out['records'] = pg_contact_merge_left_records($left);
