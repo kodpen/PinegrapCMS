@@ -606,3 +606,28 @@ function test_form_payment_way_back_of_a_service_that_finishes_nothing()
 		pg_assert_contains("\$_GET['mode'] === 'payment_back'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
+
+// "If you have just paid" stands over a payment nobody has the result of, not
+// beside the service's own refusal of it.
+function test_form_payment_may_be_paid_note()
+{
+	$order = array('transaction_id' => 'pi_1');
+	$refused = pg_payment_answer('complete', array('success' => false, 'error' => 'Your card could not be verified.'));
+	$unanswered = pg_payment_answer('complete', array('success' => false, 'unclear' => true, 'error' => 'No answer', 'state' => array('payment_intent' => 'pi_1')));
+	$waiting = pg_payment_answer('complete', array('success' => false, 'error' => 'Session could not be verified.', 'state' => array('a' => 1)));
+
+	pg_assert_true(pg_form_payment_may_be_paid($order, array()), 'sent away, no result');
+	pg_assert_false(pg_form_payment_may_be_paid(array('transaction_id' => ''), array()), 'never sent away');
+	pg_assert_same('pi_1', pg_form_payment_refused_id($order, $refused));
+	pg_assert_false(pg_form_payment_may_be_paid($order, array('refused' => pg_form_payment_refused_id($order, $refused))), 'refused');
+	pg_assert_true(pg_form_payment_may_be_paid($order, array('refused' => pg_form_payment_refused_id($order, $unanswered))), 'no answer');
+	pg_assert_true(pg_form_payment_may_be_paid($order, array('refused' => pg_form_payment_refused_id($order, $waiting))), 'the wait goes on');
+	pg_assert_true(pg_form_payment_may_be_paid(array('transaction_id' => 'pi_2'), array('refused' => 'pi_1')), 'another payment since');
+
+	// The form's fee and the booking's deposit both ask.
+	foreach (array('form_payment_step.php', 'booking_deposit_pay.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		pg_assert_contains("\$pending['refused'] = pg_form_payment_refused_id(\$order, \$answer);", $source, $file);
+		pg_assert_contains('if (pg_form_payment_may_be_paid($order, $pending)) {', $source, $file);
+	}
+}

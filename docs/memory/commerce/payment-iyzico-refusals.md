@@ -10,13 +10,14 @@ description: iyzico card refusals (PR #8517): the visitor sentence by error code
 - `plain`: a lost or stolen card and a fraud suspicion (10041, 10043, 10034), and a code that is not a bank's. The sentence stays "Payment could not be verified. Please try again." on the return and "Payment failed. Please try again." on the direct payment.
 - A code joins the card-side list only when iyzico's error list says the cardholder settles it; an unlisted code is `other`, which is never wrong.
 - Pay With Iyzico and the stored-card renewals keep their own sentences.
+- A payment that could not be started: "Payment could not be initiated… (iyzico's reason)"; refused keys (1000, 1001) "This payment method is not available.", iyzico not reached (`curl_<n>`) "The payment service could not be reached." (`pg_payment_iyzico_shop_error()`).
 
 ## Why does the sentence follow the code?
 - Owner (2026-11-10): a refusal is told by its code as above. "Payment could not be verified. Please try again." sent the visitor back to the same card, and an `other` code must not send them to their bank.
-- The symptom: a visitor's debit card was refused with 10202 on the return. The iyzico panel showed the POS bank's own answer, 0962 "virtual POS undefined or closed": the terminal iyzico routed the payment to, not the card.
+- A debit card was refused with 10202. The iyzico panel showed the POS bank's own answer, 0962 "virtual POS undefined or closed": the terminal iyzico routed the payment to, not the card.
 
 ## What does the Site Log keep?
-- One line per refusal (`pg_payment_iyzico_refusal_log()`): order number, code, error group, message, payment id, conversation id, and on the return the posted mdStatus. An empty value is `-`.
+- One line per refusal (`pg_payment_iyzico_refusal_log()`): order number, code, error group, message, payment id, conversation id, and on the return the posted mdStatus. Empty: `-`.
 - An `other` code adds a second line: the bank's own answer is on the payment's detail in the iyzico panel. iyzico's answer to the request does not carry it, so the payment id in the first line is what finds it.
 
 ## What does the 3-D Secure return do with a failed verification?
@@ -26,7 +27,7 @@ description: iyzico card refusals (PR #8517): the visitor sentence by error code
 - The `signature` is not checked: a forged failure only ends the visitor's own attempt before any charge, and iyzico refuses a forged success.
 
 ## What was not verified?
-- What iyzico answers to a payment asked for after a failed verification: no sandbox run (test cards 4131111111111117 and 4141111111111115 post mdStatus 0 and 4). The stop follows iyzico's documentation: a payment is taken only after a successful verification.
+- What iyzico answers to a payment asked for after a failed verification: no sandbox run (test cards 4131111111111117 and 4141111111111115 post mdStatus 0 and 4). iyzico's documentation: a payment is taken only after a successful verification.
 
 ## Tests
 - `tests/payment_iyzico_threeds_return_test.php` (kinds, sentences, log lines, the failed verification, mdStatus meanings), `tests/payment_iyzico_test.php` (the direct payment).

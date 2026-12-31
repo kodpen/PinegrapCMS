@@ -19,7 +19,7 @@ module: subscriptions
 - The cards of the customer's other subscriptions stand in the same wallet: which one a renewal follows after a change is in `subscriptions-iyzico-replaced-card.md`.
 
 ## What does a failure say?
-- iyzico's refusal: "Your card could not be saved (iyzico's reason). Please try again or use another card." No answer, an unreadable one or one without a token: the same sentence without a reason. Never `unclear`, as no money moved. One Site Log line gives the order, the code and the message.
+- iyzico's refusal: "Your card could not be saved (iyzico's reason). Please try again or use another card." No answer, an unreadable one or one without a token: the same sentence without a reason. Keys iyzico refuses (1000, 1001): "This payment method is not available." Never `unclear`, as no money moved. One Site Log line gives the order, the code and the message.
 - The typed number is cut out of iyzico's own words (`pg_payment_iyzico_without_card()`), also when written in groups: sentence, log and `raw` never hold it.
 
 ## Is the card checked with the bank?

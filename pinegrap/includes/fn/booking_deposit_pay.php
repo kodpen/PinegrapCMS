@@ -401,7 +401,7 @@ function pg_booking_pay_html()
           . '<input type="hidden" name="pg_booking_pay_page" value="' . h((string) ($pending['page'] ?? '')) . '">'
           . '<p>' . h(pg_booking_pay_line(db_item("SELECT status, hold_until, start_at FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1"), time())) . '</p>';
 
-    if ((string) ($order['transaction_id'] ?? '') !== '') {
+    if (pg_form_payment_may_be_paid($order, $pending)) {
         $html .= '<div class="alert alert-info" role="status">' . h(lang('If you have just paid, the payment may take a moment to be confirmed. Reload this page before paying again.')) . '</div>';
     }
 
@@ -755,6 +755,7 @@ function pg_booking_pay_return()
 
     $answer = pg_payment_call($key, 'complete', array($order, (int) $order['total'], $_POST, $pending['state']));
     $pending['state'] = $answer['state'];
+    $pending['refused'] = pg_form_payment_refused_id($order, $answer);
     pg_booking_pay_pending_set($pending);
 
     pg_booking_pay_respond(pg_form_payment_answered($order, (string) $order['payment_method'], $answer, $key, true));
