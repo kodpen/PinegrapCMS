@@ -3043,7 +3043,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
         // A chosen run's mail that would not go now, as the run says it.
         if (($kind === 'email') && $known && (($config['recipient'] ?? '') !== 'group')) {
-            $not_due = ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, array())['not_due'];
+            $not_due = ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, (($config['recipient'] ?? '') === 'record_person') ? $person : array())['not_due'];
 
             if ($not_due !== '') {
                 return array('outcome' => 'done', 'said' => $not_due, 'idle' => true) + $answer;

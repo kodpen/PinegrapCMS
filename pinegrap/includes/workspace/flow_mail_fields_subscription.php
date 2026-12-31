@@ -79,6 +79,12 @@ function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
     $row = (($id > 0) && pg_subscriptions_ready()) ? db_item("SELECT * FROM subscriptions WHERE id = '" . $id . "'") : null;
     $first = is_array($row) ? pg_subscription_renewal_first_order($row) : null;
 
+    // Only the customer's own mail stops: a notice to anybody else says what
+    // happened, whatever became of the order.
+    if (empty($to['person']) && (!$first || !ws_step_record_get_read($owner, 'order', (int) $row['order_id']))) {
+        return array('fields' => ws_flow_mail_subscription_empty_fields($event));
+    }
+
     if (!$first) {
         return array('not_due' => lang('The subscription or the order it began with is no longer there, so nothing was sent.'));
     }
@@ -108,6 +114,22 @@ function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
         'unless_named' => (!empty($to['person']) && ($event === 'subscription.failed')) ? array('subscription_card_reason') : array(),
         'not_due'      => '',
     );
+}
+
+/**
+ * The fields of a mail that may tell nothing of the subscription: each there
+ * and empty, so no name stays as typed and a [[...||...]] block takes its else
+ * part. The order's number is left to the event's own value of that name.
+ * Pure.
+ *
+ * @param string $event
+ * @return array replace_variables() fields
+ */
+function ws_flow_mail_subscription_empty_fields($event)
+{
+    return array_values(array_filter(ws_flow_mail_subscription_fields($event, array(), array(), null), function ($field) {
+        return $field['name'] !== 'order_number';
+    }));
 }
 
 /**

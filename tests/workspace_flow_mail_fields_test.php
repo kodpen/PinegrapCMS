@@ -137,13 +137,46 @@ function test_workspace_flow_mail_fields_not_due()
 	pg_assert_same(null, $gone['mail'], 'the first order gone: no mail');
 	pg_assert_same('The subscription or the order it began with is no longer there, so nothing was sent.', $gone['not_due']);
 
-	$refused = workspace_flow_mail_fields_sent(array('readable' => false, 'config' => array('recipient' => 'typed')));
+	$refused = workspace_flow_mail_fields_sent(array('readable' => false, 'account' => '', 'payload' => array('customer_id' => 5)));
 	pg_assert_same(null, $refused['mail'], 'the owner may not read the order: no mail');
 	pg_assert_contains('may not read the record', $refused['not_due']);
 
 	$steps = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php');
 	pg_assert_contains("ws_flow_step_settle(\$step, 'running', 'done', 'done', \$action['not_due'], array('sent' => 0));", $steps, 'the run says it and goes on');
 	pg_assert_contains("return array('outcome' => 'done', 'said' => \$not_due, 'idle' => true) + \$answer;", $steps, 'and so does a try');
+	pg_assert_contains("ws_flow_mail_campaign_action(\$action, \$config, \$owner, \$run, \$values, ((\$config['recipient'] ?? '') === 'record_person') ? \$person : array())['not_due'];", $steps, 'which knows who the box writes to');
+}
+
+// A notice to an address typed in the box, or to a group, goes whatever
+// became of the order: the fields are empty, and nothing of an order the
+// owner may not read is in it.
+function test_workspace_flow_mail_fields_a_notice_to_others_goes_on()
+{
+	$cases = array(
+		'the first order gone'          => array('item' => false),
+		'the subscription gone'         => array('row' => null),
+		'an order the owner cannot read' => array('readable' => false),
+	);
+
+	foreach ($cases as $case => $over) {
+		foreach (array('subscription.failed', 'subscription.renewed', 'subscription.cancelled') as $event) {
+			$world = workspace_flow_mail_fields_world(array('event' => $event, 'payload' => array('order_number' => 'S-7')));
+			$world['config']['recipient'] = 'typed';
+			$world['config']['subject'] = 'Notice [[^^subscription_product^^||about a subscription]]';
+			$world['config']['body'] .= ' why=^^subscription_card_reason^^ start=^^product_name^^';
+			$sent = pg_test_flow_mail_fields_run(array_merge($world, $over));
+
+			if ($sent === null) {
+				return;
+			}
+
+			$name = $event . ', ' . $case;
+			pg_assert_same('', $sent['not_due'] ?? null, $name . ': the mail goes');
+			pg_assert_same(array('staff@example.com'), $sent['mail']['to'] ?? null, $name . ': to the typed address');
+			pg_assert_same('Notice about a subscription', $sent['mail']['subject'] ?? null, $name . ': the else part');
+			pg_assert_same(' x    card= confirm=none order=S-7 why= start=Coffee box', $sent['mail']['body'] ?? null, $name . ': the fields empty, the start values as they were');
+		}
+	}
 }
 
 function test_workspace_flow_mail_fields_person()

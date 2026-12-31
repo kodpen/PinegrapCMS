@@ -19,7 +19,9 @@ module: events
 - The account's address as it is now, else the contact's, else that of the order the subscription began with (`ws_flow_mail_subscription_person()`), as a profile does. Before #23797 a renewal's flow wrote to the renewal order's billing address.
 
 ## When does nothing go?
-- The subscription or its first order is gone, or the flow's owner may not read that order: the box settles done with `sent` 0 and the reason, and the run goes on. "Try" on a chosen run says the same line.
+- The subscription or its first order is gone, or the flow's owner may not read that order: a mail to the record's person does not go. The box settles done with `sent` 0 and the reason, and the run goes on. "Try" on a chosen run says the same line.
+- To a typed address or a contact group the mail goes as before, the fields empty; `order_number` keeps the event's own value.
+- The frame does not decide this: a family says in its build function whom its "not due" holds for (`$to['person']`).
 
 ## What does the editor show?
 - "Add value" in the e-mail's subject and text has a group named after the start's event (`mailFieldsName()`; the box's own name heads the start values, and the chips keep it), "read as the e-mail is sent" (`mail_fields` of `ws_flow_js_config()`, `mailFields()` in workspace_flow.js). A pick types `^^name^^`. The words are the profile form's (`pg_email_campaign_profile_subscription_fields()`).

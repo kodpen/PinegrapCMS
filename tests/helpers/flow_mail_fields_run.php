@@ -68,7 +68,7 @@ function pg_subscription_renewal_first_order($row) { global $world; return $worl
 function pg_subscription_last_events($ids, $kinds) { global $world; return $world['newest'] ? array($ids[0] => $world['newest']) : array(); }
 function pg_subscription_account_email($row) { global $world; return $world['account']; }
 function pg_subscription_mail_order_id($row, $order_id) { return $order_id ?: $row['order_id']; }
-function pg_subscription_operator_next_charge($row) { return (int) $row['next_charge_at']; }
+function pg_subscription_operator_next_charge($row) { return (int) ($row['next_charge_at'] ?? 0); }
 function pg_auto_campaign_order_language($id) { global $world; return $world['language']; }
 function pg_auto_campaign_translated() { return false; }
 function pg_encryption_key_own() { return ENCRYPTION_KEY; }
