@@ -20,7 +20,7 @@ module: privacy_tied_records
 ## What of a field, a revision, a document's e-mail?
 - A submission or order tied to somebody else keeps the address it carries of its own sender or customer (`pg_privacy_sender_fields()`). A field that names a further person (a second parent, a referee) still loses its value.
 - Its revisions go only when they hold the address in such a further field.
-- An invoice's, quote's or receipt's e-mail and a reconciliation letter stay with the account that carries the address and is linked to another living contact (`pg_privacy_tied_accounts()`).
+- An invoice's, quote's or receipt's e-mail and a reconciliation letter stay with the account that carries the address and is another living contact's (`pg_privacy_tied_accounts()`; whose an account is says `includes/fn/contact_account.php`).
 - The audit trail's lines about another living contact stay, also when their label is the address.
 
 ## Which tables are read by the address as before?
