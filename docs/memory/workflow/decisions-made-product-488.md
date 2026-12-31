@@ -12,7 +12,7 @@ description: Decisions made, product part 488 (2026-12-30, owner): until 2026.11
 - It closes no step he had approved: asked on a card whether the approved steps not yet begun are written before the cut, with all, none and one by one offered, he chose "Tek tek seçeyim".
 
 ## Which approved steps did he pick? (owner, 2026-12-30 and 31, one card each)
-- One invoice for several orders, OI2 to OI9 of `plans/one-invoice-several-orders.md`: "Evet, kesimden önce". Recommended: after the cut, eight steps in ERP's money code.
+- One invoice for several orders (`erp/invoice-several-overview.md`): "Evet, kesimden önce". Recommended: after the cut, eight steps in ERP's money code.
 - Pinegrap AI's research writing, RW2 to RW4 of `plans/pinegrap-ai-research-writing.md`: "Evet, üç adım da gelsin". Recommended: the advisor's count alone. His reason: "bekçi için söylüyorum gelmesi muhim çünkü gerçek sitelerde deneyip sonucu görmemiz gerekiyor bu özellikleri". The Site keeper's features ship so that real sites try them.
 - The shopping bindings of ChatGPT and Google, SF7 and SF8 of `plans/storefront-api-agentic-commerce.md`: "Kesimden sonraya kalsın".
 - The agent hint line in place, ETM2 of `plans/easy-to-miss-lines.md`: "Evet, kesimden önce".
