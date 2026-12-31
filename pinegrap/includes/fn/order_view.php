@@ -178,21 +178,37 @@ function pg_order_view_preorders($order_id, $counter = false)
     }
 
     $notes = array();
+    $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, " . pg_preorder_line_day_sql() . " AS day
+        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
             AND order_items.shipped_quantity < order_items.quantity
             AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
-        $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+        $lines[(int) $line['id']] = $line;
     }
 
-    if ($notes) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
-        $notes = array_diff_key($notes, pg_order_lines_not_coming($order_id));
+    if (!$lines) {
+        return $notes;
+    }
+
+    // A line whose rest was given back waits for nothing. Its shipped quantity
+    // is read as typed, whatever parcel its address has.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $refunds = pg_orders_units_refunded(array((int) $order_id))[(int) $order_id] ?? array();
+    $now = time();
+
+    foreach ($lines as $id => $line) {
+        $units = pg_units_to_send(array('order_date' => $now), array(array('show_shipped_quantity' => 1) + $line + ($refunds[$id] ?? array())), $now, 1)[$id];
+
+        if ($units['to_send'] < 1) {
+            continue;
+        }
+
+        $notes[$id] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
     }
 
     return $notes;

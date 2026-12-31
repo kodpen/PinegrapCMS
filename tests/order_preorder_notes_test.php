@@ -42,7 +42,7 @@ $pdo->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete'), (3, 'can
 $pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, shipped_quantity, preorder_date) VALUES
 	(1, 1, 0, 1, 4, 0, '$day'), (2, 1, 0, 2, 2, 0, NULL), (3, 1, 0, 3, 1, 0, '$day'),
 	(4, 2, 8, 1, 6, 0, '$day'), (5, 2, 9, 1, 6, 6, '$day'), (6, 3, 0, 1, 1, 0, '$day'),
-	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day')");
+	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day'), (10, 4, 0, 1, 4, 1, '$day'), (11, 4, 0, 1, 4, 1, '$day')");
 
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -51,12 +51,14 @@ function pg_bundles_ready() { return false; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
-// Of order 4 the first line went back whole, of the second one unit did.
-function pg_credit_points_orders_counted($order_ids) { return array_intersect_key(array(4 => array(7 => array('paid' => 2), 8 => array('screen' => 1))), array_flip($order_ids)); }
+// Of order 4 the first line went back whole, of the second one unit did. Of
+// the last two one unit was handed over and three and two were refunded.
+function pg_credit_points_orders_counted($order_ids) { return array_intersect_key(array(4 => array(7 => array('paid' => 2), 8 => array('screen' => 1), 10 => array('screen' => 3), 11 => array('screen' => 2))), array_flip($order_ids)); }
 function pg_credit_points_units_taken($quantity, $counts) { return array_sum($counts); }
 function pg_returns_ready() { return false; }
 require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_view.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php';
 
 $read = function ($order_id, $counter) use ($moved) {
 	return array_map(function ($note) use ($moved) { return str_replace($moved, 'MOVED', $note); }, pg_order_view_preorders($order_id, $counter));
@@ -82,7 +84,7 @@ function test_order_preorder_notes_of_the_lines_that_wait()
 		'sent'          => array(),
 		'sent print'    => array('4' => $note),
 		'cancelled'     => array(),
-		'given back'    => array('8' => $note, '9' => $note),
+		'given back'    => array('8' => $note, '9' => $note, '11' => $note),
 		'not coming'    => array(array(), array(6), array(7)),
 	), $run, 'the harvest, not the bottles, what came early, was sent, was given back whole or was cancelled');
 }
