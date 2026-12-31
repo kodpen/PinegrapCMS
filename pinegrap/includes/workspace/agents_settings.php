@@ -489,7 +489,8 @@ function ws_agents_settings_close_requests($agent)
  * It has no form of its own: its fields are named ws_agent[<id>][<field>]
  * and join the Site Settings form ($form, its id), whose named submit
  * buttons ws_agent_save and ws_agent_delete (value: the id)
- * stand in the drawer's foot (ws_agents_settings_buttons()).
+ * stand in the drawer's foot (ws_agents_settings_buttons()). A form that can
+ * be changed carries its mark (agent_window_save.php).
  *
  * @param array|null $agent ws_agent_shape()
  * @param array[]    $apps
@@ -711,9 +712,17 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
                 <div class="row g-4 mt-1">' . $advanced . '</div>
             </details>';
 
+    // What the fields were drawn with, so a save sees which were changed.
+    $mark = '';
+
+    if ($admin) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_window_save.php');
+        $mark = ws_agent_window_mark_html($agent, $form);
+    }
+
     // A new one's fields stand in the Add window's steps, all of them posted.
     if (!$agent) {
-        return '<div class="ws-agent-form">' . $kind_row
+        return '<div class="ws-agent-form">' . $mark . $kind_row
             . ws_assistants_add_step_html('who', 'start', '<div class="row g-4">' . $who . '</div>')
             . ws_assistants_add_step_html('connection', 'start', '<div class="row g-4">' . $rows . '</div>' . $more)
             . ws_assistants_add_step_html('try', 'start', ws_assistants_add_try_html())
@@ -731,7 +740,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
             ' . implode('', $sections) . '
             ' . $more;
 
-    return '<div class="ws-agent-form">' . $body . '</div>';
+    return '<div class="ws-agent-form">' . $mark . $body . '</div>';
 }
 
 /**

@@ -1011,6 +1011,7 @@
     "{var:1} after {var:2}": "{var:1} nach {var:2}",
     "{var:1} agent question{suffix:1} for you": "{var:1} Agentenfrage(n) für Sie",
     "{var:1} agents": "{var:1} Agenten",
+    "{var:1} agents were saved.": "{var:1} Agenten wurden gespeichert.",
     "{var:1} ahead of you": "{var:1} vor Ihnen",
     "{var:1} allocation(s) saved.": "{var:1} Zuordnung(en) gespeichert.",
     "{var:1} allowed Claude to be asked in this channel.": "{var:1} hat erlaubt, Claude in diesem Kanal zu fragen.",

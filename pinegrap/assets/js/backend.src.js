@@ -534,17 +534,30 @@ window.pgSettingsKeepOthers = function (drawn, held, now, fresh) {
         return rows ? rows[1] : name.replace(/_was$/, '');
     };
     var changed = Object.create(null);
+    var touched = [];
 
     Object.keys(Object.assign({}, before, mine)).forEach(function (name) {
         if (!same(before, mine, name)) {
             changed[group(name)] = true;
+            touched.push(name);
         }
     });
+
+    // The mark of a record (name_was[7]) or of one field of it
+    // (name_was[7][role]) stays while anything it speaks of was changed here:
+    // its check then sees what somebody else changed meanwhile.
+    var marks = function (name) {
+        var mark = /^([^\[]+)_was(\[.+)$/.exec(name);
+
+        return !!mark && touched.some(function (field) {
+            return field.indexOf(mark[1] + mark[2]) === 0;
+        });
+    };
 
     var taken = Object.create(null);
 
     fresh.names.forEach(function (name) {
-        if (!changed[group(name)] && !same(was, stored, name)) {
+        if (!changed[group(name)] && !marks(name) && !same(was, stored, name)) {
             taken[name] = true;
         }
     });
@@ -18930,6 +18943,14 @@ window.pgSettingsRestore = function (form, data) {
 
             var name = control.name;
             var type = String(control.type || '').toLowerCase();
+
+            // The mark of what a form was drawn with goes back with what was
+            // typed: over the fields drawn now it would hide what somebody
+            // else changed.
+            if ((type === 'hidden') && name && control.hasAttribute('data-pg-mark') && has(values, name)) {
+                control.value = values[name][0];
+                return;
+            }
 
             if (!name || control.disabled || (control.tagName === 'BUTTON') || (control.tagName === 'FIELDSET')
                 || /^(hidden|password|file|submit|button|reset|image)$/.test(type)) {

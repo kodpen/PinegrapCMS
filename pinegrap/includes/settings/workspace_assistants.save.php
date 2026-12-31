@@ -10,7 +10,9 @@
  * (ws_assist_*, "Stop all" as ws_assist_stop_all), the largest context a
  * person may set (ws_talk_max_tokens) with the pane's Save, an agent
  * from its drawer
- * (ws_agent_save, value its id, 0 for a new one), an assistant's permissions
+ * (ws_agent_save, value its id, 0 for a new one, and with any other save
+ * every agent changed in a drawer shut since:
+ * includes/workspace/agent_window_save.php), an assistant's permissions
  * from its window (ws_permission_save, value its key, and with any other save
  * what was moved in a window shut since:
  * includes/workspace/assistants_permission_save.php), then the job of the card
@@ -27,7 +29,7 @@
  * pg_settings_apply(), after the token check and after post_value() is
  * defined. The checks and the writes are the ones Workspace Settings uses
  * (ws_claude_settings_save(), ws_claude_settings_post(),
- * ws_agents_settings_check() and _write(),
+ * ws_agent_window_check() and ws_agents_settings_write(),
  * ws_agents_settings_act(), ws_agent_activity_post(), ws_ai_settings_check()
  * and _write(), ws_ai_settings_post(), ws_voice_settings_check() and
  * _write(), ws_mcp_settings_post()), so a form still open
@@ -138,21 +140,26 @@ if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_
     }
 }
 
-// An agent's drawer asked for this save: its own fields, by its id, checked
-// before anything is written.
+// The agents' drawers: the one whose Save asked for this save, and any other
+// one something was changed in. Each by its id, checked before anything is
+// written.
 $ws_agent_id = post_value('ws_agent_save');
-$ws_agent = null;
+$ws_agent_id = is_scalar($ws_agent_id) ? (int) $ws_agent_id : null;
+$ws_agents = array();
 
-if (($ws_agent_id !== null) && is_scalar($ws_agent_id)) {
-    $ws_agent_id = (int) $ws_agent_id;
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+if (($ws_agent_id !== null) || isset($_POST['ws_agent_was'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_window_save.php');
 
-    $ws_agent = ws_agents_settings_check($ws_viewer, $ws_agent_id, ws_agents_settings_input(is_array($_POST['ws_agent'] ?? null) ? ($_POST['ws_agent'][$ws_agent_id] ?? array()) : array()));
+    $ws_agent_deleted = post_value('ws_agent_delete');
+    $ws_agents = ws_agent_window_check($ws_viewer, $_POST, $ws_agent_id, is_scalar($ws_agent_deleted) ? (int) $ws_agent_deleted : null);
 
-    if (!$ws_agent['ok']) {
-        $liveform->mark_error('ws_agent[' . $ws_agent_id . '][' . (($ws_agent['field'] !== '') ? $ws_agent['field'] : 'handle') . ']', h($ws_agent['error']));
+    if ($ws_agents['refused']) {
+        $liveform->mark_error('ws_agent[' . $ws_agents['refused']['id'] . '][' . $ws_agents['refused']['field'] . ']', h($ws_agents['refused']['error']));
+        pg_settings_drawer_refused('pgset-ws-agent-' . $ws_agents['refused']['id']);
         return;
     }
+
+    $ws_agents = $ws_agents['agents'];
 }
 
 // The assistants' permission windows: the one whose Save asked for this save,
@@ -294,14 +301,14 @@ if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
     ws_canvas_templates_settings_save(is_array($_POST['ws_canvas_template'] ?? null) ? $_POST['ws_canvas_template'] : array(), $liveform, $_POST['ws_canvas_templates_drawn'] ?? null);
 }
 
-if ($ws_agent !== null) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+$ws_agents_saved = 0;
 
+foreach ($ws_agents as $ws_agent_id => $ws_agent) {
     $ws_standing = '';
     $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent, $ws_standing);
 
     if ($ws_saved_id > 0) {
-        $liveform->add_notice(lang('The agent was saved.'));
+        $ws_agents_saved++;
 
         if ($ws_standing !== '') {
             $liveform->add_notice($ws_standing);
@@ -325,6 +332,10 @@ if ($ws_agent !== null) {
     } else {
         $liveform->add_warning(lang('The assistant was not saved: its application could not be made.'));
     }
+}
+
+if ($ws_agents_saved > 0) {
+    $liveform->add_notice(($ws_agents_saved === 1) ? lang('The agent was saved.') : lang(array('string' => '{var:1} agents were saved.', 'vars' => $ws_agents_saved)));
 }
 
 $ws_warn = function ($sentence) use ($liveform) {

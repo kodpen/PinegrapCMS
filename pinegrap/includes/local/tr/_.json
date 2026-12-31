@@ -1013,6 +1013,7 @@
     "{var:1} after {var:2}": "{var:1} sonra: {var:2}",
     "{var:1} agent question{suffix:1} for you": "yanıtınızı bekleyen {var:1} ajan sorusu",
     "{var:1} agents": "{var:1} ajan",
+    "{var:1} agents were saved.": "{var:1} ajan kaydedildi.",
     "{var:1} ahead of you": "Önünüzde {var:1} kişi var",
     "{var:1} allocation(s) saved.": "{var:1} tahsis kaydedildi.",
     "{var:1} allowed Claude to be asked in this channel.": "{var:1}, bu kanalda Claude'un çağrılmasına izin verdi.",
