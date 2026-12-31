@@ -21,7 +21,7 @@ description: How little of a customer reaches the Site keeper (site_keeper_custo
 
 ## What of a text a visitor wrote?
 - Whatever `ws_outside_words_tool()` calls outside: the parts named for a person are left out (`WS_KEEPER_PERSON_PARTS`), e-mails, phones, cards, IBANs and identity numbers with right check digits are covered, a text is cut at 600 characters, and the answer says that it is data and whether a text was cut.
-- Architect (2026-12-31): in doubt it is covered. If any part of a run of digits (blanks, dashes and points between them) passes as a card's or an identity number, the whole run is covered (`ws_keeper_number_held()`); so about a quarter of the lists of five four-digit prices go too (measured).
+- In doubt a run of digits is covered whole; the rule, its price and how far it may be narrowed: `site-keeper-covered-numbers.md`.
 - A text that still reads as a password or a key is left out whole.
 - Not cut at 600: what the site itself read or listed and bounded, namely the answer of `read_outside_source` and the articles listed before a new one (`facts`, `articles`). `ws_keeper_bounded_text()` covers it line by line, so one line that reads as a secret goes alone, and leaves a data block's first and last line as they are.
 - Beyond one tool answer (`WS_AI_ANSWER_ROOM`) the last lines go and `cut` and `left_out` say so.
