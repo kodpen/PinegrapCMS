@@ -251,17 +251,30 @@ function pg_privacy_left_behind(array $before, array $kept = array())
 
 /**
  * Marks numbers as shared whose records an erasure nobody was asked about
- * left out: no other contact has them, so pg_privacy_left_behind() does not.
+ * left out. Written at once, whatever batch is open; one marked within the
+ * last day, as by the contact before in the same run, is not marked again.
  *
- * @param string[] $numbers  pg_sms_number()
+ * @param string[] $numbers  pg_sms_number(), those of one person
+ * @param int|null $now
  * @return bool
  */
-function pg_privacy_numbers_mark(array $numbers)
+function pg_privacy_numbers_mark(array $numbers, $now = null)
 {
-    $marks = array_values(array_filter(array_map('pg_privacy_number_token', $numbers), 'strlen'));
+    if (!$numbers) {
+        return true;
+    }
 
-    return !$marks || _pg_privacy_left_behind_try(function () use ($marks) {
-        return pg_audit('leave', 'person', 0, array(), array('marks' => $marks), '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+
+    return _pg_privacy_left_behind_try(function () use ($numbers, $now) {
+        $since = (($now === null) ? time() : (int) $now) - 86400;
+        $marks = array_filter(array_map(function ($number) use ($since) {
+            $kept = pg_privacy_marks_kept(pg_person_number_marks_of(array((string) $number)));
+
+            return (is_array($kept) && ($kept['at'] > $since)) ? '' : pg_privacy_number_token($number);
+        }, $numbers), 'strlen');
+
+        return !$marks || pg_audit('leave', 'person', 0, array(), array('marks' => array_values($marks)), '');
     });
 }
 

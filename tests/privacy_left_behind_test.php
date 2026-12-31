@@ -240,7 +240,8 @@ function test_privacy_number_left_by_an_erasure()
 	// So does a rule, which nobody can answer.
 	$rule = pg_test_function_source('pg_privacy_rule_one');
 	pg_assert_contains("pg_privacy_address_left() + \$of_number['left']", $rule);
-	pg_assert_contains("array_intersect(\$of_number['numbers'], \$found['number']['by_record'] ?? array())", $rule, 'marked though no other contact has it');
+	pg_assert_contains("pg_privacy_numbers_mark(\$of_number['numbers']);", $rule, 'marked, whoever else has it');
+	pg_assert_true(strpos($rule, 'pg_privacy_numbers_mark(') < strpos($rule, 'pg_contact_left_behind('), 'before the next contact is judged');
 
 	if (($got = _privacy_left_behind_run()) !== null) {
 		pg_assert_same(array(array(array('491719999999')), 1), array($got['marked_by_a_rule'], $got['marked_none']));
@@ -252,6 +253,20 @@ function test_privacy_number_left_by_an_erasure()
 	$found['number'] = array('shared' => array('1'), 'ticked' => false, 'names' => array('bora kaya'), 'profile_names' => array('bora kaya'));
 	$meant = pg_privacy_number_meant($found, array('1', '2'));
 	pg_assert_same(array(array('2'), false, array(2), array('bora kaya')), array($meant['own'], $meant['address_only'], $meant['contact_ids'], $meant['names']), 'their own number needs no tick');
+}
+
+// Two contacts with one number in one run: neither takes what carries the
+// number alone, whichever is first.
+function test_privacy_number_of_two_contacts_in_one_run()
+{
+	if (($got = _privacy_left_behind_run()) === null) {
+		return;
+	}
+
+	foreach (array('first', 'last') as $order) {
+		pg_assert_same(array(array(), array()), $got['run_' . $order], $order);
+		pg_assert_same(array(array('491711234567')), $got['run_' . $order . '_lines'], $order . ': marked once');
+	}
 }
 
 // An answer nobody changed is prepared again once other records are ticked.

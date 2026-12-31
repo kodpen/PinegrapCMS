@@ -1837,12 +1837,15 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     $left = pg_privacy_address_left() + $of_number['left'];
 
     // Nobody was asked whose the records of a shared address or number are.
-    // A number is marked there while another contact has it, here when only
-    // what a record says made it shared.
-    if ($apply && ($key === 'contacts') && $work->whole) {
-        pg_contact_left_behind($found['contacts']);
+    // A number is marked at once: the next contact of the run may have it too,
+    // and be the only one left with it.
+    if ($apply && ($key === 'contacts')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_left_behind.php');
-        pg_privacy_numbers_mark(array_values(array_intersect($of_number['numbers'], $found['number']['by_record'] ?? array())));
+        pg_privacy_numbers_mark($of_number['numbers']);
+
+        if ($work->whole) {
+            pg_contact_left_behind($found['contacts']);
+        }
     }
 
     return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']) + (($key === 'contacts') ? array('left' => $left) : array());

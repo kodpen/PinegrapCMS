@@ -318,6 +318,24 @@ $out['marked_by_a_rule'] = lines();
 pg_privacy_numbers_mark(array());
 $out['marked_none'] = count(lines());
 
+// --- two contacts of one number in one run of the passive contacts rule ---
+foreach (array('first' => array(1, 2), 'last' => array(2, 1)) as $turn => $ids) {
+	shop($phones, array($sms));
+	pg_contact_left_behind_batch(true);
+
+	foreach ($ids as $id) {
+		$found = pg_privacy_export_find(array('contact_id' => $id));
+		$out['run_' . $turn][] = request(array('contact_id' => $id))['sms'];
+		pg_privacy_numbers_mark(pg_privacy_number_left($found)['numbers'], 5000);
+		$before = rows(array($id));
+		state::$pdo->exec('DELETE FROM contacts WHERE id = ' . $id);
+		pg_contact_left_behind($before);
+	}
+
+	pg_contact_left_behind_batch(false);
+	$out['run_' . $turn . '_lines'] = lines();
+}
+
 // --- a batch ---
 $many = array(500 => array('Bora', 'home@example.com', '+491711234567'));
 foreach (range(1, 60) as $id) {
