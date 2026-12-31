@@ -15,7 +15,7 @@ module: mail_bounces
 
 ## Who asks the gate?
 - `pg_mail_address_blocked($address)`: one indexed read; false before the upgrade or for an unkeyable address.
-- The mail queue (`pg_mail_queue_run()`), before the send and never after: `pg_mail_bounce_blocked_among()` reads the message's `to` at once; blocked recipients are dropped (`pg_mail_bounce_split()`), and a message left with none gets `mail_outbox.status = 'suppressed'` (ENUM widened first, same step): no attempt, notice or retry; swept with failed rows after 30 days; labelled "Suppressed". Cc/bcc are not gated.
+- The mail queue (`pg_mail_queue_run()`), before the send and never after: `pg_mail_queue_gate()` reads the message's `to`, without those who have it already; blocked recipients are dropped (`pg_mail_bounce_split()`), and a message left with none gets `mail_outbox.status = 'suppressed'` (ENUM widened first, same step): no attempt, notice or retry; swept with failed rows after 30 days; labelled "Suppressed". Cc/bcc are not gated.
 - Campaigns: `pg_email_campaign_skip_suppressed()` (`includes/fn/email_campaign_send.php`) in Send now and the job's claimed path, whatever the purpose: the recipient is marked `complete = 1, failed = 1, attempts = 0` with a `last_error`; `attempts = 0` tells it from a given-up one (which always has an attempt). `pg_email_campaign_send_summary()` takes the suppressed count apart from the given-up ones; the job logs how many it skipped. The legacy job path (before 2026.4.8, tables locked) has no gate.
 - `email()` sent directly is not gated.
 
