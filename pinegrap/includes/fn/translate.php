@@ -943,6 +943,53 @@ function pg_tr_records_saved($form_page_id, $user_id = 0, $texts = true)
         return 0;
     }
 
+    $opened = pg_tr_form_records_saved($form_page_id, $user_id, $texts);
+
+    // The rows of its Record rows fields are records of other forms, written
+    // with it.
+    foreach ($texts ? pg_tr_rows_forms_of($form_page_id, pg_coll_field_kinds($form_page_id)) : array() as $rows_page_id) {
+        $opened += pg_tr_form_records_saved($rows_page_id, $user_id);
+    }
+
+    return $opened;
+}
+
+/**
+ * The forms whose records are the rows of a form's Record rows fields. Pure.
+ *
+ * @param int   $form_page_id
+ * @param array $kinds        pg_coll_field_kinds() of the form
+ * @return int[] form page ids, each once, never the form's own
+ */
+function pg_tr_rows_forms_of($form_page_id, $kinds)
+{
+    $forms = array();
+
+    foreach ($kinds as $kind) {
+        if (($kind['kind'] === 'rows') && ((int) $kind['reference_page_id'] > 0) && ((int) $kind['reference_page_id'] !== (int) $form_page_id)) {
+            $forms[(int) $kind['reference_page_id']] = true;
+        }
+    }
+
+    return array_keys($forms);
+}
+
+/**
+ * pg_tr_records_saved() for the records of one form.
+ *
+ * @param int  $form_page_id
+ * @param int  $user_id
+ * @param bool $texts
+ * @return int jobs opened
+ */
+function pg_tr_form_records_saved($form_page_id, $user_id = 0, $texts = true)
+{
+    $form_page_id = (int) $form_page_id;
+
+    if (!pg_tr_ready() || ($form_page_id <= 0)) {
+        return 0;
+    }
+
     $auto = $texts ? pg_tr_auto_languages() : array();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');

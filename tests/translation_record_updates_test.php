@@ -142,3 +142,21 @@ function test_translation_record_updates_a_later_save_while_one_is_open()
 	$pdo->exec("INSERT INTO translation_strings VALUES (4, 'Of the page')");
 	pg_assert_same(0, $save('page:4'), 'a page waits for its next save, as before');
 }
+
+// The rows of a Record rows field are records of a form of their own, saved
+// with the record that lists them: their texts go out with that save.
+function test_translation_record_updates_rows_are_saved_with_their_record()
+{
+	pg_assert_same(array(9, 12), pg_tr_rows_forms_of(7, array(
+		1 => array('kind' => 'rows', 'reference_page_id' => 9),
+		2 => array('kind' => 'reference', 'reference_page_id' => 8),
+		3 => array('kind' => 'rows', 'reference_page_id' => 12),
+		4 => array('kind' => 'rows', 'reference_page_id' => 9),
+		5 => array('kind' => 'rows', 'reference_page_id' => 7),
+		6 => array('kind' => 'rows', 'reference_page_id' => 0),
+	)), 'each form of rows once, never the record\'s own');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/translate.php');
+	pg_assert_true(preg_match('/^function pg_tr_records_saved\(.*?\n\}\n/ms', $source, $match) === 1, 'the save is found');
+	pg_assert_contains('pg_tr_rows_forms_of($form_page_id, pg_coll_field_kinds($form_page_id))', $match[0], 'asked at a record\'s save');
+}
