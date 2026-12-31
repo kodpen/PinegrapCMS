@@ -11,6 +11,7 @@ module: order_ship_mark
 ## Who asks?
 - The shipment card and "Mark Shipped Selected" (`order-mark-shipped.md`), the Workspace's ship change, `customer_notice` of the Site API (`api/api-order-shipment-notice.md`).
 - `pg_booking_flow_mails()`: the line before and after a booking is moved, confirmed or cancelled, the Bookings settings, and whether the site is given its own profile of a booking action (`booking-mail-profiles.md`).
+- `pg_subscription_told_by_mail()`: whether the customers are told of a price change or a changed subscription (`workspace/workspace-flows-subscription-change.md`).
 
 ## What does a run do with a page that is gone?
 - Deleted: the box fails with "That page could not be found." and nobody is mailed.
