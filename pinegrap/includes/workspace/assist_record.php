@@ -484,6 +484,12 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
             $text = !empty($values['nothing']) ? lang('Nothing was changed.') : (($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied')));
 
+            // Nobody decided on it and nothing failed: a newer proposal replaced
+            // it, or it was itself the newer one and the first one stayed.
+            if ($status === 'replaced') {
+                $text = !empty($values['aside']) ? lang('The proposal was left aside') : lang('A newer proposal took its place');
+            }
+
             return array('text' => $text, 'detail' => $detail);
 
         case 'approved':
