@@ -6,7 +6,7 @@ module: order_refund_stock
 
 ## Which units does a refund by lines put back? (#23075)
 - The refunded units that have not left the shop, as far as the sale took them, a set's parts too; never one the rest of the line still waits to be sent with. Four ordered, two taken, two refunded: the two taken stay for the two still owed. Before, they stayed taken until a cancel and no screen said so.
-- Units that were sent are a return's matter; a return's own units that never left: `order-returns-unsent-units.md`. An amount names no line and puts nothing back. A counter sale's goods count as handed over, so a part refund gives none, but for a pre-order that waits for its hand-over (`counter-sale-preorder.md`).
+- Units that were sent are a return's matter; a return's own units that never left: `order-returns-unsent-units.md`. An amount names no line and puts nothing back. A counter sale's goods count as handed over, so a part refund gives none.
 - Decision: `workflow/decisions-made-product-462.md`. Refunds from before this are not swept: their units stay taken until the order is cancelled.
 
 ## How is it counted?
