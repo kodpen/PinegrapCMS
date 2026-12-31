@@ -11,7 +11,8 @@
  *
  * What it leaves is its sheet: the checked facts, each with its quote, its
  * address, the page's day and the day it was read. The site keeps it as the
- * pages are read; no word the pass wrote is on it.
+ * pages are read; no word the pass wrote is on it. It is one action a step of
+ * the run's request (site_keeper_research_run.php).
  *
  * Pinegrap AI alone, while web search is offered.
  *
@@ -50,27 +51,22 @@ function ws_keeper_research_may($job)
 }
 
 /**
- * Researches for a run of a duty. The caller holds the request its tokens are
- * counted on (ws_ai_usage_request()) and the gateway mark, as for each turn.
+ * The calls a pass works over, for a job. The caller holds the request its
+ * tokens are counted on (ws_ai_usage_request()) and the gateway mark, as for
+ * each turn, and asks itself whether a person stopped that request.
  *
- * @param array    $job     ws_assist_jobs row
- * @param array    $duty    ws_keeper_duty()
- * @param string[] $written titles of the articles written already
- * @return array ws_keeper_research_pass(); ended "off" where it may not search
+ * @param array $job ws_assist_jobs row
+ * @return array ws_keeper_research_go()
  */
-function ws_keeper_research($job, $duty, $written)
+function ws_keeper_research_ways($job)
 {
-    if (!ws_keeper_research_may($job)) {
-        return ws_keeper_research_ended('off', '', array());
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_brief_apart.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
-    return ws_keeper_research_pass($duty, $written, array(
+    return array(
         'today'  => date('Y-m-d'),
         'own'    => ws_keeper_research_hosts(),
         'turn'   => 'ws_keeper_research_turn',
@@ -94,7 +90,7 @@ function ws_keeper_research($job, $duty, $written)
 
             return ws_keeper_research_may($now) ? ws_keeper_job_stop($now, null, time()) : 'search_off';
         },
-    ));
+    );
 }
 
 /**
@@ -139,14 +135,15 @@ function ws_keeper_research_own($url, $hosts)
 }
 
 /**
- * One turn of the pass's model.
+ * One call of the pass's model.
  *
  * @param array[] $messages
- * @param array[] $tools
+ * @param array[] $tools  none for an answer in words
  * @param string  $choice required | auto
+ * @param int     $most   tokens it may write
  * @return array problem (ws_ai_response_problem(), or "model" for none to ask), response (ws_ai_http())
  */
-function ws_keeper_research_turn($messages, $tools, $choice)
+function ws_keeper_research_turn($messages, $tools, $choice, $most = 2000)
 {
     $model = ws_ai_model();
 
@@ -157,11 +154,10 @@ function ws_keeper_research_turn($messages, $tools, $choice)
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'            => $model,
         'messages'         => $messages,
-        'tools'            => $tools,
-        'tool_choice'      => $choice,
+    ) + ($tools ? array('tools' => $tools, 'tool_choice' => $choice) : array()) + array(
         'temperature'      => 0.2,
         'reasoning_effort' => 'low',
-        'max_tokens'       => 2000,
+        'max_tokens'       => (int) $most,
         'stream'           => false,
     ), ws_ai_call_timeout());
 
@@ -169,8 +165,26 @@ function ws_keeper_research_turn($messages, $tools, $choice)
 }
 
 /**
- * The pass itself, over the calls it is handed. ws_keeper_research() has loaded
- * what it works with.
+ * A pass that has done nothing yet. It is kept between the steps, so it holds
+ * plain values alone. Pure.
+ *
+ * @param array    $duty    ws_keeper_duty()
+ * @param string[] $written titles of the articles written already
+ * @param string   $today   Y-m-d
+ * @return array messages, turn (those taken), calls (asked for and not answered yet: id, name, args), sheet (url, time,
+ *               read, fact, quote each), searches (string[]), pages (by the address asked for: address, state: read |
+ *               unread | refused, facts, cut), web (ws_ai_web_search()), days (address => day the search gave), home
+ */
+function ws_keeper_research_begun($duty, $written, $today)
+{
+    return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(),
+        'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array());
+}
+
+/**
+ * One action of a pass, over the calls it is handed: a turn of its model, or
+ * one call that turn asked for. ws_keeper_research_ways() has loaded what it
+ * works with.
  *
  * ended: done (it asked for nothing more), limit (why: pages, turns),
  * stopped (why: ws_keeper_job_stop(), search_off, gone), failed (why: the
@@ -179,93 +193,81 @@ function ws_keeper_research_turn($messages, $tools, $choice)
  * searches and pages are for the work's list. The words searched for are the
  * pass's own: they are never handed to a writer.
  *
- * @param array    $duty    ws_keeper_duty()
- * @param string[] $written titles of the articles written already
- * @param array    $ways    today (Y-m-d), own (ws_keeper_research_hosts()), turn (ws_keeper_research_turn()), search (the gateway's body, answers as
- *                          ws_ai_http()), web (an address, answers as api_http_request()), read (messages, answers
- *                          as pg_ai_chat()), stop (why the job stops now, '' while it goes on)
- * @return array ended, why, sheet (url, time, read, fact, quote each), searches (string[]), pages (address, state:
- *               read | unread | refused, facts, cut)
+ * @param array $state by reference: ws_keeper_research_begun()
+ * @param array $ways  today (Y-m-d), own (ws_keeper_research_hosts()), turn (ws_keeper_research_turn()), search (the gateway's body, answers as
+ *                     ws_ai_http()), web (an address, answers as api_http_request()), read (messages, answers
+ *                     as pg_ai_chat()), stop (why the job stops now, '' while it goes on)
+ * @return array|null null while it goes on; ended, why
  */
-function ws_keeper_research_pass($duty, $written, $ways)
+function ws_keeper_research_go(&$state, $ways)
 {
-    $messages = ws_keeper_research_start($duty, $written, $ways['today']);
-    $tools = ws_keeper_research_tools();
-    $state = array('sheet' => array(), 'searches' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array());
+    $ended = function ($ended, $why) {
+        return array('ended' => $ended, 'why' => (string) $why);
+    };
 
-    for ($turn = 0; $turn < WS_KEEPER_RESEARCH_TURNS; $turn++) {
-        $why = (string) $ways['stop']();
+    if ($state['calls']) {
+        $call = $state['calls'][0];
 
-        if ($why !== '') {
-            return ws_keeper_research_ended('stopped', $why, $state);
-        }
+        if (!in_array($call['name'], array('search_web', 'read_web_page'), true)) {
+            $result = array('error' => $call['name'] . ' is not one of your tools: you search and read.');
+        } elseif ($call['args'] === null) {
+            $result = array('error' => 'The arguments were not valid JSON. Call the tool again with valid JSON.');
+        } elseif ($call['name'] === 'search_web') {
+            $result = ws_keeper_research_search($state, $call['args'], $ways);
+        } else {
+            // A page is a call of the reader's, as long as a turn.
+            $why = (string) $ways['stop']();
 
-        $answer = $ways['turn']($messages, $tools, ($turn === 0) ? 'required' : 'auto');
-
-        if ($answer['problem'] !== '') {
-            return ws_keeper_research_ended('failed', $answer['problem'], $state);
-        }
-
-        $said = ws_side_read_said($answer['response'], $turn);
-
-        // Its closing words go nowhere.
-        if (!$said['calls']) {
-            return ws_keeper_research_ended('done', '', $state);
-        }
-
-        $messages[] = array('role' => 'assistant', 'content' => $said['content'], 'tool_calls' => array_map(function ($call) {
-            return array('id' => $call['id'], 'type' => 'function', 'function' => $call['function']);
-        }, $said['calls']));
-
-        foreach ($said['calls'] as $call) {
-            $name = $call['function']['name'];
-
-            if (!in_array($name, array('search_web', 'read_web_page'), true)) {
-                $result = array('error' => $name . ' is not one of your tools: you search and read.');
-            } elseif ($call['args'] === null) {
-                $result = array('error' => 'The arguments were not valid JSON. Call the tool again with valid JSON.');
-            } elseif ($name === 'search_web') {
-                $result = ws_keeper_research_search($state, $call['args'], $ways);
-            } else {
-                // A page is a call of the reader's, as long as a turn.
-                $why = (string) $ways['stop']();
-
-                if ($why !== '') {
-                    return ws_keeper_research_ended('stopped', $why, $state);
-                }
-
-                $result = ws_keeper_research_read($state, $call['args'], $ways);
+            if ($why !== '') {
+                return $ended('stopped', $why);
             }
 
-            $messages[] = ws_ai_tool_message($call['id'], $result);
+            $result = ws_keeper_research_read($state, $call['args'], $ways);
         }
 
-        // Nothing it could still ask for would be read.
-        if (count($state['pages']) >= WS_KEEPER_RESEARCH_PAGES) {
-            return ws_keeper_research_ended('limit', 'pages', $state);
-        }
+        array_shift($state['calls']);
+        $state['messages'][] = ws_ai_tool_message($call['id'], $result);
+
+        return null;
     }
 
-    return ws_keeper_research_ended('limit', 'turns', $state);
-}
+    // With its pages read nothing it could still ask for would be read.
+    if (count($state['pages']) >= WS_KEEPER_RESEARCH_PAGES) {
+        return $ended('limit', 'pages');
+    }
 
-/**
- * What a pass gives back. Pure.
- *
- * @param string $ended
- * @param string $why
- * @param array  $state
- * @return array ws_keeper_research_pass()
- */
-function ws_keeper_research_ended($ended, $why, $state)
-{
-    return array(
-        'ended'    => (string) $ended,
-        'why'      => (string) $why,
-        'sheet'    => (array) ($state['sheet'] ?? array()),
-        'searches' => (array) ($state['searches'] ?? array()),
-        'pages'    => array_values((array) ($state['pages'] ?? array())),
-    );
+    if ($state['turn'] >= WS_KEEPER_RESEARCH_TURNS) {
+        return $ended('limit', 'turns');
+    }
+
+    $why = (string) $ways['stop']();
+
+    if ($why !== '') {
+        return $ended('stopped', $why);
+    }
+
+    $answer = $ways['turn']($state['messages'], ws_keeper_research_tools(), ($state['turn'] === 0) ? 'required' : 'auto');
+
+    if ($answer['problem'] !== '') {
+        return $ended('failed', $answer['problem']);
+    }
+
+    $said = ws_side_read_said($answer['response'], $state['turn']);
+
+    // Its closing words go nowhere.
+    if (!$said['calls']) {
+        return $ended('done', '');
+    }
+
+    $state['turn']++;
+    $state['messages'][] = array('role' => 'assistant', 'content' => $said['content'], 'tool_calls' => array_map(function ($call) {
+        return array('id' => $call['id'], 'type' => 'function', 'function' => $call['function']);
+    }, $said['calls']));
+    $state['calls'] = array_map(function ($call) {
+        return array('id' => $call['id'], 'name' => $call['function']['name'], 'args' => $call['args']);
+    }, $said['calls']);
+
+    return null;
 }
 
 /**
@@ -335,7 +337,7 @@ function ws_keeper_research_tools()
  *
  * @param array    $state by reference: searches, web (ws_ai_web_search()), days
  * @param array    $args  query
- * @param array    $ways  ws_keeper_research_pass()
+ * @param array    $ways  ws_keeper_research_go()
  * @return array what the pass is told
  */
 function ws_keeper_research_search(&$state, $args, $ways)
@@ -372,7 +374,7 @@ function ws_keeper_research_search(&$state, $args, $ways)
  *
  * @param array $state by reference: pages, sheet, home (addresses that led to the site itself)
  * @param array $args  address
- * @param array $ways  ws_keeper_research_pass()
+ * @param array $ways  ws_keeper_research_go()
  * @return array what the pass is told
  */
 function ws_keeper_research_read(&$state, $args, $ways)
@@ -467,7 +469,7 @@ function ws_keeper_research_read(&$state, $args, $ways)
  *
  * @param array  $read ws_assist_outside_fetch(), read well
  * @param string $day  the page's, '' for none
- * @param array  $ways ws_keeper_research_pass()
+ * @param array  $ways ws_keeper_research_go()
  * @return array[]|null null for a page that was not read to its end
  */
 function ws_keeper_research_facts($read, $day, $ways)

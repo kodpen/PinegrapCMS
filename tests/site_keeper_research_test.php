@@ -51,49 +51,54 @@ function site_keeper_research_run($turns, $with, &$seen = null)
 {
 	$seen = array('turns' => array(), 'searched' => array(), 'opened' => array(), 'read' => array(), 'stops' => 0);
 
-	return ws_keeper_research_pass(
-		array('name' => 'Harbour articles', 'does' => 'Writes about the harbour.', 'text' => 'A post a week'),
-		array('The old pier'),
-		array(
-			'today' => '2026-12-31',
-			'own' => $with['own'] ?? array('site.example'),
-			'turn' => function ($messages, $tools, $choice) use ($turns, &$seen) {
-				$seen['turns'][] = array('messages' => $messages, 'tools' => $tools, 'choice' => $choice);
-				$said = $turns[count($seen['turns']) - 1] ?? end($turns);
+	$ways = array(
+		'today' => '2026-12-31',
+		'own' => $with['own'] ?? array('site.example'),
+		'turn' => function ($messages, $tools, $choice) use ($turns, &$seen) {
+			$seen['turns'][] = array('messages' => $messages, 'tools' => $tools, 'choice' => $choice);
+			$said = $turns[count($seen['turns']) - 1] ?? end($turns);
 
-				if (isset($said['problem'])) {
-					return $said + array('response' => array());
-				}
+			if (isset($said['problem'])) {
+				return $said + array('response' => array());
+			}
 
-				$message = is_string($said) ? array('content' => $said) : array('content' => 'PASS WORDS beside a call', 'tool_calls' => array_map(function ($call, $at) use (&$seen) {
-					return array('id' => 'c' . count($seen['turns']) . '_' . $at, 'type' => 'function', 'function' => array('name' => $call[0], 'arguments' => is_string($call[1]) ? $call[1] : json_encode($call[1])));
-				}, $said, array_keys($said)));
+			$message = is_string($said) ? array('content' => $said) : array('content' => 'PASS WORDS beside a call', 'tool_calls' => array_map(function ($call, $at) use (&$seen) {
+				return array('id' => 'c' . count($seen['turns']) . '_' . $at, 'type' => 'function', 'function' => array('name' => $call[0], 'arguments' => is_string($call[1]) ? $call[1] : json_encode($call[1])));
+			}, $said, array_keys($said)));
 
-				return array('problem' => '', 'response' => array('http' => 200, 'json' => array('choices' => array(array('message' => $message)))));
-			},
-			'search' => function ($body) use ($with, &$seen) {
-				$seen['searched'][] = $body;
-				$found = $with['found'] ?? array();
+			return array('problem' => '', 'response' => array('http' => 200, 'json' => array('choices' => array(array('message' => $message)))));
+		},
+		'search' => function ($body) use ($with, &$seen) {
+			$seen['searched'][] = $body;
+			$found = $with['found'] ?? array();
 
-				return array('http' => 200, 'json' => array('results' => array_map(function ($url, $day) {
-					return array('title' => 'SNIPPET TITLE', 'url' => $url, 'snippet' => 'SNIPPET WORDS', 'published' => $day);
-				}, array_keys($found), $found)));
-			},
-			'web' => function ($url) use ($with, &$seen) {
-				$seen['opened'][] = $url;
+			return array('http' => 200, 'json' => array('results' => array_map(function ($url, $day) {
+				return array('title' => 'SNIPPET TITLE', 'url' => $url, 'snippet' => 'SNIPPET WORDS', 'published' => $day);
+			}, array_keys($found), $found)));
+		},
+		'web' => function ($url) use ($with, &$seen) {
+			$seen['opened'][] = $url;
 
-				return $with['pages'][$url] ?? array('ok' => false, 'status' => 404, 'body' => '', 'error' => '', 'headers' => array());
-			},
-			'read' => function ($messages) use ($with, &$seen) {
-				$seen['read'][] = $messages;
+			return $with['pages'][$url] ?? array('ok' => false, 'status' => 404, 'body' => '', 'error' => '', 'headers' => array());
+		},
+		'read' => function ($messages) use ($with, &$seen) {
+			$seen['read'][] = $messages;
 
-				return isset($with['read']) ? $with['read']($messages[1]['content']) : site_keeper_research_facts(array(array('The harbour opens at 8.', 'The harbour opens at 8 in the morning.')));
-			},
-			'stop' => function () use ($with, &$seen) {
-				return $with['stop'][$seen['stops']++] ?? '';
-			},
-		)
+			return isset($with['read']) ? $with['read']($messages[1]['content']) : site_keeper_research_facts(array(array('The harbour opens at 8.', 'The harbour opens at 8 in the morning.')));
+		},
+		'stop' => function () use ($with, &$seen) {
+			return $with['stop'][$seen['stops']++] ?? '';
+		},
 	);
+	$state = ws_keeper_research_begun(array('name' => 'Harbour articles', 'does' => 'Writes about the harbour.', 'text' => 'A post a week'), array('The old pier'), '2026-12-31');
+
+	do {
+		$ended = ws_keeper_research_go($state, $ways);
+		// As it is kept between two steps.
+		$state = json_decode((string) json_encode($state), true);
+	} while ($ended === null);
+
+	return $ended + array('sheet' => $state['sheet'], 'searches' => $state['searches'], 'pages' => array_values($state['pages']));
 }
 
 function site_keeper_research_last($seen)
@@ -477,7 +482,6 @@ function test_site_keeper_research_ends_when_the_model_fails()
 
 function test_site_keeper_research_is_pinegrap_ais_alone()
 {
-	$ran = ws_keeper_research(array('id' => 1, 'assistant' => 'agent:4'), array('name' => 'x'), array());
-
-	pg_assert_same(array('off', '', array(), array(), array()), array($ran['ended'], $ran['why'], $ran['sheet'], $ran['searches'], $ran['pages']));
+	pg_assert_false(ws_keeper_research_may(array('id' => 1, 'assistant' => 'agent:4')));
+	pg_assert_false(ws_keeper_research_may(array('id' => 1, 'assistant' => 'model:4')));
 }
