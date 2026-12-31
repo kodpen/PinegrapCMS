@@ -17,11 +17,11 @@ description: The Content tab of Visitors (PR #23632): rising and falling cards o
 ## Which record stands under which kind?
 - `pg_visitors_content_split()`: an article is a record `pg_content_named()` names; another form's record stands under Pages, for staff roles only.
 - A product group stands under Products, its second line "Product group": beside its page's row it would read as part of that page's views. No card takes a group. A chosen group shows its products and its own row (`pg_visitors_content_members()`).
-- The page that draws the records leaves the pages (`workflow/decisions-made-product-158.md`). A record deleted or not told to the reader has no row and is in no count.
+- The page that draws the records leaves the pages (`workflow/decisions-made-product-158.md`). A record deleted, binned or not told to the reader has no row and is in no count.
 - Who is told what is judged on all rows before they are cut, so a page of the table stays full; the export asks the same function. The export's Kind column (Product, Product group) keeps anybody from adding both up as products.
 
 ## What is in the address?
-- `content_kind`, `content_collection`, `content_search`, `content_sort` (`views`, `change`, with `_up`), `content_page`, `content_export=1`; the link ends in `#content_records`, so a choice comes back to the table. The names are kept by the period field (`frame.php`) and by the late part (`later.php`).
+- `content_kind`, `content_collection`, `content_search`, `content_sort` (`views`, `change`, with `_up`), `content_page`, `content_export=1`; the link ends in `#content_records`, so a choice comes back to the table. The period field (`frame.php`) and the late part (`later.php`) keep them.
 - `#content_section` and `visitors.php?tab=content` open the tab as before.
 
 ## How is it read?
