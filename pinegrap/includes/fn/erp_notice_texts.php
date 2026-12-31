@@ -178,6 +178,55 @@ function erp_notice_sentence($key, $vars = array())
         case 'nothing_charged':
             return lang('None of the lines of this order was charged when it was placed, so there is nothing to invoice yet.');
 
+        // Why an order does not stand on an invoice with others
+        // (includes/erp/invoice_from_orders.php).
+        case 'order_counter_sale':
+            return lang('A counter sale is invoiced on its own.');
+
+        case 'order_money_received':
+            return lang('Money, a gift card or store credit was already received on this order, so it is invoiced on its own.');
+
+        case 'order_not_on_account':
+            return lang('This order was not put on the customer\'s account, so it is invoiced on its own.');
+
+        case 'order_no_account':
+            return lang('The customer of this order has no account yet, so it cannot share an invoice.');
+
+        // Values: the number of the first order on the invoice; before it the
+        // order's own currency, after it that order's.
+        case 'order_other_account':
+            return lang(array('string' => 'This order belongs to another account than order #{var:1}.', 'vars' => array($first)));
+
+        case 'order_other_currency':
+            return lang(array('string' => 'This order was charged in {var:1}, but order #{var:2} in {var:3}.', 'vars' => array($first, $second, $vars[2] ?? '')));
+
+        case 'order_other_price_mode':
+            return lang(array('string' => 'The prices of this order and of order #{var:1} are not kept alike: one holds the tax, the other adds it.', 'vars' => array($first)));
+
+        // Why no invoice was written for several orders.
+        case 'orders_too_few':
+            return lang('An invoice for several orders needs at least two orders that can share it.');
+
+        case 'orders_too_many':
+            return lang(array('string' => 'One invoice can stand for {var:1} orders at most.', 'vars' => array($first)));
+
+        case 'orders_need_update':
+            return lang('One invoice for several orders comes with the software update; run the update to use it.');
+
+        // Value: the order numbers.
+        case 'orders_total_mismatch':
+            return lang(array('string' => 'The lines of these orders do not come to their total: {var:1}. No invoice was created.', 'vars' => array($first)));
+
+        case 'orders_changed':
+            return lang('One of the orders was paid, cancelled or changed just now. No invoice was created; look at them again.');
+
+        // Values: the currency, the issue date (Y-m-d).
+        case 'no_day_rate':
+            return lang(array(
+                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates and try again.',
+                'vars' => array($first, prepare_form_data_for_output((string) $second, 'date', false)),
+            ));
+
         case 'no_walk_in_account':
             return lang('No walk-in sales account is named in Site Settings › Accounting › Sales, so this sale cannot be invoiced unless a customer is picked.');
 

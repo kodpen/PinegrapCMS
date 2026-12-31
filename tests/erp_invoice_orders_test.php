@@ -175,7 +175,7 @@ function test_erp_invoice_orders_writers_of_lines()
 
 		foreach (array_slice(preg_split('/INSERT (?:IGNORE )?INTO `?erp_invoice_items\b/', $source), 1) as $statement) {
 			$statement = substr($statement, 0, (int) strpos($statement, "line_total = '"));
-			$writers[basename($file->getPathname())][] = strpos($statement, 'erp_invoice_line_order_set_sql($order_id)') !== false;
+			$writers[basename($file->getPathname())][] = strpos($statement, 'erp_invoice_line_order_set_sql($part[\'order_id\'])') !== false;
 		}
 	}
 

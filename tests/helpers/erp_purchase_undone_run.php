@@ -46,7 +46,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 foreach (array(
     'products' => 'id INTEGER PRIMARY KEY, inventory INTEGER DEFAULT 1, inventory_quantity INTEGER DEFAULT 0, bundle INTEGER DEFAULT 0',
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'purchase\', doc_type DEFAULT \'invoice\', order_id INTEGER DEFAULT 0, issue_date, currency DEFAULT \'TRY\', exchange_rate REAL DEFAULT 1',
-    'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
+    'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0, order_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
     'erp_make_items' => 'id INTEGER PRIMARY KEY, make_id INTEGER, product_id INTEGER, direction, quantity REAL',
     'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',

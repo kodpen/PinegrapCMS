@@ -1735,6 +1735,7 @@
     "Event places": "Veranstaltungsplätze",
     "Event places of this order go to orders sold without one: {var:1}.": "Veranstaltungsplätze dieser Bestellung gehen an Bestellungen, die ohne Platz verkauft wurden: {var:1}.",
     "Event places: {var:1} asked, there were {var:2}": "Veranstaltungsplätze: {var:1} angefragt, vorhanden waren {var:2}",
+    "Event places: {var:1} asked, {var:2} free at the restore.": "Veranstaltungsplätze: {var:1} angefragt, {var:2} beim Wiederherstellen frei.",
     "Event places: {var:1} asked, {var:2} free now.": "Veranstaltungsplätze: {var:1} angefragt, {var:2} jetzt frei.",
     "Event sign-up not found": "Veranstaltungsanmeldung nicht gefunden",
     "Event start": "Ereignis",

@@ -317,13 +317,21 @@ function erp_api_waybills_create($params)
             api_fail_validation(lang('The invoice could not be found.'), 'invoice_id');
         }
 
-        $shipped = erp_waybill_invoice_other_notes(erp_waybills_for_invoice($invoice_id), (int) $invoice['order_id'], (int) $invoice['order_id']);
+        $invoice_orders = erp_invoice_orders($invoice);
+
+        // A note is of one order's goods.
+        if (count($invoice_orders) > 1) {
+            api_fail_validation(lang(array('string' => 'Invoice {var:1} stands for several orders. Send order_id in its place: the order whose goods leave.', 'vars' => array((string) $invoice['full_number']))), 'order_id');
+        }
+
+        $invoice_order_id = $invoice_orders[0] ?? 0;
+        $shipped = erp_waybill_invoice_other_notes(erp_waybills_for_invoice($invoice_id), $invoice_order_id, $invoice_order_id);
 
         if ($shipped) {
             api_fail(409, 'invoice_already_shipped', lang(array('string' => 'Invoice {var:1} already has delivery note {var:2}.', 'vars' => array((string) $invoice['full_number'], (string) $shipped[0]['full_number']))));
         }
 
-        $ships_order = (int) $invoice['order_id'];
+        $ships_order = $invoice_order_id;
     } elseif ($order_id > 0) {
         if ((int) db_value("SELECT id FROM orders WHERE id = '" . $order_id . "' LIMIT 1") <= 0) {
             api_fail_validation(lang('Order not found.'), 'order_id');

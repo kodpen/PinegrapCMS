@@ -1,0 +1,52 @@
+---
+name: site-keeper-research-pass
+description: The Site keeper's research pass (site_keeper_research.php): two tools, only addresses its own searches found, checked facts with quotes on the sheet, how it ends
+---
+
+# The Site keeper's research pass
+
+`includes/workspace/site_keeper_research.php`, `ws_keeper_research($job, $duty, $written)`.
+Nothing calls it yet (2026-12-31, PR #23798).
+
+## What may the pass do?
+
+It has two tools and no other: `search_web` (6 a pass) and `read_web_page` (8 a pass), the read of an address a
+search of the same pass found. A redirect is followed only to an address that was found too. Any other tool name is
+refused. It has its own tool texts: those of `ai_web_search.php` speak of a person's request and of 8 searches.
+Pinegrap AI alone, while `ws_ai_web_offered()`; otherwise it ends `off`.
+
+## What does the pass see?
+
+The duty's name and words, and the titles written already (at most 50), nothing of a person. The titles rest on
+others' words, so they stand in a tool's answer (`ws_keeper_brief_apart()`). A page's text never reaches it: the site
+fetches the page, a call without tools turns it into facts, `ws_keeper_source_checked()` checks them, and the tool's
+answer is those facts as data. Search extracts do reach it, as data; they are never on the sheet.
+
+## What stands on the sheet?
+
+Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`. No title, no
+closing words, no words searched for. `searches` and `pages` are returned beside the sheet for the work's list; the
+words searched for are the pass's own and must not be handed to a writer.
+
+- `url` is the address that was read, after a redirect the last one. A feed's entry gives its day, never its address:
+  it could name a trusted site it is not.
+- `time`: a feed entry's own day, else the search's `published`, else the page's `<meta>` `article:published_time` or
+  `datePublished`; a day to come is none.
+- The sheet keeps to 20,000 characters; each page has an even part of what is left.
+
+## When does a page count as unread?
+
+When the reader fails, answers without the fields or is cut at its length, when the page shows no text, and when a
+pattern gives up on the text (`ws_keeper_research_whole()`): `preg_replace` then returns null and `preg_match_all`
+false, which the figure check would take for clean. Nothing of such a page is on the sheet. A page read whole with
+nothing proved is `read` with 0 facts.
+
+## How does it end?
+
+`ended`: `done`, `limit` (`why`: pages, turns; 16 turns), `stopped` (`why`: `ws_keeper_job_stop()`, `search_off`,
+`gone`), `failed` (`why`: `ws_ai_response_problem()`, `model`), `off`. The sheet holds what was proved until then.
+The stop is asked before each turn and before each page. It does not see that a person stopped the request itself:
+that, the request the tokens are counted on and the gateway mark are the caller's.
+
+Tests: `tests/site_keeper_research_test.php`.
+Related: docs/memory/workspace/site-keeper-news-read.md, docs/memory/workspace/site-keeper-second-facts.md

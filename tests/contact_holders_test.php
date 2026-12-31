@@ -112,6 +112,10 @@ function test_contact_holders_name_columns_the_schema_has()
 			pg_assert_same('contact', $value, $key . ': the type names a contact');
 		}
 
+		if (isset($holder['day'])) {
+			pg_assert_true(isset($schema[($key === 'ws_flow_run_results') ? 'ws_flow_runs' : $table][$holder['day']]), $key . ': day column ' . $holder['day'] . ' exists');
+		}
+
 		pg_assert_true(in_array($holder['merge'], array('move', 'one', 'cells', 'flow', 'groups', 'keep', 'survivor', 'drop'), true), $key . ': known merge answer');
 		pg_assert_true(in_array($holder['erase'], array('find', 'scope', 'none'), true), $key . ': known erase answer');
 		pg_assert_same(1, preg_match('/^[a-z0-9_]+$/', $table . $holder['column']), $key . ': names are safe to put in SQL');
@@ -266,7 +270,7 @@ function test_contact_holders_hold_what_a_waiting_flow_run_keeps()
 	$holders = pg_contact_holders();
 
 	pg_assert_true(isset($holders['ws_flow_runs']), 'a flow run is a holder');
-	pg_assert_same(array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'scope'), $holders['ws_flow_runs']);
+	pg_assert_same(array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'day' => 'started_at', 'merge' => 'move', 'erase' => 'scope'), $holders['ws_flow_runs']);
 
 	foreach (array('ws_flow_run_context' => 'ws_flow_runs.context', 'ws_flow_run_results' => 'ws_flow_run_steps.result', 'ws_scheduled_queue' => 'ws_scheduled_queue.context', 'ws_events_in' => 'ws_events_in.payload') as $key => $place) {
 		pg_assert_true(isset($holders[$key]), $key . ' is a holder');

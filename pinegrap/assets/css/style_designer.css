@@ -9354,6 +9354,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-body { padding: 0 16px 14px; }
 .sd-publish-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--sdp-ln); background: var(--sdp-bg); border-radius: 0 0 14px 14px; }
 .sd-publish-hint { font-size: 11.5px; color: var(--sdp-mu); }
+.sd-publish-hint [data-sdp-act] { margin-inline-start: 8px; }
 .sd-publish-hint:not(.d-none) + .sd-publish-main { margin-inline-start: 0 !important; }
 /* The buttons: 28 px with a line, quiet, the link; the main one 32 px. */
 .sd-publish-btn-line, .sd-publish-btn-ghost { flex: none; height: 28px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -9392,6 +9393,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-ok { color: var(--sdp-ok); }
 .sd-publish-bad { color: var(--sdp-dn); }
 .sd-publish-busy { font-weight: 400; color: var(--sdp-mu); }
+.sd-publish-gap { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--sdp-warn); }
 .sd-publish-busy .spinner-border { width: 11px; height: 11px; border-width: 2px; }
 .sd-publish-sug { height: 22px; padding: 0 6px 0 8px; border: 0; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; color: var(--sdp-tx); background: var(--sdp-rz2); }
 .sd-publish-sug .bi { font-size: 9px; color: var(--sdp-mu); }
@@ -9449,6 +9451,8 @@ a.sd-publish-main .bi { color: #fff; }
 @media (max-width: 575.98px) {
     .sd-publish-sheet { width: calc(100% - 32px); max-width: none; margin: auto 16px 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
     .sd-publish-foot { border-radius: 0; }
+    /* The words with "Check again" take a line of their own. */
+    .sd-publish-hint:has([data-sdp-act]:not(.d-none)) + .sd-publish-main { margin-inline-start: auto !important; }
     .sd-publish-cmp { width: 26px; height: 26px; padding: 0; justify-content: center; }
     .sd-publish-cmp-txt { display: none; }
 }

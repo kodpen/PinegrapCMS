@@ -1940,7 +1940,8 @@ function pg_picker_folder_upload_verdict($kind, $folder, $user)
  * @param array $request pg_picker_request()
  * @param array $user
  * @param mixed $file    $_FILES['file']
- * @return array [status, payload]: payload item, or error
+ * @return array [status, payload]: payload item, with line for a picture
+ *               that has one (pg_picker_upload_line()), or error
  */
 function pg_picker_upload_answer($request, $user, $file)
 {
@@ -1999,7 +2000,34 @@ function pg_picker_upload_answer($request, $user, $file)
 
     $row = db_item("SELECT id, name, type, folder, size, image_width, image_height, optimized, timestamp FROM files WHERE id = '" . (int) $stored['file']['id'] . "'");
 
-    return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind), $user)[0]));
+    $answer = array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind), $user)[0]);
+    $line = pg_picker_upload_line((string) ($row['type'] ?? ''), $user);
+
+    if ($line !== '') {
+        $answer['line'] = $line;
+    }
+
+    return array(200, $answer);
+}
+
+/**
+ * What the dialog says under its uploaded files once one of them is a
+ * picture: a feature easy to miss (includes/fn/easy_to_miss.php), as HTML,
+ * or ''.
+ *
+ * @param string $type the stored file's type
+ * @param array  $user validate_user()
+ * @return string
+ */
+function pg_picker_upload_line($type, $user)
+{
+    if (!in_array(strtolower($type), pg_picker_image_types(), true)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/easy_to_miss.php');
+
+    return pg_easy_to_miss_line_html('picker_upload', $user);
 }
 
 /**

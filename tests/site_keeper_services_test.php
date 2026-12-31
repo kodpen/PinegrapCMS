@@ -228,7 +228,7 @@ function test_site_keeper_services_the_tick_counts_as_it_is_now()
 	pg_assert_contains('$duty = ws_keeper_duty_of($keeper, $job);', $why);
 	pg_assert_same(2, substr_count($why, 'ws_keeper_held_more($kept, $change, $duty, $now, $last)'), 'a new record and one that is there');
 
-	foreach (array('ws_keeper_apply', 'ws_keeper_write_refused', 'ws_keeper_second_ask', 'ws_keeper_rows_kept') as $road) {
+	foreach (array('ws_keeper_apply', 'ws_keeper_write_refused', 'ws_keeper_second_ask_of', 'ws_keeper_rows_kept') as $road) {
 		pg_assert_contains('ws_keeper_apply_why($job, $change, time()', pg_test_function_source($road), $road);
 	}
 
