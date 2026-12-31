@@ -19,11 +19,14 @@ description: The Publish check's Content group (pg_publish_content.js): starters
 - A marked row with `mark: 'tab'` and the page's tab key, or `tab` / `page` with the saved page's id. An address with `#` goes to a place on the page and is kept.
 - Not reported: a link inside `nav`, `header`, `footer` or a navbar component (a site's links to every page), the node's own text links included (a `footer` semantic node whose `text` holds `<a>`; reported before #12490), classic menus and regions.
 
+## What about two form widgets on a page?
+- `forms_share`, once a page, on the second widget (or the component holding it): the forms share one list (`two-form-widgets-one-page.md`). `opts.forms` are the page's own form widgets from `_cfWidgetsOn()`, `{ node, name }`; `_pcLoaded()` first reads the components of a page whose tab was not opened.
+
 ## What about an empty heading?
 - The canvas audit has it (`heading_empty`, `validateTree()`); it is not found a second time. `regroup(found)` gives a copy of the findings with that audit rule's group set to `content`; no other finding changes.
 
 ## How does it join the finding shape?
-- `findings(rows, texts)` gives the shape of `designer-publish-findings.md`: `id` `content:<code>:<node>:<index>`, `source` `content`, `group` `content`, `level` `look`; nothing here blocks. Codes `sample_text`, `sample_image`, `link_self`; the sheet hands translated sentences as `texts`, else an English fallback.
+- `findings(rows, texts)` gives the shape of `designer-publish-findings.md`: `id` `content:<code>:<node>:<index>`, `source` `content`, `group` `content`, `level` `look`; nothing here blocks. Codes `sample_text`, `sample_image`, `link_self`, `forms_share`; the sheet hands translated sentences as `texts`, else an English fallback.
 - The sheet's result: `PgPublishContent.regroup(PgPublishFindings.read(sources, texts)).concat(PgPublishContent.read(tree, opts, texts))`; Content is the last group and none of it blocks, so the list stays in `read()`'s order. `summary()` counts it as any finding.
 
 ## What does it cost?
