@@ -20,12 +20,19 @@ module: contact_account
 - API `PATCH /erp/accounts/{id}`: only a `contact_id` that was sent is a choice; sending the same number links it deliberately.
 - The offers to take over the contact's e-mail and postal address (`erp_account_address.php`, `erp_account_postal.php`) come only where the card names the account.
 
+## What do the lists and forms show?
+- The account list joins the contact `pg_contact_of_account()` answers (`pg_erp_account_list_from()`), so its sort and search follow it.
+- Create Account opened from an order is filled only when that order may open an account (`erp_account_form_prefill()`); "Open accounts for … contact(s) with orders" counts orders of the present holder alone.
+- Orders without an Invoice, the order picker of Invoice an Order and the order list of Delivery Notes keep an order older than the number's day and name it by its own billing name; the counts hold it too.
+- The card of a change proposed on an account names its contact by the account's own day (`pg_contact_account_had()`), the new contact by the proposal's; else the number alone.
+- An order is part of the opening balance of the account it had on its day (`erp_opening_covers_order()`).
+
 ## Who repairs a silent card?
 - Only a writer that looked for the account in order to write (`erp_account_for_contact()`), and only where the days decided. Lists and reads never write.
 
 ## Which account does an order older than the number's day go to?
 - Architect (2026-12-31): `pg_contact_account_of_order()`: the one account that carried the number then and that the card does not name. None or several, or no day known: no account is opened, the order waits for a person (`order_before_contact`).
 
-Tests: `tests/contact_account_test.php`, `tests/erp_account_card_write_test.php`, `tests/contact_merge_earlier_holder_test.php`.
+Tests: `tests/contact_account_test.php`, `tests/contact_account_readers_test.php`, `tests/erp_account_card_write_test.php`, `tests/contact_merge_earlier_holder_test.php`.
 
 Related: docs/memory/erp/erp-account-contact-link.md, docs/memory/erp/erp-account-contact-link-writers.md, docs/memory/core/contact-merge-earlier-holder.md

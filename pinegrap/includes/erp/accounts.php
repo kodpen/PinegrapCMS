@@ -1283,6 +1283,37 @@ function erp_account_data_for_contact($contact_id, $order = null)
 }
 
 /**
+ * What the form of a new account is filled with when it is opened from a
+ * contact, and from an order of that contact.
+ *
+ * @param int        $contact_id
+ * @param array|null $order      orders row
+ * @param bool       $all        the viewer may see the whole contact
+ * @param bool       $ecommerce  the viewer may see orders
+ * @return array|null null when the order is not one an account is opened for:
+ *                    an earlier holder of the number made it, or a person has
+ *                    to say whose the account is
+ */
+function erp_account_form_prefill($contact_id, $order, $all, $ecommerce)
+{
+    if (is_array($order) && (pg_contact_account_of_order(array('contact_id' => $contact_id) + $order)['state'] !== 'none')) {
+        return null;
+    }
+
+    $data = erp_account_data_from_contact($contact_id);
+
+    if ($data === null) {
+        return null;
+    }
+
+    if (!$all) {
+        $data = erp_account_data_names_only($data);
+    }
+
+    return (is_array($order) && ($all || $ecommerce)) ? erp_account_data_with_order($data, $order, (int) $contact_id) : $data;
+}
+
+/**
  * A new account's fields with the gaps the contact card leaves filled from
  * the order's billing block.
  *
@@ -2047,7 +2078,7 @@ function erp_accounts_unlinked_contacts_sql($select)
         FROM orders
         INNER JOIN contacts ON contacts.id = orders.contact_id
         LEFT JOIN erp_accounts ON erp_accounts.contact_id = orders.contact_id" . pg_contact_account_earlier_sql('erp_accounts.id') . "
-        WHERE orders.contact_id > 0 AND orders.status <> 'incomplete' AND erp_accounts.id IS NULL";
+        WHERE orders.contact_id > 0 AND orders.status <> 'incomplete' AND erp_accounts.id IS NULL" . pg_contact_since_sql('orders', null);
 }
 
 /**

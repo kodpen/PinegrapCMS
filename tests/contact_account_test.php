@@ -121,14 +121,12 @@ function test_contact_account_has_a_closed_list_of_queries()
 		'includes/fn/contact_account.php: pg_contact_accounts_all',
 		'includes/fn/contact_account.php: pg_contact_of_account',
 		'includes/fn/contact_merge_move.php: pg_contact_holder_left', // less what pg_contact_account_held() holds
-		'includes/fn/ecommerce.php: pg_erp_member_account',
 		'includes/fn/erp_account_address.php: pg_erp_account_address', // the three of addresses: named by the card too
 		'includes/fn/erp_account_address.php: pg_erp_account_addresses',
+		'includes/fn/erp_account_list.php: pg_erp_account_list_from', // joins the contact pg_contact_of_account() answers
 		'includes/fn/erp_account_postal.php: pg_erp_postal_rows',
 		'includes/fn/local_order.php: pg_local_order_account_open', // asks pg_contact_account_holder() next
-		'includes/fn/outside_mail_language.php: pg_outside_mail_language',
 		'includes/fn/privacy_tied_records.php: pg_privacy_tied_accounts', // asks pg_contact_account_holder() next
-		'includes/fn/subscription_customer_price.php: pg_subscription_agreed_price',
 		'includes/local_sale.php: local_sale_account_or_sql', // named by the card too
 	), _contact_account_own_queries(), 'a reader asks includes/fn/contact_account.php whose an account is, never the number alone');
 }
@@ -225,6 +223,7 @@ function test_contact_account_every_account_of_the_contact_counts()
 		function pg_schema_has($table, $column = null) { return true; }
 		function pg_order_own_sale_sql() { return ""; }
 		function pg_contact_since_sql($table, $contacts) { return ""; }
+		function pg_contact_since_all() { global $since; return $since; }
 		foreach (array("lead_touch.php" => "pg_lead_touch_earlier", "erp_openings.php" => "erp_openings_dates") as $file => $name) {
 			preg_match("/^function " . $name . "\\(.*?^}$/ms", str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/" . $file)), $found);
 			eval(preg_replace("/require_once\\(PG_FUNCTIONS_DIR[^;]*;/", "", $found[0]));
