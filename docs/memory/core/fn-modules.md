@@ -447,6 +447,7 @@ description: Generated from the module field of the memory files: each includes/
 - `erp_opening_lines`: [[erp-opening-balance-lines]], [[erp-opening-lines-overdue]], [[erp-opening-lines-reminders]]
 - `erp_opening_lines_form`: [[erp-opening-balance-lines]]
 - `erp_openings`: [[erp-start-mid-year-hunt]], [[typed-whole-amounts]]
+- `erp_orders_one_invoice`: [[invoice-several-orders-door]]
 - `erp_settled`: [[erp-exchange-receipt-follows]], [[erp-settlement-change-day]]
 - `erp_stock_list`: [[erp-stock-list-paging]]
 - `erp_waybill_list`: [[waybills-addresses-duplicate-paged-lists]]
