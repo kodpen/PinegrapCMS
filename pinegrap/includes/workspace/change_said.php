@@ -166,6 +166,35 @@ function ws_change_said_held($viewer, $kind, $id, $scopes = null)
 }
 
 /**
+ * Whether a reader reads what a written row of a card of many orders made
+ * (bulk_work.php): the person who asked, who alone applies it, reads it
+ * whole, anybody else by the right of every record it names, an application
+ * by its scopes too. A row's refusal is no such sentence.
+ *
+ * @param array         $viewer
+ * @param array         $went   the row as the card keeps it: state, words, and
+ *                              the kinds they name (ws_change_said_kinds())
+ * @param bool          $own    asked for by this reader
+ * @param string[]|null $scopes ws_change_reader_scopes()
+ * @return bool
+ */
+function ws_change_said_row($viewer, $went, $own, $scopes = null)
+{
+    if (((string) ($went[0] ?? '') !== 'done') || ((string) ($went[1] ?? '') === '') || ($own && ($scopes === null))) {
+        return true;
+    }
+
+    $kinds = (array) ($went[2] ?? array());
+    $reads = (bool) $kinds;
+
+    foreach ($kinds as $kind => $id) {
+        $reads = $reads && ws_change_said_held($viewer, $kind, $id, $scopes);
+    }
+
+    return $reads;
+}
+
+/**
  * The kept sentences this reader reads, and whether one was held back.
  *
  * @param array         $viewer

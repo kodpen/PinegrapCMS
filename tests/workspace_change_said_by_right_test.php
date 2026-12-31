@@ -342,3 +342,38 @@ function test_workspace_change_said_bulk()
 	pg_assert_same(array(), ws_change_said_card(array('id' => 7), $row(array('Two units.'))));
 	pg_assert_contains('ws_change_said_list(ws_change_notice_lines($done), ', pg_test_function_source('ws_bulk_step'));
 }
+
+// A written row of a card of many orders: what it made is read by the person
+// who asked, else by the right of every record it names.
+function test_workspace_change_said_order_rows()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+	$spec = array('type' => 'order', 'action' => 'update', 'scope' => 'work', 'operation' => 'run', 'rows' => array());
+	$sample = array();
+
+	foreach (array(1 => 'invoice', 2 => 'ship', 3 => 'invoice') as $key => $action) {
+		$spec['rows'][$key] = array('id' => 40 + $key, 'number' => '10' . $key, 'action' => $action, 'fields' => array(), 'total' => 100);
+		$sample[] = array('label' => '#10' . $key, 'row' => $key, 'from' => '', 'to' => $action);
+	}
+
+	$state = array('ids' => array(1, 2, 3), 'sample' => $sample, 'rows' => array(
+		1 => array('done', 'Invoice ABC2027000000001 was issued.', array('order' => 41, 'invoice' => 0)),
+		2 => array('done', 'Kept before its kinds were.'),
+		3 => array('failed', 'No stock.')));
+	$row = array('id' => 5, 'record_type' => 'order', 'record_id' => 0, 'action' => 'bulk', 'requested_by' => 1, 'status' => 'applied', 'reason' => '', 'error' => '', 'fields' => json_encode($spec), 'snapshot' => json_encode($state));
+	$rows = ws_bulk_work_present($spec, $state)['rows'];
+	$why = function ($viewer, $asker = false) use ($row, $spec, $rows) {
+		return array_column(ws_bulk_orders_rows_for($viewer + array('role' => 3), $row, $spec, $rows, $asker), 'why');
+	};
+	$shop = array('id' => 2, 'ecommerce' => true, 'erp' => false);
+	pg_assert_same(array('Invoice ABC2027000000001 was issued.', 'Kept before its kinds were.', 'No stock.'), $why(array('id' => 1) + $shop, true), 'who asked reads it whole');
+	pg_assert_same(array('', '', 'No stock.'), $why($shop), 'the orders alone');
+	pg_assert_same(array('Invoice ABC2027000000001 was issued.', '', 'No stock.'), $why(array('erp' => true) + $shop), 'and the invoices');
+
+	$owner = array('id' => 1, 'role' => 3, 'ecommerce' => true, 'erp' => true);
+	$entry = array('action' => 'bulk', 'reason' => '', 'count' => 3, 'record_label' => '', 'fields' => $rows);
+	pg_assert_same(array('', '', 'No stock.'), array_column(ws_change_scoped_entry($owner, $row, $entry, array('workspace:read', 'orders:read'))['fields'], 'why'), 'an application by its scopes');
+	pg_assert_same('Invoice ABC2027000000001 was issued.', ws_change_scoped_entry($owner, $row, $entry, array('workspace:read', 'orders:read', 'erp:read'))['fields'][0]['why']);
+	pg_assert_contains("\$done['kinds']", pg_test_function_source('ws_bulk_work_write'), 'each row is kept with the kinds it names');
+}

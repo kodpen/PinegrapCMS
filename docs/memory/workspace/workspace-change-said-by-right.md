@@ -21,6 +21,9 @@ module: assistant_panel
 - An applied card shows `said`, an undone one `undo_said` alone: `beside` of `ws_changes_map()`; a job's row through `ws_assist_decided_kept()`; the Assistant's card as `said`. What the card says itself (choices, ways in, tags left out) is marked `shown` and not repeated.
 - The answers of Apply and Undo: `ws_change_said_answer()`.
 
+## What of a written row of a card of many orders?
+- What the step made ("Invoice … was issued.") stands on its row, kept as its third part's kinds: `snapshot.rows[key]` = state, words, kinds. `ws_change_said_row()`: whoever asked reads it whole, another reader by the right of every record it names, an application by its scopes; else the row says "Applied" alone. One kept without its kinds is read by who asked (#23956).
+
 ## What does an application get?
 - `POST /workspace/changes/{id}/apply`: the sentences whose kinds its scopes read, and the person it acts for too; else the general line. Undo answers `warnings` as well, to the person's own device.
 
