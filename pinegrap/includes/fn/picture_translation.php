@@ -2702,7 +2702,8 @@ function pg_picture_tr_may_write($user)
  * so a reviewed translation is never written over unseen. result: saved,
  * unchanged, removed, changed_elsewhere (text is the newer one) or refused
  * (with message). A string the file does not use refuses the whole request
- * before anything is written.
+ * before anything is written; the refusal carries changed: true, at which
+ * the list reads the picture's texts again.
  *
  * @return array array(payload, HTTP status)
  */
@@ -2746,7 +2747,10 @@ function pg_picture_tr_texts_answer($request, $user)
 
     // A picture saved again since the list was opened may have other texts.
     if (!$canvas || array_diff(array_column($sent, 'string'), array_keys($strings))) {
-        return pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+        $refusal = pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
+        $refusal[0]['changed'] = true;
+
+        return $refusal;
     }
 
     if (count($sent) > count($uses)) {

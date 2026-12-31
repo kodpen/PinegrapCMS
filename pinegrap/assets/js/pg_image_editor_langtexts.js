@@ -13,7 +13,8 @@
  * names and the help link, stays in sight while a long list scrolls.
  *
  * The open row outlives the list's redraws: its node, the words typed, the
- * focus and the scroll stay when a draw reads the list again.
+ * focus and the scroll stay when a draw reads the list again. Its boxes
+ * follow the texts the list then holds.
  *
  * A part of window.PgImageEditor, bundled after
  * pg_image_editor_langview.js (pg_js_bundles()); it hangs its code on the
@@ -249,6 +250,55 @@
         }
     };
 
+    // The open row over a list read again: its boxes are the texts the
+    // picture has now (M.languageTextsFresh()). Lines of the same texts stay;
+    // others are made anew in their place, the box in hand with its caret.
+    Editor.prototype.langTextsFresh = function (data) {
+        var o = this.langTexts, from = document.activeElement, hand = null, node, said, boxes;
+        var lang = (data.languages || []).filter(function (l) { return l.code === o.code; })[0];
+
+        if (!lang) {
+            return;
+        }
+
+        boxes = M.languageTextsFresh(o.boxes, lang.texts);
+
+        if (M.languageTextsAlike(boxes, o.boxes)) {
+            o.boxes = boxes;
+            this.langTextsState();
+            grow(o.lines.map(function (line) { return line.area; }));
+            return;
+        }
+
+        o.lines.forEach(function (line, i) {
+            if (line.area === from) {
+                hand = { string: o.boxes[i].string, start: from.selectionStart, end: from.selectionEnd };
+            }
+        });
+        node = o.node;
+        said = o.error.textContent;
+        o.boxes = boxes;
+        this.buildLangTexts(data);
+        o.error.textContent = said;
+
+        if (!node || !node.parentNode) {
+            return;
+        }
+
+        said = node.contains(from);
+        node.parentNode.replaceChild(o.node, node);
+        grow(o.lines.map(function (line) { return line.area; }));
+
+        if (said) {
+            node = o.lines.filter(function (line, i) { return hand && (o.boxes[i].string === hand.string); })[0];
+            (node ? node.area : o.node).focus({ preventScroll: true });
+
+            if (node) {
+                node.area.setSelectionRange(hand.start, hand.end);
+            }
+        }
+    };
+
     Editor.prototype.closeLangTexts = function () {
         var self = this, code = this.langTexts ? this.langTexts.code : '';
 
@@ -339,6 +389,12 @@
             o.error.textContent = (r && r.message) || t('langTextsError');
             self.showLanguages();
             o.error.scrollIntoView({ block: 'nearest' });
+
+            // The list read again holds none of the row's texts.
+            if (self.langTexts !== o) {
+                self.langStatus.textContent = o.error.textContent;
+                self.langStatus.classList.add('pgie-error');
+            }
         };
 
         o.saving = true;
@@ -354,6 +410,15 @@
 
         this.showLanguages();
         this.request({ action: 'picture_language_texts', file_id: this.langFileId, language: o.code, texts: texts }).then(function (r) {
+            // The picture was saved with other texts since the list was read:
+            // the row shows them, with what was typed for those still there.
+            if (r && r.changed) {
+                self.loadLanguages().then(function (data) {
+                    fail((data && data.words !== 0) ? { message: t('langTextsChanged') } : r);
+                });
+                return;
+            }
+
             if (!r || (r.status !== 'success') || !r.language) {
                 fail(r);
                 return;
@@ -437,13 +502,16 @@
         return openLanguagesLt.apply(this, arguments);
     };
 
-    // A list that could not be read again keeps the open row's.
+    // A list that could not be read again keeps the open row's; one that
+    // was gives the row its texts.
     Editor.prototype.loadLanguages = function () {
         var self = this, before = this.langData;
 
         return loadLanguagesLt.apply(this, arguments).then(function (data) {
             if (!data && self.langTexts) {
                 self.langData = before;
+            } else if (self.langTexts) {
+                self.langTextsFresh(data);
             }
 
             return data;

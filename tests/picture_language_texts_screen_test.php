@@ -349,3 +349,78 @@ function test_picture_texts_screen_the_button_follows_a_save()
 	pg_assert_same(array(), $r['animation'], 'the list of the animation the canvas was opened from stays');
 	pg_assert_same(array(array(), array()), array($r['elsewhere'], $r['none']), 'a picture that is no file, an editor without the button');
 }
+
+// A row stands open while the picture is saved again: its boxes become the
+// new texts, and what was typed stays with the texts that are still there.
+function test_picture_texts_screen_an_open_row_follows_a_saved_picture()
+{
+	$r = picture_texts_screen_node('var text = function (n, words, node) { return { id: node || "l" + n, text: words || null, string: n, source: "s" + n }; };
+		var boxes = M.languageTextBoxes([text(1), text(2, "zwei"), text(3, "drei"), text(4, "vier")]);
+		boxes[0].text = "typed 1";
+		boxes[1].text = "typed 2";
+		Object.assign(boxes[1], { note: "Not so.", refused: true });
+		var next = M.languageTextsFresh(boxes, [text(5), text(2, "newer"), text(3, "DREI", "m3"), text(1)]);
+		out.next = next.map(function (b) { return [b.string, b.nodes.join(), b.drawn, b.text, b.note]; });
+		out.same = [M.languageTextsAlike(boxes, boxes.slice()), M.languageTextsAlike(boxes, next), M.languageTextsAlike(boxes, boxes.slice(1))];
+		out.kept = boxes[2].drawn;');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array(5, 'l5', '', '', ''),
+		array(2, 'l2', 'zwei', 'typed 2', 'Not so.'),
+		array(3, 'm3', 'DREI', 'DREI', ''),
+		array(1, 'l1', '', 'typed 1', ''),
+	), $r['next'], 'the texts of the saved picture; a typed one keeps the words its box was drawn with, so a newer translation is noticed');
+	pg_assert_same(array(true, false, false), $r['same']);
+	pg_assert_same('drei', $r['kept'], 'the boxes given are not written on');
+}
+
+// The part over an editor of stubs: a list read again under an open row, and
+// a save refused because the picture changed meanwhile.
+function test_picture_texts_screen_a_refused_save_reads_the_new_texts()
+{
+	$r = picture_texts_screen_node('function Editor() {}
+		Editor.inits = [];
+		["showLanguages", "openLanguages", "closeConfirm", "onEscape", "correctLanguage", "save", "requestClose"].forEach(function (name) { Editor.prototype[name] = function () {}; });
+		var next = null, reads = 0;
+		Editor.prototype.loadLanguages = function () { reads++; this.langData = next; return Promise.resolve(next); };
+		global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, t: function (key) { return key; }, el: null } } };
+		global.document = { activeElement: null };
+		require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_langtexts.js') . ');
+		var ask = function (answer, read) {
+			var e = new Editor();
+			next = read;
+			reads = 0;
+			e.langData = { hash: "one", may_write: true, languages: [{ code: "de", texts: [] }] };
+			e.langList = { querySelectorAll: function () { return []; } };
+			e.langStatus = { classList: { remove: function () {}, add: function () {} } };
+			e.langTexts = { code: "de", boxes: [{ string: 1, source: "a", nodes: ["a"], drawn: "", text: "x", note: "" }, { string: 2, source: "b", nodes: ["b"], drawn: "", text: "y", note: "" }], lines: [], saving: false, error: { textContent: "", scrollIntoView: function () {} } };
+			e.buildLangTexts = function () { this.built = true; };
+			e.langTextsState = function () {};
+			e.request = function () { return Promise.resolve(answer); };
+			e.saveLangTexts();
+			return new Promise(function (done) { setTimeout(function () {
+				done([reads, e.langTexts.boxes.map(function (b) { return b.string + "=" + b.text; }).join(), e.langTexts.error.textContent, !!e.built, !!e.langBusy, e.langTexts.saving]);
+			}, 5); });
+		};
+		(async function () {
+			var read = { hash: "two", may_write: true, languages: [{ code: "de", texts: [{ id: "c", string: 3, source: "c", text: null }, { id: "b", string: 2, source: "b", text: null }] }] };
+			out.changed = await ask({ status: "error", message: "said", changed: true }, read);
+			out.unread = await ask({ status: "error", message: "said", changed: true }, null);
+			out.refused = await ask({ status: "error", message: "said" }, read);
+			console.log(JSON.stringify(out));
+			process.exit(0);
+		}());
+		console.log = (function (was) { var first = true; return function (text) { if (first) { first = false; return; } was(text); }; }(console.log));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, '3=,2=y', 'langTextsChanged', true, false, false), $r['changed'], 'the new texts, with what was typed for the one still there');
+	pg_assert_same(array(1, '1=x,2=y', 'said', false, false, false), $r['unread'], 'a list that cannot be read leaves the boxes');
+	pg_assert_same(array(0, '1=x,2=y', 'said', false, false, false), $r['refused'], 'any other refusal reads nothing');
+}

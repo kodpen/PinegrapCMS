@@ -92,12 +92,15 @@ function test_picture_language_texts_only_this_files_strings()
 		}
 		$test_live = null;
 		$out[] = test_ask(array($mine));
+		list($changed) = pg_picture_tr_texts_answer(array("file_id" => 7, "language" => "de", "texts" => array($mine)), array("id" => 5, "role" => 2));
+		$out[] = !empty($changed["changed"]);
 		echo json_encode($out);');
 
 	if ($r === null) {
 		return;
 	}
 
+	pg_assert_same(true, end($r), 'the list is told that its texts are not the picture\'s any more');
 	pg_assert_same(array(409, 0), array($r[0]['http'], $r[0]['writes']), 'a string of another file: nothing is written, not even this file\'s');
 	pg_assert_same('Herbstkarte', $r[0]['rows'][3]['text']);
 
