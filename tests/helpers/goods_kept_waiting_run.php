@@ -82,7 +82,6 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
 }
 
 eval('function pg_schema_has($table, $column = "") { return PgGoodsKept\\pg_schema_has($table, $column); }
-	function pg_stock_waiting_leaving($order_id = null) { return PgGoodsKept\\pg_stock_waiting_leaving($order_id); }
 	function pg_bundle_return_stock() {}');
 
 $load = function ($source) {

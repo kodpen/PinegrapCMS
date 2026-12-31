@@ -341,13 +341,12 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
     // the order would take back what it gives. Units refunded or dropped by a
     // marketplace ($serves) it owes no more, and an order that is being
     // deleted takes none (pg_stock_waiting_leaving()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
     $table_name = ($table === 'order_item_components') ? 'order_item_components' : 'order_items';
     $order = db_item("SELECT orders.id, orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
-    $leaves = $order && function_exists('pg_stock_waiting_leaving') && (pg_stock_waiting_leaving() === (int) $order['id']);
+    $leaves = $order && (pg_stock_waiting_leaving() === (int) $order['id']);
 
     if ($serves || $leaves || ($order && ((string) $order['status'] === 'cancelled'))) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
-
         if ((pg_stock_give_waiting($product_id, $before) > 0) && ($location !== null)) {
             $location['quantity'] = (int) (pg_stock_rows($product_id)[$location['id']] ?? 0);
         }
