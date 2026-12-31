@@ -9,7 +9,7 @@ description: New dashboard Visitor map card (cards/visitmap.php, #6464): data so
 
 ## Who writes a visit's country and city?
 - `init_tracking()` (`includes/fn/seo.php`) inserts `country` = `pg_geo_country_code()` (edge header, web server, the site's IP list; Tor `T1` stored empty) and `city` = `pg_geo_city()` (`includes/geo.php`): Cloudflare's `CF-IPCity` only, believed only from an edge that sets it (`pg_geo_trusted_sources()`), cleaned by the pure `pg_geo_clean_city()` (valid UTF-8, no control characters, 50 characters, the column's length). There is no other city source.
-- A completed order overwrites both with its billing address (`pg_order_complete_visitor()`).
+- A completed order overwrites both with its billing address (`pg_order_complete_visitor()`); an order without one leaves them (#23871).
 
 ## What does the card show?
 - Home country and abroad share: the site's own country, never the busiest foreign one (`dashboard-v2-visitmap-home.md`, #14751). Headline: "<period> · N visits · abroad X%"; no abroad part when no visit has a known country.

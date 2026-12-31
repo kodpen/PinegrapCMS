@@ -6,7 +6,8 @@
  * order sold a guest whose address has an account nobody proved: the product's
  * own functions over one order (50, contact 7) and that account (75, contact
  * 1), for tests/account_opening_test.php. Prints as JSON the member number and
- * whether the membership waits, in the e-mail and in the receipt before it.
+ * whether the membership waits, in the e-mail and in the receipt before it, and
+ * how many e-mails the same order makes without an address.
  * Usage: php account_opening_member_mail_run.php <the account's last day> <the order's contact's last day>
  *
  * @author      Erdal Güral (Kodpen)
@@ -28,12 +29,13 @@ class state
 	public static $audience = 'screen';
 	public static $contacts = array();
 	public static $told = array();
+	public static $mails = 0;
 }
 
 state::$contacts = array(1 => array('member_id' => 'M-1', 'expiration_date' => $argv[1]), 7 => array('member_id' => 'M-7', 'expiration_date' => $argv[2]));
 
 function lang($text) { return $text; }
-function email($mail) { state::$told['body'] = $mail['body']; }
+function email($mail) { state::$told['body'] = $mail['body']; state::$mails++; }
 function pg_order_receipt_audience($audience = null) { state::$audience = $audience ?? state::$audience; return state::$audience; }
 function pg_order_paid_access_open_sql() { return ''; }
 function pg_order_item_active_sql() { return ''; }
@@ -76,5 +78,9 @@ state::$told['receipt_waits'] = pg_order_access_waiting(50)['reason'] !== '';
 pg_order_receipt_audience('screen');
 pg_account_opening_order_mail(50, 1001, 'a@example.com', array('user_id' => 0));
 state::$told['page_waits'] = pg_order_access_waiting(50)['reason'] !== '';
+
+state::$mails = 0;
+pg_account_opening_order_mail(50, 1001, '', array('user_id' => 0));
+state::$told['mails_without_address'] = state::$mails;
 
 echo json_encode(state::$told);

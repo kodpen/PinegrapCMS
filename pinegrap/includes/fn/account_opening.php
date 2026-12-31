@@ -279,7 +279,8 @@ function pg_account_opening_order_entry(array $account, $asked)
  * The e-mail of what the receipt leaves out: the new account's link, the
  * member number and where the membership opens, or that what was bought is not
  * open yet. Sent to the billing address alone, once the visitor has the
- * answer; none when there is nothing of it.
+ * answer; none when there is nothing of it, or when the order holds no
+ * billing e-mail address.
  *
  * @param int        $order_id
  * @param string|int $order_number
@@ -289,6 +290,10 @@ function pg_account_opening_order_entry(array $account, $asked)
  */
 function pg_account_opening_order_mail($order_id, $order_number, $email_address, array $entry)
 {
+    if (trim((string) $email_address) === '') {
+        return;
+    }
+
     $order_id = (int) $order_id;
     $url = !empty($entry['user_id']) ? pg_set_password_link((int) $entry['user_id']) : '';
     $audience = pg_order_receipt_audience();
