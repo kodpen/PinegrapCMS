@@ -150,6 +150,48 @@ function pg_form_part_other_sent($liveform, $page_id, $widget_id)
 }
 
 /**
+ * What the address of the confirmation carries beside it: the widget that was
+ * sent, where the page shows another form widget too, so that its thanks do
+ * not take the other form's place. Empty on a page with one form widget.
+ *
+ * @param int        $page_id
+ * @param int        $widget_id pg_form_part_sent()'s widget
+ * @param array|null $widgets   pg_form_part_widgets(), null to read them
+ * @return array parameter => value
+ */
+function pg_form_part_confirmation($page_id, $widget_id, $widgets = null)
+{
+    if ((int) $widget_id <= 0) {
+        return array();
+    }
+
+    $ids = array_map('intval', array_column(($widgets !== null) ? $widgets : pg_form_part_widgets($page_id), 'id'));
+
+    return array_diff($ids, array((int) $widget_id)) ? array((int) $page_id . '_form' => (int) $widget_id) : array();
+}
+
+/**
+ * Whether the confirmation in the address is another form widget's of the
+ * page: this one is then drawn as the form it is.
+ *
+ * @param array      $get       $_GET
+ * @param int        $page_id
+ * @param int        $widget_id
+ * @param array|null $widgets   pg_form_part_widgets(), null to read them
+ * @return bool
+ */
+function pg_form_part_other_confirmed($get, $page_id, $widget_id, $widgets = null)
+{
+    $sent = $get[(int) $page_id . '_form'] ?? '';
+
+    if (!is_string($sent) || !preg_match('/^[1-9]\d{0,9}\z/', $sent) || ((int) $sent === (int) $widget_id)) {
+        return false;
+    }
+
+    return in_array((int) $sent, array_map('intval', array_column(($widgets !== null) ? $widgets : pg_form_part_widgets($page_id), 'id')), true);
+}
+
+/**
  * The widget a stored record was sent with. A sent form stores a row for each
  * field it asks for, so the record's fields all belong to its widget. Where
  * they fit several, it is the one that lies inside all the others; the

@@ -139,3 +139,23 @@ function test_form_parts_two_stepped_forms_keep_their_own_draft()
 	pg_assert_same('pg-cf-draft:form:12:31', pg_cf_draft_key(12, 'form', 31));
 	pg_assert_same('pg-cf-draft:form:12', pg_cf_draft_key(12, 'form', 0));
 }
+
+// The visitor who sends the contact form in the footer still finds the
+// application form above it.
+function test_form_parts_the_thanks_of_one_form_leave_the_other()
+{
+	$widgets = form_widget_parts_test_widgets();
+	pg_assert_same(array('7_form' => 32), pg_form_part_confirmation(7, 32, $widgets), 'the address names the form that was sent');
+	pg_assert_same(array(), pg_form_part_confirmation(7, 31, array($widgets[0], $widgets[0])), 'one form, twice on the page: the address stays as it was');
+	pg_assert_same(array(), pg_form_part_confirmation(7, 0, $widgets), 'a post that named no form');
+
+	pg_assert_true(pg_form_part_other_confirmed(array('7_form' => '32'), 7, 31, $widgets), 'the first form is drawn');
+	pg_assert_same(false, pg_form_part_other_confirmed(array('7_form' => '32'), 7, 32, $widgets), 'the second gives way to its thanks');
+
+	foreach (array(array(), array('7_form' => '99'), array('7_form' => array('32')), array('7_form' => '32x'), array('8_form' => '32')) as $get) {
+		pg_assert_same(false, pg_form_part_other_confirmed($get, 7, 31, $widgets), json_encode($get));
+	}
+
+	pg_assert_contains('pg_form_part_confirmation(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php'));
+	pg_assert_contains('!pg_form_part_other_confirmed($_GET', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
+}
