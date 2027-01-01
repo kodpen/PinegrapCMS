@@ -125,7 +125,7 @@ function t_load($file, $only = array()) {
 t_load('includes/fn/cart_recovery.php');
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php')) { t_load('includes/fn/cart_recovery_flow.php'); }
 t_load('includes/fn/cart_recovery_figures.php', array('pg_cart_recovery_message_labels', 'pg_cart_recovery_source_label'));
-t_load('includes/fn/sms.php', array('pg_sms_queue_run', 'pg_sms_queue_outcome', 'pg_sms_queue_next_id', 'pg_sms_queue_pass_lanes', 'pg_sms_queue_lanes', 'pg_sms_queue_lane_sql', 'pg_sms_queue_sent_kept', 'pg_sms_queue_marketing_per_pass'));
+t_load('includes/fn/sms.php', array('pg_sms_queue_run', 'pg_sms_queue_send_row', 'pg_sms_queue_outcome', 'pg_sms_queue_next_id', 'pg_sms_queue_pass_lanes', 'pg_sms_queue_lanes', 'pg_sms_queue_lane_sql', 'pg_sms_queue_sent_kept', 'pg_sms_queue_marketing_per_pass'));
 t_load('includes/fn/whatsapp.php', array('pg_whatsapp_queue_run', 'pg_whatsapp_queue_sent_touch', 'pg_whatsapp_queue_stuck_outcomes'));
 t_load('includes/workspace/scheduled.php', array('ws_scheduled_mail'));
 
