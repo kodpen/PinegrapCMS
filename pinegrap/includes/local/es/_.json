@@ -3399,6 +3399,7 @@
     "{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.": "{var:1} admite uno de {var:2}, o nada para un producto que tiene derecho de desistimiento.",
     "{var:1} takes one option of an attribute, unless a product can have several of it, and at most {var:2} attributes.": "{var:1} admite una opción de un atributo, salvo que un producto pueda tener varias, y como máximo {var:2} atributos.",
     "{var:1} takes plain text, not HTML such as {var:2}: visitors would read the tags as code. Write it without tags; a link can only be its bare address.": "{var:1} admite texto sin formato, no HTML como {var:2}: los visitantes leerían las etiquetas como código. Escríbalo sin etiquetas; un enlace solo puede ser su dirección tal cual.",
+    "{var:1} takes plain text, so the pictures of the post ({var:2}) are not in it.": "{var:1} admite solo texto sin formato, por lo que las imágenes de la entrada ({var:2}) no están en él.",
     "{var:1} takes the file name of each picture with its text, at most {var:2} characters.": "{var:1} lleva el nombre de archivo de cada imagen con su texto, de {var:2} caracteres como máximo.",
     "{var:1} takes the id of a picture already on the site, not an address or a name.": "{var:1} lleva el id de una imagen que ya está en el sitio, no una dirección ni un nombre.",
     "{var:1} takes the job once the job before it ends; the box waits for it.": "{var:1} toma el trabajo cuando termina el anterior; la caja lo espera.",

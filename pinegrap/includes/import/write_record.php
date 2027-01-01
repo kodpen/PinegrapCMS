@@ -54,7 +54,8 @@ define('PG_IMPORT_PICTURE_WAIT', 'picture-wait:');
 
 /**
  * HTML as plain text: paragraphs, list items and headings end in a blank
- * line, a <br> in a line break, entities decoded, runs of blank lines
+ * line, a <br> and a table's row in a line break, a cell in a tab, a block
+ * inside another starts a line, entities decoded, runs of blank lines
  * folded. Pure.
  *
  * @param string $html
@@ -64,7 +65,9 @@ function pg_import_record_plain_text($html)
 {
     $text = str_replace(array("\r\n", "\r"), "\n", (string) $html);
     $text = preg_replace('#<br\s*/?>#i', "\n", $text);
-    $text = preg_replace('#</(p|div|li|h[1-6]|blockquote)\s*>#i', "\n\n", $text);
+    $text = preg_replace('#</(td|th)\s*>\s*(?=<t[dh]\b)#i', "\t", $text);
+    $text = preg_replace('#<(ul|ol|dl|dd|table|p|div|h[1-6]|blockquote|pre)\b[^>]*>|</(tr|dt|dd)\s*>\s*#i', "\n", $text);
+    $text = preg_replace('#</(p|div|li|h[1-6]|blockquote|table|caption|figcaption|pre)\s*>#i', "\n\n", $text);
     $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = preg_replace("/[ \t]+\n/", "\n", $text);
     $text = preg_replace("/\n{3,}/", "\n\n", $text);
@@ -279,6 +282,13 @@ function pg_import_record_rows($item, $mapping, $fields, $context)
 
             if ($text !== '') {
                 $add($field, ($field['type'] === 'text box') ? trim(preg_replace('/\s+/u', ' ', $text)) : $text);
+            }
+
+            // What the text cannot hold does not go without a word.
+            $pictures = preg_match_all('/<img\b/i', $html);
+
+            if ($pictures > 0) {
+                $notes[] = lang(array('string' => '{var:1} takes plain text, so the pictures of the post ({var:2}) are not in it.', 'vars' => array((string) $field['name'], $pictures)));
             }
         }
     }
