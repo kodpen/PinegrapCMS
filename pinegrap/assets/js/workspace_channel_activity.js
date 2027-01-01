@@ -1006,7 +1006,7 @@
             state.pane.appendChild(h.el('div', 'pg-text-meta ws-act-loading', h.t('loading')));
         }
 
-        h.api('ws_channel_activity', { channel_id: state.channel.id }).then(function (data) {
+        return h.api('ws_channel_activity', { channel_id: state.channel.id }).then(function (data) {
             if (state.stopped || !data || !data.activity || (kept.channelId !== state.channel.id)) {
                 return;
             }
@@ -1028,7 +1028,14 @@
         state.ticker = 0;
 
         if (wantsRead(state)) {
-            state.ticker = setInterval(function () { read(state); }, EVERY);
+            var look = window.pg_one_at_a_time(function () { return read(state); });
+
+            // Nobody reads it in a hidden tab: nothing is asked there.
+            state.ticker = setInterval(function () {
+                if (!document.hidden) {
+                    look();
+                }
+            }, EVERY);
         }
     }
 

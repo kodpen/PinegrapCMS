@@ -233,3 +233,27 @@ JS
 		pg_assert_same(array('twice' => 1, 'answered' => 2, 'other' => 3), $read, 'one look for each conversation');
 	}
 }
+
+function test_open_screens_activity_tab_asks_nothing_when_hidden()
+{
+	$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+var EVERY = 60000, asked = 0;
+function wantsRead() { return true; }
+function read() { asked++; return Promise.resolve(); }
+JS
+	. open_screens_test_function('assets/js/workspace_channel_activity.js', 'tick') . <<<'JS'
+(async function () {
+    var out = {};
+    tick({ ticker: 0 });
+    await run(120000); out.seen = asked;
+    document.hidden = true; await run(3600000); out.hidden = asked - out.seen;
+    document.hidden = false; await run(60000); out.back = asked - out.seen;
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($read !== null) {
+		pg_assert_same(array('seen' => 2, 'hidden' => 0, 'back' => 1), $read, 'an hour in a hidden tab costs nothing');
+	}
+}
