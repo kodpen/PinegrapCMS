@@ -4149,6 +4149,7 @@
     "Not sent. The e-mail is back in its form as a draft.": "Nicht gesendet. Die E-Mail liegt wieder als Entwurf in ihrem Formular.",
     "Not sent: everything this message asks about is reviewed already, refunded or no longer on sale.": "Nicht gesendet: Alles, wonach diese Nachricht fragt, ist bereits bewertet, erstattet oder nicht mehr im Verkauf.",
     "Not sent: the address bounced or complained.": "Nicht gesendet: Die Adresse ist unzustellbar oder hat sich beschwert.",
+    "Not sent: the document needs the Turkish lira rate of {var:1}, and the rate you set by hand is of {var:2}, more than {var:3} days older.": "Nicht gesendet: Der Beleg braucht den Kurs der türkischen Lira vom {var:1}, der von Hand eingegebene Kurs ist aber vom {var:2}, mehr als {var:3} Tage älter.",
     "Not sent: {var:1}": "Nicht gesendet: {var:1}",
     "Not served": "Nicht ausgeliefert",
     "Not served yet; its address is {var:1}": "Noch nicht ausgeliefert; die Adresse ist {var:1}",

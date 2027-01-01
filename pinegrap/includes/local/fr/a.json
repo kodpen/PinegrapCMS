@@ -2555,6 +2555,8 @@
     "A new question to the pharmacist": "Une nouvelle question au pharmacien",
     "A new quote request": "Une nouvelle demande de devis",
     "A new rail line is a timetable, but also a promise about who gets to be on time.": "Une nouvelle ligne ferroviaire est un horaire, mais aussi une promesse sur qui pourra être à l’heure.",
+    "A new rate does not count for a day that has passed, so this document cannot be sent from here: issue it by hand in your accounting program.": "Un nouveau taux ne vaut pas pour un jour passé ; ce document ne peut donc pas être envoyé d’ici : émettez-le à la main dans votre logiciel de comptabilité.",
+    "A new rate does not count for a day that has passed: enter the current lira rate (TRY) in Store > Currencies, cancel this document and issue it again, dated the day of the new rate.": "Un nouveau taux ne vaut pas pour un jour passé : saisissez le taux actuel de la livre (TRY) dans Boutique > Devises, annulez ce document et émettez-le de nouveau à la date du nouveau taux.",
     "A new recipient is being added": "Un nouveau destinataire est en cours d’ajout",
     "A new record could not be made.": "Impossible de créer un nouvel enregistrement.",
     "A new registration": "Une nouvelle inscription",
