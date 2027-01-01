@@ -230,12 +230,12 @@ function test_sql_the_wave_list_asks_for_its_packs_in_where()
 }
 
 // Read as it is built: the newest invoice comes out of a function.
-function test_sql_what_came_in_of_an_order_names_it_in_where()
+function test_sql_what_came_in_of_an_order_asks_its_receipt()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
 
 	$sql = 'SELECT ' . pg_order_cancel_received_sql() . ' FROM orders';
 
-	pg_assert_contains('last_bill.order_id = orders.id', $sql);
+	pg_assert_contains('last_bill.order_id = cash.order_id', $sql);
 	pg_assert_same(array(), sql_outer_name_test_found($sql));
 }
