@@ -17,6 +17,7 @@ module: contacts
 - Every table with a contact id is a holder (`core/contact-holders.md`): orders, forms, quotes, bookings, volunteers, Workspace flows, tasks and table cells. None has a unique key the move breaks.
 - A scheduled Workspace action keeps a contact group in its settings, never a contact.
 - Reward points, store credit, gift cards and referral codes go by the user account, whose contact always stays; two contacts with an account each are both left.
+- The merge gives the account nothing for the sales that moved, and their cancel takes nothing of it back (#24044): `commerce/order-cancel-merged-contact.md`.
 - More than one ERP account, or a second affiliate code that earns, in a group: not merged, with a notice (`core/contact-merge-refused.md`). Three contacts merge as two do.
 
 ## What is left?
