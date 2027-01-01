@@ -2408,10 +2408,12 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							$output_google_product_category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
 						}
 						$output_gtin = '';
-						// if there is a GTIN, then output it
-						if ($product['gtin'] != '')
+						// The GTIN as the shopping feed gives it: digits with a right
+						// check digit, or none; an ISBN is stored with its dashes.
+						$product_gtin = pg_product_feed_gtin($product['gtin']);
+						if ($product_gtin !== '')
 						{
-							$output_gtin = '<g:gtin>' . h(trim($product['gtin'])) . '</g:gtin>';
+							$output_gtin = '<g:gtin>' . h($product_gtin) . '</g:gtin>';
 						}
 						$output_brand = '';
 						// if there is a brand, then output it

@@ -9139,7 +9139,8 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
     }
-    $gtin  = !empty($product['gtin'])  ? '<g:gtin>' . h(trim($product['gtin'])) . '</g:gtin>' : '';
+    $gtin = pg_product_feed_gtin($product['gtin'] ?? '');
+    $gtin = ($gtin !== '') ? '<g:gtin>' . h($gtin) . '</g:gtin>' : '';
     $brand = !empty($product['brand']) ? '<g:brand>' . h(trim($product['brand'])) . '</g:brand>' : '';
     $mpn   = !empty($product['mpn'])   ? '<g:mpn>' . h(trim($product['mpn'])) . '</g:mpn>' : '';
     $pubdate = !empty($product['timestamp']) ? '<pubDate>' . h(date('r', (int)$product['timestamp'])) . '</pubDate>' : '';
@@ -9398,7 +9399,9 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     $data['sku'] = isset($product['name']) ? $product['name'] : '';
     if (!empty($product['brand']))  $data['brand'] = array('@type' => 'Brand', 'name' => $product['brand']);
     if (!empty($product['mpn']))    $data['mpn']  = $product['mpn'];
-    if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
+    // Digits with a right check digit, or none: an ISBN is stored with its dashes.
+    $gtin = pg_product_feed_gtin($product['gtin'] ?? '');
+    if ($gtin !== '')               $data['gtin'] = $gtin;
 
     // The offer price everybody gets is the price the page shows a visitor
     // who is not signed in (pg_page_offer_prices(false)); in a
