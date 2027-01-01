@@ -299,6 +299,7 @@
 - custom-form-render.md: custom_form visitor-facing behaviour: hide-from-visitor (office_use_only) and pg_cf_apply_field_bindings render rules (name/id, select options, required, defaults).
 - custom-form-rich-text.md: Rich-text text areas on designed forms: three-state _cf.wysiwyg, one editor per live page, aria-required, filtered prefill, rich seeding, open items.
 - custom-form-rule-conditions.md: "Shown when" / "Required when" rule shape: up to three conditions, all or any, is / is not / filled / greater / less; the first shape kept; JS twin PgFormRules and its vectors file
+- custom-form-rule-on-staff-field.md: A rule of a field, group or step visitors see that reads a staff-only field: that condition is asked nowhere (#24048); where it is left out, what the Studio shows [decision] [decision: here]
 - custom-form-rules-after-back.md: A designed form after the browser's Back: "Show this field if", "Require this field if", group and step rules are worked out again on pageshow; what the browser gives back and what not (#19106)
 - custom-form-rules-hunt.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - custom-form-scale.md: The "Scale question" form field (kind scale, board N2): what it stores, its markup and panel rows, how it wraps on a phone, where "7 / 10" is shown, and why its labels differ from the drawing's words
