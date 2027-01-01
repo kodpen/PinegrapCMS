@@ -103,7 +103,7 @@ function pg_preorder_select_sql($table, $ready, $bundles = null, $limits = null)
     $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
 
     return ', ' . $table . '.preorder, ' . $table . '.preorder_date, ' . pg_preorder_ships_sql($table, $bundles) . ' AS preorder_ships'
-        . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
+        . ($bundles ? ', ' . $table . '.bundle AS preorder_set' : '') . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
 }
 
 /**
@@ -765,7 +765,8 @@ function pg_preorder_order_line_label($row, $today, $line_ready, $audience = nul
  * The day a placed order's line ships from as its buyer reads it: the day it
  * was sold with, or its product's day of now while the line still waits for
  * goods whose day was moved since. The line's own query runs only when the
- * two days differ.
+ * two days differ. A set names no day of now once it cannot be bought any
+ * more, so its line is asked then too.
  *
  * @param  string        $stored YYYY-MM-DD, the line's own day
  * @param  array         $row    the product columns pg_preorder_active_date()
@@ -781,7 +782,7 @@ function pg_preorder_line_date_now($stored, $row, $today, $ask = null)
     $now = pg_preorder_active_date($row, $today);
     $order_item_id = (int) ($row['order_item_id'] ?? $row['item_id'] ?? $row['id'] ?? 0);
 
-    if (($now === '') || ($now === $stored) || ($order_item_id <= 0)) {
+    if ((($now === '') && empty($row['preorder_set'])) || ($now === $stored) || ($order_item_id <= 0)) {
         return $stored;
     }
 
