@@ -45,3 +45,13 @@ function test_customer_texts_a_proof_approved_by_the_shop_says_on_whose_behalf()
 		pg_assert_contains('in Ihrem Namen', $map[$key]);
 	}
 }
+
+function test_customer_texts_french_skip_is_undone_not_resumed()
+{
+	$map = pg_test_language_map('fr');
+
+	// "Reprendre" is the button that resumes a paused subscription; the one
+	// that takes a skip back is "Annuler le saut".
+	pg_assert_contains('annuler', $map['It can be taken back until the day before.']);
+	pg_assert_contains('jusqu’au {var:1}', $map['Open until {var:1}']);
+}
