@@ -120,9 +120,9 @@ function sql_outer_name_test_of_select($select)
 			$names[strtolower(isset($table[2]) ? $table[2] : $table[1])] = true;
 		}
 
-		// What stands right before an ON is its table, a derived one too, and
+		// What stands right before an ON or a JOIN is a table, a derived one too, and
 		// so is the name after a closed bracket.
-		preg_match_all('/([a-z_0-9]+)`?\s+ON\b/i', $from, $joined);
+		preg_match_all('/([a-z_0-9]+)`?\s+(?:ON|INNER|LEFT|CROSS|JOIN)\b/i', $from, $joined);
 		preg_match_all('/\}\s*(?:AS\s+)?' . $after . '`?([a-z_0-9]+)/i', $from, $derived);
 
 		foreach (array_merge($joined[1], $derived[1]) as $name) {
