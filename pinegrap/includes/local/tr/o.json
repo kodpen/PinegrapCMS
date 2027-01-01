@@ -3423,6 +3423,7 @@
     "Others may change it": "Başkaları değiştirebilir",
     "Others use these tables too. Confirm that they are deleted: {var:1}.": "Bu tabloları başkaları da kullanıyor. Silineceklerini onaylayın: {var:1}.",
     "Otherwise start the installation again. Empty the database, or delete the content of the data/config.php file on the server, then refresh this page. The installation asks for the user name and password of the database.": "Açık değilse kurulumu yeniden başlatın. Veritabanını boşaltın ya da sunucudaki data/config.php dosyasının içeriğini silin, sonra bu sayfayı yenileyin. Kurulum, veritabanının kullanıcı adını ve parolasını sorar.",
+    "Otherwise, cancel this subscription and sell a new one.": "Aksi halde bu aboneliği iptal edip yenisini satın.",
     "Otter feeding": "Su samuru besleme",
     "Ounces (oz)": "Ons (oz)",
     "Our Agents": "Danışmanlarımız",

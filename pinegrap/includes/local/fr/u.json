@@ -303,6 +303,7 @@
     "Until I sign out": "Jusqu’à ma déconnexion",
     "Until Now": "Jusqu’à maintenant",
     "Until a date": "Jusqu’à une date",
+    "Until a document is issued from the first order, a valid VAT id can also be entered there with \"{var:1}\".": "Tant qu’aucun document n’est émis à partir de la première commande, un numéro de TVA valide peut aussi y être saisi avec « {var:1} ».",
     "Until erased": "Jusqu’à l’effacement",
     "Until it is finished, visitors are told that the site is temporarily unavailable.": "D’ici la fin, les visiteurs lisent que le site est temporairement indisponible.",
     "Until it is set up, Google cannot be asked for the account.": "Tant qu’il n’est pas configuré, le compte ne peut pas être demandé à Google.",

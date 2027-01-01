@@ -3420,6 +3420,7 @@
     "Others may change it": "D’autres peuvent le modifier",
     "Others use these tables too. Confirm that they are deleted: {var:1}.": "D’autres utilisent aussi ces tableaux. Confirmez leur suppression : {var:1}.",
     "Otherwise start the installation again. Empty the database, or delete the content of the data/config.php file on the server, then refresh this page. The installation asks for the user name and password of the database.": "Sinon, recommencez l’installation. Videz la base de données, ou supprimez le contenu du fichier data/config.php sur le serveur, puis actualisez cette page. L’installation demande le nom d’utilisateur et le mot de passe de la base de données.",
+    "Otherwise, cancel this subscription and sell a new one.": "Sinon, annulez cet abonnement et vendez-en un nouveau.",
     "Otter feeding": "Repas des loutres",
     "Ounces (oz)": "Onces (oz)",
     "Our Agents": "Nos agents",

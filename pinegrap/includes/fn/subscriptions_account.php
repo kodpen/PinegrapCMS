@@ -626,12 +626,17 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {
         return _pg_sw_short_date($time, $date_format);
     };
     $view = array();
+    // Read at once for every row that tells of an ended VAT id.
+    $idle = pg_subscription_vat_idle_read(array_column(array_filter((array) $rows, function ($row) {
+        return ($row['price_pending']['reason'] ?? '') === 'vat_ended';
+    }), 'id'));
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['id'];
@@ -676,7 +681,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             ));
 
             if (!empty($pending['reason'])) {
-                $line['price'] .= '. ' . pg_subscription_notice_reason_text($pending['reason'], $row['vat_id'] ?? '');
+                $line['price'] .= '. ' . pg_subscription_notice_reason_of(array('vat_profile_idle' => $idle[$id]['profile'] ?? false) + $row, $pending['reason']);
             }
         }
 
