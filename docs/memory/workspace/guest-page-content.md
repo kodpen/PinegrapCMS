@@ -12,7 +12,7 @@ description: What a guest sees of what agents and canvases put in a room (GP1-GP
 
 ## Who decides what a guest reaches?
 - `ws_guest_file_reached()` (pure): the file of a person's, an agent's or an MCP answer's line, in the room, after the clear floor (`workspace-guest-cleared-room.md`), not deleted, never a live page. Payload and `workspace_guest.php?file=<id>` both ask it.
-- `ws_guest_page_reached()` (pure): the same reach for an application agent's line whose file is a page (`ws_page_is_page()`, an `.html` name) of 1 byte to 500 KB (`PG_GUARDED_FRAME_MAX_BYTES`). A person's, a guest's or another application's line never runs.
+- `ws_guest_page_reached()` (pure): the same reach for an application agent's line whose file is a page (`ws_page_is_page()`, an `.html` name) of 1 byte to 500 KB (`PG_GUARDED_FRAME_MAX_BYTES`). A person's, a guest's or another application's line never runs: a page a person made with a connected application (`api/connection-makes-live-page.md`) is its name and "Live page. Only the team can open it."
 - Tests: `tests/workspace_guest_cleared_room_test.php` holds a refusal test for each: hidden application, another channel, an earlier conversation, a deleted line, no page, over the bound.
 
 ## How does a live page run for a guest?

@@ -2078,7 +2078,7 @@
     "A live flow started by hand. The boxes after this one go on without waiting for it; {{source}} names this flow in its texts.": "Elle başlatılan, yayında bir akış. Bu kutudan sonraki kutular onu beklemeden devam eder; {{source}} onun metinlerinde bu akışın adını verir.",
     "A live orchestra": "Canlı orkestra",
     "A live page cannot ask for that.": "Canlı bir sayfa bunu isteyemez.",
-    "A live page is made here only by an agent of the channel. Add this application to the channel as an agent, or draw a canvas instead.": "Burada canlı sayfayı yalnızca kanalın bir ajanı yapar. Bu uygulamayı kanala ajan olarak ekleyin ya da onun yerine bir tuval çizin.",
+    "A live page is made here by an agent of the channel or by an application connected by sign-in. Add this application to the channel as an agent.": "Burada canlı sayfayı kanalın bir ajanı ya da oturum açarak bağlanan bir uygulama yapar. Bu uygulamayı kanala ajan olarak ekleyin.",
     "A live page is made this way only for a request of a task, of a note or of the Page Design Studio; in a channel or a talk, use POST /workspace/channels/{id}/pages.": "Canlı sayfa bu yolla yalnızca bir görevdeki, bir nottaki ya da Sayfa Tasarım Stüdyosu'ndaki istek için yapılır; bir kanalda ya da konuşmada POST /workspace/channels/{id}/pages kullanın.",
     "A live page is made this way only for a request of a task; in a channel or a talk, use POST /workspace/channels/{id}/pages.": "Canlı sayfa bu yolla yalnızca bir görevdeki istek için yapılır; bir kanalda ya da konuşmada POST /workspace/channels/{id}/pages kullanın.",
     "A live question-and-answer session every month": "Her ay canlı bir soru-cevap oturumu",

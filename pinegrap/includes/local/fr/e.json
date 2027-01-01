@@ -782,6 +782,7 @@
     "Edited in the Options panel": "Modifié dans le panneau Options",
     "Edited on the page": "Se modifie sur la page",
     "Edited photos are ready within two weeks of your selection.": "Les photos retouchées sont prêtes dans les deux semaines suivant votre sélection.",
+    "Edited through {var:1}": "Modifié via {var:1}",
     "Edited {var:1}": "Modifié : {var:1}",
     "Editing": "Modification",
     "Editing a scheduled message. Esc to stop.": "Modification d’un message planifié. Échap pour arrêter.",

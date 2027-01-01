@@ -22323,7 +22323,7 @@
 
                     edited.appendChild(link);
                     mark.appendChild(icon('bi-robot'));
-                    mark.appendChild(el('span', '', file.canvas_edit.handle ? t('canvas_edited_by', file.canvas_edit.handle) : t('canvas_edited_through')));
+                    mark.appendChild(el('span', '', file.canvas_edit.handle ? t('canvas_edited_by', file.canvas_edit.handle) : (file.canvas_edit.app ? t('canvas_edited_app', file.canvas_edit.app) : t('canvas_edited_through'))));
 
                     if (file.canvas_edit.can_undo) {
                         var undo = button('pg-button pg-button-ghost pg-button-sm', t('canvas_undo'), 'bi-arrow-counterclockwise');

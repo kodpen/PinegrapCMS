@@ -68,7 +68,7 @@ function pg_agent_guide_workspace_sections() {
 				'Readers see a key\'s writes as the application\'s, a connection\'s as the person\'s through it; tell the person first.',
 				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it at the answer\'s url unless an agent key\'s channel tier covers every change: then it is applied at once.',
 				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told; a record\'s name needs its read scope.',
-				'A canvas: an agent of the channel, or a connection, which changes only its person\'s. A live page: only an agent.'
+				'A canvas or a live page: an agent of the channel, or a connection, which changes only its person\'s.'
 			)
 		),
 

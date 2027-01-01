@@ -1690,6 +1690,8 @@
     "Live page": "Page en direct",
     "Live page by @{var:1}. It is the agent's work, not the panel's.": "Page en direct de @{var:1}. C’est le travail de l’agent, pas celui du panneau.",
     "Live page by @{var:1}. It is the agent's work, not the site's.": "Page en direct de @{var:1}. C’est le travail de l’agent, pas celui du site.",
+    "Live page made with {var:1}. It is the application's work, not the panel's.": "Page en direct créée avec {var:1}. C’est le travail de l’application, pas celui du panneau.",
+    "Live page. Only the team can open it.": "Page en direct. Seule l’équipe peut l’ouvrir.",
     "Live rate service": "Service de tarifs en temps réel",
     "Live session: portfolio reviews": "Session en direct : revues de portfolios",
     "Live shipping rates at checkout": "Tarifs d’expédition en temps réel à la validation de commande",

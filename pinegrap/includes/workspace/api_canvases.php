@@ -106,7 +106,6 @@ function ws_canvases_api_routes()
 
         array(
             'id'           => 'workspace.canvases.page.put',
-            'agents_only'  => true,
             'method'       => 'POST',
             'also_accepts' => array('PATCH'),
             'path'         => '/workspace/canvases/{id}/page',
@@ -115,8 +114,8 @@ function ws_canvases_api_routes()
             'dry_run'      => true,
             'returns'      => ws_api_canvas_one_returns(),
             'summary'      => 'Write a new version of a canvas\'s page',
-            'description'  => 'Replaces the live page of the canvas with a whole new document, kept as a new version made by the agent; a member may undo the edit. version is the number the page part has now (GET /workspace/canvases/{id}): when it changed since, 409 conflict. On a canvas with no page, version 0 adds one beside its drawing; a page added at the same moment by another call answers 409 conflict. Only an agent of the channel writes (403 forbidden). Answers the canvas as GET /workspace/canvases/{id}.',
-            'details'      => 'The earlier versions stay among the versions. A page added with version 0 makes the same canvas have both parts, and its tables are bound to that page. Only an agent of the channel writes, as for a page edit (PATCH /workspace/messages/{id}/page).',
+            'description'  => 'Replaces the live page of the canvas with a whole new document, kept as a new version; a member may undo the edit. version is the number the page part has now (GET /workspace/canvases/{id}): when it changed since, 409 conflict. On a canvas with no page, version 0 adds one beside its drawing; a page added at the same moment by another call answers 409 conflict. For an agent of the channel, or a connection on its person\'s canvas (403 forbidden). Answers the canvas as GET /workspace/canvases/{id}.',
+            'details'      => 'The earlier versions stay among the versions. A page added with version 0 makes the same canvas have both parts, and its tables are bound to that page. Who may write is as for a page edit (PATCH /workspace/messages/{id}/page).',
             'params'       => ws_api_canvas_one_page_params($id),
         ),
 
@@ -297,6 +296,7 @@ function ws_api_canvas_one_returns()
             'user_id'    => 'integer?',
             'agent_id'   => 'integer?',
             'agent'      => 'string?',
+            'app'        => 'string?',
             'size'       => 'integer?',
             'created_at' => 'datetime?',
         )),
@@ -308,7 +308,7 @@ function ws_api_canvas_one_returns()
  * part it belongs to, a part's own numbering kept. Pure.
  *
  * @param array $parts part name => version rows (version, source, user_id,
- *                     agent_id, agent, size, created_at as a moment)
+ *                     agent_id, agent, app, size, created_at as a moment)
  * @return array[]
  */
 function ws_canvas_versions_merge($parts)
@@ -324,6 +324,7 @@ function ws_canvas_versions_merge($parts)
                 'user_id'    => isset($row['user_id']) ? $row['user_id'] : null,
                 'agent_id'   => isset($row['agent_id']) ? $row['agent_id'] : null,
                 'agent'      => isset($row['agent']) ? $row['agent'] : null,
+                'app'        => isset($row['app']) ? $row['app'] : null,
                 'size'       => isset($row['size']) ? (int) $row['size'] : null,
                 'created_at' => (int) ($row['created_at'] ?? 0),
             );
@@ -480,7 +481,7 @@ function ws_api_canvas_one_or_404($viewer, $id)
  * the channel checked for a write; Claude's key writes only in the channel
  * of a request it works on, a table bound or a version put back as much as
  * a part drawn. The parts' own writers check who may write them
- * (ws_api_canvas_changer(), ws_api_canvas_agent() for a page).
+ * (ws_api_canvas_changer()).
  *
  * @param array $viewer
  * @param int   $id
@@ -722,7 +723,7 @@ function ws_api_canvas_part_keep($message, $part, $file_id)
  */
 function ws_api_canvas_page_add($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
+    $agent = ws_api_canvas_changer($viewer, $channel, $message, true);
     $html = ws_api_page_html($params);
     $libraries = ws_api_page_libraries($params['libraries'] ?? null);
     $name = ws_page_file_name((string) $message['file_name']);

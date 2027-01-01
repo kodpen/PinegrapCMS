@@ -28,8 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array[] $parts part => file_versions rows oldest first (version_no,
  *                       source, user_id, created_at, and for an agent's
- *                       version its maker as by, the handle)
- * @return array[] part, version, source, by, person, user_id, created_at, current
+ *                       version its maker as by, the handle, or as app the
+ *                       application a person's connection is)
+ * @return array[] part, version, source, by, person, app, user_id, created_at, current
  */
 function ws_canvas_card_versions($parts)
 {
@@ -47,6 +48,7 @@ function ws_canvas_card_versions($parts)
                 'by'         => (string) ($row['by'] ?? ''),
                 // The person an OAuth connection drew it for.
                 'person'     => !empty($row['by_person']) ? ws_person_name((int) $row['user_id']) : '',
+                'app'        => (string) ($row['app'] ?? ''),
                 'user_id'    => (int) $row['user_id'],
                 'created_at' => (int) $row['created_at'],
                 'current'    => ($i === $last),
@@ -100,6 +102,7 @@ function ws_canvas_card_drawing_rows_map($file_ids)
             'created_at' => $row['created_at'],
             'by'         => ws_canvas_by_handle((string) $row['by_part']),
             'by_person'  => ws_canvas_by_person((string) $row['by_part']),
+            'app'        => ws_canvas_by_app((string) $row['by_part']),
         );
     }
 
@@ -107,7 +110,8 @@ function ws_canvas_card_drawing_rows_map($file_ids)
 }
 
 /**
- * The version rows of a page with each version's maker. Pure.
+ * The version rows of a page with each version's maker. Pure but for the
+ * application's name.
  *
  * @param array[] $rows ws_page_versions()
  * @return array[]
@@ -117,6 +121,8 @@ function ws_canvas_card_page_rows($rows)
     foreach ($rows as $i => $row) {
         $by = ws_page_version_by($row['doc_json'] ?? '');
         $rows[$i]['by'] = $by ? $by['handle'] : '';
+        $rows[$i]['app'] = $by ? '' : ws_page_version_app($row['doc_json'] ?? '');
+        $rows[$i]['by_person'] = ($rows[$i]['app'] !== '');
     }
 
     return $rows;
@@ -263,7 +269,7 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
     }
 
     if ($part === 'page') {
-        $by = ws_page_version_by($row['doc_json'] ?? '');
+        $by = ws_page_version_maker($row['doc_json'] ?? '');
 
         if ($check_only) {
             return array('ok' => true, 'status' => 200, 'error' => '');

@@ -1384,6 +1384,7 @@
     "Only a lesson?": "Yalnızca bir ders mi?",
     "Only a live flow can be paused.": "Yalnız yayındaki bir akış duraklatılabilir.",
     "Only a live flow can be run.": "Yalnızca yayındaki bir akış çalıştırılabilir.",
+    "Only a live page the person posted is changed for them. Read this one and post the changed copy as a new page that answers it (POST /workspace/channels/{id}/pages with parent_id).": "Kişi adına yalnızca kendi gönderdiği canlı sayfa değiştirilir. Bu sayfayı okuyup değiştirilmiş kopyasını ona yanıt veren yeni bir sayfa olarak gönderin (parent_id ile POST /workspace/channels/{id}/pages).",
     "Only a manager can say how a refund attempt ended.": "Bir iade denemesinin nasıl sonuçlandığını yalnızca bir menajer bildirebilir.",
     "Only a manager can undo a check-in.": "Girişi yalnızca bir yönetici geri alabilir.",
     "Only a manager of a private channel can add an agent to it.": "Özel bir kanala ajanı yalnız kanal yöneticisi ekleyebilir.",

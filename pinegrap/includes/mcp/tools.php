@@ -776,7 +776,7 @@ function pg_mcp_media_closed_refusal($field = null) {
 // connected by sign-in, as array(status, code, message, field).
 function pg_mcp_agents_only_refusal($field = null) {
 
-	return array(403, 'agents_only', 'This tool works only for an agent of the Workspace: no permission opens it to an app connected by sign-in. An administrator can add the application as an agent; a canvas can stand in for a live page.', $field);
+	return array(403, 'agents_only', 'This tool works only for an agent of the Workspace: no permission opens it to an app connected by sign-in. An administrator can add the application as an agent.', $field);
 
 }
 

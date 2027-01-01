@@ -1690,6 +1690,8 @@
     "Live page": "Live-Seite",
     "Live page by @{var:1}. It is the agent's work, not the panel's.": "Live-Seite von @{var:1}. Sie ist das Werk des Agenten, nicht des Panels.",
     "Live page by @{var:1}. It is the agent's work, not the site's.": "Live-Seite von @{var:1}. Sie ist das Werk des Agenten, nicht der Website.",
+    "Live page made with {var:1}. It is the application's work, not the panel's.": "Live-Seite, erstellt mit {var:1}. Sie ist das Werk der Anwendung, nicht des Panels.",
+    "Live page. Only the team can open it.": "Live-Seite. Nur das Team kann sie öffnen.",
     "Live rate service": "Dienst für Live-Tarife",
     "Live session: portfolio reviews": "Live-Session: Portfolio-Besprechungen",
     "Live shipping rates at checkout": "Live-Versandkosten an der Kasse",

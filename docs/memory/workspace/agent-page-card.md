@@ -4,8 +4,8 @@ description: The card of an agent's live page (#8851): Open, Full screen, View s
 ---
 
 ## What does the card show?
-- A message whose file is a live page (`ws_page_card()`, `includes/workspace/page_card.php`) carries `file.page` {version, by, edited_by, can_undo, versions, frame, sandbox}; `workspace.js` `filePreview()` draws `PGWsPageCard.card()` (`assets/js/workspace_page_card.js`, in `workspace.min.js`) instead of the file line.
-- The card: the page's name, "Live page by @handle. It is the agent's work, not the panel's." (the first version's agent), Open, Full screen, View source, Download (the file's own address with `download`; `get_file.php` serves HTML without script).
+- A message whose file is a live page (`ws_page_card()`, `includes/workspace/page_card.php`) carries `file.page` {version, by, app, edited_by, edited_app, can_undo, versions, frame, sandbox}; `workspace.js` `filePreview()` draws `PGWsPageCard.card()` (`assets/js/workspace_page_card.js`, in `workspace.min.js`) instead of the file line.
+- The card: the page's name, "Live page by @handle. It is the agent's work, not the panel's." (the first version's agent; the line of a page made with a connected application: `api/connection-makes-live-page.md`), Open, Full screen, View source, Download (the file's own address with `download`; `get_file.php` serves HTML without script).
 - A guest sees its own card (Open page, Full screen; no source, versions, Undo or Download), framed from `workspace_guest.php?page=<id>`: `guest-page-content.md`. The page's file is never a download for a guest.
 
 ## When does a page run?
@@ -22,5 +22,5 @@ description: The card of an agent's live page (#8851): Open, Full screen, View s
 - Panel action `ws_page_source` {message_id, version (0 newest)}: any reader of the channel; answers the version's HTML as the agent wrote it (without the site's libraries) and the versions (`ws_page_versions_read()`, created_at as Unix time). The drawer shows it as text with a version picker and Copy (without HTTPS through a field in the drawer, `copySource()`).
 
 ## How does Undo work?
-- "Edited by @handle" shows while the newest version is an agent's (source `agent`) after the first (`ws_page_card_state()`, tested in `tests/workspace_agent_page_card_test.php`). Undo is offered to a member who may write in the channel (`$can_post`), unlike a canvas, whose Undo is its author's: a page's message is always an application's.
+- "Edited by @handle" shows while the newest version is an agent's (source `agent`) after the first (`ws_page_card_state()`, tested in `tests/workspace_agent_page_card_test.php`). Undo is offered to a member who may write in the channel (`$can_post`), unlike a canvas, whose Undo is its author's.
 - Panel action `ws_page_undo` {message_id, version} (`ws_page_undo()`): 409 unless the newest is still that edit; the version before's bytes and document (maker, libraries) become a new version with source `restore` through `ws_page_write()`, so the edit stays among the versions. A message in an earlier version of the conversation is refused, as for `ws_canvas_undo`.

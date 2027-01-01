@@ -1018,8 +1018,15 @@ function ws_canvas_inbox_describe($row, $channel_name, $base)
     pg_picture_load();
 
     if ($message && ((int) $message['file_id'] > 0) && pg_file_versions_ready()) {
-        $doc = json_decode((string) db_value("SELECT doc_json FROM file_versions WHERE file_id = '" . (int) $message['file_id'] . "' AND source = 'agent' ORDER BY version_no DESC LIMIT 1"), true);
-        $agent = is_array($doc) && isset($doc['by']['handle']) && is_string($doc['by']['handle']) ? $doc['by']['handle'] : '';
+        // Only an agent's edit is told: a later version through the person's
+        // own connection is no agent's.
+        foreach ((array) db_values("SELECT SUBSTRING(doc_json, LOCATE('\"by\":{', doc_json), 300) FROM file_versions
+            WHERE file_id = '" . (int) $message['file_id'] . "' AND source = 'agent' ORDER BY version_no DESC") as $part) {
+            if (!ws_canvas_by_person((string) $part)) {
+                $agent = ws_canvas_by_handle((string) $part);
+                break;
+            }
+        }
     }
 
     return array(

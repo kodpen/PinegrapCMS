@@ -401,14 +401,14 @@ function test_mcp_money_closed_leaves_out_every_marked_route()
 	}));
 	sort($agents);
 
-	pg_assert_same(array('workspace_assist_jobs_changes_propose', 'workspace_assist_jobs_tools_list', 'workspace_assist_jobs_tools_run', 'workspace_canvases_page_put', 'workspace_channels_pages_create', 'workspace_messages_page_edit'), $agents, 'what only an agent can use');
+	pg_assert_same(array('workspace_assist_jobs_changes_propose', 'workspace_assist_jobs_tools_list', 'workspace_assist_jobs_tools_run'), $agents, 'what only an agent can use');
 	pg_assert_same(array(), array_values(array_intersect($agents, array_keys($closed))), 'left out for a sign-in connection');
 	pg_assert_same(array(), array_values(array_diff($agents, array_keys(pg_mcp_routes_for($all, $scopes, false, false, null, true)))), 'kept by a connection whose application is an agent');
-	pg_assert_same('agents_only', pg_mcp_closed_tool_refusal($all, $scopes, false, 'workspace_channels_pages_create')[1], 'a call by name says why');
-	pg_assert_same(null, pg_mcp_closed_tool_refusal($all, array('workspace:read'), false, 'workspace_channels_pages_create'), 'without the permission it is not named as closed');
+	pg_assert_same('agents_only', pg_mcp_closed_tool_refusal($all, $scopes, false, 'workspace_assist_jobs_tools_run')[1], 'a call by name says why');
+	pg_assert_same(null, pg_mcp_closed_tool_refusal($all, array('products:read'), false, 'workspace_assist_jobs_tools_run'), 'without the permission it is not named as closed');
 	pg_assert_same(count($open) - count($money) - count($media) - count($agents), count($closed), 'every other tool stays');
 
-	foreach (array('channels_canvases_create', 'messages_canvas_edit', 'messages_canvas_motion', 'messages_canvas_photo', 'messages_canvas_save', 'canvases_drawing_put') as $name) {
+	foreach (array('channels_canvases_create', 'messages_canvas_edit', 'messages_canvas_motion', 'messages_canvas_photo', 'messages_canvas_save', 'canvases_drawing_put', 'channels_pages_create', 'messages_page_edit', 'canvases_page_put') as $name) {
 		pg_assert_true(isset($closed['workspace_' . $name]), $name . ' is offered with workspace:write');
 		pg_assert_false(isset(pg_mcp_routes_for($all, array_values(array_diff($scopes, array('workspace:write'))), false, false)['workspace_' . $name]), $name . ' is not without it');
 	}

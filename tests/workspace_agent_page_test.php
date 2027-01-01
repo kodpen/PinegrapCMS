@@ -109,7 +109,7 @@ function test_workspace_agent_page_routes()
 		array('version_no' => 2, 'source' => 'agent', 'user_id' => 0, 'size' => 31, 'created_at' => 200, 'doc_json' => ''),
 	));
 
-	pg_assert_same(array('version' => 1, 'source' => 'agent', 'user_id' => 4, 'agent_id' => 7, 'agent' => 'chartbot', 'size' => 30, 'created_at' => 100), $read[0]);
+	pg_assert_same(array('version' => 1, 'source' => 'agent', 'user_id' => 4, 'agent_id' => 7, 'agent' => 'chartbot', 'app' => null, 'size' => 30, 'created_at' => 100), $read[0]);
 	pg_assert_same(array(null, null, null), array($read[1]['user_id'], $read[1]['agent_id'], $read[1]['agent']));
 
 	$declared = ws_api_page_returns();

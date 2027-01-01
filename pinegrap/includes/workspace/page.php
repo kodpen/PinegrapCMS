@@ -14,7 +14,9 @@
  * such row is no page and is never shown with its script.
  *
  * A version row keeps the page's bytes under data/file_versions/ and, as
- * its document, who made it: {"page": 1, "by": {id, kind, handle}}.
+ * its document, who made it: {"page": 1, "by": {id, kind, handle}}; one
+ * written through an application connected by sign-in names that one there
+ * too (version_client.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -101,17 +103,20 @@ function ws_page_html_error_text($error)
 /**
  * The document a version row keeps: who made it. Pure.
  *
- * @param array    $agent     id, kind, handle
+ * @param array    $agent     id, kind, handle; client and name of a person's
+ *                            connection (ws_version_client_by())
  * @param string[] $libraries the site's libraries it names
  * @return string JSON
  */
 function ws_page_version_doc($agent, $libraries = array())
 {
+    $through = ((int) ($agent['client'] ?? 0) > 0) ? array('client' => (int) $agent['client'], 'name' => (string) ($agent['name'] ?? '')) : array();
+
     return json_encode(array('page' => 1, 'by' => array(
         'id'     => (int) ($agent['id'] ?? 0),
         'kind'   => (string) ($agent['kind'] ?? ''),
         'handle' => (string) ($agent['handle'] ?? ''),
-    ) + (((string) ($agent['flow'] ?? '') !== '') ? array('flow' => (string) $agent['flow']) : array()), 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    ) + (((string) ($agent['flow'] ?? '') !== '') ? array('flow' => (string) $agent['flow']) : array()) + $through, 'libraries' => array_values($libraries)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 /**
@@ -131,6 +136,56 @@ function ws_page_version_by($doc_json)
 
     return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle'])
         + ((is_string($by['flow'] ?? null) && ($by['flow'] !== '')) ? array('flow' => $by['flow']) : array());
+}
+
+/**
+ * What a version's document names as its maker, to be written anew with an
+ * older version put back: an agent, or the connection a person's page came
+ * through; null for neither. Pure.
+ *
+ * @param mixed $doc_json
+ * @return array|null
+ */
+function ws_page_version_maker($doc_json)
+{
+    $agent = ws_page_version_by($doc_json);
+
+    return $agent ?: ws_page_version_through($doc_json);
+}
+
+/**
+ * The "by" of a version written through a person's connection, or null. Pure.
+ *
+ * @param mixed $doc_json
+ * @return array|null id, kind, handle, client, name
+ */
+function ws_page_version_through($doc_json)
+{
+    $doc = json_decode((string) $doc_json, true);
+    $by = is_array($doc) ? ($doc['by'] ?? null) : null;
+
+    if (!is_array($by) || (($by['kind'] ?? '') !== 'person')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/version_client.php');
+    $client = ws_version_client($by);
+
+    return $client ? ws_version_client_by($client['id'], $client['name']) : null;
+}
+
+/**
+ * The name of the application connected by sign-in a version was written
+ * through (ws_version_client_name()); '' for any other version.
+ *
+ * @param mixed $doc_json
+ * @return string
+ */
+function ws_page_version_app($doc_json)
+{
+    $by = ws_page_version_through($doc_json);
+
+    return $by ? ws_version_client_name($by) : '';
 }
 
 /**
@@ -322,11 +377,11 @@ function ws_page_write($message, $html, $agent, $user_id, $libraries = array(), 
 
 /**
  * A page's versions as the API gives them, oldest first. Pure but for
- * api_time() when given.
+ * api_time() when given and the name of a connection's application.
  *
  * @param array[]       $rows ws_page_versions()
  * @param callable|null $time formats created_at
- * @return array[] version, source, user_id, agent_id, agent, size, created_at
+ * @return array[] version, source, user_id, agent_id, agent, app, size, created_at
  */
 function ws_page_versions_read($rows, $time = null)
 {
@@ -341,6 +396,7 @@ function ws_page_versions_read($rows, $time = null)
             'user_id'    => ((int) $row['user_id'] > 0) ? (int) $row['user_id'] : null,
             'agent_id'   => ($by && ($by['id'] > 0)) ? $by['id'] : null,
             'agent'      => $by ? $by['handle'] : null,
+            'app'        => $by ? null : (ws_page_version_app($row['doc_json'] ?? '') ?: null),
             'size'       => (int) $row['size'],
             'created_at' => $time ? $time((int) $row['created_at']) : (int) $row['created_at'],
         );

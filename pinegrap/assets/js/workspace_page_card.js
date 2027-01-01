@@ -3,9 +3,10 @@
  *
  * Workspace - the card of a live page an agent made (file.page of a
  * message, includes/workspace/page_card.php): its name, the agent that made
- * it, Open (the guarded frame in the card), Full screen, View source,
- * Download, the versions, and "Edited by @handle" with Undo after an
- * agent's edit.
+ * it or the application connected by sign-in a person made it with, Open
+ * (the guarded frame in the card), Full screen, View source, Download, the
+ * versions, and "Edited by @handle" or "Edited through" the application
+ * with Undo after an edit.
  *
  * The page runs only once a person opens it: the frame (live_page.php,
  * sandboxed by file.page.sandbox) is made on Open and removed on Close and
@@ -45,6 +46,18 @@
         }
 
         return node;
+    }
+
+    // The line naming the page's maker: an agent, or the application
+    // connected by sign-in the person's page was made with.
+    function makerLine(page, h) {
+        return (!page.by && page.app) ? h.t('page_by_app', page.app) : h.t('page_by', page.by || '?');
+    }
+
+    // Who wrote a version: an agent, or a person and the application it came
+    // through (none on a version kept before the application was named).
+    function versionMaker(agent, person, app) {
+        return agent ? '@' + agent : [person, app].filter(Boolean).join(' · ');
     }
 
     // The frame's height in the card: what the page reports, within these,
@@ -568,7 +581,7 @@
             pick.setAttribute('aria-label', h.t('page_versions'));
             (data.versions || []).slice().reverse().forEach(function (row) {
                 var option = h.el('option', '', h.t('page_version', row.version) + ' · '
-                    + (row.source === 'restore' ? h.t('page_restored') : '@' + (row.agent || '')) + ' · ' + formatTime(row.created_at, h));
+                    + (row.source === 'restore' ? h.t('page_restored') : versionMaker(row.agent, row.person, row.app)) + ' · ' + formatTime(row.created_at, h));
 
                 option.value = row.version;
                 option.selected = (row.version === data.version);
@@ -739,14 +752,14 @@
             pageName.title = pageName.textContent;
             head.appendChild(pageName);
             root.appendChild(head);
-            root.appendChild(h.el('div', 'small fg-secondary mt-1', page.by ? h.t('page_by', page.by) : ''));
+            root.appendChild(h.el('div', 'small fg-secondary mt-1', (page.by || page.app) ? makerLine(page, h) : ''));
         }
 
-        if (page.edited_by) {
+        if (page.edited_by || page.edited_app) {
             var mark = h.el('div', 'small fg-secondary d-flex align-items-center gap-2 mt-1');
 
             mark.appendChild(h.icon('bi-robot'));
-            mark.appendChild(h.el('span', '', h.t('page_edited_by', page.edited_by)));
+            mark.appendChild(h.el('span', '', page.edited_by ? h.t('page_edited_by', page.edited_by) : h.t('page_edited_app', page.edited_app)));
 
             if (page.can_undo) {
                 var undo = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('page_undo'), 'bi-arrow-counterclockwise');
@@ -797,7 +810,7 @@
 
         box.hidden = true;
         line.appendChild(h.icon('bi-robot'));
-        line.appendChild(h.el('span', '', h.t('page_by', page.by || '?')));
+        line.appendChild(h.el('span', '', makerLine(page, h)));
 
         // Shown in full screen only: on a phone there is no Escape key.
         var exitButton = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ms-auto', h.t('page_full_exit'), 'bi-fullscreen-exit');
@@ -990,7 +1003,7 @@
             var item = h.el('div', 'd-flex align-items-start gap-2 border rounded px-3 py-2');
             var text = h.el('div', 'flex-grow-1');
             var top = h.el('div', 'd-flex align-items-center gap-2');
-            var who = (row.source === 'restore') ? h.t('page_restored') : (row.by ? '@' + row.by : (row.person || ''));
+            var who = (row.source === 'restore') ? h.t('page_restored') : versionMaker(row.by, row.person, row.app);
 
             text.style.minWidth = '0';
             item.appendChild(h.icon(row.part === 'page' ? 'bi-window' : 'bi-vector-pen'));
@@ -1104,7 +1117,7 @@
         var maker = h.el('div', 'small fg-secondary d-flex align-items-center gap-1 mt-1');
 
         maker.appendChild(h.icon('bi-robot'));
-        maker.appendChild(h.el('span', '', h.t('page_by', page.by || '?')));
+        maker.appendChild(h.el('span', '', makerLine(page, h)));
         root.appendChild(maker);
 
         // Look A's segmented control of icon segments: below 576 px only the
