@@ -1,0 +1,216 @@
+882|Oturumu açık ziyaretçiler kendi girişlerini sitenin Hesabım profil ekranındaki *Giriş ve cihazlar* bloğundan yönetir (bkz. {hesap sayfaları}). Sayfanın özel düzeninde bu blok yoksa düzenin altında gösterilir. {Sayfa Tasarım Stüdyosu} ile yapılan sitede hesap sayfasındaki *Hesap Güvenliği* bileşeni aynı düğmeleri gösterir.
+883|Özellik açık ve bir istemci kimliği kayıtlıyken kontrol paneli girişinde, kayıt ve üyelik girişi sayfalarında ve Sayfa Tasarım Stüdyosu'nun aynı işi yapan bileşenlerinde bir *Google ile Giriş* düğmesi çıkar. Google kişiyi doğruladıktan sonra:
+884|Sitenin günlük işleri için tek bir asistan. Görevlerini siz seçersiniz, neyi yapabileceğini tek tek siz açarsınız, o da ne yaptığını size yazar.
+885|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,4k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+886|Site Bekçisi ne yapar
+888|Deneme haftası
+889|Onu sınırda tutan şeyler
+890|Görme, duraklatma, geri alma
+891|Size neyi haber verir
+892|Her sitede kimsenin severek yapmadığı, yapılmayınca da herkesin fark ettiği işler vardır: kırık bir bağlantı, iki gündür bekleyen bir sipariş, cevapsız bir yorum, martta susan bir blog. Site bekçisi bu tür işleri üstlenir. Belirli saatlerde ya da bir şey olunca uyanan, verdiğiniz görevleri yapan ve size e-postayla ve bir Çalışma Alanı kanalında haber veren tek bir asistandır.
+893|Verdiğiniz izinlerin içinde çalışır. Başlamadan önce neyi okuyacağını, neyi kendi başına değiştireceğini ve neyi yalnız önereceğini görev görev görürsünüz. İstediğinizi o anda ya da sonra geri alabilirsiniz. İlk hafta siz düğmeye basmadan hiçbir şeyi değiştirmez.
+894|*Aradığımız nitelikler*
+895|Açık bir {Çalışma Alanı} ve raporları için bir kanal.
+896|Pinegrap Premium lisansı. Site bekçisi onunla gelir; lisansı olmayan sitede Site Ayarları'ndaki satırında onu anlatan bir cümle ve bir iletişim bağlantısı vardır.
+897|Bir asistan: aynı lisansın açtığı Pinegrap AI ya da {Asistanlar ve ajanlar} altında bağladığınız kendi asistanınız.
+899|*Site bekçisini kurun* düğmesine basın. Üç adım vardır, üçüncünün son düğmesinden önce hiçbir şey çalışmaz.
+901|İşi kimin yapacağını seçin: sitenin kendi asistanı ya da başka yerde çalıştırdığınız bir uygulama ajanı. Asistanın önce kısa bir testten geçmesi gerekir. Geçmediyse *Testi çalıştır* hemen oradadır, bir dakika sürer.
+903|*Ne yapsın?* hazır görevleri çip olarak sunar. İstediklerinize tıklayın, sitenize uymuyorsa metni değiştirin. *Kendi görevinizi yazın* size boş bir görev verir: ne yapması gerektiğini ve ne zaman yapacağını düz cümlelerle söyleyin.
+907|Sitenin uyarılarına, yedeklere, zamanlanmış görevlere ve ziyaretçilerin arayıp bulamadığı sayfalara bakar. Hiçbir şeyi değiştirmez.
+909|Güvenlik duvarının sayılarına, girişlere ve reddedilen girişlere, dosya bütünlüğü denetimine ve bekleyen güncellemelere bakar. Hiçbir şeyi değiştirmez.
+910|Her yeni siparişte ve her gün 09:00'da
+911|Bir günden uzun süredir ödenmeyen siparişleri, zamanında gönderilmeyenleri ve bitmek üzere olan ürünleri size söyler. İnsan isteyen işi görev olarak verir.
+912|Her gün 09:00'da
+913|Her yeni yoruma bir cevap önerir. Yayınlanıp yayınlanmayacağına bir insan karar verir.
+915|Bir günden uzun süredir kimsenin açmadığı gönderileri size söyler.
+916|Pazartesileri 10:00'da
+917|Ziyaretçilerinizin aradığı ama henüz hiçbir yazının ele almadığı bir konuda sitenin her dilinde bir yazı yazar; resmi ve ilgili sayfalara bağlantıları da içindedir.
+918|Pazartesileri 08:00'de
+919|Ziyaretçilerin nerede takıldığını okur, bir sayfa seçer ve nedenini görebildiği yerde tasarımını değiştirir. Metnin anlamı olduğu gibi kalır.
+920|Haberleri izle
+922|Listelediğiniz adresleri okur, yeni olanı kendi cümleleriyle ve her bilgiyi kaynağıyla yazar.
+923|Kataloğu düzgün tut
+924|Pazartesileri 09:00'da
+925|Resmi, fiyatı ya da açıklaması olmayan ürünleri bulur, eksik metinleri önerir. Fiyatı ya da stok sayısını hiçbir zaman değiştirmez.
+926|Aynı adımda izleyebileceği web adreslerini yazar, kimin resimlerini kullanabileceğini söyler, yazıyı kimin yayınlayacağını seçer (*Her yazıyı bana öner* ya da *Yayımla, bana bildir*) ve *Sessiz saatler* ayarını yaparsınız. O saatlerde hiçbir şey yayınlanmaz, hiçbir müşteriye e-posta gitmez; ikisi de saatlerin bitmesini bekler. Siz seçmezseniz 22:00 ile 08:00 arasıdır.
+927|*Devam Et* görevlerinizi bir plana çevirir. Henüz hiçbir şeye izin vermiş olmazsınız.
+928|Bir sayfayı nasıl onarır
+929|*Sayfaları onar* en çok sorulan görevdir, çünkü tasarımı değiştirir. Bir pazartesi sabahı şunlar olur.
+930|Haftanın {tıklamalarını} okur, yani *Tıklamalar ve kaydırma* açık olmalıdır. İnsanların boşuna basıp durduğu bir öğeyi, kimsenin tutturamadığı bir bağlantıyı, vazgeçtikleri bir form alanını arar. Tek kötü gün yetmez. Sayfanın o tür cihazda haftada yüz kadar görüntülenmesi, sorunun da birkaç gün ya da hafta hafta görünmesi gerekir.
+931|Sonra parmakla gösterebileceği bir neden arar: bağlantıya benzeyen ama bağlantı olmayan bir metin, üstünü başka bir şeyin örttüğü bir düğme, başparmak için küçük kalan bir hedef, hiçbir yere gitmeyen bir bağlantı, nedenini söylemeden cevabı reddeden bir alan. Böyle bir neden yoksa <em>Doğrulanmadı</em> yazar ve sayfayı olduğu gibi bırakır.
+932|Her çalışmada bir sayfa, yükseltirseniz en çok üç. Değişiklikten önce bir geri yükleme noktası alır, *Geri çek* yedi gün çalışır. Beş tam gün sonra aynı sayılara yeniden bakar. Sayfa iyileşmediyse eski sürüm döner, size de onun yerine bir görev açılır. Aynı yerde iki başarısız denemeden sonra bırakır, işi bir insana devreder.
+933|Sepet, ödeme ve sipariş makbuzu sayfaları, yasal sayfalar, ana sayfa ve adını verdiğiniz sayfalar dışarıda kalır.
+934|3. Yetki
+935|*Neleri yapabilir?* her görev için bir kart gösterir: ne zaman uyandığı, ne okuduğu, neyi değiştirdiği, neyi sizin kararınıza sunduğu, neye dokunmadığı, tahminen ne harcayacağı ve size nasıl haber verdiği. Kendi başına yapacağı her şeyin bir anahtarı vardır. İstemediğinizi kapatın, o kısım öneriye döner.
+936|Raporları için e-posta adreslerini ve Çalışma Alanı kanalını verin, *Önce bir hafta denesin* açık kalsın ve *İzin ver ve başlat* düğmesine basın.
+937|Bir anahtarı yavaş okuyun: bir görevin, web sayfası gibi dışarıdan gelen bir metni okuduktan sonra siteyi değiştirmesine ya da insanlara cevap vermesine izin veren anahtar. O sayfada ne yazıyorsa bekçinin yazdıklarını etkileyebilir. Anahtar kapalıdır, onu yalnız bir insan açabilir.
+938|Bekçi yedi gün boyunca görevlerini yapar, siteye kendiliğinden hiçbir şey yazmaz. Her değişiklik, neyin değişeceğini gösteren bir kartta bekler; kabul eder ya da hayır dersiniz. Bir görevin iyi yazılıp yazılmadığını anlamanın en hızlı yolu budur: aynı şeye hep hayır diyorsanız görevde *Değiştir* düğmesine basıp bunu ona söyleyin.
+939|Son gün haftayı sayılarla anlatan bir e-posta alırsınız. Ondan sonra izin verdiğiniz değişiklikler beklemeden yapılır. *Şimdi başlat* haftayı erken bitirir, bir görevi temelli öneride de tutabilirsiniz.
+940|*Günde bir yazı.* Yayın yapan görev, siz sayıyı yükseltene kadar günde bir yazı çıkarır. Fazlası taslak olarak bekler.
+941|*Kendi işine bakar.* Yayınladıktan sonra sayfayı ziyaretçi gibi açar. Bir şey bozuksa sayfayı bir kez onarır, işe yaramazsa geri alır.
+942|*Birinin onayını bekleyen kayda* dokunmaz.
+943|Asistanınızın günlük hakkından bir pay kullanır, *Günden aldığı pay (yüzde)* ayarını değiştirmezseniz yüzde 30. Pay bitince kalan görevler ertesi günü bekler.
+944|Web'i okuduktan sonra yayınlamak
+945|Orada ne yaparsınız
+947|Bekçiyi açıp kapatır, bugünkü kullanımı görür, bekliyorsa nedenini okursunuz.
+949|Birini şimdi çalıştırın, prova yaptırın, duraklatın, değiştirin ya da kaldırın. Her satır son çalışmasını ve yedi günü sayılarla gösterir.
+950|Sıradaki uyanışlar; birini istemediğiniz gün için *Atla*.
+952|Her çalışmanın ne yaptığı. *Bu çalıştırmayı geri al* değişikliklerini geri alır ve nedenini sorar, sonraki çalışma da bunu bilir.
+954|Kendisi için aldığı notlar. Yanlış satırı kaldırın ya da kaldırılmış olanı geri koyun.
+955|Bir yetkiyi hemen geri alın ya da bekçiyi kaldırın. Kaldırdıktan sonra defteri ve çalışmaları 30 gün boyunca okunabilir ve indirilebilir.
+956|Günlük ya da haftalık özet, saati ve bir deneme e-postası.
+957|*Prova yap* görevi hiçbir şey yazmadan çalıştırır ve ne yapacağını gösterir. İyi çalışan bir görevi değiştirmeden önce bunu kullanın.
+958|Bir şey değiştiren çalışma tek bir e-posta gönderir; içinde değişiklikler, onları geri alma ve görevi duraklatma bağlantıları vardır. Geçmeyen bir ödeme gibi acil bir şey hemen söylenir. Özet her gün ya da her hafta gelir: çalışmalar, değişiklikler, sizi bekleyenler ve nedeniyle birlikte yapılmayanlar.
+959|E-postalarda asistanın kendi cümleleri ya da müşteri bilgileri hiçbir zaman yer almaz. Onlar bağlantının arkasındadır, oturum açınca görünür. E-postaya cevap yazmak bekçiye talimat vermek sayılmaz.
+960|*Sitenin kendisi susarsa* bekçi size yazamaz. Bunun için *Site sessiz kalınca e-posta* vardır: Kodpen'in lisans servisi siteden altı saat haber alamazsa adresinize yazar.
+961|Tek bir acil durum adımına ayrıca izin verilebilir: *Yazılımın dosyaları değiştirildiğinde bakım sayfasını aç*. Rapor adresi ve kanal ister.
+962|*Küçük başlayın.* Siteyi izle ve Siparişleri takip et başta hiçbir şeyi değiştirmez, nasıl yazdığını da size çabucak gösterir. Güvenince yazı görevlerini ekleyin.
+963|*Kurallarınızı verin.* Üslup, kaçınılacak sözler ve bir yazıda neyin bulunması gerektiği {içerik kurallarına} yazılır. Sitedeki bütün asistanlar onları okur.
+964|*O bir insan değil.* Yazdıkları kayıtlarda ve günlükte kendi adıyla işaretlenir, yani onun işini bir iş arkadaşınızınkinden her zaman ayırt edebilirsiniz.
+965|*Onu erken deneyen bir siteyi güncelliyorsanız:* Site bekçisini satırını silerek kapattıysanız görevleri yeniden başlar; onu kendi sayfasında duraklatın ya da güncellemeden önce `WS_SITE_KEEPER_OPEN` değerini false yazın.
+966|Site Bekçisi — Pinegrap Belgeleri
+967|Pinegrap CMS'in Site bekçisini kurun: görevlerini seçin, neyi okuyup değiştirebileceğine izin verin, deneme haftasını yapın, yaptığı her şeyi görün, duraklatın ya da geri alın.
+969|Ekip, kanallar ve çalışma saatleri
+970|Asistanlar ve ajanlar
+971|Bakım taraması
+973|*Genel*: Güncelleme Kanalı, Cron İşleri, Yedeklemeler
+974|*Güncellemeler ve Bakım*; görev kartının adı orada *Zamanlanmış görevler*
+975|*SEO*: Ziyaretçi Takibi, Çerez İzni
+976|Ziyaretçiler ve Gizlilik
+978|Kuruluşun adı ve adresi *Genel › Kuruluş* içinde, kampanya metinleri *E-posta › Kampanya e-postası* içindedir
+979|Hesaplar ve Giriş
+980|Güvenlik Duvarı ve HTTPS
+981|*E-Ticaret*: ERP, E-Fatura
+983|API
+984|*İzleme*, *Bağlantılar* ve *İşler* altındaki bağlantılar
+985|Listenin sonundaki *Sistem araçları ›*
+986|*Sayfa revizyonları*, {yayındaki bir sayfanın geçmişinin} ne kadar tutulacağına karar verir. Revizyon ancak son 30'un dışındaysa <em>ve</em> 90 günden eskiyse gider; iki sayı da değiştirilebilir.
+987|*Tıklamalar ve kaydırma* hangi bağlantılara basıldığını ve insanların ne kadar aşağı okuduğunu kimliksiz toplamlar olarak sayar. Bkz. {Tıklamalar ve kaydırma}.
+988|Videolar ve çerezi reddeden ziyaretçiler
+989|İki anahtar daha aynı soruyla ilgilidir. İkisi de yalnız çerez bildirimi açıkken bir şey yapar.
+990|*Çerezleri reddeden ziyaretçileri çerezsiz ölç* anahtarı *Bağlantılar › Google Analytics* içindedir ve başta kapalıdır. Açıkken Google, hayır diyenlerin sayfa görüntülemelerini çerezsiz ve kimliksiz alır. IP adresleri ve tarayıcı bilgileri yine Google'a ulaşır, çerez bildirimi de bunu onlara söyler. Açmadan önce gizlilik konusunda danıştığınız kişiye sorun.
+991|İlgi puanı ve konum veritabanı
+992|*İlgi puanı* {ziyaretçi yolculuklarını} açar: her hareketin kaç puan ettiği, puanların ne hızla eridiği, kişinin hangi düzeyde sıcak sayıldığı ve bundan kimin haberdar olacağı. *Konum veritabanı*, Pinegrap'in ziyaretçinin ülkesini anlamak için kullandığı listeyi, hangi aydan olduğunu ve yenisini indiren düğmeyi gösterir. Liste kendi sunucunuzdadır, yani bakmak için hiçbir adres dışarı gönderilmez.
+993|*Bir filtreye uyan her şeyi sil*, Kişiler ve Gönderilen Formlar ekranlarına süzülen listenin tamamını silen bir düğme koyar ve bir günlüğü açabilen herkesin onu boşaltmasına izin verir. Kapalıyken kayıtlar tek tek ya da işaretlenerek silinir. Performans, Güvenlik Duvarı ve 404 günlüklerini o zaman yalnız yöneticiler boşaltabilir, Site Günlüğü'nü ise hiç kimse.
+994|*Asistanlar kayıtları toplu silmeyi önerebilir* asistanın birçok kaydı silen tek bir değişiklik hazırlamasına izin verir. Onu yine isteyen kişi, kendi yetkileriyle uygular. Kapalıyken "bütün dosyaları sil" reddedilir.
+995|Mağaza için başka kartlar
+996|Stok konumları
+997|Stoğu birden çok yerde tutmanızı ve bir yeri bir süre satışın dışına almanızı sağlar. Bkz. {Stok ayırma}.
+998|Provalar
+999|Gravür ya da baskı gibi siparişe göre yapılan ürünler için. Sipariş satırına bir prova gönderirsiniz, müşteri onaylar ya da değişiklik ister, üretim de cevabı bekler.
+1001|AB tüketici hukukunun istediği düğmeyi ekler: müşteri caydığını sitede bildirebilir ve saatini de gösteren bir onay alır.
+1002|Arkadaş davet programı
+1003|Arkadaşını getiren müşteriyi ödüllendirir. Bkz. {Arkadaş davet programı}.
+1005|İndirimden önceki fiyatı indirimlinin yanında gösterir: son 30 ya da 10 günün en düşüğü veya kendi verdiğiniz karşılaştırma fiyatı.
+1006|{Çalışma Alanı} ayarları kendi ekranlarından buraya taşındı.
+1007|*Ekip ve çalışma saatleri*: bölümler ve sorumluları, ekip üyeleri unvanları ve saatleriyle, her görevin kullanabileceği etiketler, çalışma haftası ve tatil günlerinin takvimi.
+1008|*Kanallar*: kanal şablonları, kanallara bağlanan GitHub depoları, bağlantı önizlemeleri ve {aramalar}.
+1009|Ekibin paylaştığı posta kutuları *E-posta › E-posta kutuları* altındadır.
+1010|Erişim: <span class="chip theme-subtle">Yönetici</span><span>*Çalışma alanı ayarlarını değiştirebilir* hakkı olan başkaları da kartları görür.</span>
+1011|Sitenizde kimin cevap verdiği, neyi değiştirebileceği ve kimse istemeden neyin çalıştığı. Ekran beş bölümlük tek sayfadır, çalışanlardan faturaya kadar.
+1012|Kimler çalışıyor
+1013|İnsan olmayan herkes tek listededir: {Pinegrap AI}, kurduysanız Claude, kendi model anahtarınızla çalışan asistanlar, dışarıdan bağlanan ajanlar ve adıyla cevap veren MCP sunucuları. Renkli bir söz her birinin ne durumda olduğunu söyler: <em>Hazır</em>, <em>Kurulum bekliyor</em>, <em>2 sa önce görüldü</em>, <em>Henüz görülmedi</em>, <em>Başarısız</em>, <em>Duraklatılmış</em> ya da <em>Kapalı</em>.
+1014|Neye izinleri var
+1015|*İzinler* içinde her asistanın bir satırı, sitenin yedi alanının her biri için de bir kutucuğu vardır. *Düzenle* o asistanın adını taşıyan bir pencere açar. Her alan dört duraklı bir yol üzerinde durur, alanı açınca içindeki her izin de öyle:
+1016|*Kapalı*: asistan onu görmez.
+1017|*Okur*: bakabilir ve cevap verebilir.
+1018|*Önerir*: değişikliği hazırlar, bir insan onaylar. Çoğu site buradan başlamalı.
+1019|*Sormadan*: değişikliği kendisi yapar, yedi gün boyunca geri alınabilir.
+1020|İzinlerin çoğunda dördüncü durağın yerinde, nedeni üzerinde yazan bir kilit vardır. Bugün orada yalnız iki tür değişiklik durabilir: bir ürünü satışa koymak ve bir teklifi açıp kapatmak. Kalıcı silme, para hareketi, müşterilere gönderim ve kullanıcı değişiklikleri her zaman bir insanı bekler. Asistan da kendisinden isteyen kişiden fazlasını hiçbir zaman yapamaz.
+1021|Yolların altında asistanın ne yapabileceğini ve ona nerede sorulabileceğini üç düz satırda okursunuz. Sonra bir anahtar gelir: *Yalnızca kendisinden istenen iş üzerinde çalışır*. Açıkken asistanın anahtarı izinlerinin verdiği her şeye değil, yalnız önündeki isteğin gerektirdiğine ulaşır. Açtıktan sonra geri alınamaz. Aynı anahtarı başka bir iş için kullanan betik çalışmaz olur, öyle bir betiğe kendi uygulamasını verin. Pinegrap AI zaten böyle çalışır.
+1022|*Hiçbiri* her şeyi bir kerede geri alır.
+1023|*İçerik kuralları*, her asistanın siteniz için bir şey yazmadan önce okuduğu, en çok 4.000 karakterlik bir metindir: üslubunuz, hiç kullanmadığınız sözcükler, fiyatın nasıl yazıldığı. Üç örnek satır başlamanıza yardım eder. Yalnız yönetici değiştirebilir.
+1024|Kendi kendine ne çalışır
+1025|*Günlük özet* seçtiğiniz kanala günde bir mesaj yazar: ne değişti, neye bakmak gerekiyor. Kimin yazacağını, saatini ve neleri kapsayacağını belirleyin.
+1026|*Akışlarda asistan işleri*, günün belirteçlerinden ne kadarını {akışların} kullanabileceğini belirler, hepsini birden durdurabilir de.
+1027|Araçlar ve çıktılar
+1028|Asistanların kullanabileceği {MCP sunucuları}, sesli mesajları yazıya döken ve okuyan servis ve *Tuval şablonları*: biri afiş istediğinde asistanların yola çıktığı kendi tasarımlarınız. Eklemek için tasarımı {Yapıt Tuvali} içinde açıp kaydetme menüsünden *Şablon olarak kaydet* seçin.
+1030|*Kişilere göre kullanım* bu ay kimin ne kadar sorduğunu istek ve belirteç olarak gösterir. Başka kimseye dokunmadan tek bir kişiden asistanları alabilirsiniz.
+1031|Site Ayarları'nı açın ve Satış başlığı altında *Randevular* seçin. Burada ziyaretçilerin alabileceği hizmetleri, onları veren personeli, randevu kurallarını ve randevu bileşeninin metinlerini belirlersiniz. Bölmede katlanmış yedi satır vardır: *Hizmetler*, *Personel*, *Odalar ve ekipman*, *Randevu kuralları*, *Mesajlar*, *Randevular için iletişim* ve *Randevu bileşeni metinleri*. Randevuların kendisi Randevular ekranlarındadır (bkz. {Takvimler}).
+1032|Odalar ve ekipman
+1033|Masaj için terapist ve boş bir oda gerekir. Sürüş dersi araba ister. Böyle şeylere *Odalar ve ekipman* içinde ad verirsiniz: her oda, koltuk, kort ya da cihaz için bir satır ekleyin, *Randevu alınabilir* ve *Kullanım dışı günler* ayarlarını yapın. Kırk masayı bir kerede eklemek için tek bir ad ve *Kaç tane* altına bir sayı yazın (en çok 100); adları Masa 1, Masa 2 diye gider.
+1034|Sonra hizmeti açın ve *İhtiyaçlar* kısmını doldurun. Her ihtiyaç bir ya da birkaç oda veya cihaz arasından bir seçimdir, randevu listedeki sıraya göre ilk boş olanı alır. İki ihtiyaç varsa, örneğin bir oda ve bir lazer, saat ancak ikisinde de boş yer olunca sunulur. Aynı oda aynı anda iki randevuya verilmez, öncesindeki ve sonrasındaki ara da buna sayılır.
+1035|*Adını müşteriye göster* odanın adını randevu sayfasına, e-postalara, SMS'lere ve takvim dosyasına yazar. Kapalıyken onu yalnız personeliniz görür.
+1036|Oda silinmez, kapatılır; böylece geçmiş randevularda adı kalır. Hiçbir şeyin karşılayamadığı ihtiyacı olan hizmetin satırında uyarı çıkar.
+1037|Randevular için iletişim
+1038|İptal süresi geçtikten sonra müşteri randevusunu internetten değiştiremez. Sayfa, e-postalar ve SMS'ler o zaman kime ulaşılacağını söyler. *Randevular için iletişim* altına bir telefon numarası ve bir e-posta adresi girin, ikisi de isteğe bağlıdır. Orada adres yoksa Pinegrap randevu onayının cevap adresini, o da yoksa sitenin kendi adresini verir. Personelin kişisel numarası ya da adresi hiçbir zaman gösterilmez.
+1040|*Sorun raporu*, sonraki sürümde düzeltilebilsin diye sitenizin karşılaştığı hataların günlük sayısını Kodpen'e gönderir. *Kapalı*, *Anonim* ya da *Alan adıyla* seçin. İçinde hata mesajları, yavaş ekranlar ve duran görevler vardır; içerik, müşteri ya da ziyaretçi bilgisi yoktur. Yeni sitelere kurulumda sorulur.
+1041|*Geliştirme modu*, üzerinde geliştirme yaptığınız site kopyası içindir: paketlenmemiş betikleri yükler ve değişen dosyalar için güvenlik uyarısını durdurur. Yayındaki sitede kapalı tutun.
+1042|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer; bazı onarımlar Yönetici ister</span>
+1043|Bütün siteye bakan tek bir düğme. Tarama, {Sistem Durumu} denetimlerini, bakım araçlarını ve {Güvenlik Taraması} bölümünü birlikte çalıştırır, yalnız yanlış olanı listeler. Liste boşsa işiniz bitmiştir.
+1044|*Site Ayarları › Bakım taraması* ekranını açıp *Şimdi tara* düğmesine basın. Bir dakika kadar sürer, bu arada pencereyi kapatabilirsiniz.
+1045|*Sorunlar*: her satır neyin, ne zamandan beri yanlış olduğunu söyler. Onarılabilen satırlarda işaret kutusu vardır; seçin ve onarma düğmesine basın. Zayıf bir parola kuralı gibi karar isteyen satırda onun yerine ayara götüren bir düğme bulunur.
+1046|*Araçlar*: yalnız birini istediğinizde onarım araçları tek tek. *Temizlik* eski bir sürümün geride bıraktığı dosyaları listeler, siz listeyi gördükten sonra siler.
+1047|*Karantina ve yok sayılanlar*: taramanın kenara ayırdığı dosyalar ve geçmesini söylediğiniz bulgular. İkisi de geri getirilebilir.
+1048|*Zamanlama*: günlük, haftalık, aylık ya da yalnız elle. Zamanlanmış tarama yalnız rapor verir, kendiliğinden hiçbir şeyi onarmaz. *Operasyon uyarıları* da açık olsun, yoksa kimsenin haberi olmaz.
+1049|Karantinadan silmeden önce dosyaya bakın. Kendi eklentiniz taramaya yabancı gelebilir.
+1050|Cloudflare arkasında WebP resimler
+1051|*Resmin kendi adresinde WebP gönder* anahtarını açın.
+1052|*Önbellek kuralını yaz* düğmesine tıklayın. Her Cloudflare planında çalışır; API belirtecinin Zone › Cache Rules › Edit izni olmalıdır. *Kuralı elle ekleyin* aynı kuralı Cloudflare'de kendiniz yazmanız için gösterir.
+1053|Bir dakika bekleyip *Cloudflare üzerinden denetle* düğmesine tıklayın.
+1054|Denetim bir resmi dört kez ister, WebP okuyan ve okumayan tarayıcı gibi. *Onaylandı* cevabı gelene kadar resimler özel olarak işaretlenir, böylece Cloudflare onların kopyasını tutmaz.
+1055|Kendini güncelleyen tedarikçi listeleri, satışlarınıza ve paketlerinize bakan bir göz, zamanı gelen müşterilere hatırlatma ve arkadaşını getirene ödül.
+1056|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,5k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+1057|Başlamadan önce
+1058|Tedarikçi beslemeleri
+1059|Satış gözcüsü
+1060|Teslimat sorunları
+1061|Müşteri ritmi
+1062|Arkadaş davet programı
+1063|Stok ayırma
+1064|Bu sayfa mağazanın, kimse bakmıyorken çalışan parçalarını anlatır. Her biri tek başına durur, size gerekenleri alın.
+1065|İstediğiniz
+1066|Fiyatı ve stoğu tedarikçilerinizle aynı tutmak
+1067|Siparişler durunca ya da bir fiyat yanlış olunca haber almak
+1068|Geciken paketi müşteri aramadan bulmak
+1070|Kimin yeniden sipariş zamanının geldiğini bilmek
+1071|Arkadaşını getiren müşteriyi ödüllendirmek
+1072|Son ürünü iki kez satmamak
+1073|Hepsi mağazanın zaten kaydettiklerini okur ve genel görevin (`job.php`) çalışmasını ister ({Zamanlanmış Görevler}).
+1074|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">E-ticareti yönetme yetkisi olan kullanıcı</span>
+1075|Tedarikçiniz size XML, CSV ya da JSON listesi veriyorsa mağaza onu 1 ile 24 saatte bir çekebilir. Eşleşen ürünlerin fiyatını ve stoğunu doğru tutar, sizde henüz olmayanları taslak yapar. *Ürünler › Tedarikçi beslemeleri* altındadır.
+1077|*Tedarikçi beslemesi ekle* düğmesine basın, adresi ve nasıl oturum açılacağını verin: hiçbiri, kullanıcı ve parola, bir başlık ya da adresin içinde bir anahtar. Yazdığınız şifrelenerek saklanır, bir daha gösterilmez.
+1078|*Beslemeyi oku* düğmesine basın. Pinegrap listeyi indirir, kayıtların nerede olduğunu bulur ve hangi alanın ne olduğunu, yanında ilk kaydın değeriyle önerir. Yanlış anladığını düzeltin.
+1079|Fiyat kuralını koyun: yüzde olarak kâr payı, sabit bir tutar, yuvarlama ve fiyatın hiç inmeyeceği bir taban. Kategorilerin ve markaların kendi kuralları olabilir.
+1080|*Deneme çekmesi* düğmesine basın. Neyin değişeceğini gösterir, hiçbir şey yazmaz.
+1081|Kaydedin. Besleme o andan sonra kendi kendine çalışır, *Şimdi çek* onu hemen çalıştırır.
+1082|Ürünler tedarikçinin koduyla ya da barkodla eşleşir. Başka para birimindeki besleme mağazanın kuruyla çevrilir, siz kurları güncelleyince yeniden hesaplanır.
+1083|Ne yapar, ne yapmaz
+1084|Listede olmayan ürün satışa kapanır, dönünce yeniden açılır. Kendiniz kapattığınız kapalı kalır.
+1085|Yeni kayıtlar metni, resimleri ve fiyatıyla kapalı taslaklar olur. Aynı model kodunu taşıyan bedenler ve renkler tek bir varyant takımında toplanır.
+1086|Fiyat yarının altına düşer ya da on katının üstüne çıkarsa, siz *Onayla* ya da *Reddet* düğmesine basana kadar bekletilir.
+1087|Listenin büyük bir kısmı bir anda kaybolursa çekme durur ve uyarı alırsınız. Tedarikçinizdeki bozuk bir dosya dükkânınızı boşaltmaz.
+1088|Aynı ürün iki tedarikçide varsa mağaza, stoğu olan ucuzunu izler.
+1089|Mağaza her kanalın haftanın her saatinde genelde kaç sipariş getirdiğini öğrenir. Bir şey ters gidince de söyler. Dört uyarı vardır, her biri günde en çok bir kez gelir:
+1090|*Siparişler durdu.* Site ya da bir pazaryeri, o saate göre fazla uzun süredir sessiz.
+1091|*Ödeme bozuk.* Müşteriler ödemeye geliyor, kimse tamamlayamıyor.
+1092|*Fiyat hatası.* Ürün her zamanki fiyatının yarısından azına, her zamankinden çok daha fazla satıyor; ERP kullanıyorsanız maliyetinin altına satması da buna girer. Teklifle verilen fiyatlar sayılmaz.
+1093|*İadeler artıyor.* Bir ürün eskisine göre belirgin biçimde daha sık geri geliyor.
+1094|Haftada birkaç sipariş alan küçük dükkânda sesi çıkmaz, çünkü orada üç boş gün bir şey ifade etmez.
+1095|Ayarlar *Site Ayarları › Güncellemeler ve Bakım › Satış gözcüsü* içindedir: hangi uyarıları istediğiniz, duyarlılık, hata sayılacak fiyat düşüşü ve tatil için *İzlemeyi şu tarihe kadar duraklat*. Başta kapalı olan bir anahtar, fiyatı yanlış bir ürünü kendiliğinden satıştan çekmesine izin verir. Aynı anda beşten fazla ürün yanlış görünürse hiçbirini çekmez, kampanya olup olmadığını size sorar.
+1096|Uyarılar zile, e-postaya ve {Operasyon uyarıları} içindeki sohbet hedeflerine gelir.
+1097|*Siparişler › Teslimat sorunları* telefon isteyen paketleri listeler. Mağaza her saat yoldaki paketleri, o kargo firmasının o ile gerçekte ne kadar sürede gittiğiyle karşılaştırır ve dört tür sorun için satır açar:
+1099|Takıldı
+1100|Paket oraya her zamankinden ve tanıdığınız ek günlerden daha uzun süredir yolda.
+1101|Kargoya verilmedi
+1102|Etiketi çıkarılmış ama kargo firması paketi okutmamış.
+1104|Kargo firması teslim edemediğini bildirir.
+1105|İade Edildi
+1106|Paket geri geliyor.
+1107|Satırı açınca siparişi, yolda geçen günlerle olağan günleri yan yana ve şimdiye kadar olanları görürsünüz. Birine verin, not bırakın, bir nedenle kapatın. Kargo firması paketi okutunca ya da teslim edince satır kendiliğinden kapanır.
+1108|O ekrandaki *Ayarlar* türleri açıp kapatır, iki gün sayısını da tutar. Mağaza müşteriye değil, ekibinize söyler. Müşteri de duysun istiyorsanız bu olayla başlayan bir {otomasyon akışı} kurun, mesajı kendi sözlerinizle o göndersin.
+1109|Kargo karnesi
+1110|*Ziyaretçiler › Kargo Karnesi* altında her kargo firmasını ay ay görürsünüz: paketler, zamanında gidenlerin payı, ortanca gün sayısı, sorunlar ve dönenler. İllerini görmek için firmayı açın. 20 paketin altında tahmin yürütmez, *Çok az gönderi* yazar.
+1111|*Gözden geçirilecek varış günleri*, ödeme adımında söz verdiğiniz günleri gerçekte geçen günlerle karşılaştırır. Kendisi hiçbir şeyi değiştirmez, *Yöntemi aç* sizi ayara götürür. Etiket çıkarırken kargo firmaları da aynı ölçümlerle sıralanır, o ilde en iyisi en üstte.
+1112|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">Sipariş raporlarını görme yetkisi olan kullanıcı</span>
+1113|Kahve üç haftada bir, kedi kumu her ay, filtre yılda iki kez. Mağaza her ürünün ne sıklıkta yeniden alındığını ve her müşterinin ne sıklıkta sipariş verdiğini, elinizdeki siparişlerden her gece hesaplar.
+1114|*Ziyaretçiler › Müşteri Raporu* ekranını açın ve *Değer* yerine *Ritim* seçin. Müşteriler aşamalarda durur: Normal, Yeniden sipariş zamanı, Gecikti, Uzaklaşıyor, Kaybedildi ve dönenler için Geri kazanıldı. Aşamaya tıklayınca içindekiler listelenir. Müşterinin kendi ritmi kişi kaydının *Sipariş ritmi* kartındadır. Pazaryeri siparişleri mağazaya yalnız ürünleri öğretir, o alıcılara yazamazsınız.
+1115|Kullanmanın üç yolu:
+1116|Müşterinin zamanı gelince başlayan bir akış ve içinde yeniden sipariş bağlantısı olan bir mesaj. Bağlantı sepeti her zaman aldıklarıyla doldurur.
+1117|Gecikenlere kampanya göndermek için *Ritim aşaması* kuralı olan bir rehber grubu.
+1118|Hatırlatma almayan bir karşılaştırma grubu; kaçının nasılsa geri geleceğini böyle görürsünüz.
+1119|Mağaza kendiliğinden hiçbir şey göndermez. Mesajlar yalnız akışlarınız ve kampanyalarınızla, onların izin denetiminden geçerek çıkar.
+1120|Sezonluk dükkân ilkbaharda bütün müşterilerini kaybetmiş görünürdü. *Ritim ayarları* altında, kapalı olduğunuz günleri ilk ve son günüyle *Kapalı dönemler* listesine ekleyin, yineleniyorsa *Her yıl* işaretleyin. O günler sessizlik sayılmaz, iki siparişin arasına da katılmaz. Geçmiş dönemleri listede bırakın, çünkü eski siparişler her gece yeniden okunur.
+1121|Müşteri bir bağlantı paylaşır. Arkadaşı ilk siparişini verir, müşteri de mağaza kredisi kazanır. *Site Ayarları › E-Ticaret › Arkadaş davet programı* içinde açın; ödülü, sayılacak en küçük siparişi, ayda en çok kaç ödül verileceğini ve isterseniz arkadaşa bir teklif belirleyin.
+1122|Tamamlanmış siparişi olan müşteriler Hesabım'da *Arkadaşını davet et* bölümünü bulur: bağlantıları, WhatsApp, e-posta, X ve Facebook düğmeleri, kazandıkları ödüller. Arkadaşlar orada yalnız adlarının baş harfleriyle görünür.
+1123|Kredi arkadaşın siparişi tamamlanınca verilir, sipariş iptal ya da iade edilirse geri alınır. Kişinin kendine ya da aynı haneye verdiği siparişler sayılmaz; {satış ortağı} komisyon programında kalır, buna katılamaz. *Ziyaretçiler › Tavsiye Raporu* ayları ve en çok arkadaş getirenleri gösterir.

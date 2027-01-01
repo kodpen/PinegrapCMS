@@ -1,0 +1,401 @@
+hash;translation
+e769513be6bb372faf6d965db4078d5bace21125;Görme, duraklatma, geri alma
+17c2055a0e910393d47ae48d1b15f36ac9b5dda8;Size neyi haber verir
+b1cb93e3b2e8275e6283ca41d9e52f007def6699;Her sitede kimsenin severek yapmadığı, yapılmayınca da herkesin fark ettiği işler vardır: kırık bir bağlantı, iki gündür bekleyen bir sipariş, cevapsız bir yorum, martta susan bir blog. Site bekçisi bu tür işleri üstlenir. Belirli saatlerde ya da bir şey olunca uyanan, verdiğiniz görevleri yapan ve size e-postayla ve bir Çalışma Alanı kanalında haber veren tek bir asistandır.
+9a244c0294eab626576f438feb42fbcf4d2fe5d4;Verdiğiniz izinlerin içinde çalışır. Başlamadan önce neyi okuyacağını, neyi kendi başına değiştireceğini ve neyi yalnız önereceğini görev görev görürsünüz. İstediğinizi o anda ya da sonra geri alabilirsiniz. İlk hafta siz düğmeye basmadan hiçbir şeyi değiştirmez.
+cf12abf250c747b57d871a107e8e6738f4014f07;<strong>Aradığımız nitelikler</strong>
+0649351bd6ba9306e45475ad3102e1f492cb4edb;"Açık bir <a href=""/workspace"">Çalışma Alanı</a> ve raporları için bir kanal."
+34d51ffa5231a7af3d3d9caade1f680d8a4e294b;"Pinegrap Premium lisansı. Site bekçisi onunla gelir; lisansı olmayan sitede Site Ayarları'ndaki satırında onu anlatan bir cümle ve bir iletişim bağlantısı vardır."
+bcad53331969cea3fc4e197063216caeca92701d;"Bir asistan: aynı lisansın açtığı Pinegrap AI ya da <a href=""/site-settings#assistants-and-agents"">Asistanlar ve ajanlar</a> altında bağladığınız kendi asistanınız."
+40cb5944cbb37fc65dc6f37846f6e26be09d2444;<strong>Site bekçisini kurun</strong> düğmesine basın. Üç adım vardır, üçüncünün son düğmesinden önce hiçbir şey çalışmaz.
+821646e5289ec9a19712ef8134670490ecb74514;İşi kimin yapacağını seçin: sitenin kendi asistanı ya da başka yerde çalıştırdığınız bir uygulama ajanı. Asistanın önce kısa bir testten geçmesi gerekir. Geçmediyse <strong>Testi çalıştır</strong> hemen oradadır, bir dakika sürer.
+a03bc848c93690dd5fea76bf3c71eb6e670b4cfd;<strong>Ne yapsın?</strong> hazır görevleri çip olarak sunar. İstediklerinize tıklayın, sitenize uymuyorsa metni değiştirin. <strong>Kendi görevinizi yazın</strong> size boş bir görev verir: ne yapması gerektiğini ve ne zaman yapacağını düz cümlelerle söyleyin.
+d22c91c59f8171e1dd848a57ebb9f9cdfa570d84;Sitenin uyarılarına, yedeklere, zamanlanmış görevlere ve ziyaretçilerin arayıp bulamadığı sayfalara bakar. Hiçbir şeyi değiştirmez.
+cfa4b4876aacc36b52742fdd91e49d8feafd9e2c;Güvenlik duvarının sayılarına, girişlere ve reddedilen girişlere, dosya bütünlüğü denetimine ve bekleyen güncellemelere bakar. Hiçbir şeyi değiştirmez.
+14845203413a43168704ab90ca513b23b68aa55a;Her yeni siparişte ve her gün 09:00'da
+0585f3af88c1a48175c3c6af809367e1a5f03a9a;Bir günden uzun süredir ödenmeyen siparişleri, zamanında gönderilmeyenleri ve bitmek üzere olan ürünleri size söyler. İnsan isteyen işi görev olarak verir.
+14dae9329269d3f1c140171caf0f42261d83355c;Her gün 09:00'da
+31f41db80d863989b514601e807a2a74e9fd84ea;Her yeni yoruma bir cevap önerir. Yayınlanıp yayınlanmayacağına bir insan karar verir.
+f9a44931322afaab6f70090a32085416da121f63;Bir günden uzun süredir kimsenin açmadığı gönderileri size söyler.
+175a5596c2c1f446912dc12c1432c2e2a1742550;Pazartesileri 10:00'da
+7ae8fb4680e77709461c38141ef9b6fb690cf8fb;"Ziyaretçilerinizin aradığı ama henüz hiçbir yazının ele almadığı bir konuda sitenin her dilinde bir yazı yazar; resmi ve ilgili sayfalara bağlantıları da içindedir."
+8d89f0d4cd185e3762d4e7e0d2704a56c8b31d9c;Pazartesileri 08:00'de
+72597e36ac9ed3504ca7b7f8240a6a603a21df74;Ziyaretçilerin nerede takıldığını okur, bir sayfa seçer ve nedenini görebildiği yerde tasarımını değiştirir. Metnin anlamı olduğu gibi kalır.
+3d0e91410ea3db66df86661db93e5e1c9f58e442;Haberleri izle
+f9d6eb45462e967260b8c2652f32e146b8a3c09d;Listelediğiniz adresleri okur, yeni olanı kendi cümleleriyle ve her bilgiyi kaynağıyla yazar.
+93772eea4261e14a6e4756bef986a75cb953becd;Kataloğu düzgün tut
+4655789fce17994aaf9681192e29a3785e0fdba4;Pazartesileri 09:00'da
+4f4a46601b4d05ab366ee0b6fb46f14d9cc21cc3;Resmi, fiyatı ya da açıklaması olmayan ürünleri bulur, eksik metinleri önerir. Fiyatı ya da stok sayısını hiçbir zaman değiştirmez.
+88a7996e372f2e4a21c5ec632aa2787e5507003d;"Aynı adımda izleyebileceği web adreslerini yazar, kimin resimlerini kullanabileceğini söyler, yazıyı kimin yayınlayacağını seçer (<strong>Her yazıyı bana öner</strong> ya da <strong>Yayımla, bana bildir</strong>) ve <strong>Sessiz saatler</strong> ayarını yaparsınız. O saatlerde hiçbir şey yayınlanmaz, hiçbir müşteriye e-posta gitmez; ikisi de saatlerin bitmesini bekler. Siz seçmezseniz 22:00 ile 08:00 arasıdır."
+326c0414905ff4d8960af1524f2cfac0d72506b4;<strong>Devam Et</strong> görevlerinizi bir plana çevirir. Henüz hiçbir şeye izin vermiş olmazsınız.
+3fd024ae17e5fce820313fce6aa2a3b285530d2f;Bir sayfayı nasıl onarır
+474738ecc21735f4d793c95924354de0b44a8e9d;<strong>Sayfaları onar</strong> en çok sorulan görevdir, çünkü tasarımı değiştirir. Bir pazartesi sabahı şunlar olur.
+09054f9f3a70d27238a930e9def3a97b7e327a7c;"Haftanın <a href=""/visitors#clicks"">tıklamalarını</a> okur, yani <strong>Tıklamalar ve kaydırma</strong> açık olmalıdır. İnsanların boşuna basıp durduğu bir öğeyi, kimsenin tutturamadığı bir bağlantıyı, vazgeçtikleri bir form alanını arar. Tek kötü gün yetmez. Sayfanın o tür cihazda haftada yüz kadar görüntülenmesi, sorunun da birkaç gün ya da hafta hafta görünmesi gerekir."
+a4264718a4b5c62954cef2bcf483d8066e43b7e4;Sonra parmakla gösterebileceği bir neden arar: bağlantıya benzeyen ama bağlantı olmayan bir metin, üstünü başka bir şeyin örttüğü bir düğme, başparmak için küçük kalan bir hedef, hiçbir yere gitmeyen bir bağlantı, nedenini söylemeden cevabı reddeden bir alan. Böyle bir neden yoksa <em>Doğrulanmadı</em> yazar ve sayfayı olduğu gibi bırakır.
+5a8b4515d03d56650d29ba7f405bce0a1931373f;Her çalışmada bir sayfa, yükseltirseniz en çok üç. Değişiklikten önce bir geri yükleme noktası alır, <strong>Geri çek</strong> yedi gün çalışır. Beş tam gün sonra aynı sayılara yeniden bakar. Sayfa iyileşmediyse eski sürüm döner, size de onun yerine bir görev açılır. Aynı yerde iki başarısız denemeden sonra bırakır, işi bir insana devreder.
+98745193be3c23d2671760d3fc4b6371576ccc96;Sepet, ödeme ve sipariş makbuzu sayfaları, yasal sayfalar, ana sayfa ve adını verdiğiniz sayfalar dışarıda kalır.
+a3dda5b480721b027cf5854b3566645bf9aad0d5;3. Yetki
+6db4ff628fdd57d1802ebcea6836681b26126e06;<strong>Neleri yapabilir?</strong> her görev için bir kart gösterir: ne zaman uyandığı, ne okuduğu, neyi değiştirdiği, neyi sizin kararınıza sunduğu, neye dokunmadığı, tahminen ne harcayacağı ve size nasıl haber verdiği. Kendi başına yapacağı her şeyin bir anahtarı vardır. İstemediğinizi kapatın, o kısım öneriye döner.
+5a54c423bdccfd22c044d6b9d917e04ebf9adef8;Raporları için e-posta adreslerini ve Çalışma Alanı kanalını verin, <strong>Önce bir hafta denesin</strong> açık kalsın ve <strong>İzin ver ve başlat</strong> düğmesine basın.
+906fae708fb8781e45941166d3b3283b37f4a9b1;Bir anahtarı yavaş okuyun: bir görevin, web sayfası gibi dışarıdan gelen bir metni okuduktan sonra siteyi değiştirmesine ya da insanlara cevap vermesine izin veren anahtar. O sayfada ne yazıyorsa bekçinin yazdıklarını etkileyebilir. Anahtar kapalıdır, onu yalnız bir insan açabilir.
+651b5d9db6aabcb9334173094659b85e3a40e537;"Bekçi yedi gün boyunca görevlerini yapar, siteye kendiliğinden hiçbir şey yazmaz. Her değişiklik, neyin değişeceğini gösteren bir kartta bekler; kabul eder ya da hayır dersiniz. Bir görevin iyi yazılıp yazılmadığını anlamanın en hızlı yolu budur: aynı şeye hep hayır diyorsanız görevde <strong>Değiştir</strong> düğmesine basıp bunu ona söyleyin."
+17a55a833a3686c8725cb06370ea1df7c5d71ef8;Son gün haftayı sayılarla anlatan bir e-posta alırsınız. Ondan sonra izin verdiğiniz değişiklikler beklemeden yapılır. <strong>Şimdi başlat</strong> haftayı erken bitirir, bir görevi temelli öneride de tutabilirsiniz.
+cc997510837aeb8a550d31a3c422e19739e3bca2;<strong>Günde bir yazı.</strong> Yayın yapan görev, siz sayıyı yükseltene kadar günde bir yazı çıkarır. Fazlası taslak olarak bekler.
+c86dcfc07c07539e4ee4c19a56186d2ecfdd2472;<strong>Kendi işine bakar.</strong> Yayınladıktan sonra sayfayı ziyaretçi gibi açar. Bir şey bozuksa sayfayı bir kez onarır, işe yaramazsa geri alır.
+945e8827d2d1661d963eb1c4338f8c0b60fe9574;<strong>Birinin onayını bekleyen kayda</strong> dokunmaz.
+3c1f74c18c87dc54a65d4561d2ee0e97285bbab1;Asistanınızın günlük hakkından bir pay kullanır, <strong>Günden aldığı pay (yüzde)</strong> ayarını değiştirmezseniz yüzde 30. Pay bitince kalan görevler ertesi günü bekler.
+3865b3b4a5f4a1efde6fc2af24d95361796f99de;Web'i okuduktan sonra yayınlamak
+3022759e2389af634fe8f41fe4aff655354668ad;Orada ne yaparsınız
+730c6242bf1535299a9b53e8ea14a5297af358b6;Bekçiyi açıp kapatır, bugünkü kullanımı görür, bekliyorsa nedenini okursunuz.
+9370fb58e64405242a659b6ea397e4ceb657730e;Birini şimdi çalıştırın, prova yaptırın, duraklatın, değiştirin ya da kaldırın. Her satır son çalışmasını ve yedi günü sayılarla gösterir.
+6cc4c7a8b809cec1d61c03547a04f4eb769e4025;"Sıradaki uyanışlar; birini istemediğiniz gün için <strong>Atla</strong>."
+ab1128363c800fcabb781bf153faeb443be4c321;Her çalışmanın ne yaptığı. <strong>Bu çalıştırmayı geri al</strong> değişikliklerini geri alır ve nedenini sorar, sonraki çalışma da bunu bilir.
+1d55cbb1f34d37bd82b6a1d9b70c39002aaf2f70;Kendisi için aldığı notlar. Yanlış satırı kaldırın ya da kaldırılmış olanı geri koyun.
+5a9d082cd8bdbd7f2d5148aabee23aca55f7268e;Bir yetkiyi hemen geri alın ya da bekçiyi kaldırın. Kaldırdıktan sonra defteri ve çalışmaları 30 gün boyunca okunabilir ve indirilebilir.
+764f54c5aebe048129cfa771a00b6163fb52f1a1;Günlük ya da haftalık özet, saati ve bir deneme e-postası.
+13c246f31a646d8a9ca2e0cf2b5423c2afe2b96a;<strong>Prova yap</strong> görevi hiçbir şey yazmadan çalıştırır ve ne yapacağını gösterir. İyi çalışan bir görevi değiştirmeden önce bunu kullanın.
+6206d15004d7e3c2be7e55cdf7477efd09ec0fb0;"Bir şey değiştiren çalışma tek bir e-posta gönderir; içinde değişiklikler, onları geri alma ve görevi duraklatma bağlantıları vardır. Geçmeyen bir ödeme gibi acil bir şey hemen söylenir. Özet her gün ya da her hafta gelir: çalışmalar, değişiklikler, sizi bekleyenler ve nedeniyle birlikte yapılmayanlar."
+e8c89e462d625d81cf26966c2f36daf48d9839db;E-postalarda asistanın kendi cümleleri ya da müşteri bilgileri hiçbir zaman yer almaz. Onlar bağlantının arkasındadır, oturum açınca görünür. E-postaya cevap yazmak bekçiye talimat vermek sayılmaz.
+2b9c303fd37a4f6833a0412afab2a428f7fecce3;<strong>Sitenin kendisi susarsa</strong> bekçi size yazamaz. Bunun için <strong>Site sessiz kalınca e-posta</strong> vardır: Kodpen'in lisans servisi siteden altı saat haber alamazsa adresinize yazar.
+a947a970314fd3f2065b60cab4304b88ca2cf680;Tek bir acil durum adımına ayrıca izin verilebilir: <strong>Yazılımın dosyaları değiştirildiğinde bakım sayfasını aç</strong>. Rapor adresi ve kanal ister.
+373a1da6ea8c8a810b4b64fd9d4532dc26dc0bc3;<strong>Küçük başlayın.</strong> Siteyi izle ve Siparişleri takip et başta hiçbir şeyi değiştirmez, nasıl yazdığını da size çabucak gösterir. Güvenince yazı görevlerini ekleyin.
+dfbae36e91d97e3a0d8441b3b2309afb29a9c5d5;"<strong>Kurallarınızı verin.</strong> Üslup, kaçınılacak sözler ve bir yazıda neyin bulunması gerektiği <a href=""/site-settings#assistants-and-agents"">içerik kurallarına</a> yazılır. Sitedeki bütün asistanlar onları okur."
+503baab2f66970ae98e28e1d6c81e871ece85b24;<strong>O bir insan değil.</strong> Yazdıkları kayıtlarda ve günlükte kendi adıyla işaretlenir, yani onun işini bir iş arkadaşınızınkinden her zaman ayırt edebilirsiniz.
+c9aeee2cc6d5e7ccc840c31ed054844ed6917c3f;"<strong>Onu erken deneyen bir siteyi güncelliyorsanız:</strong> Site bekçisini satırını silerek kapattıysanız görevleri yeniden başlar; onu kendi sayfasında duraklatın ya da güncellemeden önce <code>WS_SITE_KEEPER_OPEN</code> değerini false yazın."
+e7ed137e64cd35a9fa230b3944af96819410d139;Site Bekçisi — Pinegrap Belgeleri
+590cba5060aa86f0a80f7be65956d5e753dead70;Pinegrap CMS'in Site bekçisini kurun: görevlerini seçin, neyi okuyup değiştirebileceğine izin verin, deneme haftasını yapın, yaptığı her şeyi görün, duraklatın ya da geri alın.
+cefb4898f95f49dfae210bf2ab23259cd7b54e59;Ekip, kanallar ve çalışma saatleri
+596a5fa4442b94e0669a4156f6a46a723391150b;Asistanlar ve ajanlar
+707cdb8f9b1ecac073149518e98dcfd5ea1e2c5e;Bakım taraması
+33c08276deef1b3d82cd5c8cc7147b686af0df95;<strong>Genel</strong>: Güncelleme Kanalı, Cron İşleri, Yedeklemeler
+f91e5eb5e4a9712a31b7a9eaa85dc8b39004549e;"<strong>Güncellemeler ve Bakım</strong>; görev kartının adı orada <strong>Zamanlanmış görevler</strong>"
+d088199fef243a3091682796e42369f933b18a60;<strong>SEO</strong>: Ziyaretçi Takibi, Çerez İzni
+e8fe019551dac5d7ebd55c5f53ed612d456529ae;Ziyaretçiler ve Gizlilik
+8097835b74d0aaed6a504489a60646f841b9cdbc;Kuruluşun adı ve adresi <strong>Genel › Kuruluş</strong> içinde, kampanya metinleri <strong>E-posta › Kampanya e-postası</strong> içindedir
+3632332f4143e623d72ca7cf2e5d6970fe33364f;Hesaplar ve Giriş
+6281169129b64a3baaf0a40cbae48c9cf6795fc2;Güvenlik Duvarı ve HTTPS
+4662c2a2cdb697681bd7106acd57530c9000353c;<strong>E-Ticaret</strong>: ERP, E-Fatura
+da64ede6a6c64195100b5279da760e5ada6cc449;API
+f383034220541ade82cc09c31d8918cec609cd2c;<strong>İzleme</strong>, <strong>Bağlantılar</strong> ve <strong>İşler</strong> altındaki bağlantılar
+fa7f693739e6168c8c9ea873fae692147147f756;Listenin sonundaki <strong>Sistem araçları ›</strong>
+a8f40008d8237442f0f120069d695757b3fc187e;"<strong>Sayfa revizyonları</strong>, <a href=""/visual-page-editor"">yayındaki bir sayfanın geçmişinin</a> ne kadar tutulacağına karar verir. Revizyon ancak son 30'un dışındaysa <em>ve</em> 90 günden eskiyse gider; iki sayı da değiştirilebilir."
+77e3cff154565ad50a67750e717a210211867f59;"<strong>Tıklamalar ve kaydırma</strong> hangi bağlantılara basıldığını ve insanların ne kadar aşağı okuduğunu kimliksiz toplamlar olarak sayar. Bkz. <a href=""/visitors#clicks"">Tıklamalar ve kaydırma</a>."
+2145c25bd9dae4f2598c1ee9cc0cb3f415496060;Videolar ve çerezi reddeden ziyaretçiler
+44cc31882045a58c2aaf14a2a9babcea4e56fe44;İki anahtar daha aynı soruyla ilgilidir. İkisi de yalnız çerez bildirimi açıkken bir şey yapar.
+e7984ec608ca21e671e1edce3eec885e188f037d;<strong>Çerezleri reddeden ziyaretçileri çerezsiz ölç</strong> anahtarı <strong>Bağlantılar › Google Analytics</strong> içindedir ve başta kapalıdır. Açıkken Google, hayır diyenlerin sayfa görüntülemelerini çerezsiz ve kimliksiz alır. IP adresleri ve tarayıcı bilgileri yine Google'a ulaşır, çerez bildirimi de bunu onlara söyler. Açmadan önce gizlilik konusunda danıştığınız kişiye sorun.
+97f8ac6b30cb4c971d28144f1f517b81d6d0733e;İlgi puanı ve konum veritabanı
+6f6902f2c558c461218550f610e6c70c9d7a2ffc;"<strong>İlgi puanı</strong> <a href=""/visitors#visitor-journeys"">ziyaretçi yolculuklarını</a> açar: her hareketin kaç puan ettiği, puanların ne hızla eridiği, kişinin hangi düzeyde sıcak sayıldığı ve bundan kimin haberdar olacağı. <strong>Konum veritabanı</strong>, Pinegrap'in ziyaretçinin ülkesini anlamak için kullandığı listeyi, hangi aydan olduğunu ve yenisini indiren düğmeyi gösterir. Liste kendi sunucunuzdadır, yani bakmak için hiçbir adres dışarı gönderilmez."
+22845054ea55c1050ca5d9759696cb916494a759;<strong>Bir filtreye uyan her şeyi sil</strong>, Kişiler ve Gönderilen Formlar ekranlarına süzülen listenin tamamını silen bir düğme koyar ve bir günlüğü açabilen herkesin onu boşaltmasına izin verir. Kapalıyken kayıtlar tek tek ya da işaretlenerek silinir. Performans, Güvenlik Duvarı ve 404 günlüklerini o zaman yalnız yöneticiler boşaltabilir, Site Günlüğü'nü ise hiç kimse.
+b4bf9eb260658826bb1e61f1aebedac7629e1efa;"<strong>Asistanlar kayıtları toplu silmeyi önerebilir</strong> asistanın birçok kaydı silen tek bir değişiklik hazırlamasına izin verir. Onu yine isteyen kişi, kendi yetkileriyle uygular. Kapalıyken ""bütün dosyaları sil"" reddedilir."
+c99e80713b29bace24a59149dc5d572ca1d0180d;Mağaza için başka kartlar
+7eda57e0ef235d86400eb0090d7f35e446e7f333;Stok konumları
+9db6151f189238db3b0fc1d87d28c9f6b8bb6b5d;"Stoğu birden çok yerde tutmanızı ve bir yeri bir süre satışın dışına almanızı sağlar. Bkz. <a href=""/store-automation#stock-holds"">Stok ayırma</a>."
+fa8820e0005c09209235d0cf1c2a91131fae0d2f;Provalar
+9983a2bbc8de230e19e6e510a837a37970f2662f;Gravür ya da baskı gibi siparişe göre yapılan ürünler için. Sipariş satırına bir prova gönderirsiniz, müşteri onaylar ya da değişiklik ister, üretim de cevabı bekler.
+21baa0aced67b00efc680f41065fc01e1e36f6c5;AB tüketici hukukunun istediği düğmeyi ekler: müşteri caydığını sitede bildirebilir ve saatini de gösteren bir onay alır.
+f7713beca7d413d1bd3dbd6c1b83b00b48de57be;Arkadaş davet programı
+6501f55b3d3a2ef7916d9a79a05559725212afa9;"Arkadaşını getiren müşteriyi ödüllendirir. Bkz. <a href=""/store-automation#referral-programme"">Arkadaş davet programı</a>."
+5f8f314be63f89c0d434fe836dd2847aeaa5b041;İndirimden önceki fiyatı indirimlinin yanında gösterir: son 30 ya da 10 günün en düşüğü veya kendi verdiğiniz karşılaştırma fiyatı.
+9fa473f7c8aea15bf052ecd0f9649492c27cef0a;"<a href=""/workspace"">Çalışma Alanı</a> ayarları kendi ekranlarından buraya taşındı."
+9b61f35743f80d127dd51b96894269ee7a78f90b;<strong>Ekip ve çalışma saatleri</strong>: bölümler ve sorumluları, ekip üyeleri unvanları ve saatleriyle, her görevin kullanabileceği etiketler, çalışma haftası ve tatil günlerinin takvimi.
+a66081d4169846b5fb19453124cc350334e47498;"<strong>Kanallar</strong>: kanal şablonları, kanallara bağlanan GitHub depoları, bağlantı önizlemeleri ve <a href=""/workspace-cont#calls"">aramalar</a>."
+5a6508054bd40cb3b6ee5945d8333b128df1be1c;Ekibin paylaştığı posta kutuları <strong>E-posta › E-posta kutuları</strong> altındadır.
+7bba2c6fe15b8f7b7701b1056794c6a58c5b7435;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span><strong>Çalışma alanı ayarlarını değiştirebilir</strong> hakkı olan başkaları da kartları görür.</span>"
+34978db7a5b0f1edeb0334b3efa90efa0c28ab37;Sitenizde kimin cevap verdiği, neyi değiştirebileceği ve kimse istemeden neyin çalıştığı. Ekran beş bölümlük tek sayfadır, çalışanlardan faturaya kadar.
+0257d9a8ca6fc6ae46afa569ce51581677cfb948;Kimler çalışıyor
+02aef65f411ec4e5f3285b9f095ea0fa543ed7d1;"İnsan olmayan herkes tek listededir: <a href=""/assistant"">Pinegrap AI</a>, kurduysanız Claude, kendi model anahtarınızla çalışan asistanlar, dışarıdan bağlanan ajanlar ve adıyla cevap veren MCP sunucuları. Renkli bir söz her birinin ne durumda olduğunu söyler: <em>Hazır</em>, <em>Kurulum bekliyor</em>, <em>2 sa önce görüldü</em>, <em>Henüz görülmedi</em>, <em>Başarısız</em>, <em>Duraklatılmış</em> ya da <em>Kapalı</em>."
+5da1b992bebc9d867da4e26c34f5153b1f57fd67;Neye izinleri var
+ec1a09ae80713dea2e8d00112da0549575c44e3d;<strong>İzinler</strong> içinde her asistanın bir satırı, sitenin yedi alanının her biri için de bir kutucuğu vardır. <strong>Düzenle</strong> o asistanın adını taşıyan bir pencere açar. Her alan dört duraklı bir yol üzerinde durur, alanı açınca içindeki her izin de öyle:
+ab3e0523203e08c46e82189bba9b245670b747d1;<strong>Kapalı</strong>: asistan onu görmez.
+2d5cbdbcefd30000c50cc6adfeb7149d6ee85848;<strong>Okur</strong>: bakabilir ve cevap verebilir.
+e4b79fee84efe5792559169bede092bb01bf3630;<strong>Önerir</strong>: değişikliği hazırlar, bir insan onaylar. Çoğu site buradan başlamalı.
+d3cfd0012500b5604fc4f3e440ca91322ca89a04;<strong>Sormadan</strong>: değişikliği kendisi yapar, yedi gün boyunca geri alınabilir.
+d38854447f4133495581be0327b0da6f68442767;İzinlerin çoğunda dördüncü durağın yerinde, nedeni üzerinde yazan bir kilit vardır. Bugün orada yalnız iki tür değişiklik durabilir: bir ürünü satışa koymak ve bir teklifi açıp kapatmak. Kalıcı silme, para hareketi, müşterilere gönderim ve kullanıcı değişiklikleri her zaman bir insanı bekler. Asistan da kendisinden isteyen kişiden fazlasını hiçbir zaman yapamaz.
+4efadfb3fbd4048a0c9590362748bf389f7513c9;Yolların altında asistanın ne yapabileceğini ve ona nerede sorulabileceğini üç düz satırda okursunuz. Sonra bir anahtar gelir: <strong>Yalnızca kendisinden istenen iş üzerinde çalışır</strong>. Açıkken asistanın anahtarı izinlerinin verdiği her şeye değil, yalnız önündeki isteğin gerektirdiğine ulaşır. Açtıktan sonra geri alınamaz. Aynı anahtarı başka bir iş için kullanan betik çalışmaz olur, öyle bir betiğe kendi uygulamasını verin. Pinegrap AI zaten böyle çalışır.
+5539fc543b74c5309ac4f9f2e6c0e0b119d53fde;<strong>Hiçbiri</strong> her şeyi bir kerede geri alır.
+f98412ab2ec38a9e8e5f83da488f72bbd8bd8f75;<strong>İçerik kuralları</strong>, her asistanın siteniz için bir şey yazmadan önce okuduğu, en çok 4.000 karakterlik bir metindir: üslubunuz, hiç kullanmadığınız sözcükler, fiyatın nasıl yazıldığı. Üç örnek satır başlamanıza yardım eder. Yalnız yönetici değiştirebilir.
+4de130857da20c9bc6b5f6b87e075f69fee11e6c;Kendi kendine ne çalışır
+3a2a976e6439e57d94784a8740f2e8667ee4e1ae;<strong>Günlük özet</strong> seçtiğiniz kanala günde bir mesaj yazar: ne değişti, neye bakmak gerekiyor. Kimin yazacağını, saatini ve neleri kapsayacağını belirleyin.
+ba2926fab4e21db7faca6c1ee0000e518d9b3cae;"<strong>Akışlarda asistan işleri</strong>, günün belirteçlerinden ne kadarını <a href=""/flows#assistant-box"">akışların</a> kullanabileceğini belirler, hepsini birden durdurabilir de."
+6b681ea970af38d491cf2b46474a405143052217;Araçlar ve çıktılar
+b5fae20b6d87030c83a0b214c52d4cb60878874a;"Asistanların kullanabileceği <a href=""/workspace-cont#mcp-servers"">MCP sunucuları</a>, sesli mesajları yazıya döken ve okuyan servis ve <strong>Tuval şablonları</strong>: biri afiş istediğinde asistanların yola çıktığı kendi tasarımlarınız. Eklemek için tasarımı <a href=""/artifact-canvas"">Yapıt Tuvali</a> içinde açıp kaydetme menüsünden <strong>Şablon olarak kaydet</strong> seçin."
+97434c875611679fc04c80bfe59bf6fe1bc79209;<strong>Kişilere göre kullanım</strong> bu ay kimin ne kadar sorduğunu istek ve belirteç olarak gösterir. Başka kimseye dokunmadan tek bir kişiden asistanları alabilirsiniz.
+337c4164a8a1e27ec4c3d7f59fd1daa9e1f62307;"Site Ayarları'nı açın ve Satış başlığı altında <strong>Randevular</strong> seçin. Burada ziyaretçilerin alabileceği hizmetleri, onları veren personeli, randevu kurallarını ve randevu bileşeninin metinlerini belirlersiniz. Bölmede katlanmış yedi satır vardır: <strong>Hizmetler</strong>, <strong>Personel</strong>, <strong>Odalar ve ekipman</strong>, <strong>Randevu kuralları</strong>, <strong>Mesajlar</strong>, <strong>Randevular için iletişim</strong> ve <strong>Randevu bileşeni metinleri</strong>. Randevuların kendisi Randevular ekranlarındadır (bkz. <a href=""/calendars"">Takvimler</a>)."
+f00a75a6ec269ddd84d2989f8150878cfdd3d7a4;Odalar ve ekipman
+14732163e18d55fa7fdd2d64c961e6f8b0f0d3f0;"Masaj için terapist ve boş bir oda gerekir. Sürüş dersi araba ister. Böyle şeylere <strong>Odalar ve ekipman</strong> içinde ad verirsiniz: her oda, koltuk, kort ya da cihaz için bir satır ekleyin, <strong>Randevu alınabilir</strong> ve <strong>Kullanım dışı günler</strong> ayarlarını yapın. Kırk masayı bir kerede eklemek için tek bir ad ve <strong>Kaç tane</strong> altına bir sayı yazın (en çok 100); adları Masa 1, Masa 2 diye gider."
+1cf7142a12262c29dfa52012e47bdeaf743304da;Sonra hizmeti açın ve <strong>İhtiyaçlar</strong> kısmını doldurun. Her ihtiyaç bir ya da birkaç oda veya cihaz arasından bir seçimdir, randevu listedeki sıraya göre ilk boş olanı alır. İki ihtiyaç varsa, örneğin bir oda ve bir lazer, saat ancak ikisinde de boş yer olunca sunulur. Aynı oda aynı anda iki randevuya verilmez, öncesindeki ve sonrasındaki ara da buna sayılır.
+d8f548825aa3ac57e1104aa7004da8418e725819;<strong>Adını müşteriye göster</strong> odanın adını randevu sayfasına, e-postalara, SMS'lere ve takvim dosyasına yazar. Kapalıyken onu yalnız personeliniz görür.
+2c4cd315870aa3dbc3a2323fd6a70619a97d16f2;"Oda silinmez, kapatılır; böylece geçmiş randevularda adı kalır. Hiçbir şeyin karşılayamadığı ihtiyacı olan hizmetin satırında uyarı çıkar."
+fb5e32644c7502b09a07c4297a91d817426fdd52;Randevular için iletişim
+dd8370b1939e48203d858a73fcfa3fee774e51e4;İptal süresi geçtikten sonra müşteri randevusunu internetten değiştiremez. Sayfa, e-postalar ve SMS'ler o zaman kime ulaşılacağını söyler. <strong>Randevular için iletişim</strong> altına bir telefon numarası ve bir e-posta adresi girin, ikisi de isteğe bağlıdır. Orada adres yoksa Pinegrap randevu onayının cevap adresini, o da yoksa sitenin kendi adresini verir. Personelin kişisel numarası ya da adresi hiçbir zaman gösterilmez.
+5e29349d29fcc4f49830260c9a6ad71142611255;"<strong>Sorun raporu</strong>, sonraki sürümde düzeltilebilsin diye sitenizin karşılaştığı hataların günlük sayısını Kodpen'e gönderir. <strong>Kapalı</strong>, <strong>Anonim</strong> ya da <strong>Alan adıyla</strong> seçin. İçinde hata mesajları, yavaş ekranlar ve duran görevler vardır; içerik, müşteri ya da ziyaretçi bilgisi yoktur. Yeni sitelere kurulumda sorulur."
+3e3c6539eca483a689b1eaf739e92c78676c008a;<strong>Geliştirme modu</strong>, üzerinde geliştirme yaptığınız site kopyası içindir: paketlenmemiş betikleri yükler ve değişen dosyalar için güvenlik uyarısını durdurur. Yayındaki sitede kapalı tutun.
+559a3a3beb07da31e45601cf18760005ea866236;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span class=""chip theme-subtle"">Tasarımcı</span><span class=""chip theme-subtle"">Menajer; bazı onarımlar Yönetici ister</span>"
+bd2e06603b2bb992d8c9e4416df05d2e18d00a88;"Bütün siteye bakan tek bir düğme. Tarama, <a href=""/system#system-status"">Sistem Durumu</a> denetimlerini, bakım araçlarını ve <a href=""/security#security-scan"">Güvenlik Taraması</a> bölümünü birlikte çalıştırır, yalnız yanlış olanı listeler. Liste boşsa işiniz bitmiştir."
+58adb04d18b23046afd4da2b3964b9c9d541d267;<strong>Site Ayarları › Bakım taraması</strong> ekranını açıp <strong>Şimdi tara</strong> düğmesine basın. Bir dakika kadar sürer, bu arada pencereyi kapatabilirsiniz.
+ed745be8f8d60691dd3687d5f3f16baace2c8711;"<strong>Sorunlar</strong>: her satır neyin, ne zamandan beri yanlış olduğunu söyler. Onarılabilen satırlarda işaret kutusu vardır; seçin ve onarma düğmesine basın. Zayıf bir parola kuralı gibi karar isteyen satırda onun yerine ayara götüren bir düğme bulunur."
+4a42fe9f20417f23dad6f6ed1ac599625b8201f8;<strong>Araçlar</strong>: yalnız birini istediğinizde onarım araçları tek tek. <strong>Temizlik</strong> eski bir sürümün geride bıraktığı dosyaları listeler, siz listeyi gördükten sonra siler.
+a298fd5fdf6873ebaf8d45fa6a3cfe2f11b18ff8;<strong>Karantina ve yok sayılanlar</strong>: taramanın kenara ayırdığı dosyalar ve geçmesini söylediğiniz bulgular. İkisi de geri getirilebilir.
+b2e5c391430f76e3bd684ba9fb2e9f9324159eef;<strong>Zamanlama</strong>: günlük, haftalık, aylık ya da yalnız elle. Zamanlanmış tarama yalnız rapor verir, kendiliğinden hiçbir şeyi onarmaz. <strong>Operasyon uyarıları</strong> da açık olsun, yoksa kimsenin haberi olmaz.
+6b805758a806d2a767291fccb38584c573fe348b;Karantinadan silmeden önce dosyaya bakın. Kendi eklentiniz taramaya yabancı gelebilir.
+c3336696f1c155d72aad7c32707d00915c305397;Cloudflare arkasında WebP resimler
+e0b7702451bd0e7f36200e9a1fd15d15f9d4cdf0;<strong>Resmin kendi adresinde WebP gönder</strong> anahtarını açın.
+93b92a6cc2915c7cac88fa7bd1b9e9674564d22d;"<strong>Önbellek kuralını yaz</strong> düğmesine tıklayın. Her Cloudflare planında çalışır; API belirtecinin Zone › Cache Rules › Edit izni olmalıdır. <strong>Kuralı elle ekleyin</strong> aynı kuralı Cloudflare'de kendiniz yazmanız için gösterir."
+9ca27f5982e04b6fa2d7595a842d424b221725a2;Bir dakika bekleyip <strong>Cloudflare üzerinden denetle</strong> düğmesine tıklayın.
+6df848632c93c13ef505dcb34e99408a0e32f827;Denetim bir resmi dört kez ister, WebP okuyan ve okumayan tarayıcı gibi. <strong>Onaylandı</strong> cevabı gelene kadar resimler özel olarak işaretlenir, böylece Cloudflare onların kopyasını tutmaz.
+cad04c089efaf5b4ad2a61b8e4aa0ccb42bc0fa7;Kendini güncelleyen tedarikçi listeleri, satışlarınıza ve paketlerinize bakan bir göz, zamanı gelen müşterilere hatırlatma ve arkadaşını getirene ödül.
+3d0ab20be2750122e9b477ff39911b9aceb3df1d;"<a href=""/docs-store-automation.txt"" class=""nx-md-link"">Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,5k belirteç)</a> <a href=""/llms.txt"" class=""nx-md-link nx-md-idx"">Yapay zekâ ajanları için tüm belgeler: llms.txt</a>"
+a6716712e627e03749a4b4c9c073740c7b7d443c;Başlamadan önce
+5d2ac0f3753547a81de4ea0531a88d80a48da4c6;Tedarikçi beslemeleri
+41f21b10481a932688b66486721d57842638bbeb;Satış gözcüsü
+1a5e028a113404ba72f46e5fa752b30fbcd6d606;Teslimat sorunları
+015a26a5d4387262cdd8228dbacf23c8fd519827;Müşteri ritmi
+e8090bce158b4af9f277f5ecff237147c5c2352d;Arkadaş davet programı
+bef8214ab729e4141b6715dde3178e431a88d701;Stok ayırma
+9f6057a0465eb1431f8c3ec113262b7e4f243d98;Bu sayfa mağazanın, kimse bakmıyorken çalışan parçalarını anlatır. Her biri tek başına durur, size gerekenleri alın.
+802e8231a3ac841051ef230677db2822252a0cda;İstediğiniz
+a4c6ba40b9355615029a17669c16f22f5141ab0c;Fiyatı ve stoğu tedarikçilerinizle aynı tutmak
+58f10f6e664b3568cc8ba648a967cc7df83c0132;Siparişler durunca ya da bir fiyat yanlış olunca haber almak
+41573d534bfd254bc2cf3e07a48b926def12f6aa;Geciken paketi müşteri aramadan bulmak
+194bce29077e8bc95439a25ff3ca7beaa8b5a098;Kimin yeniden sipariş zamanının geldiğini bilmek
+dc494abf8c557a2fd9b577f80405d591bc5409ab;Arkadaşını getiren müşteriyi ödüllendirmek
+7b5fc62e7b1c733d51b14da71678a5fa81cf87c6;Son ürünü iki kez satmamak
+f9eb1e3122bb4b3337819110b1bcae328e2a9398;"Hepsi mağazanın zaten kaydettiklerini okur ve genel görevin (<code>job.php</code>) çalışmasını ister (<a href=""/system#cron"">Zamanlanmış Görevler</a>)."
+e21bf45689ef62d0328c1608ff5183763b2ffb2d;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span class=""chip theme-subtle"">Tasarımcı</span><span class=""chip theme-subtle"">Menajer</span><span class=""chip theme-subtle"">E-ticareti yönetme yetkisi olan kullanıcı</span>"
+3692ef0b4c11f15a277d4e27d5d7694f78f48433;Tedarikçiniz size XML, CSV ya da JSON listesi veriyorsa mağaza onu 1 ile 24 saatte bir çekebilir. Eşleşen ürünlerin fiyatını ve stoğunu doğru tutar, sizde henüz olmayanları taslak yapar. <strong>Ürünler › Tedarikçi beslemeleri</strong> altındadır.
+af186583e3d213869bb9b9b4f0e78fda787b0e7d;<strong>Tedarikçi beslemesi ekle</strong> düğmesine basın, adresi ve nasıl oturum açılacağını verin: hiçbiri, kullanıcı ve parola, bir başlık ya da adresin içinde bir anahtar. Yazdığınız şifrelenerek saklanır, bir daha gösterilmez.
+ea43bf734d13b8ee82aafbf39ea37f90cf255d4b;<strong>Beslemeyi oku</strong> düğmesine basın. Pinegrap listeyi indirir, kayıtların nerede olduğunu bulur ve hangi alanın ne olduğunu, yanında ilk kaydın değeriyle önerir. Yanlış anladığını düzeltin.
+ef6ac505f3bd4875ecb5aeaec8c79236fbc97de2;Fiyat kuralını koyun: yüzde olarak kâr payı, sabit bir tutar, yuvarlama ve fiyatın hiç inmeyeceği bir taban. Kategorilerin ve markaların kendi kuralları olabilir.
+a858a14153c1481fb5f0dc69eb62dee6f285584b;<strong>Deneme çekmesi</strong> düğmesine basın. Neyin değişeceğini gösterir, hiçbir şey yazmaz.
+b7abdd5e9663e3d5a46634e3348a188fc973abf7;Kaydedin. Besleme o andan sonra kendi kendine çalışır, <strong>Şimdi çek</strong> onu hemen çalıştırır.
+da484cae47d311b884190364c7ffe10f2ed5879a;Ürünler tedarikçinin koduyla ya da barkodla eşleşir. Başka para birimindeki besleme mağazanın kuruyla çevrilir, siz kurları güncelleyince yeniden hesaplanır.
+38138ac267fcb408b558665a3d66d21af2decbe5;Ne yapar, ne yapmaz
+abc9a34ab648f1c3e2b67722de2a08ec3ea115c8;Listede olmayan ürün satışa kapanır, dönünce yeniden açılır. Kendiniz kapattığınız kapalı kalır.
+f40ba66f0cf314e97303c010b429f9b4a9d3cbb1;Yeni kayıtlar metni, resimleri ve fiyatıyla kapalı taslaklar olur. Aynı model kodunu taşıyan bedenler ve renkler tek bir varyant takımında toplanır.
+b0271f267139a5a2f58282f6fd359f178c061c0d;Fiyat yarının altına düşer ya da on katının üstüne çıkarsa, siz <strong>Onayla</strong> ya da <strong>Reddet</strong> düğmesine basana kadar bekletilir.
+926ab0c05e42277eb231e30988a7a3ea7e1c91c9;Listenin büyük bir kısmı bir anda kaybolursa çekme durur ve uyarı alırsınız. Tedarikçinizdeki bozuk bir dosya dükkânınızı boşaltmaz.
+c01955d88663acc0fa057a266ec7179d0f940ba0;Aynı ürün iki tedarikçide varsa mağaza, stoğu olan ucuzunu izler.
+5d5ad24fb6c4c9d0ea957b939cdec7996971445f;Mağaza her kanalın haftanın her saatinde genelde kaç sipariş getirdiğini öğrenir. Bir şey ters gidince de söyler. Dört uyarı vardır, her biri günde en çok bir kez gelir:
+0ce5277716508110bae74143a0c54ac5b8bc3dcc;<strong>Siparişler durdu.</strong> Site ya da bir pazaryeri, o saate göre fazla uzun süredir sessiz.
+d83fdec71e3bb173eee566dbd24b8716f0d3a45a;<strong>Ödeme bozuk.</strong> Müşteriler ödemeye geliyor, kimse tamamlayamıyor.
+61b890f59969fdc2ce4aa0aa574b83100486caa2;"<strong>Fiyat hatası.</strong> Ürün her zamanki fiyatının yarısından azına, her zamankinden çok daha fazla satıyor; ERP kullanıyorsanız maliyetinin altına satması da buna girer. Teklifle verilen fiyatlar sayılmaz."
+a51e16c919b21c11e74f33c6dc3553fee21babbe;<strong>İadeler artıyor.</strong> Bir ürün eskisine göre belirgin biçimde daha sık geri geliyor.
+b5f35e7145283b968c81e877e1036970d1535cad;Haftada birkaç sipariş alan küçük dükkânda sesi çıkmaz, çünkü orada üç boş gün bir şey ifade etmez.
+fcd45a182f9203258c8fc259e9cee67851035e85;Ayarlar <strong>Site Ayarları › Güncellemeler ve Bakım › Satış gözcüsü</strong> içindedir: hangi uyarıları istediğiniz, duyarlılık, hata sayılacak fiyat düşüşü ve tatil için <strong>İzlemeyi şu tarihe kadar duraklat</strong>. Başta kapalı olan bir anahtar, fiyatı yanlış bir ürünü kendiliğinden satıştan çekmesine izin verir. Aynı anda beşten fazla ürün yanlış görünürse hiçbirini çekmez, kampanya olup olmadığını size sorar.
+4873668918f61ca155d8c3e8a81c180ad1293f98;"Uyarılar zile, e-postaya ve <a href=""/system#system-status-alerts"">Operasyon uyarıları</a> içindeki sohbet hedeflerine gelir."
+1b44342d245975b59d346d8ff08759c14bc4669c;<strong>Siparişler › Teslimat sorunları</strong> telefon isteyen paketleri listeler. Mağaza her saat yoldaki paketleri, o kargo firmasının o ile gerçekte ne kadar sürede gittiğiyle karşılaştırır ve dört tür sorun için satır açar:
+b19f46fe770dbb67a2a1eeeb683430a73b5417e1;Takıldı
+9e40de32cba88ad376ff46d33ba746c8d6ebef04;Paket oraya her zamankinden ve tanıdığınız ek günlerden daha uzun süredir yolda.
+bad61d9834d538b8059d683314663f3ee38ea053;Kargoya verilmedi
+4d62201c877a56dc0272e566c81f84aa59c9f6be;Etiketi çıkarılmış ama kargo firması paketi okutmamış.
+d0b656f234f64c94f8cddf301b5bd83bb0ddc979;Kargo firması teslim edemediğini bildirir.
+0b7089491247ee9c39862921f05f129701b58003;İade Edildi
+10fe65ae6b27b41fcab634554d44fa1baa0c811b;Paket geri geliyor.
+9e39d5c63351a72f8f3d47be7516e48d889a9bac;Satırı açınca siparişi, yolda geçen günlerle olağan günleri yan yana ve şimdiye kadar olanları görürsünüz. Birine verin, not bırakın, bir nedenle kapatın. Kargo firması paketi okutunca ya da teslim edince satır kendiliğinden kapanır.
+4f793a1d9919ffd426a10767dd352a6b44b21cac;"O ekrandaki <strong>Ayarlar</strong> türleri açıp kapatır, iki gün sayısını da tutar. Mağaza müşteriye değil, ekibinize söyler. Müşteri de duysun istiyorsanız bu olayla başlayan bir <a href=""/flows"">otomasyon akışı</a> kurun, mesajı kendi sözlerinizle o göndersin."
+8fdae095775488bff03c32208caa71eb896b67a5;Kargo karnesi
+5e353ed9d0eae27527c2fa232245fc305bb83abe;<strong>Ziyaretçiler › Kargo Karnesi</strong> altında her kargo firmasını ay ay görürsünüz: paketler, zamanında gidenlerin payı, ortanca gün sayısı, sorunlar ve dönenler. İllerini görmek için firmayı açın. 20 paketin altında tahmin yürütmez, <strong>Çok az gönderi</strong> yazar.
+1bb79c7e61423f43016ca6b10af198dfa0bd14d1;<strong>Gözden geçirilecek varış günleri</strong>, ödeme adımında söz verdiğiniz günleri gerçekte geçen günlerle karşılaştırır. Kendisi hiçbir şeyi değiştirmez, <strong>Yöntemi aç</strong> sizi ayara götürür. Etiket çıkarırken kargo firmaları da aynı ölçümlerle sıralanır, o ilde en iyisi en üstte.
+f766951ff49833a32da5ce87cc1d37a2fd1b30e4;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span class=""chip theme-subtle"">Tasarımcı</span><span class=""chip theme-subtle"">Menajer</span><span class=""chip theme-subtle"">Sipariş raporlarını görme yetkisi olan kullanıcı</span>"
+709f4381ea68024008d998bb9e67f1afac5f823d;Kahve üç haftada bir, kedi kumu her ay, filtre yılda iki kez. Mağaza her ürünün ne sıklıkta yeniden alındığını ve her müşterinin ne sıklıkta sipariş verdiğini, elinizdeki siparişlerden her gece hesaplar.
+d45a1e22c6081ab30d5a6e533307757213b560d7;<strong>Ziyaretçiler › Müşteri Raporu</strong> ekranını açın ve <strong>Değer</strong> yerine <strong>Ritim</strong> seçin. Müşteriler aşamalarda durur: Normal, Yeniden sipariş zamanı, Gecikti, Uzaklaşıyor, Kaybedildi ve dönenler için Geri kazanıldı. Aşamaya tıklayınca içindekiler listelenir. Müşterinin kendi ritmi kişi kaydının <strong>Sipariş ritmi</strong> kartındadır. Pazaryeri siparişleri mağazaya yalnız ürünleri öğretir, o alıcılara yazamazsınız.
+bab2304488e703e9394a644a800175f084bac67e;Kullanmanın üç yolu:
+8cc4d299187462ca4b1329f27d03afa81821b06c;Müşterinin zamanı gelince başlayan bir akış ve içinde yeniden sipariş bağlantısı olan bir mesaj. Bağlantı sepeti her zaman aldıklarıyla doldurur.
+c74549e07fc8e11dcedfe16352fbdaf1505abd3c;Gecikenlere kampanya göndermek için <strong>Ritim aşaması</strong> kuralı olan bir rehber grubu.
+27aad89e578fc354549dc9089c54230608557518;"Hatırlatma almayan bir karşılaştırma grubu; kaçının nasılsa geri geleceğini böyle görürsünüz."
+6ebab565ee32d009b92c8ed46298bd546de340a4;Mağaza kendiliğinden hiçbir şey göndermez. Mesajlar yalnız akışlarınız ve kampanyalarınızla, onların izin denetiminden geçerek çıkar.
+c3d566ad7b1db8df697b9bd3917516cfa05956f3;Sezonluk dükkân ilkbaharda bütün müşterilerini kaybetmiş görünürdü. <strong>Ritim ayarları</strong> altında, kapalı olduğunuz günleri ilk ve son günüyle <strong>Kapalı dönemler</strong> listesine ekleyin, yineleniyorsa <strong>Her yıl</strong> işaretleyin. O günler sessizlik sayılmaz, iki siparişin arasına da katılmaz. Geçmiş dönemleri listede bırakın, çünkü eski siparişler her gece yeniden okunur.
+bdfcfad264956b0be1ed12f132da4a0b1f6a572e;"Müşteri bir bağlantı paylaşır. Arkadaşı ilk siparişini verir, müşteri de mağaza kredisi kazanır. <strong>Site Ayarları › E-Ticaret › Arkadaş davet programı</strong> içinde açın; ödülü, sayılacak en küçük siparişi, ayda en çok kaç ödül verileceğini ve isterseniz arkadaşa bir teklif belirleyin."
+06990b5c76df104dbc1bdfb5f8dac5c95db111cf;Tamamlanmış siparişi olan müşteriler Hesabım'da <strong>Arkadaşını davet et</strong> bölümünü bulur: bağlantıları, WhatsApp, e-posta, X ve Facebook düğmeleri, kazandıkları ödüller. Arkadaşlar orada yalnız adlarının baş harfleriyle görünür.
+ec98f794d3b887f051d2507158a7b574dbf68c8a;"Kredi arkadaşın siparişi tamamlanınca verilir, sipariş iptal ya da iade edilirse geri alınır. Kişinin kendine ya da aynı haneye verdiği siparişler sayılmaz; <a href=""/contacts#affiliates"">satış ortağı</a> komisyon programında kalır, buna katılamaz. <strong>Ziyaretçiler › Tavsiye Raporu</strong> ayları ve en çok arkadaş getirenleri gösterir."
+b3a2b83e40ae64bd45bf1b2c43e8d6b4fa7191b4;İki kişi aynı dakikada son lamba için ödeme yapar. Yalnız biri alır. Bunu önlemek için siparişin adetleri ödemesi sürerken 15 dakika ayrılır, ikinci müşteriye sepette söylenir. Ödeme geçmezse ya da müşteri geri dönerse adetler yeniden serbest kalır.
+0e66692bf1bed4afe3a4caa00402f8150d7bb324;Açmanız gereken bir şey yok. Ayrılan adet hâlâ stok sayılır, <strong>Ürünü Düzenle</strong> de ödeme adımlarında kaç tanesinin ayrıldığını gösterir. Stok yokken de sipariş alınabilen ürünler hiç ayrılmaz.
+54289528d60138850df9de4a6563eb8e54adb0a4;"Yine de bir şey ters gidebilir: bir pazaryeri aynı adedi bir saniye önce satar ya da biri sayıyı elle düzeltir. O zaman zile siparişin numarasıyla bir <strong>Stoktan fazla satıldı</strong> satırı düşer, siparişte de <em>Stoktan alındı: 1 / 2</em> yazar; hangi satır için arayacağınızı bilirsiniz."
+3945bdd60c36629a4c3d7a5a39e36fe0da190942;Satışa kapalı konumlar
+85966bf04ad898cc718c697d694dd44d2e759d07;Stoğu birden çok yerde tutuyorsanız bir konumu satışa kapatabilirsiniz: hasarlı ürün rafı, tamir masası, tedarikçiyi bekleyen iadeler. Oradaki adetler stok sayılmaz, sipariş edilemez, pazaryerlerine gönderilmez. İade geldiğinde yeniden satılamayacak olan için o konumu seçin. Anahtar konumun üzerindedir, <strong>Site Ayarları › E-Ticaret › Stok konumları</strong> altında.
+dee1d57928bc3c59048d7db4fc2976bd5e6f0ce3;Mağaza Otomasyonu — Pinegrap Belgeleri
+8e05b210771cf89598d39e7e48868b9e04ed73d9;Pinegrap mağazası kendine baksın: tedarikçi beslemeleri, satış gözcüsü, teslimat sorunları ve kargo karnesi, müşteri ritmi, arkadaş davet programı ve stok ayırma.
+d1caea6a8d29b6bc34738d2550a47d9dc21660b6;"Bir uygulamadan, kendi yaptığınız bir siteden ya da bir ajandan satın; sepeti, fiyatları, vergiyi ve siparişi Pinegrap halletsin."
+bccf5eee6ef4c91fb4f79f1dc8eaf382edc41c8d;"<a href=""/docs-storefront-api.txt"" class=""nx-md-link"">Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2k belirteç)</a> <a href=""/llms.txt"" class=""nx-md-link nx-md-idx"">Yapay zekâ ajanları için tüm belgeler: llms.txt</a>"
+152bfb499c4e329fec638944db4cf2483f83afe4;Ne işe yarar
+42b684ad12f97581e9b7e07a2e4277af1ba0b457;Sepetten siparişe
+4aeb0b768714d4cf14c76439029b3a189e4526a6;"<a href=""/api"">REST API</a> mağaza sahibi için çalışır: siparişleri okur, stoğu değiştirir, kampanya gönderir. Mağaza önyüzü API'si alışveriş yapan için çalışır. Bir mobil uygulama, başka yerde yapılmış bir sayfa, bir kiosk ya da bir yapay zekâ ajanı onunla sepeti doldurur, gönderim yöntemini seçer, öder ve eski siparişlere bakar."
+0e01c7b39d0c656144aace8776c441fe5cf32a4c;"Tutarları hiçbir zaman sizin programınız hesaplamaz. Fiyatlar, teklifler, nakliye, vergi ve stok, sitenin ödeme adımını çalıştıran kodun aynısından gelir; yani API üzerinden verilen sipariş sitede ne tutacaksa onu tutar. Sitenin reddettiğini API de reddeder."
+f9efb3029c02a0041220e50e35b2a5c3d75e4168;Onu sunucunuz çağırır. Uygulamanın anahtarı ve gizli anahtarı orada durur, hiçbir zaman tarayıcıda ya da mobil uygulamada değil.
+e427a3f7e2f2beae95ee87aebac3ab48334ba366;Ona <strong>Mağaza önyüzü</strong> alanının izinlerini verin.
+39a381858b461fa6b702ab3249e550ed018dca8b;Bir adres için gönderim yöntemleri, ödeme yolları.
+f81f87da00a0c6ff0c68f2acc85ae7f88d81748a;Sepet: satırlar, kupon, adres ve gönderim.
+25b40853bd55e798f1427eaaa3ed0ea42c1206ae;Ödeme adımı, belgeleri ve siparişin verilmesi.
+620eeb73f9fea3dfddf556251457bb78285593f3;Müşterinin girişi, kaydı, profili, adresleri, siparişleri ve iadeleri.
+d47af0e7f129a002248960f9520c22d1ca4459fd;"Ürünleri listelemek için bir de <code>products:read</code> gerekir (<a href=""/api#resources-catalog"">Ürünler</a>)."
+8f38f6ca8acaaf8130418dd33fc77b47e468e2cf;Alışveriş yapan kim
+390c27726e546d12f8d61f559dd620847bf768b9;Her çağrı uygulamanın kendi kimlik bilgilerini taşır. İkinci bir başlık sepetin kime ait olduğunu söyler.
+3ea13974795bdae1e9b23e34da32daf82918076e;Ne tutar
+53c56417cc047fb7731ec177d1f24a63a75e1426;Ne kadar geçerli
+288f83e9bb7ac34fd995643ef8a77f2fe7052871;Misafirin sepeti. Sepet başlatılınca alırsınız.
+c6449678e9b0aa475eea1f69a0d5afb41bea58e4;Oturumu açık müşteri. Girişte, yenileme belirteciyle birlikte alırsınız.
+8e61b447ef6333cf5752be554c62fafdd3baceab;1 saat, yenileme belirteci 30 gün
+fc56579b4c23c32ca434ce58d1549c53ca22a258;Misafir oturum açınca iki belirteci bir kez birlikte gönderin: sepet müşterinin olur.
+9b6e9c6672f3f170b79542296aaba28900bd3b18;Para en küçük birimle yazılır, yani <code>1999</code> 19,99 demektir. Aşağıdaki yollar sitenizdeki <code>/pinegrap/integration.php</code> adresinin ardına eklenir.
+87f386a5516824df86651b33340fc6de9a540aaa;"<strong>Sepeti başlatın.</strong> <code>POST /storefront/cart</code>. <code>cart_token</code> değerini saklayın, bir kez söylenir. <a href=""/commerce-cont#markets"">Pazarları</a> olan site burada bir <code>country</code> alır."
+cef3257892e4774198ddc6589c5b8c3aeba4ff1d;<strong>Ürün ekleyin.</strong> <code>POST /storefront/cart/lines</code>, <code>product_id</code> ve <code>quantity</code> ile. Mavi, M beden bir gömlekte bu, mavi M'nin kimliğidir.
+33c107281bb63ede4d8adff287ba84b1a3194322;<strong>Sepeti gösterin.</strong> <code>GET /storefront/cart</code> satırları, teklifleri, toplamları ve <code>messages</code> alanını döndürür. <code>price_changed</code> gibi bir mesaj bir kez söylenir, onun için gösterin.
+57490697f10e79982fc897b6ee9025d881a36edb;<strong>Gönderimi seçin.</strong> <code>GET /storefront/cart/shipping-methods</code>, ülke, eyalet ve posta koduyla, yöntemleri şu anki ücretleriyle listeler. <code>POST /storefront/cart/shipping</code> adresi ve seçilen yöntemi yazar. İkisi her seferinde düz alanlar olarak birlikte gider.
+b5e3eb32267fe0d387204fa84d531a0a4ce8755e;<strong>Ödemeyi başlatın.</strong> <code>POST /storefront/checkout</code>, e-posta ve fatura adresiyle. Cevapta <code>missing</code> vardır: daha neyin gönderileceği, hangi adla gönderileceğiyle birlikte. <code>missing</code> boşalana kadar bunları <code>POST /storefront/checkout/update</code> ile gönderin. Teslimat tarihi soran mağaza orada <code>arrival_date_id</code> ister: cevaptaki <code>arrival_dates</code> arasından birini seçip 4. adımdaki çağrıyla gönderin.
+b2e6bd56b6fd5d58e8a20bbf150316b4423d3e4b;<strong>Belgeleri gösterin.</strong> <code>GET /storefront/checkout/documents</code> satış sözleşmesini ve mağazanın alıcıdan kabul etmesini istediği bildirimleri, bu siparişle doldurulmuş olarak verir.
+1419a8b1f7be686ba867f734565e79d245f4d372;<strong>Siparişi verin.</strong> <code>GET /storefront/checkout/payment-methods</code>, sonra <code>total</code>, <code>method</code> ve <code>accepted_documents</code> ile <code>POST /storefront/checkout/confirm</code>.
+8de3ae97d1a0a676bcf6bf04f564b922c2f1408e;Son çağrıdaki <code>total</code> müşterinin gördüğü tutardır. Fiyat o zamandan beri yukarı ya da aşağı değiştiyse yeni rakamlarla <code>409 total_changed</code> alırsınız. Onları gösterip yeniden sorun.
+af2fda329401e4d548ade7ba51b2c8be3d1d7626;cURL ile en küçük sepet:
+7da0b74e06f8f732e9a96ccbd810b6feb868e966;Kart, kart ödeme sağlayıcısı Stripe olan mağazalarda çalışır. Bu API'nin hiçbir çağrısı kart numarası almaz. Müşteri numarayı sayfanızda Stripe'ın kendi alanlarına yazar.
+5d2dc128f7381a25772fcb97ae2abc9d8cb923bc;<code>POST /storefront/checkout/payment-intent</code> sayfanıza Stripe'ın Payment Element'ini çizmek için gerekeni ve mağazanın kart ek ücretiyle birlikte toplamı verir.
+182592616a4c70da97e9ffe68dce91c896a20b61;Sayfanız Stripe ile bir onay belirteci (confirmation token) oluşturur ve sunucunuza verir.
+01508fecf8e689d696c1e2823cbccbeb9a28ecfc;O <code>total</code>, <code>payment_token</code> ve <code>return_url</code> ile <code>POST /storefront/checkout/confirm</code>.
+06c654107804a22a0cafc1444ebe6b651bcaaeec;Cevap
+19b884296106631aafa3483de1c08de6ce73f492;Sipariş verildi.
+4b48414a73c05a6a8968fd4bb25c49e85d960925;Banka alıcıya sormak istiyor. Onu <code>next_action.url</code> adresine gönderin, <code>return_url</code> adresinize geri döner.
+c15f9e532779d0820c89fc460c86e91e2371e67c;Mesajı gösterin ve başka bir kart denemesine izin verin. Sepet hâlâ yerindedir.
+d7d0b08ec4493cff408569c12bed8280707fd170;Paranın geçip geçmediğini henüz kimse bilmiyor. Yeniden tahsil etmeyin, mağazanın personeline haber verilir.
+974087dee20916f97627c6812e806dc276a63d6a;<code>202</code> cevabından sonra sonucu <code>GET /storefront/checkout</code> söyler: sipariş numarasıyla gelen <code>410 cart_closed</code> siparişin verildiğini, <code>409 cart_being_paid</code> hâlâ açık olduğunu anlatır.
+48bf554dbe6553a5002c1a24e1a8061ead37b46c;Kapıda ödeme ya da havale gibi çevrimdışı yollar yalnız <code>method</code> ister. PayPal, iyzico ve PayTR API üzerinden henüz sunulmaz, türü <code>website</code> olarak listelenen yöntem de yalnız sitede kullanılabilir.
+6aae7778b58bfa080d3793e7f6fe646bf089405c;<code>POST /storefront/customer/sign-in</code> ve <code>/sign-up</code> sitenin hesaplarını kullanır, parola ve iki adımlı kod kuralları da sitenin kurallarıdır.
+dd14c15d835db2bccc60963c4d68edac932216cb;<code>POST /storefront/customer/refresh</code> yenileme belirtecini yeni bir çiftle değiştirir. Başka bir şey yapmadan önce yenisini saklayın. Eskisi sonradan gösterilirse oturum kapanır.
+93af3bf5219e56168e6b4eb399c6e046606058e7;"<code>GET /storefront/customer/orders</code> siparişleri listeler; tek bir siparişin adresinde paketleri, belgeleri ve provaları da vardır."
+f11d7b999a38028a87dc0de4bfd453ce762cd53d;Adres defterinin, iade isteklerinin ve prova onaylarının kendi yolları vardır.
+3de266cb87b3773c571a02bfdfe4fe534fa4e948;<code>POST /storefront/customer/password-reset</code> sitenin kendi e-postasını gönderir ve her adrese aynı cevabı verir.
+18539604747650ad34f2d903317738833a5c1959;Burada oturum açan personel, öteki müşteriler gibi bir müşteridir. Belirteç panelde hiçbir şeyi açmaz.
+b5c8ffe3430c560e22b3a209aac8caa843c7d066;"Sepet başlatan, sipariş veren ya da karttan para çeken çağrılarla bir <code>Idempotency-Key</code> gönderin. Cevap yolda kaybolursa çağrıyı aynı anahtarla yineleyin; ikinci bir sipariş yerine ilk cevabı alırsınız."
+322191a4376497921294f2ec5f0174a4202a2b61;<code>409 cart_busy</code> ve <code>429</code>, <code>Retry-After</code> ile gelir. O kadar bekleyip yeniden deneyin.
+cdf9f1151909d948075fef81dfc5241b8e94aed1;Hediye kartları, tutarı belli olmayan bağışlar, etkinlik biletleri ve form isteyen ürünler API üzerinden sepete konamaz. Onları sitede satın.
+9d040da013622cd1d6993c458b003a3da2c81c25;"Ödeme sayfasının kanca kodu bu siparişlerde çalışmaz. <code>order.created</code> <a href=""/api#webhooks"">webhook'unu</a> dinleyin."
+08ff2b39e2c26a11c542e137cc1a549034541224;Bütün parametreler ve cevaplar kendi sitenizde <strong>Uygulama Erişimi › API Belgeleri</strong> altındadır, araçlarınız için bir OpenAPI dosyası da vardır. Oradaki deneme anahtarı 15 dakika çalışır ve <code>localhost</code> adresine dönebilir.
+33e0360e82fb976d330b19af93582ec88e312fc8;"Bu yollar <a href=""/api#mcp"">MCP</a> aracı değildir: müşterinin parolasının ya da belirtecinin bir modelle yapılan konuşmada yeri yoktur. Satış yapan ajan onları kendi sunucusundan çağırır."
+e9de9d086b19683b71d41debe25bf05e335adf87;Mağaza Önyüzü API'si — Pinegrap Belgeleri
+88dbe836874d2e4a2fa651574a2b14ccdf904dff;Pinegrap CMS üzerinde kendi önyüzünüzle mağaza kurun: API ile sepet başlatın, gönderimi seçin, Stripe kart alanlarıyla ya da çevrimdışı ödemeyle siparişi alın, müşterilerin oturumunu açın.
+092fa0db9ae915a7852df08a787451d5fcc89277;"<strong>Çalışırken.</strong> Yükseltme ekranı saniyeleri sayar ve hangi adımda olduğunu yazar, böylece uzun bir adım donmuş sayfaya benzemez. Sekmeyi kapattıysanız geri gelip <strong>Yükseltmeyi izle</strong> düğmesine basın. Bir adım yerinde sayıyorsa ve ekran nedenini bulabiliyorsa onu söyler, örneğin <em>Sunucunun diski dolu</em>; neden ortadan kalkınca <strong>Yükseltmeye devam et</strong> oradan sürdürür."
+5481014161aed2d35e7b8340e021cc639e062a55;"Bu sayfa şablonun nereden başlatıldığını, açılan şablonun sitenize ne eklediğini, görünümünün ve renklerinin nasıl değiştirileceğini ve katalogdaki her şablonun ne getirdiğini anlatır. Şablon açıldıktan sonra sayfalarda nasıl çalışılacağı <a href=""/visual-page-editor"">Sayfa Tasarım Stüdyosu</a> sayfasındadır."
+06c661ac94be490d5b08d6fcedf37ce2ab1544ea;<strong>Bisiklet Dükkânı</strong>: ana sayfada atölyenin haftası, hesaptan izlenen servis ve bisiklet ayarı istekleri, kadro boyu rehberi, tarihe göre grup sürüşleri, mağazada bisikletler, parçalar ve atölye hediye çekleri.
+905135df2fe6e2b5d801a99228a18bfd3d8dad1f;"<a href=""/docs-translated-pictures.txt"" class=""nx-md-link"">Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 1,7k belirteç)</a> <a href=""/llms.txt"" class=""nx-md-link nx-md-idx"">Yapay zekâ ajanları için tüm belgeler: llms.txt</a>"
+80897a59c56dc85565a5f5d06cb568d30d61878f;"<strong>Sayfaya koyun ve sayfayı kaydedin.</strong> <a href=""/visual-page-editor"">Sayfa Tasarım Stüdyosu</a> içinde bir <strong>Görsel</strong> öğesi ekleyin, çift tıklayıp dosyayı seçin, alternatif metnini yazın ve <strong>Yayınla</strong> düğmesine basın. Blog yazısında ya da ürün açıklamasında resmi metnin içine ekleyip kaydedin. Pinegrap resmin üzerindeki sözcükleri bu kayıtta sayar ve çeviri listesine ekler."
+d92daf8d624ebf801bf25973a06ce44185e61a22;Birinin işini devretme
+34531b89b8e11de1a60a056ea62ebe170e6a5414;Biri ayrılmadan önce onun Kullanıcıyı Düzenle ekranında <strong>İşleri devret</strong> düğmesine tıklayın. Ekipten bir iş arkadaşı seçin, açık görevleri ve önünüzdeki müşteri ziyaretlerini işaretleyin, hepsini bir kerede devredin. İş arkadaşına kırk kez değil, bir kez haber gider. Hesabı silmek ya da devre dışı bırakmak üzereyken de Pinegrap aynı adımı önerir.
+5b0be1f59e8e053ef68789a6a027d7ac8e9058e1;Bazı şeyler tek basışta gidemez: randevular, akışlar, zamanlanmış mesajlar, kampanyalar, bağlı uygulamalar ve düzenledikleri gönderilmiş formlar. Bunlar <strong>Buradan devredilmeyenler</strong> altında, her birine bir bağlantıyla listelenir. İş arkadaşının okuyamadığı bir kanaldaki ya da iznine denk gelen görev de yerinde kalır, sonuç bunu söyler. Devretmek için Çalışma Alanı'nın açık olması gerekir.
+c6ae37d67f3379cd2e6fc38f0deeee38c8a1e99e;Panoda Google Analytics
+df9aeb733ab4e26b5c3756268c870724c88bdcc8;Ziyaretçi yolculukları
+ce2c5d4647607ae7440ca334b9c32d6d5054b5d9;Tıklamalar ve kaydırma
+1a90ab1bdcc16c588b49ec5edbf196e48b1093a3;Ana menüden <strong>Ziyaretçiler</strong> ekranını açın. Ekran sitenin nasıl gittiğini tek yerde gösterir: ziyaretler, nereden geldikleri, ziyaretçilerin ne okuduğu ve ne yaptığı, önceki dönemle yan yana. Altı sekmesi vardır. Hepsi seçtiğiniz dönemi korur.
+a69baf60d6de41cdccaf0616136bf03ac3490bd8;Neye cevap verir
+6b077c3c40c2461efd50ca732efe1d94e48ef4c8;"Ters giden bir şey var mı, işler nasıl? Yönleriyle beş sayı, trafik grafiği, en büyük kaynaklar ve içeriğinizde neyin yükselip neyin düştüğü. <strong>Dikkat isteyenler</strong> düşüşleri listeler, örneğin %30'dan fazla azalan ziyaretleri ya da dün varken bugün 10:00'dan beri hiç ziyaret olmamasını; sonuncusu sayımın bozulduğu anlamına gelebilir."
+ef09fffa475f78859c8c3673487f098b8a1af611;"Kaç kişi, nereden, neyle? Ziyaretler, sayfa görüntülemeleri, ziyaret başına sayfa ve şu anda sitede olanlar; sonra kanallar, yönlendiren siteler, arama motorları, UTM etiketleri ve izleme kodları, ülkeler, şehirler ve cihazlar."
+be3034572ac5134af638bcbba19c5dda8ac7e88d;Hangi yazılar, ürünler ve sayfalar hâlâ insan getiriyor?
+bc89e900760c63e2f246a5d9ced5394364a1c87e;"İnsanlar ne arıyor? <a href=""/visitors#google-search-console"">Google Search Console</a> üzerinden tıklamalar, gösterimler ve ortalama sıra; her sayfa için Google'ın sayılarını ziyaretler ve siparişlerle birleştiren bir satır; <a href=""/visitors#site-search"">kendi sitenizdeki aramalar</a> ve <a href=""/visitors#ai-visibility"">yapay zekâ görünürlüğü</a>."
+2cde5fb53e06c14fc4b93a92144bac2093103090;"Sonunda ne oldu? Formlar; e-ticaret açıksa siparişler, ciro, dönüşüm oranı, sipariş hunisi ve kurtarılan sepetler."
+ae89049fe58c470db75226641153a5f81c83cb21;"Site nerede kendisi engel oluyor? <a href=""/visitors#clicks"">Tıklamalar ve kaydırma</a> ve <a href=""/visitors#page-speed"">Sayfa hızı</a>."
+997bf4f3fc2ac7feb1863b693f4b86a6ad329797;Yer bilgisi ziyaretçinin IP adresinden değil, ödemede verilen fatura adresinden gelir, bu yüzden ziyaretlerin çoğunda yoktur.
+d10ecdda1cdce2b470cb6f8341d38a7d442dad5a;Herhangi bir sekmede bir yazının ya da ürünün adına tıklayınca kendi görünümü açılır: günlere göre ziyaretler, kaynaklar ve cihazlar, insanların ne kadar aşağı indiği, neye bastığı. Yanında kendi koleksiyonunun ya da bütün ürünlerin ortalaması durur, böylece yazının sonuna %40'ın ulaşmasının iyi olup olmadığını anlarsınız. <strong>Tıklamaları sayfada göster</strong> tıklamaları sayfanın üzerine çizer.
+ae9a81e0565446c2548e74ea865479978074bbea;Uzun listeler beş satır gösterir, gerisi <strong>Tümünü göster</strong> ile açılır. Gösterecek bir şeyi olmayan bölüm nedenini tek satırda söyler.
+03bf090e8ff1744fcb57abde25465f445f19fe1c;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span class=""chip theme-subtle"">Tasarımcı</span><span class=""chip theme-subtle"">Menajer</span><span class=""chip theme-subtle"">Ziyaretçiler yetkisi olan kullanıcı</span>"
+17f356ea17163eda07cc35b71bf3b3d232711177;"<strong>İçerik</strong> sekmesi ""hangi yazılarımız hâlâ insan getiriyor?"" sorusuna cevap verir. Dört kart, dönem içinde en çok yükselen ve düşen yazılarla ürünleri gösterir. Altlarındaki tek tablo sayfaları, yazıları, ürünleri ya da giriş sayfalarını gidişatı, görüntülemesi, değişimi, tıklaması ve kaç ziyaretçinin sona kadar indiğiyle listeler. Kaydın kendi görünümünü açmak için adına basın."
+e81ce75731937991cb8d9662690290a85c04c52f;Kısa çizgi hiçbir şeyin ölçülmediğini söyler, bu sıfırla aynı şey değildir. Panodaki <strong>İçerik hareketleri</strong> kartı aynı yükseliş ve düşüşleri son 30 gün için gösterir.
+a7cf9f804420afb8ff72bb31eee294b490f442be;Google Analytics 4 kullanıyorsanız başlıca sayıları panonuzda durabilir. <strong>Bağlantılar › Google Analytics</strong> sayfasını açın, mülkü okuyabilen bir Google hesabı bağlayın ve mülkü seçin. Sonra panonuza <strong>Google Analytics</strong> kartını ekleyin.
+4e79afc1651c9560a87de39fedcad4556c841626;Kart son 28 günü önceki 28 günle karşılaştırır: etkin kullanıcılar, oturumlar, görüntülemeler, önemli etkinlikler ve etkileşim oranı, en yoğun sayfalar ve kaynaklarla birlikte. Sayılar yaklaşık altı saatte bir yeniden okunur, <strong>Rakamları şimdi oku</strong> bunu hemen yapar. Ziyaretleri toplayan etiket ayrı bir ayardır, aynı sayfadadır.
+32e2439477fe262de89980cdc49bf03b0956556b;"Erişim: <span class=""chip theme-subtle"">Yönetici</span><span class=""chip theme-subtle"">Tasarımcı</span><span class=""chip theme-subtle"">Menajer</span><span class=""chip theme-subtle"">Ziyaretçiler yetkisi olan kullanıcı</span><span>Kişinin yolculuğu için bir de kişileri yönetme yetkisi gerekir.</span>"
+6e7d6656e067c6769b02599249e7b0710113e237;"Yolculuk, ziyaretleri zaten tanıdığınız bir kişiye bağlar. Ancak o kişi kendisi bir şey yapınca başlar: form gönderir, bülteni onaylar, oturum açar, sipariş verir, randevu alır ya da kampanyanızın web sürümünü açar. Bir de <a href=""/site-settings"">çerez bildiriminde</a> pazarlama çerezlerine <strong>evet</strong> demiş olmalıdır. O evet yoksa tarayıcısında anahtar da yoktur, bağ da. Pinegrap bir adrese bakıp kişiyi tahmin etmez."
+328664053412ab44947be75ed8815a9dae429e5d;Kişinin ekranı o zaman ziyaretleri, formları, siparişleri ve randevuları tek bir zaman çizgisinde ve ilk nereden geldiğini gösterir. Pinegrap bundan, yaptıklarıyla yükselen ve haftalar geçtikçe eriyen bir <strong>İlgi puanı</strong> çıkarır. Puanları, kişinin hangi düzeyde sıcak sayılacağını ve oraya varınca kime haber verileceğini siz seçersiniz.
+64ea1c0a57602605bb6e1afcecab70d3967abfd2;"Kişi evetini geri alırsa anahtar silinir. Yolculuklar, başka bir süre koymazsanız 13 ay saklanır ve <a href=""/contacts#privacy-centre"">kişisel verinin dışa aktarılmasına ya da silinmesine</a> dahildir. Kendi personeliniz hiçbir zaman bağlanmaz ve puanlanmaz."
+2e2dc4b774b049248a48b086ddbc68dd098dfe6a;"Site araması <a href=""/visitors#overview"">Ziyaretçiler ekranının</a> <strong>Arama</strong> sekmesindedir ve oradaki dönem çubuğunda seçilen dönemi kullanır. Ziyaretçilerin sitenin kendi aramasında ne aradığını gösterir. Ayrı Site Araması ekranına giden eski bağlantı bu bölümü açar."
+7b1b44ab40a21535b3911d2a41931a0ad0395e2d;"Sayfa hızı <a href=""/visitors#overview"">Ziyaretçiler ekranının</a> <strong>Deneyim</strong> sekmesindedir. Sayfalarınızın gerçek ziyaretçilerde ne kadar hızlı olduğunu, kendi tarayıcılarında ölçülerek, genel bakışın döneminde gösterir."
+3a497ec943bdcbd26d1470ac5c1f2d69b548a957;"Bir sayfanın hangi bağlantı ve düğmelerine basıldığını, ne kadar aşağı inildiğini ve nerede takılındığını görün. Siz açana kadar kapalıdır; bu bölümden ya da <strong>Site Ayarları › Özellikler</strong> altından açılır."
+d2a5d4887d806eba22780bac5671a706cc265b64;"Sayılar kimliksiz toplamlardır. Çerez konmaz, hiçbir ziyaretçi sayfadan sayfaya izlenmez. Liste dönemin en çok 20 sayfasını gösterir, en çok görüntülenen başta. Birini açınca en çok tıklanan öğelerini ve ziyaretçilerin ne kadar derine indiğini gösteren eğriyi görürsünüz, bütün cihazlar ya da yalnız telefonlar için. <a href=""/visual-page-editor"">Sayfa Tasarım Stüdyosu</a> aynı tıklamaları sayfanın üzerine çizebilir; kimsenin bulamadığı bir düğmeyi fark etmenin en kısa yolu budur."
+0c91542aa69eaa27db288249251b3e5d7c219769;Ziyaretçilerin takıldığı yerler
+3e5a0d8aa4f76d9e32c5c461754aad5b088f01d3;Sayfanın adına tıklayıp görünümünü açın: kaç görüntüleme, yarısının ne kadar derine indiği, tıklanan öğeler, kaydırma eğrisi ve <strong>Ziyaretçilerin takıldığı yerler</strong> adlı bir tablo. O tabloya üç şey düşer.
+6c171ed393c27a136d379082933a466fdb6ee74f;Öfke tıklaması
+7ceb3b2a7ac302f7c1c7ca97b0e527e9ba96ad0f;Aynı öğeye bir saniye içinde üç tıklama. Bir şey cevap vermemiştir.
+b655b24cfee0b546c2d15a7941cc47994c92bab3;Boşa tıklama
+b36647923f74c0f3c04b793f62ec6602decd7a52;Bağlantı, düğme ya da alan olmayan bir şeye tıklama, sonunda da hiçbir şeyin değişmemesi. Çoğu zaman insanların büyümesini beklediği bir resimdir.
+4ef7252f18b5ab985c40cdc467267a6a946dc51b;Yarım bırakılan form
+3a5606f1319f0f135ead119f4bec2e0f10a030c2;Form başlanmış ama gönderilmemiştir. Doldurdukları son alanın etiketini görürsünüz, ne yazdıklarını hiçbir zaman.
+8e08d9dd1ef442404e2d8ce6870a6ba4800c3622;Yazı ya da ürün sayfası gibi kayıt çizen bir sayfa kayıtlarıyla açılır, en çok görüntülenen beşi başta. Üstteki süzgeç her şeyi masaüstü, telefon ya da tablete daraltır.
+2423085ebd69fd1db563534b39a688c4b7a14408;"Oturumu açık ekibiniz sayılmaz, tarama robotları ve istatistiği reddeden ziyaretçiler de. <a href=""/site-keeper#mend-pages"">Site bekçisi</a> bu tabloya her hafta bakabilir, <a href=""/api"">API</a> da aynı sayıları <code>GET /reports/page-clicks</code> adresinde verir."
+b5cc4b670feacc508fedff3630e790b034f6eb7d;"Yapay zekâ görünürlüğü <a href=""/visitors#overview"">Ziyaretçiler ekranının</a> <strong>Arama</strong> sekmesindedir. Genel bakışın döneminde hangi yapay zekâ araçlarının sayfalarınızı okuduğunu ve kaç ziyaretçinin bir yapay zekâ asistanının cevabından geldiğini gösterir."
+968e3eb5b62944128328ea7c04dfceb9d86fff79;Sayfa Tasarım Stüdyosu ana ekranı
+bb3fcd5b2f079f1fc0ae86d33cccc1c80ca1ec8a;"Sitenizin sayfalarını Sayfa Tasarım Stüdyosu'nda yaparsınız. Sayfayı ziyaretçilerinizin göreceği gibi gösteren bir tuvalde çalışırsınız; solda parçaların paleti, sağda seçili öğenin seçenekleri vardır. Sitenin ziyaretçiler için yaptığı her şey (giriş, formlar, blog listeleri, mağaza, sepet ve ödeme, üye hesapları, hata sayfası) burada da bir bloktur. Ötekiler gibi yerleştirir ve biçimlendirirsiniz."
+d7cddb0d628869ca0ac2d75f18a431956133e098;"Stüdyo <strong>Tasarımlar</strong> ile çalışır. Tasarım, aynı stil dosyalarını, betikleri, yazı tiplerini ve tek bir temayı paylaşan bir sayfa takımıdır. Her sayfanın kendi düzeni vardır ve bir sekme olarak açılır; böylece bütün siteyi tek ekranda kurup sayfa sayfa ya da hepsini birden yayınlayabilirsiniz."
+4adde23f4133c994e4cece8488e58522efc01b0d;"Sitenin kendisinde, sayfayı düzenleyebilen herkes düzenleme çubuğunda <strong>Sayfa Tasarım Stüdyosu'nda düzenle</strong> seçeneğini görür (<code>Ctrl</code> + <code>E</code>, Mac'te <code>⌘</code> + <code>E</code>). Sayfa kendi sekmesinde açılır, düzenleyiciden çıkınca ona geri dönersiniz; adını değiştirdiyseniz yeni adresine."
+f276f46314f05f9ca157efd15662bb501ff748a5;Dosya Yöneticisi'nde, burada yapılmış bir sayfa ya da tasarım burada açılır.
+21ab775e1b5dc68db17cbf7f76d77ce12463314f;Stil dosyalarını, betikleri, yazı tiplerini, bir çatıyı ve bir temayı paylaşan sayfa takımı.
+4a69553fda30e66a7d9afdc70188e2e23460e3b1;"Adı, klasörü, başlığı ve erişim denetimi olan sıradan bir site sayfası; içeriği burada kurulan bir düzendir. Her sayfa bir sekmedir."
+a05ab75120e869e377dc07d0aedd58caa4d21291;"Siz yayınlayana kadar sitenin dışında, özel <strong>Taslaklar</strong> klasöründe tutulan kayıtlı sayfa. Bkz. <a href=""/visual-page-editor#drafts"">Taslaklar</a>."
+536c8382c3da7bb63fe67aaaf3f53a8227c66764;Bir iş yapan blok: ziyaretçinin oturumunu açar, form gönderilerini listeler, ürünleri gösterir, sepeti ya da ödemeyi yürütür. Görünümünü siz tasarlarsınız, içini canlı veriyle site doldurur.
+fc98c91f7f1e0ff08a32c43586fe69ae856f0ee3;Liste bileşeninin her kayıt için bir kez yinelenen parçası: her yazı, her ürün ya da sepetin her satırı.
+c23472b21f68276fd59d3e6927e6297753abad11;Değiştirip yayınlamanız için kaydedilmemiş sekmeler olarak açılan, baştan sona hazır bir tasarım.
+117fbbc44759f479a6a42c283791684c8d41920f;"Burada yapılan tasarımlar, <a href=""/design"">Tasarım</a> altında listelenen klasik sayfa stillerinden ayrıdır. Klasik stiller çalışmaya devam eder ve kendi ekranlarında kalır, bazıları <a href=""/visual-page-editor-cont#classic-styles"">stüdyoya taşınabilir</a>."
+f5240018c1c16d46242cd1a1a25ffc475c087a23;"Düzenleyicinin ana ekranı; ana menüdeki <strong>Sayfa Tasarım Stüdyosu</strong> ile gelinir. Başlığı şunu söyler: ""Tasarım; stil dosyalarını, betikleri, yazı tiplerini ve temayı paylaşan bir sayfa takımıdır."" Düzenleyiciden çıkınca ya da bir tasarımı silince buraya dönersiniz."
+beb58cbeb51ef448e88f74f5dccda98655a3be3b;"Tasarımı olmayan sitede ekran <strong>İlk tasarımınızı başlatın</strong> der ve üç yol sunar: <strong>Boş</strong>, <strong>Şablon</strong> ve <strong>Elinizdekini getirin</strong>. Her biri <a href=""/visual-page-editor#create-design"">Yeni tasarım penceresini</a> açar. Sonrası üç adımdır: tasarımı başlatın, sayfalarını yapın, siteye koyun."
+7d29a8efb25fcb525404d71e3296db3f1d7ed138;"Bir tasarımınız olduktan sonra yenisine sağ üstteki <strong>Yeni tasarım</strong> ile başlarsınız. Menajerler ve kullanıcılar bu düğmeyi görmez. Onlar var olan bir tasarımı açar, metnini ve kendilerine ayrılan alanları değiştirir, bkz. <a href=""/visual-page-editor#permissions"">Kim Neyi Düzenleyebilir</a>."
+b2a3deab77167b846878a501e2391244e0c609d3;Tasarımlarınız
+3d8a0719eab44a546812a8ebd16feb18b9252d7a;Sitenizin kullandığı tasarım büyük gösterilir: ana sayfasının resmi, çatısı, şablonu ve teması, en son ne zaman değiştiği ve küçük çipler halinde sayfaları. Yanındaki düğmeler <strong>Düzenle</strong>, <strong>Sayfa ekle</strong>, <strong>Sitede görüntüle</strong> ve bazı sayfaları taslaksa <strong>Yayına al</strong>. Öteki tasarımlarınız kutucuk olarak sıralanır. Yedi tasarımdan sonra üstlerinde bir <strong>Tasarım bul</strong> kutusu çıkar.
+5872ba5821f1f61ddb1ee884bcee23b88a6e97a6;Kalan her şey tasarımın ya da sayfa çipinin menüsündedir. ⋯ düğmesiyle ya da sağ tıklamayla açın, telefonda basılı tutun.
+cfc5e18a2c7a4bd2f537a87a6ea92dd355bf5c41;İçinde ne var
+b3964b5b3f3cd886f8be0e4c511c84ee5ac0b76f;Düzenle, Yeni sekmede aç, Sayfa ekle, Sitede görüntüle, Yayına al, Yayından kaldır, Yeniden adlandır, Şablona çevir, Sil.
+dbb4970afa770e455c66e9aa2ebc7d4a9aaf8f47;Tasarımın altındaki satır sayfalarının nerede durduğunu söyler: sitede, taslak ya da kısmen yayında. <strong>Yayına al</strong> tasarımın taslaklarını yayınlar, <strong>Yayından kaldır</strong> sayfalarını taslağa çevirir. İkisi de önce sorar. Ana sayfa her zaman sitede kalır, tasarımı açık tutan biri varken ikisi de çalışmaz.
+6044f4a0fb30cfbb3e9dfbe0c0eb2540e202e45b;Klavyeyle: Enter odaktaki tasarımın menüsünü açar, <code>F2</code> adını değiştirir, Delete siler.
+eac8db9755329bc62b75b6fd3ba88dc317f1f0d1;Yeni tasarım penceresi
+a3193f527905309090d19cf428a16dfb9cbb4874;<strong>Yeni tasarım</strong> başlamanın bütün yollarını tek pencerede açar.
+f91e2ef4a7a2d2cbcd2672b9da0d49f247b0bf6a;Boş bir sayfa. <strong>Temeli</strong> ne olacak, siz seçersiniz: <strong>Bootstrap 5</strong> (önerilen) ya da <strong>Özel</strong>.
+47a3e09343961909cddce7c88e6c474d33691c30;"Değiştireceğiniz eksiksiz bir site. Bkz. <a href=""/visual-page-editor#templates"">Tasarım Şablonları</a>."
+df96714347bae9133d2069e113295b2a8aa6b2c0;Anlat
+790fe53fc48faa5343b5eb1a754fbba77a9b7132;"Pinegrap AI, anlattığınızdan bütün bir siteyi planlar ve kurar. <a href=""/visual-page-editor#create-design-describe"">Aşağıya</a> bakın."
+10c21bbf123511fd3408417d25e21de6d975e131;"Figma dosyasının çerçevelerini okur. Bkz. <a href=""/visual-page-editor-cont#start-from-figma"">Figma'dan başlama</a>."
+e99bcfa6e200eb6b58609b6f08fc8b5858df8298;"Canva'dan aldığınız sayfaları resim olarak alır, siz de üzerine kurarsınız. Bkz. <a href=""/visual-page-editor-cont#start-from-canva"">Canva'dan başlama</a>."
+56277b63433c13d16e5171605128fa74a6ebaadd;"Elinizdeki bir metni sayfaya çevirir. Bkz. <a href=""/visual-page-editor-cont#start-from-a-document"">Bir belgeden başlama</a>."
+c25a779c02ba53ba92145f247b0d4ccda2139877;"Bitmiş bir HTML projesini getirir. Bkz. <a href=""/visual-page-editor#import"">İçe aktarma</a>."
+6ac01df72bb905d66ab5692570b30791028d4ed0;Yapıştırılan kod
+a7719f5d26700bee975c75e59d64c7536eeccfbb;Yapıştırdığınız HTML'den başlar.
+71a9df813b62dee81ceff2c21b1b3b41d679b12a;Sitenizin henüz kullanamadığı başlangıç, nedeniyle birlikte listelenir, örneğin <strong>Pinegrap AI gerekir</strong>.
+5e5c41bc731fed2b0b6004e48db4fd522db41180;"<strong>Bootstrap 5 mi, Özel mi?</strong> Bootstrap 5 ile ızgara, Bootstrap bileşenleri, hazır bloklar ve <a href=""/visual-page-editor#theme"">temalar</a> elinizin altındadır. Özel tasarım hiçbir çatı yüklemez: düz HTML öğeleri, formlar, bölgeler ve sistem bileşenleri alırsınız, stiller sizindir. İçe aktarılan proje Bootstrap 5 projesiyse Bootstrap 5 seçin, çünkü kendi Bootstrap ve jQuery kopyası o zaman dışarıda bırakılır; Tailwind ya da kendi CSS'iniz gibi başka her şey için Özel seçin. Sayfalar buna göre yazıldığı için bu seçim sonradan değiştirilemez."
+b07b03e123680b003fc52e4e531481989d703b71;"<strong>Beş kısa soru.</strong> Boş, ZIP dosyasından ya da yapıştırılan koddan başlayan Bootstrap 5 tasarımı size bir marka rengi, ikinci bir renk, sayfanın havası, yazı türü ve ne kadar ferah olacağını sorar. Cevaplarınız tasarımın <a href=""/visual-page-editor-cont#variables"">değişkenleri</a> olur. İstediğinizi, hatta hepsini atlayabilirsiniz."
+fdb782718f174914aebddc3644b7631894f916c4;"Tasarım şablonu, Sayfa Tasarım Stüdyosu'nda yapılmış, baştan sona hazır bir sitedir. Açınca bütün sayfaları sekmeler halinde gelir; birbirine, formlarınıza ve mağazaya bağlıdır, seçtiğiniz görünümde ve renklerdedir. İstediğinizi değiştirir, yayınlarsınız. Şablonlar düzenlensin diye yapılmıştır, her sayfa kendi üzerinde değiştirilir."
+b17143b62a8f4bbdc6fbafa29c46df28eec84f85;Şablon seçin
+2a66539356dfd41dbd64df7cf62ad4d8b2500285;Yeni tasarım penceresinde <strong>Şablon</strong> seçin. Bir kartı tıklayıp <strong>Bu şablonu kullan</strong> düğmesine basın ya da karta çift tıklayın. <strong>Önizleme</strong> şablonu önce yeni bir sekmede açar. Resmin köşesinde şablonun sürümü yazar, adının yanındaki ⓘ de sayfalarını, içinde ne olduğunu ve hangi tema için yapıldığını listeler.
+96c87c6a489fb5609657d2b6964937b4ff52257f;"Her şablon kendi temasıyla açılır. Hepsini başka bir temada görmek için kartların üstündeki <strong>Tema</strong> satırında <strong>Değiştir</strong> düğmesine basıp hazır bir tema seçin, resimler ona uyar. Temayı sonradan da değiştirebilirsiniz, bkz. <a href=""/visual-page-editor#theme"">Tema</a>."
+7c7dbd8b9d8344aa0287c72598d64183a51f0183;Kendi tasarımınızdan yapılan şablon <strong>Tasarımdan oluşturuldu</strong> rozetini taşır ve kartından silinebilir. Pinegrap ile gelenler silinemez.
+e4f5970186716c4caff464c31e6c4072463b4beb;Sayfa Tasarım Stüdyosu için ZIP içe aktarma (Dosya Yöneticisi)
+020c7d8e0073043a7e50b7a7fbdbeaa777dd5741;Dosya Yöneticisi'nin içe / dışa aktarma menüsünde <strong>Sayfa Tasarım Stüdyosu için ZIP İçe Aktar</strong> vardır. Arşivi (<strong>Yüklemek için .zip'i seçin</strong>) ve isterseniz bir <strong>Proje adı</strong> seçip <strong>İçe Aktar</strong> düğmesine tıklayın. Düzenleyicinin kendi içe aktarmasından farklı olarak bu, hemen <strong>Kaydedildi</strong> durumunda bir tasarım oluşturur: <strong>Import / proje adı</strong> klasöründe her HTML dosyası bir sayfa olur, öteki dosyalar yanlarında durur. Düzenleyici sonra yeni tasarımla açılır.
+9c72ffdb84bcf9514c45dc9a148d8f2c61788e9f;"Tasarımın <a href=""/visual-page-editor#design-pages-settings"">Ayarlar</a> ekranı ve <strong>Sil</strong> bulunan bir menü."
+06a9873b98bf9ef0192574f6e5146cabae260761;<strong>Yeni Sayfa</strong> (boş bir sekme), <strong>Sayfa Seç</strong> (var olan bir sayfayı bu tasarıma alır), <strong>HTML / ZIP İçe Aktar</strong> ve <strong>HTML içeriği yapıştır</strong>.
+23aae124f1c1778f04436cb90f08683e7a20070c;"Her sayfaya bir sekme. Geçmek için tıklayın, adını değiştirmek için çift tıklayın, sırasını değiştirmek için sürükleyin. Açık sekmedeki ⋮ ya da sağ tıklama <a href=""/visual-page-editor#design-pages-tab-menu"">sekme menüsünü</a> açar. Adın önündeki nokta kaydedilmemiş değişikliği, kilit başkasının düzenlediği sayfayı, ev de ana sayfayı gösterir."
+1a29c2b0e1a9acd42b356e32a5f8ec3bcebb57cc;"Sığmayan sekmeler <strong>+n</strong> arkasında bekler. Sayıyı taşıyan düğme <a href=""/visual-page-editor#pages-window"">Sayfalar penceresini</a> açar."
+ac0cc8b25371ec23842fda98c1941a25eda4a080;Birçok sayfanın grubu yokken çıkar ve onlar için gruplar önerir. Hiçbir şey taşınmadan önce öneriyi görürsünüz.
+da5eb15605750dfeb6deef99705c72a7b9b4b673;"Bu tasarımı başka kimin açık tuttuğu. Bkz. <a href=""/visual-page-editor#collaboration"">Birlikte Çalışma</a>."
+cccbf4c2f096e8ef1fe1565a153e3b47aa01a402;Son 50 adım, ortak bileşenlerin ve bileşenlerin içindeki değişiklikler de dahil.
+a1349f14827bb26d499767f700ee7a3ac20ce374;"Bir menü: yeni pencere, telefon, sitedeki sayfa, prototip, stil kılavuzu. Bkz. <a href=""/visual-page-editor#publish-preview"">Önizleme</a>."
+c8068a72e7e0deb7bdffe1b50f1ae3bbd4c502ca;Sorunları denetle
+5d03641f66e57cb6c6bb77f83a56145a227cf930;"Pano simgeli düğme. Yayın denetimini tasarımın bütün sayfalarında birden çalıştırır. Bkz. <a href=""/visual-page-editor#check-for-issues"">Sorunları denetle</a>."
+5148fb8ad62a1283365a59e80991a0c69e34ee56;Geri düğmesi yoktur. Panelin menüsüyle, tarayıcınızın geri düğmesiyle ya da <code>Ctrl</code> + <code>G</code> ile çıkın. Kaydedilmemiş bir şey varsa düzenleyici önce sorar.
+37ced2640d27c1a4a40c0b0239a5f6081dfffc78;"Sol panelin üst yarısı palettir. Sekmeleri <strong>Bileşenler</strong>, <strong>Ortak</strong> ve <strong>Sistem</strong>; <strong>Bileşenler</strong> altındaki bir anahtar tek tek bileşenlerle hazır bloklar arasında geçer."
+a2206a4a41c29afc1511e420d9397d3ddff7a34a;Tuval sayfayı tasarımın çatısı, stil dosyaları, betikleri, yazı tipleri ve temasıyla gösterir. Orada gördüğünüz ziyaretçinin gördüğüdür, yalnız bağlantılar başka sayfaya götürmez. Bir öğeyi seçmek için tıklayın: seçenekleri sağda çıkar, durum çubuğu da sayfanın neresinde olduğunu gösterir. <code>Ctrl</code> + tıklama seçime öğe ekler, <code>Shift</code> + tıklama kardeş öğelerden bir aralık seçer. Birkaç öğe seçiliyken Seçenekler paneli ortak yanlarını düzenler.
+91bc4896f237199679f02770a9fe9a62dfc3a67e;Tuvalin üstündeki çubuk:
+97e13a2953d0ee5f41445a1aeddcaa53fdafccbc;"Düzenleme ile sayfaların <a href=""/visual-page-editor#publish-prototypes"">prototip haritası</a> arasında geçer."
+085e3401839fa1beb6e3230f8e4af8282fd4f6d2;Telefon, küçük, tablet, dizüstü, masaüstü ve tam genişlik, yanlarında piksel genişliğiyle. Başka bir genişlik için tuvalin kenarındaki tutamacı sürükleyin.
+9a8c2e204ae16c8d331687b68427c890c03a7dec;Yaklaştırma
+3c17b05357a7c2873782c014022da7998edf6f3d;Uzaklaştır, yaklaştır, %100'e dön ve <strong>Sayfayı tuvale sığdır</strong>. <code>Ctrl</code> + fare tekerleği de olur.
+0631a67e7bf009d9eaea70eb1fa3a6b441a3024f;Tuvalin ne göstereceğini belirleyen anahtarlar, aşağıdaki tabloda. Düğmedeki sayı açık olanları sayar.
+1f13afe60825ca92d7130e753b8ca778c08f2f30;"Büyüteç ya da <code>Ctrl</code> + <code>F</code>. Bkz. <a href=""/visual-page-editor#editor-find"">Bul ve Değiştir</a>."
+bd6598906311ec52787701999e468987c3215883;"Sayfanın önceki sürümleri ve tasarımda yapılanlar. Bkz. <a href=""/visual-page-editor#editor-history"">Geri alma, otomatik kayıt ve geçmiş</a>."
+f3ea3ded7e26e21ab4e24c46399e3e4f6d2c0317;<strong>Görünüm</strong> neleri gösterebilir:
+6c122e35835723a94c0a9b9721ace53ce77354e0;Anahtar
+0be30173bdc1262b2163b2fe24e43e82cc1d74ad;<strong>Anahat</strong> (<code>O</code>)
+29520b989b0f8dc3c6a58a721d0240fe111e7895;Her öğenin çevresine bir çizgi çizer, boş satır ve sütunlar kolay bulunur.
+957b5837a4ed83a0b67b45ab878a2041d54e67b6;Ortak parçalar
+c528d67c812418a58a324f1d40675e862f53540a;Ortak bileşenlere ait parçaları işaretler.
+355b5077c80df18e143eb317d91e62dae7cd3b6c;Izgaraya hizala (8 px)
+b4484214625cd283a40a42a232ff85da992731e5;Sürüklediğiniz boyutlar ve boşluklar 8 piksellik adımlarla ilerler.
+76330fcbaa4e19b1620750e543f85e62ee0b0bb7;Sayfayı koyu renkleriyle gösterir.
+339d26df911122a0bdcb129ab40f8e81c833e077;Başta kapalıdır, böylece hareket eden bir öğe size engel olmaz. Önizleme ve site onları her zaman oynatır.
+11e906b98bf4ce1b406ddd985d96311907a4c1d0;Erişilebilirlik görünümü
+e6af9d80eaeb47912adfb9ddde1246b3752142b6;"Sekme sırası, başlıklar ve adlar sayfanın üzerine çizilir. Bkz. <a href=""/visual-page-editor-cont#accessibility-view"">Erişilebilirlik görünümü</a>."
+897b740d0d50b17f08e691178340aa63b445b2bd;Tuval kılavuzları
+f6d21389efca15b614b2a1e3fd72c89156a38f81;"Okuyabildiğiniz ve sürükleyebildiğiniz uzaklıklar ve boşluklar. Bkz. <a href=""/visual-page-editor-cont#canvas-guides"">Tuval kılavuzları</a>."
+5d916f727fa50d2e679593780bd218794133a53f;Site tıklamaları sayıyorsa ziyaretçilerin yayındaki sayfada nereye tıkladığı.
+11bb8999a4262c42a1d20a5943e094255c68c6ab;"Sayfanın tuvalin yanında duran bir telefon, bir de tablet kopyası. Bkz. <a href=""/visual-page-editor-cont#side-by-side"">Yan yana</a>."
+fbff1889c68401d7eaada39994e95683da2a9e6e;"<a href=""/visual-page-editor-cont#prototype-comments"">Paylaşılan prototiplerinize</a> yazılanlar."

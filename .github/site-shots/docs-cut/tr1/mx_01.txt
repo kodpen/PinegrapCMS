@@ -1,0 +1,196 @@
+212|{Tasarım şablonlarının} çoğu, içi örneklerle dolu birkaç koleksiyonla gelir. Parçaların nasıl bir araya geldiğini görmek için birini açıp bakmak iyi bir yoldur.
+213|En hızlı yol, koleksiyonu ve iki sayfasını tek seferde oluşturur.
+214|{Sayfa Tasarım Stüdyosu} içinde *Sayfalar* penceresini açın ve son satıra, *Sayfalarıyla yeni koleksiyon* seçeneğine basın.
+215|*Yeni bir koleksiyon* seçin, ad verin ve alanlarını ekleyin. *Başlık* her zaman vardır ve en başta gelir: listelerde öğenin adıdır, adresini de o oluşturur. En çok on iki alanla başlayabilir, sonra yenilerini ekleyebilirsiniz.
+216|*Sonraki* düğmesine basın, *Liste sayfası* ile *Detay sayfası* için önerilen adlara ve adreslere bakın. Girecekleri grubu seçin.
+217|*Oluştur* düğmesine, sonra *İlk öğeyi ekleyin* düğmesine basın.
+218|İki sayfa, tasarımın kendi üst ve alt bilgisiyle taslak olarak açılır. Ondan sonra ötekiler gibi sayfadırlar: görünümlerini değiştirin, yerlerini oynatın, hazır olunca yayınlayın. Koleksiyonun formunun durduğu sayfa ziyaretçilere kapalı kalır, ekibiniz öğeleri oradan ekler.
+219|Koleksiyon zaten var ve ona bir çift sayfa daha mı gerekiyor? İkinci adımda *Var olan bir koleksiyon* seçin.
+220|Yıllardır kullandığınız bir form da koleksiyon olabilir. Ayarlarında ya da onu gösteren liste veya ayrıntı bileşeninin form seçicisinin altında *Koleksiyon olarak kullan* seçeneğini açın. Kayıtlarında hiçbir şey değişmez.
+222|Ne tutar
+223|*Metin*, *Zengin metin*, *Tarih*, *Dosya*
+224|Adlarının söylediğini. Zengin metinde tam metin düzenleyicisi vardır.
+226|Değere göre sıralanır ve süzülür, yani 9, 10'dan önce gelir.
+227|JPG, PNG, GIF ya da WebP dosyası; formu doldururken önizlemesi görünür.
+229|Yazdığınız listeden bir seçim, örneğin <em>Başlangıç, Orta, İleri</em>.
+231|Başka bir koleksiyonun ya da aynısının bir kaydı: tarifin yazarı, makalenin kategorisi.
+233|Mağazanızdan bir ürün ya da sitenizden bir sayfa, adıyla seçilir.
+234|Öğenin kendi web adresi, başlığı izlemesini istemiyorsanız.
+235|Dakika, saniye ya da saniyenin kesirleriyle bir süre. 1:30 tarifte bir buçuk saattir, yarışta bir buçuk dakika; hangisi olduğunu siz seçersiniz.
+237|Öğenin içinde küçük bir tablo. Bkz. {aşağıda}.
+238|Yeni koleksiyon penceresi ilk sekizini sunar. Ötekiler formun sayfasında ayarlanır: alanı seçin ve Seçenekler panelinde *Tür* değerini belirleyin.
+239|Liste sayfası *Form Listesi Görünümü* bileşenini, ayrıntı sayfası *Form Öğesi Görünümü* bileşenini kullanır ({Sistem bileşenleri}). Tek bir satır ya da tek bir sayfa tasarlar, metinlerini ve resimlerini alanlara bağlarsınız, site gerisini tekrarlar.
+240|*Sıra ve filtreler* bileşenin ayarlarındadır. Liste yalnız <em>Seviye</em> alanı <em>Başlangıç</em> olan öğeleri, son üç öğeyi ya da tarihi geçmemiş olanların hepsini gösterebilir.
+241|*Adres de süzebilir.* Tek bir liste sayfası `/recipes?category=soups` adresine kendi başlığıyla ve arama motorlarındaki kendi yeriyle cevap verebilir. Bkz. {Kayıt listelerinde adres filtreleri}.
+242|*Sonrası için bir şey mi var?* Forma bir tarih alanı koyun ve listeyi "bu tarih bugün ya da daha önce" diye süzün. Günü gelince öğe kendiliğinden görünür.
+243|Çizilmiş bir listeyi sizin yerinize asistan kurabilir. Tuvalde seçip *Listeyi bağla* deyin ya da "burada en yeni üç tarifi göster" yazın ({Asistanla tasarım}).
+244|İşaret ettiği kayıttan bir şey yazdırma
+245|Makale yazarına işaret eder. Makalenin sayfasında bir kod değil, yazarın adını ve fotoğrafını istersiniz. Öğeyi seçin, bağlantısı olarak *Başvurulan kaydın bir alanı* deyin, sonra referans alanını ve gösterilecek alanı seçin. Metinde, resimde ve bağlantıda çalışır.
+246|Yazarın adını bir kez değiştirin, bütün makaleler yeni adı gösterir.
+248|Üç hazır kaynak sizi bunları elle kurmaktan kurtarır:
+249|Neyi listeler
+250|*Gösterilen kayıt*, bir filtrenin değeri olarak
+251|Sayfadaki öğeyi gösteren öğeler: bu aşçının bütün tarifleri.
+252|Kayda bağlanan kayıtlar
+253|Aynısı, buraya işaret eden herhangi bir koleksiyondan. Birini ötekinin içine koyun, kategori ağacınız olur.
+255|Ona inen yol, içerik haritası için: <em>Ana sayfa › Fırın › Ekmek</em>.
+256|Ziyaretçiler yalnız zaten açabilecekleri şeyleri görür. Taslaklar ve herkese açık sayfası olmayan öğeler bu listelere girmez.
+257|Bir yarışı kırk kişi bitirir. Fatura şablonunun satırları, kursun dersleri vardır. Kırk ayrı öğe açıp her birini yarışa bağlamak yavaş iştir; onun yerine yarışa bir *Kayıt satırları* alanı verin.
+258|Önce satır için küçük bir koleksiyon yapın, örneğin adı ve süresi olan <em>Bitiren</em>. Sonra yarışa bir metin alanı ekleyin, *Tür* değerini *Kayıt satırları* yapın ve o koleksiyonu seçin. Öğenin formunda bir tablo belirir: *Satır ekle* deyin, yazın, satırı ait olduğu yere sürükleyin. Bir öğe en çok 100 satır tutar.
+259|Bunları yazdırmak için ayrıntı sayfasını açın ve bileşenin panelinde *Bu kaydın satırları* altındaki *… listesini ekle* düğmesine basın. Satırlar verdiğiniz sırayla çıkar. Yarışı silmek satırlarını da siler; soru, siz cevaplamadan önce kaç tane olduğunu söyler.
+260|Yardım merkezi için kategoriler ve makaleler yeter, birkaç parça da bunun için yapıldı:
+261|Arama Sonuçları bileşenindeki *Yalnızca şurada ara* aramayı yardım klasöründe tutar.
+262|İletişim formunuzun bir alanındaki *Makale öner (klasör)*, ziyaretçi daha sorusunu yazarken makale önerir.
+263|*Bu yararlı oldu mu?* Makale sayfasındaki iki düğmeye *Bu yararlı oldu mu? Evet* ve *Bu yararlı oldu mu? Hayır* eylemlerini verin. Her ziyaretçi bir makaleye bir kez cevap verir. Sayılar makale listesinde *Yararlı: Evet* ve *Yararlı: Hayır* olarak durur, yanlarında ad ya da adres tutulmaz.
+264|İletişim formundaki *Destek Talebi* geriye kalanları {ekibinizin yanıtladığı bir yazışmaya} çevirir.
+265|Her makalenin üstüne *Kayda giden yol*, altına *Kayda bağlanan kayıtlar* koyun, ağaçta iki yönde de gezilir. Bu takımı hazır getiren bir şablon henüz yok.
+266|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">Klasörde düzenleme yetkisi olan kullanıcı</span>
+267|Öğeler {Gönderilen Formu Düzenle} ekranında düzenlenir. Küçük bir düzeltme için sayfayı stüdyonun önizlemesinde açıp *İçeriği burada düzenle* anahtarını açın: sözcükler durdukları yerde değişir ve kayda yazılır.
+268|Her kayıt önceki hâli saklar. Formun verilerinin altındaki *Geçmiş* öğeyi kimin, ne zaman ve nereden değiştirdiğini listeler. *Karşılaştır* eski bir hâli bugünküyle alan alan yan yana koyar. *Yükle* formu eski değerlerle doldurur, siz kaydedene kadar hiçbir şey olmaz. O günden beri silinmiş bir dosya bu yolla geri gelmez; ekran bunu o alanda söyler.
+269|Fiyatlar, çalışma saatleri ya da personel listesi bir koleksiyondaysa öğelere {içerik incelemesinde} bir kişi ve *Gözden geçirme tarihi* verin.
+270|WordPress'ten, Webflow'dan ya da Wix'ten, resimleri ve eski adresleriyle: {Başka bir platformdan taşınma}.
+271|CSV olarak kaydedilmiş bir hesap tablosundan: {Gönderilen formları içe aktarma}. Referans, öteki kaydın kodu ya da adres adı olarak yazılır.
+272|Başka bir sistemden, {API} ile ya da {MCP ile bağlanan bir asistanla}.
+273|İçe aktarma öğenin geçmişine bir şey eklemez. Ondan sonra bir kişinin ilk kaydetmesi ekler.
+274|Koleksiyonlar — Pinegrap Belgeleri
+275|Provalar
+276|Çevrimiçi cayma
+277|Her sipariş bir sepet olarak başlar. Sepet, ziyaretçi Sipariş Formu, Katalog Detayı, Alışveriş Sepeti ya da Hızlı Sipariş sayfasında veya Sayfa Tasarım Stüdyosu'nun aynı işi gören bileşenlerinde ilk ürünü eklediğinde oluşur; ziyaretçi ödeme adımlarında ilerledikçe fatura, teslimat ve ödeme bilgilerini toplar. Sepetler *Tamamlanmamış* durumuyla listelenir.
+278|Personel notu, form yanıtları ve vergi numarası
+279|Sipariş verildikten sonra üç küçük şey düzeltilebilir:
+280|*Personel notu* kendi ekibiniz içindir: en çok 2.000 karakter, müşteriye hiç gösterilmez. İki kişi aynı anda yazarsa ikincisine söylenir ve hiçbir şey kaybolmaz.
+281|*Yanıtları düzenle* satırdaki ürün formunun altında durur; Ayse değil Ayşe yazması gereken ad için. Metinler, tarihler ve seçimler o parça yola çıkana kadar değiştirilebilir, dosyalar ve imzalar değiştirilemez. Müşteri düzeltilmiş metni sipariş sayfasında görür, bunun için e-posta almaz.
+282|*Vergi numarasını düzelt* fatura bilgilerindedir. Sipariş için fatura ya da irsaliye kesilene kadar çalışır.
+283|Her değişiklik, eski ve yeni değeriyle siparişin geçmişinde saklanır.
+284|Paketi yeniden gönderme
+285|Paket kırık gelir ya da hiç gelmez. Siparişi açın, üç nokta menüsünde *Yeniden gönder* seçin, bir kez daha gitmesi gereken adetleri ayarlayın ve nedenini yazın. Adrese aynı pencerede bakın; *Değiştir* ile düzeltebilirsiniz.
+286|Pinegrap bedelsiz yeni bir sipariş oluşturup açar. Öteki siparişler gibi gönderilir, stoktan düşer ve sevk irsaliyesi basar; hangi siparişin devamı olduğunu da yazar, birinden ötekine geçebilirsiniz. Ödeme istemez; puan, komisyon ya da davet ödülü kazandırmaz. İlk seferde gönderilenden fazlasını gönderemezsiniz. Pazaryeri siparişinde bu düğme yoktur, çünkü yenisini göndermeyi pazaryeri kendisi yürütür.
+287|Başka bedenle ya da renkle değişim
+288|Müşteri iade formunda, normalde parasını isteyeceği bir satır için *Başka beden veya renk* seçebilir. O anda satabildiğiniz varyantlardan birini seçer ve fiyat farkını görür. Bu yalnızca bir istektir: onun için stok ayrılmaz, siz de değiştirebilirsiniz.
+289|İade onaylanınca sayfasında bir *Değişim* kartı çıkar.
+290|Ürünlere bakın ya da başka bir varyant seçin.
+291|*Tutarları hesapla* düğmesine basın. İadenin ne kadar ettiğini, yeni ürünlerin ne tuttuğunu ve kimin kime ne kadar borcu kaldığını görürsünüz.
+292|*Değişim siparişini oluştur* düğmesine basın. Müşteriye e-posta gider, yeni sipariş hesabında görünür.
+293|Yeni siparişi iade öder. Yeni ürünler daha pahalıysa farkı müşteri öder, daha ucuzsa artan para iadenin geri ödemesiyle birlikte gider. *Site Ayarları › E-Ticaret* içinde değiştirmediyseniz değişimin teslimatı ücretsizdir. Kuponlar, puanlar ve hediye kartları onda kendiliğinden kullanılmaz.
+294|Bir iadeden tek bir değişim siparişi çıkar. O siparişi iptal edin, iade yeniden serbest kalır, parası geri verilebilir ya da başka türlü değiştirilebilir. İlk siparişe ve faturasına hiç dokunulmaz.
+295|Ürünlerin stoğa dönmesi
+296|*Ürünleri Teslim Alındı Olarak İşaretle* düğmesine tıkladığınızda ekran her satır için kaç tanesinin satılabilir olduğunu ve hangi lokasyona gireceğini sorar. Gerisi, nedeniyle birlikte, satışa kapalı bir lokasyona gider ya da hiçbir yere gitmez. Soruyu atlarsanız stok oynamaz; iadedeki *Ürünlerin Stoku* kartında sonra cevaplayabilir ya da söyleneni düzeltebilirsiniz, yalnız fark taşınır.
+297|Set için bunu parça parça, alıcının elinde tuttuğuna kadar söyleyebilirsiniz. Yeniden satılamayan adetler *Kâr / zarar* içinde, geri geldikleri ayda kayıp olarak sayılır.
+298|İade süresi ve dönüş kargosunu kimin ödediği
+299|Müşteri ne kadar süre fikrini değiştirebilir, kargoyu kim öder? İkisi de *Site Ayarları › E-Ticaret* içinde ayarlanır.
+300|*Yasal süre içinde iade kargosu* ve *Yasal süreden sonra iade kargosu* paketi mağazanın mı müşterinin mi ödeyeceğini söyler. Kusur mağazadaysa, ürün kırık ya da yanlışsa, her zaman mağaza öder. Türkiye ve Brezilya'da ilk ayar sabittir, çünkü orada karar yasanındır.
+301|Müşteri sonucu sipariş fişinde, iade formunda ve *Nasıl geri gönderilir* altında okur. Bu ayarları bir kez kaydedene kadar kimseye bir şey söylenmez. Bilinmesi gereken iki şey daha var: süre ürün ürün değil bütün mağaza için tektir, kargoyu müşteri ödeyecekse de geri ödemeden kendiliğinden bir şey düşülmez.
+302|Gravür, baskı, nakış: yapıldıktan sonra başkasına satamayacağınız şeyler. Prova, alıcının önce görmesini sağlar.
+303|Üründe *Yapılmadan önce prova onayı gerekir* anahtarını açın. İçinde böyle bir ürün olan sipariş {Siparişi Görüntüle} ekranında bir *Prova* bloğu alır, sipariş listesi de onu <em>Prova onayı bekleniyor</em> altında gösterir.
+304|*Prova gönder* düğmesine basıp resmi ya da PDF'i ekleyin. Alıcıya e-postayla bir bağlantı gider.
+305|Bağlantıyı açar, *Onayla* ya da *Değişiklik iste* der, not da yazabilir. Hesap gerekmez.
+306|Değişiklik istediyse sonraki sürümü gönderin. Her sürüm dosyanın kendi kopyasını ve kendi cevabını saklar, neyin onaylandığını sonradan gösterebilirsiniz.
+307|Size telefonda söylediyse *Alıcı adına onayla* düğmesine basın; sipariş kimin bastığını unutmaz.
+308|Satır beklerken gönderilmez. Siparişin gerisi gidebilir. Aceleniz varsa *Yine de gönder* seçip nedenini yazabilirsiniz.
+309|İnsan unutur. *Site Ayarları › E-Ticaret › Provalar* altında kaç gün sonra hatırlatma gideceğini (başta 3) ve bir provaya en çok kaç hatırlatma gönderileceğini (2) ayarlarsınız. 09:00 ile 20:00 arasında gönderilirler.
+310|19 Haziran 2026'dan beri AB'deki tüketicilere satış yapan mağaza, sitesinde sözleşmeden caymanın satın almak kadar kolay bir yolunu sunmak zorunda. İşte o yol bu. *Site Ayarları › E-Ticaret › Çevrimiçi cayma* altında siz açana kadar kapalıdır ve yasal bir iade süresinin ayarlanmış olmasını ister. {Sistem durumu}, AB'de olup bunu yapmamış mağazalara hatırlatır.
+311|Müşteri *Sözleşmeden buradan cayın* bağlantısını siparişinde bulur. Hesap gerekmez: fiş e-postasındaki bağlantı çalışır, sipariş numarası ve fatura e-posta adresi de. İki adımdır. Neyden caydığını seçer, *Caymayı onaylayın* düğmesine basar ve tarihi ile saati yazan bir alındıyı e-postayla alır.
+312|Gelenler *İadeler* altında, *Cayma beyanları* sekmesinde durur. Oradan beyan için iade açar, sipariş henüz çıkmadıysa iptal eder, halledildi olarak işaretler ya da nedenini yazarak reddedersiniz. Kimse dokunmazsa zil üç gün sonra, bir de on gün sonra hatırlatır.
+313|Bazı ürünlerde cayma hakkı yoktur: üzerinde ad yazılı pasta, açılmış yazılım, bozulan gıda. Bunu üründe, *Satıştan sonra › Cayma hakkı* altında nedeniyle birlikte söyleyin, müşteri siparişten önce öğrenir. Bağışlarda da yoktur. Pazaryerlerinden ve tezgâhtan gelen siparişler dışarıda kalır, çünkü pazaryerinin kendi yolu vardır, tezgâhtaki satış da mesafeli satış değildir.
+314|Ayar kartında, koşullarınıza yapıştıracağınız bir cümle de vardır. Koşullarınızı yine de bir avukata okutun. Pinegrap size düğmeyi verir, hukuki danışmanlık vermez.
+315|*Duraklat*, siz *Devam ettir* düğmesine tıklayana kadar tahsilatı durdurur; *Dönem sonunda iptal et* ödenmiş dönem bitene kadar sürdürür. İptal geri alınamaz.
+316|Başarısız yenileme 1, 3 ve 7 gün sonra yeniden denenir, bu arada abonelik gecikmiş görünür. Banka 3-D Secure isterse ödeme, müşteri onaylayana kadar bekler. Fiyat değişikliği, tahsil edilmeden 14 gün önce müşteriye duyurulur. Para iadesi yenileme siparişinden yapılır.
+317|Teslimatı atlama ya da gönderileni değiştirme
+318|Tatile çıkan biri iptal etmek zorunda kalmamalı. Müşteri *Hesabım* içinde *Sonraki teslimatı atla* düğmesine basabilir, bir gün öncesine kadar da geri alabilir. Ürünü, adedi ve sipariş verirken yazdığı cevapları da değiştirebilir, örneğin kahvesinin öğütülme şeklini. Hiçbir şey kaydedilmeden önce yeni tutarı ve ne zaman çekileceğini görür.
+319|Atlama, sonraki tahsilatı aynı dizinin bir sonraki tarihine kaydırır, yani fatura günü aynı kalır. Ödeme sayısı belli olan abonelikte hepsi yine alınır, bir dönem geç.
+320|Personel aynısını aboneliğin sayfasından *Ürünü ya da miktarı değiştir* ile yapar: seçin, *Tutarı göster* düğmesine, sonra *Kaydet* düğmesine basın. Burada müşteriyi koruyan bir kural var. Onu daha pahalı bir ürüne geçirirseniz yeni ürün sonraki yenilemede <em>eski</em> tutarla gider; yüksek tutar ancak 14 gün önceden bir e-postayla duyurulduktan sonra alınır. Düşük tutar sonraki tahsilattan itibaren geçerlidir.
+321|Abonelerin aldığı e-postalar
+322|Listeleri Excel'e alma
+323|Bütün bir set tek seferde
+324|Beş beden ve dört renkte bir gömleği elle kurmak sıkıcı iştir. Onu {Pinegrap AI} asistanına anlatın ("keten gömlek, S'den XXL'e, kum, lacivert, zeytin ve beyaz, 49,90, barkodlar bu listeden"), bütün seti tek bir öneri olarak hazırlasın: özellikler, seçenekler, kategori, vergi, ağırlık, barkodlar ve resimler. Okur, yanlış olanı değiştirir ve bir kez onaylarsınız. {REST API} de aynı seti tek istekte alır.
+325|Kilo ya da litre başına fiyat
+326|*Ad ve fiyat* içinde *İçerik* anahtarını açın, *İçerik miktarı* alanını doldurun ve birimi seçin: gram, kilo, mililitre, litre, santimetre, metre, metrekare, metreküp ya da adet. 89,90 dolarlık 250 g'lık paketin fiyatının altında o zaman ürün sayfasında, listelerde ve sepette <em>359,60 $ / kg</em> yazar. Birçok ülke bunu gıda ve içecekte zorunlu tutar.
+327|Toptan alan müşteriler için fiyatlar
+328|Toptan satış diye bir anahtar yok. Her biri tek başına da çalışan parçalardan kurarsınız:
+329|*Müşteri rehber grubunda* koşulu olan bir {teklif} gruba kendi fiyatını ya da indirimini verir. Koşula adet ekleyin, kademeli fiyat olur: 10 ve üzeri daha ucuza.
+330|Sayfa Tasarım Stüdyosu'nda ürün sayfasının bir parçası olan *Adet fiyatları* listesi bu kademeleri fiyatın yanına yazar. Kademesi olmayan üründe hiçbir şey çıkmaz.
+331|{Rehber grubundaki} *En Düşük Sipariş* küçük siparişleri dışarıda tutar.
+332|ERP açıksa bir cari hesabın kendi fiyatları olabilir ya da {başka bir hesabınkini kullanabilir}.
+333|Misafir ya da grubun dışındaki müşteri normal fiyatları görür.
+334|Satın alınan erişim hakkında
+335|Ürün özel bir klasörü açabilir: bir kurs, üyelere özel bir alan, bir dosya takımı. Sipariş ekranı ve site artık bu işin daha fazlasını üstlenir:
+336|Hesabı olmayana siparişle birlikte bir hesap açılır, otomatik kayıt kapalı olsa bile, çünkü erişimin bir sahibi olmalıdır.
+337|Gün sayısı adetle çarpılır. 30 günlük karttan iki tane 60 gün eder.
+338|Erişim kendiliğinden verilemezse zilde sipariş numarasıyla <em>Erişim bekliyor</em> yazar, siz elle verirsiniz.
+339|Kapalı sayfayla karşılaşan ziyaretçi, onu açan en çok üç ürünle birlikte *Erişim alın:* yazısını görür.
+340|*Hesabım* neyin satın alındığını ve son gününü listeler; müşteri oturum açınca geldiği sayfaya döner.
+341|Seçili düğme `selected` sınıfını alır, yani CSS'inizde `.option`, `.option.selected` ve `.option_8.selected` gibi tek tek seçenekleri biçimlendirebilirsiniz. Sayfa Tasarım Stüdyosu ile yapılan sayfalar bunun yerine onun ürün bileşenlerini kullanır (bkz. {Sayfa Tasarım Stüdyosu}).
+344|Müşteri Raporu
+345|Tavsiye Raporu
+346|Müşteri rehber grubunda
+347|Etiketlerde gümrük bilgisi
+348|Gümrük bölgesinden çıkan pakete, örneğin Türkiye'den ya da AB'den Amerika Birleşik Devletleri'ne gidene, beyan gerekir. Kargo etiketi servisinizin ayarlarındaki gümrük alanlarını doldurun:
+349|*İçerik türü*: ticari mal, hediye, numune, belge ya da iade edilen ürün.
+350|*Incoterm*: gümrük vergilerini kimin ödeyeceği. DDU ve DAP'ta alıcı, kargo hesabınız sunuyorsa DDP'de mağazanız öder.
+351|*Teslim edilemezse*: gönderene dönsün ya da bırakılsın.
+352|Kendi bilgisi olmayan ürünler için *Varsayılan GTİP/HS kodu* ve *Varsayılan menşe ülkesi*.
+353|*İmzalayanın adı*: beyanı onaylayan kişi.
+354|Ürünün kendi HS kodu ve menşe ülkesi varsayılanların önüne geçer. Gümrük gerektiren ve ikisi de olmayan pakete etiket çıkmaz, mesaj da ürünün adını verir. Pinegrap kod tahmin etmez. AB içindeki paketlere bir şey gerekmez.
+355|Ödemede *nakliyenin üstüne vergi eklenmez*; siparişin toplamı ara toplam − indirim + vergi + nakliyedir. ERP siparişi faturaya çevirince *Nakliye ve ek ücretlerin vergisi* ayarı nakliye ücretinin faturaya nasıl yazılacağını belirler, müşterinin ödediği tutarı değiştirmez (bkz. {ERP}).
+356|Dünyanın büyük bölümünde raftaki fiyat, ödediğiniz fiyattır. *Site Ayarları › E-Ticaret › Mağaza* içinde *Vergi* altında *Fiyatlara vergi dahil* anahtarını açın, Pinegrap da öyle çalışsın: 119,00 yazarsınız, müşteri 119,00 öder, vergi o tutarın içinden hesaplanır. Ürün sayfası, listeler ve sepet fiyatın yanında "Vergi dahil" yazar; sipariş, e-postaları ve fatura da aynı sayıları kullanır.
+357|Amerika Birleşik Devletleri ve Kanada dışındaki yeni mağazalar bununla başlar. Güncellenen mağaza, siz anahtarı çevirene kadar eski düzenini korur.
+358|Çevirdiğinizde hiçbir fiyat yeniden yazılmaz. Pinegrap ürünlerinizden birini, alıcının önce ve sonra ne ödeyeceğiyle gösterir, sonra onayınızı ister.
+359|Verilmiş siparişler ve abonelikler yapıldıkları kuralla kalır. Açık sepetler yenisine uyar ve müşteriye toplamın değiştiğini söyler.
+360|Vergi ödemeyen alıcı, örneğin ihracat müşterisi ya da vergi kimliği onaylı bir işletme, fiyatı sizin oranınız düşülmüş olarak öder.
+361|Açar açmaz fiyatlarınıza bakın. Onları vergisiz yazdıysanız artık hepsi olması gerekenden düşüktür.
+362|Adı olan vergiler
+363|Tek oran her zaman tek vergi değildir. Quebec'te müşteri GST ve QST öder, ikisini de görmek ister. Vergi bölgesinin *Vergiler* kartında *Vergi ekle* düğmesine basın, her birine adını ve oranını verin, örneğin GST 5 ve QST 9,975. Bölgenin oranı ikisinin toplamı olur; sepet, ödeme, sipariş, e-postaları, fatura ve dışa aktarmalar her vergiyi kendi tutarıyla yazar.
+364|Tek vergisi olan bölgede ad gerekmez. İki ya da daha fazlaysa her birinin adı olmalı, aynısı iki kez kullanılmamalıdır.
+365|Satış vergisini ya da KDV'yi kendiniz beyan ediyor ve ERP kullanmıyorsanız dönem sonunda açacağınız ekran budur. *Vergi Raporu* Nakliye menüsünde, vergi bölgelerinin altındadır. Yıl, çeyrek ya da ay seçin; her ülke, vergi adı ve oran için dört sayılı bir satır gelir: vergiye tabi tutar, alınan vergi, iade edilen vergi ve kalan. *CSV* aynı satırları indirir.
+366|Nasıl sayar:
+367|Tamamlanan siparişler, verildikleri güne göre, sipariş indiriminden sonra, ana para biriminizde.
+368|Para iadesi, siparişi daha eski olsa bile yapıldığı günde durur. Beyan ettiğiniz bir dönem bu yüzden sonradan değişmez.
+369|Başkasıyla değiştirilen ürünler, değişim siparişinin oluşturulduğu gün iade edilmiş sayılır.
+370|Vergilerinize ad vermenizden önceki siparişler verginin genel adı altında görünür. Böyle siparişler varsa sayfadaki bir satır söyler.
+371|Hediye kartına elle geri koyduğunuz para tarih taşımaz, bu yüzden rapor onu düşmez. Beyan etmeden önce sayılara bakın; rapor beyannamenizi hazırlar, muhasebecinizin yerini tutmaz.
+372|*Ziyaretçiler › Müşteri Raporu* üç soruyu cevaplar: kaç müşteri geri geliyor, bir müşteri ne kadar değerli ve kimi kaybetmek üzeresiniz. Aylara göre ilk ve tekrar siparişleri, kohortları (bir ayın yeni müşterilerinden sonraki 12 ayın her birinde yeniden sipariş verenlerin payı), son siparişe ve sipariş sayısına göre müşteri gruplarını, en iyi müşterilerinizi ve sipariş ritimlerini gösterir. Grupların bir hücresinden, kendi kendini dolduran bir rehber grubu oluşturabilirsiniz.
+373|Sayıları zamanlanmış görevler günde bir kez hesaplar ve her fatura e-posta adresini tek bir müşteri sayar. Ritim ve ona bağlayabileceğiniz e-postalar ile akışlar {Sipariş ritmi} altında anlatılır.
+374|*Ziyaretçiler › Tavsiye Raporu* {arkadaş davet programınızın} ne getirdiğini gösterir: ay ay, davetle gelen siparişler ve değerleri, kalan ve geri alınan ödüller, verdiğiniz mağaza kredisi, bir de en çok davet eden müşteriler. İptal ya da iade edilen sipariş ödülünü geri götürür ve sayılardan düşer. Adları yalnız kişileri yönetebilen kullanıcılar görür.
+375|Başka bir ana para birimine geçme
+376|Bir ülke para birimini değiştirir ya da şirketiniz taşınır. Satış yapmış bir mağazada başka bir para birimini ana birim olarak işaretleyince Pinegrap durur ve ne olduğunu sorar:
+377|*Bugünden itibaren … ile çalışıyoruz* gerçek bir geçiştir. Fiyatlarınız, ayarlarınız, açık bakiyeler, hediye kartları, mağaza kredisi ve muhasebe sayıları ekranda gördüğünüz tek kurdan çevrilir. Geçmiş siparişler ve belgeler, yapıldıkları para biriminde ve tutarda kalır.
+378|*Para birimi baştan beri yanlıştı* bir düzeltmedir. Sayılar olduğu gibi kalır, yalnız para birimleri değişir.
+379|Geçiş için yeni para biriminin kuru gerekir, bu yüzden önce onu ekleyin ve kurları güncelleyin. Büyük mağazalar arka planda, önce satışlar olmak üzere çevrilir. Başlamadan yedek alın. Sonra birkaç ürüne, bir hediye kartına ve açık bir hesaba bakın, çünkü yuvarlama 18,50 istediğiniz yerde 18,37 gibi bir fiyat bırakabilir.
+381|Ziyaretler ve ilgi puanı
+382|Kişi pazarlama çerezlerini kabul ettiyse kartı sitede ne yaptığını gösterebilir: ziyaretler, formlar, siparişler, randevular ve ilk geldiği yer. Hareketle artan, zamanla azalan bir ilgi puanı da vardır. Nasıl çalıştığı ve neyi hiç yapmadığı {Ziyaretçi yolculukları} altında anlatılır.
+383|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span>Bir programın koordinatörü olarak yazılan kullanıcılar da.</span>
+384|Gönüllülerle yürüyen bir gıda bankası, festival ya da hayvan barınağı için. *Rehber › Gönüllüler* kim olduklarını, ne zaman gelebildiklerini ve kaç saat verdiklerini tutar.
+385|Program başlatma
+386|*Program ekle* düğmesine basın ve insanların başvurduğu {özel formu} seçin; içinde bir e-posta alanı olmalıdır. Sonra Şoför ya da Mutfak gibi rolleri, rolün istediği belgeleri ve eğitimleri, bir de programı yürüten koordinatörleri ayarlayın. Onayladığınız başvuru, kişiye bağlı bir gönüllü profiline dönüşür.
+387|Vardiya panosu
+388|*Vardiyalar* sekmesi bir haftayı gösterir. Saati, yeri ve her rol için kişi sayısıyla bir vardiya ekleyin, isterseniz her hafta tekrarlayın; *Geçen haftayı kopyala* sizi yazmaktan kurtarır. Rol dolunca yeşile, vardiya yaklaşmış ve hâlâ eksik varsa kırmızıya döner.
+389|Gönüllüler *Hesabım* içinde ya da bağlantısını gönderdiğiniz özel bir sayfada kendileri yazılır. Rol doluysa yedek listeye girerler, gelemeyecekleri bir yeri de devredebilirler. Hâlâ eksiği olan vardiya için yardım çağırın, uygun kişilere mesaj gider.
+390|Saatler ve belgeler
+391|Her yerin QR afişini yazdırın. Gönüllüler gelirken ve giderken okutur, saatler *Saatler* sekmesinde bir koordinatörün onayını bekler. *Rapor* onları toplar. Gönüllü, onayladığınız saatlerin belgesini indirebilir.
+392|Koşulların hepsi şunlar:
+394|*Ülke*, *Şehir*, *Potansiyel Müşteri Kaynağı*, *Kişi alanı* (başka herhangi bir alan, değerine göre), *E-posta kabul ediyor*, *Onay*, *Üyelik*, *Rehber grubu*
+395|Ne satın aldığı
+396|*Satın almış*, *Sipariş sayısı*, *Toplam harcama*, *Son sipariş*, *Bir ürün almış*, *Bir ürün grubundan almış*, *Abonelik*, *İade istemiş*
+397|Yarım bıraktığı ya da ihmal ettiği
+398|*Sepet bırakmış*, *Ritim aşaması* ({müşteri ritmi})
+399|Randevular ve yüz yüze ziyaretler
+400|*Bir hizmet için geldi*, *Önünde randevusu var*, *Gelmedi*
+402|*Form göndermiş*, *Bir form yanıtı*, *Bir anketi yanıtladı*, *Son anket puanı*
+403|*Son ziyaret*, *Siteyi ziyaret etmiş*, *Açılış sayfası*, *UTM kaynağı*, *UTM kampanyası*, *İlgi puanı*, *Bir klasörle ilgileniyor*, *Bir ürün grubuyla ilgileniyor*
+404|İki örnek. <em>Son 7 günde sepet bırakmış</em> ve <em>E-posta kabul ediyor</em>: nazik bir hatırlatmanın listesi. <em>Toplam harcama 500'ün üzerinde</em>, <em>Son sipariş 120 günden eski</em> ve <em>İade istemiş</em> değil: sesi kesilen iyi müşteriler.
+405|Bir düzeyde en çok yirmi koşul olur. Kuralları boş olan grubun üyesi yoktur, yani yarım kalmış bir kural hiçbir zaman herkese e-posta göndermez.
+406|En düşük sipariş
+407|*En Düşük Sipariş* kartında, mağazanın ana para birimiyle *En düşük sipariş tutarı* girin; bu grubun oturumu açık müşterileri daha küçük sipariş veremez. Sepet ne kadar eksik olduğunu söyler: "Hesabınızdan verilen siparişler 200,00'dan başlar. Sipariş vermek için 35,00 daha ekleyin." Ürünler, ürün indirimlerinden sonra sayılır; vergi, nakliye ve bütün siparişe yapılan indirim sayılmaz.
+408|Böyle birkaç grupta olan kişinin en yükseğine ulaşması gerekir. Misafirlerde alt sınır yoktur. Sınır istemiyorsanız kutuyu boş bırakın. Kart, grup kaydedildikten sonra, mağazayı yönetebilenlere görünür.
+409|Mağazanın ve formların yanında kendi tablolarınız: satış hattı, fiyat listesi, nöbet çizelgesi, alet listesi. Türü olan sütunlar, birkaç görünüm ve onları okuyabilen ya da doldurabilen site sayfaları.
+410|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 1,7k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+411|Veri tablolarını açma
+412|Tablo oluşturma
+413|Tabloyu paylaşma
+414|Tabloyu sitenizde gösterme
+415|Ziyaretçilerin satır ekleyip değiştirmesi
+416|Akışlarda, tuvallerde ve API'de tablolar
+417|Ana menüdeki *Veri tabloları* açabildiğiniz tabloları satırları, sütunları, ait oldukları yer ve en son ne zaman değiştikleriyle listeler. Çalışma Alanı kapalıyken de çalışır.
+418|Tablo, türü olan en çok 50 sütun altında en çok 5.000 satır tutar, sitede 500 tablo olabilir. Başka hiçbir ekranda yeri olmayan şeyler için kullanın. Siparişlerin, ürünlerin ve kişilerin zaten yeri var.
+419|Hiçbir rol tabloyu tek başına açmaz. Kendi tablolarınızı, sizinle paylaşılanları ve okuduğunuz kanallarınkini görürsünüz. Yöneticiler için de böyledir, yani birinin kişisel listesi kişisel kalır.
+420|*Yeni tablo* bir ad ve nereden başlanacağını sorar: *Boş bir tablo*, *Müşteri adayı hattı*, *Satış hattı* ya da *Kontrol listesi*. *Başlangıç şablonuna örnek satırlar ekle* onu oynayabileceğiniz birkaç örnekle doldurur.

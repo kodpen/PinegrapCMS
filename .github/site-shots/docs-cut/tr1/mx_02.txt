@@ -1,0 +1,243 @@
+421|*Dosyadan al* CSV, xlsx, xls ve ods okur. İlk satır sütun adları olur, her sütunun türü tahmin edilir; hiçbir şey yazılmadan önce tahminleri düzeltin. Notlarınızdan birindeki tablo da aynı şekilde alınabilir.
+422|Var olan bir tabloya satır eklemek için onu açıp *Dosyadan satırlar* seçin. Sütunlar adlarıyla eşleşir. Tablonun anahtar sütunu varsa, anahtarı zaten orada olan satır çoğaltılmaz, güncellenir. Ardından bir rapor neyin eklendiğini, değiştiğini ve reddedildiğini listeler.
+423|Sütun türleri
+424|*Metin*, *Sayı*, *Para*, *Tarih*, *Onay Kutusu*, *Liste*
+425|Adının söylediği. Metin ya da sayı sütunu tablonun anahtarı yapılabilir.
+426|Kendi seçeneklerinizden biri, her birinin rengi vardır.
+427|Ekibin bir üyesi.
+429|Bir kişi, sipariş, ürün ya da sitenin başka bir kaydı.
+431|Başka bir tablonun satırı.
+433|Satırın öteki sütunlarından hesaplanır.
+434|Bağlı satırdan değer
+435|Satır bağlantısının gösterdiği satırdan bir sütun.
+436|Bağlanan satırların toplamı
+437|Başka bir tablonun buraya bağlanan satırlarından sayı, toplam, ortalama, en küçük ya da en büyük değer.
+438|*Türü değiştir* hücreleri çevirir, çeviremeyeceklerini bir şey yapmadan önce söyler.
+439|Aynı satırlar dört şekilde çizilebilir. *Tablo* düz ızgaradır, sayfada 100 satır, sayı sütunlarının altında *Toplam*, *Ortalama*, *En küçük* ve *En büyük*. *Pano* durum sütununun her seçeneği için bir kart sütunu çizer; değiştirmek için kartı sürükleyin. *Takvim* satırları tarihlerine koyar. *Galeri* kart olarak gösterir.
+440|*Satırları süz ve sırala* hepsini koşullarla daraltır. Süzgeç sayfanın adresindedir, yani iş arkadaşınıza tam olarak baktığınız görünümü gönderebilirsiniz.
+441|Araç çubuğundaki indirme düğmesi satırları Excel çalışma kitabı ya da CSV dosyası olarak verir.
+442|Paylaşım kartında bir ekip üyesine *Görüntüleyebilir* ya da *Düzenleyebilir* verin veya bir kanalın tabloyu okumasına izin verin. *Ait olduğu yer* tabloyu bir kanala taşır. O andan sonra kanalda yazabilenler tabloyu değiştirebilir, kanalı yönetenler paylaşabilir ya da silebilir.
+443|Silinen tablo ya da satır kutuya gider ve sitenin {Geri Dönüşüm Kutusu} kaç gün tutuyorsa o kadar gün geri getirilebilir.
+444|Tablo bir sayfayı besleyebilir. Çalışma saatleri, ekip listesi, fiyat listesi, bu ayın satış grafiği: satırı değiştirin, sayfa da değişir.
+445|Sayfayı {Sayfa Tasarım Stüdyosu} içinde açın ve *Veri* bileşenini ekleyin.
+446|Tabloyu seçin. Yalnız yönettiğiniz tablolar sunulur.
+447|Nasıl görüneceğini seçin: bir grafik (çubuk, yığılmış çubuk, çizgi, alan ya da halka) ya da kendi tasarımınızla satırlar. *Veri kartları* ve *Veri listesi* başlangıç noktalarıdır, öteki bloklar gibi yeniden biçimlendirilir.
+448|Sütunları, süzgeci ve sırayı seçin.
+449|Üçüncü seçenek *Yalnızca JSON* hiçbir şey çizmez, satırları kendi betiğinize verir.
+450|Sayfadaki betik, siz sunucu kodu yazmadan, tek bir adresten tabloyu okuyup yazabilir. Bir randevu isteği, bir oy, üyenin kendi bitki listesi. Tablonun yöneticisi açana kadar her şey kapalıdır.
+451|Tabloyu açın ve *Site erişimi* seçin. Dört hak vardır: *Görüntüle*, *Ekle*, *Güncelle* ve *Sil*. Her biri *Kimse*, *Adı verilen kişiler*, *Oturum açmış her üye* ya da *Herkes* seçeneğine verilir. *Herkes* Görüntüle ve Ekle alabilir, daha fazlasını alamaz; üye de yalnız kendi eklediği satırları değiştirebilir ya da silebilir.
+452|Aynı kartta:
+453|Sitenin okuyabileceği ve yazabileceği sütunları seçin. Metin, sayı, para, tarih, durum, onay kutusu ve liste sütunları açılabilir; formül okunabilir. Kişilere ya da kayıtlara işaret eden sütunlar kapalı kalır.
+454|Sınırları koyun: üye başına satır, günde eklenen satır, toplam satır.
+455|Sütuna sabit bir değer verin, örneğin satırın eklendiği saat; ya da bir denetim: en küçük ve en büyük değer, uzunluk, kalıp.
+456|*Herkes* ekleyebilir olur olmaz captcha istemek akıllıcadır.
+457|Siteden yazılan satırlar akış, webhook ya da bildirim başlatmaz. Onlara tabloda bakın ya da bir akış tabloyu düzenli aralıklarla okusun.
+458|Sayfa, `data_rows.php` için küçük bir yardımcı olan `pg_data.js` dosyasını yükler. Belirteci alır, JSON gönderir ve cevabı size verir. Çağrılar `list`, `mine`, `add`, `update` ve `delete`. Liste en çok 10 koşul alır ve bir seferde 100 satır döndürür, istek en çok 64 KB olabilir. Pinegrap çağrıları adrese göre sayar: beş dakikada yaklaşık 120 okuma, on dakikada yaklaşık 20 yazma. Reddedilen çağrı nedenini tek sözcükle söyler, örneğin `closed`, `sign_in`, `invalid` ya da `rate`.
+459|O betiği elle yazmanız gerekmez. Sayfa Tasarım Stüdyosu'ndaki asistan tablo için çalışan bir blok yapabilir: "buraya Bisiklet tamirleri tablosuna satır ekleyen ve teşekkür gösteren bir form koy".
+460|{Otomasyon akışları} satırları okur, ekler ve değiştirir, *Bir tablo satırı değiştiğinde* de bir akışı başlatır. *Tablodan çalıştır* satırların kendisini akışa çevirir.
+461|Tuval ya da sunum bir tablonun sayılarını gösterebilir ve değiştikçe izleyebilir ({Yapıt Tuvali}).
+462|{API ve MCP araçları} tabloları ekrandaki süzgeçlerin aynısıyla okur ve yazar, yani bir asistan sizin için tablo tutabilir.
+463|Veri Tabloları — Pinegrap Belgeleri
+464|Kendi verinizi Pinegrap CMS'te tutun: türü olan sütunlar, pano, takvim ve galeri görünümleri, formüller, içe ve dışa aktarma, paylaşım ve site sayfalarında gösterilen ya da doldurulan tablolar.
+466|*Not:* Sayfa Tasarım Stüdyosu'nda yapılan tasarımlar burada listelenmez, kendi listeleri vardır. Bu ekrandaki *Sayfa Tasarım Stüdyosu* düğmesi sizi oraya götürür. Bkz. {Sayfa Tasarım Stüdyosu}.
+467|Sistem sayfa stilleri, Pinegrap'in sizin için ürettiği tasarımlardır. Eski, ızgaraya dayalı Stil Tasarımcısı'nın yerini Sayfa Tasarım Stüdyosu aldı: tasarım şablonları, her yerleşik özellik için bileşenleri, veri bağlaması ve asistanı olan tam bir görsel düzenleyici. Görsel tasarım, stil dosyalarını, betikleri, yazı tiplerini ve temayı paylaşan birkaç sayfa tutabilir.
+468|Düzenleyiciyle ilgili her şey kendi sayfasında anlatılır: {Sayfa Tasarım Stüdyosu}.
+469|Sayfa Tasarım Stüdyosu'nda yapılan tasarımlar kendi görünümlerini ve renk paletlerini getirir, etkin temayı kullanmaz; tema onlara ancak düzenleyicide ya da önizlerken siz seçerseniz eklenir.
+470|Sayfa stilinin kendi teması da olabilir, o zaman her durumda etkin temanın önüne geçer. Görsel tasarımda onu {Sayfa Tasarım Stüdyosu} içinde seçersiniz.
+471|*Not:* Bir HTML projesini özel sayfa stilleri yerine görsel tasarıma çevirmek için Dosya Yöneticisi'nin *İçe / Dışa Aktar* menüsündeki *Sayfa Tasarım Stüdyosu için ZIP İçe Aktar* seçeneğini ya da Sayfa Tasarım Stüdyosu'ndaki *HTML / ZIP İçe Aktar* seçeneğini kullanın. Her HTML dosyası tek bir tasarımın sayfası olur, düzenleyici onunla açılır. Bkz. {Sayfa Tasarım Stüdyosu}.
+472|Kendi numaralarınızla devam etme
+473|Yıl ortasında taşınan firma yeniden 1'den başlamamalı. *Site Ayarları › Muhasebe › Belgeler* altında sonraki faturanızın alacağı numarayı *Sonraki fatura numarası* alanına yazın. Başka yerde kesilen sonuncusu 147 ise bu 148 olur, alttaki satır da numaranın basılacak hâlini tam olarak gösterir. *Diğer belgelerin sonraki numaraları* aynısını iadeler, irsaliyeler, fiyat teklifleri, satın alma siparişleri, tahsilatlar ve ödemeler için yapar.
+474|O seride bir belge numara alır almaz kutu kapanır: yıllık numaralarda o yıl için, hiç baştan başlamayan numaralarda temelli. Ondan sonra başka bir başlangıç gerekirse yeni bir fatura serisi kullanın.
+476|En küçük bozukluklar kalkmışsa nakit bir toplam kuruşu kuruşuna ödenemez. Kasa nakit ödemeyi, ödendiği para biriminin en küçük madeni parasına yuvarlar. İsviçre frangı 5 santime iner, yani 257,84 yerine 257,80 alınır. Kanada ve Avustralya doları en yakın 5 sente, İsveç ve Norveç kronu en yakın tam sayıya gider. Euroda mağazanın ülkesine bakılır, çünkü yalnız bazıları yuvarlar: Belçika, Estonya, Finlandiya, İrlanda, İtalya, Litvanya, Hollanda ve Slovakya. ABD doları, Türk lirası ve Polonya zlotisi olduğu gibi alınır.
+477|Yalnız nakit kısmı yuvarlanır, kartla tam tutar ödenir. Sipariş ve faturası toplamını korur, fark cari hesaba küçük bir silme olarak yazılır, böylece akşam çekmece tutar. *Kâr / zarar* toplamı *Nakit yuvarlama* olarak gösterir. Tam tutar isteyen mağaza *Site Ayarları › Muhasebe* altında *Nakit ödemeleri en küçük madeni paraya yuvarlayın* anahtarını kapatır.
+478|Eskiden kalan ya da başka yerde faturalanan siparişler
+479|Modülü açarsınız, dört yüz eski siparişi faturalanmamış diye listeler. Faturalanmışlardı, ama burada değil. Bunu söylemenin iki yolu var:
+480|*Site Ayarları › Muhasebe › Web siparişleri* altındaki *Defterlerin başladığı gün*. O günden önceki siparişler faturalanacaklar listesinden çıkar, kimseye onlar için hatırlatma gitmez.
+481|Tek tek siparişler için *Pinegrap dışında faturalandı*. Düğme siparişin *Fatura ve sevk belgeleri* kartındadır. Birçoğu için tek seferde, {Siparişi faturalandırma} ekranından ulaştığınız *Faturası Olmayan Siparişler* listesinde işaretleyin.
+482|İşaretli siparişe kendi ekranından yine fatura kesilebilir, önce sorulur. Unutmayın: böyle siparişlerin burada belgesi yoktur, KDV raporu da onları bilmez.
+483|Satır satır açılış bakiyesi
+484|Tek tutar, başladığınız gün müşterinin ne kadar borcu olduğunu söyler, vadesinin ne zaman olduğunu söylemez. Başka bir programdan geçiyor ve eski faturaların tek tek yaşlandırılıp ödenmesini istiyorsanız onları satır olarak girin.
+485|*Cari Hesaplar › Açılış bakiyeleri* ekranına gidin ve henüz açılışı olmayan bir hesabın altında *Satır satır gir* düğmesine basın. Her satır eski bir belgedir: numarası, tarihi, vadesi, tutarı ve kimin borçlu olduğu. Bakiye satırların toplamıdır. O günden sonra her satır {yaşlandırma raporunda} yaşlanır, tamamı ya da bir kısmı ödenebilir ve hatırlatmalara girer. Unuttuklarınızı sonra ekleyebilirsiniz. Hesapta ya satırlar ya tek tutar olur, ikisi birden olmaz.
+486|Birkaç hesap için tek fiyat listesi
+487|Aynı fiyattan alan yirmi bayiye yirmi liste gerekmez. Fiyatları bir hesapta tutun, sonra ötekilerde *Şu carinin fiyatlarını kullanır* ayarını yapın. Onun fiyatlarıyla, kalan her şeyde de onun indirimiyle alırlar; ödeme koşulları ve kredi sınırı kendilerinin kalır. Fiyat ekranındaki *Ortak fiyatlar* kartı listeyi kimlerin kullandığını gösterir.
+488|Yalnız bir adım gider: başkasının fiyatlarını kullanan hesap kendininkini ödünç veremez. Seçimi kaldırın, hesabın baştan beri saklanan kendi fiyatları yeniden geçerli olur.
+489|Müşteriler hesaplarının ERP belgelerini sitede, {Sayfa Tasarım Stüdyosu} içindeki *Faturalarım* bileşeninde görür; bileşen çoğunlukla Hesabım sayfasına konur (hazır tasarım şablonlarında oradadır). Yalnız oturumu açık ve kişi kaydı bir cari hesaba bağlı üyeye görünür (bkz. {Bağlı Kişi}); başkasına ya da ERP kapalıyken hiçbir şey göstermez. Açmanız gereken bir ayar yoktur.
+491|Üretim girme
+492|Stok planlama
+494|Un alır, ekmek satarsınız. Üretim kaydı aradaki işi yazar: şunlar girdi, bunlar çıktı. İkisinin stoğu da buna uyar, biten ürünün maliyeti malzemelerinden hesaplanır.
+495|*Stok ve maliyet* araç çubuğundan *Üretimler* ekranını açıp *Yeni üretim* düğmesine basın. *Üretime girenler* ve *Üretimden çıkanlar* alanlarını doldurun, her birinde en çok 200 ürün. Bir üretimden birkaç ürün çıkıyorsa maliyetin aralarında nasıl bölüneceğine *Gelişmiş › Maliyetin paylaşımı* karar verir. *Sonuç*, siz kaydetmeden önce birimin maliyetini gösterir. *Yeniden gir* eski bir üretimden yenisini doldurur.
+496|*Geri al* üretimi geri alır ve nedenini sorar. Biten ürünlerin bir kısmı satıldıysa ekran kaç tane olduğunu söyler, çünkü üretimi yeniden girmek o zaman fazla stok bırakır. Üretime ileri bir tarih ya da {kilitli bir dönemden} tarih verilemez.
+497|Pinegrap her gece stoklu her ürünün bütün kanallarda ne hızla satıldığına bakar ve ne kadar yeteceğini hesaplar. *Muhasebe › Stok Planlama* cevabı listeler: günlük adet, kalan gün, biteceği gün, en geç sipariş günü ve kaç tane sipariş edileceği. Elinizde hiç kalmadığı günler yavaş gün sayılmaz, mevsimlik ürünlerde geçen yılın aynı haftalarının satışı tahmini biçimlendirir.
+498|*Ön süre* kendi satın alma siparişlerinizden ölçülür. Henüz yoksa tedarikçinin cari kartındaki sayı kullanılır. İkisi de yoksa en geç sipariş günü çıkmaz.
+499|*Sipariş edilecek* ön süreyi, 7 günlük bir güvenlik payını ve 30 günlük satışı karşılar; stoğunuz ve açık satın alma siparişleriyle geleceği belli olanlar düşülür. Üç sayı da ayarlardan değişir.
+500|*Ölü stok* 90 günden uzun süredir satılmadan duran mallardır, değeri ortalama maliyetle yazar. Sayfadaki en işe yarar sayı çoğu zaman budur.
+501|En alttaki *Tedarikçiye göre sipariş* listelenen ürünler ve adetlerle dolu bir satın alma siparişi açar. Siz kaydedene kadar hiçbir şey gönderilmez. Aynı plan bir şey sipariş edilmesi gerektiğinde zili çalar, {REST API} içinde `GET /erp/stock-plan` adresinde de bulunur.
+502|Ekranın sayıları bir anlam taşısın diye birkaç günlük kayıt gerekir. İlk hafta kaba bir kılavuz olarak okuyun.
+503|QuickBooks Online'a bağlı site, ödenmiş siparişlerini ya da ERP açıksa faturalarını, ödemeleri ve iadeleriyle birlikte tek bir şirkete gönderir.
+504|QuickBooks'u bağlama
+505|Intuit'in geliştirici sitesinde bir uygulama açın, yönlendirme adresi olarak sitenizin `/pinegrap/connect.php` adresini verin.
+506|*Bağlantılar › QuickBooks* ekranını açın. *Bağlantı bilgileri* altında *Ortam* seçin, Client ID ve Client secret değerlerini girin. Development anahtarları yalnız deneme (sandbox) şirketlerine ulaşır. Production anahtarları için Intuit önce kendi App Assessment Questionnaire formunu doldurmanızı ister.
+507|Durum kartındaki *Bağla* düğmesine basın, Intuit'te oturum açıp şirketi seçin. Sonra başka bir şirket kullanmak isterseniz yeniden bağlanın.
+509|Satışların gelir hesabını, çevrimiçi ödemelerin yatana kadar bekleyeceği bir ara hesabı, havaleler ve nakit için banka hesabını, hediye kartları için de bir hesap seçin. Amerika Birleşik Devletleri dışında, sitenizin kullandığı her vergi oranını bir QuickBooks vergi koduyla eşleştirin; oranı eşleşmeyen satış bekler. ABD şirketinde eşleştirilecek bir şey yoktur, çünkü site vergi toplamını kendisi gönderir.
+510|QuickBooks'a ne gönderilir
+511|ERP kapalıyken ödenmiş sipariş satış fişi (sales receipt), para iadesi de iade fişi (refund receipt) olarak gider. Açıkken kesilen faturalar kendi numarası, para birimi ve vadesiyle gider; birkaç faturayı kapatan tahsilat tek ödeme olarak, iade de alacak dekontu (credit memo) olarak. Mağaza kredisine ya da hediye kartına yapılan iadeler müşteride alacak olarak kalır.
+512|Müşteriler e-posta adresiyle, ürünler koduyla bulunur, yoksa orada oluşturulur. Bekleyenleri zamanlanmış genel görev gönderir, yeniden deneme aynı kaydı hiçbir zaman iki kez işlemez. Tevkifatlı ya da ikinci vergisi olan satışlar dışarıda kalır, bu yüzden {bir bölgede adı olan iki vergisi} bulunan mağaza onlara elle bakmalıdır.
+513|Muhasebeciyi davet etme
+514|Paketin artık kendi ekranı var: *Muhasebe › Muhasebeci*. Dönem üsttedir, *Özet*, *Satış*, *Alış*, *Paketler* ve *Ayarlar* sekmeleri vardır. Muhasebeciniz de açabilir, ikiniz de ayda bir e-postadan kurtulursunuz.
+515|*Ayarlar › Muhasebeci* altında e-posta adresini girin ve *Daveti gönder* düğmesine basın. Parola belirlemesi için bir bağlantı alır, ondan sonra bütün ERP ekranlarını okur ve paketleri indirir. Hiçbir şey kesemez, ödeyemez ve değiştiremez. *Erişimi kaldır* bunu bitirir. Davet etmek için kullanıcı ekleme ve ERP ayarlarını değiştirme yetkisi gerekir.
+516|Kendini yazan tahsilatlar
+517|İnternetten kartla ödeme gelince normalde birinin onu yine de bir kasaya girmesi gerekir. *Site Ayarları › Muhasebe* içinde *Otomatik tahsilat* anahtarını açın ve her ödeme yöntemiyle para birimi için bir kasa seçin. O andan sonra ödenen sipariş tahsilatını kendi yazar, varsa faturasını kapatır; para iadesi ya da iptal tahsilatı geri alır.
+518|Kasasız bıraktığınız ödeme yöntemleri eskisi gibi kalır. Hiçbir ödeme bu yüzden beklemez: defterler o gün için kilitliyse sipariş yine ödenir, neden tahsilat olmadığını Site Günlüğü söyler.
+519|Elinizde tuttuğunuz depozitolar
+520|Kiracı güvence olarak iki aylık öder. Müşteri ödünç aldığı projektör için 200 bırakır. Para hesabınızdadır ama sizin değildir ve hiçbir faturayı kapatmaz.
+521|Tahsilatı ya da ödemeyi girerken *Depozito, geri verilecek* kutusunu işaretleyin. O andan sonra tutar ekstrede, yaşlandırma raporunda, panoda ve müşterinin *Faturalarım* sayfasında kendi satırında durur. Açık faturalar tümüyle açık kalır: hatırlatmalar, gecikme bedelleri ve kredi sınırı depozitoya bakmaz.
+522|Zamanı gelince tahsilatı açın:
+523|*Geri ver* tamamını ya da bir kısmını ödeme olarak iade eder.
+524|*Bir belgeye sayın* onu elinizde tutar, örneğin kırılan cam için yazdığınız faturaya karşılık.
+525|Birini yanlışlıkla sıradan para olarak mı girdiniz? *Depozito olarak tut* ve *Depozito değil* eski bir tahsilatı değiştirir.
+526|Kargo firmasının listesinden ödemeler
+527|Kapıda ödeme toplayan kargo firmaları ve bazı ödeme servisleri, topladıklarının bir tablosunu gönderir. Sipariş listesinin menüsünden *Ödemeleri İçe Aktar* ekranını açın ve dosyayı seçin. Sütunların sırası ve dili fark etmez, yeter ki bir takip ya da sipariş numarası ve bir tutar olsun. Hangi siparişlerin eşleştiğini, hangi tutarların farklı olduğunu ve hangi satırların kullanılamadığını görürsünüz. *Ödemeleri Kaydet* düğmesine basana kadar hiçbir şey yazılmaz.
+528|Mali yıl ve küçük kalanlar
+529|Defterleriniz 1 Ocak'ta başlamıyorsa günü *Mali yılın başladığı gün* altında ayarlayın. Kâr / zarar, kârlılık, giderler ve nakit akışındaki yıl seçenekleri o zaman sizin yılınıza uyar, yıl taşıyan belge numaraları da. KDV raporu takvim dönemlerinde kalır, çünkü vergi dairesi öyle yapar.
+530|*Küçük kalan tutarlar* bir sınır koyar. Müşteri birkaç kuruş dışında hepsini ödediyse ve kalan bu sınırın altındaysa, faturada farkı silen bir *Kalan tutarı kapat* düğmesi çıkar; fark bakiyeden ve hatırlatmalardan düşer. Hiçbir şey kendiliğinden kapanmaz.
+531|Mağaza otomasyonu
+532|Site Bekçisi
+536|Elinizdekiyle başlayın
+537|Figma dosyasının çerçeveleri sayfa olur, Word ya da Markdown belgesi de. Canva'dan aldığınız sayfalar bakarak çalışacağınız resimler olarak gelir. Ya da sayfayı önce kutular halinde çizin.
+538|Gerçek bir telefonda
+539|QR kodu okutun, taslak telefonunuzda açılsın. Her kaydettiğinizde yeniden çizilir. Telefon ve tablet önizlemeleri tuvalin yanında da durabilir.
+540|Yayınlamadan önce bir denetim
+541|Bağlantılar, erişilebilirlik, arama motorları, sayfanın ağırlığı ve unutulmuş örnek metinler sayfa sayfa denetlenir. Bir kaydırıcı taslağı yayındaki sayfayla karşılaştırır.
+542|Adımlı ve ödemeli formlar
+543|Yalnız bazı cevaplarda çıkan alanlar, birkaç adım, yıldızla puanlama ve resimli seçenekler, gerekiyorsa sonunda ödeme.
+544|Sahneler slayt olur. Bir .pptx açın, Canva'dan indirdiğiniz de olur, katman katman değiştirin, sonra .pptx olarak kaydedin ya da Sun düğmesine basın.
+546|Kendi verinizden grafik çizin, resmin geri kalanına uydurun. Fotoğrafları tuvalde kırpıp ayarlayın.
+547|3B render gibi görünen nesne resimleri; asistan çizer ya da siz hazır parçalardan kurarsınız. Lisansın kapsadığı yerde sunulur.
+548|Personeli, odaları ve boş saatleriyle randevular, kapıda QR kodla girilen etkinlik biletleri, dersleri, sınavları ve sertifikalarıyla çevrimiçi kurslar.
+549|3-D Secure, Apple Pay, Google Pay, Klarna ve iDEAL ile Stripe, PayPal Checkout, iyzico ve PayTR. Pazarlar her ülkenin para birimini, yuvarlamasını ve fiyatlarını tutar.
+550|Altı pazaryeri
+551|eBay, Etsy, Amazon, TikTok Shop, Trendyol ve n11. Ürünleri varyantlarıyla listeleyin, stoğu ve fiyatı aynı tutun, siparişleri kendi sipariş listenize alın.
+552|İade ve değişim
+553|Müşteri hesabından ister, parasını ya da başka bir bedeni. Personel onaylar, ürünün stoğa dönmesini izler ve parayı ödeme sağlayıcısından geri verir.
+554|Favoriler, sorular, değerlendirmeler
+555|Ziyaretçi ürünü kalple kaydeder, ürün sayfasında soru sorar, biten ürün gelince e-posta alır. Değerlendirmeyi yalnız satın alan yazabilir.
+556|Ülkenizin istediği gibi vergi
+557|Vergi dahil ya da hariç yazılan fiyatlar, GST ve QST gibi adı olan birkaç vergi, alıcının ülkesine göre AB KDV'si.
+558|Toptan satış
+559|Bir müşteri grubuna özel fiyatlar ve adet kademeleri, onlar için en düşük sipariş ve birkaç hesabın paylaştığı tek fiyat listesi.
+560|Müşteri yerine doldurduğunuz sepet
+561|Müşteri için sepeti doldurun, bağlantısını gönderin. O günün fiyatlarıyla açılır, müşteri bakar ve öder.
+562|Mağaza kendini gözler
+563|Fiyatlar, stok ve paketler sizin yerinize izlenir. Siparişsiz geçen bir gün ya da yerinde sayan bir paket gibi yanlış görünen bir şey olursa haber alırsınız.
+564|Pazaryeri fiyatları
+565|Toplama ve paketleme
+566|Tedarikçinizin XML, CSV ya da JSON listesi düzenli aralıklarla okunur. Fiyat ve stok sizin kurallarınızla onu izler, yeni ürünler taslak olarak bekler.
+567|Mağaza her kanalın nasıl sattığını öğrenir. Siparişler durunca, ödeme bozulunca ya da bir ürün yanlış fiyatla çıkınca size söyler.
+568|Her müşterinin ne sıklıkta aldığını hesaplar. Bir akış, sepeti her zamanki ürünleriyle dolduran bir bağlantıyla ona hatırlatabilir.
+569|Teslimat takibi
+570|Geciken, takılan ve geri dönen paketler tek listede, çoğu zaman müşteri aramadan önce. Bir karne her kargo firmasının gerçekte ne kadar sürdüğünü gösterir.
+571|Pazaryeri fiyatları
+572|Her pazaryeri için kategoriye ve markaya göre bir fiyat, altına hiç inmediği bir tabanla. Trendyol'da buybox için yarışabilir.
+573|Siparişler raf sırasına göre birlikte toplanır, her paket hazırlanırken barkodla denetlenir.
+574|Her gece her ürünün ne zaman biteceğini, en geç ne zaman ve kaç tane sipariş edileceğini hesaplar. Satın alma siparişleri tedarikçiye göre hazırlanır.
+575|Arkadaş davet programı
+576|Müşteriler kendi bağlantılarını paylaşır, arkadaşlarının ilk siparişi tamamlanınca mağaza kredisi kazanır.
+577|Kimin zamanı geldi, kim uzaklaşıyor
+578|Her müşteri kendi temposuyla ölçülür. Üç haftada bir kahve alan altı haftada gecikmiştir, yılda iki kez ayakkabı alan değil.
+579|siteniz.com/pinegrap/view_customer_report.php
+580|Pinegrap panelindeki Müşteri Raporu'nun Ritim bölümü: Normal, Yeniden sipariş zamanı, Gecikti, Uzaklaşıyor, Kaybedildi ve Geri kazanıldı aşamalarındaki müşteriler
+581|Her zamanki aralarının üç katı
+582|Aşamadaki kişileri açın
+583|Aralarında aktarma ve stok geçmişi olan depolar ve mağazalar, lokasyondan teslim alma, hasarlı ürünler için satışa kapalı yerler.
+585|Her siparişin giderleri ve net kârı, alıcının ülkesine göre AB KDV'si ve OSS raporu, ödenen siparişlerin Xero'ya ya da QuickBooks Online'a gönderilmesi.
+586|Otomasyon akışları
+587|Veri tabloları
+588|Her kanala bir pano
+589|Kendi sütunlarınızla Pano, Liste ve Zaman çizelgesi görünümleri, süren iş için sınırlar, etiketler, alt görevler ve kartta kapak.
+590|Gruplar halinde kişisel ve paylaşılan notlar, isterseniz PIN kilidiyle. Notion'dan, OneNote'tan ya da bir Obsidian kasasından gelir, Word ya da Markdown olarak çıkarlar.
+591|Yerinde açılan dosyalar
+592|Word, Excel, CSV ve PowerPoint dosyaları tarayıcıda açılır. Tablonun hücreleri ve belgenin paragrafları orada düzenlenebilir.
+593|Sesli mesajlar, kayıtlı yanıtlar
+594|Sesli mesaj metniyle birlikte gelebilir, asistan da sesle cevap verebilir. Kayıtlı yanıtlar müşterinin adını ve son siparişini doldurur.
+595|Günlük işler için bir asistan
+596|Siparişleri izlemekten pazartesi yazısını yazmaya, sitenin her gün gereken işlerini Site Bekçisi'ne verin. İzin verdiğinizi yapar, başka bir şey yapmaz ve ne yaptığını size söyler. Pinegrap Premium ile gelir.
+597|Asistana sor
+598|Site Bekçisi ile bir pazartesi
+599|Sessiz saatler, 22:00 ile 08:00 arası
+600|Siteyi izle
+601|Yedekler, zamanlanmış görevler ve bulunamayan sayfalar
+602|Her şey yolunda
+603|Sayfaları onar
+604|İletişim sayfasındaki düğmeyi kimse bulamadı
+605|Değiştirildi, geri alınabilir
+606|Siparişleri takip et
+607|#1038 numaralı siparişin gönderim günü geçti
+608|Maya'ya görev
+609|Yorumları yanıtla
+610|Bir okur kupanın fırına girip giremeyeceğini soruyor
+611|Onayınızı bekliyor
+612|Blog yazısı yaz
+613|Sırlı kupanın bakımı
+614|Günü size anlat
+615|2 değişiklik, 1 görev ve onaylanacak 1 cevap
+616|E-posta gönderildi
+618|Her yetkiye bir anahtar
+619|Başlamadan önce her görevin neye bakacağını ve neyi değiştireceğini okursunuz. Bir yetkiyi kapatın, o kısım size öneri olarak gelir.
+620|Bir hafta deneme
+621|Yedi gün boyunca hiçbir şeyi değiştirmez. Ne yapacağını görür, ıskalayan görevleri yeniden yazarsınız.
+622|Size yazar
+623|Bir şey değiştiren her çalışmanın ardından bir e-posta; içinde geri alma ve görevi duraklatma bağlantıları. Her gün ya da her hafta bir özet.
+624|Bir çalışmanın tamamını geri alma
+625|Tek bir çalışmanın yaptığı her şeyi geri alın ve nedenini söyleyin. Sonraki çalışma nedeninizi okur.
+626|Dokunmadıkları
+627|Fiyatlar, indirimler, vergi, yasal sayfalar, sepet ve ödeme, ana sayfanın tasarımı. Bunlardan birini bir göreve yalnız siz açabilirsiniz.
+628|Ne yapabileceğine siz karar verirsiniz
+629|Başlamadan önceki son adım budur. Her görev ne zaman uyandığını, ne okuduğunu ve kendi başına ne yaptığını söyler, istediği yetkinin yanında da sizin cümleniz durur.
+630|siteniz.com/pinegrap/site_keeper.php
+631|Pinegrap panelinde Site Bekçisi'nin Yetki adımı: Siparişleri takip et görevi, okudukları ve anahtarları
+632|Görevin tamamını kapatın
+633|Kapalıyken önce size sorar
+634|Mağaza önyüzü API'si
+635|Her bağlantının bir sayfası
+636|Stripe, PayPal, iyzico, eBay, Etsy, Amazon, TikTok Shop, Trendyol, Xero, QuickBooks, Paraşüt, Google, Cloudflare ve daha fazlası. Anahtarlar servisin kendi sayfasında girilir, denenir ve bağlantısı kesilir.
+637|Katalog, sepet, hesap ve ödeme üzerine kendi vitrininizi ya da mobil uygulamanızı kurun. Kartlar Stripe'ın kendi alanlarına yazılır, uygulamanız numarayı hiç görmez.
+638|Beğendiğiniz model
+639|Kendi anahtarınızla bir asistan ekleyin: OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, xAI ve başkaları, aylık bir sınırla.
+640|Ajanlar önce sınava girer
+641|Ajan kendi kapısını ayarlamadan önce site ona uydurma bir dükkân hakkında üç istek gönderir ve yaptığına bakarak karar verir.
+642|Uygulamaları birbirine bağlayan bir servis siparişleri, formları ve kişileri kendi anahtarıyla öğrenir. İlk gerçek olaydan önce ona bir örnek gönderin.
+643|Sayfa Tasarım Stüdyosu'nda yapılan sayfalar öteki dillerde kendi dizinlerinden sunulur. Tasarım ve dosyalar aynı kalır, yalnız metin değişir.
+644|Okudukları dil
+645|Ziyaretçi tarayıcısının diline gönderilebilir. Sitede başka birini seçerse o günden sonra o geçerlidir.
+646|Panel beş dilde
+648|Sayfalar, formlar ve dosyalar
+649|Metni sayfanın üzerinde düzenleyin, dosyaları masaüstünüzdeki gibi yönetin. Formlar, takvimler ve koleksiyonlar sayfaların yanındadır.
+650|Her sayfanın ve ürünün bir SEO puanı ve kontrol listesi vardır. Yönlendirmeler, 404 günlüğü ve Google Search Console sayıları aynı yerdedir.
+651|Önce biri bakar
+652|Editörün yayındaki bir sayfada yaptığı değişiklik, bir tasarımcı uygulayana kadar bekleyebilir. Sayfanın bir sahibi ve ona yeniden bakılacak bir tarihi de olabilir.
+653|Başvurular ve seçme
+654|Hibeler, ödüller ya da öğrenci kabulleri: başvuru dönemi, kimin başvurabileceğinin kuralları, turlar halinde puan veren değerlendiriciler ve jüri, bir de karar e-postaları.
+655|Sıra ve gönüllüler
+656|Ziyaretçiler QR afişinden, siteden ya da bir kiosktan numara alır ve sıralarının ne zaman geldiğini görür. Gönüllüler vardiyalara yazılır ve QR kodla giriş yapar.
+658|Yayındaki sayfalar her gece WCAG 2.2'ye göre denetlenir; düzeltilecekler listelenir, siteniz için erişilebilirlik beyanı da sonuçlardan doldurulur.
+659|Müşteriler ve pazarlama
+660|Kişiler, kampanyalar ve ziyaretler bir arada
+661|Bir kişinin siparişleri, formları, mesajları ve ziyaretleri tek bir kişi kartında buluşur. Gruplar, kampanyalar ve raporlar oradan başlar.
+662|Canlı sohbet
+663|Kişiler ve gruplar
+664|Gruplar kurallarla kendi kendini doldurabilir: bu yıl sipariş verenler, üyeliği yakında bitenler ya da e-postaya izin verenler.
+666|Sipariş ve form mesajları kendi WhatsApp Business numaranızdan gider. Ziyaretçiler hesap açmadan tarayıcı bildirimlerini açabilir.
+667|Teslimattan, randevudan, etkinlikten ya da kurstan sonra sorun. Düşük puan ekipten birine takip görevi olur.
+668|Önceki dönemin yanında trafik, içerik, aramalar ve dönüşümler, gerçek ziyaretçilerden sayfa hızı, insanların nereye tıkladığını ve ne kadar aşağı indiğini gösteren bir harita.
+669|Müşteriler nereden geliyor
+670|Pazarlama izniyle, önceki ziyaretler sonradan oluşan kişi kaydına bağlanır. Potansiyel müşteri kaynakları onları hangi kanalın getirdiğini gösterir, bir puan da kimin aranmaya değer olduğunu söyler.
+671|Her sayfada bir sohbet balonu; kiminle konuştuğunuzu ve nerede olduklarını gösterir.
+672|Sunucudan reklam olayları
+673|Ziyaretçi izin verince satın almalar ve potansiyel müşteriler Meta'ya, Google Analytics'e ve TikTok'a sunucudan ulaşır, tarayıcı pikselinin kaçırdığı satışlar da sayılır.
+674|Sitenin insanlar hakkında neyi, ne kadar süre tuttuğu ve kimin bunu sorduğu. Kişinin verisi JSON ve PDF olarak indirilir ya da bir deneme çalıştırmasından sonra silinir, her istekte 30 günlük bir sayaç işler.
+675|Sistem Durumu ve tek tarama
+676|Bir sağlık puanı ve yedekler, sertifikalar, dosya bütünlüğü, güvenlik duvarı, veritabanı ve görevler için denetimler. Bakım taraması yalnız yanlış olanı listeler, işaretlediğinizi onarır.
+677|Kendinize göre bir pano
+678|Görevler, siparişler, para ve ziyaretler için kartlar, her birinin kendi dönemi var. Kendiniz dizin ya da hazır bir düzenle başlayın.
+679|İlk gün için bir yol
+680|Beş adımlık yeni bir kurulum, sonra sitenin ne için olduğuna göre panoda bir hazırlık yolu, yayına çıkmadan önce de bir denetim.

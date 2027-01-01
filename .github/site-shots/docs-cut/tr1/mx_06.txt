@@ -1,0 +1,207 @@
+1354|Bir seçeneğin her ekran boyutunda ayrı değeri olabilir: önce tuvalin üstünden genişliği seçin, sonra seçeneği değiştirin. Birkaç dili olan sitede *Çeviri* metni her dilde durumuyla gösterir, orada düzeltir ya da onaylarsınız. Bkz. {Diller ve Çeviri}.
+1356|Bir öğeye *Görünüm: Grid* verin; *Stil* sekmesinde *Gelişmiş* altındaki Düzen bölümüne kendi ızgarası gelir. Her ekran boyutunda başka bir ızgara olabilir.
+1357|*Sütun* ve *Satır* şu seçenekleri sunar:
+1358|*Varsayılan* içeriğe bırakır.
+1359|*Eşit* aynı boyda 1 ile 12 arası sütun ya da satır yapar.
+1360|*Sabit boyutlar* yazdığınızı alır: `200px 1fr`, `30% auto`, `minmax(12rem, 1fr)`.
+1361|*Sığdığı kadar* yalnız sütunlar içindir. *En küçük genişlik* alanına örneğin 240 px verin; satır masaüstünde dört, tablette iki, telefonda bir kart alır, hiçbiri için kural yazmazsınız.
+1362|Sütun ve satır sayısı belliyse *Bölgeler* de çizebilirsiniz. Boş hücrelerin üzerinde sürükleyin ve çizdiğinize ad verin: <em>header</em>, <em>side</em>, <em>main</em>. Boyutunu değiştirmek için kenarını sürükleyin. Sonra ızgaranın içinden bir öğe seçip *Bölge* ayarını yapın. Siz çalışırken tuval bölgeleri renklendirir, parçanın nereye oturacağını koymadan görürsünüz.
+1363|Aşağıdaki tablodan bir *Efekt* seçin. O efektin istediği alanlar çıkar.
+1365|Ziyaretçinin gördüğü
+1366|*Belirme*, *Yukarı kayma*, *Aşağı kayma*, *Sola kayma*, *Sağa kayma*, *Büyüme*, *Uzaklaştır*, *Bulanıktan netleş*, *Dönerek gel*, *Açılarak belir*
+1367|Öğe sahneye gelir. Bunlar giriş efektleridir; öğe görünür olunca, sayfa yüklenince, üzerine gelince ya da tıklanınca oynar.
+1368|*Kaydırınca belirme*, *Kaydırınca yükselme*, *Kaydırınca büyüme*, *Paralaks*
+1369|Öğe kaydırmayla birlikte hareket eder, ziyaretçi durunca durur.
+1371|Sayfanın geri kalanı altından geçerken üstte kalır.
+1372|Sayarak artma
+1373|Sayı sıfırdan kendi değerine kadar sayar. Metinler içindir.
+1375|Bölüm pencerenin ortasındayken bütün sayfa onun arka plan ve metin rengini alır. Önizlemede ve sitede görürsünüz, tuval göstermez.
+1376|Sabit sahne
+1377|Bölüm yerinde sabit kalır, katmanları birbiri ardına değişir.
+1378|Sabit sahneye en kısa yol, paletin *Kaydırma Sahneleri* grubundaki *Sabit Hikâye* bloğudur: metinleri ve resimleri değiştirin, adım eklemek için bir katmanı çoğaltın. Hareketi azaltmış ziyaretçiler katmanları sıradan bir sayfa gibi alt alta görür.
+1379|Sağ sütunun ikinci sekmesi *Tasarım*, bütün tasarımın paylaştıkları içindir. Tasarımın dosyalarını ve tema renklerini tutar.
+1380|`Ctrl` + `F` ya da tuvalin üstündeki büyüteç açık sayfanın metninde arar. Yeni metni *Değiştir* alanına yazın, gerekiyorsa *Büyük/küçük harf duyarlı*, *Tam kelime* ya da *Regex* seçin, bir şey değiştirmeden önce de *Say* düğmesine basın. Ortak bileşenlerin ve sistem bileşenlerinin içindeki metinde aranmaz, onları kendi yerlerinde düzenleyin. Bütün sitedeki klasik içerik için bkz. {Tasarım}.
+1381|Geri alma, otomatik kayıt ve geçmiş
+1382|*Geri al* en çok 50 adım geriye gider, her seferinde bir değişiklik.
+1383|*Otomatik Kayıt*: siz çalışırken tarayıcınız kaydetmediklerinizin bir kopyasını tutar. Tarayıcı kapanırsa sayfayı yeniden açıp *Geçmiş* içine bakın: kopyalar *Otomatik Kayıt* olarak listelenir, her biri hangi pencereden geldiğini söyler. Hiç kaydedilmemiş sayfa açılırken kopyasını size sorar.
+1384|*Snapshot'lar*: sayfanın, adını sizin verdiğiniz ve yeniden yükleyebildiğiniz kopyaları. Tarayıcınızda kalır, en çok 20 tane olur.
+1385|*Geçmiş* iki sekmelidir. *Bu sayfa* otomatik kayıtları, kendi kopyalarınızı ve yayınlanmış sürümleri listeler; bunları karşılaştırabilir ve yükleyebilirsiniz. *Aktivite* tasarımda kimin ne yaptığını kişiye, sayfaya ve türe göre anlatır. Menajerler ve kullanıcılar açabildikleri sayfaları görür.
+1386|Otomatik kayıtlar ve kendi kopyalarınız çalıştığınız tarayıcıda durur. Başkası görmez, tarayıcı verilerini temizlemek onları siler. Çalışmanızı sunucuda tutmak için sayfayı kaydedin.
+1394|Seçili öğenin seçeneklerinde arama
+1399|Not ekleme ya da düzenleme
+1400|Benzer öğeleri seçme
+1402|İşaretçinin altındaki öğeye olan uzaklığı ölçme
+1406|Yaklaştırma, uzaklaştırma, %100
+1408|Seçime ekleme, aralık seçme
+1410|Odaktaki sayfa sekmesini taşıma
+1412|Düzenleyiciden çıkma
+1413|`?` ya da `F1`
+1414|Yardım ve kısayolların tam listesi
+1415|Mac'te `Ctrl` yerine `⌘` kullanın. Bir alana yazarken kısayollar bir şey yapmaz.
+1416|*Komut paleti* bir komutu adıyla çalıştırır, bileşen ekler ya da sayfadaki bir öğeye atlar. Adını bildiğiniz ama bulamadığınız şeye en kısa yoldur.
+1417|Durum çubuğundaki *Yardım*, bölüm ekleme ya da sayfayı telefona sığdırma gibi sık sorulan "nasıl yaparım" sorularını cevaplar ve ekrandaki düğmeyi gösterir. Düzenleyiciyi ilk açışınızda beş duraklık, bir dakikalık bir tur önerir; aynı pencereden yeniden başlatabilirsiniz.
+1418|Daha yeni araçların kendi sayfası var: {Sayfa Tasarım Stüdyosu (devamı)}.
+1419|Tasarımın her sayfası bir sekmedir. Yayınlarken hangilerinin siteye gideceğini seçersiniz; ortak bir parça ise göründüğü bütün sayfalarda aynı anda değişir.
+1420|Sayfalar penceresi
+1421|`Ctrl` + `P` tasarımın bütün sayfalarını gruplarıyla tek pencerede listeler. Sayfayı bulmak için adının ya da adresinin bir parçasını yazın, Enter ile açın, `F2` ile adını değiştirin. *Değişti*, *Taslak* ve *Son açılanlar* listeyi daraltır. Sayfayı başka bir grubun üzerine sürükleyince oraya taşınır. Telefonda ya da menü seviyorsanız satırdaki ⋯ aynısını yapar.
+1422|Öğeler sayfa için geçerliyse görünür.
+1423|Sayfayı sitenin sunduğu hâliyle açar.
+1424|Canlı sayfayla karşılaştır
+1425|Sizin sürümünüzü sitedekinin yanında gösterir. Bkz. {Karşılaştırma}.
+1427|Taslaklar arasında tıklayarak gezmek için bir bağlantı oluşturur. Bkz. {Prototipler}.
+1428|Sayfanın adını, yani adresini değiştirir.
+1430|Sayfayı ayarlarıyla birlikte yeni bir sekmeye kopyalar.
+1431|*Başka tasarıma kopyala*, *Başka tasarıma taşı*
+1432|Sayfanın bir kopyasını ya da kendisini başka bir tasarıma koyar. Sayfa o tasarımın dosyalarını ve temasını alır.
+1433|Yeni sürüm olarak kaydet
+1434|Yayındaki sayfada yaptığınız değişiklikleri, sonra onun yerini alacak bir taslak olarak tutar. Siz yeni sürümü yayınlayana kadar site bugünkü sayfayı gösterir.
+1435|Yayındaki sayfayı, sorduktan sonra {taslağa} çevirir. Ana sayfa taslak yapılamaz.
+1438|Sayfayı, dosyaların kendi kopyasıyla ayrı bir tasarım yapar.
+1439|Sayfayı Geri Dönüşüm Kutusu'na taşır, oradan geri yüklenebilir.
+1440|Tema bir çifttir: bir *Görünüm* (köşeler, gölgeler, çizgiler, yazı, düğmelerin ve kartların davranışı) ve bir *Renk paleti*. Tasarımın bütün sayfalarındaki her Bootstrap bileşenini giydirir, sayfalara hiçbir şey yazmaz; istediğiniz kadar deneyebilirsiniz. Tuval değişikliği hemen, site siz yayınladıktan sonra gösterir. Özel tasarımda tema yoktur, çünkü temalar Bootstrap bileşenlerini giydirir.
+1442|*Bu şablon için* ve *Öteki hazır temalar* birbirine yakışan çiftlerdir. *Tümünü göster (12)* gerisini listeler.
+1443|*Görünümü ve renkleri tek tek seçin* tam listeleri açar. Görünümler ailesine, paletler tonuna göre sıralanır, bir de arama kutusu vardır.
+1444|*Açık* ve *Koyu* kartları öteki renk modunda gösterir.
+1445|*Geri al* çekmeceyi açtığınız andaki temayı geri koyar. *Bitti* çekmeceyi kapatır.
+1446|Seçiminiz kalsın diye sayfayı kaydedin ya da yayınlayın.
+1447|18 görünüm vardır. "Tema yok" da bunlardan biridir; o, olduğu gibi sade Bootstrap 5.3'tür.
+1448|Yuvarlak köşeler, yumuşak gölgeler, ferah düğmeler ve alanlar.
+1449|Dergi sayfası gibi: serifli metin, kalın başlıklar, keskin köşeler.
+1450|Eş aralıklı başlıklar, keskin köşeler, ince kenarlıklar.
+1451|Yuvarlak hatlı yazı, büyük yumuşak köşeler, üst üste gölgeler.
+1452|İnce serifli başlıklar, aralığı geniş büyük harfler, ince çizgiler.
+1453|Büyük köşeler, hap biçimli düğmeler, kenarlıksız, derin gölgeler.
+1454|*Büyük Başlıklar*, *Hassas*, *Hap (tam yuvarlak)*, *Katmanlı* ve *Kâğıt* listeyi tamamlar. Ne yaptıklarını kartları sözden iyi gösterir.
+1455|*Kendi görünümünüzü yapın* var olan bir görünümden başlar; metin ve başlık yazı tiplerini, başlık kalınlığını, köşeleri, düğmeleri, gölgeleri, çizgileri ve boşlukları değiştirirsiniz. Siz değiştirdikçe tuval de değişir. Ad verip *Görünümü kaydet* düğmesine basın, öteki tasarımlarınız da kullanabilir.
+1456|Palet bir ana renk ve bir ikinci renktir; açık ve koyu mod için bütün tonları bunlardan çıkarılır. Düğmeler, bağlantılar ve vurgular ana rengi, ikincil düğmeler ve rozetler ikinciyi alır. Beyazın okunmayacağı yerde üzerlerindeki metin kendiliğinden koyu olur.
+1457|Kiremit ve Zeytinlik'ten Kobalt ve Grafit'e kadar 35 hazır palet vardır. Markanızın renkleri için *Kendi renkleriniz* seçin, ikisini belirleyip *Paleti kaydet* düğmesine basın.
+1458|Görünümün ötesindeki yazı tipleri, boyutlar ve boşluklar {değişken} olarak ayarlanır.
+1459|Stil dosyaları şu sırayla yüklenir, her biri öncekini ezebilir: Bootstrap, görünüm, palet, değişkenler, tasarımın kendi stil dosyaları ve Kullanıcı Stilleri, en son da *Ayarlar › Tasarım › Gelişmiş* altında seçilen *Tema dosyası*. Kendi bileşenlerinizi biçimlendirirken Bootstrap'in renk değişkenlerini kullanın, örneğin `var(--bs-primary)`; böylece palete ve koyu moda uyarlar.
+1460|*Zaten sayfaları olan bir sitedeki ilk tasarım* size bir soru sorar. *Bunu sitenin tasarımı yap* yeni sayfalarınıza asıl adreslerini verir, ana sayfanızı sitenin ana sayfası yapar ve aynı adı taşıyan eski sayfaları Geri Dönüşüm Kutusu'na taşır. *Yanına kur* siteyi olduğu gibi bırakır: adı dolu olan sayfa bir sayı alır, örneğin `about-2`.
+1461|*Denetim.* Sayfa çıkmadan önce hatalara bakılır: kırık bağlantılar, erişilebilirlik, arama motorlarının istedikleri, ağırlık ve unutulmuş örnek metinler. Satırda sonra *Yayına hazır*, kaç öneri olduğu ya da yayını kaç hatanın engellediği yazar.
+1462|*Göster* sizi öğeye götürür, *Onar* siz olmadan düzeltilebilecek olanı düzeltir.
+1463|*Bu sayfada yok say* baktığınız bir bulguyu gizler. Nedenini sorar.
+1464|*Yine de yayınla* engelleyen hatası olan sayfayı siteye koyar. Yazdığınız neden Site Günlüğü'ne geçer.
+1465|Sayfanın ağırlığı yayını hiçbir zaman engellemez.
+1466|*Daha fazla* altında sayfayı taslak ya da yeni sürüm olarak kaydedebilir, tasarımın bütün sayfalarını siteden çekebilirsiniz.
+1467|O anda başkasının düzenlediği sayfa dışarıda bırakılır ve adı söylenir. Kalanlar yayınlanır. Bkz. {Birlikte Çalışma}.
+1468|Yayınlama penceresini beklemeniz gerekmez. Araç çubuğundaki pano simgeli düğme aynı denetimi tasarımın bütün sayfalarında çalıştırır ve bulduklarını gruplar: erişilebilirlik ve HTML, bağlantılar, arama motorları, yayından önce kalanlar, sınıflar ve satır içi stiller. Her satır sayfayı ve öğeyi yazar. *Göster* onu açar.
+1470|Kaydedilmemiş değişikliklerinizle sayfa (`Ctrl` + `Alt` + `P`). Açık kaldığı sürece çalışmanızı izler.
+1472|Bir QR kod. Okutun, sayfa telefonunuzda açılır. Bkz. {Telefonda önizle}.
+1473|Sitede aç (kayıtlı hâli)
+1474|Sitenin sunduğu hâliyle sayfa.
+1476|Taslaklar, yayındaymış gibi birbirine bağlı.
+1478|Bunun başkasına gönderebileceğiniz bağlantısı.
+1479|Stil kılavuzu
+1480|Tasarımın renkleri, yazıları ve bileşenleri tek sayfada. Bkz. {Stil kılavuzu}.
+1481|Pencere açılmazsa siteniz için açılır pencerelere izin verin.
+1482|Sayfayı düzenleyebilen herkes düzenleme çubuğunda *Sayfa Tasarım Stüdyosu'nda düzenle* (<kbd>Ctrl</kbd> + <kbd>E</kbd>) seçeneğini görür. Klasik düzenleme modu (düzenlenebilir bölgelerin çevresindeki kesik çizgili çerçeveler) düzenleyicinin sayfalarında kullanılmaz.
+1483|Haritada çalışma
+1484|Her sayfa bir çerçeve, her bağlantı bir oktur. Bir çerçeveyi seçince orada başlayan ya da biten okları görürsünüz; *Görüntüle* altındaki *Tüm oklar* hepsini birden gösterir, büyük sitede kalabalık olur.
+1485|*Bağlantı çizin.* Çerçevedeki bir işareti ya da *Bağlantılar* panelindeki bir satırı, açması gereken sayfanın üzerine sürükleyin.
+1486|*Sayfaya gidin.* `P` tuşuna basın ya da *Düzenleyicide açık* seçin.
+1487|*Düzen.* *Görüntüle › Dizilim* iki düzen sunar. *Akış* tıklamaları izler. *Site haritası* ağacı çizer, kendisine hiçbir şeyin gitmediği sayfaları <em>Buraya bağlantı yok</em> altına koyar.
+1488|*Sayfalarda göster* her çerçeveye bir satır yazar: *Durum* ya da *Ziyaretçiler*.
+1489|*Ara.* `Ctrl` + `F` sayfa adlarında ve bağlantıların sözlerinde arar.
+1490|*Sorunlar* yanlış olanları sayar: kırık bağlantılar, hedefi olmayan bağlantılar, hiçbir bağlantının gitmediği sayfalar. *Hedef öner* hiçbir yere gitmeyen her bağlantı için bir sayfa önerir.
+1491|Ana sayfadan ödemeye kaç tıklama var? İlk sayfayı seçin, sonra ikinciye `Shift` + tıklayın. Cevap <em>2 tıklama: Ana sayfa → Mağaza → Ürün</em> gibi yazılır, yol da haritaya çizilir.
+1492|Gerisi *Daha fazla* içindedir: *Toparla*, *Bağlantıları yeniden oku* ve size CSV ya da yazdırılacak bir sayfa veren *Site haritasını dışa aktar…*.
+1493|Akış, sizin hazırladığınız bir yürüyüştür: birinin siparişe giderken geçtiği beş sayfa, sırasıyla, her birinde neye bakılacağını söyleyen bir satırla. *Akışlar* sekmesinde yapılır. En çok 30 sayfa alır, her birine 280 karaktere kadar not yazılır, bir tasarımda en çok 20 akış durur.
+1494|*Akışı oynat* onu açar, *Akışı paylaş* birine gönderir. Karşıdaki <em>Sayfa 2 / 5</em> yazısını ve notunuzu görür. Başka bir yere tıklarsa çubuk <em>Yolun dışında</em> der ve dönüş yolunu gösterir; *Akıştan çık* onu sıradan bir prototipe çevirir.
+1495|Akışlar yapıldıkları tasarımda kalır. Çoğaltılan ya da dışa aktarılan kopya onları taşımaz.
+1496|Müşteriden onay isteme
+1497|Bir sohbet mesajındaki "güzel olmuş" üç hafta sonra zor bulunur. *Prototipi paylaş* içinde *Onay iste* anahtarını açın ve *Onaylayacak kişinin adı* alanını doldurun. E-posta adresi de verirseniz kendisine bir alındı gider, *Yanıt yolu* alanındaki tarih yaklaşınca da hatırlatma.
+1498|Müşteri bağlantıyı açar, her sayfada iki cevaplı *Bu sayfayı incele* bölümünü bulur: *Bu sayfayı onayla* ya da bir notla *Değişiklik iste*. Her cevapta zilin altına bir satır düşer, tasarımda da <em>5 sayfadan 3 tanesi onaylandı</em> yazar.
+1499|Cevap, baktıkları taslağa aittir. Sayfayı sonradan değiştirirseniz <em>Son incelemenizden bu yana değişti</em> yazar, yanında da *Değişenleri göster* durur.
+1500|*Yalnızca onaydan sonra yayınla* açıkken o sayfalar müşteri evet diyene kadar yayına çıkamaz. Yönetici yine de *Yine de yayınla* düğmesine basıp bir neden yazabilir, neden Site Günlüğü'ne geçer. Bağlantının süresi dolsa da engel kalır. Bağlantıyı iptal edince biter.
+1501|Asistana neyin değişeceğini söyleyin, değişikliği sizin için hazırlasın: "bu bölümü koyu yap, tek büyük başlık olsun", "sayfa ayrıntılarını yaz", "bu sayfa bir diş hekimi için, yeniden düzenle". Yayındaki siteye hiç dokunmaz. Yaptığına bakar, tuvale uygular, beğenince yayınlarsınız.
+1502|Sağ sütunun üçüncü sekmesinde, *Asistan* içindedir. Tuval çubuğundaki *Asistan* düğmesi ve `Ctrl` + `J` onu açar, öğenin sağ tık menüsündeki *Bunu asistana sor* da. Konuşma, {asistanın kendi ekranındaki} özel konuşmanızın aynısıdır, yani burada başlayıp orada sürdürebilirsiniz.
+1503|Yönetici ya da tasarımcı olmanız ve sayfanın düzenleyicideki bir tasarıma ait olması.
+1504|Çalışma Alanı'nın açık olması.
+1505|*Site Ayarları › {Asistanlar ve ajanlar}* altında kurulmuş, tasarım değişikliklerini okuma ve önerme izni olan Claude ya da Pinegrap AI.
+1506|Asistanın bu izni yoksa panel <em>Uygulaması henüz sayfaları değiştiremiyor</em> der, yönetici de orada bir *İzni ver* düğmesi görür. Birkaç asistan kuruluysa kimin cevap vereceğini metin alanının üstünden seçin.
+1507|İsteğin nereye kadar uzanacağını belirleyin, yazın ve *Gönder* düğmesine basın.
+1509|Asistan neyin üzerinde çalışır
+1511|Tuvalde seçtiğiniz öğe ve içindekiler.
+1512|Açık sekmedeki sayfa.
+1514|Bir seferde en çok 30 sayfa okunur, en çok 20 sayfa değiştirilir. "Yeni telefon numaramızı her yere yaz" gibi işlere uygundur.
+1515|*+* ile ona malzeme verebilirsiniz: dosya yükleyin (`Ctrl` + `U`) ya da Dosya Yöneticisi'nden dosya veya klasör seçin, en çok altı tane. Yükledikleriniz tasarımın adını taşıyan herkese açık bir klasöre gider, çünkü sayfa onları orada arayacaktır.
+1516|Boş konuşma, yazmaktan daha çabuk başlangıçlar sunar:
+1517|*Bunu düzelt* ve *Bulunanları düzelt* Stüdyo'nun sayfada kendi buldukları üzerinde çalışır: erişilebilirlik, kırık bağlantılar ve eksik dosyalar, karşıtlığı az metin, tarayıcıdaki hatalar. Bir istekte en çok otuz bulgu. Telefon boyutuna bakarken düzeltme yalnız o boyut için yapılır.
+1518|*Sayfa ayrıntıları* ve *Tasarım ayrıntıları* başlıkları, açıklamaları ve paylaşım metinlerini yazar.
+1519|*Görsel yap* ücretsiz bir fotoğraf bulur ya da çizim yapar. Üzerinde yazı olan resim {Yapıt Tuvali} içinde açılır, yazıları orada düzeltebilirsiniz.
+1520|*Listeyi bağla* çizdiğiniz bir listeyi ürünlere ya da bir {koleksiyona} bağlar.
+1521|*Değişkenlere taşı* yinelenen renkleri, boyutları ve yazı tiplerini {değişkenlerde} toplar.
+1522|*Siteyi bir anlatımdan kur* iş hakkında birkaç cümleden başlar ve tasarıma sayfalar ekler. Onu Prototip görünümünde izler, *Durdur* ile durdurur ya da *Devam et* ile sürdürürsünüz. Var olan hiçbir şeyin yerine geçmez. Bunun için Pinegrap AI gerekir.
+1523|*Tarifler: iyi bir sayfa nasıl yapılır*, asistanın izlediği kısa kılavuzlardır: karşılama alanı, tanıtım sayfası, mağaza sayfası, formlar, yazı ve renk, resimler.
+1524|Sitede eksik olanı da ekleyebilir: hesap alanı, blog, mağaza, arama sayfası, hata sayfası, en çok yirmi alanlı bir form. Bunlar taslak sekmeler olarak gelir.
+1525|Cevap bir kart olarak döner: kısa bir özet, değişiklik sayısı ve neyin denetlendiği, örneğin <em>Sayfada denetlendi · 12 bağlantı, 3 dosya, sorun yok</em>. Tıklama içeren bir değişiklikten sonra <em>Tarayıcıda denetlendi · 14 tıklama, hata yok</em> da görebilirsiniz. <em>Tarayıcıda denenmedi</em> yazıyorsa *Şimdi denetle* düğmesine basın.
+1526|*Karşılaştır*, *Şimdi* ile *Sonra* hâlini yan yana koyar. *Görünüm* sayfayı, *Kod* kodu, *Neler değişti* değişiklikleri sözle gösterir. Oradan uygulayabilirsiniz.
+1527|*Uygula* değişikliği tuvale tek adım olarak koyar. `Ctrl` + `Z` geri alır. Bütün tasarımla ilgili istekte *Tümünü uygula* vardır.
+1528|Asistan çalışırken sayfa değiştiyse ve öneri artık uymuyorsa kart bunu söyler.
+1529|Gelelim sınırlara. Asistan menüleri, ortak bileşenleri, sistem bileşenlerini, bölgeleri, özel kodu ve veriye bağlı öğeleri taşıyabilir ya da kaldırabilir, hiçbir zaman yeniden yazamaz. Yazdıklarından betikler, çerçeveler ve olay işleyicileri çıkarılır, özel PHP de ekleyemez. Sınıfların anlatamadığı stil, sayfaya ait ve ağaçta *AI styles* adıyla görünen, süzülmüş tek bir CSS bloğuna gider.
+1530|Asistan Stüdyo'nun konsolunu okuyabilir. Orada bir satır çalıştırmak için sorar: <em>Asistan Console'u kullansın mı?</em> *Bu oturum için*, *Bu kez* ya da *Hayır* dersiniz, *Geri al* izni bitirir.
+1531|Maliyeti
+1532|Metin alanının yanındaki halka konuşma uzadıkça dolar. Tıklayınca *Bugün* ve *Bu ay* ne kadar kullanıldığını ve konuşmanın nelerden oluştuğunu görürsünüz: mesajlar, okunan sayfalar, tarifler, araçlar ve talimatlar. *Sıkıştır* eski konuşmayı bir özete indirir. %90'da bu kendiliğinden olur. Konuyu mu değiştiriyorsunuz? *Yeni konuşma* uzun bir konuşmadan ucuzdur.
+1533|Sayfa Tasarım Stüdyosu — Pinegrap Belgeleri
+1534|Stüdyonun yeni araçları: Figma'dan, Canva'dan ya da bir belgeden başlama, eskiz, değişkenler, telefonda ve duruma göre önizleme, daha fazla bileşen, form adımları ve klasik stiller.
+1535|Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 8,8k belirteç)
+1536|Elinizdekiyle başlama
+1537|Sayfa eskizi çizme
+1539|Kitaplığım
+1540|Ortak bileşenin alanları ve varyantları
+1541|Resimler: odak noktası
+1542|Ölçme, hizalama ve seçme
+1543|Başkaları görmeden önce bakma
+1544|Tasarımı temizleme
+1545|Bu sayfa {Sayfa Tasarım Stüdyosu} sayfasının devamıdır. İlk sayfa temelleri anlatır: tasarımlar ve sayfalar, tuval, palet, {sistem bileşenleri} ve {veri bağlama}. Burada sonradan elinizin gideceği araçlar var, aşağı yukarı bir sayfanın yapılış sırasıyla: başlamanın yolları, biçim verme araçları, yayından önce bakmanın yolları, özel bileşenler, formlar ve klasik stiller.
+1546|{Yeni tasarım penceresindeki} üç başlangıç, başka bir yerde zaten yaptığınız işi okur.
+1548|Bu başlangıç, yöneticinin {Bağlantılar} altında bir kez kurduğu Figma bağlantısını ister. O yokken satır bunu söyler.
+1549|*Figma* seçin, dosyanın bağlantısını yapıştırın ve *Dosyayı oku* düğmesine basın.
+1550|İstediğiniz çerçeveleri işaretleyin, en çok 12. Her biri bir sayfa olur.
+1551|Tasarımı oluşturun. Resimler Dosya Yöneticinize alınır, en çok 200 tane.
+1552|Çerçevelerde yinelenen bileşen bir {ortak bileşen}, dosyanın renkleri ve yazı tipleri de tasarımın {değişkenleri} olur. İş bitince bir rapor neyin alındığını, neyin alınmadığını listeler. Bir şeyi değiştirmeye başlamadan onu okuyun, çünkü Figma çerçevesinde web sayfasının başka türlü çizdiği efektler olabilir.
+1554|Canva sayfaları resim olarak gelir, yani bu başlangıç size bitmiş katmanlar değil, üzerine kuracağınız bir örnek verir. Canva'da sayfalarınızı PNG ya da JPG olarak indirin. Onları *Canva* başlangıcının üzerine bırakın, en çok 20. Canva size ZIP verdiyse önce açın; PDF dosyaları alınmaz.
+1555|Pinegrap ölçtüğü ana renkleri gösterir, en çok beş; tutar ya da değiştirirsiniz. Tasarım sonra {eskiz aracında} açılır: her resim boş bir sayfanın altındadır, bölümleri üzerine çizmeniz için hazırdır.
+1556|Tasarımı yalnız resim olarak mı düzenlemek istiyorsunuz? O zaman Canva'nın verdiği PowerPoint dosyasını {Yapıt Tuvali} içinde açın.
+1557|Belge
+1558|Metni yapıştırın ya da bir Word, Markdown veya düz metin dosyası bırakın, Pinegrap onu bölümlere ayırır. Sözleriniz yazdığınız gibi kalır.
+1559|Yeni tasarım penceresinde *Bir belgeden* seçin. Var olan bir tasarımda boş sayfa da bunu önerir, komut paletinde de *Belgeden sayfa* vardır.
+1560|Satırlara bakın. Her biri o parçanın ne olarak okunduğunu söyler, örneğin giriş, özellik listesi ya da soru cevap. Yanlış olanları değiştirin.
+1562|Okuma kendi sitenizde yapılır. Pinegrap AI kuruluysa *Benim için sırala* satırları sizin yerinize düzenleyebilir, bunun için metni ona gönderir.
+1563|Bazen neyin nereye geleceğini, ne yazacağından önce bilirsiniz. Eskiz aracıyla sayfayı düz kutularla çizersiniz, çizim gerçek bir taslak sayfaya döner.
+1564|Tuvalin üstündeki çubuğu *Prototip* yapın, *Yeni sayfa* düğmesine basın ve *Eskiz* anahtarını açın.
+1565|Sayfanın parçalarının olacağı yere kutular sürükleyin. `B` tuşu da kutu ekler, ok tuşları onu taşır, `Alt` basılıyken serbestçe yerleşir.
+1566|Her kutuda ne olarak okunduğunu söyleyen küçük bir etiket vardır: üst bilgi, giriş, özellikler, kartlar, metin, resim, galeri, form, harekete geçirici çağrı, alt bilgi ya da katalog, blog veya randevu listesi. Değiştirmek için etikete tıklayın. Seçili kutunun üzerinde yazmaya başlayınca ona başlık vermiş olursunuz.
+1567|*Sayfayı oluştur* düğmesine basın. Kutu iki şeyden biri olabiliyorsa şimdi sorulur.
+1568|Sayfa, tasarımınızın temasında, varsa üst ve alt bilginizle, kaydedilmemiş bir taslak olarak açılır. *Sayfa ayrıntıları* adını, adresini ve açıklamasını tutar. Eskizi değiştirdikten sonra *Yeniden oluştur* elle düzenlemediğiniz bölümleri günceller, ötekilere dokunmaz.
+1569|Çerçevenin altına bir resim koyup üzerine çizebilirsiniz, örneğin bir beyaz tahtanın fotoğrafını. *Resmi oku* kutuları ondan önerir, bu da tarayıcınızda olur. Sitenizde Pinegrap AI yazıyorsa iki işlem daha çıkar: *Sayfayı anlat* kutuları bir cümleden çizer, *Metinleri yaz* yapılan sayfanın örnek metinlerinin yerine yenilerini koyar.
+1570|Değişkenler bütün tasarımın yinelediği değerlerdir: renkler, yazı tipleri, boşluklar ve köşeler. Birini değiştirince onu kullanan her yer, tasarımın her sayfasında ona uyar. Bootstrap 5 tasarımlarında çalışır.
+1571|*Ayarlar › Tema* ekranını ve *Değişkenler* sekmesini açın. Gruplar *Renk*, *Tipografi*, *Boşluklar*, *Şekil* ve *Sizinkiler*; sonuncusu adını sizin verdiğiniz en çok 24 değişken tutar. Renk karşıtlığını yanında gösterir, her değişken de kaç yerde kullanıldığını söyler. *Bağlantıyı Kes* değişkeni öğeden ayırır, o anki değerini bırakır.
+1572|*Yeniden sor* yeni tasarımın beş sorusunu geri getirir: marka rengi, ikinci renk, hava, yazı tipleri ve ferahlık.
+1573|*Dışa Aktar* ve *İçe Aktar* Design Tokens biçimini kullanır (JSON, en çok 256 KB), yani başka bir aracın değerlerini de getirebilirsiniz.
+1574|Tasarımın {asistanındaki} *Değişkenlere taşı* sayfada yinelenen renkleri, boyutları ve yazı tiplerini arar, onlar için değişkenler önerir. Uygun bulduğunuz satırları işaretlersiniz.
+1575|Çoğaltılan tasarım değişkenlerini yanında götürmez. Onları dışa aktarıp kopyaya içe aktarın.
+1576|Yeniden isteyeceğiniz bir bölüm yaptıysanız onu saklayın. Öğenin ⋮ menüsünü açıp *Kitaplığıma kaydet* seçin. Sitenin bütün tasarımlarında *Bloklar* bölümünün en üstünde, *Kitaplığım* altında görünür.
+1577|Kitaplıktan koyduğunuz bir kopyadır: bir sayfada değiştirmek başka yerde bir şeyi değiştirmez. Parça her yerde aynı kalmalıysa onu {ortak bileşen} yapın.
+1578|*Kitaplığı yönet* girdilerin adını değiştirir, onları gruplara koyar, sıralar ve siler. *Dışa Aktar* girdileri en çok 1 MB'lık bir dosyaya kaydeder, *Kütüphaneme içe aktar* böyle bir dosyayı başka bir Pinegrap sitesine alır. Dosya girerken denetlenir. İçeriği düzenleyebilen herkes kitaplıktan parça koyabilir; kaydetmek ve yönetmek yalnız yöneticilerin ve tasarımcıların işidir.
+1579|Ortak bileşen her yerde aynıdır. Bazen de neredeyse aynı olmalıdır: aynı kart, başka bir başlık; aynı çağrı, başka bir bağlantı. Bunun için bileşenin, yerine göre değişen alanları olabilir.
+1580|*Bileşenin içinde* metnin, resmin, bağlantının ya da simgenin ⋮ menüsünü açıp *Her yerde değişebilir* seçin. Alana bir etiket verin.
+1581|*Yerleştirdiğiniz yerde* Seçenekler paneli *Bu yer* ile başlar ve o alanları listeler. Boş bıraktığınız bileşeni izler. Değişen alanda bir nokta çıkar, *Bileşendekine dön* onu geri alır. Bileşenin geri kalanı orada salt okunurdur, *Bileşeni düzenle* sizi ona götürür.
+1583|*Varyantlar* adı olan görünümlerdir, örneğin Koyu ya da Sıkı. Her yer birini seçer.
+1584|*Seçenekler*, öğelerinden birine sınıf ya da öznitelik koyan anahtarlar veya listelerdir, en çok on iki tane. Onlar da *Bu yer* altında görünür.
+1585|Menajerler ve kullanıcılar, düzenleyebildikleri sayfalarda açık alanları doldurabilir.
+1586|Resim çerçevesine sığsın diye kesilirken ortası kalır. Yüz her zaman orada değildir. Resmi seçip *İçerik › Görsel* altında *Odak* bölümünü açın ya da öğenin araç çubuğunda *Odağı ayarla* düğmesine basın. Resmin üzerindeki noktayı sürükleyin ve yanındaki üç çerçeveye bakın: telefon, tablet ve masaüstü.
+1587|Her ekran boyutunun kendi noktası olabilir: hangisini ayarladığınızı tuvalin üstündeki genişlik belirler, *Her ekranda aynı* hepsini yeniden eşitler. Arka plan resminde seçenek *Stil › Renk ve arka plan* altındadır. Dosyanın kendisi değişmez.
+1588|*Uzaklıklar.* Bir öğe seçin, `Alt` tuşunu basılı tutup başka birinin üzerine gelin. Tuval aralarındaki uzaklığı yazar.
+1589|*Boşluklar.* *Görünüm* menüsünde *Tuval kılavuzları* açıkken seçili öğe iç ve dış boşluğunu sürükleyebileceğiniz bantlar olarak gösterir, komşular arasındaki eşit aralıklar da işaretlenir. Bootstrap tasarımlarında sütunun kenarını da sürükleyebilirsiniz. Her adım tasarımın boşluk ölçeğine uyar, odaktaki tutamakta ok tuşları da çalışır.
+1590|*Düzen çizgileri* (`Shift` + `G`) ızgaranın sütunlarını sayfanın üzerine çizer.
+1591|On bir düğmeniz var, hepsini küçültmek istiyorsunuz. Birini seçip `S` tuşuna basın ya da sağ tık menüsünden *Benzerlerini seç* seçin. O bölümde aynı türden, aynı sınıfları taşıyan her şey seçilir. İki küçük liste neyin benzer sayılacağını ve nereye kadar bakılacağını değiştirir: bu bölüm ya da bütün sayfa. Ondan sonra bir değişiklik hepsine gider, bir Geri al hepsini geri alır.
+1592|Kilitli öğeler, ortak bileşenler ve sistem bileşenlerinin parçaları dışarıda kalır. Üstteki satır kaç tane olduğunu söyler.
+1593|*Önizleme › Telefonda önizle* seçip QR kodu okutun. Taslağınız telefonda açılır ve her kayıttan sonra yeniden çizilir. Bağlantı sekiz saat çalışır, *Şimdi sonlandır* onu daha erken kapatır. Kaydedilmemiş değişiklikler henüz telefonda yoktur; varsa pencere *Kaydet* düğmesini sunar. Oturumu açık ziyaretçi isteyen sayfalar, giriş soran bir ekip bağlantısı kullanır.
+1594|Tasarımda taslak yoksa kod yayındaki sayfayı açar. Sitedeki bir sayfada yaptığınız değişikliklere bakmak için onu önce yeni sürüm olarak kaydedin.
+1596|*Görünüm* içinde *Yan yana* anahtarını açın; tuvalin yanında sayfanın bir telefon, bir de tablet kopyası durur. Her değişikliği izlerler. Yalnız tuvalde düzenlersiniz ama kopyada bir tıklama o öğeyi seçer. Kopyanın üstündeki genişlik değiştirilebilir, yanındaki ok düğmesi kopyayla tuvalin yerini değiştirir. Anahtar geniş bir pencere ister, yer yoksa soluk görünür.
+1597|Ürün sayfası aklınızdaki ürünle güzel durur. Ad uzunsa ya da stok bitmişse ne olur? Önizleme penceresindeki *Şöyle önizle* çubuğunda seçersiniz:
+1599|Sayfayı başka bir ürün, yazı ya da etkinlikle gösterir.
+1601|Oturum kapalı, oturum açık, ilk ziyaret ya da yeniden gelen.
+1603|Olağan, boş, uzun, tükendi ya da hata.

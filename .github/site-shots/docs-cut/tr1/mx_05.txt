@@ -1,0 +1,201 @@
+1124|İki kişi aynı dakikada son lamba için ödeme yapar. Yalnız biri alır. Bunu önlemek için siparişin adetleri ödemesi sürerken 15 dakika ayrılır, ikinci müşteriye sepette söylenir. Ödeme geçmezse ya da müşteri geri dönerse adetler yeniden serbest kalır.
+1125|Açmanız gereken bir şey yok. Ayrılan adet hâlâ stok sayılır, *Ürünü Düzenle* de ödeme adımlarında kaç tanesinin ayrıldığını gösterir. Stok yokken de sipariş alınabilen ürünler hiç ayrılmaz.
+1126|Yine de bir şey ters gidebilir: bir pazaryeri aynı adedi bir saniye önce satar ya da biri sayıyı elle düzeltir. O zaman zile siparişin numarasıyla bir *Stoktan fazla satıldı* satırı düşer, siparişte de <em>Stoktan alındı: 1 / 2</em> yazar; hangi satır için arayacağınızı bilirsiniz.
+1127|Satışa kapalı konumlar
+1128|Stoğu birden çok yerde tutuyorsanız bir konumu satışa kapatabilirsiniz: hasarlı ürün rafı, tamir masası, tedarikçiyi bekleyen iadeler. Oradaki adetler stok sayılmaz, sipariş edilemez, pazaryerlerine gönderilmez. İade geldiğinde yeniden satılamayacak olan için o konumu seçin. Anahtar konumun üzerindedir, *Site Ayarları › E-Ticaret › Stok konumları* altında.
+1129|Mağaza Otomasyonu — Pinegrap Belgeleri
+1130|Pinegrap mağazası kendine baksın: tedarikçi beslemeleri, satış gözcüsü, teslimat sorunları ve kargo karnesi, müşteri ritmi, arkadaş davet programı ve stok ayırma.
+1131|Bir uygulamadan, kendi yaptığınız bir siteden ya da bir ajandan satın; sepeti, fiyatları, vergiyi ve siparişi Pinegrap halletsin.
+1132|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+1133|Ne işe yarar
+1134|Sepetten siparişe
+1136|{REST API} mağaza sahibi için çalışır: siparişleri okur, stoğu değiştirir, kampanya gönderir. Mağaza önyüzü API'si alışveriş yapan için çalışır. Bir mobil uygulama, başka yerde yapılmış bir sayfa, bir kiosk ya da bir yapay zekâ ajanı onunla sepeti doldurur, gönderim yöntemini seçer, öder ve eski siparişlere bakar.
+1137|Tutarları hiçbir zaman sizin programınız hesaplamaz. Fiyatlar, teklifler, nakliye, vergi ve stok, sitenin ödeme adımını çalıştıran kodun aynısından gelir; yani API üzerinden verilen sipariş sitede ne tutacaksa onu tutar. Sitenin reddettiğini API de reddeder.
+1138|Onu sunucunuz çağırır. Uygulamanın anahtarı ve gizli anahtarı orada durur, hiçbir zaman tarayıcıda ya da mobil uygulamada değil.
+1139|Ona *Mağaza önyüzü* alanının izinlerini verin.
+1140|Bir adres için gönderim yöntemleri, ödeme yolları.
+1141|Sepet: satırlar, kupon, adres ve gönderim.
+1142|Ödeme adımı, belgeleri ve siparişin verilmesi.
+1143|Müşterinin girişi, kaydı, profili, adresleri, siparişleri ve iadeleri.
+1144|Ürünleri listelemek için bir de `products:read` gerekir ({Ürünler}).
+1145|Alışveriş yapan kim
+1146|Her çağrı uygulamanın kendi kimlik bilgilerini taşır. İkinci bir başlık sepetin kime ait olduğunu söyler.
+1147|Ne tutar
+1148|Ne kadar geçerli
+1149|Misafirin sepeti. Sepet başlatılınca alırsınız.
+1151|Oturumu açık müşteri. Girişte, yenileme belirteciyle birlikte alırsınız.
+1152|1 saat, yenileme belirteci 30 gün
+1153|Misafir oturum açınca iki belirteci bir kez birlikte gönderin: sepet müşterinin olur.
+1154|Para en küçük birimle yazılır, yani `1999` 19,99 demektir. Aşağıdaki yollar sitenizdeki `/pinegrap/integration.php` adresinin ardına eklenir.
+1155|*Sepeti başlatın.* `POST /storefront/cart`. `cart_token` değerini saklayın, bir kez söylenir. {Pazarları} olan site burada bir `country` alır.
+1156|*Ürün ekleyin.* `POST /storefront/cart/lines`, `product_id` ve `quantity` ile. Mavi, M beden bir gömlekte bu, mavi M'nin kimliğidir.
+1157|*Sepeti gösterin.* `GET /storefront/cart` satırları, teklifleri, toplamları ve `messages` alanını döndürür. `price_changed` gibi bir mesaj bir kez söylenir, onun için gösterin.
+1158|*Gönderimi seçin.* `GET /storefront/cart/shipping-methods`, ülke, eyalet ve posta koduyla, yöntemleri şu anki ücretleriyle listeler. `POST /storefront/cart/shipping` adresi ve seçilen yöntemi yazar. İkisi her seferinde düz alanlar olarak birlikte gider.
+1159|*Ödemeyi başlatın.* `POST /storefront/checkout`, e-posta ve fatura adresiyle. Cevapta `missing` vardır: daha neyin gönderileceği, hangi adla gönderileceğiyle birlikte. `missing` boşalana kadar bunları `POST /storefront/checkout/update` ile gönderin. Teslimat tarihi soran mağaza orada `arrival_date_id` ister: cevaptaki `arrival_dates` arasından birini seçip 4. adımdaki çağrıyla gönderin.
+1160|*Belgeleri gösterin.* `GET /storefront/checkout/documents` satış sözleşmesini ve mağazanın alıcıdan kabul etmesini istediği bildirimleri, bu siparişle doldurulmuş olarak verir.
+1161|*Siparişi verin.* `GET /storefront/checkout/payment-methods`, sonra `total`, `method` ve `accepted_documents` ile `POST /storefront/checkout/confirm`.
+1162|Son çağrıdaki `total` müşterinin gördüğü tutardır. Fiyat o zamandan beri yukarı ya da aşağı değiştiyse yeni rakamlarla `409 total_changed` alırsınız. Onları gösterip yeniden sorun.
+1163|cURL ile en küçük sepet:
+1165|Kart, kart ödeme sağlayıcısı Stripe olan mağazalarda çalışır. Bu API'nin hiçbir çağrısı kart numarası almaz. Müşteri numarayı sayfanızda Stripe'ın kendi alanlarına yazar.
+1166|`POST /storefront/checkout/payment-intent` sayfanıza Stripe'ın Payment Element'ini çizmek için gerekeni ve mağazanın kart ek ücretiyle birlikte toplamı verir.
+1167|Sayfanız Stripe ile bir onay belirteci (confirmation token) oluşturur ve sunucunuza verir.
+1168|O `total`, `payment_token` ve `return_url` ile `POST /storefront/checkout/confirm`.
+1169|Cevap
+1170|Sipariş verildi.
+1171|Banka alıcıya sormak istiyor. Onu `next_action.url` adresine gönderin, `return_url` adresinize geri döner.
+1172|Mesajı gösterin ve başka bir kart denemesine izin verin. Sepet hâlâ yerindedir.
+1173|Paranın geçip geçmediğini henüz kimse bilmiyor. Yeniden tahsil etmeyin, mağazanın personeline haber verilir.
+1174|`202` cevabından sonra sonucu `GET /storefront/checkout` söyler: sipariş numarasıyla gelen `410 cart_closed` siparişin verildiğini, `409 cart_being_paid` hâlâ açık olduğunu anlatır.
+1175|Kapıda ödeme ya da havale gibi çevrimdışı yollar yalnız `method` ister. PayPal, iyzico ve PayTR API üzerinden henüz sunulmaz, türü `website` olarak listelenen yöntem de yalnız sitede kullanılabilir.
+1176|`POST /storefront/customer/sign-in` ve `/sign-up` sitenin hesaplarını kullanır, parola ve iki adımlı kod kuralları da sitenin kurallarıdır.
+1177|`POST /storefront/customer/refresh` yenileme belirtecini yeni bir çiftle değiştirir. Başka bir şey yapmadan önce yenisini saklayın. Eskisi sonradan gösterilirse oturum kapanır.
+1178|`GET /storefront/customer/orders` siparişleri listeler; tek bir siparişin adresinde paketleri, belgeleri ve provaları da vardır.
+1179|Adres defterinin, iade isteklerinin ve prova onaylarının kendi yolları vardır.
+1180|`POST /storefront/customer/password-reset` sitenin kendi e-postasını gönderir ve her adrese aynı cevabı verir.
+1181|Burada oturum açan personel, öteki müşteriler gibi bir müşteridir. Belirteç panelde hiçbir şeyi açmaz.
+1182|Sepet başlatan, sipariş veren ya da karttan para çeken çağrılarla bir `Idempotency-Key` gönderin. Cevap yolda kaybolursa çağrıyı aynı anahtarla yineleyin; ikinci bir sipariş yerine ilk cevabı alırsınız.
+1183|`409 cart_busy` ve `429`, `Retry-After` ile gelir. O kadar bekleyip yeniden deneyin.
+1184|Hediye kartları, tutarı belli olmayan bağışlar, etkinlik biletleri ve form isteyen ürünler API üzerinden sepete konamaz. Onları sitede satın.
+1185|Ödeme sayfasının kanca kodu bu siparişlerde çalışmaz. `order.created` {webhook'unu} dinleyin.
+1186|Bütün parametreler ve cevaplar kendi sitenizde *Uygulama Erişimi › API Belgeleri* altındadır, araçlarınız için bir OpenAPI dosyası da vardır. Oradaki deneme anahtarı 15 dakika çalışır ve `localhost` adresine dönebilir.
+1187|Bu yollar {MCP} aracı değildir: müşterinin parolasının ya da belirtecinin bir modelle yapılan konuşmada yeri yoktur. Satış yapan ajan onları kendi sunucusundan çağırır.
+1188|Mağaza Önyüzü API'si — Pinegrap Belgeleri
+1189|Pinegrap CMS üzerinde kendi önyüzünüzle mağaza kurun: API ile sepet başlatın, gönderimi seçin, Stripe kart alanlarıyla ya da çevrimdışı ödemeyle siparişi alın, müşterilerin oturumunu açın.
+1190|*Çalışırken.* Yükseltme ekranı saniyeleri sayar ve hangi adımda olduğunu yazar, böylece uzun bir adım donmuş sayfaya benzemez. Sekmeyi kapattıysanız geri gelip *Yükseltmeyi izle* düğmesine basın. Bir adım yerinde sayıyorsa ve ekran nedenini bulabiliyorsa onu söyler, örneğin <em>Sunucunun diski dolu</em>; neden ortadan kalkınca *Yükseltmeye devam et* oradan sürdürür.
+1191|Bu sayfa şablonun nereden başlatıldığını, açılan şablonun sitenize ne eklediğini, görünümünün ve renklerinin nasıl değiştirileceğini ve katalogdaki her şablonun ne getirdiğini anlatır. Şablon açıldıktan sonra sayfalarda nasıl çalışılacağı {Sayfa Tasarım Stüdyosu} sayfasındadır.
+1192|*Bisiklet Dükkânı*: ana sayfada atölyenin haftası, hesaptan izlenen servis ve bisiklet ayarı istekleri, kadro boyu rehberi, tarihe göre grup sürüşleri, mağazada bisikletler, parçalar ve atölye hediye çekleri.
+1193|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 1,7k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+1194|*Sayfaya koyun ve sayfayı kaydedin.* {Sayfa Tasarım Stüdyosu} içinde bir *Görsel* öğesi ekleyin, çift tıklayıp dosyayı seçin, alternatif metnini yazın ve *Yayınla* düğmesine basın. Blog yazısında ya da ürün açıklamasında resmi metnin içine ekleyip kaydedin. Pinegrap resmin üzerindeki sözcükleri bu kayıtta sayar ve çeviri listesine ekler.
+1195|Birinin işini devretme
+1196|Biri ayrılmadan önce onun Kullanıcıyı Düzenle ekranında *İşleri devret* düğmesine tıklayın. Ekipten bir iş arkadaşı seçin, açık görevleri ve önünüzdeki müşteri ziyaretlerini işaretleyin, hepsini bir kerede devredin. İş arkadaşına kırk kez değil, bir kez haber gider. Hesabı silmek ya da devre dışı bırakmak üzereyken de Pinegrap aynı adımı önerir.
+1197|Bazı şeyler tek basışta gidemez: randevular, akışlar, zamanlanmış mesajlar, kampanyalar, bağlı uygulamalar ve düzenledikleri gönderilmiş formlar. Bunlar *Buradan devredilmeyenler* altında, her birine bir bağlantıyla listelenir. İş arkadaşının okuyamadığı bir kanaldaki ya da iznine denk gelen görev de yerinde kalır, sonuç bunu söyler. Devretmek için Çalışma Alanı'nın açık olması gerekir.
+1199|Panoda Google Analytics
+1200|Ziyaretçi yolculukları
+1201|Tıklamalar ve kaydırma
+1202|Ana menüden *Ziyaretçiler* ekranını açın. Ekran sitenin nasıl gittiğini tek yerde gösterir: ziyaretler, nereden geldikleri, ziyaretçilerin ne okuduğu ve ne yaptığı, önceki dönemle yan yana. Altı sekmesi vardır. Hepsi seçtiğiniz dönemi korur.
+1204|Neye cevap verir
+1205|Ters giden bir şey var mı, işler nasıl? Yönleriyle beş sayı, trafik grafiği, en büyük kaynaklar ve içeriğinizde neyin yükselip neyin düştüğü. *Dikkat isteyenler* düşüşleri listeler, örneğin %30'dan fazla azalan ziyaretleri ya da dün varken bugün 10:00'dan beri hiç ziyaret olmamasını; sonuncusu sayımın bozulduğu anlamına gelebilir.
+1206|Kaç kişi, nereden, neyle? Ziyaretler, sayfa görüntülemeleri, ziyaret başına sayfa ve şu anda sitede olanlar; sonra kanallar, yönlendiren siteler, arama motorları, UTM etiketleri ve izleme kodları, ülkeler, şehirler ve cihazlar.
+1207|Hangi yazılar, ürünler ve sayfalar hâlâ insan getiriyor?
+1209|İnsanlar ne arıyor? {Google Search Console} üzerinden tıklamalar, gösterimler ve ortalama sıra; her sayfa için Google'ın sayılarını ziyaretler ve siparişlerle birleştiren bir satır; {kendi sitenizdeki aramalar} ve {yapay zekâ görünürlüğü}.
+1211|Sonunda ne oldu? Formlar; e-ticaret açıksa siparişler, ciro, dönüşüm oranı, sipariş hunisi ve kurtarılan sepetler.
+1213|Site nerede kendisi engel oluyor? {Tıklamalar ve kaydırma} ve {Sayfa hızı}.
+1214|Yer bilgisi ziyaretçinin IP adresinden değil, ödemede verilen fatura adresinden gelir, bu yüzden ziyaretlerin çoğunda yoktur.
+1215|Herhangi bir sekmede bir yazının ya da ürünün adına tıklayınca kendi görünümü açılır: günlere göre ziyaretler, kaynaklar ve cihazlar, insanların ne kadar aşağı indiği, neye bastığı. Yanında kendi koleksiyonunun ya da bütün ürünlerin ortalaması durur, böylece yazının sonuna %40'ın ulaşmasının iyi olup olmadığını anlarsınız. *Tıklamaları sayfada göster* tıklamaları sayfanın üzerine çizer.
+1216|Uzun listeler beş satır gösterir, gerisi *Tümünü göster* ile açılır. Gösterecek bir şeyi olmayan bölüm nedenini tek satırda söyler.
+1217|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">Ziyaretçiler yetkisi olan kullanıcı</span>
+1218|*İçerik* sekmesi "hangi yazılarımız hâlâ insan getiriyor?" sorusuna cevap verir. Dört kart, dönem içinde en çok yükselen ve düşen yazılarla ürünleri gösterir. Altlarındaki tek tablo sayfaları, yazıları, ürünleri ya da giriş sayfalarını gidişatı, görüntülemesi, değişimi, tıklaması ve kaç ziyaretçinin sona kadar indiğiyle listeler. Kaydın kendi görünümünü açmak için adına basın.
+1219|Kısa çizgi hiçbir şeyin ölçülmediğini söyler, bu sıfırla aynı şey değildir. Panodaki *İçerik hareketleri* kartı aynı yükseliş ve düşüşleri son 30 gün için gösterir.
+1220|Google Analytics 4 kullanıyorsanız başlıca sayıları panonuzda durabilir. *Bağlantılar › Google Analytics* sayfasını açın, mülkü okuyabilen bir Google hesabı bağlayın ve mülkü seçin. Sonra panonuza *Google Analytics* kartını ekleyin.
+1221|Kart son 28 günü önceki 28 günle karşılaştırır: etkin kullanıcılar, oturumlar, görüntülemeler, önemli etkinlikler ve etkileşim oranı, en yoğun sayfalar ve kaynaklarla birlikte. Sayılar yaklaşık altı saatte bir yeniden okunur, *Rakamları şimdi oku* bunu hemen yapar. Ziyaretleri toplayan etiket ayrı bir ayardır, aynı sayfadadır.
+1222|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">Ziyaretçiler yetkisi olan kullanıcı</span><span>Kişinin yolculuğu için bir de kişileri yönetme yetkisi gerekir.</span>
+1223|Yolculuk, ziyaretleri zaten tanıdığınız bir kişiye bağlar. Ancak o kişi kendisi bir şey yapınca başlar: form gönderir, bülteni onaylar, oturum açar, sipariş verir, randevu alır ya da kampanyanızın web sürümünü açar. Bir de {çerez bildiriminde} pazarlama çerezlerine *evet* demiş olmalıdır. O evet yoksa tarayıcısında anahtar da yoktur, bağ da. Pinegrap bir adrese bakıp kişiyi tahmin etmez.
+1224|Kişinin ekranı o zaman ziyaretleri, formları, siparişleri ve randevuları tek bir zaman çizgisinde ve ilk nereden geldiğini gösterir. Pinegrap bundan, yaptıklarıyla yükselen ve haftalar geçtikçe eriyen bir *İlgi puanı* çıkarır. Puanları, kişinin hangi düzeyde sıcak sayılacağını ve oraya varınca kime haber verileceğini siz seçersiniz.
+1225|Kişi evetini geri alırsa anahtar silinir. Yolculuklar, başka bir süre koymazsanız 13 ay saklanır ve {kişisel verinin dışa aktarılmasına ya da silinmesine} dahildir. Kendi personeliniz hiçbir zaman bağlanmaz ve puanlanmaz.
+1226|Site araması {Ziyaretçiler ekranının} *Arama* sekmesindedir ve oradaki dönem çubuğunda seçilen dönemi kullanır. Ziyaretçilerin sitenin kendi aramasında ne aradığını gösterir. Ayrı Site Araması ekranına giden eski bağlantı bu bölümü açar.
+1227|Sayfa hızı {Ziyaretçiler ekranının} *Deneyim* sekmesindedir. Sayfalarınızın gerçek ziyaretçilerde ne kadar hızlı olduğunu, kendi tarayıcılarında ölçülerek, genel bakışın döneminde gösterir.
+1228|Bir sayfanın hangi bağlantı ve düğmelerine basıldığını, ne kadar aşağı inildiğini ve nerede takılındığını görün. Siz açana kadar kapalıdır; bu bölümden ya da *Site Ayarları › Özellikler* altından açılır.
+1229|Sayılar kimliksiz toplamlardır. Çerez konmaz, hiçbir ziyaretçi sayfadan sayfaya izlenmez. Liste dönemin en çok 20 sayfasını gösterir, en çok görüntülenen başta. Birini açınca en çok tıklanan öğelerini ve ziyaretçilerin ne kadar derine indiğini gösteren eğriyi görürsünüz, bütün cihazlar ya da yalnız telefonlar için. {Sayfa Tasarım Stüdyosu} aynı tıklamaları sayfanın üzerine çizebilir; kimsenin bulamadığı bir düğmeyi fark etmenin en kısa yolu budur.
+1230|Ziyaretçilerin takıldığı yerler
+1231|Sayfanın adına tıklayıp görünümünü açın: kaç görüntüleme, yarısının ne kadar derine indiği, tıklanan öğeler, kaydırma eğrisi ve *Ziyaretçilerin takıldığı yerler* adlı bir tablo. O tabloya üç şey düşer.
+1233|Öfke tıklaması
+1234|Aynı öğeye bir saniye içinde üç tıklama. Bir şey cevap vermemiştir.
+1235|Boşa tıklama
+1236|Bağlantı, düğme ya da alan olmayan bir şeye tıklama, sonunda da hiçbir şeyin değişmemesi. Çoğu zaman insanların büyümesini beklediği bir resimdir.
+1237|Yarım bırakılan form
+1238|Form başlanmış ama gönderilmemiştir. Doldurdukları son alanın etiketini görürsünüz, ne yazdıklarını hiçbir zaman.
+1239|Yazı ya da ürün sayfası gibi kayıt çizen bir sayfa kayıtlarıyla açılır, en çok görüntülenen beşi başta. Üstteki süzgeç her şeyi masaüstü, telefon ya da tablete daraltır.
+1240|Oturumu açık ekibiniz sayılmaz, tarama robotları ve istatistiği reddeden ziyaretçiler de. {Site bekçisi} bu tabloya her hafta bakabilir, {API} da aynı sayıları `GET /reports/page-clicks` adresinde verir.
+1241|Yapay zekâ görünürlüğü {Ziyaretçiler ekranının} *Arama* sekmesindedir. Genel bakışın döneminde hangi yapay zekâ araçlarının sayfalarınızı okuduğunu ve kaç ziyaretçinin bir yapay zekâ asistanının cevabından geldiğini gösterir.
+1242|Sayfa Tasarım Stüdyosu ana ekranı
+1243|Sitenizin sayfalarını Sayfa Tasarım Stüdyosu'nda yaparsınız. Sayfayı ziyaretçilerinizin göreceği gibi gösteren bir tuvalde çalışırsınız; solda parçaların paleti, sağda seçili öğenin seçenekleri vardır. Sitenin ziyaretçiler için yaptığı her şey (giriş, formlar, blog listeleri, mağaza, sepet ve ödeme, üye hesapları, hata sayfası) burada da bir bloktur. Ötekiler gibi yerleştirir ve biçimlendirirsiniz.
+1244|Stüdyo *Tasarımlar* ile çalışır. Tasarım, aynı stil dosyalarını, betikleri, yazı tiplerini ve tek bir temayı paylaşan bir sayfa takımıdır. Her sayfanın kendi düzeni vardır ve bir sekme olarak açılır; böylece bütün siteyi tek ekranda kurup sayfa sayfa ya da hepsini birden yayınlayabilirsiniz.
+1245|Sitenin kendisinde, sayfayı düzenleyebilen herkes düzenleme çubuğunda *Sayfa Tasarım Stüdyosu'nda düzenle* seçeneğini görür (`Ctrl` + `E`, Mac'te `⌘` + `E`). Sayfa kendi sekmesinde açılır, düzenleyiciden çıkınca ona geri dönersiniz; adını değiştirdiyseniz yeni adresine.
+1246|Dosya Yöneticisi'nde, burada yapılmış bir sayfa ya da tasarım burada açılır.
+1247|Stil dosyalarını, betikleri, yazı tiplerini, bir çatıyı ve bir temayı paylaşan sayfa takımı.
+1248|Adı, klasörü, başlığı ve erişim denetimi olan sıradan bir site sayfası; içeriği burada kurulan bir düzendir. Her sayfa bir sekmedir.
+1249|Siz yayınlayana kadar sitenin dışında, özel *Taslaklar* klasöründe tutulan kayıtlı sayfa. Bkz. {Taslaklar}.
+1250|Bir iş yapan blok: ziyaretçinin oturumunu açar, form gönderilerini listeler, ürünleri gösterir, sepeti ya da ödemeyi yürütür. Görünümünü siz tasarlarsınız, içini canlı veriyle site doldurur.
+1251|Liste bileşeninin her kayıt için bir kez yinelenen parçası: her yazı, her ürün ya da sepetin her satırı.
+1252|Değiştirip yayınlamanız için kaydedilmemiş sekmeler olarak açılan, baştan sona hazır bir tasarım.
+1253|Burada yapılan tasarımlar, {Tasarım} altında listelenen klasik sayfa stillerinden ayrıdır. Klasik stiller çalışmaya devam eder ve kendi ekranlarında kalır, bazıları {stüdyoya taşınabilir}.
+1254|Düzenleyicinin ana ekranı; ana menüdeki *Sayfa Tasarım Stüdyosu* ile gelinir. Başlığı şunu söyler: "Tasarım; stil dosyalarını, betikleri, yazı tiplerini ve temayı paylaşan bir sayfa takımıdır." Düzenleyiciden çıkınca ya da bir tasarımı silince buraya dönersiniz.
+1256|Tasarımı olmayan sitede ekran *İlk tasarımınızı başlatın* der ve üç yol sunar: *Boş*, *Şablon* ve *Elinizdekini getirin*. Her biri {Yeni tasarım penceresini} açar. Sonrası üç adımdır: tasarımı başlatın, sayfalarını yapın, siteye koyun.
+1257|Bir tasarımınız olduktan sonra yenisine sağ üstteki *Yeni tasarım* ile başlarsınız. Menajerler ve kullanıcılar bu düğmeyi görmez. Onlar var olan bir tasarımı açar, metnini ve kendilerine ayrılan alanları değiştirir, bkz. {Kim Neyi Düzenleyebilir}.
+1258|Tasarımlarınız
+1259|Sitenizin kullandığı tasarım büyük gösterilir: ana sayfasının resmi, çatısı, şablonu ve teması, en son ne zaman değiştiği ve küçük çipler halinde sayfaları. Yanındaki düğmeler *Düzenle*, *Sayfa ekle*, *Sitede görüntüle* ve bazı sayfaları taslaksa *Yayına al*. Öteki tasarımlarınız kutucuk olarak sıralanır. Yedi tasarımdan sonra üstlerinde bir *Tasarım bul* kutusu çıkar.
+1260|Kalan her şey tasarımın ya da sayfa çipinin menüsündedir. ⋯ düğmesiyle ya da sağ tıklamayla açın, telefonda basılı tutun.
+1261|İçinde ne var
+1262|Düzenle, Yeni sekmede aç, Sayfa ekle, Sitede görüntüle, Yayına al, Yayından kaldır, Yeniden adlandır, Şablona çevir, Sil.
+1264|Tasarımın altındaki satır sayfalarının nerede durduğunu söyler: sitede, taslak ya da kısmen yayında. *Yayına al* tasarımın taslaklarını yayınlar, *Yayından kaldır* sayfalarını taslağa çevirir. İkisi de önce sorar. Ana sayfa her zaman sitede kalır, tasarımı açık tutan biri varken ikisi de çalışmaz.
+1265|Klavyeyle: Enter odaktaki tasarımın menüsünü açar, `F2` adını değiştirir, Delete siler.
+1266|Yeni tasarım penceresi
+1267|*Yeni tasarım* başlamanın bütün yollarını tek pencerede açar.
+1269|Boş bir sayfa. *Temeli* ne olacak, siz seçersiniz: *Bootstrap 5* (önerilen) ya da *Özel*.
+1270|Değiştireceğiniz eksiksiz bir site. Bkz. {Tasarım Şablonları}.
+1271|Anlat
+1272|Pinegrap AI, anlattığınızdan bütün bir siteyi planlar ve kurar. {Aşağıya} bakın.
+1274|Figma dosyasının çerçevelerini okur. Bkz. {Figma'dan başlama}.
+1276|Canva'dan aldığınız sayfaları resim olarak alır, siz de üzerine kurarsınız. Bkz. {Canva'dan başlama}.
+1278|Elinizdeki bir metni sayfaya çevirir. Bkz. {Bir belgeden başlama}.
+1280|Bitmiş bir HTML projesini getirir. Bkz. {İçe aktarma}.
+1281|Yapıştırılan kod
+1282|Yapıştırdığınız HTML'den başlar.
+1283|Sitenizin henüz kullanamadığı başlangıç, nedeniyle birlikte listelenir, örneğin *Pinegrap AI gerekir*.
+1284|*Bootstrap 5 mi, Özel mi?* Bootstrap 5 ile ızgara, Bootstrap bileşenleri, hazır bloklar ve {temalar} elinizin altındadır. Özel tasarım hiçbir çatı yüklemez: düz HTML öğeleri, formlar, bölgeler ve sistem bileşenleri alırsınız, stiller sizindir. İçe aktarılan proje Bootstrap 5 projesiyse Bootstrap 5 seçin, çünkü kendi Bootstrap ve jQuery kopyası o zaman dışarıda bırakılır; Tailwind ya da kendi CSS'iniz gibi başka her şey için Özel seçin. Sayfalar buna göre yazıldığı için bu seçim sonradan değiştirilemez.
+1285|*Beş kısa soru.* Boş, ZIP dosyasından ya da yapıştırılan koddan başlayan Bootstrap 5 tasarımı size bir marka rengi, ikinci bir renk, sayfanın havası, yazı türü ve ne kadar ferah olacağını sorar. Cevaplarınız tasarımın {değişkenleri} olur. İstediğinizi, hatta hepsini atlayabilirsiniz.
+1286|Tasarım şablonu, Sayfa Tasarım Stüdyosu'nda yapılmış, baştan sona hazır bir sitedir. Açınca bütün sayfaları sekmeler halinde gelir; birbirine, formlarınıza ve mağazaya bağlıdır, seçtiğiniz görünümde ve renklerdedir. İstediğinizi değiştirir, yayınlarsınız. Şablonlar düzenlensin diye yapılmıştır, her sayfa kendi üzerinde değiştirilir.
+1287|Şablon seçin
+1288|Yeni tasarım penceresinde *Şablon* seçin. Bir kartı tıklayıp *Bu şablonu kullan* düğmesine basın ya da karta çift tıklayın. *Önizleme* şablonu önce yeni bir sekmede açar. Resmin köşesinde şablonun sürümü yazar, adının yanındaki ⓘ de sayfalarını, içinde ne olduğunu ve hangi tema için yapıldığını listeler.
+1289|Her şablon kendi temasıyla açılır. Hepsini başka bir temada görmek için kartların üstündeki *Tema* satırında *Değiştir* düğmesine basıp hazır bir tema seçin, resimler ona uyar. Temayı sonradan da değiştirebilirsiniz, bkz. {Tema}.
+1290|Kendi tasarımınızdan yapılan şablon *Tasarımdan oluşturuldu* rozetini taşır ve kartından silinebilir. Pinegrap ile gelenler silinemez.
+1291|Sayfa Tasarım Stüdyosu için ZIP içe aktarma (Dosya Yöneticisi)
+1292|Dosya Yöneticisi'nin içe / dışa aktarma menüsünde *Sayfa Tasarım Stüdyosu için ZIP İçe Aktar* vardır. Arşivi (*Yüklemek için .zip'i seçin*) ve isterseniz bir *Proje adı* seçip *İçe Aktar* düğmesine tıklayın. Düzenleyicinin kendi içe aktarmasından farklı olarak bu, hemen *Kaydedildi* durumunda bir tasarım oluşturur: *Import / proje adı* klasöründe her HTML dosyası bir sayfa olur, öteki dosyalar yanlarında durur. Düzenleyici sonra yeni tasarımla açılır.
+1294|Tasarımın {Ayarlar} ekranı ve *Sil* bulunan bir menü.
+1295|*Yeni Sayfa* (boş bir sekme), *Sayfa Seç* (var olan bir sayfayı bu tasarıma alır), *HTML / ZIP İçe Aktar* ve *HTML içeriği yapıştır*.
+1296|Her sayfaya bir sekme. Geçmek için tıklayın, adını değiştirmek için çift tıklayın, sırasını değiştirmek için sürükleyin. Açık sekmedeki ⋮ ya da sağ tıklama {sekme menüsünü} açar. Adın önündeki nokta kaydedilmemiş değişikliği, kilit başkasının düzenlediği sayfayı, ev de ana sayfayı gösterir.
+1298|Sığmayan sekmeler *+n* arkasında bekler. Sayıyı taşıyan düğme {Sayfalar penceresini} açar.
+1300|Birçok sayfanın grubu yokken çıkar ve onlar için gruplar önerir. Hiçbir şey taşınmadan önce öneriyi görürsünüz.
+1301|Bu tasarımı başka kimin açık tuttuğu. Bkz. {Birlikte Çalışma}.
+1302|Son 50 adım, ortak bileşenlerin ve bileşenlerin içindeki değişiklikler de dahil.
+1304|Bir menü: yeni pencere, telefon, sitedeki sayfa, prototip, stil kılavuzu. Bkz. {Önizleme}.
+1305|Sorunları denetle
+1306|Pano simgeli düğme. Yayın denetimini tasarımın bütün sayfalarında birden çalıştırır. Bkz. {Sorunları denetle}.
+1308|Geri düğmesi yoktur. Panelin menüsüyle, tarayıcınızın geri düğmesiyle ya da `Ctrl` + `G` ile çıkın. Kaydedilmemiş bir şey varsa düzenleyici önce sorar.
+1309|Sol panelin üst yarısı palettir. Sekmeleri *Bileşenler*, *Ortak* ve *Sistem*; *Bileşenler* altındaki bir anahtar tek tek bileşenlerle hazır bloklar arasında geçer.
+1310|Tuval sayfayı tasarımın çatısı, stil dosyaları, betikleri, yazı tipleri ve temasıyla gösterir. Orada gördüğünüz ziyaretçinin gördüğüdür, yalnız bağlantılar başka sayfaya götürmez. Bir öğeyi seçmek için tıklayın: seçenekleri sağda çıkar, durum çubuğu da sayfanın neresinde olduğunu gösterir. `Ctrl` + tıklama seçime öğe ekler, `Shift` + tıklama kardeş öğelerden bir aralık seçer. Birkaç öğe seçiliyken Seçenekler paneli ortak yanlarını düzenler.
+1311|Tuvalin üstündeki çubuk:
+1313|Düzenleme ile sayfaların {prototip haritası} arasında geçer.
+1315|Telefon, küçük, tablet, dizüstü, masaüstü ve tam genişlik, yanlarında piksel genişliğiyle. Başka bir genişlik için tuvalin kenarındaki tutamacı sürükleyin.
+1316|Yaklaştırma
+1317|Uzaklaştır, yaklaştır, %100'e dön ve *Sayfayı tuvale sığdır*. `Ctrl` + fare tekerleği de olur.
+1319|Tuvalin ne göstereceğini belirleyen anahtarlar, aşağıdaki tabloda. Düğmedeki sayı açık olanları sayar.
+1320|Büyüteç ya da `Ctrl` + `F`. Bkz. {Bul ve Değiştir}.
+1321|Sayfanın önceki sürümleri ve tasarımda yapılanlar. Bkz. {Geri alma, otomatik kayıt ve geçmiş}.
+1322|*Görünüm* neleri gösterebilir:
+1323|Anahtar
+1324|*Anahat* (`O`)
+1325|Her öğenin çevresine bir çizgi çizer, boş satır ve sütunlar kolay bulunur.
+1326|Ortak parçalar
+1327|Ortak bileşenlere ait parçaları işaretler.
+1328|Izgaraya hizala (8 px)
+1329|Sürüklediğiniz boyutlar ve boşluklar 8 piksellik adımlarla ilerler.
+1331|Sayfayı koyu renkleriyle gösterir.
+1332|Başta kapalıdır, böylece hareket eden bir öğe size engel olmaz. Önizleme ve site onları her zaman oynatır.
+1333|Erişilebilirlik görünümü
+1334|Sekme sırası, başlıklar ve adlar sayfanın üzerine çizilir. Bkz. {Erişilebilirlik görünümü}.
+1335|Tuval kılavuzları
+1336|Okuyabildiğiniz ve sürükleyebildiğiniz uzaklıklar ve boşluklar. Bkz. {Tuval kılavuzları}.
+1338|Site tıklamaları sayıyorsa ziyaretçilerin yayındaki sayfada nereye tıkladığı.
+1340|Sayfanın tuvalin yanında duran bir telefon, bir de tablet kopyası. Bkz. {Yan yana}.
+1342|{Paylaşılan prototiplerinize} yazılanlar.
+1343|Bir öğenin üzerine gelince küçük bir araç çubuğu çıkar: sürükle, çoğalt, stilini kopyala, not ekle, sil. Döngü alanı ve içinde döngü alanı olan öğe silinemez.
+1344|Modal, çekmece, açılır menü, akordeon, sekmeler, karusel, tablo, liste ya da navbar seçtiğinizde tuvalin üstündeki çubuk gizli parçalarını göstermenizi ve satır, sekme ya da slayt eklemenizi sağlar.
+1345|*Metin*: başlığa, paragrafa, bağlantıya ya da düğmeye çift tıklayıp yazın. Kalın, italik, altı çizili, üstü çizili, *Biçimlendirmeyi Temizle* ve *Düz Metin Olarak Yapıştır* metnin üstündeki küçük araç çubuğundadır. Metnin içindeki bir bağlantı ya da kalın sözcük tek başına seçilebilir, `Esc` bütün metne döner.
+1346|*Simgeler*: çift tıklayıp başka bir Bootstrap simgesi seçin, boyutunu değiştirmek için seçili simgenin yanındaki tutamacı sürükleyin.
+1347|Panelin üstünde seçili öğenin adı ve içinde bulunduğu öğeler yazar. Birini seçmek için ona tıklayın. Altında üç sekme vardır:
+1348|Öğenin ne söylediği ya da gösterdiği: metni, bağlantısı, resmi, öğeleri ya da bileşen ayarları, birkaç dili olan sitede çevirileri, sistem bileşeninin içinde de {Veri Bağla}.
+1349|Metin, Boşluklar, Renk ve arka plan, Kenarlık ve köşe, Boyut ve görünüm, Gölge ve efekt.
+1351|Bunların içinde aramanız nadiren gerekir. `/` tuşuna basın ve *Seçenek ara ya da ekle…* kutusuna neyi değiştirmek istediğinizi yazın: "boşluk", "gölge" ya da biliyorsanız sınıfı veya CSS özelliğini. Enter satırı açar. Eşleşen yoksa aynı kutu, yazdığınızı sınıf olarak eklemeyi önerir.
+1352|Kapalı bölüm kısa bir özet ve kaç seçeneğinin varsayılandan farklı olduğunu gösterir. Değişen bir seçeneği varsayılana döndürmek için yanındaki noktaya tıklayın. Panelin altındaki *Yalnız değiştirdiklerim* hepsini tek yerde listeler, her birinde bir sıfırlama oku vardır; *Tümünü sıfırla* tek adımda temizler.
+1353|Öğenin adının yanındaki fırça stilini kopyalar. Başka bir öğe ya da birkaçını seçip *Stili yapıştır* seçin. Yalnız görünüm taşınır; metinler, bağlantılar ve resimler olduğu gibi kalır. Kopya tarayıcınızda tutulur, yani tasarımın başka bir sayfasında da işe yarar.

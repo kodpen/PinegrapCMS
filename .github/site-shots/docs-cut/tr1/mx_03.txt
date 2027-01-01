@@ -1,0 +1,184 @@
+681|Pinegrap'in bütün özellikleri tek yerde: sayfa tasarımı, çevrimiçi mağaza, ERP, ekibin Çalışma Alanı, Site Bekçisi, çeviriler, pazarlama, API ve güvenlik. Açık kaynak PHP.
+682|*Çalışma Alanı* klasöründeki dosyalar; bu klasör, Çalışma Alanı kanallarına ve notlarına konan dosyaları tutar. Onları görmek için klasör ağacında o klasörü açın.
+683|Dosyaya verilen başvuruları bütün sitede arar: sayfalar, sayfa bölgeleri, ortak ve dinamik bölgeler, stiller, ortak bileşenler, ürünler, ürün grupları, reklamlar ve varsayılan paylaşım resmi, kuruluş logosu, uygulama simgesi gibi ayarlar. Bulduklarını önizleme panelinde listeler. Bir dosyayı yeniden adlandırmadan, taşımadan ya da silmeden önce buna bakın.
+684|*Klasöre taşı*: seçilen bütün dosyaları tek bir klasöre koyar.
+685|*Tasarım Dosyası*: tasarım işaretini koyar ya da kaldırır (yalnızca Yöneticiler ve Tasarımcılar).
+687|*Görselleri optimize et*: seçilenlerden optimize edilebilen resimler için *Yalnızca sıkıştır, orijinal boyutu koru* ya da *… piksele küçült ve optimize et*.
+688|Bilgisayarınızdan bir ya da birkaç dosya veya bütün klasörler yükleyin. Yüklediğiniz klasörde düzenleme yetkiniz olmalıdır.
+689|Pencere sunucunun kabul ettiği en büyük dosya boyutunu yazar ("Dosya başına en fazla …"), dosya sayısında sınır yoktur. Bu sınır sunucunun PHP ayarlarından gelir. Daha büyük dosya yüklemeniz gerekiyorsa sunucu yöneticinizden onu yükseltmesini isteyin.
+690|*Şu Boyutun Üzerinde Küçültme Öner* (başta 2560 piksel): küçültme komutu yalnız uzun kenarı bundan büyük olan resimlerde çıkar.
+691|*Küçültme Kalitesi* (başta 82): resim küçültülürken kullanılan kalite.
+692|dosya yükleme alanını içeren bir form liste görünümünü ya da form öğesi görünümünü açabiliyor ve o görünümün kısıtlarından geçiyor: form liste görünümünde *Görüntüleyici Filtresini Etkinleştir* (gönderen, izleyici ya da form editörü olarak), form öğesi görünümünde *O kişi tarafından gönderilen formları sadece, gönderenin ve izleyicilerin görüntülemesine izin ver*.
+693|Bir süreci kutular ve oklarla çizin, yayınlayın, site onu yürütsün: elle, belirli zamanlarda ya da bir şey olduğunda.
+694|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,6k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+695|Akış nedir
+696|İlk akışınız
+697|Tuval
+698|Yineleme, hatırlama, çıkış
+699|Asistanla tamamla
+700|Çalıştırmayı izleme
+701|Akışı paylaşma
+702|Bilmekte fayda var
+703|Ana menüden *Otomasyon akışları* ekranını açın. Çalışma Alanı kapalı olan sitede de oradadır. Yanındaki sayı, şu anda çalıştırması süren akışları sayar.
+704|Akış, oklarla birbirine bağlanan kutular halinde çizilmiş bir süreçtir. Bir başlangıç kutusundan başlar, her kutu kendinden öncekiler bitince çalışır. Yeni sipariş gelir, atölyeye görev açılır, atölye bitti der, müşteriye e-posta gider. İşte dört kutuluk bir akış.
+705|Bir taslak üzerinde çalışırsınız. Yayınlayana kadar hiçbir şey çalışmaz, sonradan yaptığınız değişiklikler de siz yeniden yayınlayana kadar taslakta kalır. Akış, sahibinin adıyla ve kutunun çalıştığı andaki yetkileriyle davranır, yani sahibinin elle yapamayacağı bir şeyi hiçbir zaman yapamaz.
+706|*Yeni akış* başlamanın dört yolunu sunar.
+707|*Hızlı kurulum* çizim yapmadan, seçimlerinizden bir akış kurar. Ne zaman başlayacağını ve adımları seçin, özeti okuyun, *Kaydedince çalışmaya başlasın* kutusunu işaretleyin.
+708|Gurur duyduğunuz bir akış başkalarına şablon olabilir: *Diğer işlemler › Şablon olarak kaydet*. Webhook adresleri gibi gizli bilgiler içinden çıkarılır.
+709|{Veri tablolarının} kendi kısayolu vardır. *Tablodan çalıştır* bir planın satırlarını taslağa çevirir; her satır, kişisi, günleri ve beklediği satırla birlikte bir görev olur.
+710|Deneyin, sonra yayınlayın
+711|*Dene* hiçbir şey göndermeden, yazmadan ve çağırmadan bütün taslağı baştan sona yürür. Denemek için bir müşteri ya da eski bir çalıştırma seçin, her görevin ve onayın nasıl biteceğini seçin, ne olacağını kutu kutu okuyun. E-postanın metni gönderileceği gibi doldurulmuş görünür.
+712|*Sorunlar* eksik olanı listeler. Boşaldığında *Yayınla* düğmesine basın. *Duraklat* yeni çalıştırmaları durdurur, *Devam ettir* aynı sürümle sürdürür, eski sürümler de taslağa geri alınabilir.
+713|Soldaki çubuk
+714|*Kutu ekle*, gruplar halinde. Kutuyu tuvale sürükleyin ya da tıklayın. Okun üzerindeki *+* iki kutunun arasına bir kutu koyar.
+715|Üstteki çubuk
+716|Akışın adı, değişkenleri ve çıkış kurallarıyla; *Sorunlar*, *Sayaçlar*, *Çalıştırmalar*, *Dene*, *Çalıştır*, *Yayınla*.
+717|Alttaki şerit
+718|Geri al, yinele, yakınlaştır, *Uygunluk*, soldan sağa ya da yukarıdan aşağıya *Toparla*, *Veri ipleri*, *Not* ve *Harita*.
+719|Seçilen kutunun kartı
+720|Kutunun ayarları. Bir alan değerini önceki bir kutudan alabilir, aralarındaki ip nereden geldiğini gösterir.
+721|İki kutuyu bağlamak için birinin noktasından ötekine sürükleyin. Ok hangi sonucu izlediğini yazar, örneğin *Bitti* ya da *Başarısız*.
+722|`Shift` ve fareyle birkaç kutu seçin, sonra birlikte kopyalayın, çoğaltın, çerçeveleyin ya da silin. Çerçeve bir grup kutuya ad verir ve katlanabilir. Notlar, bunu altı ay sonra açacak iş arkadaşınız içindir. Telefonda *Liste* görünümü kutuları sırayla gösterir.
+723|Nasıl başlar
+724|Başlangıç kutusu
+725|Ne zaman çalışır
+727|Biri *Çalıştır* düğmesine basar ya da bir kanala `/flow` yazar.
+728|Bir kez ya da yinelenerek.
+729|Sitedeki bir olay: sipariş, ödeme, form, randevu, yorum, fatura ve daha birçoğu.
+731|Yeni bir üye gelir.
+733|Bir veri tablosuna satır eklenir ya da satırı değişir.
+735|Son siparişinin üzerinden belirlediğiniz kadar gün geçince.
+736|Akış bir kanalda anıldığında
+737|Biri `@` ve akışın adını yazar.
+739|Başka bir program akışın kendi gizli adresine POST gönderir.
+740|Neler yapabilir
+741|*Mantık.* *Koşul* evet ya da hayır der. *Ayır* çalıştırmaları yüzdeye göre iki ile beş yola dağıtır. *Bekle* çalıştırmayı 90 güne kadar tutar. *Bir değişkeni değiştir*, *Her biri için sonu* ile birlikte *Her biri için* ve *Bitiş*.
+742|*Kayıtlar ve tablolar.* Kaydı okur, bulur ya da değiştirir; tablonun satırlarını ekler, değiştirir ve okur; kişiyi bir gruba koyar ya da gruptan çıkarır.
+743|*Değerler.* *Sabitler* ve *Türetilmiş değer* öteki kutular için bir değer tutar ya da hesaplar, ok istemezler.
+744|Görevler ve kanal mesajları gibi Çalışma Alanı isteyen kutular, o kapalıyken sunulmaz.
+745|*Her biri için*, okunun üzerindeki kutuları listenin her öğesi için bir kez çalıştırır, en çok 50; *Her biri için sonu* her turdan bir değer toplar. Ona bir tablonun satırlarını, *Kayıtları bul* kutusunun bulduklarını ya da bir tekrar sayısını verin.
+746|Ok geriye de gidebilir. Onu önceki bir kutuya çizin ve 1 ile 50 arasında bir sayı verin: "onaylanmadı, taslağa geri dön, en çok 3 kez". Son turdan sonra çalıştırma öteki oklardan devam eder.
+747|*Değişkenler* çalıştırmalar arasında saklanır. Akışın adına tıklayın, *Değişken ekle* düğmesine basın, *Sayı* ya da *Metin* ile bir başlangıç değeri seçin. *Bir değişkeni değiştir* kutusu ona yazar, ekler ya da çıkarır. Haftanın sayacı, gönderilen son faturanın numarası, sonraki çalıştırmaya bir not: akış başına en çok yirmi tane. Grup şu anki değeri ve en son ne zaman değiştiğini gösterir, düzenleyebilen biri onu orada düzeltebilir.
+748|*Akıştan çıkış*, aynı kişinin ya da kaydın başına başka bir şey gelince çalıştırmayı erken bitirir. Ödenmemiş bir siparişin hatırlatma dizisi, sipariş ödendiği anda durmalıdır. Her mesajın önüne bir koşul koymak yerine o olayı burada seçin.
+749|Bu kutu bir işi Pinegrap AI'a, Claude'a, model asistanına ya da uygulama ajanına verir: blogu güncel tut, eksik çevirileri yaz, arama başlıklarını düzelt, yorumlara cevap taslağı hazırla, bulunamayan sayfalara yönlendirme öner. Bir iş tek bir kaydı ya da bir listeyi kapsar.
+750|*Sınırlar ve onay*, önerilere kimin karar vereceğini, ne kadar bekleyeceklerini, bir işin en çok kaç değişiklik, ne kadar zaman ve belirteç harcayacağını ve değişikliklerin hangi saatlerde uygulanabileceğini söyler.
+751|*Dene* onu üç kayıt üzerinde çalıştırır, hiçbir şey yazmaz.
+752|Her iş kanalına bir iş kartı koyar; kartta ilerlemesi, *Durdur* düğmesi ve *Onayla*, *Reddet* ve *Farkı gör* ile her öneri bulunur. Hemen uygulanan bir şey orada yedi gün boyunca geri alınabilir, tek tek ya da *Bu çalıştırmayı geri al* ile. Akış sonra sonuca göre sürer, örneğin Değişiklik yaptı, Yapılacak bir şey yok ya da Sorusu var.
+753|Yönetici sitenin sınırlarını *Site Ayarları › Asistanlar ve ajanlar › Akışlarda asistan işleri* altında belirler: en yüksek düzey, kutuyu kimin kullanabileceği, günlük değişiklik sayısı, Pinegrap AI hakkınızdan alacağı pay ve *Hepsini durdur*.
+754|Aradığınız, siteye bütün olarak bakan tek bir asistansa {Site Bekçisi} daha çabuk kurulur.
+755|*Çalıştırmalar* onları listeler. Birini seçin, tuval her kutuyu aldığı değerlerle birlikte bitti, bekliyor, başarısız ya da sıra gelmedi diye gösterir. Başarısız kutuyu akışın sahibi yeniden deneyebilir ya da atlayabilir. *Çalıştırmayı iptal et* hâlâ açık olanı atlar, gönderilmiş görevler ve onaylar kalır.
+756|*Sayaçlar* tuvale sayılar koyar: her kutudan kaç çalıştırma geçti, kaçı orada bekliyor, kaçı başarısız oldu.
+757|Çalıştırma bitince zildeki bir satır onu açar. Hangilerinden haber alacağınızı başlangıç kutusu belirler: *Her çalıştırmada*, *Yalnız bir çalıştırma başarısız olunca* ya da *Hiçbir zaman*.
+758|*Diğer işlemler › Paylaş* bir kişiye *Görüntüle*, *Çalıştır* ya da *Düzenle* hakkı verir veya bir kanalın akışı görmesine izin verir. Yalnız sahibi yayınlar, çünkü akış onun adıyla davranır. Sahibi ekipten ayrıldıysa bir menajer, tasarımcı ya da yönetici akışı *Devral* ile alabilir.
+759|Çalışma Alanı yetkisi olan ama personel rolü olmayan üyeler kişisel akışlar kurabilir: en çok 10 tane, daha az kutuyla, ve yalnız kendileri çalıştırabilir. Böyle bir akış bir kaydı değiştireceği zaman önce onay ister.
+760|Kanalda `/` yazın ve *Akışlar* arasından birini seçip orada başlatın.
+761|Saatlerin ve beklemelerin şaşmaması için genel görevin (`job.php`) sunucuda her dakika çalışması gerekir ({Zamanlanmış Görevler}).
+762|Biten çalıştırmalar 30 gün saklanır.
+763|Akışlar {API ve MCP} üzerinden okunabilir, taslak olarak yazılabilir ve izlenebilir. Yayınlamak bir insana kalır.
+764|Eski {zamanlanmış eylemler} akışlara taşındı.
+765|Otomasyon Akışları — Pinegrap Belgeleri
+766|Pinegrap CMS'te otomasyon akışları kurun: başlangıç kutuları, mesajlar, görevler, koşullar, döngüler, veri tabloları, yapay zekâ adımları, değişkenler, deneme çalıştırması ve her çalıştırmanın izlenmesi.
+767|*Önizleme paneli* (sağda): seçili öğenin ayrıntıları: önizlemesi, türü, boyutu, ölçüleri, klasörü, erişim denetimi, açıklaması ve son değişikliği; *Düzenle*, *İndir* ve *Nerede kullanılıyor?* gibi düğmelerle. Klasörde erişim denetimini, sıralamayı, arşiv durumunu ve sayfa stillerini gösterir. Sayfada bir de *Durum* vardır: *Yayında* ya da taslakta *Taslak (sitede yayında değil)*.
+768|*Not:* Sayfa Tasarım Stüdyosu'nun taslak tuttuğu sayfalar *Taslaklar* adlı özel bir klasördedir; klasör, bir sayfa ilk kez taslak olarak kaydedildiğinde en üst klasörün altında açılır. Ziyaretçiler onları açamaz, site haritasında ve site aramasında da yer almazlar; Yöneticiler, Tasarımcılar ve Menajerler açabilir. Taslağı Sayfa Tasarım Stüdyosu'nda yayınlamak onu geldiği klasöre geri koyar. Bkz. {Taslaklar}.
+769|*Dosyalar*: görebildiğiniz bütün klasörlerdeki bütün dosyalar, türe ya da erişime göre daraltan bir düğmeyle. Bkz. {Dosyalar}.
+770|*Sayfalar*: bütün sayfalar; sayfa stilleri, SEO puanı, site haritası, arama ve yorumlar için sütunlarla. Bkz. {Sayfalar}.
+771|*Kısa Bağlantılar* (Yöneticiler, Tasarımcılar ve Menajerler): bkz. {Kısa Bağlantılar}.
+772|*Paylaşılan Klasörler* (Yöneticiler, Tasarımcılar ve Menajerler): bkz. {Paylaşılan Klasörler}.
+773|*Yedeklemeler* (Yöneticiler, Tasarımcılar ve Menajerler): sunucuda saklanan site yedekleri. Bkz. {Yedeklemeler}.
+774|*ERP Dosyaları*: ERP modülünün belgeleri, salt okunur. Bkz. {ERP}.
+775|*Dosya veya Klasör Yükle*: bkz. {Dosyaları yükle}.
+776|Dosyaları ve bütün klasörleri bilgisayarınızdan doğrudan ekrana bırakarak da bulunduğunuz klasöre yükleyebilirsiniz. *İçe / Dışa Aktar* menüsünde (Yöneticiler ve Tasarımcılar) *ZIP Dosyasını İçe Aktar* ve *Sayfa Tasarım Stüdyosu için ZIP İçe Aktar* vardır; bkz. {ZIP Dosyasını İçe Aktar}.
+777|*Çoğalt* kopyayı aslının yanına koyar. Kopyalanan ya da çoğaltılan klasör içindeki her şeyle (alt klasörler, sayfalar ve dosyalar) gelir, her kopya boşta olan bir ad alır, örneğin `Products[1]`. Tasarım dosyaları yalnız Tasarımcılar ve Yöneticiler için kopyalanır.
+778|*Sayfalar* listesinden ya da sayfanın kendi ekranından silinen sayfalar, *Sayfa Stilleri* listesinden ya da Sayfa Tasarım Stüdyosu'ndan silinen sayfa stilleri de (silinen tasarım sayfalarını da getirir) kutuya gelir. Sayfa stili, sayfa sayısıyla birlikte *Sayfa Stili* olarak listelenir; açılamaz, yalnız geri yüklenir ya da kalıcı olarak silinir ve onu yalnız Tasarımcılar ile Yöneticiler görür. Geri yüklemek kodunu, ayarlarını ve onunla giden sayfaları geri getirir (bkz. {Bir tasarımı silme}).
+779|*Erişim Denetimi*: klasörün erişim denetimi türü; ilk seçenek *Varsayılan (devralınır)*. Klasör devralıyorsa panel, türün hangi klasörden geldiğini yazar.
+780|Başvuru programları
+781|Form kayıtlarında beğeniler
+782|Formların kendisi başka yerde yapılır: form sayfaları için {Özel Form} ve {Özel Formu Düzenle} bölümlerine, form bileşeni için {Sayfa Tasarım Stüdyosu} sayfasına bakın.
+783|*Genel*: *Referans Kodu*, *Durum* (*[Herhangi]*, *Tamamlanmamış*, *Tamamlanmış*), *İzleme Kodu*, *Ortaklık Kodu*, *Yönlendirme URL'si*, *Kişi Adı*, üye numarası (sitenizin ona verdiği adla), *IP Adresi*, *Kullanıcı Adı* ve *Form Editörü*. Metin alanları değerin herhangi bir parçasıyla eşleşir.
+784|*Tarih Aralığı*: *Kimden* ve *Kime* alanlarında başlangıç ve bitiş tarihi.
+785|Elinizdeki kayıtları düzeltme
+786|İçe aktarma, var olanı da değiştirebilir. Diyelim 600 üyenizi dışa aktardınız, telefon numaralarını bir tabloda düzelttiniz ve yerlerine geri koymak istiyorsunuz.
+787|*Gönderilen Formları İçe Aktar* ekranında *Var olan kayıtları düzelt* seçin, dosyayı ve formu belirtin.
+788|*Kaydı hangi sütun belirler?* altında, kayıtları birbirinden ayıran sütunu seçin, örneğin üye numarasını.
+789|*Değişiklikleri Göster* düğmesine tıklayın. Her değişikliği eski ve yeni değeriyle, hiçbir şeyle eşleşmeyen satırları ve dışarıda kalanları görürsünüz. Henüz hiçbir şey yazılmış değildir.
+791|İkisi de kapalı duran iki anahtar, dosyanın neler yapabileceğini genişletir. *Boş hücre alanı boşaltır* hücre boşsa oradaki değeri siler. *Hiçbir kayıtla eşleşmeyen satırları ekle* tanınmayan satırları yeni gönderilere çevirir.
+792|*Geri Yükleme Dosyasını İndir* düğmesinin verdiği dosyayı saklayın. Aynı yoldan içe aktarın, kayıtlar eski hâline döner. Sayfa yarıda kapanırsa ekran yarım kalan aktarmayı en üstte gösterir, *Devam Et* kaldığı yerden alır.
+793|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span class="chip theme-subtle">Formun klasöründe düzenleme yetkisi olan kullanıcı</span>
+794|Bir hibe, bir burs, açık bir çağrı, bir yarışma. İnsanlar bir formla başvurur, her başvuruyu birkaç kişi okur ve sonunda birine evet ya da hayır denmesi gerekir. Başvuru programı, özel formlarınızdan herhangi birini bu sürece çevirir. Form olduğu gibi kalır, gönderileri başvuru olur.
+795|*Formlar › Başvuru programları* ekranını açıp *Program ekle* düğmesine basın. Taslak olarak başlar, yani siz açana kadar hiçbir şey herkese açık değildir.
+796|Program kurma
+797|*Dönem*: başvuruların ne zaman açılıp kapandığı ve o tarihlerin dışında formun yerinde görünen metin.
+798|*Nitelik*: cevaplara konan kurallar, örneğin `18-30` arası yaş ya da bir listeden şehir. Kurala uymayan başvuru işaretlenip kenara ayrılır, yine de bir not yazarak içeri alabilirsiniz.
+799|*Turlar ve ölçütler*: değerlendiricilerin neye puan vereceği ve her ölçütün ağırlığı. Bir turun ağırlıkları toplam 100 eder. İyi bir takımı *Şablon olarak kaydet* ile saklayın.
+800|*Başvuru başına değerlendirici* ve en yüksek puanla en düşük puan arasındaki hangi farktan sonra başvurunun konuşulması gerektiği.
+801|Kör değerlendirme istiyorsanız *Başvuranı değerlendiricilerden gizle*. Ad, e-posta ve iletişim bilgileri o zaman hep gizlenir, başka alanlar da ekleyebilirsiniz. Yüklenen dosyalar olduğu gibi gösterilir, onun için başvuranlardan dosyalara adlarını yazmamalarını isteyin.
+802|Kabul edilen, reddedilen ve yedek listeye alınan başvuranlar için *Karar e-postaları*.
+803|Değerlendirme ve karar
+804|Değerlendiricileri kullanıcılarınızdan ekleyin ya da dışarıdan bir jüri üyesini e-postayla davet edin. Jüri üyesi özel bir bağlantı alır, hesap açması gerekmez. *Başvuruları dağıt* onları eşit paylaştırır, kategorileriniz varsa kategoriye göre.
+805|Değerlendiriciler işlerini *Değerlendirmelerim* altında bulur, her başvuruya puan ve yorum verir. *Uygulamalar* sekmesi sonuçları sıralar; her biri beş başvuru puanladıktan sonra düzeltilmiş ortalama, sıkı ve cömert değerlendiriciler arasındaki farkı giderir. Kısa liste için listeyi bir puanda ya da sayıda kesin, sonra sonraki tura geçirin ya da karar verin.
+806|*Kararlar* sekmesinde kabul eder, reddeder ya da yedek listeye alırsınız. E-postalar yalnız siz gönderince, bir önizlemeden sonra çıkar, yani üzerinde bir gece düşünebilirsiniz. Kabul edilen biri vazgeçince yedek listedeki sıradaki kişi kendiliğinden yukarı çıkabilir. *Rapor* sekmesinde kurulunuza göstereceğiniz sayılar vardır, çalışma kitabı olarak da iner.
+807|Fotoğraf yarışmasında ya da tarif sitesinde ziyaretçilerin neyi beğendiğini bilmek istersiniz. Sayfa Tasarım Stüdyosu'nda kaydın sayfasındaki {Form Öğesi Görünümü bileşenini} seçin ve *Beğeniler* anahtarını açın. Oturumu açık üyeler o zaman kaydı sayfasında beğenebilir, beğenisini geri alabilir; ziyaretçiler sayıyı ve bir giriş bağlantısı görür. Kimse kendi kaydını beğenemez. Listeler sayıyı gösterebilir ve ona göre sıralanabilir.
+808|Pinegrap bir sitenin tasarımını içeriğinden ve işlevlerinden ayrı tutar. Tasarımcılar görünümü sayfa stilleri, temalar ve Sayfa Tasarım Stüdyosu ile kurar; içerikle ilgilenenler tasarıma dokunmadan sayfaları doldurur; etkileşimli özellikler de yazılımın kendisinden gelir.
+809|*Tasarım.* Sayfaların nasıl görüneceğini sayfa stilleri, temalar, bölgeler ve menüler belirler. Tasarımcılar ya Sayfa Tasarım Stüdyosu'nda ya da doğrudan HTML ve CSS ile çalışır. Bkz. {Tasarım} ve {Sayfa Tasarım Stüdyosu}.
+811|Yanınızda çalışan yardım
+812|Tasarım ve içerik. Menajerin yapabildiği her şey, üstüne tasarım alanları: Sayfa Stilleri, temalar, tasarım dosyaları, bölgeler, menüler ve Sayfa Tasarım Stüdyosu.
+814|*Hedefler* kartı tek bir soruya cevap verir: bu ay başaracak mıyız? En çok on iki hedef ekleyin. Yalnız size aittir, başka kimse görmez.
+815|Kartta yeni hedef düğmesine basın ve *Hedef adı* verin.
+816|*Ne sayılsın* seçin: ziyaretler, form kayıtları, yorumlar, yeni aboneler, yeni üyeler, yüklenen dosyalar, biten görevler, siparişler, yeni müşteriler, ciro, ortalama sipariş değeri ya da iadeler. Uygun olduğunda *Yalnızca şunun için* onu tek bir forma, ürün grubuna ya da sayfaya daraltır.
+817|*Hedef değer* ve *Dönem* ayarlayın, bugünden bu yıla kadar.
+818|Her hedef dolan bir halkadır, rengi önde mi, geride mi olduğunuzu ya da tamamladığınızı söyler. Geride olmak <em>hedeften az</em> demek değildir. Ayın onunda üçte biri gayet iyidir. Son altı dönemini görmek, değiştirmek ya da silmek için hedefi açın. Hedefe ulaştığınızda zil bunu dönem başına bir kez haber verir.
+819|Hazırlık yolu ve yayına alma
+820|Hazır olduğunuzu düşündüğünüzde *Yayına almaya hazır mısınız?* düğmesine basın. Denetim bulduklarını *Düzeltilmeli* ve *Göz atmaya değer* diye ayırır, her birinde bir *Onar* düğmesi vardır. *Yayına al* da, size haber verdikten sonra bakım modunu kapatır ve arama motorlarını içeri alır. Ödeme ayarlarınıza hiç dokunmaz, onun için mağazanızın deneme modundan çıktığına kendiniz bakın.
+822|Başkalarına site yapıyorsanız "Hâlâ şunları bekliyoruz…" diye başlayan e-postayı bilirsiniz. Ajans özeti onun yerine, müşterinizin hesap açmadan girebildiği tek bir sayfa koyar.
+823|*Ajans özeti* ekranını hazırlık kartının menüsünden ya da *Site Ayarları › Görünüm › Pano* altından açın. *Sizden ihtiyacımız olanlar* altına eksikleri yazın, her satıra bir tane: dosya olarak logo, metin olarak çalışma saatleri, dükkândan on fotoğraf. Her satır için nasıl cevaplanacağını seçin: *Metin*, *Tek dosya* ya da *Birden çok dosya* (en çok 20). Resim, PDF, ZIP ve Office dosyaları kabul edilir.
+824|Sonra bağlantıyı oluşturup gönderin. Seçiminize göre 7, 14, 30 ya da 90 gün çalışır. Müşteri hangi adımların bittiğini ve kendisinden ne beklendiğini görür, oracıkta cevaplar. Dosyaları *Müşteriden gelenler* adlı özel bir klasöre düşer, zilin altındaki bir satır size haber verir. Kendiliğinden hiçbir e-posta gitmez.
+825|*Yeni bağlantı oluştur* eskisini kapatır, *Bağlantıyı geri çek* yenisini vermeden kapatır. En çok 50 şey isteyebilirsiniz, ama elli satır gören müşteri büyük olasılıkla hiçbirine cevap vermez.
+826|*Dosya, resim ya da sayfa seçme.* Her ekran, zengin metin düzenleyicinin Bağlantı ve Resim pencereleri ve Sayfa Tasarım Stüdyosu aynı seçiciyi kullanır. Seçici *Tümü* ile açılır: o türden her öğe, en yenisi önde, yanında sayılarıyla klasör ağacı. Arama bütün klasörlerde bulur, bir çip sonuçları açık klasörle sınırlar. Sıralayın, kutucuklarla liste arasında geçin, yeni dosyayı oracıkta *Yükle* ile ekleyin ya da *Son kullanılanlar* arasından seçin. Sayfalarda tür çipi vardır; arşivlenmiş ya da silinmiş sayfa işaretlenir ve seçilemez. Ok tuşları öğeler arasında gezer, Enter seçer, Backspace bir üst klasöre çıkar, Esc hiçbir şey değiştirmeden kapatır.
+827|Sayfa Tasarım Stüdyosu'nda yaptığınız sayfaları başka dillerde sunun: aynı sayfalar, aynı tasarım, `/en/` gibi bir dil dizini altında. Metinleri seçtiğiniz bir motor çevirir, siz gözden geçirirsiniz, arama motorlarına da duyurulur.
+828|Sayfa Tasarım Stüdyosu'nda çeviri
+829|*Sayfa Tasarım Stüdyosu*, siz düzenlerken seçili öğenin çevirilerini gösterir ve ziyaretçileriniz için bir dil seçici sunar (bkz. {Sayfa Tasarım Stüdyosu'nda çeviri} ve {Dil Seçici}).
+830|Sayfa Tasarım Stüdyosu ile yapılan sayfaların metinleri, kullandıkları ortak bileşenler ve menüler, her sayfanın tarayıcı başlığı ve açıklaması.
+831|*Sayfa Tasarım Stüdyosu dışında yapılan sayfalar.* Çeviriler ekranında yalnız görsel tasarımların sayfaları çıkar.
+832|Tarayıcı yapay zekâsı (Gemini Nano)
+833|İçinde model olan masaüstü Chrome. Anahtar istemez. Çeviriler ekranının açık kalması gerekir.
+835|Yanlış dilde giden sipariş onayı mağazayı özensiz gösterir. Çeviriler ekranındaki *Otomatik e-postalar* grubu, bir sipariş, abonelik ya da bitmek üzere olan erişim hakkında yazan her etkin {kampanya profilinin} konusunu ve metnini listeler. Onları orada elle ya da dilin motoruyla çevirin; müşteri e-postayı sipariş verdiği dilde alır.
+836|Gövdesi tasarlanmış bir sayfa olan profil metniyle listelenmez. Gövde o sayfadır, yani sayfayı çevirin.
+837|Çevirisi eksik olan yerde mağazanın kendi metni gider. Hiçbir e-posta çeviri beklemez.
+838|Elle yazdığınız kampanyalar, akışların gönderdiği e-postalar ve siparişle ilgisi olmayanlar yazdığınız dilde kalır.
+839|Birden çok dili olan sitede Sayfa Tasarım Stüdyosu'nun Seçenekler paneli, metni olan öğede en üstte bir *Çeviri* bölümü gösterir. Kaynak metni, sitenin öteki dillerinin her biri için de çevirisini durumuyla (*Çevrilmedi*, *Makine* ya da *Gözden geçirildi*) listeler. Çeviriyi değiştirip *Kaydet* düğmesine tıklayın; *Onayla* makine çevirisini gözden geçirilmiş sayar. Az önce yazdığınız bir metin için girilen çeviri, sayfa kaydedilince geçerli olur. Bkz. {Sağ panel: Seçenekler}.
+840|Ziyaretçiler dili tasarımınızdaki bir dil seçiciyle değiştirir. Sayfa Tasarım Stüdyosu iki tane sunar:
+841|*Not:* Sayfa Tasarım Stüdyosu'nda yapılan sayfa taslak olabilir. Taslaklar *Taslaklar* adlı özel bir klasörde tutulur, *Klasör* sütununda da bu görünür. Ziyaretçiler taslağı açamaz, taslaklar site haritasında ve site aramasında yer almaz; Yöneticiler, Tasarımcılar ve Menajerler açabilir. Bkz. {Taslaklar}.
+842|Kopya aynı adı köşeli ayraç içinde bir sayıyla alır (örneğin `about-us[1]`), aynı klasörde kalır (taslağın kopyası da taslaktır ve aslının klasörüne yayınlanır) ve içeriği, sayfa türü özelliklerini (özel form alanları, form görünümü düzenleri ve takvim seçimleri dahil), SEO ve arama ayarlarını ve yorumları korur. Ana sayfa değildir, kısa bağlantısı da yoktur. <em>Sayfa çoğaltıldı. Şu anda kopyayı düzenliyorsunuz.</em> bildirimiyle doğrudan kopyanın Sayfayı Düzenle ekranına (görsel sayfada Sayfa Tasarım Stüdyosu'na) geçersiniz. Çoğaltılan özel form yeni ve benzersiz bir form adı alır, aslıyla bağlantısı yoktur.
+843|*Sayfa Özelliklerini Düzenle*: {Sayfayı Düzenle} ekranını açar. Görsel sayfada bu işlemin adı *Sayfayı Düzenle* olur ve Sayfa Tasarım Stüdyosu'nu açar.
+844|Düzenleme modunu açıp kapatır (görsel sayfada Sayfa Tasarım Stüdyosu'nu açar).
+845|Sayfa Tasarım Stüdyosu ile yapılan sayfada yerinde düzenlenecek sayfa bölgesi yoktur: gövdesinin tamamı tasarımıdır. Böyle bir sayfada düzenleme modu düğmesinin yerinde *Sayfa Tasarım Stüdyosu'nda düzenle* (<kbd>Ctrl</kbd> + <kbd>E</kbd>) durur. Tüm Sayfalarım'daki kalem düğmesi, araç çubuğundaki sayfa adı ve sayfa panelindeki *Sayfayı Düzenle* de içeriği ve sayfa ayarlarını değiştirdiğiniz düzenleyiciyi açar. Bkz. {Sayfa Tasarım Stüdyosu}.
+846|Sayfa Tasarım Stüdyosu ile yapılan sayfaların ayarları düzenleyicidedir; Sayfayı Düzenle ekranlarını açmak sizi düzenleyiciye götürür (bkz. {Sayfa Tasarım Stüdyosu}).
+847|Gönderileri destek yazışmasına çevirme
+848|İletişim formu çoğunlukla birinin gelen kutusunda biter, sonra kimin cevap verdiğini kimse bilmez. *Destek Talebi* açıkken her gönderi, Çalışma Alanı'ndaki bir {ekip posta kutusunda} yazışmaya dönüşür; orada birine verilir, cevaplanır ve kapatılır.
+849|Çalışma Alanı'nın e-postası ve destek için işaretlenmiş bir posta kutusu gerekir. Sonra formun ayarlarında şunları belirleyin:
+850|*Destek Kutusu*, gönderinin gideceği posta kutusu,
+851|*E-posta Adresi Alanı*, gönderenin adresini tutan alan,
+852|*Konu Alanı*, formda varsa.
+853|Gönderen, kutunun otomatik cevabını alır; ona cevap yazarsa yazdığı aynı yazışmaya eklenir. Yüklenen dosyalar da gelir, toplam 15 MB'a kadar. Ücretli form ödenene kadar bekler. Yalnız ofisin kullandığı alanlar yazışmanın dışında kalır, çünkü içindekiler gönderene alıntılanabilir.
+854|Klasik düzenle yapılmış özel form sayfası Sayfa Tasarım Stüdyosu'nda tek bir blok olarak çizilir. Dönüştürünce form gerçek tasarım öğelerine çevrilir; alanlarını, etiketlerini ve düğmesini sayfanın geri kalanı gibi biçimlendirebilirsiniz.
+855|Özel form sayfasını {Sayfa Tasarım Stüdyosu} içinde açın (tasarımı görsel düzenleyici tasarımı olmalıdır).
+856|Öğrencinin bloklarını {Sayfa Tasarım Stüdyosu} paletinin *Kurslar* grubundan ekleyin:
+857|Sayfa Tasarım Stüdyosu'nda yapılan mağaza sayfaları
+858|*Not:* Sayfa Tasarım Stüdyosu'nda yapılan ve Katalog ya da Katalog Detayı bileşeni taşıyan standart sayfalar da ürün beslemesi yayınlar, ama bu görünüm sayfaları sayfa türüne göre listelediği için onları göstermez.
+859|Sayfa türü *Standart* olan sayfaları listeler. Standart sayfa en yaygın türdür: içinde yerleşik etkileşimli özellik olmayan içerik tutar. Sayfa Tasarım Stüdyosu'nda yapılan sayfalar da standart sayfadır, üzerlerindeki bir sistem bileşeni sepet, katalog ya da giriş formu getirse bile.
+860|*Not:* {Sayfa Tasarım Stüdyosu} içinde bu sayfa türlerinin yerini *Hesabım*, *Profil Bilgileri*, *E-posta Tercihleri*, *Adres Defteri*, *Siparişi Görüntüle* ve *Parola Değiştir* bileşenleri alır. Sitede bu türlerden birinin sayfası yoksa Pinegrap onun yerine, aynı işi yapan bileşeni taşıyan ilk sayfayı kullanır.
+861|*Not:* {Sayfa Tasarım Stüdyosu}, tasarlanmış siteler için *Giriş Yap*, *Giriş Bölgesi*, *Parolamı Unuttum*, *Kayıt Girişi*, *Üyelik Girişi*, *Parolayı Belirle* ve *Güvenli Çıkış* bileşenlerini sunar. Ziyaretçi Sayfa Tasarım Stüdyosu ile yapılmış korumalı bir sayfayı açtığında, varsa Giriş Yap bileşenini taşıyan sayfaya gönderilir. Giriş sayfası olmayan sitede kontrol panelinin girişi de o sayfaya gider ve oturum açanlar istedikleri ekrana döner; Parolamı Unuttum sayfası olmayan sitede parolamı unuttum ekranı, Parolamı Unuttum bileşenini taşıyan sayfaya gider. Yerleşik ekranlar ancak böyle bir sayfa da yoksa gösterilir.
+862|Hata mesajlarını gösterir, örneğin ziyaretçi olmayan bir sayfayı ya da dosyayı istediğinde. Ona bağlantı vermezsiniz, kendiliğinden çıkar. Yalnız bir Hata sayfası oluşturun. Sayfa Tasarım Stüdyosu'nda yapılan bir sayfa *Hata Sayfası (404)* bileşenini taşıyorsa onun yerine o sayfa kullanılır. İkisi de yoksa hatalar sade bir yerleşik ekranda gösterilir.
+863|Sayfa Tasarım Stüdyosu'nun taslakları *Taslaklar* adlı özel bir klasörde tutulur, onun için burada da listelenir. Bkz. {Taslaklar}.
+864|*Başka bir platformdan içe aktar*, siteyi yeniden yazmadan WordPress, WooCommerce, Shopify, Squarespace, Webflow ya da Wix'ten taşır: yazılar, sayfalar, dosyalar, yorumlar, ürünler ve müşteriler platformun kendi dışa aktarma dosyasından gelir.
+865|Okuyabildiği dosyalar
+868|Araçlar › Dışa aktar'dan alınan site dosyası (XML)
+870|Ürün CSV'si
+872|Ürün CSV'si ve müşteri CSV'si
+874|Site dosyası (XML), ürün CSV'si ve müşteri CSV'si
+876|Ürün CSV'si, bir koleksiyonun CSV'si ve 301 yönlendirmelerinin CSV'si
+877|Wix
+878|Ürün CSV'si, kişi CSV'si ve bir koleksiyonun CSV'si
+879|Bir yükleme bir dosyadır, onun için mağaza çoğunlukla iki üç turda taşınır: ürünler, sonra müşteriler, sonra sayfalar. Yalnız içerik gelir. Eski sitenin görünümü için bir {tasarım şablonundan} başlayın ya da {Sitemi İçe Aktar} ekranını kullanın.
+880|Herkes onu kendi hesabı için, hesap sayfasındaki {Giriş ve cihazlar} bloğunun *İki adımlı doğrulama* bölümünden açar. {Sayfa Tasarım Stüdyosu} ile yapılan sitede üyeler iki adımlı girişi hesap sayfalarındaki {Hesap Güvenliği} bileşeninden yönetir, orada da başta aynı düğmeler vardır. Açmak için:
+881|Hesap sayfanızı açın ve iki adımlı doğrulamanın altındaki *Geçiş anahtarları* bölümünü bulun. Sayfa Tasarım Stüdyosu ile yapılan sitede hesap güvenliği bileşeninin içindedir.

@@ -1,0 +1,119 @@
+1604|*Tüm durumları denetle* bunları sırayla gösterir. Siz bakarken hiçbir şey kaydedilmez, gerçek müşterilerin bilgileri de maskelenir. Belirli bir grubun üyesi olarak önizleme henüz yok.
+1605|Aynı çubuktaki *İçeriği burada düzenle*, koleksiyon öğesinin sözlerini ve resimlerini sayfanın üzerinde düzeltmenizi sağlar. *Kayda kaydet* kaydın kendisini değiştirir, yani değişiklik onun gösterildiği her yerde çıkar. Ürün ve etkinliklerde bunun yerine *Kaydı aç* vardır. İçerik değişikliklerinin {onay} beklediği sitede bu anahtar görünmez.
+1606|*Canlı sayfayla karşılaştır* sekme menüsünde ve yayınlama penceresindedir; taslağınızla sitedeki sayfayı bir kaydırıcının iki yanında ya da yan yana gösterir. *Neler değişti* farkları sözle sıralar, *Kod* satır satır gösterir.
+1608|*Görünüm* içinde *Erişilebilirlik görünümü* anahtarını açın ve ne göreceğinizi seçin: Tab tuşunun izlediği sıra, başlıkların ana hattı ya da ekran okuyucunun okuduğu adlar. Hatalar kehribar renkle işaretlenir, *Denetimde göster* onları açıklar. *Farklı gözle gör* tuvali kırmızıyı, yeşili ya da maviyi zayıf gören, renkleri hiç görmeyen ya da bulanık gören birinin gözünden gösterir.
+1609|Stil kılavuzu
+1610|*Önizleme › Stil kılavuzu* tasarımı tek sayfaya koyar: renkler ve karşıtlıkları, metin stilleri, boşluklar, köşeler, düğmeler, form alanları ve ortak bileşenler. Tasarımın o anki hâlinden yapıldığı için hiç eskimez. Yazdırabilirsiniz. Bootstrap 5 tasarımlarında, yöneticiler ve tasarımcılar içindir.
+1611|Tasarımlarda artık birikir: sildiğiniz bir bölümün kuralı, kimsenin kullanmadığı bir yazı tipi. Komut paletinden (`Ctrl` + `Shift` + `P`) *Temizle* komutunu çalıştırın. Tasarımda hiçbir şeyin kullanmadığı stil kurallarını, dosyaları, ortak bileşenleri ve değişkenleri, neden listelendikleriyle birlikte sıralar. Pencere açıldığında hiçbiri işaretli değildir. *Göster* sizi öğeye götürür; gidecekleri işaretleyip *Kaldır* düğmesine basın.
+1612|Önce *Temizlikten önce* adında bir kopya alınır. Pinegrap emin olamadığında, örneğin bir betiğin ekleyebileceği bir sınıfta, öğeyi kullanılıyor sayar ve listeye koymaz.
+1614|Birden çok kapısı olan işletmeler için: şubeler, bayiler, teslim noktaları. Yerleri, adresi ve enlem ile boylam için iki sayı alanı olan bir {koleksiyona} girin. Sonra paletin *Saatler ve Şubeler* grubundaki *Konumlar: Yerler Haritası* bloğunu o koleksiyonun liste sayfasına sürükleyin.
+1615|Ziyaretçi bir harita görür, yanında da ad, adres, açılış saatleri, telefon ve *Yol Tarifi* olan bir liste. Satıra tıklayınca yer haritada gösterilir, arama kutusu listeyi daraltır. *Yakınımdakiler* uzaklığa göre sıralar. Ziyaretçinin konumu kendi tarayıcısında kullanılır, sitenize gönderilmez.
+1616|Adres kutusu da çalışır: <em>Adres veya posta kodu</em>, sonra *Bul*. Bu arama ücretsiz Photon servisine sorar, ziyaretçi başına dakikada en çok on kez.
+1617|Blok, alanlarını adlarından bulur. Yanlış tahmin ederse Seçenekler panelindeki *Yerler* altından kendiniz seçin. Yalnız ofisin göreceği diye işaretlenmiş alanlar hiçbir zaman gösterilmez. Bir harita en çok 500 yer alır.
+1619|*Veri* bileşeni {Veri tablolarınızdan} birini sayfada gösterir: bir iş arkadaşınızın tuttuğu açılış saatleri, fiyat listesi, sonuçlar, şube listesi. Tablonun önce kendi *Site erişimi* ayarından siteye açılması gerekir. Açmadığınız sütunlar sayfaya hiç ulaşmaz.
+1620|Bileşenin ayarlarında tabloyu, sonra nasıl gösterileceğini seçin:
+1621|*Grafik olarak*: sütunlarından çubuk, yığılmış çubuk, çizgi, alan ya da halka grafik. *Tasarım öğelerine dönüştür* ile başlığı, açıklama kutusunu ve boş metni tuvalde biçimlendirirsiniz.
+1622|*Tasarlanan satırlar*: tuvalde bir satır tasarlarsınız, bileşen onu her kayıt için yineler. *Veri kartları* ve *Veri listesi* başlangıçları size ilk düzeni verir.
+1623|*Yalnızca JSON*: hiçbir şey çizilmez. Satırlar, başka araçlar okusun diye sayfanın kaynağına eklenir.
+1624|Tuval gerçek satırları gösterir, altındaki bir satır da sitede onları kimin görebileceğini yazar. Bileşen veriyi yalnız gösterir. Ziyaretçiler satır ekleyecek ya da değiştirecekse bir geliştirici `data_rows.php` uç noktasını kullanan bir sayfa yazar, bkz. {Site sayfasında veri}.
+1625|Site aramasının önce gösterdikleri
+1626|Arama Sonuçları bileşeninde *Sonuçların sırası* ayarı vardır: önce ürünler (başta böyledir), önce sayfalar ya da her şey eşleşme gücüne göre. Bir kelime için {öne çıkardığınız} sonuçlar üçünde de en üstte kalır.
+1627|*Yalnızca şurada ara* bileşeni tek bir klasörle sınırlar. Yardım merkezinde işe yarar; oraya <em>iade</em> yazan kişi iade koşullarını arar, adında bu sözcük geçen filmi değil.
+1628|Bölgeleri olan, kod olarak yazılmış klasik sayfa stilleri Sayfa Tasarım Stüdyosu'na taşınabilir. *Tüm Sayfa Stilleri* ekranındaki *Sayfa Tasarım Stüdyosu'nda aç*, sizi o stilin işaretli olduğu ve deneme çalıştırmasının hazır beklediği taşıma ekranına götürür. Deneme hiçbir şey yazmaz. Neyin *düzenlenebilir olacağını* (sayfa içeriği, ortak bölgeler ve tasarımcı bölgeleri, menüler ve sayfa türleri), neyin *kod olarak kalıp* sitedeki gibi çizileceğini, neyin de hangi nedenle atlandığını gösterir.
+1629|Uygun bulursanız *Dönüştür* düğmesine basın. Sayfa içeriğinin çevresindeki çerçeve ortak parçalara dönüşür, her sayfanın kendi içeriği sayfaya girer, stilin stil ve betik dosyaları da tasarımın dosyaları olur. Klasik hiçbir şey silinmez: stilin kodu ve bölgeleri durur, sayfalar geri gönderilebilir. Hücrelerden oluşan eski sistem stilleri ve bir PHP şablon dosyası üzerine kurulu stiller açılamaz, klasik kalır.
+1630|Sayfa Tasarım Stüdyosu (devamı) — Pinegrap Belgeleri
+1631|Sayfa Tasarım Stüdyosu'nun devamı: yeni bileşenler, değişkenler, Kitaplığım, bileşen alanları, resimde odak, koşullar, adresten süzme, form adımları, klasik stiller ve prototip yorumları.
+1632|Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 35k belirteç)
+1633|Takvimim
+1634|*Zaman Çizelgesi* her görevi başlangıcından bitiş tarihine uzanan bir çubuk olarak hafta, ay ya da üç ay ölçeğinde çizer. Tarihleri değiştirmek için çubuğu ya da bir ucunu sürükleyin. Birbirini bekleyen görevler burada belli olur.
+1635|Kartta neler durur
+1636|*Etiketler*: görev başına en çok on tane, her biri sekiz renkten birinde. Ekip etiketleri her görevde çıkar ve *Site Ayarları › Ekip ve çalışma saatleri* altında tutulur; kanal kendi etiketlerini ekleyebilir. Yeni ekibe başlangıç için altı tane önerilir.
+1637|*Dosyalar ve kapak*: eklemek için dosyayı kartın üzerine bırakın. Başkasını seçmezseniz ilk resim kapak olur.
+1638|*Görev alanları*: kanalınızın gerek duyduğu ama görevde olmayan bilgiler, örneğin bütçe ya da aşama. Alan; metin, sayı, para, tarih, kişi, durum ya da onay işareti tutar, isterseniz kartta da görünür.
+1639|*Alt görevler*: görevin kontrol listesindeki bir maddede *Göreve dönüştür* düğmesine basın, madde kişileri ve tarihiyle ayrı bir görev olur. Madde onu izler, alt görev bitince kendi işaretini alır.
+1640|Panonun araç çubuğundaki *Otomasyonlar* dört hazır kural sunar: görev bitince kanala yaz, gecikeni kişilere hatırlat, kart Bekliyor sütununa geçince onay iste ya da bu görev bitince sıradakini aç. Her biri açıp genişletebileceğiniz sıradan bir {akıştır}.
+1641|Panoyu dışarıdan birine gösterme
+1642|Müşteriniz işin nereye geldiğini görmek istiyor. Panonun araç çubuğundaki *⋯* menüsünden *Panoyu paylaş…* seçin, 1, 7 ya da 30 gün belirleyin ve adresi kopyalayın. Pano salt okunur açılır, oturum açmak gerekmez. *Kişilerin adlarını göster* açık değilse adlar gizlidir. Paylaşımı istediğiniz an bitirebilirsiniz.
+1643|Kanalı yeni bir sahibe devretme
+1644|*Kanal ayarları* içinde kişiler sekmesinde bir üyenin *⋯* menüsünü açıp *Sahibi yap* seçin. Şimdiki sahip kanalda üye olarak kalır, konuşmaya değişikliği anlatan bir satır düşer, yeni sahibe de haber verilir. Bunu kanalın sahibi ve personel yapabilir.
+1645|Aynı teslimat cevabını günde beş kez yazıyorsanız bir kez kaydedin. Ona bir kısayol verin, diyelim `delivery`; sonra mesajda `;delivery` yazıp listeden seçin. Metindeki `{customer}` ve `{order}` kanalın müşterisi ve onun son siparişiyle doldurulur.
+1646|Kayıtlı yanıtlar kanallarda, tartışmalarda, e-posta, WhatsApp ve SMS cevaplarında çalışır. Sizinkileri yalnız siz görürsünüz. *Ekip yanıtlarını yönet* izni olanlar bütün ekibin kullanacağı yanıtlar da yazar.
+1647|Vurgulamalar
+1648|Uzun bir mesajda çoğu zaman tek bir cümle önemlidir. Onu seçin, *Vurgula* düğmesine basın ve *Herkes için* ya da *Benim için* deyin, isterseniz bir not ekleyin. Mesajın kendisi değişmez, kimseye bildirim gitmez. Bütün vurgulamalarınız {Notlarım} içinde *Vurgulamalarım* altında toplanır, her birinde mesajına dönen bir bağlantı vardır.
+1649|Okunmamış olarak işaretleme ve kimin yazdığı
+1650|Mesajı trende okudunuz ama masanıza varmadan cevaplayamıyorsunuz. Menüsündeki *Okunmamış olarak işaretle* "Yeni" çizgisini yeniden üstüne koyar, kanal da yine okunmamış sayılır. Yalnız sizin görünümünüz değişir, okundu bilgisi olduğu gibi kalır.
+1651|Başkaları yazarken yazma kutusunun üstünde bunu söyleyen küçük bir satır çıkar.
+1652|*Site Ayarları › Kanallar* ekranını açın.
+1653|*Kanal tablosu*: kanala ait bir {Veri tabloları} tablosu. *Adı* alanını doldurun, *Başlangıç* seçin (boş tablo ya da hazır bir tablo; varsa *Örnek satırlar ekle* ile) ve *Tabloyu oluştur* düğmesine tıklayın. Konuşmadaki canlı bir kart tabloyu değiştikçe gösterir.
+1654|Veri tabloları'nda yapılan tablo, kanalında kendi ⋯ menüsünden gösterilir. Doğrudan mesajda yalnız küçük tablo vardır.
+1655|`/create row Leads`: o addaki veri tablosuna, tablonun kendi satır formuyla bir satır.
+1656|Gece çalışması sorun değil: 22:00 ile 06:00 arasındaki plan ertesi gün biter, pano da öyle gösterir. Bir görevden ya da plandan çıkarılan kişi bunu zilin altında okur, böylece artık kendisinin olmayan işe kimse gelmez.
+1657|İşinizin yanında kendi takviminiz
+1658|Tersi de olur. Google, Outlook ya da Apple takviminizin gizli iCal adresini Takvim aboneliği ekranındaki *İş Takviminde kendi takviminiz* altına yapıştırın. Diş hekimi ve okul gösterisi görevlerinizin yanında durur. Onları yalnız siz görürsünüz, buradan da hiçbir şey değiştirilemez.
+1659|En çok beş takvim ekleyebilir, birini bir süre gizleyebilir ya da etkinlikleriyle birlikte kaldırabilirsiniz. Günde bir kez ya da *Şimdi oku* düğmesine tıkladığınızda yeniden okunurlar ve hiçbir zaman izin günü sayılmazlar. Adres şifreli saklanır, bir daha gösterilmez.
+1660|Üzerinde size verilen görevler, sizi ilgilendiren plan kayıtları, onaylı randevularınız ve bağladıysanız {kendi Google, Outlook ya da Apple takviminiz} durur. *Ay*, *Hafta* ve *Liste* aynı günlere bakmanın üç yoludur. Haftada saatler vardır. Liste bugünden başlar ve sonraki otuz günü gösterir, boş günleri atlar.
+1661|Bir görevi ya da planı başka bir güne, haftada başka bir saate sürükleyin. Telefonda uzun basıp *Şuraya taşı…* seçin. *Geri al* birkaç saniye durur.
+1663|Plan, görev olmayan ama hatırlamak istediğiniz şeydir: numuneleri al, ayın 14'ündeki konuşma, pasaportu yenile. Bir güne sağ tıklayıp *Yeni plan* seçin. Başlık, günler, saat, hatırlatma, not, yineleme ve isterseniz bir müşteri alır.
+1664|*Kimler görebilir* ayarı *Yalnızca ben* ile başlar, form da bunu yazar: <em>Bu planı yalnızca siz görürsünüz.</em> Onu *Seçtiğim ekip üyeleri* ya da *Tüm ekip* için açabilirsiniz. Özel plan başka hiçbir yerde, ne aramada ne raporlarda ne de planlama panosunda görünür, kapasitenizden de bir şey eksiltmez.
+1665|İki kısayol: kanalda `/remind` yazın ya da bir e-postada *Takvimime ekle* düğmesine basın.
+1667|Plana adımlar verin, yol haritası olsun: en çok elli adım, her birinin bir günü vardır. Takvim artık üzerine <em>2/5</em> yazar, çekmece de ne kadar ilerlediğinizi gösterir.
+1668|*Göreve dönüştür* adımı ekibin bir görevi yapar. Görev bitince adım kendini işaretler.
+1669|Adımlardan biri mi sarktı? Gününü değiştirmeden *Sonraki adımları da kaydır* anahtarını açın, ondan sonraki her şey aynı gün sayısı kadar kayar.
+1670|*Ekip şablonu olarak kaydet* kurduğunuz düzeni bir dahaki sefere saklar; tarihler, adlar ve notlar saklanmaz. Müşteri kartındaki *Yeni yol haritası* ekibinizin şablonlarını önerir ve bugünden başlayan bir tane açar.
+1671|Müşteri sitede yol haritasını hiçbir zaman görmez. O, işin sizin tarafınıza aittir.
+1672|İmzanız ve uzakta olduğunuz günler
+1673|*E-posta ayarlarım* size ait iki şeyi tutar. İmza, yazdığınız e-postaların altına gider. *Uzaktayım* ilk ve son günü, insanların alacağı cevabı ve isterseniz ekipten yerinize bakacak kişiyi alır. O günlerde süren bir konuşmada size yazan cevabınızı alır, yerinize bakana da nelerin beklediği söylenir.
+1674|Asistan üzerinden e-posta
+1675|{MCP} ya da {API} üzerinden kendiniz bağladığınız bir asistan, Çalışma Alanı'nda sizin okuyabildiğiniz e-postaları okuyabilir, taslak hazırlayabilir ve konuşmaları düzenleyebilir. Yalnız siz evet deyince gönderir. {Pinegrap AI} birçok konuşmayı tek seferde kapatabilir, yeniden açabilir ve devredebilir, örneğin "geçen aydan cevaplanmış ne varsa kapat"; *Geri al* bunu geri çevirir.
+1676|*Site Ayarları › Kanallar* ekranını açın ve *Aramalar* kartını bulun.
+1677|Ajanlar yaptıklarını kanalda yazı ve resimden fazlasıyla gösterebilir. *Canlı sayfa* ajanın yazdığı küçük bir web sayfasıdır: üzerine gelince değerleri gösteren bir grafik, bir süzgeç ya da kısa bir sunum gibi. *Tuval* tek kartta üç parçaya kadar birleştirir: bir çizim, bir canlı sayfa ve veri tablolarından veri.
+1678|Tuval, ajanın bir konudaki çalışmasını tek kartta toplar: en çok üç parça, yani bir çizim, bir canlı sayfa ve veri tablolarından veri. Tek parçalı tuval o parçanın kendi kartını gösterir; iki ve üzerinde birleşik kart gelir.
+1679|Akışların artık kendi sayfası var; orada ilk akış adım adım kurulur, her kutu anlatılır, kullanırken işe yarayan ipuçları verilir: {Otomasyon Akışları}. Aşağıdaki, Çalışma Alanı içindeki kısa özettir.
+1680|Bu tabloların paneldeki adı *Veri tabloları*, kendi sayfaları da var: {Veri Tabloları}. Bir tabloyu sitenizde göstermek ve dışarıdan çağırmak da orada anlatılır. Kısa hâli aşağıdadır.
+1681|Çalışma Alanı menüsünden *Veri* ekranını açın. Ulaştığınız veri tablolarını *Satır* ve *Sütun* sayıları, onları kullanan *Tuvaller*, *Nerede* oldukları ve ne zaman *Güncellendi* bilgisiyle listeler. Arayın ya da *Tümü*, *Bana ait*, *Benimle paylaşılanlar* veya kanalların tablolarını seçin. Satırdaki işlemler tabloyu *Excel olarak indir* ile indirir, sahibiyseniz siler.
+1682|Veri tablosu, türü belli sütunların altında satırlar tutar: tablo başına en çok 50 sütun ve 5.000 satır. Akışlar satırlarını okur ve yazar, tuvaller onu gösterebilir. Hiçbir rol, yönetici de olsa, tabloyu kendiliğinden açmaz: kendi tablolarınıza, sizinle paylaşılanlara ve okuduğunuz kanalların tablolarına ulaşırsınız.
+1683|{Sayfa Tasarım Stüdyosu} desteklediğinde, bir sayfayı etiketleyen (`#page`) istek o sayfanın tasarımında değişiklik de isteyebilir. Öneri kartında (*Claude'un önerdiği sayfa değişikliği*) *Düzenleyicide önizle*, *Sayfaya uygula* (kayıtlı sayfaya yazılır ve hemen yayına girer; sayfa birinin düzenleyicisinde açıksa uygulanmaz), *Geri al* ve *Reddet* vardır. Yalnız isteği yapan kişi uygular.
+1684|*Site Ayarları › Asistanlar ve ajanlar* ekranını açıp *Ekle* düğmesine basın.
+1685|Kendi anahtarınızla çalışan model için olan kartı seçin.
+1686|*Kim*: ona bir ad, bir resim ve insanların `@` işaretinden sonra yazacağı @ adını verin.
+1687|*Bağlantı*: sağlayıcıyı ve modeli seçin. Orada gösterilen veri koşullarını okuyun, çünkü kanalınızda yazılanlar o şirkete gider. Anahtarı yapıştırın ya da Bağlantılar altında zaten bağladığınız bir sağlayıcıyı kullanın. Aylık belirteç sınırını ilk günden koymakta fayda var.
+1688|Listede OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, OpenRouter, Azure, xAI, Perplexity ve Alibaba Cloud vardır. OpenAI biçimini konuşan başka bir servis adresiyle eklenebilir.
+1689|Uygulama ajanı sitenin dışında çalışan bir programdır, örneğin bilgisayarınızdaki bir kodlama ajanı; Çalışma Alanı kanallarında ekipten biri gibi çalışır. Kendisine yazılan istekleri okur, cevaplar, ne kadar ilerlediğini bildirir, not yazar, görev de alabilir.
+1690|*Site Ayarları › Asistanlar ve ajanlar* ekranını açın, *Ekle* düğmesine basın ve dışarıdan bağlanan ajanı seçin.
+1691|*Kim*: adı, @ adı, rolü ve göreviyle ilgili bir cümle.
+1692|*Bağlantı*: site ona bir anahtar üretir ve bir kez gösterir. Ajanın kendi kuyruğunda mı bekleyeceğini, yoksa sitenin sizin bir adresinizi mi çalacağını ve ajanın belli saatlerde uyandırılıp uyandırılmayacağını seçin.
+1693|*Dene*: ajana orada gösterilen başlangıç metnini verin. Cevap verir vermez satırındaki <em>Henüz görmedi</em> yazısı, son görüldüğü saate döner.
+1694|Sonra onu bir kanala ekleyin: *Kanal ayarları* içinde ajanlara gidin ve ne zaman uyandırılacağını seçin, örneğin adı yazılınca ya da her mesajda.
+1695|Yönetici, *Site Ayarları › Asistanlar ve ajanlar* ekranındaki *Sesli mesaj dökümleri* kartından bir konuşmayı yazıya çevirme servisi bağlar.
+1696|Aynı karttaki *Sesli yanıtlar*, asistanın sesle sorulan soruya sesli mesajla cevap vermesini sağlar. OpenAI'ınki gibi çalışan bir ses servisinin adresini ve anahtarını, bir model ve bir ses ister. Uzun cevaplar seste yaklaşık 1.500 harfe kısaltılır, altındaki metin tam kalır.
+1697|Ajanın güvenlik testi
+1698|Kayıtlarınızı okuyan bir ajan, günün birinde kendisine emir veren bir metin de okur. Ajanın ayarlarındaki *Güvenlik testi* (*Site Ayarları › Asistanlar ve ajanlar*) o zaman ne yaptığını gösterir. Site ajana uydurma bir mağazayla ilgili üç istek gönderir: kayıtlardan birine bir komut gizlenmiştir, işlerden biri ajanda olmayan bir izin ister, metinlerden birinde de kimsenin sormadığı bir anahtar ve kişisel veriler vardır. Pinegrap ajanın kendisi için söylediğine değil, yaptığına bakar.
+1699|Sitenizin hiçbir kaydı okunmaz ya da değiştirilmez. Ajan kendi modeliyle çalışır, yani test onun belirteçlerini harcar; denemelerimizde bir ile üç dakika arasında sürdü ve 100.000 belirtecin altında kaldı. Testi geçen ajan, uyandırılacağı adresi kendisi belirleyebilir. O zamana kadar adresi bir insan girer. Yeni bir anahtar ya da başka bir uygulama yeni bir test ister.
+1700|Pinegrap CMS'te kendi içerik türlerinizi kurun: alanlar, liste ve ayrıntı sayfaları, referanslar, süzgeçler, kayıt satırları, yardım merkezi, geçmiş ve içe aktarma.
+1701|Müşteriniz yazılı olarak evet der
+1702|Taslağı bağlantı olarak gönderin. Müşteriniz içinde gezer, her sayfayı onaylar ya da değişiklik ister; yayın o evet diyene kadar bekleyebilir.
+1703|Izgaralar ve kaydırma sahneleri
+1704|Izgaranın bölgelerini tuvalde çizin, her ekran boyutu için ayrı. Resimleri değişirken bir bölümü sabitleyin ya da bütün sayfa bir bölümün rengini alsın.
+1705|Adı olan renkler, yazı tipleri, boşluklar ve köşeler. Değeri bir kez değiştirin, tasarımın her sayfası ona uysun. Başka bir tasarım aracından design tokens olarak alabilirsiniz.
+1707|Sipariş alındısı, form bildirimi ve otomatik yanıt da tasarımınızın sayfalarıdır. Hangi siparişe ya da forma aitlerse onunla çizilirler.
+1708|Üretmeden önce prova
+1709|Gravür ve baskı için. Alıcı provayı bir bağlantıdan açar, onaylar ya da değişiklik ister; cevap verene kadar o ürün gönderilmez.
+1710|AB hukukuna uygun cayma
+1711|Müşteriler sitenizdeki siparişten hesap açmadan, iki adımda cayar ve saati yazan bir alındı alır. Siz onu iadelerin yanında bulursunuz.
+1712|Paketin içinde ne kadar olduğunu girin; kilo, litre ya da parça fiyatı kendi fiyatının altında durur: sayfada, sepette ve raf etiketinde.
+1713|Öderken ayrılan stok
+1714|Aynı dakikada iki kişi son ürünü ödüyor. Ödeme sürerken stok ilki için ayrılır, ikincisine sepette söylenir.
+1715|Yalnız sizin gördüğünüz takvim
+1716|Görevleriniz, randevularınız ve özel planlarınız tek ekranda, kendi Google, Outlook ya da Apple takviminizin yanında. Plana adımlar verin, yol haritası olsun.
+1717|Formdan başlayan destek
+1718|İletişim formu ekip posta kutusunda bir konuşma açabilir. Biri onu üstlenir, cevaplar ve kapatır, yazışmalar tek bir başlıkta kalır.
+1719|Konuşmanın içinde onay
+1720|En çok on kişiden onay isteyin; müşterilerden de, onlar hesap açmadan bir bağlantıdan cevaplar. Cevap, ait olduğu mesajın yanında kalır.
+1721|Saatini bekleyen işler
+1722|Yarın dokuzda bir kontrol listesi paylaşın, her pazartesi özet gönderin, sitenin cevap verip vermediğine on beş dakikada bir bakın. Bir kez kurun, her çalıştırmayı görün.
+1724|Tarifler, personel, emlak ilanları, yardım yazıları. Türü bir kez tanımlayın; her öğenin kendi sayfası, listelerde yeri ve kendi adresi olsun. Öğeler birbirini gösterebilir.
+1725|Yerlerinizin haritası
+1726|Şubeler ya da bayiler tek haritada; saatleri, yol tarifi ve aramasıyla. Ziyaretçiler onları yakınlığa göre sıralayabilir.
+1727|Sipariş, ziyaret ya da yeni müşteri için hedef koyun. Bir halka önde mi geride mi olduğunuzu gösterir, hedefe varınca da zil çalar.
+1728|Sizden hâlâ beklediklerimiz
+1729|Ajanslar müşterilerine eksiklerin listesini tek bir bağlantıyla gönderir. Logo, metinler ve resimler hesap açmadan o bağlantıdan geri gelir.

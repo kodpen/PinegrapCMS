@@ -1,0 +1,170 @@
+1|*İpucu:* {Sayfa Tasarım Stüdyosu} içinde *Reklam Bölgesi* bloğu eski olarak işaretlidir. Eldeki reklam bölgeleri sitede çalışmaya devam eder; yeni tasarımlar için düzenleyici, bir kez tasarlanıp bütün sayfalarda birlikte güncellenen *Ortak Bileşen* önerir.
+3|Hiçbir tarayıcı oturumu devreye girmez: API panel çerezlerini yok sayar, aynı tarayıcıda panele giriş yapmış olmak çağrıya bir yetki kazandırmaz. API, farklı kaynak (CORS) başlıklarını yalnız {İzin verilen tarayıcı kökenleri} altında listelediğiniz kökenlere gönderir, başta hiçbiri listeli değildir: API anahtarının yeri web sayfası değildir.
+4|İzin verilen tarayıcı kökenleri
+5|Başka adresteki bir web uygulaması ya da web sayfalarından yapılmış bir telefon uygulaması, siz kökenini yazana kadar API'yi çağıramaz. Uygulama Erişimi ekranındaki *İzin verilen tarayıcı kökenleri* kartı her satıra bir köken alır, örneğin `https://app.example.com`. Listedeki kökende duran bir sayfa o zaman API'yi bearer belirteciyle çağırabilir. Joker karakter yoktur. Liste boşken hiçbir web sayfası geçemez, sunucular ve yerel uygulamalar ise her zamanki gibi çağırır.
+6|Capacitor ve Tauri gibi kabuklar sayfalarını kendilerine ait sabit bir kökenden yükler: `capacitor://localhost`, `https://localhost`, `ionic://localhost`, `tauri://localhost` ya da `http://localhost`. Uygulamanızın kullandığını ekleyin. Listeyi yöneticiler ve tasarımcılar değiştirebilir.
+9|Tasarıma sayfa ekler, her zaman taslaklar klasöründe bir taslak olarak: boş ya da tasarımın başka bir sayfasının düzeniyle (`copy_from`). Onu bir kişi Sayfa Tasarım Stüdyosu'nda yayınlar; içini önerilerle doldurun.
+12|Çalışma Alanı e-postası: kişinin kendi bağladığı oturum için yazışmalar, taslaklar, gönderme ve hatırlatmalar.
+13|Veri tabloları: tablolar, sütunlar ve satırlar, bir de kendi anahtarı olan {site erişimi}.
+15|Başka bir çatıyla ya da bir uygulamada kendiniz kurduğunuz vitrin için, alışveriş yapanların tarayıcılarının çağırabildiği ayrı ve daha küçük bir API vardır: {Mağaza önyüzü API'si}.
+17|Amazon, kendi şirketinize ait özel bir uygulama ister. Onu Seller Central'ın Developer Central bölümünde kaydedin ve orada satıcı hesabınız için yetkilendirin. Sonra *Bağlantılar › Amazon* ekranını açın, istemci kimliğini ve istemci gizli anahtarını girin, Amazon'un verdiği yenileme belirtecini yapıştırın. Hemen denenir, bağlantı da ait olduğu bölgeyi söyler.
+18|Satış yaptığınız her ülke için satıcı kimliğinizle bir pazaryeri hesabı ekleyin. Ürün gruplarınızı Amazon'un ürün türleriyle eşleştirin. Amazon'un zaten bildiği ürün barkoduyla bulunur ve ona satış teklifi verirsiniz; katalogda olmayanı oluşturulabilir. Stok ve fiyat sırayla gönderilir, giderken ana para biriminizden çevrilir.
+19|Kendiniz gönderdiğiniz siparişler pazaryeri görevinin takvimine göre gelir. Amazon'un sizin adınıza gönderdikleri (FBA) alınmaz. Uygulamanızda Amazon'un alıcı verisi rolleri yoksa siparişler müşterinin adresi olmadan gelir ve bunu söyler.
+21|TikTok Shop, kendi şirketinize ait bir uygulama ister. TikTok Shop Partner Center'da, şirketinizin belgelerinin olduğu bölgede özel bir uygulama açarsınız, TikTok da çalışmadan önce onu inceler. Bu inceleme üç hafta ya da daha uzun sürebilir, o yüzden işe bununla başlayın.
+22|*Bağlantılar › TikTok Shop* ekranında uygulama anahtarını *İstemci kimliği* olarak, ayrıca uygulama gizli anahtarını ve *Service ID* değerini girin. Amerikan olanda açılmış bir uygulama için *Partner Center* seçeneğini ABD yapın.
+26|Her mağaza için bir pazaryeri hesabı ekleyin. *Bağlantıyı dene* mağazaları ve depoları okur; her birinden birini seçin, kaydedin ve yeniden deneyin.
+27|Tek bağlantı bütün mağazalarınıza yeter. TikTok Shop Brezilya, Fransa, Almanya, Endonezya, İrlanda, İtalya, Japonya, Malezya, Meksika, Filipinler, Singapur, İspanya, Tayland, Birleşik Krallık, Amerika Birleşik Devletleri ve Vietnam'da satış yapar. Türkiye bunların arasında değil.
+28|Ürün, grubu bir TikTok kategorisiyle eşleştirildiyse ve resmi ile ağırlığı varsa listelenebilir. En çok dokuz resim birlikte gider. TikTok her yeni ürünü denetler: onaylanana kadar yalnız stok gönderilir, fiyat ondan sonra gider. Fiyatlar gönderilirken ana para biriminizden çevrilir.
+29|Siparişler pazaryeri göreviyle gelir. Ödenmemiş olanlar ve TikTok'un beklettikleri serbest bırakılana kadar bekler. Paketi kendiniz gönderdiğinizde takip numarası TikTok'a bildirilir; TikTok'un kendi kargo firmasına verilen paketler orada zaten bilinir.
+30|TikTok, satıcılardan alıcıların bilgilerini uzun süre tutmamalarını ister. {Gizlilik merkezi} içindeki *TikTok Shop siparişleri* kuralı, siz açana kadar kapalıdır, teslimattan 30 gün sonra alıcının bilgilerini siparişten siler.
+32|Telefonda uzun bir parola yazmak zahmetlidir; geçiş anahtarıyla ya da Google ile giriş yapan hesabın parolası hiç olmayabilir. Paneldeki hesap menünüzden *Cihaz eşleştir* ekranını açın ve *Eşleştirme kodu göster* düğmesine tıklayın. Ekip uygulamasında *QR kodu tara* seçip kamerayı ekrana tutun. Uygulamada sizin adınıza, en çok hesabınızın yetkileriyle oturum açılır.
+33|Kod bir kez çalışır ve beş dakika sonra geçersiz olur; *Yeni kod* yenisini oluşturur, eskisini bitirir. Onu yalnız elinizde tuttuğunuz telefona gösterin. Oturum sonra cihaz listenizde durur; parolanızı değiştirmek ya da her yerden çıkış yapmak onu bitirir.
+34|Araç listesi, yapay zekâ uygulamasına neyi <em>çağırabileceğini</em> söyler. Beceri ise işin nasıl iyi yapılacağını anlatır. Sitenizin MCP sunucusu kendi on becerisini sunar; her biri adımları, sırayı ve tuzakları anlatan kısa bir metindir:
+36|MCP üzerinden becerileri destekleyen uygulama onları kendi bulur ve siz örneğin "Bugün iletişim formundan ne geldi?" diye sorunca doğru olanı seçer. Hiçbir şey açmanız gerekmez. Bu desteği olmayan uygulamanın elinde yine {kılavuz} vardır. Beceriler yalnız işi anlatır; neyin okunabileceğine ya da değiştirilebileceğine her zamanki gibi kişinin yetkileri ve uygulamanın izinleri karar verir.
+38|Geçişler, dokular ve diğer görünümler
+39|3B çizimler
+41|Boş tuvalde *Fotoğraf* düğmesi *Fotoğraflar* ile açılır. *Ücretsiz fotoğraflar* içinde arayın ya da Doğa veya Yemek gibi bir konuya basın, sonra yerleştirmek için bir resme basın. Fotoğraflar, açık lisanslı resimlerin dizini olan Openverse'ten gelir. Adı anılması gereken fotoğrafta fotoğrafçının adı altında yazar ve tuvalinizde resimle birlikte kalır. Reklamda kullanmadan önce o satıra bakın.
+42|Alttaki *Kendi görselleriniz* bilgisayarınızdan ya da Dosya Yöneticisi'nden fotoğraf getirir. Sitede Unsplash anahtarı varsa o arama da oradadır.
+43|Yerleştirilen fotoğraflar tek tek kırpılıp ayarlanabilir: resmi seçin ve *Mod* seçeneğini *Kırp* ya da *Ayarla* yapın.
+44|Düz renklerle epey yol alınır. Afiş yine de boş görünüyorsa denenecek araçlar bunlardır. Seçili katmanın panelinde bulursunuz.
+45|Bir şeklin, metnin ya da tuvalin kendisinin dolgusu olarak *Gradyan*; arka planlar için hazır, yumuşak renk lekeleri de vardır.
+46|*Doku* bir katmanın ya da bütün zeminin üzerine gren, kâğıt ya da nokta ekler. Azıcığı bile düz rengin plastik havasını alır.
+47|*Karışım kipi* katmanı altındakiyle karıştırır: Çarp, Ekran, Katman ya da Yumuşak ışık.
+49|Dikdörtgenin ya da elipsin dolgusu olarak *Cam* arkasında ne varsa bulanıklaştırır. Kalabalık bir fotoğrafın üstündeki yazıya yakışır.
+50|Ayarla içindeki *Filtreler* sekmesinde duran *Çift ton* fotoğrafı iki renge indirir. Altı çift hazırdır, kendi iki renginizi de seçebilirsiniz.
+51|*Metin* bir geçişle ya da resimle doldurulabilir, yalnız dış çizgisiyle içi boş bırakılabilir ya da tam daireye kadar bir eğri boyunca bükülebilir. On iki *Yazı tipi çiftleri* seçeneği birbirine yakışan bir başlık ve bir satır yerleştirir.
+53|Çıkartma aracının öğeleri altındaki *Düzenler* tuvale boş fotoğraf çerçevelerinden on iki hazır ızgara serer. Her birine bir resim bırakın, sonra aralığı, köşeleri ve kenar boşluğunu hepsi için birlikte değiştirin. *Cihazlar* altında telefon, tablet, dizüstü, masaüstü ekranı ve tarayıcı penceresi vardır; ekran görüntüsünü insanların göreceği yerde gösterirsiniz.
+54|Bazen bir şeyin resmi gerekir, masada duran bir paket ya da renklerinizi taşıyan bir kahve fincanı, ama elinizde fotoğrafı yoktur. 3B çizim, hazır parçalardan yapılan, 3B render gibi görünen bir resimdir.
+55|*Fotoğraf* düğmesine, sonra *Mod* seçeneğinde *3D* üzerine basın, *3D nesneler* içinde arayın ve yerleştirmek için birine basın. Paneli renkleri değiştirir, nesneyi döndürür ve eğer, ışığı taşır, yazıya yeri olanların üzerine yazar. *Dönen nesne* onu kendi etrafında döndürür, *Hareket* kısa bir döngü yapar. Çalışırken hızlı bir taslak görürsünüz; tam boyu, çizimden çıkınca ya da kaydedince çizilir.
+56|Bütün bir sahne için asistandan isteyin: "Gün doğarken bir fırın tezgâhının 3B sahnesini çiz." Yaptığını aynı panelde değiştirebilirsiniz.
+57|Araç yalnız sitenizin lisansında 3B çizim varsa görünür. Çizimleri Kodpen'in servisi yapar; ona sahnenin açıklamasından başka bir şey gitmez. *Bağlantılar › 3D çizimler* bugünkü çizimlerden kaçının kaldığını gösterir, özelliği kapatan bir anahtarı da vardır.
+58|Sunum, her slaytı bir sahne olan bir tuvaldir. Dosya Yöneticisi'nin Yeni menüsünde ya da kanalın Ekle menüsünde *Yeni sunum* seçin. Ad verin; 1920 × 1080 boyutunda, sahne şeridi açık olarak açılır. Bu sayfadaki her şey, animasyonlar dahil, slaytta da çalışır.
+60|Üst çubuktaki *Sun* düğmesine basın. Slaytlar ekranı doldurur; Boşluk, ok tuşları, tıklama ya da kaydırma ilerletir. Alttaki çubukta slayt numarası, oynat ve duraklat düğmeleri ile slaytın ne kadar kalacağını ve sonunda başa dönüp dönmeyeceğini belirleyen *Seçenekler* vardır. Fare durunca gizlenir.
+62|*Kaydet*, PowerPoint'te, Keynote'ta ya da Google Slaytlar'da açabileceğiniz en çok 50 slaytlık bir `.pptx` dosyası yazar. Yalnız metin, resim ve düz şekillerden oluşan slayt, içine yazabileceğiniz gerçek metin kutularıyla gelir. Efekti, döndürülmüş katmanı ya da hareketi olan slayt, slaytın resmi olarak gelir; asıl kopya olarak tuvali saklayın. Kaydet'in yanındaki ok ayrıca her sahnenin PDF'ini, bir video ve bir GIF sunar.
+63|Tersi de olur. Canva'da Paylaş, İndir ve PPTX seçin, dosyayı Dosya Yöneticisi'ne koyun ve *Yapıt Tuvalinde Düzenle* ile açın. Her sayfa, metinleri ve resimleri katman olan bir sahneye dönüşür. PDF indirmeleri böyle açılamaz, çünkü içlerinde metin yok, çizilmiş harfler var.
+64|Panelin sağında, önünüzde duran şeyi bir asistana sorduğunuz sütun. Cevap verir, değişikliği hazırlar ve sizin basmanızı bekler.
+66|Asistanı açma
+67|Ekranı görmesine izin verme
+69|Başka neler yapabilir
+70|İzinler ve maliyet
+72|Her asistanla tek bir özel konuşmanız vardır ve sizi izler. Aynı konuşma panelin sütununda, panodaki kartta, {Sayfa Tasarım Stüdyosu} içinde, {Yapıt Tuvali} içinde ve {Çalışma Alanı} içinde açılır. Siparişler ekranında bir şey sorun, bir tasarıma geçin, asistan neden söz ettiğinizi hâlâ bilir. Yöneticiler dahil başka kimse okumaz.
+73|Asistan nerede olduğunuzu bilir. Bir sipariş açıkken "bu neden hâlâ ödenmedi?" sorusuna sipariş numarası gerekmez, çünkü ekrandaki kaydın ya da listenin adı kutunun üstündeki *Hakkında* etiketinde yazar. Sorunuz başka bir şeyle ilgiliyse etiketteki çarpıya basın.
+75|*Bu cihazdan* ya da *Dosya yöneticisinden* dosya ekler.
+77|*Derin düşün*: asistan cevaba daha çok zaman ayırır ve günlük hakkınızdan daha çok harcar. Yeniden basana kadar açık kalır.
+78|Asistanın adı
+81|Konuşmanın ne kadar dolduğu, bugünün ve bu ayın hakkından ne kadarının kullanıldığı.
+82|`Enter` de aynısını yapar. `Shift` + `Enter` yeni satır başlatır. Cevap yazılırken düğme *Durdur* olur.
+83|Tepkiler, *Yanıtla* ve *Kopyala* için satıra sağ tıklayın, telefonda basılı tutun. Kendi satırınızda *Düzenle* de vardır: asistan daha çalışırken düzeltin, yeni sözlerinizle baştan başlar.
+87|Onlarda arar.
+88|Konuşma hızlı kalsın diye eski bölümlerini kısaltır.
+89|Bunu, verdiğiniz boyuta gelince kendiliğinden yapar; `off` geri alır.
+90|Asistanın çalışma belleğini neyin doldurduğunu gösterir.
+92|Bu konuşmayı, sorduktan sonra siler.
+93|*Yeni konuşma* masayı temizler. Asistan öncekileri unutur ama hiçbir şey silinmez: eski konuşma, saat simgesinin arkasındaki *Konuşmalar* listesine geçer.
+94|Orada eski konuşmalarınızın her sözcüğünde arayabilir, birini yeniden adlandırabilir, sabitleyebilir, kendinize not olarak kaydedebilir ya da sürdürebilirsiniz. Başka bir asistanla sürdürmek de olur. Pinegrap o zaman metni hangi dış servisin okuyacağını söyler ve bir kez sorar.
+95|Silinen konuşma geri gelmez. İçinde yapılan değişikliklerden hâlâ geri alınabilenler varsa soru kaç tane olduğunu söyler, çünkü *Geri al* düğmeleri de onunla gider.
+96|Asistana başta hangi ekranın ve hangi kaydın açık olduğu söylenir, forma yazdıklarınız söylenmez. Göz simgesine, yani *Ekranımı izle* düğmesine basarsanız ekranın metnini de okur: değerleri, seçili olanı, alanın altındaki hata mesajını. *Resim olarak da* tarayıcı sekmesinin görüntüsünü ekler, tarayıcınız bunu ayrıca sorar.
+97|Göz açıkken Pinegrap AI ve Claude açık formu sizin yerinize doldurabilir. "Bu ürünü yapıştırdığım metinden doldur" dediğinizde değerleri alanlara koyar, neyi değiştirdiğini işaretler ve *Geri al* sunar. Kaydet düğmesine hiç basmaz. Parolalar ve anahtarlar okunmaz; kullanıcı, giriş, ödeme ve yedek ekranlarına da dokunmaz.
+98|Sütunun üstündeki çubuk ekranın izlendiğini söyler, yanında *Durdur* vardır. Oturumu kapatmak da onu kapatır.
+99|Asistan sizin yetkilerinizle çalışır. Sizin bulabildiklerinizi bulur, yalnız sizin de yapabileceğiniz bir değişikliği önerebilir. Cevabının altında her değişiklik, eski ve yeni değeriyle bir karttır ve *Uygula* ya da *Reddet* demenizi bekler.
+100|Tek cevabın altında birkaç kart varsa onlara ait bir satır çıkar: *Tümünü uygula (9)* ve *Tümünü reddet*.
+101|Değişiklik geri alınabiliyorsa uygulanan kartta *Geri al* yedi gün durur.
+102|Öneriden sonra biri kaydı değiştirdiyse kart bunu söyler ve hiçbir şeyin üzerine yazılmaz.
+103|Sayfa tasarımında *Karşılaştır* vardır: solda sayfanın şimdiki hâli, sağda önerinin uygulanmış hâli. İkisine de resim olarak ya da kod olarak bakın, sonra o pencereden uygulayın ({Asistanla tasarım}).
+104|Birkaç adım, tek iş
+105|"Bu siparişi faturala, irsaliyeyi gönder ve etiketi yazdır." Bu, numaralı üç adımı olan tek bir karttır. Her adımın ne yazacağını gösterir; geri alınamayanları, müşteriye e-posta gönderenleri ve kargo firmasını çağıranları işaretler. İstemediklerinizin işaretini kaldırıp *3 adımı uygula* düğmesine basın.
+106|Adımlar göründükleri sırayla çalışır. Biri başarısız olursa iş orada durur, nedenini söyler ve gerisini *Buradan tekrar dene* için saklar. Birinin zaten yaptığı adım yapılmış sayılır, böylece hiçbir fatura iki kez kesilmez. İş bitince belgeler cevabın altında, PDF'leriyle birlikte bağlantı olarak durur.
+107|Siparişler, iadeler, fiyat teklifleri, faturalar, ödemeler, randevular ve form yanıtları için zincirler vardır. Para hareketi olan zincir, tutarı ve kime gideceğini söyleyerek bir kez daha sorar.
+108|Her adımda sormadan çalışma
+109|Uzun bir işte Uygula'ya on iki kez basmak istemeyebilirsiniz. Cevap birkaç değişiklik öneriyorsa bir kart *Asistan bu işin adımlarını sormadan uygulayabilsin mi?* diye sorar. *Bu iş için* seçin, o işin gerisini kendisi uygular. Sonraki mesajınız yeni bir iştir ve bu izin olmadan başlar.
+110|Bazı şeyler, ne seçerseniz seçin her zaman sorulur: silme, sipariş, fatura ya da iade üzerindeki her şey, para gönderme, yazı yayınlama, müşteriye cevap verme, kullanıcı ya da site ayarı değiştirme.
+111|İki izin, her seferinde tek bir asistan için, kalıcı olarak verilebilir: ürünü satışa açma ve teklifi açıp kapatma. Böyle bir karttaki *Kalıcı olarak izin ver* bunu kendi konuşmalarınız için verir. Yöneticiler, tasarımcılar ve menajerler *İzinler* altında o ürün ya da teklif iznini *Sormadan* yaparak bütün site için verebilir ve oradan geri alabilir.
+112|Başlamadan önceki sorular
+113|İş birden çok şekilde anlaşılabiliyorsa asistan önce sorar. Kutunun üstünde, seçenekleriyle en çok dört soru çıkar; kendi sözleriniz için *Diğer* seçeneği ve önerilen olarak işaretli bir seçenek de vardır. Cevaplayın ve bir kez *Gönder* düğmesine basın. *Yanıtlamadan devam et* kararı ona bırakır.
+114|Asistan bir konuşmadan ötekine bir şeyleri hatırlayabilir. "Cuma günleri hiç göndermiyoruz, bunu hatırla" deyin, bir kayıt ekler, bunu söyleyen satırda da *Geri al* durur. Gelecek ay hâlâ bilir.
+115|Üç bellek vardır:
+116|*Sizin*: yalnız bir asistan sizin için çalışırken okunur. Hiçbir yönetici okumaz.
+117|*Kanalınki*: o kanaldaki kişiler ve asistanlar okur.
+118|*Siteninki*: asistanları kullanabilen herkes okur. Yöneticiler ve tasarımcılar yazar.
+119|Sütunun menüsündeki *Belleğim* kendi listenizi açar: bir kaydı düzeltin, silin ya da *Belleğimi kullan* anahtarını bir süre kapatın. Parolalar, anahtarlar ve kart numaraları üçünde de reddedilir. Ortak ikisi e-posta adreslerini ve telefon numaralarını da reddeder.
+120|*Çiz.* Kapak, afiş, sunum, kısa video ya da 3B nesne. Çizdiğine bakar, size göstermeden önce düzeltir; sonuç {Yapıt Tuvali} içinde açılır.
+121|*Posta işlerinizi yürütün.* {Ekip posta kutusu} açıkken e-posta yazışmalarını, birçoğunu bir kerede, kapatır, yeniden açar ya da başkasına devreder; *Geri al* ile.
+122|*Hata bildirin.* Pinegrap'in kendisinde bir şey çalışmadığında sizin yerinize Kodpen'e bir mesaj yazabilir. Okuyun, değiştirin ve *Geri bildirimi gönder* düğmesine basın; siz basana kadar siteden hiçbir şey çıkmaz.
+123|Aşağıdakilerin hepsi *Site Ayarları › Asistanlar ve ajanlar* içindedir.
+124|*Kim sorabilir.* Her kullanıcının ekranında, başta açık olan *Asistanları kullanabilir* anahtarı vardır. Kapatırsanız o kişi için sütun, panodaki alan ve yazma düğmeleri gider.
+125|*Asistan nereye ulaşabilir.* *İzinler* satırında her asistan için yedi alan ve her alanda bir düzey gösterilir: Kapalı, Okur, Önerir ya da Sormadan. *Düzenle* onun {izin penceresini} açar.
+126|*Ziyaretçiler için nasıl yazar.* *İçerik kuralları*, üslubunuzu anlatan en çok 4.000 karakterlik bir metindir: okura nasıl seslendiğiniz, kaçındığınız sözcükler, ürün metninde ne bulunması gerektiği. Her asistan, ziyaretçinin okuyacağı bir şey yazmadan önce onu okur.
+127|Siteden ne çıkar
+128|Asistana Sor — Pinegrap Belgeleri
+129|Pinegrap CMS panelinin her ekranından Pinegrap AI'a, Claude'a ya da kendi modelinize sorun: özel konuşma, öneriler, değişiklik zincirleri, bellek ve izinler.
+130|Randevusuz sıra
+131|Günü kapatma
+132|Etkinlikleri sitenizde göstermek için bir takvim sayfası ya da Sayfa Tasarım Stüdyosu'nun takvim bileşenlerini ekleyin (bkz. {Takvim Görünümü}, {Takvim Etkinliği Görünümü} ve {Sayfa Tasarım Stüdyosu}).
+133|Bileti başka tarihe taşıma
+134|Misafir hastalandı, gelecek cumartesiyi istiyor. Siparişte rezervasyonun satırındaki ya da kapıda misafirin satırındaki *Başka tarihe taşı* düğmesine tıklayın. Pencere, aynı etkinliğin ya da aynı ürünü satan başka bir etkinliğin yeterli yeri kalan tarihlerini listeler. Birini seçip *Taşı* düğmesine tıklayın.
+135|Fiyat ödendiği gibi kalır, biletler kodlarını korur, yani basılı bilet yeni günde geçer; eski günde okutulursa *Başka bir etkinlik veya tarihin bileti* der. *Alıcıya e-postayla haber ver* başta açıktır. Rezervasyonun tamamı taşınır: üç biletten biri tek başına gidemez. Girişi yapılmış ya da iade edilmiş bilet kendi tarihinde kalır.
+136|*Ayrılandan az kişi.* Altı bilet ayrıldı, beş kişi geliyor. Sipariş ödenmemişken siparişin bilet satırında *Başka tarihe taşı* yanındaki *Adedi azalt* düğmesine basıp yeni sayıyı girin. Tutar da değişir, *Yeni tutarı alıcıya e-postayla bildir* onu gönderir. Para geldiyse, faturası kesildiyse, indirim kullanıldıysa ya da biletlerden birinin girişi yapıldıysa sunulmaz. O zaman yapılacak şey iadedir.
+137|Türe göre ziyaretçiler
+138|Ağustosta kaç yetişkin, çocuk ve emekli geldi? Müzelere ve havuzlara bunu belediyeleri ya da destekçileri sorar. Takvimler menüsündeki *Türe göre ziyaretçiler*, Biletler açıkken orada durur ve seçtiğiniz ay için bilet türüne göre sayar: *Satılan adet*, *İade Edildi* ve *Giriş yapan kişi*. *CSV dışa aktar* tabloyu verir.
+139|{Sayfa Tasarım Stüdyosu} içinde bir sayfaya *Randevu* sistem bileşenini ekleyin; Kuaför, Klinik ve Hukuk tasarım şablonları randevu sayfalarına bir tane kurar. Ziyaretçi hizmeti, personeli ya da *Uygun olan herhangi biri* seçeneğini (en boş olan verilir), günü ve saati seçer; adını, e-postasını, telefonunu ve notunu yazarken saat, tutma süresi boyunca ona ayrılır. Hesap gerekmez; oturumu açık ziyaretçinin bilgileri dolu gelir ve randevu hesabına bağlanır. *Randevuları hemen onayla* kapalıyken randevu, personel onaylayana kadar istek olarak bekler. Saatler, adı yazılarak sitenin saat diliminde gösterilir. İki ziyaretçi aynı saati hiçbir zaman alamaz.
+140|Hizmet için bir oda ya da cihaz da gerekebilir. O zaman saat ancak biri boşken sunulur ve randevu hangisini aldığını gösterir. Bunu {Odalar ve ekipman} altında kurarsınız.
+141|Erişim: <span class="chip theme-subtle">Yönetici</span><span class="chip theme-subtle">Tasarımcı</span><span class="chip theme-subtle">Menajer</span><span>Bir yer için seçilen kullanıcılar kendi masalarını açabilir.</span>
+142|İnsanlar gelir, numara alır ve çağrılmayı bekler; klinikte, belediyede ya da tamir tezgâhında. Sıra o numarayı telefonlarına verir, yandaki kafede bekleyebilirler.
+143|Yeri kurma
+144|*Takvimler › Sıra* ekranını açın ve ilk hizmetiyle birlikte bir yer ekleyin, örneğin Ödemeler. Her hizmetin bir harfi vardır, numaraları A-001, A-002 diye gider.
+145|Açılış saatlerini, kapalı günleri ve gerekiyorsa günde en çok kaç numara verileceğini ayarlayın.
+146|*Numara alma* altında insanların numarayı nasıl alacağını seçin: yazdırdığınız QR afişinden, sitenin sıra sayfasından ya da girişteki tabletten.
+147|İnsanların çağrılacağı masaları ekleyin ve her birinin hangi hizmetlere baktığını söyleyin.
+148|<em>Numara alındı</em>, <em>Sıranız yaklaşıyor</em> ve <em>Çağrıldı</em> mesajlarını yazın. Kurduysanız SMS ya da WhatsApp ile, değilse e-postayla gider.
+150|Masada bir gün
+151|Personel masasını açar ve *Sıradakini çağır* düğmesine basar. Kişinin kendi sayfası önünde kaç kişi olduğunu ve tahmini bekleme süresini gösterir; süre sizin yazdığınız dakikalarla başlar, 20 kişiden sonra kendini düzeltir. Tezgâhta telefonu olmayan biri elle eklenebilir. Öncelikli gruptakiler önce gider, bugün randevusu olanlar da randevu saatlerinde aynı sıraya katılabilir.
+152|*Salon ekranı* bekleme salonundaki televizyon için bir bağlantıdır. Numaraları ve masaları gösterir, adı hiçbir zaman göstermez.
+153|Sırayı kapatmak yeni numaraları durdurur, bekleyenler yine çağrılır. Adlar, telefonlar ve e-postalar seçtiğiniz gün sayısından sonra silinir. *Rapor* sayıları tutar: insanlar ne kadar bekledi, her numara ne kadar sürdü ve haftanın her saatinde gerçekten kaç masa gerekiyor.
+154|İkinci yarı isteğe bağlıdır. O olmazsa alan boşken cümlenin tamamı kaybolur; yalnız bazılarının aldığı bir bağlantı için uygundur:
+156|E-postadaki kod yanlıştı ve üç yüz kişiye gitti. Kampanyayı açıp *Düzeltme gönder* düğmesine tıklayın: alıcıları tam olarak ilkini alan kişiler olan yeni bir kampanya açılır. Öteki uçtan, rehber gruplarının yanındaki *Bir kampanyayı alanlar* seçicisinden de başlayabilirsiniz. O günden beri abonelikten çıkan ya da e-postası geri dönenler dışarıda kalır, ekran kaç kişi kaldığını söyler. Hâlâ gönderilmekte olan kampanya seçilemez; önce duraklatın ya da iptal edin.
+157|Kutuyu işaretleyip hiç abone edilmeyenler
+158|Önceki sürümlerde tasarlanmış bir formdaki tek e-posta izin kutusu formla birlikte saklanır ama kişiyi abone etmezdi. Sitenizde bu olduysa Gönderilen Formlar ekranı söyler ve *Kutuyu işaretleyip abone edilmeyenler* listesine bağlantı verir. Liste kutuyu kimin ne zaman işaretlediğini gösterir. Kimi abone edeceğinizi siz seçersiniz; kimse kendiliğinden eklenmez, sonradan hayır diyenler listede yoktur.
+159|E-postanın gönderildiği an
+161|Paket, kargo takibiyle ya da elle teslim edildi olarak işaretlendi. Pazaryeri siparişleri dışarıda kalır.
+163|Siparişin ilk gönderisinden sonra, sipariş başına bir kez. Yalnız hesabı olan müşterilere, yalnız değerlendirmedikleri ve iade etmedikleri ürünler için gider.
+165|Bir yenileme tahsil edildi.
+167|Bir yenileme tahsil edilemedi. Bkz. {aşağıda}.
+169|Müşteri ya da personeliniz iptal etti veya son yeniden deneme de başarısız oldu.
+171|Sonraki tahsilat farklı bir tutar olacak. En az 14 gün önce gönderilir.
+173|Bir {aboneliğin} ürünü, adedi ya da günü değişti.
+174|*Randevu Onaylandı*, *Randevu Taşındı*, *Randevu İptal Edildi*
+175|Randevu değişti. E-posta onu takvim dosyası olarak taşır.
+176|Randevu Hatırlatması
+177|Randevuya, randevu ayarlarınızda yazan saat kadar kala.
+178|*Mağaza Kredisi Verildi*, *Mağaza Kredisinin Süresi Doluyor*
+179|Müşteriye mağaza kredisi verildi ya da 14 gün içinde süresi dolacak kredisi var.
+180|Erişim Yakında Bitiyor
+181|Belli sayıda gün için satın alınan klasör erişimi bitmek üzere. Ayarladığınız bekleme son günden geriye sayılır.
+182|Kişi Grubuna Katıldı
+183|Kişi, seçtiğiniz gruba konuldu. Kurallarla dolan gruplar da sayılır.
+184|Yeni profil, eylemine uyan bir bekleme ve amaçla başlar. Kişinin kendi siparişi, randevusu ya da ödemesiyle ilgili haber *İşlemsel* olarak hemen gider; değerlendirme isteği ya da yarım kalan sipariş bir gün bekler ve *Ticari* olur. İkisini de istediğiniz gibi değiştirin.
+185|Bir eylem seçin, form e-postasının kullanabileceği alanları, her birinin ne tuttuğunu birkaç sözcükle söyleyerek listeler. En çok aranan alanlar şunlar:
+187|Sipariş Değerlendirme İsteği: ilk ürünün formu ya da her ürün için bir satır
+188|Her abonelik eylemi
+189|Her randevu eylemi; sonuncusu müşterinin taşıdığı ya da iptal ettiği bağlantıdır
+191|Sonraki siparişinde geciken müşteriler için burada bir eylem yoktur. Bu, {müşteri ritmi} altında anlatılan bir {akış} başlangıcıdır.
+192|Abonelik ödemesi başarısız olunca
+193|*Abonelik Ödemesi Başarısız* üç farklı nedenle gönderilir: kart reddedilmiştir, ödeme servisinde kart artık yoktur ya da banka müşterinin onaylamasını istiyordur. Tek e-posta üçüne de yetmek zorundadır, işin çoğunu iki bağlantı görür.
+194|`^^subscription_card_url^^` müşterinin başka bir kart kaydettiği sayfayı açar. Üç durumda da vardır, oturum açmadan çalışır ve 30 gün açık kalır.
+195|`^^subscription_confirm_url^^` bankanın onayına götürür. Yalnız banka istediyse bir değeri olur, bu yüzden çift köşeli ayraç içine koyun. Yoksa öteki müşteriler sonu boş bir cümle okur.
+196|`^^subscription_card_reason^^` ödeme servisi kartı kaybettiyse neden yeniden kaydedilmesi gerektiğini söyler. Koymazsanız Pinegrap o cümleyi sona kendisi ekler.
+197|Tarifler, ekip üyeleri, emlak ilanları, sergiler, yardım makaleleri. Böyle bir öğenin nelerden oluştuğunu bir kez söyleyin; Pinegrap her birine kendi sayfasını, listelerdeki yerini ve kendi adresini verir.
+198|{Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,3k belirteç)} {Yapay zekâ ajanları için tüm belgeler: llms.txt}
+199|Koleksiyon nedir
+200|Koleksiyon oluşturma
+201|Öğeleri gösterme
+202|Kaydın içindeki satırlar
+203|İki koleksiyondan yardım merkezi
+204|Düzenleme, geri dönme, güncel tutma
+205|Öğeleri içe alma
+206|Sayfa tek bir şey tutar. Koleksiyon aynı türden birçok şeyi: otuz tarif, on iki öğretmen, bir emlakçının satılık bütün ilanları. Türü bir kez, alanlarıyla tarif eder, tek bir liste ve tek bir ayrıntı sayfası tasarlarsınız. Ondan sonra yeni öğe, doldurulacak bir formdur ve tasarıma bir daha kimse dokunmaz.
+207|İşin özünde koleksiyon, üzerinde tek bir anahtarı, *Koleksiyon olarak kullan* seçeneği açık olan bir {özel formdur}. Öğeler sitenin {gönderilen formlarıyla} birlikte durur, yani formlar hakkında bildikleriniz geçerlidir: aynı yetkiler, aynı içe ve dışa aktarma, aynı {API}.
+208|Anahtarın ekledikleri:
+209|*Tür* taşıyan alanlar: sayı gibi sıralanan bir sayı, bir resim ya da başka bir koleksiyonun kaydına bağlantı gibi;
+210|her öğenin {geçmişi}, geri dönüş yoluyla birlikte;
+211|{içerik incelemesinde} bir yer, eski öğelere yeniden bakması birinden istenir.
