@@ -83,8 +83,9 @@
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
  *   assistants a caret, and a list (a listbox) that opens upward: each one's
- *   picture, name and the time of its talk's newest line, a check on the
- *   chosen one.
+ *   picture, name and the time of its talk's newest line (or the line it
+ *   came with), a check on the chosen one; one that is off stands in the
+ *   list and is never chosen.
  *
  * The words come translated from the server (pg_assistant_panel_words()).
  *
@@ -2005,8 +2006,11 @@
             option.appendChild(picture(one, "pg-assistant-face"));
             var text = el("span", "pg-assistant-pick-text");
             text.appendChild(el("span", "", one.name));
-            if (one.last) {
-                text.appendChild(el("small", "pg-text-meta", String(words.last || "").replace("{t}", one.last)));
+            if (one.line || one.last) {
+                text.appendChild(el("small", "pg-text-meta", one.line || String(words.last || "").replace("{t}", one.last)));
+            }
+            if (one.off) {
+                option.setAttribute("aria-disabled", "true");
             }
             option.appendChild(text);
             if (one.key === current.key) {
@@ -2058,6 +2062,9 @@
 
         function choose(index) {
             var key = assistants[index].key;
+            if (assistants[index].off) {
+                return;
+            }
             hide(true);
             if (key !== current.key) {
                 pick(key);

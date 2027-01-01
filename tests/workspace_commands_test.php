@@ -489,7 +489,7 @@ function test_workspace_command_product_from_a_file()
 	pg_assert_contains('ws_bulk_create_propose($viewer, (int) $channel[\'id\']', $file, 'through the file\'s card');
 
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$send = substr($actions, strpos($actions, "case 'ws_send':"), 2000);
+	$send = substr($actions, strpos($actions, "case 'ws_send':"), 4000);
 	pg_assert_contains("'parent_id' => (int) (\$request['parent_id'] ?? 0),", substr($send, strpos($send, 'ws_command_run('), 900), 'the reply reaches the command');
 
 	$attach = substr($actions, strpos($actions, "case 'ws_attach':"), 5000);

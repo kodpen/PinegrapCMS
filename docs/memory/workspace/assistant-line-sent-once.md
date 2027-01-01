@@ -9,7 +9,7 @@ module: assistant_panel
 - Before: the talk said the line could not be sent and "Try again" wrote it a second time.
 
 ## Which lines are the same?
-- The column: the same assistant, words, request it goes on with, line it replies to, canvas notes and file, sent after a missing answer. The dashboard card: the same assistant and words.
+- The column: the same assistant, words, request it goes on with, line it replies to, canvas notes and file, sent after a missing answer. The dashboard card: the same way (asked, or a job in a channel), assistant and words.
 - The Studio: the same page, scope, part, words, attachments, mode and findings. The page's tree is not among them: when it was edited between the loss and "Try again", the kept answer is of the first tree.
 - Another line sent in between, "New conversation" or an answer ends the key: the same words are then a new line. Two tabs have keys of their own.
 - A refused line wrote nothing: its next try is really written. A refusal after a loss (the sign-in or the form token ended, the first call `still_running`) keeps the key.

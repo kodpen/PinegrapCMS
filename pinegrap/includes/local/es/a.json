@@ -11430,6 +11430,7 @@
     "agent": "agente",
     "agent is claude, ai, mcp, agent:<id> or model:<id>.": "agent es claude, ai, mcp, agent:<id> o model:<id>.",
     "agent mode": "modo de agente",
+    "agent · in #{var:1}": "agente · en #{var:1}",
     "agent, realtor, team, languages": "agente, agente inmobiliario, equipo, idiomas",
     "agents": "agentes",
     "ago": "hace",
