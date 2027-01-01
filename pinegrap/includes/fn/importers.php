@@ -65,6 +65,17 @@ const PG_IMPORT_UNSTARTED_DAYS = 7;
 const PG_IMPORT_LEAVE_OUT = 'leave_out';
 
 /**
+ * Thrown while the pictures of a body are fetched, when the time of the step
+ * is up: nothing of the item is written yet, so the next step starts it again
+ * and finds the pictures fetched so far (pg_import_write()). It
+ * stands here and not in includes/import/media.php, as what catches it is
+ * loaded without that file.
+ */
+class PgImportPicturesGoOn extends Exception
+{
+}
+
+/**
  * The two tables come with the 2026.11.0 upgrade (11.0.156).
  *
  * @return bool

@@ -42,15 +42,6 @@ const PG_IMPORT_MEDIA_TIMEOUT = 20;
 const PG_IMPORT_MEDIA_MAX = 67108864;
 
 /**
- * Thrown while the pictures of a body are fetched, when the time of the step
- * is up: nothing of the item is written yet, so the next step starts it again
- * and finds the pictures fetched so far (pg_import_write()).
- */
-class PgImportPicturesGoOn extends Exception
-{
-}
-
-/**
  * An address as the import fetches and keys it: http(s) or
  * protocol-relative, fragment dropped, asked for over https. '' for
  * anything else (data:, relative, javascript:). Pure.
