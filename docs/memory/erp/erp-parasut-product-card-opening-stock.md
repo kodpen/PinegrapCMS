@@ -15,7 +15,7 @@ description: The stock a tracked Paraşüt product card opens with: Pinegrap's c
 
 ## Which orders took their stock? (`parasut_order_took_stock()`)
 - Every placed order; not a cart (`incomplete`).
-- Not a cancelled order whose lines carry `stock_returned` (the cancel put its stock back, `commerce/order-stock-taken.md`): the order reads add `parasut_order_stock_returned_sql()`. A restore takes the stock again and clears the record.
+- Not a cancelled order whose lines carry `stock_returned` (the cancel put its stock back, `commerce/order-stock-taken.md`): the order reads add `parasut_order_stock_returned_sql()`. A restore takes the stock again; what it could not take stays recorded and says nothing on a live order.
 - Orders cancelled before that record (`commerce/order-cancel-stock.md`) read by `cancelled_by`: only a marketplace's own cancel (user 0) put back.
 
 ## What is still counted out twice, or not at all?
