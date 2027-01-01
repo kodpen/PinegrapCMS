@@ -78,7 +78,8 @@ function get_my_account($properties) {
         if ($subscriptions_html !== '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
             list($subscriptions_listed, $subscriptions_total) = pg_subscription_customer_over_count(USER_ID, $subscriptions_view);
-            $subscriptions_html = pg_acct_subscriptions_html($subscriptions_html, pg_acct_newest_note('subscriptions', $subscriptions_listed, $subscriptions_total));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
+            $subscriptions_html = pg_my_account_subscriptions_style() . pg_acct_subscriptions_html($subscriptions_html, pg_acct_newest_note('subscriptions', $subscriptions_listed, $subscriptions_total));
         }
     }
 
@@ -550,7 +551,6 @@ function get_my_account($properties) {
     // So do the subscriptions: the way to cancel one does not wait for the
     // site to edit its layout.
     if ($subscriptions_html !== '') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
         $output .= pg_my_account_subscriptions_under($subscriptions_html, pg_my_account_own_layout_source($page_id));
     }
 

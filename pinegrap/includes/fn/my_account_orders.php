@@ -87,22 +87,35 @@ function pg_my_account_cancelled_under($orders, $source, $email)
 }
 
 /**
- * The subscriptions with their heading.
+ * The few Bootstrap 5 rules the subscriptions section stands on, for a
+ * classic page whose theme has another Bootstrap or none: without them its
+ * words and amounts run together.
  *
- * @param string $html $subscriptions_html of get_my_account()
- * @return string HTML, '' without a subscription
+ * @return string a style element
  */
-function pg_my_account_subscriptions_block($html)
+function pg_my_account_subscriptions_style()
 {
-    if ($html === '') {
-        return '';
+    $rules = array(
+        '.list-group-item' => 'padding: .75rem 1rem',
+        '.list-group-item + .list-group-item' => 'border-top: 1px solid rgba(128, 128, 128, .35)',
+        '.d-flex' => 'display: flex',
+        '.flex-wrap' => 'flex-wrap: wrap',
+        '.justify-content-between' => 'justify-content: space-between',
+        '.gap-2' => 'gap: .5rem',
+        '.mt-2' => 'margin-top: .5rem',
+        '.me-2' => 'margin-right: .5rem',
+        '.fw-semibold' => 'font-weight: 600',
+        'form' => 'margin-bottom: 0',
+        '.btn' => 'margin: 0',
+        '.visually-hidden' => 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap',
+    );
+    $css = '';
+
+    foreach ($rules as $selector => $rule) {
+        $css .= '.pg-sw-subscriptions ' . $selector . ' { ' . $rule . ' } ';
     }
 
-    return
-        '<div class="subscriptions" style="margin-bottom: 2em">
-            <div class="heading" style="border: none; padding-bottom: .5em">' . h(lang('My Subscriptions')) . '</div>
-            <div class="data">' . $html . '</div>
-        </div>';
+    return '<style>' . trim($css) . '</style>';
 }
 
 /**
@@ -116,7 +129,11 @@ function pg_my_account_subscriptions_block($html)
  */
 function pg_my_account_subscriptions_under($html, $source)
 {
-    return (($source === '') || (strpos($source, '$subscriptions_html') !== false)) ? '' : pg_my_account_subscriptions_block($html);
+    if (($html === '') || ($source === '') || (strpos($source, '$subscriptions_html') !== false)) {
+        return '';
+    }
+
+    return '<div class="subscriptions" style="margin: 2em 0"><h2>' . h(lang('My Subscriptions')) . '</h2>' . $html . '</div>';
 }
 
 /**

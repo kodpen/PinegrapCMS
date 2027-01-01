@@ -31,7 +31,7 @@ module: subscriptions_account
 - So it has no pages. Architect (2026-12-25): a list that takes over a second is paged, never cut.
 
 ## What about the other lists?
-- `GET /customers/{id}/subscriptions` pages by a cursor and cuts nothing: 1,060 rows in 22 pages. The Storefront API lists no subscriptions; an address names every running one delivered to it. The classic My Account page shows none.
+- `GET /customers/{id}/subscriptions` pages by a cursor and cuts nothing: 1,060 rows in 22 pages. The Storefront API lists no subscriptions; an address names every running one delivered to it. The classic My Account page shows the same rows (`my-account-subscriptions-placed.md`).
 
 Tests: `tests/subscriptions_customer_rows_test.php`, `tests/my_account_subscriptions_limit_test.php`.
 

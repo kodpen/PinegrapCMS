@@ -103,13 +103,8 @@ function test_maps_every_design_shows_them_once()
 
 function test_maps_the_classic_page_in_every_layout()
 {
-	pg_assert_same('', pg_my_account_subscriptions_block(''), 'no subscription, no heading');
-	$block = pg_my_account_subscriptions_block('<p>rows</p>');
-	pg_assert_contains(h(lang('My Subscriptions')), $block);
-	pg_assert_contains('<p>rows</p>', $block);
-
 	$starter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/971.php');
-	pg_assert_same($block, pg_my_account_subscriptions_under('<p>rows</p>', $starter), 'a layout of the site\'s own gets the block');
+	pg_assert_contains(h(lang('My Subscriptions')) . '</h2><p>rows</p>', pg_my_account_subscriptions_under('<p>rows</p>', $starter), 'a layout of the site\'s own gets the block');
 	pg_assert_same('', pg_my_account_subscriptions_under('<p>rows</p>', ''), 'a shipped layout prints it itself');
 	pg_assert_same('', pg_my_account_subscriptions_under('<p>rows</p>', '<?=$subscriptions_html?>'), 'the file decides');
 	pg_assert_same('', pg_my_account_subscriptions_under('', $starter));

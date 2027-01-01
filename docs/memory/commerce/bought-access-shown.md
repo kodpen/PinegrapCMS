@@ -12,7 +12,7 @@ module: order_access_account, membership_link, widgets, widgets_account
 
 ## Where does a designed account page list the access an account bought?
 - The Account widget lists it with its last day, as the classic My Account page does (`pg_order_access_bought()`, #18621). No designer element is needed.
-- `pg_acct_place_bought_access()` puts it right after the order history, also when that history is empty. A page without an order history gets it before the devices and other account sections, if the widget links to the profile or the password page.
+- `pg_acct_place_bought_access()` puts it right after the order history (after the box, when that box is shown with orders alone), also when that history is empty; the subscriptions stand before it and the store credit after it (`my-account-subscriptions-placed.md`). A page without an order history gets it before the devices and other account sections, if the widget links to the profile or the password page.
 - Any other Account widget, such as the greeting of a page header, shows nothing. A Preview's sample account and an account that bought nothing show nothing either.
 
 ## What does the designed Membership widget show a signed-in account?
