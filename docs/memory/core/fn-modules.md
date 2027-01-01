@@ -593,7 +593,7 @@ description: Generated from the module field of the memory files: each includes/
 - `import_dates`: [[csv-set-on-import-forms]], [[import-date-order-line]], [[submitted-form-import-headings]]
 - `import_erased_marks`: [[erasure-waiting-imports]]
 - `importers`: [[after-wordpress-moved-in-hunt]], [[content-import-hunt]], [[import-author-name]], [[import-check-comments-records]], [[import-check-groups]], [[import-collection-csv]], [[import-csv-cells]], [[import-cut-file]], [[import-file-links]], [[import-file-redirects]], [[import-folder-rows]], [[import-framework]], [[import-measures]], [[import-media]], [[import-pages-without-design]], [[import-prices-and-tax]], [[import-product-kinds]], [[import-record-page]], [[import-record-texts]], [[import-records]], [[import-redirects]], [[import-screen]], [[import-set-one-category]], [[import-shop-posts]], [[import-shopify]], [[import-skipped-rows]], [[import-sms-consent]], [[import-sources]], [[import-squarespace]], [[import-tax-exempt]], [[import-undone-products]], [[import-webflow]], [[import-wix]], [[import-woocommerce]], [[import-woocommerce-headings]], [[import-woocommerce-stock]], [[import-woocommerce-type-and-sale]], [[imported-shop-following-months-hunt]], [[page-by-type-recycle-bin]], [[two-sites-become-one-hunt]]
-- `ini_set`: [[disable-functions-rule]]
+- `ini_set`: [[answer-first-lsphp]], [[disable-functions-rule]], [[site-on-litespeed-hunt]]
 - `innodb`: [[database-engine-hunt]], [[innodb-conversion-marker]], [[panel-script-number-format]], [[table-rebuild-statistics]]
 - `install_baseline`: [[install-baseline-build]], [[updated-site-shape]]
 - `install_campaign_job`: [[new-site-campaign-job]]

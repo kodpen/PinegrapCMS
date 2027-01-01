@@ -28,6 +28,7 @@
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
 - after-wordpress-moved-in-hunt.md: Bug hunt of the first three months after a WordPress site and its WooCommerce shop moved in with Content > Import - what imported records, files, products and comments meet afterwards
+- answer-first-lsphp.md: pg_finish_request() sends the answer before the work after it on PHP-FPM and LiteSpeed; pg_command_line() tells lsphp in a crontab line from a web request (#24262)
 - app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version [decision: decisions-made-product-447.md]
 - article-published-date.md: Which day an article's share card, structured data and sitemap line name (article:published_time, datePublished, dateModified, lastmod): the moment the post went live, by the Fediverse's rule
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
@@ -595,6 +596,7 @@
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL
+- page-cache-litespeed.md: LiteSpeed's own cache (LSCache) is told not to store any PHP answer: the X-LiteSpeed-Cache-Control header, who sends it, what was stored before an update (#24262)
 - page-cache-overview.md: Start here for the anonymous page cache (PAGE_CACHE_TTL, X-Pinegrap-Cache, data/cache/page): which file answers what - gate, copies, addresses, invalidation, feeds, proxies, starter sites
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
@@ -740,6 +742,7 @@
 - site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - site-new-domain-hunt.md: Bug hunt of a running site that takes a new domain name on the same installation while the old name still answers (2026-12-28): what was fixed, what read clean, what was not walked
+- site-on-litespeed-hunt.md: The site on OpenLiteSpeed with lsphp 8.5 and 7.4, at the root and in a subfolder (2027-01-01, #24262): what was fixed, what read clean, what was left, how the server is set up again
 - site-on-nginx-fpm-hunt.md: The site on nginx with PHP-FPM and on Apache with PHP-FPM, at the root and in a subfolder (2027-01-01, #24237): what was fixed, what read clean, what was left, how to set the servers up again
 - site-user-root-runs.md: A cron line, an installation or an upgrade run by root leaves no file the web server cannot change (includes/site_user.php, #24237): who changes user, who hands over, what stays
 - small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
