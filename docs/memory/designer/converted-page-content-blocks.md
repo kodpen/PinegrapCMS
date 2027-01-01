@@ -24,11 +24,10 @@ module: widgets_account, widgets_comments, layouts, layout_convert, legacy_to_de
 
 ## What still differs on such a page?
 - A member's comment is signed with their display name, not the username: the rule of designed pages ([[designed-page-comment-names]]), with or without the types.
-- The profile shows one State box where the classic layout shows a text box and a pick list while no country is chosen.
 - Order preview and shipping method draw the widget's short list of items instead of the layout's table with the picture: not done here.
 
 ## How was it checked?
-- Both starting sites, 1,440 and 390 px, signed out, as the sender and as another member (2027-01-01): the comments' HTML and place the same on ten record and event pages, a comment posted from two of them; in the profile a device signed out, all devices signed out, two-step verification turned on and off. Passkeys need https and were not offered on the sandbox, classic or converted.
+- Both starting sites, 1,440 and 390 px, with the page's scripts running (`CDN` off in `config.php`), signed out, as the sender and as another member (2027-01-01): the comments' HTML and place the same on ten record and event pages, a comment posted from two of them; in the profile a device signed out, all devices signed out, two-step verification turned on and off. Passkeys need https and were not offered on the sandbox, classic or converted.
 - `tests/converted_page_keeps_blocks_test.php`, `tests/comments_widget_designer_test.php`.
 
 Related: docs/memory/designer/legacy-types-step.md, docs/memory/designer/comments-widget-conversion.md, docs/memory/designer/layout-type-converter-account-forms.md
