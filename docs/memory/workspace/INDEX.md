@@ -768,7 +768,7 @@
 - link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
-- mail-answer-left.md: When a Workspace e-mail answer counts as an answer (#19034): a cancelled or failed one gives back "waiting" and "Answered", a Send later one counts from when it leaves; the functions
+- mail-answer-left.md: When a Workspace e-mail, WhatsApp or SMS counts as an answer: a cancelled or refused one gives back "waiting" and "Answered", a Send later one counts when it leaves; an unknown outcome
 - mail-api-html-files.md: HTML and files in Workspace e-mail sent or drafted over the API and MCP (MT5, #9541): html, file_ids, file right at Send, draft_files, draft_app_id [decision: decisions-made-schema-19.md]
 - mail-api-later-blocks-signature.md: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
 - mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation [decision: here]

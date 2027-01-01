@@ -177,7 +177,7 @@ description: Generated from the module field of the memory files: each includes/
 - `campaign_hold`: [[campaign-hold-late]], [[campaign-month-hunt]]
 - `campaign_merge_fields`: [[campaign-fields-not-filled]]
 - `campaign_present_text`: [[campaign-waiting-present-text]], [[mail-encoded-merge-fields]], [[translation-automatic-mails]]
-- `campaign_profile_flow`: [[campaign-profile-flow-chain-stays]], [[campaign-profile-flow-converter]], [[campaign-profile-flow-hunt]], [[fee-form-campaign-at-payment]], [[sql-unsigned-subtraction]], [[workspace-flows-delay-after]], [[workspace-flows-shipment-start-values]], [[workspace-flows-shipment-untold]]
+- `campaign_profile_flow`: [[campaign-profile-flow-chain-stays]], [[campaign-profile-flow-converter]], [[campaign-profile-flow-hunt]], [[campaign-profile-seven-actions]], [[fee-form-campaign-at-payment]], [[sql-unsigned-subtraction]], [[workspace-flows-delay-after]], [[workspace-flows-shipment-start-values]], [[workspace-flows-shipment-untold]]
 - `campaign_profile_start`: [[campaign-profile-start-by-action]]
 - `campaign_profile_switch`: [[campaign-profile-overview]], [[campaign-profile-switch-hunt]], [[campaign-profile-switch-mark]], [[campaign-profile-switch-writer]], [[new-site-shipping-mail-beta-step]], [[new-site-shipping-mail-flow]]
 - `campaign_test_send`: [[campaign-test-send]], [[email-campaign-report-hunt]]
