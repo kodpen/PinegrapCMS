@@ -213,7 +213,9 @@ function pg_privacy_merged_mixed(array $kept, array $members)
  *                merged, the merges of several people: list of contact_id,
  *                line (null for one that is there), kept (its email and
  *                names), row (the contact), members; merged_found, whether
- *                one of the same name led to records
+ *                one of the same name led to records; merged_emails, the
+ *                addresses those of the same name had: list of contact_id (0
+ *                for one that is gone), name (folded), emails
  */
 function pg_privacy_merged_add(array $found)
 {
@@ -232,6 +234,7 @@ function pg_privacy_merged_add(array $found)
     $groups = array();
     $lines = array();
     $asked = array();
+    $moved = array();
     $led = false;
 
     for ($round = 0; $round < 10; $round++) {
@@ -274,6 +277,16 @@ function pg_privacy_merged_add(array $found)
                 continue;
             }
 
+            // What carries only an address one of them had is the person's too.
+            $had = array_values(array_unique(array_filter(array_column($members, 'email'), 'strlen')));
+
+            if ($had) {
+                $moved[] = array('contact_id' => $is_there ? $end['contact_id'] : 0, 'name' => pg_privacy_name_fold(pg_privacy_contact_name($kept)), 'emails' => $had);
+                $new = array_values(array_diff($had, $found['person']['emails']));
+                $found['person']['emails'] = array_merge($found['person']['emails'], $new);
+                $join += array_diff_key(pg_privacy_merged_holders($new), $found['contacts']);
+            }
+
             if ($is_there) {
                 $join += array_diff_key(array($end['contact_id'] => $rows[$end['contact_id']]), $found['contacts']);
             } elseif (!isset($lines[$end['line']['id']])) {
@@ -283,11 +296,11 @@ function pg_privacy_merged_add(array $found)
             }
         }
 
-        if (!$join) {
+        if (!$join && !array_diff($found['person']['emails'], $asked)) {
             break;
         }
 
-        $led = true;
+        $led = $led || $join;
         $users = _pg_privacy_export_users(_pg_privacy_export_in('user_contact', array_keys($join)));
         $found['contacts'] += $join;
         $found['users'] += $users;
@@ -296,9 +309,44 @@ function pg_privacy_merged_add(array $found)
         $found['person'] = pg_privacy_export_merge($found['person'], $users, $join);
     }
 
-    return $found + array('lines' => array_values($lines), 'merged_found' => (bool) $led, 'merged' => array_values(array_filter($groups, function ($group) {
+    return $found + array('lines' => array_values($lines), 'merged_found' => (bool) $led, 'merged_emails' => $moved, 'merged' => array_values(array_filter($groups, function ($group) {
         return $group['mixed'];
     })));
+}
+
+/**
+ * The contacts that have some addresses now.
+ *
+ * @param string[] $emails
+ * @return array  id => row
+ */
+function pg_privacy_merged_holders(array $emails)
+{
+    $where = _pg_privacy_export_in('email_address', $emails);
+
+    return ($where !== '') ? array_column((array) db_items("SELECT * FROM contacts WHERE " . $where . " ORDER BY id LIMIT 500"), null, 'id') : array();
+}
+
+/**
+ * The person narrowed to who is meant, with the addresses the contacts merged
+ * into theirs had: none is one only they have, as somebody else shares one
+ * of the addresses. Pure.
+ *
+ * @param array   $found  pg_privacy_people_narrow()
+ * @param array[] $moved  merged_emails of pg_privacy_merged_add()
+ * @return array  $found
+ */
+function pg_privacy_merged_emails(array $found, array $moved)
+{
+    foreach (empty($found['choose']) ? $moved : array() as $one) {
+        $is = ($one['contact_id'] > 0) ? in_array($one['contact_id'], $found['person']['contact_ids'], true) : in_array($one['name'], $found['meant']['names'], true);
+
+        if ($is) {
+            $found['person']['emails'] = array_values(array_unique(array_merge($found['person']['emails'], $one['emails'])));
+        }
+    }
+
+    return $found;
 }
 
 /**

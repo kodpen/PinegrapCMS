@@ -984,6 +984,7 @@ function pg_privacy_export_find(array $input)
     $seed = pg_privacy_export_seed($input);
     $led = array('merged_found' => $found['merged_found']);
     $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts, 'merged' => $merges['merged']), $seed, $input, $kept, $names) + $led;
+    $found = pg_privacy_merged_emails($found, $merges['merged_emails']);
     $found = pg_privacy_merged_rows(pg_privacy_old_add($found, $lines, $held), $merges['merged'], $held);
 
     return pg_privacy_people_with_numbers($found, $input, $names);
