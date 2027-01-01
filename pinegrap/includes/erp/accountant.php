@@ -145,7 +145,14 @@ function erp_accountant_period($input)
     $from = trim((string) ($input['from'] ?? ''));
     $to = trim((string) ($input['to'] ?? ''));
 
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) || ($from > $to)) {
+    // A day that is not in the calendar is no date: MySQL 8 refuses a query
+    // that compares a DATE column with it.
+    $is_day = function ($value) {
+        return (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $part) === 1)
+            && checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
+    };
+
+    if (!$is_day($from) || !$is_day($to) || ($from > $to)) {
         return array('from' => '', 'to' => '', 'error' => lang('Choose a month, or a start date on or before the end date.'));
     }
 
