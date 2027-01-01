@@ -2564,7 +2564,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $has_comments_block = (strpos($content, '<!--pg-comments-block-->') !== false);
     $comments_block_html = '';
 
-    // If the style has a Comments Block but NO <system> region anywhere,
+    // If the style has a Comments Block but no <system> region of its own,
     // the comments rendering pipeline (which lives inside the foreach
     // below) never fires and the marker silently expands to nothing.
     // Inject a synthetic primary system region right before the marker so
@@ -2572,9 +2572,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // in marker comments so we can nuke its (unwanted) other output
     // after the loop completes — see the matching preg_replace below.
     $injected_synth_system = false;
-    if ($has_comments_block
-        && strpos($content, '<system>') === false
-        && strpos($content, '<system ') === false) {
+    if ($has_comments_block) {
+        pg_widget_load('comments');
+    }
+    if ($has_comments_block && pg_comments_block_needs_region($content, $page_type)) {
         $content = str_replace(
             '<!--pg-comments-block-->',
             '<!--pg-synth-system-start--><system></system><!--pg-synth-system-end--><!--pg-comments-block-->',

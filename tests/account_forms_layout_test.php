@@ -148,12 +148,12 @@ function test_afl_email_preferences_list()
 	pg_assert_true($wrap !== null && strpos(json_encode($wrap), 'loop_area') !== false, 'the list is under has_contact_groups');
 }
 
-// The stock templates: only the profile's account security block drops
-// (no element in the profile widget: it is the account security widget).
+// The stock templates drop nothing: the profile's account security block
+// stands right after the form, where the widget prints it too.
 function test_afl_templates()
 {
 	$want = array('login' => array(), 'forgot password' => array(), 'set password' => array(), 'change password' => array(),
-		'my account profile' => array("\$account_security ?? ''"), 'email preferences' => array());
+		'my account profile' => array(), 'email preferences' => array());
 	foreach ($want as $type => $pieces) {
 		$r = pg_layout_convert($type, _test_afl_template($type), array());
 		pg_assert_true($r['ok'], $type);

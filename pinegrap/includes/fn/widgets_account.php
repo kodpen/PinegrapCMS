@@ -637,6 +637,17 @@ function pg_sw_profile_fields()
         'home_phone', 'business_fax', 'tax_number', 'tax_office');
 }
 
+// Whether the profile widget is followed by the classic page's "Sign-in and
+// devices" part (pg_account_security_section()): its setting
+// security_section, which a converted classic page carries, and the account
+// drawn is the one signed in ($session_user_id). A Preview's sample account
+// has no devices, and the designer's own are never listed there. Pure.
+function pg_sw_profile_security_shown($cfg, $viewer, $session_user_id)
+{
+    return !empty($cfg['security_section']) && empty($viewer['sample'])
+        && ((int)$session_user_id > 0) && ((int)($viewer['id'] ?? 0) === (int)$session_user_id);
+}
+
 // Render an 'account_profile' system widget: the signed-in member's contact
 // details, posting to my_account_profile.php.
 //
@@ -734,12 +745,17 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     ), 'pg-account-profile-form');
     $rendered = preg_replace('/^<form /', '<form id="' . h($form_id) . '" ', $rendered, 1);
 
-    return _pg_member_apply_tokens($rendered, array(
+    $rendered = _pg_member_apply_tokens($rendered, array(
         '__site_name'      => h(_pg_member_site_name()),
         '__username'       => h($viewer['username']),
         '__email_address'  => h($viewer['email']),
         '__my_account_url' => h($account_url),
     ) + pg_sw_entity_account_tokens($viewer['id'], $tree_json));
+
+    // Its forms are its own, so it follows the profile form's end, and its
+    // values (a device's name) are never read as tokens.
+    return pg_sw_profile_security_shown($cfg, $viewer, $_SESSION['sessionuserid'] ?? 0)
+        ? $rendered . pg_account_security_section() : $rendered;
 }
 
 // ============================================================================

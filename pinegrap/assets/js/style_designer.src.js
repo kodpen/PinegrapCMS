@@ -51509,6 +51509,14 @@ const StyleDesigner = (function () {
                         '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="not_logged_in_message" value="' + esc(_cfg.not_logged_in_message || '') + '" maxlength="255">' +
                         _acHint(esc(_sdT('When nobody is signed in, elements bound to "{var}" show this message.', _swBindLabel(_regionType, '__not_logged_in')))));
                 }
+                if (_regionType === 'account_profile') {
+                    _acRows += row(_sdT('Sign-in and devices'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="security_section" data-sw-cfg-kind="bool"' + (_cfg.security_section ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        _acHint(esc(_sdT('While on, the classic page\'s part with the signed-in devices, two-step verification and passkeys follows the form. An Account Security widget does the same work in elements you can design.'))));
+                }
                 if (_regionType === 'address_book') {
                     _acRows += row(_sdT('Address type'),
                         '<label class="sd-prop-switch">' +
@@ -68804,6 +68812,36 @@ const StyleDesigner = (function () {
         return true;
     }
 
+    // Whether `root`, or a component it places, shows the page's comments: a
+    // fixed comments block or a Comments widget. Pure: the configs and the
+    // trees come from the caller.
+    function _sdCommentsShownIn(root, cfgOf, treeOf) {
+        var seen = {};
+        var walk = function (n) {
+            if (!n || typeof n !== 'object') return false;
+            if (n.type === 'region') return !!n.props && n.props.regionType === 'comments_block';
+            if (n.type === 'shared_ref') {
+                var sid = parseInt(n.props && n.props.sharedId, 10) || 0;
+                if (!sid || seen[sid]) return false;
+                seen[sid] = true;
+                var c = cfgOf(sid);
+                return (!!c && _swKindOf(c) === 'comments') || walk(treeOf(sid));
+            }
+            return Array.isArray(n.children) && n.children.some(walk);
+        };
+        return walk(root);
+    }
+
+    // The classic region printed the page's comments at its end; the widget
+    // now in its place (`ref`) does not, so the fixed comments block follows
+    // it, in the same undo step. Twin of pg_ltd_type_needs_comments().
+    function _sdClassicKeepComments(ref) {
+        var parent = ref ? findParent(ref, tree) : null;
+        if (!parent || _getCmtVal('pg_comments') !== '1' || _sdCommentsShownIn(tree, _cfCfgOf, _sdCommentsTreeOf)) return;
+        parent.children.splice(parent.children.indexOf(ref) + 1, 0, _sdCommentsBlockNode());
+        render();
+    }
+
     // The page's own system region becomes the widget of its page type, in
     // its place; one undo step, after asking.
     function _sdClassicConvert(regionNode) {
@@ -68818,6 +68856,7 @@ const StyleDesigner = (function () {
         if (held.length) ask += '\n\n' + _sdT('The widget has no setting for: {var}. The page loses it.', held.join(', '));
         if (!window.confirm(ask)) return;
         _sdRegionToWidget(regionNode, o.kind, _sdLayoutWidgetCfg(o), function () {
+            _sdClassicKeepComments(selectedNode);
             sdToast(esc(_sdT('The page is now drawn by a "{var}" widget; save the page to keep it.', label)), 'success', 7000);
         }, _sdClassicTreeSeed(_buildStarterTree(o.kind), o.tree));
     }
@@ -68853,6 +68892,7 @@ const StyleDesigner = (function () {
                 var own = (data.cfg && typeof data.cfg === 'object') ? data.cfg : {};
                 Object.keys(own).forEach(function (k) { cfg[k] = own[k]; });
                 _sdRegionToWidget(regionNode, o.kind, cfg, function () {
+                    _sdClassicKeepComments(selectedNode);
                     sdToast(esc(_sdT('The page is now drawn by a "{var}" widget built from its layout; save the page to keep it.', label)), 'success', 7000);
                     var left = (Array.isArray(data.dropped) ? data.dropped : []).map(function (r) { return r && r.text ? r.text : ''; }).filter(Boolean);
                     if (left.length) sdToast(esc(_sdT('Left out of the widget: {var}', left.join('; '))), 'warning', 12000);

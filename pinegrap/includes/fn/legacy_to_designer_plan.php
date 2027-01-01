@@ -1535,3 +1535,48 @@ function pg_ltd_type_splice($tree, $node, &$count, $after = array())
     return $tree;
 }
 
+/**
+ * The tree with the fixed comments block right after the page's own System
+ * region (pg_ltd_tree_has_own_system()), the first one only: what then takes
+ * the region's place (pg_ltd_type_splice()) is followed by the comments, as
+ * the classic region printed them at its end.
+ *
+ * Pure: no query.
+ *
+ * @param array $tree
+ * @param bool  &$done  true once it was put in
+ * @return array
+ */
+function pg_ltd_type_comments($tree, &$done)
+{
+    if ($done || !is_array($tree) || (string)($tree['type'] ?? '') === 'shared_ref' || !is_array($tree['children'] ?? null)) return $tree;
+    foreach ($tree['children'] as $i => $child) {
+        if (is_array($child) && (string)($child['type'] ?? '') === 'region' && pg_ltd_tree_has_own_system($child)) {
+            array_splice($tree['children'], $i + 1, 0, array(pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''))));
+            $done = true;
+            return $tree;
+        }
+        $tree['children'][$i] = pg_ltd_type_comments($child, $done);
+        if ($done) return $tree;
+    }
+    return $tree;
+}
+
+/**
+ * Whether a converted page needs the fixed comments block after its widget:
+ * its comments are on, and neither the page nor a component it places shows
+ * them. The classic System region printed them at its end; the widget in
+ * its place does not.
+ *
+ * Pure: no query.
+ *
+ * @param bool  $on     the page's comments setting
+ * @param array $shown  pg_comments_page_census_facts() of the page with its
+ *                      widget
+ * @return bool
+ */
+function pg_ltd_type_needs_comments($on, $shown)
+{
+    return $on && empty($shown['widgets']) && empty($shown['blocks']);
+}
+

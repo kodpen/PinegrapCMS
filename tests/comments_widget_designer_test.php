@@ -2831,3 +2831,41 @@ function test_comments_widget_designer_switch_to_new_layout()
 	$step = comments_widget_designer_test_js_function($js, '_sdCommentsCfgStep');
 	pg_assert_contains('if (values[k] === undefined) delete cfg[k];', $step, 'a key the widget lacked is taken out again');
 }
+
+// A classic page converted in the editor keeps its comments: the fixed block
+// follows the widget, unless the page or a component on it shows them.
+function test_comments_widget_designer_classic_convert_keeps_comments()
+{
+	$out = comments_widget_designer_test_node(array('_sdCommentsShownIn', '_sdClassicKeepComments', '_sdCommentsBlockNode'), <<<'JS'
+var gid = function () { return 'x'; };
+var on = '1', drawn = 0, tree = null;
+var cfgs = { 5: { regionType: 'comments' }, 6: { regionType: 'catalog_item_view' }, 7: { regionType: 'form_item_view' } };
+var trees = { 6: { type: 'root', children: [{ type: 'region', props: { regionType: 'comments_block' } }] }, 7: { type: 'root', children: [] }, 8: { type: 'root', children: [{ type: 'shared_ref', props: { sharedId: 5 } }, { type: 'shared_ref', props: { sharedId: 8 } }] } };
+var _swKindOf = function (c) { return c.regionType; };
+var _cfCfgOf = function (sid) { return cfgs[sid] || null; };
+var _sdCommentsTreeOf = function (sid) { return trees[sid] || null; };
+var _getCmtVal = function () { return on; };
+var findParent = function (n, root) { return root.children.indexOf(n) === -1 ? null : root; };
+var render = function () { drawn++; };
+var run = function (sid, other) {
+    var ref = { type: 'shared_ref', props: { sharedId: sid } };
+    tree = { type: 'root', children: [ref, { type: 'content', props: {} }].concat(other ? [{ type: 'shared_ref', props: { sharedId: other } }] : []) };
+    _sdClassicKeepComments(ref);
+    return tree.children.map(function (n) { return (n.props && n.props.regionType) || n.type; }).join();
+};
+var out = { kept: run(7), product: run(6), elsewhere: run(7, 8) };
+on = '0'; out.off = run(7);
+_sdClassicKeepComments(null);
+out.drawn = drawn;
+console.log(JSON.stringify(out));
+JS
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same('shared_ref,comments_block,content', $out['kept'], 'right after the widget');
+	pg_assert_same('shared_ref,content', $out['product'], 'the product widget holds its own block');
+	pg_assert_same('shared_ref,content,shared_ref', $out['elsewhere'], 'a component shows them already');
+	pg_assert_same('shared_ref,content', $out['off'], 'comments are off');
+	pg_assert_same(1, $out['drawn']);
+}

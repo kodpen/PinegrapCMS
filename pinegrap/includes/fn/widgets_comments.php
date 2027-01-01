@@ -1529,6 +1529,30 @@ function pg_comments_nested_record_decision($top, $children, $types)
 }
 
 /**
+ * Whether the fixed comments block has to bring the page's own System region
+ * along: the thread is read where that region is drawn, so without one the
+ * block stays empty. A page with no System region at all needs it, and so
+ * does a page of a classic type that only draws other pages' regions (a blog
+ * post with the list in its side column), whose own region a widget stands
+ * in for. A standard page that draws another page's region stays as it is.
+ * Pure.
+ *
+ * @param string $content    the page's text before its System regions are drawn
+ * @param string $page_type
+ * @return bool
+ */
+function pg_comments_block_needs_region($content, $page_type)
+{
+    $content = (string) $content;
+
+    if ((strpos($content, '<system>') === false) && (strpos($content, '<system ') === false)) {
+        return true;
+    }
+
+    return !in_array((string) $page_type, array('', 'standard'), true) && !preg_match('~<system>\s*</system>~i', $content);
+}
+
+/**
  * What one tree places: the shared components and widgets (id => number of
  * placements) and the fixed comments blocks (regions of type comments_block).
  * A placement is not walked into: what a component places is its own tree's
