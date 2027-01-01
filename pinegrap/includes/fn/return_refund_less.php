@@ -66,14 +66,17 @@ function pg_return_refund_less_worth(array $plan)
  *
  * @param array $return a row of order_returns whose refund gave money
  * @return int minor units; 0 for an order that is not open to a refund, and
- *             while a refund of the return that came back waits to be sent again
+ *             while a refund of the return that came back waits to be sent
+ *             again, and where the rest goes back by hand
+ *             (pg_return_rest_by_hand_text())
  */
 function pg_return_rest_left(array $return)
 {
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || (pg_return_refund_less_worth($plan) <= 0)) {
+    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || ((int) ($plan['paid_back'] ?? 0) > 0)
+        || (pg_return_refund_less_worth($plan) <= 0)) {
         return 0;
     }
 
@@ -81,6 +84,33 @@ function pg_return_rest_left(array $return)
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $loaded['order_id'] . "'");
 
     return (pg_refund_attempt_to_send_again((array) $order, (int) $loaded['id']) === null) ? pg_return_refund_less_worth($plan) : 0;
+}
+
+/**
+ * Why a return with a rest gives none of it: its order's ERP card holds money
+ * paid back beyond the refunds the order counts. A refund made beside such a
+ * payment would be read as recorded by it, and the same money could go out
+ * once more. A payment that only records a refund closes nothing.
+ *
+ * @param array $return a row of order_returns
+ * @return string plain text, '' for any other return
+ */
+function pg_return_rest_by_hand_text(array $return)
+{
+    if (((int) ($return['refunded_at'] ?? 0) <= 0) || ((int) ($return['refund_amount'] ?? 0) <= 0) || !empty($return['refund_unclear'])) {
+        return '';
+    }
+
+    $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
+    $plan = $loaded ? pg_return_refund_plan($loaded) : null;
+
+    if (((int) ($plan['paid_back'] ?? 0) <= 0) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status'])) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} of this order was paid back by hand from its ERP card, so no more money is given back with this return here. If the customer is still owed a part, pay it back from the ERP card too.',
+        'vars'   => array(pg_return_money_text((int) $plan['paid_back'], $plan['order']))));
 }
 
 /**
@@ -125,7 +155,7 @@ function pg_return_rest_refusal(array $plan, $amount)
 /**
  * What the payment service still owes of a return's refund: what it was asked
  * for less what it gave, less the refunds since that may have given the rest,
- * those by an amount on the order's screen and from its ERP card too. A smaller amount that staff
+ * those by an amount on the order's screen too. A smaller amount that staff
  * asked for is none.
  *
  * @param array $return a row of order_returns
@@ -153,7 +183,7 @@ function pg_return_fell_short(array $return, array $plan)
     $since = (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds
         WHERE (order_id = '" . (int) $return['order_id'] . "') AND (id > '" . (int) $attempt['order_refund_id'] . "')
             AND ((notes = 'Return request #" . (int) $return['id'] . "') OR ((refund_type = 'refund') AND (COALESCE(notes, '') NOT LIKE '%lines%')))");
-    $owed = min($asked - (int) $attempt['amount'] - $since - (int) ($plan['paid_back'] ?? 0), pg_return_refund_less_worth($plan));
+    $owed = min($asked - (int) $attempt['amount'] - $since, pg_return_refund_less_worth($plan));
 
     return ($owed > 0) ? array('given' => (int) $attempt['amount'], 'asked' => $asked, 'owed' => $owed) : null;
 }

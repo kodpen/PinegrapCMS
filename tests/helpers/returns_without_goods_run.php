@@ -54,6 +54,7 @@ class db
 	public static $unsent = array();
 	public static $refund_locks = false;
 	public static $worth = null;
+	public static $paid_back = 0;
 }
 
 // Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
@@ -127,7 +128,7 @@ function pg_return_refund_plan($return)
 	$second = ($given > 0) && !pg_return_exchange_freed($return);
 	$left = 5000 - (int) db_value("SELECT refunded_amount FROM orders WHERE id = 5");
 
-	return ($second ? array('second' => true, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
+	return ($second ? array('second' => true, 'paid_back' => db::$paid_back, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
 		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
 		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
 }
@@ -430,6 +431,13 @@ $gives(3000);
 $out['rest']['second'] = told(pg_return_refund(1, array('amount' => 3000, 'method' => 'driver'), 3)) + array('row' => $row(), 'fell_short' => $short(), 'followed' => db::$followed,
 	'refunded' => (int) db_value("SELECT refunded_amount FROM orders"));
 $out['rest']['third'] = told(pg_return_refund(1, array('amount' => 1, 'method' => 'manual'), 3));
+// Money paid back by hand from the order's ERP card closes it, until that
+// payment is cancelled.
+$first(2000);
+db::$paid_back = 1500;
+$out['rest']['by_hand'] = told(pg_return_refund(1, array('amount' => 100, 'method' => 'manual'), 3)) + array('row' => $row(), 'text' => pg_return_not_refundable_text(pg_return_load(1)));
+db::$paid_back = 0;
+$out['rest']['by_hand_cancelled'] = pg_return_can_refund(pg_return_load(1));
 // Staff asked for less themselves; refunded by an amount on the order's screen.
 $first(2000, 2000);
 $out['rest']['typed'] = array($short(), pg_return_can_refund(pg_return_load(1)));

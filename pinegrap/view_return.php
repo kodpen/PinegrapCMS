@@ -839,6 +839,22 @@ $output_exchange = pg_return_exchange_card($return, $form_keys, $user);
 // it went back another way.
 $refund_plan = pg_return_can_refund($return) ? pg_return_refund_plan($return) : null;
 
+// The rest of a return whose order was paid back from its ERP card: why it is
+// not given here.
+if (($refund_plan === null) && ((int) $return['refunded_at'] > 0)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $rest_by_hand = pg_return_rest_by_hand_text($return);
+    $output_forms .= ($rest_by_hand === '') ? '' : '
+            <div class="card mb-7">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                    <span>' . h(lang('Payment Refund')) . '</span>
+                </div>
+                <div class="card-body">
+                    <p class="small fg-secondary mb-0">' . h($rest_by_hand) . '</p>
+                </div>
+            </div>';
+}
+
 // A refund refused because part of its money pays another invoice is asked
 // about once more here.
 $output_refund_question = '';
@@ -959,8 +975,6 @@ if ($refund_plan !== null) {
         $output_second = ($fell_short === null) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.', 'vars' => $vars))) . '</p>' : '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The payment service gave back {var:1} of the {var:2} asked for. {var:3} can still be given back to the customer here.', 'vars' => $vars))) . '</div>';
-        $output_second .= ($refund_plan['paid_back'] > 0) ? '
-                    <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} of this order was paid back from its ERP card as well; it is taken off what is left.', 'vars' => array(pg_return_money_text($refund_plan['paid_back'], $refund_plan['order']))))) . '</p>' : '';
     }
 
     // Paid in part: the way to record the rest, when it did arrive.

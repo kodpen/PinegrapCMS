@@ -10,18 +10,19 @@ module: returns
 - `pg_return_rest_open()` opens it, `pg_return_rest_refusal()` (`return_refund_less.php`) is the one check of the amount, and `pg_return_refund()` walks the road of a return whose exchange order was cancelled (`freed`), marked `second`.
 
 ## How much can it give?
-- What the goods come to less what paid an exchange order and what its refunds gave, at most what is left on the order less what its ERP card paid back: `pg_order_refund_left()`, which a cancel reads too. Shipping is no part of it.
+- What the goods come to less what paid an exchange order and what its refunds gave, at most what is left on the order (`pg_order_refund_left()`, which a cancel reads too). Shipping is no part of it.
 - A rest of one or two of the smallest units a line is rounding and opens nothing: the same pieces come to another cent once others of their line went back.
-- Payment and gift card are split as at the first refund. Less given again leaves a rest again.
+- Split as at the first refund. Less given again leaves a rest again.
 
 ## When is it closed?
+- Architect (2027-01-01, message 14364): while the order's ERP card holds money paid back by hand beyond what the refunds count (`paid_back` above 0). The books would read that payment as the record of the second refund as well, and offer the sum again. Every door says so; the payment cancelled, it opens. One that only records the first refund does not count. #24144 lifts this.
 - While a refund of the order waits for a clear answer, and while the return's refund came back and waits for "Send It Again".
 - The order cancelled; the return recorded with 0, whose money went back from the order screen.
 
 ## What does the screen say?
 - Warning and a filled amount box only where the service gave less: `pg_return_fell_short()` reads the sum asked for, which a settled attempt keeps alone in `details` (`{"asked":4330}`), and takes off what went back since, by an amount on the order's screen too.
-- Staff typed less: one plain sentence and an empty box, no debt.
-- A return refunded before #24134 keeps no asked sum, so it gets the plain sentence.
+- Staff typed less: a plain sentence, an empty box.
+- One refunded before #24134 keeps no asked sum: the plain sentence.
 
 ## What is booked the second time?
 - The money alone: `orders.refunded_amount`, a second `order_refunds` row with the same note, `refund_amount` of the return as the sum of both; method and reference are the last refund's. `refunded_at` stays the day of the first.
@@ -37,6 +38,5 @@ module: returns
 ## What is left?
 - With the ERP off the rest can also go out on View Order as an amount, which names no return: the card still offers it, with an empty box, at most what is left on the order.
 - Its exchange order cancelled after a refund for less: first the part that order had goes back, then, with another refund, the rest.
-- An invoice written after refunds of one return by hand and as store credit, both with a gift card part, reads the last method alone (`erp_invoice_from_order_locked()`). Read, not tried.
 
 Tests: `tests/returns_without_goods_test.php`, `tests/return_refund_less_test.php`, `tests/erp_order_profit_returns_test.php`. Related: docs/memory/commerce/order-returns-refund-given-less.md, docs/memory/commerce/order-refund-attempts.md

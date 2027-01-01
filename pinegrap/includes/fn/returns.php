@@ -281,7 +281,10 @@ function pg_return_can_take_up($return)
 function pg_return_not_refundable_text($return = array())
 {
     if ((int) ($return['refunded_at'] ?? 0) > 0) {
-        return lang('No more money can be given back with this return now.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+        $by_hand = pg_return_rest_by_hand_text($return);
+
+        return ($by_hand !== '') ? $by_hand : lang('No more money can be given back with this return now.');
     }
 
     return lang('Only a return whose goods are back, or one approved without the goods, can be refunded.');

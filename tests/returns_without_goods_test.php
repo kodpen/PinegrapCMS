@@ -227,6 +227,12 @@ function test_return_refund_gives_the_rest()
 	pg_assert_same(array(1, null, false), array(count($second['events']), $second['fell_short'], $second['refundable']));
 	pg_assert_same(false, $run['third']['ok']);
 
+	$by_hand = $run['by_hand'];
+	pg_assert_same(array(false, false, '2000'), array($by_hand['ok'], $by_hand['refundable'], $by_hand['row'][2]), 'nothing goes out beside a payment by hand');
+	pg_assert_contains('15.00 of this order was paid back by hand', $by_hand['error']);
+	pg_assert_same($by_hand['error'], $by_hand['text'], 'every door says the same');
+	pg_assert_true($run['by_hand_cancelled'], 'open again');
+
 	pg_assert_same(array(null, true), $run['typed'], 'less asked for by staff is no debt, and can be added to');
 	pg_assert_same(2000, $run['on_the_order'], 'an amount given on the order since may be the rest, lines are not');
 	pg_assert_same(array('closed', '400', '5000', 'driver', '', '1'), $run['closed_open']['row']);
