@@ -735,7 +735,7 @@ if ($form_protected && ($liveform->check_form_errors() == false)) {
     $form_client_ip = waf_client_ip();
     $form_ip_subject = (pg_cf_visitor_address_counted($form_client_ip) && !waf_ip_is_infrastructure($form_client_ip)) ? waf_ip_subject($form_client_ip) : '';
 
-    $form_throttle_rows = pg_cf_throttle_subjects($form_throttle_email, $form_ip_subject, pg_cf_throttle_limits());
+    $form_throttle_rows = pg_cf_throttle_subjects($form_throttle_email, $form_ip_subject, pg_cf_throttle_limits_for($form_throttle_email, USER_ID));
 
     // Counted and tested in one step, before the hook code, so parallel
     // requests cannot all pass and a hook that ends the request is counted.
