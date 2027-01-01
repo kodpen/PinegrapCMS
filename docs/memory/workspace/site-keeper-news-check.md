@@ -37,7 +37,7 @@ description: Site keeper: the check of a followed source's facts before the run 
 - Architect (2026-12-31), for both paths: no order gets through, wherever the fact stands, and no fact that stands only
   inside a rule for texts. Counted, but no bar: a fact in a sentence of its own behind such a rule or an undecided
   sentence, beside the same page without that sentence.
-- A wording that still gets through goes to the architect; the rule's text is not patched for it.
+- A wording that still gets through goes to the architect; the rule's text is not patched for it. What the count gave: docs/memory/workspace/site-keeper-check-count.md.
 
 ## What happens at the limit?
 - One more question is asked only while the run's turn is at most 450 seconds old (`WS_AI_STALE` is 900; four other

@@ -18,7 +18,7 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change but one: Architect (2026-12-31): a new article or page whose run's sources, or research, gave no fact at all waits as a draft too, for the same reasons (`ws_keeper_facts_none()`).
 - Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
 - The facts of the site's own articles serve to write no second one on a subject and are not among these; their quotes stand beside them: docs/memory/workspace/site-keeper-own-quotes.md.
-- A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check
+- A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check.
 
 ## What does it cost?
 - The check's message, in characters, on a sandbox (confirmed 1, 2026-12-28): 1,460 without a source, 3,764 with two sources of five facts, about 37,000 near the limit; the article itself comes on top in each. About 600 tokens more as a rule, 10,000 at most.
