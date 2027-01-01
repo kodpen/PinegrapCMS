@@ -64,6 +64,7 @@ class db
 	public static $exchanges = false;
 	public static $card_owed = 0;
 	public static $cancel_lock = false;
+	public static $cancelling = null;
 	public static $restoring = null;
 }
 
@@ -298,9 +299,22 @@ function pg_order_cancel_lock($order_id)
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
 
+// The lock a cancellation and a refund take their steps under.
+function pg_order_rights_lock($order_id)
+{
+	// A cancellation that held it while this one waited.
+	if (db::$cancelling) {
+		$then = db::$cancelling;
+		db::$cancelling = null;
+		$then();
+	}
+
+	return function () {};
+}
+
 foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
-	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
+	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m', '/^function pg_order_rights_lock\(/m'), array('', '', 'function shop_refund_source(', 'function shop_rights_lock('), $source);
 	eval('namespace PgRefundRights; ' . $source);
 }
 
@@ -646,5 +660,10 @@ foreach (array('none' => null, 'first' => array(), 'booked' => array('order_refu
 
 shop();
 $out['waiting']['plain_cancel'] = cancel(5);
+
+// The order is cancelled at the moment its refund by lines is booked.
+shop();
+db::$cancelling = function () { cancel(5); };
+$out['waiting']['cancel_beside_lines'] = array_intersect_key(refund(array(12 => 1, 13 => 1)), held()) + array('noted' => pg_credit_points_lines_counted(5));
 
 echo '@@RESULT@@' . json_encode($out);

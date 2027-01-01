@@ -50,10 +50,12 @@ function test_order_rights_waiting_a_cancel_ends_all_of_it_once()
 	foreach (array('booked', 'rest') as $kind) {
 		pg_assert_same($waiting['none'], $waiting[$kind], $kind);
 	}
+
+	pg_assert_same($cancelled + array('noted' => array('12' => array('screen' => 1), '13' => array('screen' => 1))), $waiting['cancel_beside_lines'], 'nor does a refund by lines that waited for the cancel, whose lines are noted');
 }
 
-// A cancellation and a refund of a return take their steps one after the
-// other: the lock is taken before the status and the attempt are written and
+// A cancellation and a refund, of a return or of lines, take their steps one
+// after the other: the lock is taken before the status and the attempt are written and
 // let go after the last step that reads them.
 function test_order_rights_waiting_steps_are_taken_in_turn()
 {
@@ -77,5 +79,6 @@ function test_order_rights_waiting_steps_are_taken_in_turn()
 	$order($source('ecommerce', 'process_order_cancellation_locked'), array($lock, "status              = 'cancelled'", $free, 'pg_credit_points_order_cancelled(', 'pg_order_folder_access_cancelled(', 'pg_order_membership_take_back(', 'pg_order_event_places_cancelled(', $free));
 	$order($source('returns', 'pg_return_refund'), array($lock, 'pg_return_refund_order_open(db_value(', 'pg_return_move(', 'pg_refund_attempt_start(', $free, "pg_payment_call(", $lock, 'pg_credit_points_return_undone('));
 	$order($source('returns', 'pg_return_refund_book'), array($lock, '$rights_stay = ', 'pg_refund_attempt_close(', 'pg_order_refund_rights_back(', 'pg_event_tickets_return_refunded(', '$release();'));
+	$order($source('order_refund', 'pg_order_refund_book'), array($lock, 'SELECT status FROM orders', 'pg_credit_points_lines_refunded(', 'INSERT INTO order_refunds', 'if (!$stays) {', $free, 'pg_refund_attempt_order_paid_back(', 'pg_event_tickets_return_refunded(', 'pg_order_refund_rights_back(', $free));
 	$order($source('order_refund_attempts', 'pg_refund_attempt_not_paid'), array('pg_order_rights_lock(', 'pg_refund_attempt_close(', 'pg_return_refund_undone(', '$unlock();'));
 }

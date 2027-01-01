@@ -50,6 +50,7 @@ function pg_money_decimals($n, $code) { return 2; }
 function pg_audit_record($action, $table, $id, $before) {}
 function pg_order_mail_address($id) { return 'ann@example.test'; }
 function pg_order_refund_lines_load() {}
+function pg_order_rights_lock($id) { return function () {}; }
 function erp_order_refund_lines_note($lines, $invoice = 0) { return ''; }
 // The refund's lines are the ERP's; what follows is asked with the order's.
 function pg_credit_points_erp_quantities($id, $source, $quantities) { return ($quantities === array(1 => 2)) ? array(11 => 2) : array(); }

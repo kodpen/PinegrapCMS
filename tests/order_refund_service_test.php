@@ -68,7 +68,8 @@ function pg_payment_log_name($key) { return 'Stripe'; }
 function pg_payment_call($key, $operation, $args) { $GLOBALS['calls'][] = $args[1]; return $GLOBALS['case']['answer']; }
 function pg_payment_refund_lock_name($id) { return 'lock'; }
 function pg_payment_refund_locks_take($names, $wait) { return !$GLOBALS['case']['locked']; }
-function pg_payment_refund_locks_release($names) { $GLOBALS['sql'][] = 'released'; }
+function pg_payment_refund_lock_wait() { return 0; }
+function pg_payment_refund_locks_release($names) { if ($names === array('lock')) { $GLOBALS['sql'][] = 'released'; } }
 function pg_order_refund_moved_error($was, $order) { return ((int) $was === (int) $order['refunded_amount']) ? '' : 'moved'; }
 function pg_order_refunded_add_expr($cents) { return 'COALESCE(refunded_amount, 0) + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
