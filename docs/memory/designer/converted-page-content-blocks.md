@@ -11,7 +11,7 @@ module: widgets_account, widgets_comments, layouts, layout_convert, legacy_to_de
 - A page's own layout that prints `$account_security` last, right after its form (the generated layout does), converts: `pg_layout_profile_security_cut()`. Printed in another place the piece is reported and the page stays classic in the move.
 
 ## How do the comments of a converted page stay?
-- The classic System region printed them at its end, so they went with it. The fixed comments block (region `comments_block`) now follows the widget: `pg_ltd_type_splice()` in the move, `_sdClassicKeepComments()` in the editor's Convert.
+- The classic System region printed them at its end, so they went with it. The fixed comments block (region `comments_block`) now follows the widget: `pg_ltd_type_comments()` in the move, `_sdClassicKeepComments()` in the editor's Convert.
 - Only where the page's comments are on and nothing on the page or in a component it places shows them (`pg_ltd_type_needs_comments()`, from `pg_comments_page_census_facts()`): a theme that places the block elsewhere, or a product widget with its own block, gets no second one.
 - A page whose System region sits in a shared frame component (the photo galleries) is not converted at all and keeps its comments there.
 

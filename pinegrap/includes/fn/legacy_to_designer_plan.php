@@ -1540,11 +1540,9 @@ function pg_ltd_plan_type_kinds($plan)
  * @param array $tree
  * @param array $node  the shared_ref of the page type's widget
  * @param int   &$count  1 when it was replaced
- * @param bool  $comments  whether the fixed comments block follows it
- *                         (pg_ltd_type_needs_comments())
  * @return array
  */
-function pg_ltd_type_splice($tree, $node, &$count, $comments = false)
+function pg_ltd_type_splice($tree, $node, &$count)
 {
     if (!is_array($tree) || $count > 0 || (string)($tree['type'] ?? '') === 'shared_ref') return $tree;
     if (!isset($tree['children']) || !is_array($tree['children'])) return $tree;
@@ -1554,13 +1552,38 @@ function pg_ltd_type_splice($tree, $node, &$count, $comments = false)
             && (string)($child['props']['regionType'] ?? '') === 'system'
             && (string)($child['props']['regionName'] ?? '') === '') {
             if (!empty($child['_id'])) $node['_id'] = $child['_id'];
-            $put = array($node);
-            if ($comments) $put[] = pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''));
-            array_splice($tree['children'], $i, 1, $put);
+            $tree['children'][$i] = $node;
             $count = 1;
             break;
         }
-        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $comments);
+        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count);
+    }
+    return $tree;
+}
+
+/**
+ * The tree with the fixed comments block right after the page's own System
+ * region (pg_ltd_tree_has_own_system()), the first one only: what then takes
+ * the region's place (pg_ltd_type_splice()) is followed by the comments, as
+ * the classic region printed them at its end.
+ *
+ * Pure: no query.
+ *
+ * @param array $tree
+ * @param bool  &$done  true once it was put in
+ * @return array
+ */
+function pg_ltd_type_comments($tree, &$done)
+{
+    if ($done || !is_array($tree) || (string)($tree['type'] ?? '') === 'shared_ref' || !is_array($tree['children'] ?? null)) return $tree;
+    foreach ($tree['children'] as $i => $child) {
+        if (is_array($child) && (string)($child['type'] ?? '') === 'region' && pg_ltd_tree_has_own_system($child)) {
+            array_splice($tree['children'], $i + 1, 0, array(pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''))));
+            $done = true;
+            return $tree;
+        }
+        $tree['children'][$i] = pg_ltd_type_comments($child, $done);
+        if ($done) return $tree;
     }
     return $tree;
 }

@@ -60,14 +60,16 @@ function test_cpkb_comments_follow_the_widget()
 	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
 		array('type' => 'container', 'props' => array(), 'children' => array($own, $text))));
 	$count = 0;
-	$kids = pg_ltd_type_splice($tree, $ref, $count, true);
+	$done = false;
+	$kids = pg_ltd_type_splice(pg_ltd_type_comments($tree, $done), $ref, $count);
 	$kids = $kids['children'][0]['children'];
 	pg_assert_same(1, $count);
 	pg_assert_same(array('shared_ref', 'region', 'content'), array_column($kids, 'type'), 'right after the widget, before what followed the region');
 	pg_assert_same('comments_block', $kids[1]['props']['regionType']);
-	$count = 0;
-	$kids = pg_ltd_type_splice($tree, $ref, $count);
-	pg_assert_same(array('shared_ref', 'content'), array_column($kids['children'][0]['children'], 'type'), 'a page with comments off gets no block');
+	$done = false;
+	$named = array('type' => 'root', 'children' => array(array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => 'blog-widget'))));
+	pg_assert_same($named, pg_ltd_type_comments($named, $done), 'not after another page\'s region');
+	pg_assert_same(false, $done);
 }
 
 function test_cpkb_comments_block_only_where_nothing_shows_them()

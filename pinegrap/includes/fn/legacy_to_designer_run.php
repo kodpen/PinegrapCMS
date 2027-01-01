@@ -1333,14 +1333,17 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
             $state = pg_ltd_state_line($state, 'failed', lang(array('string' => 'The widget for "{var:1}" could not be saved.', 'vars' => array($page['page_name']))));
             continue;
         }
-        $count = 0;
-        $ref = pg_di_mk('shared_ref', array('sharedId' => (int)$w['id'], 'sharedName' => (string)$w['name']));
         $census = pg_comments_tree_census($trees[$page_id]);
         $census['refs'][(int)$w['id']] = 1;
-        $comments = pg_ltd_type_needs_comments(
+        if (pg_ltd_type_needs_comments(
             (string)db_value("SELECT comments FROM page WHERE page_id = '" . (int)$page_id . "'") === '1',
-            pg_comments_page_census_facts($census, pg_comments_component_census(array_keys($census['refs']))));
-        $new_tree = pg_ltd_type_splice($trees[$page_id], $ref, $count, $comments);
+            pg_comments_page_census_facts($census, pg_comments_component_census(array_keys($census['refs']))))) {
+            $done = false;
+            $trees[$page_id] = pg_ltd_type_comments($trees[$page_id], $done);
+        }
+        $count = 0;
+        $ref = pg_di_mk('shared_ref', array('sharedId' => (int)$w['id'], 'sharedName' => (string)$w['name']));
+        $new_tree = pg_ltd_type_splice($trees[$page_id], $ref, $count);
         if ($count === 0) continue;
         $page['tree_json'] = pg_designer_tree_encode($new_tree);
         $saved = pg_ltd_save_page($design_id, $page, $user);
