@@ -326,6 +326,36 @@ function pg_stock_waiting_take($product_id, array $line, $units)
 }
 
 /**
+ * The SQL of a product's lock name: one request at a time works out what the
+ * lines of the product still need and gives it. Pure.
+ *
+ * @param int $product_id
+ * @return string
+ */
+function pg_stock_waiting_lock_sql($product_id)
+{
+    return "CONCAT('pg_stock_waiting_', MD5(CONCAT(DATABASE(), ':" . (int) $product_id . "')))";
+}
+
+/**
+ * @param int $product_id
+ * @return bool false when another request held it for ten seconds
+ */
+function pg_stock_waiting_lock($product_id)
+{
+    return (int) db_value("SELECT GET_LOCK(" . pg_stock_waiting_lock_sql($product_id) . ", 10)") === 1;
+}
+
+/**
+ * @param int $product_id
+ * @return void
+ */
+function pg_stock_waiting_unlock($product_id)
+{
+    db_value("SELECT RELEASE_LOCK(" . pg_stock_waiting_lock_sql($product_id) . ")");
+}
+
+/**
  * Give a product's waiting orders their units of the stock that is there.
  * One product is served by one request at a time, so of two deliveries at
  * the same moment the second reads what the first gave; a sale or a cancel
@@ -347,8 +377,7 @@ function pg_stock_waiting_serve($product_id, $was_out)
         return 0;
     }
 
-    $lock = "CONCAT('pg_stock_waiting_', MD5(CONCAT(DATABASE(), ':" . $product_id . "')))";
-    $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") === 1);
+    $locked = pg_stock_waiting_lock($product_id);
     $given = 0;
     $orders = array();
 
@@ -373,7 +402,7 @@ function pg_stock_waiting_serve($product_id, $was_out)
     }
 
     if ($locked) {
-        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+        pg_stock_waiting_unlock($product_id);
     }
 
     if ($given === 0) {

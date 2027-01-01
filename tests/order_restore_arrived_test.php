@@ -53,3 +53,29 @@ function test_order_restore_arrived_goods_go_to_the_order()
 		pg_assert_same($story[2], $seen[$name]['cancelled again'][0], $name . ': the stock after the next cancel');
 	}
 }
+
+// The order stands again before its restore takes the stock: a delivery saved
+// at that moment gives to it as to any order that waits. The restore then
+// takes only what is still missing, or the units would leave the stock twice.
+function test_order_restore_arrived_goods_given_meanwhile_are_not_taken_twice()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgra');
+	file_put_contents($file, json_encode(array('all taken' => array('stock' => array(4, 0), 'lines' => array(array(1, 2, 0, 2)), 'came' => 5, 'meanwhile' => true))));
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_cancel_stock_run.php') . ' < ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+	$parts = explode('@@RESULT@@', $output);
+	$seen = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+	if (!is_array($seen)) {
+		throw new Exception('The helper failed: ' . $output);
+	}
+
+	pg_assert_same(9, $seen['all taken']['after restore'][0], 'two of eleven lamps are out, not four');
+	pg_assert_same(11, $seen['all taken']['cancelled again'][0], 'the next cancel brings all of them back');
+	pg_assert_same(0, $seen['all taken']['restored']['short'], 'nothing is missing');
+	pg_assert_same(2, $seen['all taken']['restored']['products'][0]['had'], 'and nothing is told as missing');
+}
