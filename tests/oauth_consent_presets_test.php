@@ -216,6 +216,139 @@ function test_oauth_consent_base_missing_names_what_cannot_be_given()
 	pg_assert_same(array(), pg_oauth_consent_base_missing($groups, array(), array(), array()), 'a site without the Workspace misses nothing');
 }
 
+// The scopes of every group: what a person with every right may hand over.
+function oauth_consent_presets_test_scopes($without = array())
+{
+	$all = array();
+
+	foreach (oauth_consent_presets_test_groups() as $group) {
+		$all[] = $group['read'];
+		$all[] = $group['write'];
+	}
+
+	return array_values(array_diff($all, array(''), $without));
+}
+
+// What the sign-in application lacks, as the screen asks for it: $ceiling is
+// what it holds, $owner what the person may give, $scope the request's.
+function oauth_consent_presets_test_not_held($ceiling, $owner, $scope = '', $preset = 'all', $told = array(), $groups = null)
+{
+	$groups = ($groups === null) ? oauth_consent_presets_test_groups() : $groups;
+	$presets = oauth_consent_presets_test_site($groups);
+	$wanted = pg_oauth_consent_wanted($scope, oauth_consent_presets_test_scopes(), $ceiling);
+
+	return pg_oauth_consent_not_held($groups, $wanted, $ceiling, $owner, array('webhooks:manage'), $told, $presets[$preset]['scopes']);
+}
+
+// The permissions the sign-in application lacks are named, whichever preset
+// is chosen; with all of them held there is nothing to name.
+function test_oauth_consent_not_held_names_what_the_application_lacks()
+{
+	$all = oauth_consent_presets_test_scopes();
+	$less = oauth_consent_presets_test_scopes(array('design:write', 'orders:write', 'webhooks:manage'));
+
+	foreach (array_keys(oauth_consent_presets_test_site()) as $preset) {
+		$named = oauth_consent_presets_test_not_held($less, $all, '', $preset);
+		sort($named);
+		pg_assert_same(array('design:write', 'orders:write'), $named, $preset);
+	}
+
+	pg_assert_same(array(), oauth_consent_presets_test_not_held(array_values(array_diff($all, array('webhooks:manage'))), $all), 'all held, and a webhook permission is never given by sign-in');
+}
+
+// A group is named once: by its write, which brings the read, or by its read
+// where the person could not give the write or there is none.
+function test_oauth_consent_not_held_names_a_group_once()
+{
+	$all = oauth_consent_presets_test_scopes();
+	$less = oauth_consent_presets_test_scopes(array('orders:read', 'orders:write', 'seo:read', 'webhooks:manage'));
+
+	pg_assert_same(array('orders:write', 'seo:read'), oauth_consent_presets_test_not_held($less, $all), 'the write stands for both');
+	pg_assert_same(array('orders:read', 'seo:read'), oauth_consent_presets_test_not_held($less, array_values(array_diff($all, array('orders:write')))), 'the account may only read orders');
+}
+
+// What the person's account has no right to, what the application did not ask
+// for and what the Workspace notice already tells are not named.
+function test_oauth_consent_not_held_leaves_out_the_other_reasons()
+{
+	$all = oauth_consent_presets_test_scopes();
+	$less = oauth_consent_presets_test_scopes(array('design:write', 'orders:write', 'tasks:read', 'tasks:write', 'webhooks:manage'));
+
+	pg_assert_same(array('orders:write'), oauth_consent_presets_test_not_held($less, array_values(array_diff($all, array('design:write', 'tasks:write', 'tasks:read')))), 'no right in the account');
+	pg_assert_same(array('orders:write', 'design:write'), oauth_consent_presets_test_not_held($less, $all, '', 'all', array('tasks')), 'the Tasks are told above');
+	pg_assert_same(array('design:write'), oauth_consent_presets_test_not_held($less, $all, 'pages:read design:write'), 'only the design was asked for');
+	pg_assert_same(array(), oauth_consent_presets_test_not_held($less, $all, 'pages:read orders:read'), 'neither was asked for');
+
+	$groups = oauth_consent_presets_test_groups();
+	unset($groups['orders']);
+	pg_assert_same(array('design:write'), oauth_consent_presets_test_not_held($less, $all, '', 'all', array('tasks'), $groups), 'a module that is switched off has no group');
+}
+
+// An application that reads the site's published list asks for exactly what
+// the sign-in application holds: it asked for all it was told of, so what is
+// missing from that list is named to the person.
+function test_oauth_consent_wanted_reads_the_published_list_as_everything()
+{
+	$known = array('pages:read', 'pages:write', 'orders:read', 'orders:write');
+	$ceiling = array('pages:read', 'orders:read');
+
+	pg_assert_same($known, pg_oauth_consent_wanted('', $known, $ceiling), 'nothing asked');
+	pg_assert_same($known, pg_oauth_consent_wanted('openid offline_access', $known, $ceiling), 'nothing the site knows');
+	pg_assert_same($known, pg_oauth_consent_wanted('orders:read pages:read offline_access', $known, $ceiling), 'the published list');
+	pg_assert_same(array('pages:read', 'pages:write'), pg_oauth_consent_wanted('pages:read pages:write', $known, $ceiling), 'its own choice');
+}
+
+// The chosen preset's own groups come first, so they stay in sight when a
+// long list is folded.
+function test_oauth_consent_not_held_puts_the_preset_first()
+{
+	$all = oauth_consent_presets_test_scopes();
+	$less = oauth_consent_presets_test_scopes(array('design:write', 'orders:write', 'customers:write', 'webhooks:manage'));
+
+	pg_assert_same(array('design:write', 'orders:write', 'customers:write'), oauth_consent_presets_test_not_held($less, $all, '', 'design'), 'design');
+	pg_assert_same(array('orders:write', 'customers:write', 'design:write'), oauth_consent_presets_test_not_held($less, $all, '', 'store'), 'store');
+}
+
+// The line names the permissions as the boxes are written, escapes them, and
+// gives the link only to a person who opens Application Access.
+function test_oauth_consent_not_held_line()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
+
+	$labels = array('Page design · Read and write', 'Orders <b> · Read and write');
+
+	pg_assert_same('', pg_oauth_authorize_not_held_html(array(), 'api_settings.php', false), 'nothing to name');
+
+	$admin = pg_oauth_authorize_not_held_html($labels, '/a&b/api_settings.php', false);
+	pg_assert_contains('Page design · Read and write, Orders &lt;b&gt; · Read and write', $admin);
+	pg_assert_contains('href="/a&amp;b/api_settings.php"', $admin);
+	pg_assert_false(strpos($admin, '<details'), 'no ' . '<details');
+
+	$person = pg_oauth_authorize_not_held_html($labels, '', false);
+	pg_assert_false(strpos($person, '<a '), 'no ' . '<a ');
+	pg_assert_contains('administrator', $person);
+
+	// The Workspace notice above has said who ticks it and to connect again.
+	$told = pg_oauth_authorize_not_held_html($labels, '', true);
+	pg_assert_false(strpos($told, 'administrator'), 'no ' . 'administrator');
+	pg_assert_false(strpos($told, 'connect'), 'no ' . 'connect');
+	pg_assert_contains('api_settings.php', pg_oauth_authorize_not_held_html($labels, 'api_settings.php', true));
+
+	$many = array();
+
+	for ($i = 1; $i <= 30; $i++) {
+		$many[] = 'Right ' . $i . '.';
+	}
+
+	$long = pg_oauth_authorize_not_held_html($many, '', false);
+	pg_assert_contains('<details', $long);
+	pg_assert_contains('24', $long);
+
+	foreach ($many as $name) {
+		pg_assert_same(1, substr_count($long, $name), $name);
+	}
+}
+
 // Each preset has a sentence of its own on what is written at once and what
 // arrives as a card; the Workspace preset reads no record, so it promises none.
 function test_oauth_consent_preset_sentences()
