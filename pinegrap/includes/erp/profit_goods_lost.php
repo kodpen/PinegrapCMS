@@ -143,7 +143,7 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
         }
 
         if ($orders) {
-            $open = (array) db_items("SELECT orders.id, " . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0') . " AS refunded_amount
+            $open = (array) db_items("SELECT orders.id, " . erp_profit_given_back_sql() . " AS refunded_amount
                 FROM orders WHERE orders.id IN (" . $in . ") AND " . erp_profit_order_open_sql());
 
             foreach ($open as $order) {

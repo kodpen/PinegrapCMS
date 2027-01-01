@@ -16,3 +16,6 @@ description: Start file of the ERP Profit and loss notes: what the report is, it
 
 ## How is a new row added?
 - Its reader is a file of its own beside `profit.php`; the figure joins `erp_profit_blank()` and `erp_profit_finish()`, and every reader of the report shows it, the API's `schema.php` with them, so the sum still adds up. Its note joins this list.
+
+## Why do the top cards stack to 1536 px?
+- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`).
