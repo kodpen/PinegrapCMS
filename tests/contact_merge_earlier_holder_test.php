@@ -49,6 +49,7 @@ function test_contact_merge_leaves_an_earlier_holders_records()
 	}
 
 	pg_assert_same(array(1 => 7, 2 => 7, 3 => 30, 4 => 30, 5 => 30, 6 => 7, 7 => 7, 8 => 8), $got['orders'], 'up to the day they stay, an unpaid fee order by its submission; a number never given again moves whole');
+	pg_assert_same(array(1 => 0, 2 => 0, 3 => 9000, 4 => 9000, 5 => 9000, 6 => 0, 7 => 0, 8 => 0), $got['orders_changed'], 'GET /orders?modified_since= lists the ones that name another contact now');
 	pg_assert_same(array(1 => 30, 2 => 7, 3 => 30), $got['forms']);
 	pg_assert_same(array(1 => 7, 2 => 30), $got['email_recipients'], 'a table without a day');
 	pg_assert_same(array(1 => 30, 2 => 7), $got['erp_accounts']);

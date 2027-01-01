@@ -68,6 +68,7 @@ function pg_staff_lang(callable $build) { return $build(); }
 function output_error($text) { throw new Exception($text); }
 function log_activity($text, $user = '') {}
 function pg_order_log_number($order) { return $order['order_number']; }
+function pg_order_touch_placed_sql() { return 'status = status'; }
 function pg_order_log_money($cents) { return (string) $cents; }
 function prepare_form_data_for_output($value, $type) { return $value; }
 function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }

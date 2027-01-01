@@ -28,8 +28,8 @@ class db
 	public static $con;
 }
 
-db::$con = new PDO('sqlite::memory:');
-db::$con->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require_once __DIR__ . '/sqlite.php';
+db::$con = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return 9000; }));
 $changed = 0;
 
 function db_q($sql, $values = array())
@@ -56,6 +56,7 @@ function pg_schema_has($table, $column = null)
 	return ($column === null) ? (bool) $columns : in_array($column, $columns, true);
 }
 
+require(PG_FUNCTIONS_DIR . '/includes/fn/order_status.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
@@ -72,7 +73,7 @@ eval(str_replace(array('pg_contact_merge_conflicts(', "require_once(PG_FUNCTIONS
 foreach (array(
 	"audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, action TEXT, label TEXT, before_json TEXT, after_json TEXT, request_id TEXT)",
 	"contacts (id INT, email_address TEXT, first_name TEXT, last_name TEXT, erp_account_id INT)",
-	"orders (id INT, contact_id INT, order_date INT)",
+	"orders (id INT, contact_id INT, order_date INT, status TEXT DEFAULT 'complete', last_modified_timestamp INT DEFAULT 0)",
 	"forms (id INT, contact_id INT, order_id INT, submitted_timestamp INT)",
 	"email_recipients (id INT, contact_id INT)",
 	"erp_accounts (id INT, contact_id INT, created_at INT)",
@@ -92,7 +93,7 @@ foreach (array(
 db::$con->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', 0), (9, 'ada@example.test', 'Ada', 'Holder', 0), (30, 'ada@example.test', 'Ada', 'Holder', 1)");
 db_q("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json, after_json, request_id) VALUES (500, 'contact', 7, 'delete', 'ben@example.test', '{\"first_name\":\"Ben\"}', '', 'old')");
 
-db::$con->exec("INSERT INTO orders VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 9, 100), (5, 7, NULL), (6, 7, NULL), (7, 7, NULL), (8, 8, 100)");
+db::$con->exec("INSERT INTO orders (id, contact_id, order_date) VALUES (1, 7, 100), (2, 7, 500), (3, 7, 501), (4, 9, 100), (5, 7, NULL), (6, 7, NULL), (7, 7, NULL), (8, 8, 100)");
 db::$con->exec("INSERT INTO forms VALUES (1, 7, 5, 700), (2, 7, 6, 400), (3, 9, 0, 0)");
 db::$con->exec("INSERT INTO email_recipients VALUES (1, 7), (2, 9)");
 db::$con->exec("INSERT INTO erp_accounts VALUES (1, 30, 900), (2, 7, 100)");
@@ -160,6 +161,7 @@ pg_contact_holders_move(array(7, 9), 30);
 
 $of = function ($sql) { return array_map('intval', array_column(db_items($sql), 'c', 'id')); };
 $out['orders'] = $of('SELECT id, contact_id AS c FROM orders');
+$out['orders_changed'] = $of('SELECT id, last_modified_timestamp AS c FROM orders');
 $out['forms'] = $of('SELECT id, contact_id AS c FROM forms');
 $out['email_recipients'] = $of('SELECT id, contact_id AS c FROM email_recipients');
 $out['erp_accounts'] = $of('SELECT id, contact_id AS c FROM erp_accounts');
