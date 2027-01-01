@@ -1,6 +1,6 @@
 ---
 name: visitor-content-blocker-hunt
-description: Bug hunt of a visitor or site owner whose browser blocks ads and trackers (uBlock Origin, AdGuard, Brave; 2027-01-01, PR #24236): what the filter lists meet, what was fixed, what read clean, what was left
+description: Bug hunt of a browser that blocks ads and trackers (uBlock Origin, AdGuard, Brave; #24236): which of our names the filter lists meet, what was fixed, what read clean, what was left
 module: captcha, privacy_settings_fold
 ---
 
@@ -20,7 +20,7 @@ module: captcha, privacy_settings_fold
 - Turnstile or hCaptcha refused: an empty place, then "Please complete the spam check again" for ever. A line under the widget says so (`waf/form-captcha-providers.md`).
 
 ## What read clean?
-- With the lists, and with every address refused that holds a word such as consent, track, click, social, chat or ad: 235 pages of the classic site and four templates, 324 panel screens, every settings category: no script error, no retry in 25 seconds.
+- With the lists, and with every address refused that holds a word such as consent, track, click, social, chat or ad: 254 pages of the classic site and four templates, 324 panel screens, every settings category: no script error, no retry in 25 seconds.
 - A product to the receipt (offline payment), a booking, the contact form, sign-in and My Account, the shipment tracking page.
 - Read only: Stripe's fields say that they are unavailable; a held video keeps its own button; a page from the page cache fills its form also when `page_view.php` is refused.
 - Visitors figures: a drawn page is counted on the server; the page cache's help says that a kept page is counted by a request of the browser.
