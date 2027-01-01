@@ -29,4 +29,4 @@ module: preorder, order_completion
 
 Tests: `tests/garden_centre_spring_hunt_test.php`, `tests/plant_nursery_hunt_test.php`, `tests/preorder_address_wait_test.php`.
 
-Related: docs/memory/commerce/arrival-date-counts-the-days.md, docs/memory/commerce/product-preorder.md, docs/memory/commerce/arrived-goods-waiting-orders.md, docs/memory/commerce/units-to-send.md
+Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/arrived-goods-waiting-orders.md, docs/memory/commerce/units-to-send.md
