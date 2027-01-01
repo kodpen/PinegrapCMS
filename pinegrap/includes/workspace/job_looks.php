@@ -36,15 +36,18 @@ function ws_agent_wakes_due()
 }
 
 /**
- * Does a message wait at an agent's hourly brake (ws_agent_waiting_run())?
+ * Does a message wait at an agent's hourly brake, or an answer for the agents
+ * it names to be woken (ws_agent_waiting_run())?
  *
  * @return bool
  */
 function ws_agent_waiting_due()
 {
     return ws_agents_ready() && pg_schema_has('ws_ai_requests', 'agent')
-        && (bool) db_value("SELECT id FROM ws_ai_requests
-            WHERE " . ws_agent_waiting_where() . " LIMIT 1");
+        && (db_value("SELECT id FROM ws_ai_requests
+            WHERE " . ws_agent_waiting_where() . " LIMIT 1")
+            || db_value("SELECT id FROM ws_ai_requests
+                WHERE " . ws_answer_wakes_where(time()) . " LIMIT 1"));
 }
 
 /**

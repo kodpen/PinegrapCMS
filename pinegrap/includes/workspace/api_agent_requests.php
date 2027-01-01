@@ -97,7 +97,7 @@ function ws_agent_request_api_routes()
             'returns'     => ws_api_agent_answer_schema(),
             'summary'     => 'Answer a request',
             'description' => 'Writes text under the message that asked, mentioning the asker; no_answer true closes it writing nothing. A task run takes text only. Other work has its own routes: /workspace/tasks, /workspace/channels/{id}/polls, /workspace/channels/{id}/approvals, /workspace/approvals/{id}/decide, /workspace/changes. 403: close it with POST /workspace/agent-requests/{id}/fail. 409 closed, editing (retry soon), edited (claim again) or files_unread (read files).' . $only,
-            'details'     => '409 editing: retry in a minute. 409 edited: the message changed after the claim; claim again and read the new words. 409 files_unread, every time, with text or no_answer: this key fetched none of the request\'s files (GET /workspace/messages/{id}/file, /file/content or /file/office); the error names each. Read them, then answer again; when they cannot be read, send files_unread with the reason, and a line beside the answer tells the person who asked which files were not read. While the request is claimed, the agent\'s messages and questions in its channel answer the same 409; fail always works. The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer. An answer whose text holds @herkes or @everyone rings the room\'s people and wakes no agent: everyone_notice says so and names the agents that wake by name (null otherwise).',
+            'details'     => 'The answer and the close are written together: after an answer that did not come back (a 503, a lost connection) send the same one again. 409 closed with error.reply_message_id: the first one stands as that message, and nothing is left to send; 409 closed without it: the request was closed without an answer of yours. 409 editing: retry in a minute. 409 edited: the message changed after the claim; claim again and read the new words. 409 files_unread, every time, with text or no_answer: this key fetched none of the request\'s files (GET /workspace/messages/{id}/file, /file/content or /file/office); the error names each. Read them, then answer again; when they cannot be read, send files_unread with the reason, and a line beside the answer tells the person who asked which files were not read. While the request is claimed, the agent\'s messages and questions in its channel answer the same 409; fail always works. The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer. An answer whose text holds @herkes or @everyone rings the room\'s people and wakes no agent: everyone_notice says so and names the agents that wake by name (null otherwise).',
             'params'      => array(
                 $id,
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
@@ -1043,14 +1043,40 @@ function ws_agent_files_channel_stop($channel)
     }
 }
 
+/**
+ * Ends an answer to a closed request with 409 closed. When the agent's
+ * answer stands, the words and reply_message_id say so, and the wakes its
+ * own process did not come to are finished first (answer_write.php).
+ *
+ * @param array $row ws_ai_requests, closed
+ */
+function ws_api_agent_answer_closed($row)
+{
+    $reply_id = ((string) $row['status'] === 'answered') ? (int) $row['reply_message_id'] : 0;
+
+    if ($reply_id <= 0) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    if (!api_dry_run_requested() && ws_answer_wake_of($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+        $woken = ws_answer_wake_finish((int) $row['id']);
+        ws_api_assistants_carry_on(array('models' => (bool) preg_grep('/^model:/', $woken)));
+    }
+
+    api_fail(409, 'closed', lang(array('string' => 'This request is already closed: its answer stands as message {var:1}. Do not send it again.', 'vars' => (string) $reply_id)),
+        null, null, null, array('reply_message_id' => $reply_id));
+}
+
 function ws_api_agent_request_answer($params)
 {
     $agent = ws_api_agent_caller();
     $viewer = ws_api_viewer();
     $row = ws_api_agent_request_or_404($agent, $params['id'], 'answer', $params);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_write.php');
 
     if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
-        api_fail(409, 'closed', lang('This request is already closed.'));
+        ws_api_agent_answer_closed($row);
     }
 
     // The model and context it names are checked before anything, so a dry
@@ -1182,23 +1208,45 @@ function ws_api_agent_request_answer($params)
         api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'no_answer' => true) + $concluding);
     }
 
-    // Closed before anything is written: of two answers sent at once (a
+    // Closed with the message or not at all: of two answers sent at once (a
     // retried call, a second run), or one racing a person's Cancel, the
     // day's expiry or a clear, only the call that closes it writes.
-    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = 0,
-            answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+    if (!empty($params['no_answer'])) {
+        db(ws_answer_close_sql($row['id'], $now));
 
-    if (mysqli_affected_rows(db::$con) < 1) {
-        api_fail(409, 'closed', lang('This request is already closed.'));
-    }
+        if (mysqli_affected_rows(db::$con) < 1) {
+            api_fail(409, 'closed', lang('This request is already closed.'));
+        }
+    } else {
+        // Held until the agents it names are woken, so that the same answer
+        // sent again meanwhile does not wake them beside this call.
+        if (!ws_answer_lock($row['id'], 10)) {
+            api_fail(503, 'service_unavailable', lang('The message could not be saved.'));
+        }
 
-    if (empty($params['no_answer'])) {
-        $sent = ws_message_send($place['writer'], $place['channel'], $text, $options);
+        $sent = ws_message_send($place['writer'], $place['channel'], $text, $options + array('closes' => array(
+            'request_id' => (int) $row['id'],
+            'wake_by'    => (int) $place['writer']['id'],
+            'after'      => function ($message_id) use ($offer_problem, $place) {
+                if ($offer_problem === '') {
+                    ws_thread_offer_store($message_id, (int) $place['channel']['id']);
+                }
+            },
+        )));
 
+        // Nothing was written: unless another call closed it, the request
+        // waits for another answer.
         if (!$sent['ok']) {
-            // Nothing was written: the request waits for another answer.
-            db(ws_agent_request_reopen_sql($row, 'answered'));
+            ws_answer_unlock($row['id']);
+
+            if (($sent['code'] ?? '') === 'closed') {
+                ws_api_agent_answer_closed(ws_api_agent_request_or_404($agent, $row['id']));
+            }
+
+            if (($sent['code'] ?? '') === 'failed') {
+                api_fail(503, 'service_unavailable', $sent['error']);
+            }
+
             api_fail_validation($sent['error'], 'text');
         }
 
@@ -1208,15 +1256,9 @@ function ws_api_agent_request_answer($params)
 
         $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent) + ws_api_mention_notice($sent);
 
-        db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
-
-        if ($offer_problem === '') {
-            ws_thread_offer_store($reply_id, (int) $place['channel']['id']);
-        }
-
-        // The answer wakes the agents it names, the asking one included, or
-        // the one whose rule wakes it on answers to its messages.
-        ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
+        // The agents it names are woken and the eye becomes a tick.
+        ws_api_assistants_carry_on(ws_answer_wake($row, (int) $agent['app_id'], $place['writer'], $place['channel'], $reply_id, $text));
+        ws_answer_unlock($row['id']);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         ws_api_log(ws_channel_log_answered('@' . $agent['handle'], $place['channel'], lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name'])))));
@@ -1244,10 +1286,7 @@ function ws_api_agent_request_answer($params)
 
     // The eye becomes a tick only with a reply; closed without text, the
     // eye stays: the agent saw it.
-    if ($reply_id > 0) {
-        ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', false);
-        ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '✅', true);
-    } else {
+    if ($reply_id <= 0) {
         ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
     }
 
@@ -1272,22 +1311,6 @@ function ws_api_agent_request_answer($params)
         'conclude' => array('asked' => (bool) $conclude, 'done' => $conclude ? $conclude['ok'] : false, 'error' => $conclude ? $conclude['error'] : ''),
         'offer'    => array('asked' => ($offer_problem !== null), 'done' => ($offer_problem === ''), 'error' => (string) $offer_problem),
     ) + $everyone);
-}
-
-/**
- * Puts a request back as it was read, after the answer or failure that
- * closed it could not be written: only while it is still closed with that
- * status and no reply, so a later close is never undone. Pure.
- *
- * @param array  $row    ws_ai_requests as read before the close
- * @param string $closed the status the close wrote
- * @return string SQL
- */
-function ws_agent_request_reopen_sql($row, $closed)
-{
-    return "UPDATE ws_ai_requests SET status = '" . e((string) $row['status']) . "', answered_at = '" . (int) ($row['answered_at'] ?? 0) . "',
-            claimed_at = '" . (int) ($row['claimed_at'] ?? 0) . "', error = '" . e((string) ($row['error'] ?? '')) . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status = '" . e((string) $closed) . "' AND reply_message_id = 0";
 }
 
 /**

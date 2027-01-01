@@ -224,7 +224,7 @@ function test_assistant_screen_fill_claude_answer_order()
 	$source = pg_test_function_source('ws_api_claude_answer');
 	$last = -1;
 
-	foreach (array('ws_api_claude_fill_input($row, $params)', "SET status = 'answered', reply_message_id = 0", 'ws_claude_fill_keep($row, $params[\'fill\'])', '$sent = ws_talk_answer_send(') as $step) {
+	foreach (array('ws_api_claude_fill_input($row, $params)', '$options[\'closes\'] = array(', 'ws_claude_fill_keep($row, $params[\'fill\'])', '$sent = ws_talk_answer_send(') as $step) {
 		$at = strpos($source, $step);
 		pg_assert_true(($at !== false) && ($at > $last), $step);
 		$last = (int) $at;

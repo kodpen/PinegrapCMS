@@ -170,7 +170,7 @@ function test_workspace_agent_answer_route_wakes()
 	$answer = substr($source, strpos($source, 'function ws_api_agent_request_answer('));
 	$answer = substr($answer, 0, strpos($answer, 'function ws_api_agent_request_fail('));
 
-	pg_assert_contains('ws_agent_after_app_send($place[\'writer\'], $place[\'channel\'], $reply_id, $text)', $answer, 'an agent\'s answer wakes the agents it names');
+	pg_assert_contains('ws_answer_wake($row, (int) $agent[\'app_id\'], $place[\'writer\'], $place[\'channel\'], $reply_id, $text)', $answer, 'an agent\'s answer wakes the agents it names');
 	pg_assert_true(strpos($answer, 'ws_message_ask_assistants(') === false, 'and asks no assistant');
 
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
@@ -298,21 +298,23 @@ function test_workspace_agent_queue_wiring()
 function test_workspace_agent_answer_closes_before_writing()
 {
 	$answer = workspace_agent_queue_test_source('ws_api_agent_request_answer');
-	$close = strpos($answer, "UPDATE ws_ai_requests SET status = 'answered'");
-	$write = strpos($answer, 'ws_message_send($');
+	$close = strpos($answer, 'db(ws_answer_close_sql(');
 	$checked = ($close === false) ? false : strpos($answer, 'mysqli_affected_rows(db::$con) < 1', $close);
+	$write = strpos($answer, 'ws_message_send($');
 
-	pg_assert_true(($close !== false) && ($write !== false) && ($close < $write), 'closed before the reply is written');
-	pg_assert_true(strrpos(substr($answer, 0, (int) $close), 'api_dry_run_stop(') !== false, 'a dry run stops before the close');
-	pg_assert_true(($checked !== false) && ($checked < $write), 'a request closed meanwhile answers 409');
+	pg_assert_true(($close !== false) && (strrpos(substr($answer, 0, (int) $close), 'api_dry_run_stop(') !== false), 'a dry run stops before the close');
+	pg_assert_true(($checked !== false) && ($checked < $write), 'closed meanwhile, a close without text answers 409');
 	pg_assert_contains("'closed'", (string) substr($answer, (int) $checked, 200));
-	pg_assert_contains('ws_agent_request_reopen_sql(', $answer, 'a reply that cannot be written opens the request again');
 
-	$sql = ws_agent_request_reopen_sql(array('id' => 7, 'status' => 'running', 'claimed_at' => 100, 'answered_at' => 0, 'error' => ''), 'answered');
-	pg_assert_contains("status = 'running'", $sql);
-	pg_assert_contains("claimed_at = '100'", $sql);
-	pg_assert_contains("answered_at = '0'", $sql);
-	pg_assert_contains("WHERE id = '7' AND status = 'answered' AND reply_message_id = 0", $sql, 'only the close this call made');
+	// With text, ws_message_send() closes it in the message's own
+	// transaction (workspace_agent_answer_write_test.php).
+	pg_assert_contains("array('closes' => array(", (string) substr($answer, (int) $write, 200));
+	pg_assert_true(strpos($answer, 'ws_answer_lock(') < $write, 'under the lock its agents are woken under');
+	pg_assert_contains('ws_api_agent_answer_closed(ws_api_agent_request_or_404(', (string) substr($answer, (int) $write), 'the call that lost is told whose answer stands');
+
+	$send = workspace_agent_queue_test_source('ws_message_send');
+	pg_assert_true(strpos($send, 'ws_message_send_check(') < strpos($send, 'ws_answer_write('), 'refused before anything is closed');
+	pg_assert_true(strpos($send, 'ws_answer_write(') < strpos($send, 'ws_message_notify_mentions('), 'nobody is told before it stands');
 }
 
 // A fail closes the request before its reason is written under the asking

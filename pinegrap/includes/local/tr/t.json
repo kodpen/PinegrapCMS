@@ -15180,6 +15180,7 @@
     "This request has no working link.": "Bu talebin çalışan bir bağlantısı yok.",
     "This request is about your own account: another manager answers it.": "Bu başvuru kendi hesabınızla ilgili: başka bir yönetici yanıtlar.",
     "This request is already closed.": "Bu istek zaten kapandı.",
+    "This request is already closed: its answer stands as message {var:1}. Do not send it again.": "Bu istek zaten kapandı: yanıtı {var:1} numaralı mesaj olarak duruyor. Yeniden gönderme.",
     "This request is no longer waiting for your own session: the site's Claude routine takes it.": "Bu istek artık kendi oturumunuzu beklemiyor: sitenin Claude rutini alıyor.",
     "This request is no longer waiting.": "Bu istek artık beklemiyor.",
     "This request is too large for Pinegrap AI's allowance. Ask in fewer words or about fewer records.": "Bu istek Pinegrap AI kullanım hakkı için fazla büyük. Daha kısa yazın ya da daha az kayıt hakkında sorun.",

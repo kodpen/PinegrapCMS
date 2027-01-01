@@ -88,6 +88,7 @@ function test_workspace_part_job_look_and_pass_share_their_condition()
 	foreach (array(
 		array('ws_agent_wakes_due_where($now)', 'ws_agent_wakes_due', 'ws_agent_wakes_run', array('ws_agents_ready()')),
 		array('ws_agent_waiting_where()', 'ws_agent_waiting_due', 'ws_agent_waiting_hand_over', array('ws_agents_ready()')),
+		array('ws_answer_wakes_where(', 'ws_agent_waiting_due', 'ws_agent_waiting_hand_over', array('ws_agents_ready()')),
 		array('ws_mail_send_orphans_from($now)', 'ws_mail_send_orphans_due', 'ws_mail_send_orphans_run', array('ws_mail_send_ready()', 'pg_mail_queue_ready()')),
 		array('ws_mail_later_due_where($now)', 'ws_mail_later_due', 'ws_mail_later_run', array('ws_mail_later_ready()')),
 		array('ws_scheduled_due_where($now)', 'ws_scheduled_due', 'ws_scheduled_run', array('ws_scheduled_ready()')),
@@ -127,6 +128,10 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 			array("INSERT INTO ws_ai_requests (agent, status) VALUES ('agent:5', 'queued'), ('await:5', 'done'), ('', 'queued')"),
 			"INSERT INTO ws_ai_requests (agent, status) VALUES ('mwait:5', 'queued')",
 		),
+		'ws_agent_waiting_due, a wake left over' => array(
+			array("INSERT INTO ws_ai_requests (agent, status, created_at, ai_state) VALUES ('agent:5', 'answered', NOW, NULL), ('agent:5', 'answered', NOW - 4 * 86400, '{\"answer_wake\":{}}'), ('agent:5', 'running', NOW, '{\"answer_wake\":{}}')"),
+			"INSERT INTO ws_ai_requests (agent, status, created_at, ai_state) VALUES ('agent:5', 'answered', NOW - 60, '{\"answer_wake\":{}}')",
+		),
 		'ws_mail_send_orphans_due' => array(
 			array('INSERT INTO mail_outbox (id) VALUES (7)', $item . "(NOW - 60, 'out', 'queued', 7, 0), (NOW - 60, 'out', 'queued', 0, 0), (NOW - 60, 'in', 'queued', 8, 0), (NOW - 60, 'out', 'sent', 8, 0), (NOW - 7 * 86400, 'out', 'queued', 8, 0)"),
 			$item . "(NOW - 60, 'out', 'queued', 8, 0)",
@@ -159,7 +164,7 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 		function ws_scheduled_chains_ready() { return true; }
 		function ws_ref_sources_ready() { return true; }
 	';
-	$source = implode("\n", pg_test_functions_followed(array('ws_agent_wakes_due_where', 'ws_agent_waiting_where', 'ws_mail_send_orphans_from', 'ws_mail_later_due_where', 'ws_scheduled_due_where', 'ws_scheduled_queue_due_where',
+	$source = implode("\n", pg_test_functions_followed(array('ws_agent_wakes_due_where', 'ws_agent_waiting_where', 'ws_answer_wakes_where', 'ws_mail_send_orphans_from', 'ws_mail_later_due_where', 'ws_scheduled_due_where', 'ws_scheduled_queue_due_where',
 		'ws_agent_wakes_due', 'ws_agent_waiting_due', 'ws_mail_send_orphans_due', 'ws_mail_later_due', 'ws_scheduled_due', 'ws_ref_backfill_cursor', 'ws_ref_sources_backfill_due'), $own));
 
 	$result = pg_test_php_run($own . $source . '
@@ -169,7 +174,7 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 			$pdo = new PDO("sqlite::memory:");
 			$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 			$pdo->exec("CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, kind TEXT, status TEXT, wake_next_at INT)");
-			$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT)");
+			$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT, created_at INT, ai_state TEXT)");
 			$pdo->exec("CREATE TABLE mail_outbox (id INTEGER PRIMARY KEY)");
 			$pdo->exec("CREATE TABLE ws_mail_items (id INTEGER PRIMARY KEY, created_at INT, direction TEXT, send_state TEXT, outbox_id INT, send_at INT)");
 			$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY, status TEXT, next_run_at INT, running_at INT)");

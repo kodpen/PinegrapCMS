@@ -15180,6 +15180,7 @@
     "This request has no working link.": "Esta solicitud no tiene ningún enlace que funcione.",
     "This request is about your own account: another manager answers it.": "Esta solicitud es sobre su propia cuenta: la responde otro gestor.",
     "This request is already closed.": "Esta solicitud ya está cerrada.",
+    "This request is already closed: its answer stands as message {var:1}. Do not send it again.": "Esta solicitud ya está cerrada: su respuesta figura como mensaje {var:1}. No la envíes de nuevo.",
     "This request is no longer waiting for your own session: the site's Claude routine takes it.": "Esta solicitud ya no espera a su propia sesión: la atiende la rutina de Claude del sitio.",
     "This request is no longer waiting.": "Esta solicitud ya no está pendiente.",
     "This request is too large for Pinegrap AI's allowance. Ask in fewer words or about fewer records.": "Esta solicitud es demasiado grande para la asignación de Pinegrap AI. Pregunte con menos palabras o sobre menos registros.",

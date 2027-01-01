@@ -57,11 +57,13 @@ function test_workspace_claude_answer_in_channel_closes_before_writing()
 {
 	$answer = workspace_claude_close_once_test_source('ws_api_claude_answer');
 	$channel = (string) substr($answer, (int) strpos($answer, '$place = ws_api_claude_channel('));
-	$checked = workspace_claude_close_once_test_order($channel, "UPDATE ws_ai_requests SET status = 'answered'", 'ws_talk_answer_send($', 'a channel answer');
+	$closes = strpos($channel, "\$options['closes'] = array(");
+	$write = strpos($channel, 'ws_talk_answer_send($');
 
-	pg_assert_contains("api_fail(409, 'closed'", (string) substr($channel, $checked, 200), 'a second answer gets 409 closed');
-	pg_assert_contains("ws_agent_request_reopen_sql(\$row, 'answered')", $channel, 'a reply that cannot be written opens the request again');
-	pg_assert_true(strpos($channel, 'INSERT INTO ws_ai_drafts') > $checked, 'task drafts are kept only by the call that closed it');
+	pg_assert_true(($closes !== false) && ($write !== false) && ($closes < $write), 'closed in the transaction that writes its message');
+	pg_assert_true(strrpos(substr($channel, 0, (int) $closes), 'api_dry_run_stop(') !== false, 'a dry run stops before the close');
+	pg_assert_contains("api_fail(409, 'closed'", (string) substr($channel, (int) $write), 'a second answer gets 409 closed');
+	pg_assert_contains('ws_api_claude_cards_store(', (string) substr($channel, (int) $closes, $write - $closes), 'its drafts and cards are written with it');
 }
 
 function test_workspace_claude_answer_in_note_closes_once()

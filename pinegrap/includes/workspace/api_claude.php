@@ -3725,76 +3725,77 @@ function ws_api_claude_answer($params)
     // stands (assistant_talk_leave.php).
     ws_talk_job_settle($row);
 
-    // Closed before anything is written: of two answers sent at once (a
-    // retried call, a second run), or one racing a person's Cancel, the
-    // day's expiry or a clear, only the call that closes it writes.
-    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = 0,
-            answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+    $kept = false;
+    $change_ids = array();
 
-    if (mysqli_affected_rows(db::$con) < 1) {
-        api_fail(409, 'closed', lang('This request is already closed.'));
-    }
+    // Closed with the message and its cards, or not at all: of two answers
+    // sent at once (a retried call, a second run), or one racing a person's
+    // Cancel, the day's expiry or a clear, only the call that closes it
+    // writes.
+    $options['closes'] = array(
+        'request_id' => (int) $row['id'],
+        // Kept before the line is written: the column that draws the line
+        // reads the values with it.
+        'before'     => function () use ($row, $params, &$fill, &$kept) {
+            // Left by an answer whose process ended before it was written.
+            if (!empty(ws_talk_work_file((int) $row['id'])['screen_fill'])) {
+                ws_claude_fill_take_back((int) $row['id']);
+            }
 
-    // Kept before the line is written: the column that draws the line reads
-    // the values with it.
-    if ($fill) {
-        $filled = ws_claude_fill_keep($row, $params['fill']);
+            if (!$fill) {
+                return '';
+            }
 
-        // Passed the check above: another look came between, or the file
-        // could not be written. The request waits for another answer.
-        if (isset($filled['error'])) {
-            db(ws_agent_request_reopen_sql($row, 'answered'));
-            api_fail(409, 'screen_changed', $filled['error'], 'fill');
-        }
+            // Passed the check above: another look came between, or the file
+            // could not be written.
+            $filled = ws_claude_fill_keep($row, $params['fill']);
 
-        $fill = ws_claude_fill_present($filled);
-    }
+            if (isset($filled['error'])) {
+                return $filled['error'];
+            }
 
+            $kept = true;
+            $fill = ws_claude_fill_present($filled);
+
+            return '';
+        },
+        'after'      => function ($message_id) use ($row, $channel, $drafts, $changes, $now, &$change_ids) {
+            $change_ids = ws_api_claude_cards_store($row, $channel, $message_id, $drafts, $changes['rows'], $now);
+        },
+    );
     $sent = ws_talk_answer_send($place['writer'], $channel, $row, $text, $options);
 
+    // Nothing was written: unless another call closed it, the request waits
+    // for another answer.
     if (!$sent['ok']) {
-        if ($fill) {
+        if ($kept) {
             ws_claude_fill_take_back((int) $row['id']);
         }
 
-        // Nothing was written: the request waits for another answer.
-        db(ws_agent_request_reopen_sql($row, 'answered'));
+        $code = (string) ($sent['code'] ?? '');
+
+        if ($code === 'closed') {
+            api_fail(409, 'closed', $sent['error']);
+        }
+
+        if ($code === 'refused') {
+            api_fail(409, 'screen_changed', $sent['error'], 'fill');
+        }
+
+        if ($code === 'failed') {
+            api_fail(503, 'service_unavailable', $sent['error']);
+        }
+
         api_fail_validation($sent['error'], 'text');
     }
+
+    ws_changes_stored($row, $change_ids, $changes['rows']);
 
     // An answer to a recording is heard back: its sound is made and kept on
     // the same message where the speech service is set (voice.php).
     if (function_exists('ws_voice_answer_spoken')) {
         ws_voice_answer_spoken($channel, (int) $sent['message_id'], (int) $row['message_id'], $text, (int) $row['requested_by']);
     }
-
-    $made = array();
-
-    foreach ($drafts as $draft) {
-        db("INSERT INTO ws_ai_drafts (request_id, channel_id, message_id, title, description, assignees, due_date, priority, created_at)
-            VALUES (
-                '" . (int) $row['id'] . "',
-                '" . (int) $channel['id'] . "',
-                '" . (int) $sent['message_id'] . "',
-                '" . e($draft['title']) . "',
-                '" . e($draft['description']) . "',
-                '" . e($draft['assignees']) . "',
-                " . (($draft['due_date'] !== '') ? "'" . e($draft['due_date']) . "'" : 'NULL') . ",
-                '" . e($draft['priority']) . "',
-                '" . $now . "')");
-
-        $made = ws_change_new_draft_made($made, $row, $draft, (int) mysqli_insert_id(db::$con));
-    }
-
-    ws_changes_store($row, (int) $sent['message_id'], $changes['rows'], $made);
-
-    // Page proposals made for this request go under the answer.
-    if (function_exists('ws_design_ai') && ws_design_ai()) {
-        pg_design_ai_attach((int) $row['id'], (int) $channel['id'], (int) $sent['message_id']);
-    }
-
-    db("UPDATE ws_ai_requests SET reply_message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
 
     // What a permission given for good covers is applied without asking.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
@@ -3815,6 +3816,49 @@ function ws_api_claude_answer($params)
     ws_claude_added_settle($row);
 
     api_ok(array_merge(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])), $fill ? array('fill' => $fill) : array()));
+}
+
+/**
+ * Stores what stands under a channel answer, in the transaction that writes
+ * its message: the task drafts, the change cards, and the page proposals
+ * made for the request.
+ *
+ * @param array   $row        ws_ai_requests
+ * @param array   $channel
+ * @param int     $message_id the answer
+ * @param array[] $drafts     ws_api_claude_drafts_input()
+ * @param array[] $rows       ws_changes_input() rows
+ * @param int     $now
+ * @return int[] the changes' ids, for ws_changes_stored()
+ */
+function ws_api_claude_cards_store($row, $channel, $message_id, $drafts, $rows, $now)
+{
+    $made = array();
+
+    foreach ($drafts as $draft) {
+        db("INSERT INTO ws_ai_drafts (request_id, channel_id, message_id, title, description, assignees, due_date, priority, created_at)
+            VALUES (
+                '" . (int) $row['id'] . "',
+                '" . (int) $channel['id'] . "',
+                '" . (int) $message_id . "',
+                '" . e($draft['title']) . "',
+                '" . e($draft['description']) . "',
+                '" . e($draft['assignees']) . "',
+                " . (($draft['due_date'] !== '') ? "'" . e($draft['due_date']) . "'" : 'NULL') . ",
+                '" . e($draft['priority']) . "',
+                '" . (int) $now . "')");
+
+        $made = ws_change_new_draft_made($made, $row, $draft, (int) mysqli_insert_id(db::$con));
+    }
+
+    $ids = ws_changes_store_rows($row, $message_id, $rows, $made, true);
+
+    // Page proposals made for this request go under the answer.
+    if (function_exists('ws_design_ai') && ws_design_ai()) {
+        pg_design_ai_attach((int) $row['id'], (int) $channel['id'], (int) $message_id);
+    }
+
+    return $ids;
 }
 
 /**

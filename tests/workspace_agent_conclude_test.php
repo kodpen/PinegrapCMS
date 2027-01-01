@@ -152,7 +152,7 @@ function test_workspace_agent_conclude_answer_route()
 	$check = strpos($source, "ws_thread_close_for_agent(\$row, (string) \$agent['handle'], true)");
 	$stop = strpos($source, 'api_dry_run_stop(');
 	$write = strpos($source, "ws_thread_close_for_agent(\$row, (string) \$agent['handle'], false)");
-	$update = strpos($source, "UPDATE ws_ai_requests SET status = 'answered'");
+	$update = strpos($source, '$sent = ws_message_send(');
 	pg_assert_true(($check !== false) && ($stop !== false) && ($check < $stop), 'checked before the dry run stops');
 	pg_assert_true(($write !== false) && ($update !== false) && ($update < $write), 'concluded after the answer is written');
 }
@@ -208,7 +208,7 @@ function test_workspace_agent_conclude_offer_rules()
 
 	$source = workspace_agent_conclude_test_source('ws_api_agent_request_answer');
 	pg_assert_true(strpos($source, 'ws_thread_offer_problem(') < strpos($source, 'api_dry_run_stop('), 'checked before the dry run stops');
-	pg_assert_contains('ws_thread_offer_store($reply_id', $source);
+	pg_assert_contains('ws_thread_offer_store($message_id', $source);
 	pg_assert_contains('ws_model_offer_after(', workspace_agent_conclude_test_source('ws_ai_step'));
 }
 

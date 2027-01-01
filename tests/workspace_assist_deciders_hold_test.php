@@ -253,7 +253,8 @@ echo json_encode(array($of(array("assist_job_id" => 1, "message_id" => 30)), $of
 		pg_assert_same(array(5, 6, 6, 6), $ran);
 	}
 
-	$store = pg_test_function_source('ws_changes_store');
+	$store = pg_test_function_source('ws_changes_store_rows');
 	pg_assert_contains('ws_assist_followup_owned($request)', $store);
+	pg_assert_contains('ws_assist_followup_owned($request)', pg_test_function_source('ws_changes_stored'), 'what follows them reads the same request');
 	pg_assert_contains('ws_change_chain_store($asked,', $store, 'a chain stays with who asked for it');
 }
