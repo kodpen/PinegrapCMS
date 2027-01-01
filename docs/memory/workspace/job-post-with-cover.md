@@ -15,10 +15,11 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - As it is proposed (an unknown id, a field the form does not have, a photo that cannot be read): the record is proposed with the files that can be given (`ws_assist_rn_files_kept()`), and the answer names each one left out and why. A refusal of the record itself still proposes nothing.
 - As the job applies it by itself: the record is made without it (`ws_assist_pictures_lay()`). A person's press waits with the reason (`workspace-flows-assist-picture.md`).
 - The job's sentence begins with "A picture could not be added to the new record.", as the assistant's own words may say that it is there: `pictures_left` in the job's config, `ws_assist_rn_left_said()`, `ws_assist_words_renew()`. A later cover for the same record takes the note away.
-- A required upload field does not hold the record back: it is saved for later.
+- A required upload field does not hold the record back.
 
 ## What if the post itself is refused?
-- A job whose last new record or product was refused, and which never proposed it again, says "A new record could not be made." first, whatever its assistant wrote ("the post is ready"): `record_refused` in the job's config, `ws_assist_rn_refused_said()`. So does one dropped as too many wait. The rule that holds an answer back sends it back only once.
+- The job's sentence begins with "A new record could not be made.", whatever its assistant wrote: `record_refused` in the config, of the last proposal, `ws_assist_rn_refused_said()`. So does one dropped as too many wait.
+- Where a new record of the job waits, is made or was undone (`ws_assist_rn_made()`) it reads "One more proposal for a new record was not accepted."; before, a run that published its article denied it.
 
 ## Two posts in one run?
 - A second `propose_record` whose answers share none with the first is sent back: `another` true keeps both, false puts it in the first one's place. Before, it silently took the first one's place.
@@ -32,6 +33,6 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - The record, and the public copy of its cover to the Recycle Bin when it still holds what was put and nothing on the site shows it (`ws_assist_picture_on_site()`: by id, and by name in the texts "Where used" reads). The made file under the job's card stays.
 
 ## What was tried?
-- On a sandbox, a person's job and the Site keeper's; tests: `tests/job_post_with_cover_test.php`. Not: `draw_canvas` with drawn SVG art (no SVG in that server's Imagick), a real model.
+- On a sandbox, a person's job and the Site keeper's; `tests/job_post_with_cover_test.php`. Not: `draw_canvas` with SVG art, a real model.
 
 Related: docs/memory/workspace/workspace-flows-assist-picture-fields.md, docs/memory/workspace/workspace-flows-assist-record-new.md, docs/memory/workspace/post-cover-from-canvas.md, docs/memory/workspace/site-keeper-overview.md

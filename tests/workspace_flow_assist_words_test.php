@@ -243,3 +243,18 @@ function test_workspace_flow_assist_words_renewed_by_every_take_back()
 		pg_assert_true(strpos($code[0] ?? '', 'ws_assist_words_renew(') !== false, $function);
 	}
 }
+
+// A run that made one new record and had one more proposal refused must not
+// say that none could be made.
+function test_workspace_flow_assist_words_refused_beside_a_made_one()
+{
+	$run = workspace_flow_assist_words_test_run();
+	$none = 'A new record could not be made.';
+	$more = 'One more proposal for a new record was not accepted.';
+	$expected = array('alone' => $none, 'waiting' => $more, 'applied' => $more, 'undone' => $more, 'dismissed' => $none, 'failed' => $none, 'stale' => $none,
+		'other_kind' => $none, 'product' => 'One more proposal for a new product was not accepted.', 'trial' => $more);
+
+	foreach ($expected as $case => $line) {
+		pg_assert_same(0, strpos((string) ($run['refused_' . $case]['text'] ?? ''), $line), $case);
+	}
+}
