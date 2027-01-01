@@ -372,5 +372,5 @@ function test_the_writers_keep_the_parts_in_their_transaction()
 	}
 
 	$manual = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
-	pg_assert_same(substr_count($manual, 'DELETE FROM erp_invoice_items'), substr_count($manual, 'erp_document_tax_parts_delete($invoice_id)'));
+	pg_assert_same(substr_count($manual, 'DELETE FROM erp_invoice_items'), preg_match_all('/DELETE FROM erp_invoice_items[^;{]*erp_document_tax_parts_delete\(\$invoice_id\)/', $manual));
 }
