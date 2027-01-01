@@ -1,0 +1,137 @@
+{
+ "site-keeper": {
+  "slug": "site-keeper",
+  "meta": "",
+  "ops": [
+   {
+    "op": "part-after",
+    "arg": [
+     "mend-pages"
+    ],
+    "html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"research\">How it researches an article</h3><p><strong>Write a blog post</strong> works from what your visitors look for and what your site already says. If you want it to read up on a subject first, say so in the duty: \"Before you write, research the subject on the web.\" Pinegrap AI has to do the work, on a site where its <a href=\"/assistant#more\">web search</a> is on. On the permission card you then read <strong>Web search</strong> beside <strong>Read outside the site</strong>.</p><p>The run has two halves, and the second sees little of the first. In the first it searches, reads up to eight of the pages it found, and keeps only facts that a quotation on the page backs up. Pages of your own site don't count as a source. If the check finds words on a page that try to give the assistant orders, that page is thrown out. In the second half the article is written from those facts alone, with each source named.</p><p>Fewer than three checked facts, and there is no article. The run tells you it found no source. If you also listed addresses for the duty, it goes on with those.</p><p>Open the run to follow the work: the words it searched for, the pages it read with the number of facts from each, and what was left out and why. The card of the article lists its <strong>Sources</strong> as links. Open a few of them in the first weeks. A page can be wrong without meaning any harm.</p><p>A researched article waits for your press, also in a duty that may publish its other articles. To let it out without you, give the duty the right <a href=\"#publish-after-web\">Publishes after reading the web</a>.</p><p>Reading and checking all those pages takes far more of the day's allowance than an ordinary post does. The estimate on the permission card includes it. <strong>Rehearse</strong> leaves the research out, so judge this kind of duty by its first real run in the trial week.</p>",
+    "ids": [
+     "research"
+    ]
+   },
+   {
+    "op": "text",
+    "old": "A duty such as <strong>Follow the news</strong> can get the right <strong>Publishes after reading the web</strong>. Only a person's tick gives it.",
+    "new": "A duty that follows the news, or <a href=\"#research\">researches its articles</a>, can get the right <strong>Publishes after reading the web</strong>. Only a person's tick gives it. Pages it found by searching count like the addresses you listed."
+   }
+  ]
+ },
+ "visitors": {
+  "slug": "visitors",
+  "meta": "",
+  "ops": [
+   {
+    "op": "part-after",
+    "arg": [
+     "overview-sections"
+    ],
+    "html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"overview-recovered-carts\">Recovered carts</h3><p>With commerce on, the <strong>Conversions</strong> tab also shows whether your reminders bring anybody back. A cart counts as left six hours after it was started.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Figure</th><th scope=\"col\">What it counts</th></tr></thead><tbody><tr><td data-cell=\"Figure\"><span><strong>Left carts</strong></span></td><td data-cell=\"What it counts\">Carts that were not ordered within those six hours.</td></tr><tr><td data-cell=\"Figure\"><span><strong>Reached</strong></span></td><td data-cell=\"What it counts\">Left carts that got a message, or an offer on a page.</td></tr><tr><td data-cell=\"Figure\"><span><strong>Came back</strong></span></td><td data-cell=\"What it counts\">Carts whose customer opened the link or took the offer.</td></tr><tr><td data-cell=\"Figure\"><span><strong>Recovered</strong></span></td><td data-cell=\"What it counts\">Carts ordered within seven days of the last message.</td></tr><tr><td data-cell=\"Figure\"><span><strong>Recovered revenue</strong></span></td><td data-cell=\"What it counts\">What those orders were worth, less what was refunded since. A cancelled order doesn't count.</td></tr></tbody></table></div><p>Two tables split the figures, one by channel (e-mail, WhatsApp, SMS, offer on a page) and one by message. A <a href=\"/campaigns#campaign-profiles\">campaign profile</a> and an <a href=\"/campaigns#automatic-sends-store-mails\">automation flow</a> that starts when a cart is left both stand there under their own names. When a customer got two reminders, the order goes to the last one.</p><p><strong>What weakens recovery</strong> appears when the numbers point at something you can change: customers without an e-mail address or without consent, a first message that came more than a day late, a product that is out of stock.</p>",
+    "ids": [
+     "overview-recovered-carts"
+    ]
+   },
+   {
+    "op": "text",
+    "old": "the conversion rate, the order funnel and recovered carts.",
+    "new": "the conversion rate, the order funnel and <a href=\"#overview-recovered-carts\">recovered carts</a>."
+   }
+  ]
+ },
+ "campaigns": {
+  "slug": "campaigns",
+  "meta": "",
+  "ops": [
+   {
+    "op": "part-replace",
+    "arg": [
+     "automatic-sends-profiles"
+    ],
+    "html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"automatic-sends-profiles\">Campaign profiles</h3><p>When a site is updated from an older version, its e-mail campaign profiles are turned into flows by themselves and appear in this list. That includes profiles for a left cart, a review request, an ordered product, store credit or access that ends, and a changed subscription or price. The new flow keeps the profile's subject, sender, text and delay. No customer gets the e-mail twice because of the change.</p><p>Some profiles stay profiles and go on sending as before:</p><ul><li><span>Those for <strong>Subscription Payment Failed</strong>, <strong>Subscription Cancelled</strong> and <strong>Booking Reminder</strong>. No start of a flow covers every moment they write at.</span></li><li>One with a link meant for a single customer, such as the link that opens their cart, in the subject, or in a text that also goes to a BCC address. A flow would leave that link out.</li><li>One about an order whose e-mail is translated into another language of the site. A flow writes its text in one language.</li><li>One that waits longer than 90 days, sends more in an hour than a flow may, or uses a field no flow can fill.</li><li>Every profile in a chain with one of these, so that no follow-up is lost.</li></ul><p>A note above the list counts the profiles that stayed and leads to <a href=\"#campaign-profiles\">My Campaign Profiles</a>. The report of the conversion, with the reason for each of them, shows above the list for 30 days, then as a folded line under it. The e-mails a profile sent are listed in the <strong>Sends</strong> tab as single messages.</p>",
+    "ids": [
+     "automatic-sends-profiles"
+    ]
+   },
+   {
+    "op": "text",
+    "old": "<code>^^booking_manage_url^^</code> still needs a profile. When the update turns profiles <a href=\"#automatic-sends-profiles\">into flows</a>, one that uses any of these links stays a profile and goes on sending.",
+    "new": "<code>^^booking_manage_url^^</code> still needs a profile. When the update turns profiles <a href=\"#automatic-sends-profiles\">into flows</a>, one for a failed payment stays a profile and goes on sending, and so does one with the booking link."
+   },
+   {
+    "op": "text",
+    "old": "isn't sent, and the run says why.",
+    "new": "isn't sent, and the run says why. What the cart reminder brings back is counted under <a href=\"/visitors#overview-recovered-carts\">Recovered carts</a>."
+   }
+  ]
+ },
+ "assistant": {
+  "slug": "assistant",
+  "ops": [
+   {
+    "op": "text",
+    "old": "<strong>Search the web.</strong> Claude and the model assistants look something up with the search of their own service.",
+    "new": "<strong>Search the web.</strong> Ask something your site can't know, such as the rules for posting batteries abroad. Pinegrap AI looks it up, reads the pages it found and answers from them. It opens only addresses from its own search or ones you wrote. This needs a Pinegrap AI licence and the switch <strong>Web search</strong>, which an administrator finds in <a href=\"/site-settings#assistants-and-agents-who\">Site Settings</a>. Claude and the model assistants use the search of their own service."
+   },
+   {
+    "op": "text",
+    "old": "and the text of the screen if you let it watch.",
+    "new": "and the text of the screen if you let it watch. When Pinegrap AI searches the web, only the words it searches for go out."
+   }
+  ]
+ },
+ "site-settings": {
+  "slug": "site-settings",
+  "ops": [
+   {
+    "op": "part-append",
+    "arg": [
+     "assistants-and-agents-who"
+    ],
+    "html": "<p>Press <strong>Edit</strong> on the row of Pinegrap AI and you find the switch <strong>Web search</strong>. With it on, Pinegrap AI may <a href=\"/assistant#more\">search the web</a> and read the pages it finds. Only the words it searches for leave the site. The line under the switch says how many searches a day you have. If your licence holds no searches, the switch isn't there.</p>"
+   }
+  ]
+ },
+ "flows": {
+  "slug": "flows",
+  "ops": [
+   {
+    "op": "text",
+    "old": "<strong>Ready instructions</strong> fills in a text you can change.",
+    "new": "<strong>Ready instructions</strong> fills in a text you can change. Under <strong>Sources it may look at</strong> you list up to ten web addresses, choose MCP servers whose reading tools it may use, and let Pinegrap AI do a <strong>Web search</strong> of its own."
+   },
+   {
+    "op": "text",
+    "old": "Deletions, prices and order status stay out unless you switch them on.",
+    "new": "Deletions, prices and order status stay out unless you switch them on. After the job has read something from outside, its texts for visitors wait for a person, unless you switch that on too."
+   }
+  ]
+ },
+ "workspace-cont": {
+  "slug": "workspace-cont",
+  "ops": [
+   {
+    "op": "text",
+    "old": "(<strong>Ready instructions</strong> fills in a ready text to change) and the memory texts the assistant reads.",
+    "new": "(<strong>Ready instructions</strong> fills in a ready text to change), the memory texts the assistant reads and the sources outside the site it may look at: web addresses, reading tools of MCP servers and, for Pinegrap AI, a web search."
+   }
+  ]
+ },
+ "features": {
+  "slug": "features",
+  "ops": [
+   {
+    "op": "text",
+    "old": "You can also write a duty in your own words.",
+    "new": "You can also write a duty in your own words, and ask it to research on the web before it writes."
+   },
+   {
+    "op": "text",
+    "old": "Ask Pinegrap AI or Claude, and a suggested change comes as a card with Apply, Compare and Dismiss.",
+    "new": "Ask Pinegrap AI or Claude, and a suggested change comes as a card with Apply, Compare and Dismiss. Where the licence includes it, Pinegrap AI looks things up on the web."
+   }
+  ]
+ }
+}
