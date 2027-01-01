@@ -12,7 +12,7 @@ module: widgets_shipping_method
 - The widget's `next_page_id`, else the classic page's `shipping_method_pages.next_page_id`, else (0, deleted or binned) the billing information page found by `pg_checkout_next_page_id()`; it is posted and stored as the session's billing information page. None found: staff warning, and the handler sends the visitor back with an error ([[checkout-step-next-page]], #12916).
 
 ## Which recipient does it accept?
-- The same refusals as the shipping address widget (`pg_sa_recipient_problem()`, `output_error()` on the live page); no `ship_to_id`: the `no_recipient` block. The editor's Preview has no recipient either: methods need one.
+- The same refusals as the shipping address widget (`pg_sa_recipient_problem()`, `output_error()` on the live page); no `ship_to_id`: the `no_recipient` block, on a converted page the classic message ([[legacy-converted-outside-flow]]). The editor's Preview has no recipient either: methods need one.
 
 ## Where do the methods come from?
 - `get_shipping_methods()` (shipping.php), as the express order widget and api.php use it, with the recipient's stored address and `arrival_date` (ISO, `arrival_date_id` 0 so the stored date is used as is). Cheapest first; `cost_info` is the classic price HTML.

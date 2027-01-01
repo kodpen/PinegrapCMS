@@ -1,10 +1,33 @@
 ---
 name: legacy-converted-outside-flow
-description: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record or event page with no item
-module: widgets, widgets_account, widgets_shipping_address, widgets_shipping_method
+description: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record, event or product page with no item
+module: converted_page
 ---
 
-## What does a converted page answer when it is opened outside its flow?
-- What the classic page answers: its message, its sign-in or its error page with 404, never an empty form.
+## How is a converted page told apart?
+- By `page.page_type`: the conversion, in a run or by hand, leaves the page its classic type; a page built in the designer is `standard`. `pg_converted_page($kind, $mode)` (`includes/fn/converted_page.php`) gives the drawn page when its type is the one the widget stands for, else null. Nothing is stored for it.
+- The widget's kind must match the page's type: an event widget placed on a converted record page keeps its own answer.
+- Null, so the widget is drawn whole, for the home page, edit mode, the designer's Preview, the SEO pass, the search index, an e-mail and an error screen.
+
+## What does it answer outside its flow?
+- As the classic page (#24356); before, the widget's own block with 200.
+- Shipping address, shipping method with no `ship_to_id`: the classic message in place of the widget.
+- Set password with a missing, unknown or old token: the error page. Somebody who may edit the page sees the form without a token.
+- E-mail preferences signed out: `registration_entrance.php` with `send_to`; a link that is not good: the error page; a good link whose person has another address by now: the unsubscribe card.
+- Record page with no record: the error page with 404; somebody who may edit the page sees it with 200. Event page with no event: the error page with 404 (classic sent 200; architect 2026-12-25 chose 404).
+- Product page with no product: the classic sentence and its link in place of the product, 404 and `noindex`.
+- `from=control_panel` draws the shipping steps, event and product pages, as on the classic pages.
+
+## What does a page built in the designer answer?
+- Unchanged: each of the four widgets already has its own block for this state, with its words and a way on, and no form is drawn (the starter layouts bind `no_recipient`, `token_invalid`, `is_signed_out`). Item pages: `visitors/item-view-bare-noindex.md`.
+
+## Does the 404 fill the 404 log?
+- No: a live page's own address is not logged (`pg_not_found_log_decide()`), tried on both starting sites.
+
+## What still differs from classic?
+- An address that names an unknown record or event: 404 with the widget's not-found text, where classic ends in the error page.
+- The review form classic draws under the product page's message.
+
+Tests: `tests/converted_page_outside_flow_test.php`.
 
 Related: docs/memory/visitors/item-view-bare-noindex.md, docs/memory/designer/legacy-types-step.md

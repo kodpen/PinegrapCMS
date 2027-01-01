@@ -4697,7 +4697,12 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         if ($asked) pg_sw_item_missing(true);
         // The bare record page (/blog-detay) asked for none: it shows only
         // the not-found text, so it stays out of the index.
-        if (!$asked && $reference_code === '' && pg_sw_request_segment() === '') pg_sw_item_view_bare(true);
+        // A page converted from the classic type answers 404 as it did.
+        if (!$asked && $reference_code === '' && pg_sw_request_segment() === '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+            pg_converted_bare_item_answer('form_item_view');
+            pg_sw_item_view_bare(true);
+        }
     }
 
     // The record shown here counts one view on this page. Only registered:
@@ -12635,10 +12640,13 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         $values['__not_found_message'] = (!empty($cfg['not_found_message']) && is_string($cfg['not_found_message']))
             ? $cfg['not_found_message'] : lang('The requested calendar event could not be found.');
         // An address that names an event or a date that is not there is a 404,
-        // as a record's is; the bare page only stays out of the index.
+        // as a record's is; the bare page only stays out of the index, and
+        // one converted from the classic type answers 404 as well.
         if (isset($_GET['id']) && is_scalar($_GET['id']) && trim((string)$_GET['id']) !== '') {
             pg_sw_item_missing(true);
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+            pg_converted_bare_item_answer('calendar_event_view');
             pg_sw_item_view_bare(true);
         }
     } else {

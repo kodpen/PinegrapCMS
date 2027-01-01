@@ -1003,6 +1003,11 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             if ($mode !== 'edit' && $mode !== 'background') output_error(pg_sa_recipient_problem_message($problem));
             $recipient = null;
         }
+    } else {
+        // A page converted from the classic step says what that step said.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+        $converted_answer = pg_converted_shipping_answer('shipping_address_and_arrival', $mode);
+        if ($converted_answer !== null) return $converted_answer;
     }
     // The editor's Preview draws the empty form, so its layout can be seen.
     $has_recipient = is_array($recipient) || $mode === 'edit';
