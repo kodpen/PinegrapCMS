@@ -659,7 +659,7 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
 
     // Somebody cancelled the order while this refund was on its way: that
     // cancellation may write its refund status only now.
-    if (((string) $order['status'] === 'cancelled') || (is_array($cancelled) && ($cancelled['status'] === 'already'))) {
+    if (((string) ($order['status'] ?? '') === 'cancelled') || (is_array($cancelled) && ($cancelled['status'] === 'already'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
         pg_order_cancelled_paid_back($order_id, (string) ($done['reference'] ?? ''));
     }
