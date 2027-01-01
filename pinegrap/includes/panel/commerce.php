@@ -430,9 +430,9 @@ function pg_panel_till_refund_preview($request, $user)
         'given'   => (int) $plan['cents'],
         'given_box'  => pg_money_box((int) $plan['cents'], pg_order_amount_currency($order, BASE_CURRENCY_CODE)),
         'lines_text' => (object) array_map(function ($cents) use ($order) { return pg_order_money($order, (int) $cents); }, $plan['by_lines']['lines']),
-        'notes'   => pg_order_refund_lines_texts($plan),
+        'notes'   => array_merge(pg_order_refund_lines_texts($plan), pg_order_refund_end_texts($plan)),
         'lines'   => $plan['by_lines']['lines'],
-        'back'    => array_merge(pg_order_refund_end_texts($plan), $back['texts']),
+        'back'    => $back['texts'],
         'stock'   => pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), $plan['cancels']),
         'refusal' => $back['refusal'],
     )));

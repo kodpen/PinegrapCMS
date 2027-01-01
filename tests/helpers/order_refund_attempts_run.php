@@ -451,4 +451,16 @@ $out['again_last_settled'] = settle(true);
 again_last(array('amount' => 1000));
 $out['again_last_short'] = booked(array('ok' => true, 'code' => ''));
 
+// The refund that came back named lines, and gift cards paid a part: once the
+// mug stays on the order, and once nothing does.
+foreach (array('again_cards_goods' => array(12 => 2), 'again_cards_empty' => array(11 => 3, 12 => 2, 13 => 2, 14 => 1, 15 => 2)) as $name => $lines) {
+	shop(array('total' => 100 * array_sum($lines)));
+	db::$card_owed = 400;
+	send(array('quantities' => $lines));
+	came_back();
+	db("UPDATE orders SET status = 'complete'");
+	db::$cancels = array();
+	$out[$name] = booked(pg_refund_attempt_send_again(1, 9));
+}
+
 echo '@@RESULT@@' . json_encode($out);

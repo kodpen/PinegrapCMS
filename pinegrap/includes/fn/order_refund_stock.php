@@ -144,7 +144,24 @@ function pg_order_refund_cards_text(array $order)
     $owed = pg_order_gift_card_owed((int) $order['id']);
 
     return ($owed > 0)
-        ? lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. Refunding the whole amount without choosing lines cancels the order, and the lines they paid for go too.', 'vars' => array(pg_order_money($order, $owed))))
+        ? lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. Refunding the whole amount cancels the order, and the lines they paid for go too.', 'vars' => array(pg_order_money($order, $owed))))
+        : '';
+}
+
+/**
+ * What View Order says under the totals of an open order whose payment money
+ * is all back while gift cards or store credit paid a part that is not: no
+ * refund is offered there any more. Plain text.
+ *
+ * @param array $order orders row with gift_card_owed
+ * @return string '' for every other order
+ */
+function pg_order_refund_stands_text(array $order)
+{
+    $owed = (int) ($order['gift_card_owed'] ?? 0);
+
+    return (($owed > 0) && ((string) $order['status'] !== 'incomplete') && pg_order_refund_all_back($order, (int) ($order['refunded_amount'] ?? 0)))
+        ? lang(array('string' => 'All of the payment was given back and the order stays: gift cards or store credit paid {var:1} that is not returned. To end the order, record a return or cancel it.', 'vars' => array(pg_order_money($order, $owed))))
         : '';
 }
 

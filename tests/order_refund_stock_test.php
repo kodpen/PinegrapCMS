@@ -112,6 +112,15 @@ function test_order_refund_stock_cancels_the_order_with_all_of_it()
 	pg_assert_false(pg_order_refund_cancels(array('order' => $order, 'cents' => 600, 'refunded_total' => 900, 'by_lines' => null), true), 'the service gave less than was asked');
 }
 
+function test_order_refund_stock_says_why_a_paid_back_order_stands()
+{
+	$order = array('id' => 5, 'status' => 'complete', 'total' => 7000, 'refunded_amount' => 7000, 'gift_card_owed' => 0);
+
+	pg_assert_same('', pg_order_refund_stands_text($order), 'no card paid anything that is still out');
+	pg_assert_same('', pg_order_refund_stands_text(array('refunded_amount' => 6999, 'gift_card_owed' => 5000) + $order));
+	pg_assert_same('', pg_order_refund_stands_text(array('status' => 'cancelled', 'gift_card_owed' => 5000) + $order), 'its banner says what is owed');
+}
+
 function test_order_refund_stock_units_kept()
 {
 	$items = array(array('id' => 1, 'price' => 5000, 'quantity' => 2), array('id' => 2, 'price' => 0, 'quantity' => 1));

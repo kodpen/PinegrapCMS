@@ -3305,6 +3305,9 @@ if (!$_POST) {
         . (($order_net['credited'] > 0) ? pg_order_view_kv(lang('Credited on return invoices'), '<span class="fg-danger">-' . $order_amount($order_net['credited'] / 100) . '</span>') : '')
         . (($order_net['refunded'] + $order_net['credited'] > 0) ? pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount($order_net['net'] / 100) . '</strong>') : '');
 
+    $order_stands_text = pg_order_refund_stands_text($head_order);
+    $output_order_stands = ($order_stands_text !== '') ? '<p class="pg-text-meta mt-3 mb-0">' . h($order_stands_text) . '</p>' : '';
+
     foreach (pg_refund_attempts_came_back_rows($head_order) as $came_back) {
         $output_payment_sum .= pg_order_view_kv(lang('Refund Sent'), '<span class="pg-tabular">' . h($came_back['money']) . '</span><span class="pg-kv-note">' . h($came_back['note']) . '</span>');
     }
@@ -3325,7 +3328,7 @@ if (!$_POST) {
                     ' . $output_payment_method . '
                     <div>
                         <dl class="pg-kv">' . $output_payment_totals . '</dl>
-                        <dl class="pg-kv pg-kv-rule">' . $output_payment_sum . '</dl>
+                        <dl class="pg-kv pg-kv-rule">' . $output_payment_sum . '</dl>' . $output_order_stands . '
                     </div>
                 </div>
             </div>
