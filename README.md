@@ -191,7 +191,7 @@ Build the site visually, and make its pictures, animations, videos and presentat
 
 * **Page Design Studio:** drag-and-drop pages on Bootstrap 5 or your own CSS, with looks and colour palettes, background layers (colour, gradients and pictures), shared components, interactions (entrance effects, hover and click, sticky, parallax), video heroes, and responsive images sent as AVIF or WebP at the width each screen needs. A code editor beside the canvas opens the page's HTML and the design's CSS and JS files, with Emmet and find and replace.
 * **Publish with care:** drafts, a revision history that compares any earlier publish with the page and loads it back, a time to go on the site and a time to come off it, A/B experiments, content for chosen audiences, and clickable prototypes shared by a link where reviewers pin comments on the pages.
-* **Start fast:** describe the site in a few words and Pinegrap plans the pages, then makes them with the menu, header, footer and theme as a draft design. Or choose one of more than 50 design templates (Online Store, Restaurant, Hotel, Clinic, Law Firm, News Portal, Online Courses and many more), each with a live preview, or import an HTML / ZIP design or an export from WordPress, WooCommerce or Shopify.
+* **Start fast:** describe the site in a few words and Pinegrap plans the pages, then makes them with the menu, header, footer and theme as a draft design. Or choose one of more than 50 design templates (Online Store, Restaurant, Hotel, Clinic, Law Firm, News Portal, Online Courses and many more), each with a live preview, or import an HTML / ZIP design or an export from WordPress, WooCommerce, Shopify, Squarespace (pages, posts and products), Webflow or Wix (collections and products).
 * **Artifact Canvas:** Pinegrap's own image editor, written from scratch and used wherever a picture is edited. Photo and vector tools, layers and groups, Remove background, redaction that pixelates, blurs or covers an area, SVG in and out, more than forty ready designs, Canva designs opened as layers (.pptx), text styles and font pairs, icons, and photos from Unsplash and Openverse; one design resized to other sizes in a click.
 * **Animation, video and slides:** layers animated on a timeline, moves recorded by dragging a layer while time runs, a layer that follows an area of a video, and music and sounds. The result is saved as GIF, animated WebP, APNG, MP4 or WebM; scenes are saved as a PowerPoint (.pptx) presentation.
 * **Pictures in every language:** the texts in an Artifact Canvas picture are translated together with the site, and each language's page shows its own picture, drawn again with the translated texts.
@@ -205,7 +205,7 @@ Sell in your own store and on marketplaces, and keep the books in the same datab
 * **Selling:** campaigns, coupons, gift cards and store credit, subscriptions charged on stored cards, cart quotes sent as a link, markets with the buyer's currency, rounding and fixed prices, and the EU VAT rate by the buyer's country with a one-stop-shop (OSS) report.
 * **Payments:** Stripe (cards with 3-D Secure, Apple Pay, Google Pay, iDEAL, Bancontact, EPS, Przelewy24, Klarna, Afterpay / Clearpay), PayPal, iyzico and PayTR, and a point-of-sale screen for the counter.
 * **Shipping and returns:** carrier labels through Shippo, Sendcloud and other services, pickups and customs data, live shipping rates at checkout, shipment tracking for guests, and customer returns with the refund sent through the payment provider.
-* **Marketplaces and feeds:** selling on eBay, Etsy, Trendyol and n11 with stock, prices and orders kept in step, and daily product feeds for Google Merchant Center and AI shopping assistants.
+* **Marketplaces and feeds:** selling on Amazon, eBay, Etsy, TikTok Shop, Trendyol and n11 with stock, prices and orders kept in step, and daily product feeds for Google Merchant Center and AI shopping assistants.
 * **ERP:** customer and supplier accounts, invoices, quotes, waybills, purchase orders, stock, cash and bank, and reports. Web orders are invoiced on their own when paid or shipped; Xero sync; e-Invoice / e-Archive through Logo İşbaşı or Paraşüt.
 
 ### Workspace
@@ -311,6 +311,31 @@ Open to the AI apps and services you already use.
 </table>
 
 </details>
+
+---
+
+## Common questions
+
+**Is the online store built in, or do I need a plugin?**<br>
+It is built in. Variants, coupons, gift cards, subscriptions and a point-of-sale screen come with the same install as the pages and the blog.
+
+**Can I use it instead of Shopify or WooCommerce on shared hosting?**<br>
+Yes. An ordinary cPanel account with PHP 7.1 or later and MySQL is enough. There is no monthly fee and no commission on your sales. Your payment provider still charges its own fee.
+
+**Do I need SSH, Composer or Node.js?**<br>
+No. Upload the files over FTP and open the installer in your browser.
+
+**Can I connect Claude or ChatGPT to my site?**<br>
+Yes. The MCP server is part of the CMS.
+
+**Does it handle invoices and stock?**<br>
+Yes. Customer and supplier accounts, invoices, quotes, purchase orders, stock, cash and bank are in the same panel. A paid web order can be invoiced on its own.
+
+**Does it run on Windows Server with IIS?**<br>
+Yes, with the URL Rewrite module. The installer writes `web.config` for you.
+
+**Can I take bookings and build forms?**<br>
+Yes. Appointment booking, calendars with reservations, and forms with steps, conditions and a payment step are included.
 
 ---
 
