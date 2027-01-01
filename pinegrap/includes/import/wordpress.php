@@ -32,6 +32,40 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 const PG_IMPORT_WP_NS = 'http://wordpress.org/export/';
 
 /**
+ * An element's children of one of the export's namespaces. A file whose
+ * addresses were all rewritten to https:// (a search and replace over the
+ * export) names its namespaces so too. Pure.
+ *
+ * @param SimpleXMLElement $node
+ * @param string           $ns   in either form
+ * @return SimpleXMLElement
+ */
+function pg_import_wp_children($node, $ns)
+{
+    $name = preg_replace('#^https?://#', '', $ns);
+    $children = $node->children('http://' . $name);
+
+    return (count($children) > 0) ? $children : $node->children('https://' . $name);
+}
+
+/**
+ * An item's name as it reads: the export keeps its entities ("Tips &amp;
+ * Tricks"). The writers take tags out of a name and decode it again, so what
+ * would become a tag or another entity there stays as written. Pure.
+ *
+ * @param SimpleXMLElement|string $title
+ * @return string
+ */
+function pg_import_wp_name($title)
+{
+    return trim(preg_replace_callback('/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(.{0,40}))/is', function ($match) {
+        $char = html_entity_decode($match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return (in_array($char, array('<', '>'), true) || (($char === '&') && (preg_match('/^(?:#\w+|[a-z]\w*);/i', $match[1]) === 1))) ? $match[0] : $char;
+    }, (string) $title));
+}
+
+/**
  * Post types that are WordPress internals or a shop's own records, never
  * content. WooCommerce keeps its variations, coupons and orders as posts too:
  * as articles a coupon's title would give its code away.
@@ -78,7 +112,7 @@ function pg_import_wp_product($item, $wp, $site)
         return array();
     }
 
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
 
     return array(array(
         'kind'       => 'redirect',
@@ -187,10 +221,11 @@ function pg_import_wp_shortcodes($html)
 }
 
 /**
- * The classic editor's text as HTML: blocks apart by a blank line become
- * paragraphs and a single line break a <br>, as WordPress shows them. Text
- * the block editor wrote (it holds <p> or the editor's <!-- wp: --> block
- * marks, which WordPress never gives paragraphs) stays as it is. Pure.
+ * The classic editor's text as HTML: text apart by a blank line becomes
+ * paragraphs and a single line break a <br>, as WordPress shows them, also
+ * beside a <p> the editor wrote for a paragraph with a style of its own. Text
+ * the block editor wrote (<!-- wp: --> marks) stays as it is, and so does HTML
+ * with <p> in which no text stands bare beside a blank line. Pure.
  *
  * @param string $html
  * @return string
@@ -199,24 +234,140 @@ function pg_import_wp_autop($html)
 {
     $html = trim(str_replace(array("\r\n", "\r"), "\n", (string) $html));
 
-    if (($html === '') || (preg_match('/<p[\s>]/i', $html) === 1) || (strpos($html, '<!-- wp:') !== false)) {
+    if (($html === '') || (strpos($html, '<!-- wp:') !== false)) {
         return $html;
     }
 
-    $block = '/^<(h[1-6]|ul|ol|li|table|blockquote|pre|figure|div|hr|img)\b/i';
-    $out = array();
+    // What keeps its lines is set aside: \x01p<n>\x01 a <pre>, \x01c<n>\x01
+    // what shows nothing, \x01i<n>\x01 what stands in a line. A line break
+    // inside a tag is \x02 until the end.
+    $kept = array();
+    $raw = '~<!--.*?-->|<(pre|script|style|textarea|select|svg|math|iframe|object|video|audio)(?=[\s/>]).*?</\1\s*>|</?[a-z][^>]*>~is';
+    $text = preg_replace_callback($raw, function ($match) use (&$kept) {
+        $name = strtolower($match[1] ?? '');
 
-    foreach (preg_split('/\n\s*\n/', $html) as $part) {
-        $part = trim($part);
+        if (($name === '') && (strncmp($match[0], '<!--', 4) !== 0)) {
+            return str_replace("\n", "\x02", $match[0]);
+        }
 
-        if ($part === '') {
+        $kept[] = $match[0];
+
+        return "\x01" . (($name === 'pre') ? 'p' : (in_array($name, array('', 'script', 'style'), true) ? 'c' : 'i')) . (count($kept) - 1) . "\x01";
+    }, $html);
+
+    $holders = 'div|section|article|aside|header|footer|main|nav|blockquote|form|address|details|center|fieldset';
+    $block = '~(\x01p\d+\x01|</?(?:p|h[1-6]|' . $holders . '|li|td|th|dd|ul|ol|dl|dt|table|caption|colgroup|col|thead|tbody|tfoot|tr|pre|figure|figcaption|summary|legend|hr)(?=[\s/>\x02])[^>]*>)~i';
+    $pieces = is_string($text) ? preg_split($block, $text, -1, PREG_SPLIT_DELIM_CAPTURE) : false;
+
+    if ($pieces === false) {
+        return $html;
+    }
+
+    $written = (preg_match('/<p[\s>]/i', $html) === 1);
+    $holders = explode('|', $holders);
+    $open = array();
+    $out = '';
+    $changed = false;
+
+    foreach ($pieces as $n => $piece) {
+        $in = (string) end($open);
+
+        if (($n % 2) === 0) {
+            list($made, $wrapped) = pg_import_wp_lines($piece, $in, in_array($in, $holders, true), $written);
+            $out .= $made;
+            $changed = $changed || $wrapped;
             continue;
         }
 
-        $out[] = (preg_match($block, $part) === 1) ? $part : '<p>' . str_replace("\n", "<br>\n", $part) . '</p>';
+        $name = (preg_match('~^</?([a-z0-9]+)~i', $piece, $match) === 1) ? strtolower($match[1]) : '';
+
+        if (strncmp($piece, '</', 2) !== 0) {
+            // A block ends the paragraph it stands in, as a browser reads it.
+            if ($in === 'p') {
+                array_pop($open);
+                $out = rtrim($out) . "</p>\n";
+            }
+
+            if (!in_array($name, array('', 'hr', 'col'), true)) {
+                $open[] = $name;
+            }
+        } elseif (in_array($name, $open, true)) {
+            while (($last = array_pop($open)) !== $name) {
+                $out .= ($last === 'p') ? '</p>' : '';
+            }
+        } elseif ($name === 'p') {
+            continue;
+        }
+
+        $out .= $piece;
     }
 
-    return implode("\n", $out);
+    if (!$changed) {
+        return $html;
+    }
+
+    $out .= (end($open) === 'p') ? '</p>' : '';
+
+    return trim(preg_replace_callback('/\x01[pci](\d+)\x01/', function ($match) use ($kept) {
+        return $kept[(int) $match[1]] ?? '';
+    }, str_replace("\x02", "\n", $out)));
+}
+
+/**
+ * The text between two block tags for pg_import_wp_autop(), and whether it
+ * holds a bare paragraph: one beside a blank line, or any at the top of a text
+ * without <p>. Pure.
+ *
+ * @param string $text
+ * @param string $in      the block it stands in, '' at the top
+ * @param bool   $holder  whether that block holds paragraphs of its own
+ * @param bool   $written whether the text holds a <p> already
+ * @return array{0:string,1:bool}
+ */
+function pg_import_wp_lines($text, $in, $holder, $written)
+{
+    $blank = '/\n[ \t\n]*\n/';
+    $inner = trim($text, " \t\n");
+
+    if ($inner === '') {
+        return array(preg_replace($blank, "\n", $text), false);
+    }
+
+    $breaks = function ($part) {
+        return preg_replace_callback('~(<br\s*/?>|\x01c\d+\x01)?[ \t]*\n\s*~i', function ($match) {
+            return ((($match[1] ?? '') !== '') ? $match[1] : '<br>') . "\n";
+        }, $part);
+    };
+    $parts = preg_split($blank, $inner);
+    $beside = (count($parts) > 1) || ((($in === '') || $holder) && (preg_match($blank, $text) === 1));
+
+    if ($in === 'p') {
+        return array(implode("</p>\n<p>", array_map($breaks, $parts)), false);
+    }
+
+    $start = preg_replace($blank, "\n", substr($text, 0, strspn($text, " \t\n")));
+    $end = preg_replace($blank, "\n", substr($text, strlen(rtrim($text, " \t\n"))));
+
+    // A list item or a cell holds paragraphs only when it has several.
+    if (($in !== '') && !($holder && $beside) && !(in_array($in, array('li', 'td', 'th', 'dd'), true) && (count($parts) > 1))) {
+        return array($start . $breaks($inner) . $end, false);
+    }
+
+    $bare = false;
+
+    foreach ($parts as $n => $part) {
+        $words = trim(preg_replace('~\x01[ci]\d+\x01|<[^>]*>~', '', $part));
+
+        // A comment, a lone tag or a picture by itself is no paragraph.
+        if (($words === '') && ((preg_match('~\x01i|<(?:img|embed|input)\b~i', $part) !== 1) || (preg_match('~^<img\b[^>]*>$~i', $part) === 1))) {
+            continue;
+        }
+
+        $parts[$n] = '<p>' . $breaks($part) . '</p>';
+        $bare = $bare || !$written || ($beside && ($words !== ''));
+    }
+
+    return array($start . implode("\n", $parts) . $end, $bare);
 }
 
 /**
@@ -230,10 +381,10 @@ function pg_import_wp_autop($html)
 function pg_import_wp_item($item, $site)
 {
     $ns = (string) ($site['ns'] ?? PG_IMPORT_WP_NS . '1.2/');
-    $wp = $item->children($ns);
-    $content = $item->children('http://purl.org/rss/1.0/modules/content/');
-    $excerpt = $item->children($ns . 'excerpt/');
-    $dc = $item->children('http://purl.org/dc/elements/1.1/');
+    $wp = pg_import_wp_children($item, $ns);
+    $content = pg_import_wp_children($item, 'http://purl.org/rss/1.0/modules/content/');
+    $excerpt = pg_import_wp_children($item, $ns . 'excerpt/');
+    $dc = pg_import_wp_children($item, 'http://purl.org/dc/elements/1.1/');
 
     $type = trim((string) $wp->post_type);
     $status = pg_import_wp_status((string) $wp->status);
@@ -254,7 +405,7 @@ function pg_import_wp_item($item, $site)
     }
 
     $key = (string) $site['key'];
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
     $time = pg_import_wp_time((string) $wp->post_date_gmt, (string) $wp->post_date, (string) ($site['zone'] ?? ''));
 
     if ($type === 'attachment') {
@@ -395,14 +546,16 @@ function pg_import_wp_site($file)
             continue;
         }
 
-        if (strpos((string) $reader->namespaceURI, PG_IMPORT_WP_NS) !== 0) {
+        $ns = preg_replace('#^https://#', 'http://', (string) $reader->namespaceURI);
+
+        if (strpos($ns, PG_IMPORT_WP_NS) !== 0) {
             continue;
         }
 
         // WXR 1.0, 1.1 and 1.2 files are all in use: the namespace is read
         // from the file.
-        if (preg_match('#^' . preg_quote(PG_IMPORT_WP_NS, '#') . '\d+\.\d+/$#', (string) $reader->namespaceURI) === 1) {
-            $site['ns'] = (string) $reader->namespaceURI;
+        if (preg_match('#^' . preg_quote(PG_IMPORT_WP_NS, '#') . '\d+\.\d+/$#', $ns) === 1) {
+            $site['ns'] = $ns;
         }
 
         if ($reader->localName === 'base_site_url') {
@@ -613,9 +766,9 @@ function pg_import_wp_node($xml, $ns)
 // An item's number and title, what the last one read is known by.
 function pg_import_wp_mark($item, $ns)
 {
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
 
-    return array('id' => trim((string) $item->children($ns)->post_id), 'title' => mb_substr(($title !== '') ? $title : trim((string) $item->link), 0, 200));
+    return array('id' => trim((string) pg_import_wp_children($item, $ns)->post_id), 'title' => mb_substr(($title !== '') ? $title : trim((string) $item->link), 0, 200));
 }
 
 // ---- The reader contract --------------------------------------------------
