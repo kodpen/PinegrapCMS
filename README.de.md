@@ -312,7 +312,7 @@ Ja. Ein gewöhnliches cPanel-Konto mit PHP 7.1 oder neuer und MySQL reicht aus. 
 Nein. Laden Sie die Dateien per FTP hoch und öffnen Sie den Installer im Browser.
 
 **Kann ich Claude oder ChatGPT mit meiner Website verbinden?**<br>
-Ja. Der MCP-Server ist Teil des CMS.
+Ja. Der MCP-Server ist Teil des CMS. Sie melden sich aus der KI-App an Ihrer eigenen Website an, und die App arbeitet mit den Rechten Ihres Kontos, nie mit mehr.
 
 **Kann es Rechnungen und Lagerbestand verwalten?**<br>
 Ja. Kunden- und Lieferantenkonten, Rechnungen, Angebote, Bestellungen beim Lieferanten, Lager, Kasse und Bank sind im selben Control Panel. Eine bezahlte Webbestellung kann automatisch in Rechnung gestellt werden.
@@ -322,6 +322,15 @@ Ja, mit dem Modul URL Rewrite. Der Installer schreibt die `web.config` für Sie.
 
 **Kann ich Buchungen annehmen und Formulare erstellen?**<br>
 Ja. Terminbuchung, Kalender mit Reservierungen sowie Formulare mit Schritten, Bedingungen und einem Zahlungsschritt sind enthalten.
+
+**Kann ich meine WordPress- oder WooCommerce-Website umziehen?**<br>
+Beiträge, Seiten, Kommentare, Produkte und Kategorien kommen aus den Exportdateien, Bilder und Dateien werden von der alten Website geholt, solange sie noch online ist. Die alten Adressen von Beiträgen, Seiten und Produkten werden weitergeleitet. Exporte aus Shopify, Squarespace, Webflow und Wix werden ebenfalls gelesen.
+
+**Kann ich eigenes PHP hinzufügen?**<br>
+Ja. Ein Administrator schreibt es in eine dynamische Region, und ein Administrator oder ein Designer setzt diese auf eine beliebige Seite. Es wird mit den Daten der Website gespeichert, ein Update überschreibt es also nicht.
+
+**Was ist kostenlos, was kostenpflichtig?**<br>
+Jede in diesen Antworten genannte Funktion ist kostenlos. Pinegrap Premium ist eine separate, kostenpflichtige Lizenz, die Pinegrap AI, 3D-Zeichnungen und den Site keeper hinzufügt.
 
 ---
 

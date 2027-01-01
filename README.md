@@ -326,7 +326,7 @@ Yes. An ordinary cPanel account with PHP 7.1 or later and MySQL is enough. There
 No. Upload the files over FTP and open the installer in your browser.
 
 **Can I connect Claude or ChatGPT to my site?**<br>
-Yes. The MCP server is part of the CMS.
+Yes. The MCP server is part of the CMS. You sign in to your own site from the AI app, and it works within your account's permissions, never beyond them.
 
 **Does it handle invoices and stock?**<br>
 Yes. Customer and supplier accounts, invoices, quotes, purchase orders, stock, cash and bank are in the same panel. A paid web order can be invoiced on its own.
@@ -336,6 +336,15 @@ Yes, with the URL Rewrite module. The installer writes `web.config` for you.
 
 **Can I take bookings and build forms?**<br>
 Yes. Appointment booking, calendars with reservations, and forms with steps, conditions and a payment step are included.
+
+**Can I move my WordPress or WooCommerce site?**<br>
+Posts, pages, comments, products and categories come in from the export files, and pictures and files are fetched from the old site while it is still online. The old addresses of posts, pages and products are redirected. Exports from Shopify, Squarespace, Webflow and Wix are read as well.
+
+**Can I add my own PHP?**<br>
+Yes. An administrator writes it in a dynamic region, and an administrator or a designer puts that on any page. It is kept with the site's data, so an update does not overwrite it.
+
+**What is free and what is paid?**<br>
+Every feature named in these answers is free. Pinegrap Premium is a separate paid licence that adds Pinegrap AI, 3D drawings and the Site keeper.
 
 ---
 

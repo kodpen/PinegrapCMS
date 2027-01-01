@@ -133,7 +133,7 @@ ChatGPT, Gemini ya da başka bir model mi kullanıyorsunuz? Kendi anahtarınızl
   </tr>
 </table>
 
-<p align="center"><sub>Pinegrap AI, 3B çizimler ve Site bekçisi Pinegrap Premium ile gelir; bekçi sizin asistanınızla da çalışabilir.</sub></p>
+<p align="center"><sub>Pinegrap AI, 3D çizimler ve Site bekçisi Pinegrap Premium ile gelir; bekçi sizin asistanınızla da çalışabilir.</sub></p>
 
 ### Site bekçisi
 
@@ -332,10 +332,16 @@ Dördü de var. Ödemeyi iyzico ya da PayTR ile alırsınız. Trendyol ve n11'de
 Evet, Logo İşbaşı ya da Paraşüt hesabınız üzerinden. Cari, fatura, teklif, irsaliye, stok, kasa ve banka aynı panelde.
 
 **Claude ya da ChatGPT siteme bağlanabilir mi?**<br>
-Evet. MCP sunucusu yazılımın parçası.
+Evet. MCP sunucusu yazılımın parçası. Yapay zekâ uygulamasından kendi sitenizde oturum açarsınız, sizin yetkinizin dışına çıkamaz.
+
+**WordPress ya da WooCommerce sitemi taşıyabilir miyim?**<br>
+Yazılar, sayfalar, yorumlar, ürünler ve kategoriler dışa aktarma dosyalarından gelir, görseller ve dosyalar eski site yayındayken oradan alınır. Yazı, sayfa ve ürünlerin eski adresleri yönlendirilir. Shopify, Squarespace, Webflow ve Wix dosyaları da okunur.
 
 **Windows Server ve IIS üzerinde çalışır mı?**<br>
 Evet, URL Rewrite modülüyle. `web.config` dosyasını kurulum yazar.
+
+**Ne ücretsiz, ne ücretli?**<br>
+Bu yanıtlarda adı geçen özelliklerin hepsi ücretsiz. Pinegrap Premium ayrı ve ücretli bir lisans. Pinegrap AI, 3D çizimler ve Site bekçisi onunla gelir.
 
 ---
 
