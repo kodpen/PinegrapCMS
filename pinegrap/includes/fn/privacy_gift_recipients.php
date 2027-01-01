@@ -545,15 +545,23 @@ function pg_privacy_gift_papers(array $rows)
 
 /**
  * Whether recording the arrival of a parcel on its way e-mails the buyer: an
- * automatic e-mail for "Order Delivered" is switched on.
+ * automatic e-mail for "Order Delivered" is switched on, or a live flow mails
+ * the buyer at every delivery (pg_event_flow_mails()).
  *
  * @param array[] $rows  pg_privacy_gift_find()
  * @return bool  false too when no parcel is on its way
  */
 function pg_privacy_gift_buyer_mail(array $rows)
 {
-    return in_array('on_way', array_column($rows, 'state'), true) && pg_schema_has('email_campaign_profiles', 'action')
-        && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles WHERE enabled = 1 AND action = 'order_delivered'") > 0);
+    if (!in_array('on_way', array_column($rows, 'state'), true)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    return (pg_schema_has('email_campaign_profiles', 'action')
+            && ((int) db_value("SELECT COUNT(*) FROM email_campaign_profiles WHERE enabled = 1 AND action = 'order_delivered'") > 0))
+        || pg_event_flow_mails('order.delivered', true);
 }
 
 /**

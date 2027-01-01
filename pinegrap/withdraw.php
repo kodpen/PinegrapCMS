@@ -138,21 +138,21 @@ if ($opened_by === '') {
 } elseif ($receipt) {
     $title = lang('We received your withdrawal');
     $body = pg_withdrawal_receipt_html(
-        pg_withdrawal_receipt_rows($receipt, $order['order_number'], pg_withdrawal_lines_text($receipt['lines'], pg_withdrawal_line_names(array_keys($receipt['lines']))), pg_withdrawal_time_text($receipt['submitted_at'])),
+        pg_withdrawal_receipt_rows($receipt, $order['order_number'], pg_withdrawal_lines_text($receipt['lines'], pg_withdrawal_line_names(array_keys($receipt['lines']), true)), pg_withdrawal_time_text($receipt['submitted_at'])),
         $receipt['email'], (int) $receipt['receipt_sent_at'] > 0);
 
 } elseif ($answer && ($answer['view'] === 'confirm')) {
     $title = lang('Check your withdrawal');
     $checked = $answer['checked'];
     $body = pg_withdrawal_confirm_html(
-        pg_withdrawal_receipt_rows($checked['statement'], $order['order_number'], pg_withdrawal_lines_text($checked['lines'], pg_withdrawal_line_names(array_keys($checked['lines']))), ''),
+        pg_withdrawal_receipt_rows($checked['statement'], $order['order_number'], pg_withdrawal_lines_text($checked['lines'], pg_withdrawal_line_names(array_keys($checked['lines']), true)), ''),
         $checked['statement'], bin2hex(random_bytes(16)), $address);
 
 } else {
     $state = $answer['checked']['state'] ?? pg_withdrawal_order_state($order['id'], date('Y-m-d', $now));
 
     if ($state['open']) {
-        $body = pg_withdrawal_form_html($order, $state, pg_withdrawal_line_names(array_keys($state['lines'])), $typed, $error, $address);
+        $body = pg_withdrawal_form_html($order, $state, pg_withdrawal_line_names(array_keys($state['lines']), true), $typed, $error, $address);
     } else {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
         $body = '<p>' . h(lang('Order Number')) . ': <strong>' . h($order['order_number']) . '</strong></p>'

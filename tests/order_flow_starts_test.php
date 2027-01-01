@@ -196,3 +196,39 @@ function test_order_flow_starts_one_place_and_no_person()
 	pg_assert_same(0, preg_match('/\'(contact_id|customer_id|user_id|email\w*)\'\s*=>/', $source), 'no person');
 	pg_assert_same(0, preg_match('/\'\w*(url|link)\w*\'\s*=>/', $source), 'no address');
 }
+
+// A satisfaction survey leaves an order alone whose customer a flow asks for a
+// review, as it does for a campaign profile's request.
+function test_order_flow_starts_a_run_that_asks_for_the_review()
+{
+	if (!function_exists('pg_order_review_run_asks')) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');
+	}
+
+	$graph = json_encode(array('nodes' => array(
+		array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'order.review_due')),
+		array('id' => 'wait', 'kind' => 'delay', 'config' => array()),
+		array('id' => 'mail', 'kind' => 'email', 'config' => array('recipient' => 'record_person')),
+		array('id' => 'chat', 'kind' => 'whatsapp', 'config' => array('recipient' => 'record_person')),
+		array('id' => 'staff', 'kind' => 'email', 'config' => array('recipient' => 'typed', 'to' => 'depot@example.com')))));
+	$told = json_encode(array('nodes' => array(array('id' => 'staff', 'kind' => 'email', 'config' => array('recipient' => 'typed')))));
+	$step = function ($node, $data) {
+		return array('node_id' => $node, 'status' => 'done', 'result' => json_encode(array('text' => '', 'data' => $data)));
+	};
+	$asks = function ($graph, $status, $steps = array()) {
+		return pg_order_review_run_asks($graph, $status, $steps);
+	};
+
+	pg_assert_true($asks($graph, 'waiting'), 'the request still waits');
+	pg_assert_true($asks($graph, 'done', array($step('mail', array('sent' => 1)), $step('chat', array('sent' => 0)))), 'it went');
+	pg_assert_true($asks($graph, 'left', array($step('mail', array('sent' => 1)))), 'it went before the run ended early');
+	pg_assert_true($asks($graph, 'done', array($step('mail', array('sent' => 0)), $step('chat', array('sent' => 0, 'emailed' => 1)))), 'an e-mail in a message\'s place');
+	pg_assert_false($asks($graph, 'done', array($step('mail', array('sent' => 0)), $step('chat', array('sent' => 0)), $step('staff', array('sent' => 1)))), 'the customer got nothing');
+	pg_assert_false($asks($graph, 'waiting', array($step('mail', array('sent' => 0)), $step('chat', array('sent' => 0)))), 'nor will they');
+	pg_assert_false($asks($graph, 'cancelled'), 'a run that was cancelled');
+	pg_assert_false($asks($graph, 'failed'));
+	pg_assert_false($asks($told, 'waiting'), 'a flow that writes to the staff alone');
+	pg_assert_false($asks('', 'waiting'));
+
+	pg_assert_contains('pg_order_review_flow_asked(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php'));
+}

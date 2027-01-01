@@ -148,7 +148,7 @@ function pg_withdrawal_mail_staff(array $statement, array $order)
     $from = (defined('ORGANIZATION_NAME') && ((string) ORGANIZATION_NAME !== '')) ? (string) ORGANIZATION_NAME : HOSTNAME_SETTING;
     $mail = pg_staff_lang(function () use ($statement, $order, $from) {
         $rows = '';
-        $lines = pg_withdrawal_lines_text($statement['lines'], pg_withdrawal_line_names(array_keys($statement['lines'])));
+        $lines = pg_withdrawal_lines_text($statement['lines'], pg_withdrawal_line_names(array_keys($statement['lines']), true));
 
         foreach (pg_withdrawal_receipt_rows($statement, $order['order_number'], $lines, pg_withdrawal_time_text($statement['submitted_at'])) as $label => $texts) {
             $rows .= '<p style="margin:0 0 12px;"><strong>' . h($label) . '</strong><br>' . implode('<br>', array_map('h', $texts)) . '</p>';

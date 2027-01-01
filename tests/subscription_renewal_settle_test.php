@@ -470,6 +470,41 @@ function test_renewal_settle_says_what_happens_next()
 	pg_assert_contains('gets no e-mail', $says['unpaid']);
 }
 
+function test_renewal_settle_names_the_mail_of_a_flow()
+{
+	$date = function ($time) {
+		return date('Y-m-d', $time);
+	};
+	$now = mktime(12, 0, 0, 4, 1, 2027);
+	$last = array('status' => 'past_due', 'retry_count' => '3');
+	$says = function (array $flows, array $profiles = array(), $receipt = false, array $over = array()) use ($date, $now) {
+		return pg_subscription_settle_consequences(renewal_settle_test_row($over), array(), -1, $now, $receipt, $profiles, $date, $flows);
+	};
+
+	$sure = $says(array('subscription.renewed' => 'sure'));
+	pg_assert_contains('by e-mail: Subscription Renewed.', $sure['paid']);
+	pg_assert_contains('gets no e-mail', $sure['unpaid'], 'that flow is about a renewal alone');
+
+	$sure = $says(array('subscription.failed' => 'sure'));
+	pg_assert_contains('gets no e-mail', $sure['paid']);
+	pg_assert_contains('by e-mail: Subscription Payment Failed.', $sure['unpaid']);
+
+	$both = $says(array('subscription.renewed' => 'sure'), array('subscription_renewed'), true);
+	pg_assert_contains('by e-mail: Order Receipt, Subscription Renewed.', $both['paid'], 'named once');
+
+	$maybe = $says(array('subscription.renewed' => 'maybe', 'subscription.failed' => 'maybe'));
+	pg_assert_same('The renewal order is written as paid, and the next charge is on 2027-04-30.', $maybe['paid'], 'neither promised nor denied');
+	pg_assert_same('It counts as a failed payment: the card is charged again on 2027-04-02.', $maybe['unpaid']);
+
+	$maybe = $says(array('subscription.renewed' => 'maybe'), array(), true);
+	pg_assert_contains('by e-mail: Order Receipt.', $maybe['paid'], 'what is sure is said');
+
+	$ends = $says(array('subscription.failed' => 'sure'), array(), false, $last);
+	pg_assert_same('It counts as a failed payment. It was the last try, so the subscription ends.', $ends['unpaid'], 'the flow is not about the end');
+	$ends = $says(array('subscription.failed' => 'sure'), array('subscription_failed', 'subscription_cancelled'), false, $last);
+	pg_assert_contains('by e-mail: Subscription Cancelled.', $ends['unpaid']);
+}
+
 function test_renewal_settle_card()
 {
 	$date = function ($time) {

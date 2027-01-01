@@ -24,7 +24,7 @@ module: subscription_skip
 ## How is it taken back?
 - "Take back the skip" (action `unskip`, event `skip_taken_back`), while the day left out is after today and nothing was charged since: the next charge returns to that day. It may then be skipped again.
 - The day left out is read from the `skipped` event's detail: `<Y-m-d> <who>`.
-- A subscription cancelled after a skip shows the moved date as "Runs until"; nothing is charged or sent.
+- A subscription cancelled while a skip stands runs until the day left out: `subscriptions-skip-then-cancel.md`.
 
 ## Who makes it?
 - My Account, the panel's Subscriptions screen, the API (`api/api-customer-subscriptions.md`) and an assistant's proposal a person applies (`workspace/assistant-subscription-moves.md`), all through `pg_subscription_store_move()` under the renewal's lock; the row is read again inside it.
@@ -34,4 +34,4 @@ module: subscription_skip
 
 Tests: `tests/subscription_skip_test.php`.
 
-Related: docs/memory/commerce/subscriptions-account.md, docs/memory/commerce/subscriptions-resume-charge-date.md, docs/memory/commerce/subscriptions-move-lock.md, docs/memory/commerce/subscriptions-price-notice.md
+Related: docs/memory/commerce/subscriptions-skip-then-cancel.md, docs/memory/commerce/subscriptions-account.md, docs/memory/commerce/subscriptions-resume-charge-date.md, docs/memory/commerce/subscriptions-move-lock.md, docs/memory/commerce/subscriptions-price-notice.md
