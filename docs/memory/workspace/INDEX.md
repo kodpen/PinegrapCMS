@@ -944,6 +944,7 @@
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
 - order-cards-pressed-hunt.md: Bug hunt of the change cards about orders, returns, subscriptions, form records and contacts, opened and pressed by people in the Workspace: what was fixed, what reads clean, what was left (#24230)
 - order-search-own-address.md: Ctrl+K and the Workspace's search find an order by its own e-mail address, phone, parcel, payment number, reference code or its invoice's number: when each is asked, what it costs
+- other-cards-pressed-hunt.md: Bug hunt of the change cards beside orders (ERP, campaigns, flows, store settings, pages, tasks), held against their own screens and pressed: fixed, read clean, left (#24258)
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]

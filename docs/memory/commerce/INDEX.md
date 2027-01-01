@@ -604,6 +604,7 @@
 - iyzico-one-name.md: People read "iyzico" everywhere (gateway list, Site Log, receipts, order screens); "Iyzipay" and "Pay With Iyzico" stay only as stored values, keys, classes and API values
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
+- january-first-left-untried-hunt.md: Bug hunt (2027-01-01) of the roads the hunts of 1 January 2027 named as not tried or only read: large card sums, days after 2038, cash on delivery, broken letters, the closed page of other designs
 - january-sale-hunt.md: Bug hunt of a shop's January sale (2026-12-24, #20279): prices lowered, a 30% offer at midnight, a second market, what stacks, a return in February, the day after, the figures [decision: decisions-made-product-347.md]
 - jeweller-year-hunt.md: Bug hunt of a goldsmith with a shop and a web shop (rings by metal and size, engravings, gold price rise, two tax rates, a plain ring sent back): what was fixed, what read clean, what was left
 - kargonomi-driver-hunt.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
