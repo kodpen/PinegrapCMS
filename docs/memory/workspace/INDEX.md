@@ -664,6 +664,7 @@
 - data-tables-screen.md: The Data screen with the Workspace off (#15959): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel
 - data-view.md: A Data table shown on a site page (#15961): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
 - data-window-refused-form.md: A refused form of the Data screen (New table, a table's name, a new or changed column, the import card) comes back open with what was typed and the field marked
+- deleted-agent-lines.md: What a deleted agent wrote stays under its old name on the guest page and the team's screen; what ws_agents_deleted keeps, and which lines of its application are an agent's [decision: decisions-made-schema-148.md]
 - department-split-hunt.md: Hunt of a department split in two and archived (#19051): what follows its people, tasks, repeats, channels, mail and days off, the faults fixed, what was left
 - design-collections-hunt.md: Every ready design's collections tried for an assistant (create, publish, seen by a visitor): what was found, starting values of draft_post, what was read clean
 - design-shop-events-hunt.md: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, decided [decision: decisions-made-product-469.md]

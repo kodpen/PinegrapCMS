@@ -1661,6 +1661,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-146.md: Does a later return keep the units its refund paid for? (owner, 2026-12-31, poll 693)
 - decisions-made-schema-147.md: Does subscription_events get an index on order_id? (owner, 2027-01-01, poll 14443)
+- decisions-made-schema-148.md: Does a guest go on reading what a deleted agent wrote? (owner, 2027-01-01, poll 14466)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
