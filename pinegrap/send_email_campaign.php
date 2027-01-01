@@ -150,6 +150,7 @@ if (($status == 'ready') && ($action == 'order_review_request') && ((int) $email
 
 // And the notice of store credit that ends, once the card is spent or over.
 if (($status == 'ready') && ($action == 'credit_expiring')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mail_not_due.php');
     $credit_not_due = pg_credit_expiring_close_campaign($id, $action_item_id, time(), $_SESSION['sessionusername']);
 
     if ($credit_not_due !== '') {

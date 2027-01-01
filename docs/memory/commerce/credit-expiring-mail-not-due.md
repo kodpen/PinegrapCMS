@@ -1,7 +1,7 @@
 ---
 name: credit-expiring-mail-not-due
 description: A profile's Store Credit Expiring mail is not sent once its card is spent, taken back or ended, or its account is disabled; the campaign is cancelled and its recipient row says why
-module: store_credit_mails
+module: store_credit_mail_not_due
 ---
 
 ## When is a "Store Credit Expiring" mail stopped before it goes?
@@ -10,6 +10,7 @@ module: store_credit_mails
 
 ## Who asks?
 - `email_campaign_job.php` by `pg_credit_expiring_close_not_due()`, before it claims recipients; Send Campaign by `pg_credit_expiring_close_campaign()`, which shows the reason in its window.
+- The functions are in `includes/fn/store_credit_mail_not_due.php`, loaded by these callers alone: `functions.php` does not load it on every request.
 - A mail another run has claimed is left to that run.
 
 ## What is left behind?

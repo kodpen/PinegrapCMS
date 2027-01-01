@@ -5,7 +5,7 @@
  * Tests that a campaign profile's mail about store credit that ends goes to
  * nobody whose card was spent, taken back or ended while the mail waited, and
  * that the campaign's recipient row says why
- * (includes/fn/store_credit_mails.php). SQLite in a second PHP.
+ * (includes/fn/store_credit_mail_not_due.php). SQLite in a second PHP.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -63,8 +63,8 @@ function pg_comment_mail_accounts() { global $over; return array(array('user_id'
 function pg_comment_address_disabled($address, $accounts) { return $accounts[0]['user_disabled_at'] > 0; }
 $card = file_get_contents($pg_dir . '/includes/fn/store_credit.php');
 eval(substr($card, strpos($card, 'function pg_credit_card_open('), strpos($card, "\n}", strpos($card, 'function pg_credit_card_open(')) + 2 - strpos($card, 'function pg_credit_card_open(')));
-$source = file_get_contents($pg_dir . '/includes/fn/store_credit_mails.php');
-$source = str_replace(array('function pg_credit_mail_content(', 'mysqli_affected_rows(db::$con)'), array('function pg_test_unused_content(', 'changed()'), $source);
+$source = file_get_contents($pg_dir . '/includes/fn/store_credit_mail_not_due.php');
+$source = str_replace('mysqli_affected_rows(db::$con)', 'changed()', $source);
 eval('?>' . $source);
 function pg_credit_mail_content($id)
 {
@@ -172,4 +172,23 @@ function test_credit_expiring_not_due_is_asked_by_every_sender()
 
 	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields_credit.php');
 	pg_assert_contains('pg_credit_expiring_not_due($content, $now)', $flow, 'the flow box asks the same reader');
+}
+
+function test_credit_expiring_not_due_is_loaded_by_its_callers_alone()
+{
+	$load = 'require_once(PG_FUNCTIONS_DIR . \'/includes/fn/store_credit_mail_not_due.php\');';
+
+	foreach (array(
+		'/email_campaign_job.php'                         => 'pg_credit_expiring_close_not_due(',
+		'/send_email_campaign.php'                        => 'pg_credit_expiring_close_campaign(',
+		'/includes/workspace/flow_mail_fields_credit.php' => 'pg_credit_expiring_not_due(',
+	) as $file => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$at = strpos($source, $load);
+		pg_assert_true(($at !== false) && ($at < strpos($source, $call)), $file . ' loads it before it asks');
+	}
+
+	foreach (array('/functions.php', '/includes/workspace/bootstrap.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . $file), 'store_credit_mail_not_due'), $file . ' is read by every request');
+	}
 }

@@ -126,6 +126,7 @@ pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 pg_review_requests_close_reviewed((int) $number_of_emails);
 
 // So is the notice of store credit that ends, once the card is spent or over.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mail_not_due.php');
 pg_credit_expiring_close_not_due(time(), $email_campaign_job_log_user);
 
 // The automatic campaigns this run is about to send say what their profile
