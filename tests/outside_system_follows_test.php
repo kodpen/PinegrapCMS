@@ -90,3 +90,14 @@ function test_outside_system_reads_the_return_of_a_cancelled_exchange_order()
 	pg_assert_true($touch !== false, 'every return of the order');
 	pg_assert_true($touch < strpos($changed, 'pg_return_stock_parts_ready()'), 'also one without a set whose parts were kept');
 }
+
+// The notice of another price is the one event that changes the subscription's
+// answer (new_amount) without a write of its row.
+function test_outside_system_reads_a_subscription_whose_price_was_told()
+{
+	$write = pg_test_function_source('pg_subscription_event_write');
+
+	pg_assert_true(strpos($write, "if (\$row['kind'] === 'price_notice') {") !== false, 'the notice alone');
+	pg_assert_true(strpos($write, 'UPDATE subscriptions SET updated_at = ? WHERE id = ?') !== false, 'moves updated_at');
+	pg_assert_true(strpos($write, 'mysqli_insert_id(db::$con)') < strpos($write, 'UPDATE subscriptions SET updated_at'), 'the event\'s id is read first');
+}
