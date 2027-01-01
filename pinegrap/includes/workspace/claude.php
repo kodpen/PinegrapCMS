@@ -2741,6 +2741,11 @@ function ws_claude_js_strings()
         // The window it opens (pg_assistant_cards.js).
         'change_compare_words'  => array(
             'compare_title' => lang('Before and after'),
+            // The list of a change of many records.
+            'rows_title'    => lang('All rows'),
+            'record'        => lang('Record'),
+            'list_read'     => lang(array('string' => '{var:1} of {var:2} records', 'vars' => array('{shown}', '{n}'))),
+            'list_next'     => lang('Show more'),
             'field_name'    => lang('Field'),
             'field_value'   => lang('Value'),
             'before'        => lang('Before'),

@@ -511,6 +511,9 @@ function pg_assistant_panel_words()
         'found_fix'     => lang('Fix what is found'),
         // Compare's window where the card is a list of records.
         'rows_title'    => lang('All rows'),
+        'record'        => lang('Record'),
+        'list_read'     => lang(array('string' => '{var:1} of {var:2} records', 'vars' => array('{shown}', '{n}'))),
+        'list_next'     => lang('Show more'),
         // A picture's card (assistant_talk_picture.php).
         'edit_canvas'   => lang('Edit in Artifact Canvas'),
         'send_channel'  => lang('Send to channel'),

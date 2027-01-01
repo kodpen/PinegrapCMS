@@ -7345,6 +7345,17 @@ body.toolbar {
   border-radius: 4px;
   color: inherit;
 }
+/* Under the list of a change of many: how far it is read, and the next part. */
+.pg-assistant-compare-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pg-assistant-compare-foot > p {
+  margin: 0;
+}
 .pg-assistant-compare del {
   background: color-mix(in srgb, var(--pg-tone-rose) 24%, transparent);
 }
@@ -33301,6 +33312,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-bulk-mark.is-done {
   color: var(--pg-success-fg-emphasis);
+}
+.ws-bulk-mark.is-over {
+  color: var(--pg-warning-fg-emphasis);
 }
 .ws-bulk-take > .pg-icon-button {
   flex: none;

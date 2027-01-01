@@ -24033,6 +24033,10 @@
                     says.appendChild(document.createTextNode(field.to));
                 }
 
+                if (field.over) {
+                    says.appendChild(el('span', 'ws-bulk-mark is-over', field.over));
+                }
+
                 if (field.mark) {
                     says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
                 }
@@ -24783,11 +24787,12 @@
 
                 // Many records at once (bulk.php): how many, a few of them
                 // below, and while it is applied how far it has got.
-                if (change.bulk && !change.bulk.work) {
+                // Those that write over a filled field are counted with them.
+                if (change.bulk && (!change.bulk.work || change.bulk.over_said)) {
                     var reach = el('div', 'ws-bulk-reach');
-                    reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
+                    reach.appendChild(el('b', '', change.bulk.over_said || t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets) {
+                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets && !change.bulk.work) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -24845,6 +24850,10 @@
 
                             says.appendChild(el('span', 'ws-change-to', field.to));
 
+                            if (field.over) {
+                                says.appendChild(el('span', 'ws-bulk-mark is-over', field.over));
+                            }
+
                             if (field.picture) {
                                 value.appendChild(self.changeBeside(field, says));
                             }
@@ -24860,13 +24869,18 @@
                     }
 
                     // A value too long for its row is read whole beside the
-                    // one from before.
-                    if (!many && window.pgAssistantCards && change.fields.some(function (field) { return field.cut; })) {
+                    // one from before, and so is every record of a change of
+                    // many.
+                    var every = !!(change.bulk && change.bulk.list);
+
+                    if (window.pgAssistantCards && (every || (!many && change.fields.some(function (field) { return field.cut; })))) {
                         var whole = lookButton('pg-button pg-button-quiet pg-button-sm ws-change-compare', t('change_compare'), 'bi-arrow-left-right');
                         whole.addEventListener('click', function () {
                             window.pgAssistantCards.compare({
                                 id: change.id,
                                 name: change.record_label,
+                                list: every,
+                                reach: every ? change.bulk.over_said : '',
                                 compare: change.fields
                             }, S.change_compare_words);
                         });

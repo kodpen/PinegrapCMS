@@ -478,7 +478,9 @@ function ws_change_fields_typed($type, $fields)
  * @param array $sample ws_bulk_input()
  * @param bool  $others others read the answer (ws_change_told_to_others())
  * @param int   $matched how many records the card reaches
- * @return array card (fields, first, more: how many past the first), words; empty where the card names no field
+ * @return array card (fields, first, more: how many past the first,
+ *               writes_over: how many write over a filled field), words;
+ *               empty where the card names no field
  */
 function ws_change_bulk_told($bulk, $spec, $sample, $others = false, $matched = 0)
 {
@@ -529,8 +531,10 @@ function ws_change_bulk_told($bulk, $spec, $sample, $others = false, $matched = 
 
     // Those past the first are counted, so that no other name stands for them.
     $more = (int) $matched - count($rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+    $over = (int) ($spec['over'] ?? ws_bulk_over_count($sample));
 
-    return array('card' => array('fields' => $fields, 'first' => $rows) + (($more > 0) ? array('more' => $more) : array()), 'words' => ws_change_card_told_note(array(), $held));
+    return array('card' => array('fields' => $fields, 'first' => $rows) + (($more > 0) ? array('more' => $more) : array()) + (($over > 0) ? array('writes_over' => $over) : array()), 'words' => ws_change_card_told_note(array(), $held));
 }
 
 /**
@@ -548,7 +552,10 @@ function ws_change_card_many_told($row, $others = false)
     $checked = array('spec' => (array) $row['fields'], 'sample' => (array) ($state['sample'] ?? array()), 'matched' => (int) ($state['matched'] ?? 0));
 
     if (ws_bulk_work_is($checked['spec']) && !empty($checked['spec']['rows'])) {
-        return array('many' => array_diff_key(ws_bulk_work_told($checked, $others), array('ok' => 1, 'note' => 1)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+        $over = ws_bulk_over_count($checked['sample']);
+
+        return array('many' => array_diff_key(ws_bulk_work_told($checked, $others), array('ok' => 1, 'note' => 1)) + (($over > 0) ? array('writes_over' => $over) : array()));
     }
 
     $told = ws_change_bulk_told(array('type' => $row['type']), $checked['spec'], $checked['sample'], $others, $checked['matched']);

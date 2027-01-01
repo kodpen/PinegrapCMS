@@ -74,7 +74,8 @@ define('WS_BULK_AI_STEP', 6);
 define('WS_BULK_SAMPLE', 5);
 
 /**
- * Records kept before and after with the proposal, for the card's "Compare".
+ * Records kept before and after with the proposal: "Compare" reads the others
+ * from the records (bulk_compare.php).
  */
 define('WS_BULK_ROWS', 50);
 
@@ -777,7 +778,15 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         $spec['was'] = ws_bulk_was($spec, $match['ids']);
     }
 
-    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
+    // Those written over are counted among all it reaches and stand first.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+    $over = ws_bulk_over_ids($asker, $spec, $match['ids']);
+
+    if ($over) {
+        $spec['over'] = count($over);
+    }
+
+    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, ws_bulk_over_first($match['ids'], $over), $over));
 }
 
 /**
@@ -1092,14 +1101,16 @@ function ws_bulk_create_sample_row($values, $price, $more = array())
 
 /**
  * The first records, before and after, kept with the proposal: the card
- * shows WS_BULK_SAMPLE of them, its "Compare" all.
+ * shows WS_BULK_SAMPLE of them, and once it is decided its "Compare" tells
+ * from them what the records held (bulk_compare.php).
  *
  * @param array $asker
  * @param array $spec
  * @param int[] $ids
- * @return array[] id (of a record that is there), label, from, to
+ * @param int[] $over those that are written over (ws_bulk_over_ids())
+ * @return array[] id (of a record that is there), label, from, to, over
  */
-function ws_bulk_sample($asker, $spec, $ids)
+function ws_bulk_sample($asker, $spec, $ids, $over = array())
 {
     $types = ws_change_types();
     $field = ($spec['action'] === 'update') ? ws_change_field($types[$spec['type']], $spec['field']) : null;
@@ -1147,6 +1158,10 @@ function ws_bulk_sample($asker, $spec, $ids)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
             $shown = ws_change_pair_said($spec['type'], $field, array('name' => $spec['field'], 'from' => ws_change_current_value($field, $record), 'to' => $to), 80);
             $out[] = array('id' => (int) $id, 'label' => $label, 'from' => $shown[0], 'to' => $shown[1]);
+        }
+
+        if (in_array((int) $id, $over, true)) {
+            $out[count($out) - 1]['over'] = true;
         }
 
         if (count($out) >= WS_BULK_ROWS) {
@@ -1298,7 +1313,8 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
  *
  * @param array $row the ws_ai_changes row
  * @return array summary, total, sample (the card's few rows), rows (all that
- *               are kept, for "Compare"), progress, undone (how an Undo went)
+ *               are kept), over (how many records write over a filled field),
+ *               progress, undone (how an Undo went)
  */
 function ws_bulk_present($row)
 {
@@ -1321,6 +1337,7 @@ function ws_bulk_present($row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
     $converted = empty($spec['named']) ? '' : ws_change_currency_words($spec['named']);
@@ -1333,6 +1350,7 @@ function ws_bulk_present($row)
         // past the first folded.
         'sample'   => (ws_bulk_pictures_is($spec) || ws_bulk_sets_is($spec)) ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE),
         'rows'     => $rows,
+        'over'     => (int) ($spec['over'] ?? ws_bulk_over_count($rows)),
         'progress' => isset($state['ids']) ? array(
             'done'    => (int) ($state['done'] ?? 0),
             'skipped' => (int) ($state['skipped'] ?? 0),

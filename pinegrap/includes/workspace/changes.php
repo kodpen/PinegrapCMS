@@ -6190,6 +6190,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             if (ws_ai_mk_is($spec)) {
                 $bulk['sample'] = ws_ai_mk_sample_for($viewer, $bulk['sample']);
                 $bulk['rows'] = ws_ai_mk_sample_for($viewer, $bulk['rows']);
+                $bulk['over'] = ws_bulk_over_count($bulk['rows']);
                 $sees = !empty($bulk['sample']);
             }
 
@@ -6198,7 +6199,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $work = ws_bulk_work_is($spec);
 
             if ($work) {
-                $bulk['sample'] = $bulk['rows'] = ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker);
+                $first = $asker ? array() : ws_bulk_work_rows_for($viewer, $row, $spec, array('rows' => array_slice($bulk['rows'], 0, WS_BULK_SAMPLE)) + $bulk, false);
+                $bulk['rows'] = ($asker || $first) ? ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker) : array();
+                $bulk['sample'] = $asker ? $bulk['rows'] : $first;
+                $bulk['over'] = ws_bulk_over_count($bulk['rows']);
                 $sees = !empty($bulk['sample']);
             }
 
@@ -6211,10 +6215,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
             $doubt = ($sees && $pending && !$work && is_array($spec)) ? ws_change_currency_doubt_line($row, $spec) : '';
 
+            // How many write over a filled field, while it can still be refused.
+            $over = ($sees && $pending) ? (int) $bulk['over'] : 0;
+
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
+                $mark = ($pending && ((string) ($sample['state'] ?? '') === '')) ? ws_bulk_over_mark(!empty($sample['over']), $over, $bulk['total']) : '';
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
                     + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1, 'asks' => 1)) : array())
-                    + ($sets ? array_intersect_key($sample, array('matrix' => 1)) : array());
+                    + ($sets ? array_intersect_key($sample, array('matrix' => 1)) : array())
+                    + (($mark !== '') ? array('over' => $mark) : array());
             }
 
             $out[(int) $row[$by]][] = array(
@@ -6243,8 +6252,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                     'create'   => is_array($spec) && (($spec['action'] ?? '') === 'create'),
                     'progress' => ($sees || !is_array($bulk['progress'])) ? $bulk['progress'] : array('errors' => array()) + $bulk['progress'],
                     'mine'     => $asker,
-                    // The rows "Compare" shows its asker (ws_talk_change_table()).
-                    'rows'     => ($sees && $asker && !$sets) ? $bulk['rows'] : array(),
+                    'over'     => $over,
+                    'over_said' => ws_bulk_over_said($bulk['total'], $over),
+                    // "Compare" asks for every record (bulk_compare.php).
+                    'list'     => $sees,
+                    // The rows of a flow's "See the difference" (assist_bulk.php).
+                    'rows'     => ($sees && $asker && !$sets && ((int) ($row['assist_job_id'] ?? 0) > 0)) ? $bulk['rows'] : array(),
                     'sets'     => $sets,
                     'undone'   => $bulk['undone'],
                     'empties'  => $pending ? (string) ($bulk['empties'] ?? '') : '',

@@ -268,9 +268,8 @@ function ws_bulk_reminders_reasons_for($viewer, $rows)
 }
 
 /**
- * The rows one reader sees: whoever may see ERP accounts, the asker all of
- * them and anybody else the first few. A waiting row brings the question its
- * own press asks.
+ * The rows one reader sees: whoever may see ERP accounts. A waiting row brings
+ * the question its own press asks.
  *
  * @return array rows
  */
@@ -282,7 +281,7 @@ function ws_bulk_reminders_rows_for($viewer, $row, $spec, $rows, $asker)
         return array();
     }
 
-    $rows = ws_bulk_reminders_reasons_for($viewer, array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE)));
+    $rows = ws_bulk_reminders_reasons_for($viewer, array_values($rows));
 
     foreach ($rows as &$shown) {
         if ((($shown['state'] ?? '') === '') && isset($spec['rows'][(int) ($shown['row'] ?? 0)])) {
