@@ -115,6 +115,8 @@ function pg_converted_set_password_answer($reason, $send_to, $mode)
 
     log_activity(pg_log_lang(array('string' => ($reason === 'expired') ? 'Set Password: expired token' : 'Set Password: invalid token')));
     output_error(_pg_set_password_token_text($reason, array(h(pg_url_with_send_to(pg_sign_in_screen_url('forgot password', 'forgot_password.php'), $send_to)))));
+
+    return false;
 }
 
 /**
