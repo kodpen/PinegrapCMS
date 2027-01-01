@@ -200,6 +200,7 @@
 - file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
 - file-copy-chat-attachments.md: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index [decision: here]
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
+- file-manager-address-refused.md: A .log, .sql, .bak, .env, .dist or .orig file is accepted by the File Manager, which says it does not open at its own address (the server answers 403); the one list behind rule and notice [decision: here]
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
 - file-manager-page-where-used.md: The File Manager's "Where used" for a page (explorer_page_usage): when it is asked, which ways of writing a link to the page count and which do not, when a hit links
 - file-manager-where-used-by-id.md: "Where used" counts form, comment and contact attachments by file id, only those the viewer may open; Edit Submitted Form marks a binned or deleted attachment
