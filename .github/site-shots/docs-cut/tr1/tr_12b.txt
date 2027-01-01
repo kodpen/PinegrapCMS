@@ -1,0 +1,100 @@
+2501|Hesap E-postası
+2502|Üyelerin ilk aldığı e-postalardan ikisi sitenize benzeyebilir: hoş geldiniz ve parola sıfırlama. Bir {e-posta sayfası} yapın, üzerine bu bileşeni koyun ve üyenin adını, sitenin adını ve bağlantıları bağlayın. Sonra e-postanın başladığı yerde sayfayı seçin:
+2503|*Hoş geldin e-postası*, Kayıt Girişi ya da Üyelik Girişi bileşeninde. Hiçbir şey seçilmezse hoş geldiniz e-postası gitmez.
+2504|*Parola sıfırlama e-postası*, Parolamı Unuttum bileşeninde. Sayfada *Parolayı Sıfırla* eylemine bağlı bir bağlantı olmalıdır; yoksa ya da sayfa hâlâ taslaksa yerleşik düz e-posta gönderilir, böylece kimse bağlantısız kalmaz.
+2505|Değerler e-posta gönderilirken doldurulur. Ziyaretçi sayfanın kendisini açarsa onları boş görür.
+2506|Klasör Görünümü ve Fotoğraf Galerisi
+2507|*Klasör Görünümü* sayfanın kendi klasöründe ve altındaki klasörlerde olanları listeler: önce klasörler, sonra başlık ve açıklamalarıyla sayfalar, sonra dosyalar. *Sayfaları Dahil Et* ve *Dosyaları Dahil Et* neyin görüneceğini seçer; dosyalar başta kapalıdır. Yalnız ziyaretçinin görebildiklerini listeler, ödeme adımlarını, onay sayfalarını ve taslakları çıkarır. Başka bir klasörü listelemek için sayfayı oraya taşıyın.
+2508|*Fotoğraf Galerisi* bir resim klasörünü albümlere dönüştürür. Her alt klasör, ilk fotoğrafı ve fotoğraf sayısıyla bir albümdür, arkasından klasörün resimleri gelir. Albüm aynı sayfada, geri dönüş bağlantısıyla açılır. *Klasör* en üst klasörü seçer, ya da *— Sayfanın klasörü —* olarak bırakın. Fotoğrafları {Dosya Yöneticisi} ekranında eklersiniz, galeri izler. Seçili klasör silinirse siz başkasını seçene ya da onu geri yükleyene kadar galeri hiçbir şey göstermez.
+2509|Menü, Menü Sırası, Reklam Bölgesi ve Etiket Bulutu
+2510|Bu dördü klasik içeriği kendi düzeninizde çizer. Gösterdikleri yine kendi ekranlarında, aynı kişilerce düzenlenir.
+2511|*Menü*: sitenin {menülerinden} biri, düzenlediğiniz kadar düzeyle. Alt düzey için bir satırın içine *Bir menü öğesinin alt öğeleri* listesini koyun. Öğeyi kimin göreceğine menü karar verir.
+2512|*Menü Sırası*: menünün sırasına göre, okunan sayfadan önceki ve sonraki sayfaya bağlantılar. Kılavuz ya da kurs için iyidir. Son sayfadan sonra sonraki bağlantısı ilkinden yeniden başlar.
+2513|*Reklam Bölgesi*: tek bir {reklam bölgesinin} reklamları. Statik bölge rastgele birini, dinamik bölge hepsini sırayla gösterir.
+2514|*Etiket Bulutu*: ürünlerinizde ya da sayfalarınızda en çok kullanılan 25 anahtar sözcük, her biri seçtiğiniz *Arama Sonuçları Sayfası* adresine bağlı. Çok kullanılan sözcük daha ağır sayılır, düzen bunu boyutla gösterir.
+2515|Üyenin iş adresi, web sitesi ve istediği ortaklık koduyla {ortaklık programınıza} başvurmasını sağlar. Form, kişi kaydında zaten olanlarla açılır. Oturum açmamış biri bir mesaj ve onu geri getiren bir giriş bağlantısı görür.
+2516|Ayarları: *Gönder düğmesi*, *Koşullar sayfası* (varsa koşullar kutusu işaretlenmelidir), *Sonraki sayfa* (içeriği başvurana giden e-posta da olur), sonraki sayfa yoksa *Onay mesajı*, *Giriş sayfası* ve *Giriş yapılmamış mesajı*.
+2517|Erişilebilirlik Beyanı
+2518|Avrupa Erişilebilirlik Yasası'nın istediği beyan. Kuruluş, iletişim ve denetim metinleriniz {Site Ayarları} içinden gelir; uygunluk ve bilinen sınırlamalar her gece çalışan {erişilebilirlik raporundan} gelir, bu yüzden sayfa son denetimin bulduğundan fazlasını öne sürmez. Bileşenin kendi ayarı yoktur.
+2519|Çalışma Alanı ekibinizin konuştuğu ve planladığı yerleşik yerdir: müşteriler ve projeler için kanallar, sorumlusu ve bitiş tarihi olan görevler, planlama panosu, iş takvimi, karar zaman çizelgesi, kişisel notlar, otomasyon akışları, misafirlerle görüşmeler ve isteğe bağlı yapay zekâ asistanları.
+2520|Bugün
+2521|*Modüller* altında *Çalışma Alanı* seçeneğini açın.
+2522|Ana menüde *Çalışma Alanı* satırına tıklayın. Paneli yanında açılır ve her Çalışma Alanı ekranında açık kalır; ikinci bir kenar çubuğu yoktur. Menü satırındaki sayı kanallarda ve araçlarda sizi bekleyen bildirimleri sayar.
+2523|Tıklayınca sabitlediğiniz ilk kanal açılır. Sabitlediğiniz bir şey yoksa {Bugün} açılır.
+2524|Panelin üç sabit bölümü vardır. Üstte ana menüye dönüş, {Çalışma Alanı Ayarları} için bir dişli (yalnız onları değiştirebilenlere), yeni kanal için bir *+* ve *Ara ya da git* alanı durur. Ortada konuşmalarınızın listesi vardır. Altta hiç katlanmayan sekiz kutuyla *Araçlar* bölümü bulunur:
+2525|*Görevler*: size verilen ve sizin verdiğiniz işler ({Görevlerim}).
+2526|*Notlar*: kendi notlarınız ve sizinle paylaşılanlar ({Notlarım}).
+2527|*Veri*: {veri tabloları}.
+2528|*Akışlar*: kendi kendine yürüyen işler ({Otomasyon akışları}). Eskiden zamanlanmış eylem olan her şey de buradadır.
+2529|*Takvim*: ekibin ayı ({İş Takvimi}).
+2530|*Takvimim*: kendi günleriniz ({Takvimim}).
+2531|*Pano*: kimin hangi gün ne işi var ({Planlama Panosu}).
+2532|*Kararlar*: okuyabildiğiniz kanallardaki bütün kararlar ({Karar Zaman Çizelgesi}).
+2533|Bölümdeki *⋯* düğmesi (*Daha fazla*) daha seyrek gerekenleri tutar: *Zamanlanmış mesajlar*, *MCP bağlantılarım*, *Takvim aboneliği*, *Görüşme bağlantım*, *Bellek*, *Arşivlenmiş kanallar* ve personel için *Özel kanallar*. İşinize yaramayan giriş gösterilmez: örneğin görüşme bağlantısı yalnız randevu alan kişilerde görünür.
+2534|Panelin ortasındaki liste yukarıdan aşağıya şöyledir:
+2535|*Tümü* ve *Okunmadı*. *Okunmadı* basılıyken yalnız yeni bir şey taşıyan satırlar kalır. Yanındaki düğme her şeyi okundu olarak işaretler.
+2536|*Bugün*, başlangıç sayfası.
+2537|*Kanallar*: önce sabitlediğiniz kanallar, sonra gruplar, sonra kalanlar. Katılmadığınız herkese açık kanallar tek bir satırın, *Katılabileceğiniz N kanal* satırının arkasında bekler. İzlediğiniz tartışma kanalının altında durur, neye ait olduğunu hemen görürsünüz; satırın sonundaki ok onları katlar.
+2538|*Sohbetler*: meslektaşlarla direkt mesajlar, sonra kurulduysa Pinegrap AI ve Claude. Direkt mesajlar kapalıysa bir satır bunu söyler ve anahtara götürür.
+2539|*Site ziyaretçileri*: yalnız biriyle konuşurken.
+2540|Satırın sonunda iki tür sayı durur. Renkli olan, sizden söz edilmesi ya da onay istenmesi gibi size yönelik bildirimleri sayar. Sönük olan okunmamış mesajları sayar. Satırı açınca kaybolur. Kalem, orada göndermediğiniz bir mesaj bıraktığınızı gösterir.
+2541|<kbd>Alt</kbd> + <kbd>↑</kbd> ve <kbd>Alt</kbd> + <kbd>↓</kbd> üstteki ya da alttaki satıra geçer; <kbd>Shift</kbd> ile birlikte yeni bir şey taşıyan sonraki satıra atlar.
+2542|Tek pencere her şeyde arar. Herhangi bir Çalışma Alanı ekranında <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac'te <kbd>⌘</kbd> + <kbd>K</kbd>) ile ya da *Ara ya da git* alanına tıklayarak açın.
+2543|En az iki harf yazın. Sonuçlar gruplar halinde gelir: *Kanallar*, *Mesajlar*, *Kararlar*, *Görevler*, *Notlar*, kanallarda paylaşılan *Dosyalar*, *Kayıtlar* (siparişler, ürünler, kişiler, faturalar ve etiketleyebildiğiniz öteki türler) ve *Ekranlar ve ayarlar*. Üstteki etiketler aramayı tek gruba daraltır.
+2544|Sözcükler istediğiniz sırada olabilir. Yan yana bulmak için tırnak içine alın.
+2545|<kbd>↑</kbd> ve <kbd>↓</kbd> sonuçlarda gezer, <kbd>Enter</kbd> seçileni açar, <kbd>Esc</kbd> pencereyi kapatır. Mesaj ya da karar kanalında, görev kendi çekmecesinde, dosya yeni sekmede, kayıt kendi ekranında açılır.
+2546|Yalnız kayıtlarda aramak için `#` ile başlayın; türün öneki daha da daraltır, örneğin `#order 1042` (önekler {kayıt etiketlerindekilerdir}). Ekip üyesi için `@`, yazı kutusunun komutları için `/` ile başlayın.
+2547|Kanalın başlığındaki büyüteç aynı pencereyi o kanala ayarlı açar. Tartışmalarında da aranır. *Her yerde* yeniden genişletir.
+2548|Kutu boşken son beş aramanızı gösterir. Tarayıcınızda saklanırlar; *Son aramaları unut* onları siler.
+2549|Kanal ekranını ilk açtığınızda kısa bir tur sizi gezdirir: kanal listesi, arama, kanal ve sekmeleri, yazı kutusu, bir mesajın nelere dönüşebildiği, sonra alttaki araçların her biri ve bildirimler. Yeniden izlemek için kanalın başlığındaki *Çalışma alanı turu* düğmesine basın; telefonda kanalın *⋯* menüsündedir.
+2550|Konuşma ekranı doldurur, üstünde tek bir kısa satır vardır: listeye dönmek için *Kanallar*, kanalın adı ve *⋯*. Üyeler, arama ve kanal bilgisi o menüdedir. Klavye açılınca sekmeler kenara çekilir, yazı kutusu klavyenin üstünde durur.
+2551|Yazı kutusu, önünde yuvarlak bir *+* bulunan tek satırdır. *+* her aracı adıyla gösteren bir pencere açar: dosya ekle, birinden söz et, kayıt etiketle, ekle, sonra gönder ve ötekiler. <kbd>Enter</kbd> yeni satır başlatır, *Gönder* düğmesi gönderir. Düğmelerini görmek için mesaja dokunun, menünün tamamı için basılı tutun.
+2552|Planlama Panosu'nda günler bugünden başlayarak yana kayar. Takvimim ayı, altında da seçili günün listesini gösterir.
+2553|Bütün ekip için {akış} çizmek. Kullanıcı yalnız kişisel akış çizer, kutuları da daha azdır ({Personel rolü olmayan üyelerin akışları}).
+2554|Claude'u ya da Pinegrap AI'ı yalnız Yönetici bağlayabilir ({Kanallarda Claude}) ve asistanların kayıtları toplu silmeyi önermesine yalnız o izin verebilir ({Toplu silme}).
+2555|*Bugün* güne başladığınız sayfadır. Sizi adınızla karşılar ve tek satırda neyin biriktiğini söyler: yeni mesajlar, anılmalar, onaylar, günü gelen görevler. Sakin bir sabahta satırda <em>Her şey okundu; bugüne kadar bitmesi gereken bir görev yok.</em> yazar. Aynı karttan *Yeni kanal*, *Yeni özel kanal* ya da personelseniz *Misafirle görüşme başlat* açabilirsiniz.
+2556|Altında kartlar gelir:
+2557|*Sizi bekliyor*: yanıtlamadığınız {onay istekleri}, yazanı okuduğunuzu onaylamanızı isteyen mesajlar ({Okundu bilgileri}), bir ajanın soruları, size verilen cevaplar ve sizden söz edilen yerler. Gitmek için satıra tıklayın.
+2558|*Bugün ve gecikenler*: bugün ya da daha önce bitmesi gereken açık görevleriniz; yoksa yaklaşanlar. Görevi bitirmek için daireyi işaretleyin, açmak için satıra tıklayın. Alttaki etiketler açık, gecikmiş ve sıkışık (acil ya da yüksek öncelikli, bir hafta içinde bitecek) olanları sayar.
+2559|*Takvim · bugün*: bugünün plan öğeleri, randevularınız ve kendi takvimleriniz, saat saat. Bağlantısı olan görüşmede *Katıl* vardır.
+2560|*Kanallarda neler oldu*: okunmamış mesajı olan kanallar, her biri son mesajıyla.
+2561|*Son kararlar*: okuyabildiğiniz en yeni beş karar ve {Karar Zaman Çizelgesi} bağlantısı.
+2562|Varsa *Tablolarım* ve her birinde *Katıl* düğmesiyle *Katılabileceğiniz kanallar*.
+2563|*Çalışma Alanı nedir?*: kısa bir tanıtım. Yeni biri için açık, ötekiler için katlanmış durur.
+2564|Çalışma Alanı'nın kendi gelen kutusu yoktur. Size yönelik olanlar, mağazanın ve sitenin bildirimleriyle birlikte panelin üstündeki *zildedir*. Tıklayarak ya da <kbd>Ctrl</kbd> + <kbd>Q</kbd> ile açın.
+2565|*Tümü*, *Okunmadı* ve *Bana sorulanlar* neyi göreceğinizi seçer. *Mağaza*, *Muhasebe*, *İçerik*, *Ekip* ve *Sistem* etiketleri tek alana daraltır; Çalışma Alanı'nın satırları *Ekip* altındadır. Aynı akışın çalışmaları en yenisinin altında, *N tanesini daha göster* ile toplanır.
+2566|Aynı bildirim olduğu yerde de sayılır: listede kanalın satırında ya da ilgili aracın kutusunda. Kanalı ya da görevi açınca satır iki yerde de okunmuş olur.
+2567|Nelerin haber verildiği ve telefonunuza nasıl ulaştığı {Çalışma Alanı Bildirimleri} başlığındadır. Akşamları rahat bırakılmak için {sessiz saatlerinizi} ayarlayın.
+2568|Her kanal kendi renginde simgesini, adını ve işaretlerini gösterir: size yönelik bildirimler için renkli, okunmamış mesajlar için sönük bir sayı. Üstü çizili zil kanalı sessize aldığınızı gösterir; sayının yerinde o zaman bir nokta durur.
+2569|*Sabitle*: kanalı üstte tutmak için üzerine gelip satırın sonundaki iğneye tıklayın. Katılmadığınız herkese açık bir kanalı sabitlemek sizi ona katar.
+2570|*Yalnız yenileri gösterme*: listenin üstündeki *Okunmadı* düğmesine basın.
+2571|Kanala sağ tıklayın ya da satırındaki *⋯* düğmesine basın: *Kanalı aç*, *Kanal ayarları* (sahibi ve personel), *Gruba taşı* (personel), *En üste sabitle* / *Sabitlemeden kaldır*, *Yeni sekmede aç*, *Katıl*, bildirim seçenekleri, *Yeni görev*, *Bağlantıyı kopyala*, *Kanalı arşivle* (sahibi ve personel) ve *Kanaldan ayrıl*.
+2572|Grubun menüsünde *Grubu düzenle*, *Grup yetkisi*, içinde *Yeni kanal*, *İçine yeni grup*, *Yukarı taşı*, *Aşağı taşı*, *En üst düzeye taşı* ve *Grubu kaldır* vardır. *Kanallar* başlığındaki *+* arkasında duran *Yeni grup* en üst düzeyde bir grup oluşturur; grubun bir *Grubun adı*, rengi ve yeri vardır (başka bir grubun *İçinde* ya da *En üstte*).
+2573|*Kanalları ve grupları taşıma*: kanalı bir grubun başlığına (grubundan çıkarmak için *Kanallar* başlığına) sürükleyin ya da menüsündeki *Gruba taşı* seçeneğini kullanın. Grubu başka bir grubun üstüne, altına ya da içine sürükleyin. Hiçbir şey taşınmadan önce bir soru neyin nereye gideceğini ve bu yüzden kimlerin kanallara katılıp kimlerin ayrılacağını gösterir.
+2574|Üstte kanalın simgesi ve adı, durumu, bölümü ve müşterisi, adının altında da kaç üyesi olduğu ve kaçının çevrimiçi olduğu yazar. Sağda üyelerin yüzleri (kanaldaki kişiler için tıklayın), *Yeni görev* (görev kanalın müşterisini etiket olarak taşır), *Bu kanalda ara*, *Kanal bilgisi*, tur ve *⋯* menüsü ({Kanal menüsü}) vardır. Kanalın ne hakkında olduğu, adının üzerine gelince ve *Kanal bilgisi* içinde görünür.
+2575|Altında sekmeler vardır:
+2576|Konuşma ve yazı kutusu ({Mesajlar}). *Yeni* yazan çizgi okumayı nerede bıraktığınızı gösterir. *Önceki mesajlar* için yukarı kaydırın; yuvarlak ok sizi aşağı götürür ve bu arada gelenleri sayar.
+2577|Kanalın görevleri; sütunlarda kartlar, liste ya da zaman çizelgesi olarak ({Pano sekmesi}). Misafir odalarında, tartışmalarda ve konuşmanın eski sürümünde bunun yerinde sade bir *Görevler* sekmesi vardır.
+2578|Kanalda paylaşılan her dosya: *Görseller*, *Videolar*, *Sesli mesajlar ve ses dosyaları* ve *Belgeler*, her biri sayısıyla. Dosya önizlenebilir, indirilebilir, konuşmada gösterilebilir ya da düzenlenebilir (bkz. {Dosyalar ve resimler}).
+2579|Kanalın kendi {notları}, son değişen önce, başlıklarında aramayla. Sekme kanalın ilk notuyla birlikte belirir.
+2580|Yeni gelenin önce okuması gerekenler: plan, aranacak kişiler, kurallar. *Özeti düzenle* notlardaki biçimli kutunun aynısını açar, yani `@` ve `#` etiketleri ve yapılacaklar listeleri burada da çalışır. Kanalda yazabilen herkes değiştirebilir. Yanında sabitlenmiş mesaj ve *Harcanan süre* kartı durur ({Kanalda harcanan süre}).
+2581|Bellek
+2582|Kanalın üyelerinin ve asistanlarının bilmeye devam etmesi gerekenler, projeleri altında kısa kayıtlar olarak. Asistanlar başlıkları görür ve gereken kayıtları okur. *Yeni kayıt* bir tane ekler, yazı kutusundaki `/memory` de.
+2583|Sekmeler içlerindekini sayar, *Özet* üzerindeki nokta bir özet yazıldığını gösterir. Karar işaretlediğinizde ya da görev açtığınızda sayılar hemen, başkası yaptığında yarım dakika içinde değişir.
+2584|Herkese açık bir kanalı üye olmadan okuyorsanız bir çubuk bunu söyler ve *Katıl* sunar. Arşivlenmiş kanal okunabilir ama içine yazılamaz.
+2585|Kanal bilgisi
+2586|*Kanal bilgisi* konuşmanın yanında bir panel açar: amacı, durumu, *Kişi ekle* ile buradaki kişiler, dışarıyla neyin paylaşıldığı, kanalın sizin için ne kadar ses çıkaracağı, harcanan süre ve kanalı yönetenler için *Kanal ayarları*.
+2587|Sessiz saatler
+2588|Gece on birde titreyen bir telefon kimseye gerekmez. *Kanal bilgisi* içinde *Sessiz saatler* altında başlangıç ve bitiş saati, isterseniz *Çalışmadığım günlerde de sessiz* ayarlayın. Telefonunuza ve tarayıcınıza giden bildirimler o zaman aralık bitene kadar bekler. Bu arada hiçbir şey kaybolmaz: zil her zamanki gibi dolar, e-posta bildirimleri gider. Saatler sizindir ve hangi kanalda ayarlarsanız ayarlayın bütün kanallarınız için geçerlidir.
+2589|*Pano* sekmesi kanalın açık işlerini gösterir. Adresi (`workspace.php?channel=N&view=board`) kanalı panoda açar, yani yer imlerine eklenebilir ya da paylaşılabilir. Üstteki düğmeler üç görünüm arasında geçer, tarayıcınız son kullandığınızı hatırlar:
+2590|*Pano* görevleri sütunlarda kart olarak gösterir.
+2591|*Liste* aynı görevleri satır satır gösterir. Açık görevleri, bitenleri, hepsini ya da *Silinen görevler* listesini seçin ({Görev silme}).
+2592|*Pano* görünümünde kartların nasıl gruplanacağını seçin:
+2593|*Duruma göre*: beş durum *Yapılacak*, *Sürüyor*, *Bekliyor*, *Bitti* ve *İptal edildi* (*İptal edilenleri göster* ile görünür) ya da kanalın kendine yaptığı sütunlar. *Bitti* son 14 günde biten görevleri, *Daha önce biten N görev* gerisini gösterir.
+2594|*Etikete göre*: her etiket için bir sütun, etiketi olmayan görevler için bir tane.
+2595|Durumdan başka bir şeye göre gruplandığında pano yalnız açık görevleri gösterir. Araç çubuğunda *Kartlarda ara* ve *Yalnız benimkiler* durur; *Filtre* önceliği, kişiyi, etiketi ve kanalın kendi alanlarını tutar, kapakları açıp kapatır. Görevi açmak için karta tıklayın.
+2596|*Görev taşıma*: durumunu, kişilerini, etiketini ya da bitiş tarihini değiştirmek için kartını başka bir sütuna sürükleyin. *Bugün* üzerine bırakılırsa bugüne, *Bu hafta* üzerine yarına, *Daha sonra* üzerine bu haftadan sonraki pazartesiye ayarlanır, *Bitiş tarihi yok* üzerine bırakılırsa tarihi kalkar; *Gecikmiş* sütununa hiçbir şey konamaz. Çakışmalar ve tekrarlayan görevin en yeni kopyası {Planlama Panosu} ekranındaki gibi sorulur; tekrarlayan görev bitiş tarihini korur. Klavyeden kartı almak için üzerinde `Space`, sütunu seçmek için `←` ve `→`, bırakmak için `Enter`, olduğu yerde bırakmak için `Esc` tuşuna basın.
+2597|Kendi sütunlarınız
+2598|Raporlar ve akışlar onlara dayandığı için beş durum sabittir. Sütunlar sizindir. Kanalı yöneten biri *Sütun ekle* düğmesine basar, adını verir, örneğin "Matbaada", ve hangi duruma ait olduğunu söyler. Kanalda en çok 12 sütun olabilir. Sütunun menüsünde en çok kaç kart tutacağını belirleyebilirsiniz; aşılınca sütun bunu söyler.
+2599|Kanalda sizi bekleyenler
+2600|Hiçbir şey olmayan kanal sekmelerini ve konuşmayı gösterir, başka bir şey göstermez. Söylenecek bir şey olunca sekmelerin yanında küçük etiketler belirir:

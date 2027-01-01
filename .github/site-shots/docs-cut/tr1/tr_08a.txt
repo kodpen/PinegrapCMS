@@ -1,0 +1,100 @@
+1601|Puanları iki zamanlanmış iş güncel tutar. İkisi de sunucunun cron'undan çalışır; bkz. {Sistem › Cron} ve {Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler}.
+1602|*Site Ayarları › SEO › Site Haritası ve Tarama* içindeki *Ek sitemap.xml İçeriği* ile kendi girişlerinizi ekleyebilirsiniz. Site haritasına her gün bakılır, değiştiğinde arama motorlarına {IndexNow} ile haber verilir.
+1603|IndexNow, onu destekleyen arama motorlarının (Bing ve Yandex gibi) değişiklikleri hemen öğrenmesini sağlar. Anahtar Bağlantılar'daki IndexNow sayfasında tutulur, oradaki *Üret* sizin için bir tane oluşturur; *Site Ayarları › SEO* içinde *IndexNow* yanındaki *Bağlantılar'da bağla* oraya götürür. Site haritası değişince Pinegrap IndexNow'a haber verir; sonuç (gönderildi, başarısız ya da anahtar olmadığı için atlandı) {Site Günlüğü} içine yazılır.
+1604|*Sayfaları arama motorlarına yapılandırılmış veriyle tanıt* açıkken (*Site Ayarları › SEO*) Pinegrap, arama motorları sayfalarınızı anlasın diye onlara JSON-LD ekler:
+1605|*Ürünler ve ürün listeleri*: katalog sayfalarında ad, resim, fiyat ve stok durumu. *Yapılandırılmış Veri* altındaki *Google Merchant* alanları doldurulduysa fiziksel ürünler nakliye ve iade bilgilerini de taşır (satıcının ülkesi, standart kargo ücreti, taşıma süresi, iade süresi, iade kargosu). Dijital ürünler bu bilgilerin dışında kendiliğinden tutulur.
+1606|Ürünü yalnız, tamamlanmış siparişinde o ürün bulunan ve oturumu açık olan müşteri değerlendirebilir. Her satın alma bir değerlendirme hakkı açar ve değerlendirme doğrulanmış satın alma olarak işaretlenir. Ürünün yıldız puanı, yani ortalaması ve değerlendirme sayısı, yalnız yayınlanmış, doğrulanmış ve yıldızlı değerlendirmeleri sayar; sayfa o değerlendirmeleri gösteriyorsa ürünün yapılandırılmış verisinde arama motorlarına `aggregateRating` olarak verilir. Siparişi iptal edilen ya da ürünü tamamen iade edilen değerlendirme sayılmaz olur. Eski sürümde yazılmış değerlendirmeler doğrulanmış değildir ve hiç sayılmaz, personelin yorumları da puana girmez.
+1607|Her sayfa Open Graph etiketleri taşır; sosyal ağlarda ve mesajlaşma uygulamalarında paylaşılan bağlantılar bir başlık, açıklama ve resim gösterir. Başlık ve açıklama sayfanın arama motoru alanlarından gelir. Resim için Pinegrap, varsa sayfanın kendi resmini (örneğin ürün resmini ya da blog yazısı gibi bir form öğesinin ilk resmini), yoksa *Site Ayarları › SEO* içindeki *Varsayılan Paylaşım Görseli* ayarını kullanır.
+1608|Denetim, *İşleri genel işle birlikte çalıştır* açıkken, Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler içindeki *Erişilebilirlik raporu* işi olarak çalışır; kapalıyken ekran bunu söyler. *Sayfaları Şimdi Denetle* aynı denetimi hemen çalıştırır.
+1609|Ekranını yalnız yöneticiler açabilir. *Site Ayarları › Asistanlar ve ajanlar › Site bekçisi* altında, *Site bekçisini kur* düğmesindedir.
+1610|Yazı için nasıl araştırma yapar
+1611|*Blog yazısı yaz* ziyaretçilerinizin aradıklarından ve sitenizde zaten yazanlardan yola çıkar. Önce bir konuyu okusun isterseniz görevin içine yazın: "Yazmadan önce konuyu web'de araştır." İşi Pinegrap AI yapmalı, sitede {web araması} da açık olmalıdır. İzin kartında o zaman *Site dışında okuduğum* yanında *Web'de arama* yazar.
+1612|Çalışmanın iki yarısı vardır ve ikincisi birincinin azını görür. İlk yarıda arar, bulduğu sayfaların en çok sekizini okur ve yalnız sayfadaki bir alıntının doğruladığı bilgileri tutar. Kendi sitenizin sayfaları kaynak sayılmaz. Denetim bir sayfada asistana emir vermeye çalışan sözler bulursa o sayfa atılır. İkinci yarıda yazı yalnız bu bilgilerden yazılır, her kaynağın adı verilir.
+1613|Üçten az doğrulanmış bilgi varsa yazı da yoktur. Çalışma kaynak bulamadığını söyler. Görev için adres de listelediyseniz onlarla devam eder.
+1614|İşi izlemek için çalışmayı açın: aradığı sözcükler, okuduğu sayfalar ve her birinden çıkan bilgi sayısı, neyin neden dışarıda bırakıldığı orada yazar. Yazının kartı *Kaynaklar* altında onları bağlantı olarak listeler. İlk haftalarda birkaçını açıp bakın. Bir sayfa kötü niyet olmadan da yanlış olabilir.
+1615|Araştırılmış yazı, öteki yazılarını kendisi yayımlayabilen bir görevde bile sizin onayınızı bekler. Sizsiz çıkmasını istiyorsanız göreve {Web'i okuduktan sonra yayımlar} hakkını verin.
+1616|Bütün o sayfaları okuyup denetlemek günün kotasından sıradan bir yazıdan çok daha fazlasını alır. İzin kartındaki tahmin bunu da içerir. *Prova yap* araştırmayı dışarıda bırakır, o yüzden böyle bir görevi deneme haftasındaki ilk gerçek çalışmasına göre değerlendirin.
+1617|*İkinci denetim.* Stok sayısı ve ekibinize yazdığı mesaj dışında her değişiklik yazılmadan önce bir kez daha okunur. Yazı ya da sayfa sizsiz siteye çıkmadan önce denetim iki ayrı soruyla iki kez sorulur, ancak iki evet onu dışarı bırakır. Geçmeyen değişiklik <em>İkinci denetim durdurdu</em> işaretiyle sizi bekler. Yeni yazının tek kusuru kaynaksız bir cümleyse bekçiden bir kez o cümleyi çıkarması istenir, kısalan metin iki sorudan yeniden geçer.
+1618|*Bazı şeylere hiç dokunmaz*, bir kişi onları tek bir görev için açmadıkça: yasal sayfalar, sepet ve ödeme sayfaları, fiyatlar, indirimler ve vergi, ana sayfanın tasarımı. Sitenin {Dokunulmayacaklar} listesindeki kayıtlar bir görev için hiç açılamaz.
+1619|*Başaramayınca durur.* Üst üste üç başarısız çalışma o görevi duraklatır ve size haber verilir. Asistanın hizmeti yanıt vermiyorsa bu başarısızlık sayılmaz, görev yeniden dener. Aynı türden bir değişiklik iki çalışmada geri alınırsa o tür bundan sonra sizi bekler. Kart bunu yazar; görevin defterindeki ilgili derslerden birini silin, bekçi sonrakilerle devam eder.
+1620|Haberleri izleyen ya da {yazılarını araştıran} görev *Web'i okuduktan sonra yayımlar* hakkını alabilir. Onu yalnız bir kişinin işareti verir. Arayarak bulduğu sayfalar sizin listelediğiniz adresler gibi sayılır. Bu hakla bir çalışma, adını verdiğiniz koleksiyonda ya da klasörde, resimleri ve dilleriyle birlikte tek bir yeni yazı ya da sayfa yayımlayabilir. Eski hiçbir metni ve başka hiçbir kaydı değiştirmez, e-posta göndermez, yalnız kaynaklarına ve kendi sitenize bağlantı verir. İkinci denetim yazıyı kaynakların söyledikleriyle karşılaştırır. Site bir kaynağın ne zaman yayınlandığını okuyamadıysa, kaynağın kendi sözleri söylemedikçe yazıda yayın tarihi verilmez.
+1621|Çalışmaya başladıktan sonra aynı ekran ne yaptığını gösterir. Çabucak bakmak için {Site Ayarları › Asistanlar ve ajanlar} içinde de satırı vardır: son çalışmasıyla her görev, günün kullanımı, *Duraklat* ve *Devam et*.
+1622|Site Ayarları, web sitenizin bütününü ilgilendiren ayarları ve varsayılanları tutar. Üzerinde çalıştığınız ekranın üstünde bir pencerede açılır, kategoriler beş başlık altında gruplanır. Bu sayfa komşu ekranları da anlatır: e-posta gönderimi, e-posta kuyruğu, yazılım onarımı, yedekler ve Cloudflare.
+1623|Hesaplar ve Giriş
+1624|Güvenlik Duvarı ve HTTPS
+1625|E-posta
+1626|Soldaki liste amaçlarına göre gruplanmış kategorileri tutar. Birini seçin, kartları sağda katlanmış satırlar olarak belirir. Kapalı satırdaki yazı durumu söyler, örneğin <em>Güvenli Mod açık</em>; bakılması gereken satır kendiliğinden açılır. Yalnız rolünüzün açabildiği kategorileri görürsünüz.
+1627|Genel, Görünüm, Özellikler, SEO, Ziyaretçiler ve Gizlilik, Diller ve Çeviri, İletişim, E-posta
+1628|Hesaplar ve Giriş, Güvenlik Duvarı ve HTTPS
+1629|Satış
+1630|E-Ticaret, Muhasebe, Randevular
+1631|Site işletimi
+1632|Entegrasyonlar, Fediverse, Güncellemeler ve Bakım
+1633|Ekip ve çalışma saatleri, Asistanlar ve ajanlar, Kanallar
+1634|Kategoriyi bilmiyorsanız aradığınızı listenin üstündeki *Ayarlarda ara* alanına yazın. Sonuç seçince kartı açılır (bkz. {Ayar bulma}).
+1635|Listenin sonundaki *Sistem Araçları ›* ayar değil araç olan ekranlara götürür: Bağlantılar, e-posta kuyruğu ve Yazılım Onarımı gibi. Kendi sayfaları olarak açılırlar (bkz. {Sistem Araçları}).
+1636|Dış hizmetlerin anahtarları ve parolaları *Bağlantılar* ekranında, hizmet başına bir sayfada yazılır. Ayar kartı hizmetin bağlı olup olmadığını gösterir, *Bağlantılar'da bağla* ya da *Bağlantılar'da yönet* ile oraya götürür.
+1637|Küçük ekranda liste gizlidir; pencerenin sol üstündeki *Bölümler* düğmesiyle açın.
+1638|Site Ayarları'nı 2026.4.10 ya da daha eski bir sürümden tanıyorsanız bazı kartların yeri değişti:
+1639|*İletişim*: MailChimp
+1640|*Sistem Araçları › Bağlantılar*, Mailchimp sayfasında
+1641|*SMTP Ayarları* ekranı
+1642|*E-posta*, *E-posta gönderimi* sekmesinde
+1643|Ödeme, nakliye, SMS ve analiz hizmetlerinin anahtarları
+1644|Sistem Araçları › Bağlantılar
+1645|Her kart, ayar aramasında ve panel aramasında (`Ctrl` + `K`) alanlarının adları ve birkaç gündelik sözcükle kayıtlıdır. Aradığınızı yazın, örneğin `ssl`, `waf`, `cron`, `captcha`, `sitemap` ya da `iyzico`, sonucu seçin: pencere o kartta açılır. Adı değişen ayar eski adıyla da bulunur.
+1646|Siteyi kim yönetiyor, nerede, lisansı ve saati.
+1647|Kuruluş
+1648|Kuruluşunuzun bilgileri. Siparişlere, paketleme fişlerine, fiyat tekliflerine, faturalara ve ödeme hatırlatmalarına, istenmeyen e-posta yasalarının gerektirdiği gibi her e-posta kampanyasının alt bilgisine de yazılır.
+1649|*Kuruluş Adı*, *Kuruluş Adresi*, *Kuruluş İlçesi/Şehri*, *Kuruluş Eyaleti/İli*
+1650|Ad ve posta adresi. Adres iki satırdır.
+1651|*Kuruluş Ülkesi*, *Kuruluş Telefonu*
+1652|Ülke ve telefon numarası. Ülke koduyla yazarsanız yurt dışındaki müşteriler de arayabilir.
+1653|Yazılımın kendi adına gönderdiği parola, sipariş makbuzu ve form otomatik yanıtı gibi e-postaların gönderen adresi. Başka bir alan adı ayarlı değilse DKIM onun alan adıyla imzalar.
+1654|Faturaları kesen şirketin, faturada yazdığı haliyle vergi numarası. Türkiye'de alan *Satıcı VKN / TCKN* olur, yanında *Satıcı Vergi Dairesi* vardır.
+1655|Site adresi
+1656|Sitenizin alan adı, örneğin `www.example.com`; başında `http://`, sonunda başka bir şey olmadan (yapıştırılan `http://` ya da `https://` kaydedilince kaldırılır). Pinegrap onu yazdığı her tam adreste kullanır: paylaşılan bağlantılar, e-postalar, site haritaları ve Güvenli Mod yönlendirmesi. Siteyi geçici bir alan adında kuruyorsanız onu girin, yayına alınca değiştirin. Değişiklikten sonra kart, eski adresin hâlâ nerede kaldığını söyler.
+1657|Bu sunucunun IP adresi
+1658|Salt okunur, Sunucu Adı'nın altında. Siteyi yayına alırken alan adınızın DNS `A` kayıtlarını (`www` ve çıplak alan adı için) bu adrese yönlendirin.
+1659|*Diğer alan adları*, *HTTPS*
+1660|Öteki alan adlarının site adresine yönlendirilip yönlendirilmediğini ve Güvenli Mod'un açık olup olmadığını gösterir. *Değiştir* her birinin ayarlandığı kartı açar: {Arama motorları} ve {HTTPS}.
+1661|Giden vekil sunucu
+1662|Yalnız sunucudan çıkan bütün bağlantılar ağınızdaki bir vekil sunucudan geçmek zorundaysa: adresini girin. Değilse boş bırakın, genellikle doğrusu budur.
+1663|Kontrol panelinin ve yazılımın kendi metinlerinin dili: *İngilizce*, *Türkçe*, *Almanca*, *İspanyolca* ve *Fransızca*. Yapılandırma dosyası `ENFORCEMENT_SOFTWARE_LANGUAGE` ile bir dili zorunlu kılıyorsa etiket bunu söyler ve o dil geçerli olur.
+1664|Varsa `xxxx-xxxx-xxxx-xxxx` biçimindeki lisans anahtarı. Lisans durumu o zaman hesap menünüzün üstünde görünür (*Lisansı Kontrol Et* ile). Geçerli lisans olmadan bazı premium özellikler kullanılamaz. Anahtarı değiştirince lisansa yeniden bakılır. {Pinegrap AI} da aynı anahtarı kullanır, kendi anahtarı yoktur.
+1665|Ayrıntılı veritabanı hataları
+1666|Tarih ve saat
+1667|*ay/gün/yıl* (2/14) ya da *gün/ay/yıl* (14/2). Tarihler her yerde bununla girilir ve gösterilir, yazıyla olanlar da (Şubat 14 ya da 14 Şubat). Başka bir dilde sunulan sayfa o dilin kendi biçimini kullanır.
+1668|Panelin, onu kullanan herkes için nasıl göründüğü. Açık ya da koyu temayı her kullanıcı hesap menüsünden kendisi seçer.
+1669|Panel görünümü
+1670|Saydam akrilik efekti
+1671|Panelin çubuklarının, menülerinin ve pencerelerinin yarı saydam, buzlu görünümü. Panel zayıf donanımda ağır geliyorsa kapatın.
+1672|Panel CSS
+1673|Her kontrol paneli ekranına eklenen CSS; kod düzenleyicisinde yazılır. Herkese açık sitenizi etkilemez.
+1674|Tasarımcılar ve yöneticiler için. *Kart tarzı* ve *Panel arka planı* pano kartlarının nasıl çizileceğini ve arkalarında ne duracağını herkes için belirler. *Widget'ları sıfırla* kartları varsayılan sırasına döndürür, ekrandaki öteki ayarları da kaydeder. *Yenileme aralığı* (en az 10 saniye) yalnız sizindir ve sonraki girişinizde 60 saniyeye döner.
+1675|Yönetici kurulum seçeneklerini de burada bulur: *Bu site ne için?* panodaki kurulum adımlarını seçip sıralar, *Kurulum kartını panoda göster* o kartı gizler ya da gösterir, *Ajans özeti* müşteriden istediklerinizi, cevaplarını ve bağlantısını tutar.
+1676|Zengin metin editörü
+1677|İçerik yöneticilerinin zengin metin editörünün araç çubuğunda hangi düğmeleri göreceği (bkz. {Zengin Metin Editörü}): *Yazı Tipi*, *Yazı boyutu*, *Yazı stili*, *Yazı rengi düğmesi* ve *Arka plan rengi düğmesi*. Editörün kullandığı yazım denetleyicisi altlarında gösterilir.
+1678|*İpucu:* Yazı tipi ve renk denetimlerini kapatmak içeriğin görünüşünü bütün sitede tutarlı tutar. Onun yerine içerik yöneticilerine stil dosyasında kendi biçimlerinizi sunun.
+1679|Özel marka kimliği
+1680|Yöneticiler için. *Kendi markanızı kullanın* kontrol panelinde Pinegrap'inkilerin yerine sizin logonuzu (*Logo adresi*), stil dosyanızı (*Panel stil sayfası adresi*) ve *Alt bilgi bağlantıları* ayarınızı gösterir.
+1681|Yazılımın hangi bölümlerinin açık olduğu; arama, paylaşım, görseller ve imzaların nasıl çalıştığı.
+1682|İlk kart modülleri, her biri kendi anahtarıyla ve <em>15 modülden 9'u açık</em> gibi bir sayıyla listeler. Modülü kapatmak ekranlarını ya da sitedeki yerini gizler, hiçbir şeyi silmez. Satırdaki *Ayarlar* modülün kendi ayarlarının durduğu kartı açar.
+1683|Anahtar ne yapar
+1684|*Ticaret*, *Muhasebe*
+1685|Burada durumlarıyla gösterilir. Kendi kategorilerinde, {E-Ticaret} ve {Muhasebe} içinde açılırlar; *Aç* oraya götürür.
+1686|Sayfalardaki formlar; gönderilenler panelde toplanır.
+1687|Etkinlik takvimleri ve rezervasyonlar.
+1688|Ekip için kanallar, görevler ve bir planlama panosu. Kullanıcı rolündekilere erişim kendi kullanıcı ekranlarında verilir. Bkz. {Çalışma Alanı}.
+1689|Sırayla ya da kayıttan birkaç gün sonra açılan dersler.
+1690|Biletler
+1691|Tamamlanan siparişin ayırdığı her yer için QR kodlu bir bilet.
+1692|Sayfalarda, Reklamlar ekranından doldurulan reklam alanları.
+1693|Otomatik diyaloglar
+1694|{Otomatik diyaloglarınız} sayfalarda kendiliğinden açılır.
+1695|Paylaşım düğmeleri
+1696|Sayfalarda, *Paylaşım düğmeleri* kartında ayarlanan paylaşım düğmeleri.
+1697|Ziyaretçi bildirimleri
+1698|Ziyaretçiler Bana Haber Ver bloğuna basar ve haberlerinizi tarayıcıda alır. Bkz. {Ziyaretçi bildirimleri}.
+1699|Haritalar
+1700|Yerler haritası bloğu yerlerini listesinin yanında bir haritada çizer. Kapalıyken yalnız listeyi gösterir.

@@ -1,0 +1,100 @@
+2001|Bakım taraması
+2002|Bakım taramasını takvimine göre çalıştırır ve bulduklarını bildirir; hiçbir şeyi düzeltmez.
+2003|Otomatik yedekleme
+2004|Dosyaların ve veritabanının yedeğini yazar (bkz. {Otomatik yedekler}). PHP'nin `pdo_mysql` eklentisini ister.
+2005|Bot IP listeleri
+2006|Arama ve yapay zekâ botlarının yayınladığı adres listelerini getirir.
+2007|*Webhook gönderimi*, *Cihaz bildirimleri*
+2008|Entegrasyonlarınıza istedikleri olayları, ekibin telefon ve bilgisayarlarına bildirimleri gönderir.
+2009|Genel görevin her çalışmasında
+2010|Bağlı pazaryerlerini mağazayla eşit tutar.
+2011|*Gönderi Takibi*, *İade ücreti hatırlatmaları*, *Ürün akışları*
+2012|Kargo firmalarına yoldaki paketlerin nerede olduğunu sorar, personele günü yaklaşan para iadelerini hatırlatır ve açık olan ürün akışlarını yeniden oluşturur.
+2013|Saatte bir; son ikisi günde bir
+2014|*Gecikmiş alacak hatırlatmaları*, *Muhasebeci paketi*, *Tekrarlayan faturalar*, *Tekrarlayan giderler*
+2015|ERP'nin günlük işleri.
+2016|*Stok azalma ve teklif bildirimleri*, *Günlük stok kaydı*, *Sipariş kârı*
+2017|Alt sınırına inen ürünleri ve süresi dolmak üzere olan fiyat tekliflerini duyurur, stok planlaması için satışları ve stoğu yazar, biten siparişlerin net kârını hesaplar.
+2018|Tekrarlayan görevler
+2019|Çalışma Alanı'nın tekrarlayan görevlerini dağıtır ve bekleyen asistan isteklerini yeniden dener.
+2020|Panelden başlatılan çeviri işlerini tamamlar.
+2021|*Google Search Console*, *Google Analytics*
+2022|İki hizmetin rakamlarını getirir.
+2023|Günde bir; saatte bir
+2024|İYS izin eşitleme
+2025|E-posta onaylarını İYS'ye gönderir ve orada verilen retleri geri getirir.
+2026|Linux'ta ve Unix benzeri öteki sistemlerde komut şöyledir (PHP'nin yolu sunucunuzda farklı olabilir):
+2027|Windows'ta `C:\PHP\php.exe -q` ve ardından iş betiğinin tam yolunu kullanır.
+2028|*Önemli:* E-posta kampanyası işi çalışınca durumu "Gönderilmeye Hazır" olan her kampanyayı gönderir. Önce eski, bitmemiş kampanyaları "İptal edildi" yapın.
+2029|Yedekler ve depolama
+2030|*Yedeklemeler*: kaç otomatik yedeğin saklanacağı (*Saklanacak otomatik yedek sayısı*) ve her birinin kopyasının nereye gönderileceği (*Uzak kopya*: FTP sunucusu, S3 uyumlu depolama, Google Drive, OneDrive ya da Dropbox). *Yedekleme Yöneticisi* düğmesi {Yedekleme Yöneticisi} ekranını açar. Alanlar {Saklama ve uzak kopya} başlığında anlatılır.
+2031|Uyarılar ve sohbet bildirimleri
+2032|*Operasyon uyarıları* yedek, zamanlanmış iş, disk, e-posta ya da sertifika başarısız olunca menajerlere ve yöneticilere e-postayla (*Uyarı alıcıları*) ve abone cihazlarda haber verir. Eşikler *Bir saatteki PHP hatası*, *Boş disk alanı % altında*, *Bir günde gönderilemeyen e-posta* ve *Sertifikanın kalan günü* ayarlarıdır.
+2033|*Satış gözcüsü* her kanalın genellikle kaç sipariş getirdiğini öğrenir, kesildiklerinde haber verir. Operasyon uyarıları açıkken çalışır.
+2034|E-postanın siteden nasıl çıktığı, DKIM imzası ve kampanya metinleri. Site Ayarları'nı açın ve Site başlığı altında *E-posta* seçin ya da `smtp` diye arayın. Kategorinin iki sekmesi vardır: burada anlatılan *E-posta gönderimi* ve ekibin paylaştığı kutular için *E-posta kutuları* (bkz. {E-postalar}). SMTP Ayarları ekranına giden eski bağlantı ilk sekmeyi açar.
+2035|E-posta nasıl gönderilir
+2036|Pinegrap iki tür e-posta gönderir. *Sistem e-postası* sipariş, form, parola ve bildirim e-postalarıdır; *Kampanyalar* toplu gönderimlerdir. İkisinin de bugün nasıl gittiğini söyleyen bir satırı vardır, *Değiştir* seçenekleri açar:
+2037|Yol
+2038|Ne dolduruyorsunuz
+2039|*Google hesabı*, *Microsoft hesabı*
+2040|Siteye bağlı bir hesap. SMTP parolası gerekmez; {aşağıya} bakın.
+2041|Gönderim hizmeti
+2042|Postmark, Mailgun, Brevo, Resend ya da Amazon SES. Bkz. {Gönderim hizmetleri}.
+2043|Kendi posta sunucunuz
+2044|SMTP hesabının *Sunucu Adı* (örneğin `smtp.example.com`), *Port* (varsayılan 587), *Kullanıcı Adı* ve *Parola* bilgileri.
+2045|Sistem e-postasıyla aynı yoldan
+2046|Yalnız kampanyalar için.
+2047|Sunucu adı yoksa e-posta PHP'nin kendi `mail()` işleviyle gider. 465 portu örtük TLS kullanır; 587 ve 25'te sunucu sunuyorsa bağlantı STARTTLS ile yükseltilir. Boş bırakılan parola kutusu kayıtlı parolayı korur.
+2048|*Deneme gönder* satırındaki *Kaydet ve test e-postası gönder* sitenin adresine bir test e-postası gönderir ve sonucu satırda tutar.
+2049|Kampanya e-postası
+2050|E-posta kampanyası işinin kampanya göndermesine izin verir (bkz. {Zamanlanmış görevler}). *Çalışma başına en fazla* her çalışmada kaç e-posta göndereceğidir.
+2051|Her kampanyanın alt bilgisindeki kuruluş adı ve adresi {Genel › Kuruluş} içinden gelir. Bkz. {Kampanyalar}.
+2052|MailChimp
+2053|Mailchimp eşitlemesi müşterilerinizi, siparişlerinizi ve ürünlerinizi düzenli olarak Mailchimp'e gönderir; kampanyaları müşterilere ne sipariş ettiklerine göre yöneltebilir, Mailchimp kampanyalarına ürün koyabilirsiniz. Genel görevle çalışır (bkz. {Zamanlanmış görevler}). Alanları Bağlantılar'daki Mailchimp sayfasındadır; Kampanya e-postası altındaki *Bağlantılar'da bağla* oraya götürür.
+2054|Eşitlemeyi açar.
+2055|Mailchimp hesabınızdan bir API anahtarı. Zorunlu.
+2056|Mailchimp listesinin (kitle) kimliği; Mailchimp'te listenin ayarlarında bulunur. Zorunlu.
+2057|Var olan bir Mailchimp mağazası ya da siz kaydedince Pinegrap'in Mailchimp'te oluşturacağı yeni bir kimlik (örneğin alan adınız). Zorunlu.
+2058|Mailchimp'in otomasyon kampanyalarını göndermeye başlamasına izin verir. Yalnız geçmiş siparişlerin tamamı eşitlendikten sonra açın.
+2059|Kaydettiğinizde Pinegrap anahtarı, listeyi ve mağazayı Mailchimp'e sorar. Mailchimp birini reddederse o alan nedeniyle birlikte işaretlenir ve siz düzeltene kadar hiçbir şey kaydedilmez.
+2060|Sistem e-postası ve kampanyalar, siteye bağlı bir Gmail ya da Microsoft 365 kutusundan SMTP parolası olmadan gidebilir:
+2061|*Sistem Araçları › Bağlantılar* içinde *Google* ya da *Microsoft* sayfasını açıp uygulamayı kurun: sağlayıcıda bir tane kaydedin, orada gösterilen *Yönlendirme adresi* değerini ona ekleyin, *İstemci kimliği* ile *İstemci gizli anahtarı* değerlerini kaydedin. Google ile giriş yaptıran site o uygulamayı kullanabilir.
+2062|*E-posta gönderimi* sekmesine dönün, Sistem e-postası ya da Kampanyalar yanındaki *Değiştir* düğmesine basın, *Google hesabı* ya da *Microsoft hesabı* seçin ve göndermesini istediğiniz kutuyu bağlayın.
+2063|O hesabı seçip kaydedin, sonra bir deneme gönderin.
+2064|Mesaj bağlı hesabın adresinden, gönderen adı korunarak çıkar; cevaplar asıl gelmesi gereken adrese gider. Ekler, DKIM imzası ve abonelikten çıkma başlığı korunur. Gmail 35 MB'a, Microsoft 4 MB'a kadar mesaj alır; daha büyüğü reddedilir, bu yüzden büyük dosyaları bağlantı olarak gönderin. Başarısız gönderim SMTP sunucusuna aktarılmaz: hata yazılır, yeniden giriş yapılması gereken hesap *Yeniden bağla* olarak işaretlenir. Bağlı hesap tutmak için sitenin şifreleme anahtarı olmalıdır.
+2065|Gönderim alan adı ve DKIM
+2066|*Gönderim alan adı* satırı alan adının SPF, DKIM ve DMARC kayıtlarını denetler, eksik ya da yanlış olanın yerine kopyalanacak kaydı verir ve son 30 günün geri dönme ve şikâyet oranlarını gösterir.
+2067|*Seçici* ve *Alan Adı* alanlarını doldurup *Kaydet ve DKIM anahtarı oluştur* düğmesine basın. Pinegrap bir anahtar çifti oluşturur ve yayınlanacak TXT kaydını gösterir.
+2068|TXT kaydını alan adınızın DNS'ine hemen ekleyin, çünkü yeni anahtar e-postaları o anda imzalamaya başlar.
+2069|DNS güncellenince satırı yeniden açın: DKIM satırı yayındaki kaydın anahtarla eşleşip eşleşmediğini söyler.
+2070|Kayıtlı alan adı ve seçici yoksa Destek E-posta Adresi'nin alan adı ve `pinegrap` seçicisi kullanılır. Yeni anahtar üretmek eskisinin yerine geçer, bu yüzden sonrasında DNS kaydını güncelleyin.
+2071|Gönderim hizmetleri ve geri dönen e-postalar
+2072|*Gönderim hizmeti* ile site SMTP sunucusu yerine hizmetin API'siyle gönderir. Her hizmetin kendi alanları vardır ve anahtarı şifreli tutulur. Kaydettikten sonra hizmetin *Webhook adresi* belirir: onu hizmete webhook olarak ekleyin, geri dönenleri, şikâyetleri ve teslimleri bildirebilsin.
+2073|Geri dönen ya da şikâyet eden adres, haber bir hizmetten de gelse, *Geri dönen postaları okur* açık bir Çalışma Alanı kutusundan da gelse yazılır ve ona bir daha e-posta gönderilmez. Şikâyet abonelikten çıkma da sayılır. Rehber'de *Bastırıldı* görünümü vardır, kişideki *Yeniden izin ver* engeli kaldırır. Bir oran sınırını aşınca operasyon uyarısı haber verir.
+2074|Bağlı hesaplar sitenin birlikte çalıştığı dış hesaplardır: Google, Microsoft ve Dropbox. *Sistem Araçları › Bağlantılar* ekranını açın; üçü listenin başında, *Hesap sağlayıcıları* altındadır. Her sağlayıcı siteyi orada kaydettiğiniz bir uygulamayla tanır, her özellik de bağlı hesaptan yalnız ihtiyacı olanı ister: e-posta gönderme (bkz. {Google ya da Microsoft hesabından gönderme}), yedeklerin uzak kopyası (bkz. {Saklama ve uzak kopya}), {Google Search Console} ve {Microsoft ile Giriş}.
+2075|Bağlı hesaplar sitenin şifreleme anahtarını gerektirir; hesapların izinleri onunla saklanır.
+2076|Parola sıfırlama, sipariş, form ve yorum e-postaları bir kuyruğa verilir ve arka planda gönderilir; böylece yavaş ya da ulaşılamayan bir posta sunucusu ziyaretçinin sayfasını bekletmez, gönderilemeyen e-posta da kaybolmaz. Kuyruk {İletişim} ekranının *Gönderimler* sekmesinde, SMS ve WhatsApp mesajları ve kampanyalarla birlikte gösterilir. *Sistem Araçları › İşler* altındaki *Posta kuyruğu* aynı ekranı açar.
+2077|Kuyruk, genel görev (`job.php`, bkz. {Cron işleri}) ya da `mail_job.php` son 15 dakika içinde çalıştıysa kullanılır. Her çalışma sırası gelen e-postaları gönderir.
+2078|O süre içinde ikisi de çalışmadıysa, örneğin zamanlanmış görevi olmayan sitede, bu e-postalar hemen gönderilir. İşi 15 dakikadan seyrek çalışan sitede kuyrukta yalnız toplu e-posta bekler.
+2079|Gönderimler sekmesi
+2080|Sitenin kuyruğa koyduğu ya da gönderdiği her mesaj bir satırdır; alıcısı, kanalı, ne için gönderildiği (sipariş, form, hesap, akış, kampanya), durumu ve tarihi yazar. Listeyi kanala, kaynağa, duruma ve döneme göre daraltın ya da arayın. Başarısız mesajın ayrıntıları posta sunucusunun ne yanıt verdiğini gösterir. Kampanyanın satırı alıcılarına açılır. *Takvim* daha gönderilecekleri gün ve saate göre gösterir.
+2081|Listenin üstündeki kutular *Sırada*, *Gönderiliyor*, *Son 24 saatte gönderilen*, *Başarısız* ve *Sonucu belirsiz* olanları sayar. Altlarındaki satır kuyruğun durumunu söyler: *Kuyruk etkin*, *Kuyruk devre dışı* (e-posta hemen gönderilir) ya da *Kuyruk yalnız toplu e-posta için*; son ne zaman çalıştığı da yazar.
+2082|*Şimdi çalıştır* sırası gelenleri işi beklemeden gönderir, kaç mesajın gönderilip kaçının gönderilemediğini söyler.
+2083|*Yeniden dene*, kuyruktaki ya da başarısız mesajı, deneme sayısı sıfırlanmış olarak kuyruğa geri koyar. Sonucu bilinmeyen SMS için önce size sorulur, çünkü ulaşmış olabilir.
+2084|*Sil* onayınızdan sonra mesajı kaldırır; gönderilmez.
+2085|Bu ekran yazılım dosyalarını yayınlandıkları haline döndürür ve veritabanı yükseltme adımlarını yeniden çalıştırır. *Sistem Araçları › İşler › Yazılımı Onar* ile açılır. Sistem Durumu kartındaki *Dizin Dosya Bütünlüğü* eksik ya da değişmiş dosya bildirdiğinde o satır da buraya götürür (bkz. {Sistem Durumu}). Ekranın iki kartında da bir *Yedekleme Yöneticisi* düğmesi vardır: ikisini de kullanmadan önce yedek alın.
+2086|Web sitenizin yedeklerini oluşturun, güncelleyin, indirin ve silin. *Sistem Araçları › Altyapı › Yedekleme Yöneticisi* ile açılır ya da `backups` diye arayın. Yedekte veritabanının dökümü, yüklenen dosyalar ve düzen dosyaları bulunur. Yedekler sunucuda yazılım dizininin `data/backups/` klasöründe saklanır; üstteki *Disk Kullanımı* ne kadar yer tuttuklarını gösterir.
+2087|Yedek kurulum ekranında geri yüklenir: {Yedeği geri yükleme}.
+2088|Yedek kurulum ekranında geri yüklenir. Yedekleme Yöneticisi'ndeki *Kurulum ekranını aç* sizi oraya götürür: *Bunun yerine bir yedeği geri yükle* düğmesine basın, *Sunucudaki yedekler* altında yedeği seçip başlatın. Siz onaylamadan site değişmez. Yedek, sitenin yanına yaklaşık 20 saniyelik adımlarla yüklenir ve ekran her adımı kendisi gönderir, bu yüzden büyük yedek artık sunucunun süre sınırına takılmaz. Yedek yüklenirken site kendi tablolarıyla çalışmaya devam eder; yükleme bitince yüklenen tablolar eskilerinin yerine tek adımda geçer. Pencere kapanır ya da bağlantı koparsa kurulum ekranı ve Yedekleme Yöneticisi yarım kalan geri yüklemeyi gösterir: aynı yedeği seçip kurulumu yeniden başlatarak kaldığı yerden sürdürün ya da yüklenenleri atın. Yedek geri yüklenemezse site değişmez, nedeni Site Günlüğü'ne yazılır. Geri yükleme sırasında veritabanında sitenin tablolarının ikinci bir kopyası için boş yer olmalıdır.
+2089|Otomatik yedekleme işi belli aralıklarla yedek yazar. `auto_backup.php` dosyasını cron işi olarak zamanlayın (haftada bir önerilir) ya da {Cron işleri} içinde *İşleri genel işle birlikte çalıştır* altında *Otomatik yedekleme* seçin.
+2090|Siteniz Cloudflare'in arkasındaysa bu ekran trafiğini gösterir, önbelleğini temizler, korumasını açıp kapatır ve DNS kayıtlarını panelden çıkmadan yönetir.
+2091|Cloudflare'i bağlama
+2092|Cloudflare'de *My Profile › API Tokens* ekranını açın ve alan adınız için bir belirteç oluşturun. Pinegrap şu izinleri ister: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read ve Zone › DNS › Edit.
+2093|Pinegrap'te *Bağlantılar › Cloudflare* sayfasını açın, belirteci yapıştırın ve *Token'ı denetle* düğmesine basın.
+2094|Belirteç okuyabiliyorsa alan adınız *Bölge* altında zaten seçilidir. *Kaydet* düğmesine basın.
+2095|Belirteç şifreli saklanır ve bir daha gösterilmez. Bundan sonra *Cloudflare Araçları* *Sistem Araçları › Altyapı* altında durur. `data/config.php` içindeki `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` ve `CLOUDFLARE_ACCOUNT_ID` satırları artık okunmaz.
+2096|*İstekler*, *Tekil Ziyaretçi*, *Bant Genişliği*, *Önbellek Oranı* ve *Önbelleklenen Veri* rakamlarını görmek için *24 Saat*, *7 Gün* ya da *30 Gün* seçin.
+2097|Önbellek
+2098|*Cloudflare önbelleğini temizle* alan adının bütün önbelleğini boşaltır.
+2099|*Pinegrap önbelleğiyle birlikte temizle*, panelde *Önbelleği Temizle* her çalıştığında ya da bir yükseltme bittiğinde aynısını yapar. Siz kapatana kadar açıktır.
+2100|*Cloudflare geliştirme modu*: Cloudflare üç saat boyunca önbelleğinden hiçbir şey sunmaz. Sitenin görünüşü üzerinde çalışırken işe yarar.

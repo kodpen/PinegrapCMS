@@ -1,0 +1,100 @@
+2101|Pinegrap, JPEG ya da PNG'nin daha küçük WebP kopyasını resmin kendi adresinde tarayıcıya gönderebilir. Cloudflare'in önbelleği tek adresin iki cevabı olduğunu bilmelidir, yoksa bir ziyaretçi başkası için hazırlanan kopyayı alabilir. *Görseller* kartında:
+2102|Koruma
+2103|*Saldırı Altında Modu* her ziyaretçiye siteye ulaşmadan önce bir denetim sayfası gösterir. Saldırı saatleri için saklayın.
+2104|*Her Zaman HTTPS Kullan* http adreslerini Cloudflare'de https'e yönlendirir.
+2105|Bölgenin kayıtları *Türü*, *Adı*, *İçerik*, *TTL* ve *Proxy'li* sütunlarıyla ve bir aramayla listelenir. *Kayıt Ekle*, *DNS Kaydı Ekle* penceresini açar; satırın eylemleri kaydı düzenler ya da (onay aldıktan sonra) siler. Kayıt türleri: A, AAAA, CAA, CNAME, MX, NS, SRV ve TXT. TTL *Otomatik*, *1 dk*, *5 dk*, *1 saat* ya da *1 gün* olabilir. Türe göre form *Öncelik*, *Servis*, *Protokol*, *Ağırlık*, *Port*, *Hedef*, *Bayraklar*, *Etiket* ya da *Değer* de ister. Kartı katlarsanız kayıtlar Cloudflare'den hiç okunmaz.
+2106|Site Günlüğü, sitede herhangi bir ziyaretçinin ya da kullanıcının yol açtığı olayları ve değişiklikleri yazar. *Sistem Araçları › İzleme › Site Günlüğü* ile açılır. {Giriş › Site Günlüğü} başlığında anlatılır.
+2107|Pinegrap CMS'in site genelindeki bütün ayarları tek pencerede, satır satır; yanında e-posta gönderimi, yedekler, Cloudflare ve günlük ekranları.
+2108|Bir üründe kendi fiyatınızı korumak için *Tedarikçi beslemesi* kartındaki *Fiyat beslemeden* seçeneğini kapatın. Stok yine izler. Stoğu birkaç konumda tutuyorsanız tedarikçinin sayısı varsayılan konuma yazılır, ötekilere dokunulmaz. Çekim geçmişi, başarısız satırlar ve nedenleriyle birlikte 90 gün saklanır.
+2109|*Uygulama Erişimi* ekranını açın, *Yeni Uygulama* düğmesine basın ve {Kendi entegrasyonum} seçin.
+2110|Kart kabul ediyorsanız önyüzünüzün alan adını, *Önyüz ödeme adımı* seçilince beliren *Ödemeden sonra dönüş adresleri* alanına yazın. Alışveriş edenler yalnız bu listedeki adreslere, `https` üzerinden döner.
+2111|Alışveriş edenin kendi IP adresi. Misafirin sepeti `Idempotency-Key` ile başlatılıyorsa gereklidir; o olmadan bütün müşterileriniz tek bir deneme hakkını paylaşır.
+2112|Bakım araçlarının ana menüde kendi satırı vardır: *Sistem Araçları*. Her araç grubunun altında listelenir. Aynı liste, Site Ayarları listesinin sonundaki *Sistem Araçları* satırından ekran olarak açılır.
+2113|*İzleme*: *Site Günlüğü* (bkz. {Site Günlüğü}), *Denetim izi* (bkz. {Denetim İzi}) ve *Oturumlar* (bkz. {Oturumlar}).
+2114|*Bağlantılar*: *Uygulama Erişimi* (bkz. {API}), *Bağlantılar* (bkz. {Bağlı Hesaplar}) ve e-ticaret açıksa *Pazaryerleri*.
+2115|E-ticaret açıksa *Mağaza Listeleri*: *Tüm Yönlendirme Kaynakları* ve *Tüm Para Birimleri*.
+2116|*İşler*: *Güncellemeleri Kontrol Et* ({Yazılım Güncelleme}), yöneticiler için *Yazılımı Onar* (bkz. {Yazılımı Onar}), *Sistem Bilgileri*, *Performans Kaydı* (yalnız performans izleme açıkken), *Temizlik* (Bakım taramasında), *Veritabanı Motoru* (bkz. {Veritabanı Motoru}), *Önbelleği Temizle*, *Posta kuyruğu* (bkz. {Posta kuyruğu}), yöneticiler ve tasarımcılar için *Tasarım örnekleri* ve kurulum klasörü sunucudayken *Yeniden Yükle veya Yükselt* (bkz. {Yükseltme}).
+2117|*Altyapı*: *Yedekleme Yöneticisi* (bkz. {Yedekler}) ve Cloudflare bağlıysa yöneticiler için *Cloudflare Araçları* (bkz. {Cloudflare}). Yapılandırma dosyası panelden değil sunucuda düzenlenir (bkz. {Yapılandırma}).
+2118|Hemen bakmak için ana menüde *Sistem Araçları* ekranını açın ve *İşler* altında *Güncellemeleri Kontrol Et* seçin. Yeni bir şey yoksa *Mevcut bir güncelleme yok.* mesajını görürsünüz. Güncelleme sunucusuna ulaşılamazsa (cURL eksik, ağ ya da sertifika hatası, geçersiz yanıt) hata gösterilir ve {Site Günlüğü} içine yazılır.
+2119|*Not:* Güncelleme denetimi, güncelleme sunucusuna kurulum hakkında temel teknik bilgiler gönderir (yazılım sürümü, PHP ve veritabanı sürümleri, işletim sistemi ve web sunucusu). `data/config.php` içinde `SOFTWARE_UPDATE_CHECK` değerini `false` yapmak otomatik denetimi kapatır, bu önerilmez. Ayarlandıysa istekler Site Ayarları › Genel içindeki *Giden vekil sunucu* üzerinden gider.
+2120|Güncelleme varsa *Yazılım Güncelleme* ekranı *Yeni bir güncelleme bulundu!* yazısını, elinizdeki sürümü, geçeceğiniz sürümü ve bir *Güncelle* düğmesini gösterir.
+2121|Bir adım başarısız olursa ekran onu birkaç kez kendisi yeniden dener, sonra hatayı gösterir. Yapılanlar korunur: *Güncelle* düğmesine yeniden basın, kaldığı yerden sürer. Başarısız indirme hiç açılmaz; diskteki bir dosya değiştirilemiyorsa paketi açma da başlamaz.
+2122|*İpucu:* Kurulu sitenin özgün yazılım dosyalarını geri koymak için yönetici *Sistem Araçları* içinde, *İşler* altındaki *Yazılımı Onar* ekranını kullanır (bkz. {Yazılımı Onar}). {İndirme yardımcısı} kurar, günceller ve güncelleme arar ama onarmaz.
+2123|Ana menüde *Sistem Araçları* ekranını açın ve *İşler* altında *Yazılımı Onar* seçin (yalnız Yöneticiler).
+2124|{Pinegrap AI} olan lisansta kart *Bugün Pinegrap AI* satırını da gösterir: günün kotasından kullanılan belirteçler ve sayacın yeniden başlayacağı saat. Lisansın bütün siteleri aynı kotadan kullanır. Rakam yüzde 80'de turuncuya, kota bitince kırmızıya döner.
+2125|Söylenecek bir şey olunca başka satırlar da belirir:
+2126|*Bugün danışman*, Pinegrap AI'ın daha güçlü bir modele danışırken harcadığını sayar. Bunu yalnız bazı işlerde yapar ve o belirteçler günlük hakkınızdan düşmez. Bir akışın tek bir işinin ne kullandığı {iş kaydında} yazar.
+2127|Kampanya sırasında kart önce lisansınızın kendi hakkını, sonra son günü ve koşullarıyla kampanyayı yazar. *Site bekçisi* işareti fazlanın yalnız {Site bekçisi} için olduğunu söyler.
+2128|*Site bekçisinin ek hakkı* o fazlanın ne kadarının gittiğini gösterir.
+2129|*Site Ayarları › Güncellemeler ve Bakım* altındaki *Güncelleme kanalı* kartı siteye hangi sürümlerin geleceğini belirler (bkz. {Site Ayarları}):
+2130|{Panodaki} *Sistem Durumu* kartı kuruluma tek bir sağlık puanı verir ve ilgilenilmesi gerekenleri adıyla yazar. Başlığında iki bağlantı durur: *Araçlar* {bakım araçlarını}, *Değişiklikler* her sürümün notlarını açar.
+2131|Kart sorunlu denetimleri adıyla gösterir. Sondaki etiket, örneğin *+22 daha · 6 uyarı*, kalanları açar. Tam başlık, açıklama ve varsa ilgili ekrana götüren ya da arızayı onaran düğme için etiketin üzerine gelin ya da dokunun. Hâlâ klasik panoda çalışan biri her denetimi kutu olarak görür.
+2132|Denetimlerin çoğu yalnız geçerli oldukları yerde görünür: mağazası olmayan site mağaza denetimlerini hiç görmez.
+2133|*Güvenlik*
+2134|Yazılım dosyalarının resmî sürümle aynı olup olmadığı. Dosya eksikse ya da değişmişse {Yazılımı Onar} ekranına götürür. Bkz. {Dosya Bütünlüğü}.
+2135|Sertifika Zinciri
+2136|Sitenin zincirindeki bir sertifika makamının hâlâ kısa bir P-256 anahtarı kullanıp kullanmadığı.
+2137|CA Deposu
+2138|Dışarıya giden çağrıların hangi güvenilen kök listesiyle denetlendiği: *Sunucu deposu*, *Paket dosyası* ya da *Geçersiz kılma*. *Dosya yok* ya da *Depo yok* yazıyorsa kırmızıdır: güncellemeler, Pinegrap AI, ödemeler ve webhook'lar o zaman çalışmaz. *Yoklanmadı*, sunucunun deneyecek hiçbir yere ulaşamadığını söyler.
+2139|*Site Ayarları › Hesaplar ve Giriş* içindeki karşılık gelen seçenekler (bkz. {Giriş Koruması}).
+2140|*Web Uygulama Güvenlik Duvarı*, *Bilinmeyen Bot Filtreleme*
+2141|Güvenlik duvarı Engelleme modunda yeşil, İzleme modunda sarı, kapalıyken kırmızıdır (bkz. {Güvenlik Duvarı}). Botlar yalnız güvenlik duvarı engellerken süzülür.
+2142|Listelenmemiş vekil sunucu
+2143|Oturumu açık personel, Güvenilen vekil sunucular altında olmayan bir vekil sunucudan geliyor; bu yüzden arkasındaki her ziyaretçi tek adres gibi görünüyor.
+2144|Şifreleme Anahtarı
+2145|Saklanan gizli bilgileri koruyan anahtar eksik ya da yanlış.
+2146|Kart Verisi
+2147|Kartın gerekenden fazlasını hâlâ tutan siparişler. Açtığı liste onu kaldırmanızı sağlar.
+2148|*Sunucu ve yazılım*
+2149|PHP Güvenlik Düzeltmeleri
+2150|Sunucudaki PHP'de bilinen ciddi açıkların düzeltmelerinin bulunup bulunmadığı ve hangi sürüme güncelleneceği.
+2151|*PHP Uzantıları*, *PHP Direktifleri*, *PHP Belleği*
+2152|Eksik zorunlu eklentiler (Imagick isteğe bağlıdır, hiç puan düşürmez), `php.ini` ayarları ve çok düşük bir bellek sınırı.
+2153|*Veritabanı Sağlığı*, *Veritabanı Yanıt Süresi*
+2154|Hata bildiren ya da onarılmış tablolar ve saatlerdir yavaş yanıt veren bir veritabanı sunucusu.
+2155|Hâlâ MyISAM kullanan tabloların sayısı ve boyutu. {Veritabanı Motoru} ekranına götürür ve puana sayılmaz.
+2156|*Ziyaretçi Kayıtları*, *Ziyaretçi Özeti*
+2157|Ziyaretçi kayıtlarının boyutu ve geride kalmış günlük özet.
+2158|*Web Sunucusu Kuralları*, *CORS ön isteği*
+2159|Web kökündeki `.htaccess` ya da `web.config` dosyasında bu sürümün beklediği her kuralın, özel klasörlerin indirilmesini önleyenler de dahil, bulunup bulunmadığı; sunucunun onlara gerçekten uyup uymadığı (örneğin OpenLiteSpeed dosyayı yalnız başlatıldığında okur); web sunucusunun tarayıcıda çalışan MCP istemcilerini geçirip geçirmediği. Web kökünden dosya okumayan nginx'te bunun yerine yapıştırılacak bir örnek yazılır (bkz. {Web Sunucusu}).
+2160|Oturum Saklama
+2161|Sunucu bir ziyaretçinin oturumunu saklayamadı, yani kimse giriş yapamaz ve form gönderemez.
+2162|En yeni yedeğin yaşı. İki gün sonra sarı, bir hafta sonra ya da hiç yoksa kırmızı; otomatik yedekleme `SOFTWARE_AUTO_BACKUP` ile kapatıldıysa kırmızı yerine gri. Gönderilemeyen uzak kopya da burada görünür (bkz. {Uzak kopya}).
+2163|Güncel, yeni bir sürüm bekliyor, son denetim başarısız ya da bir haftadan eski, ya da denetimler kapalı.
+2164|*Webhook*, *Nesne Depolama*, *Gelen E-posta*
+2165|Olayların entegrasyonlarınıza ulaşıp ulaşmadığı (bkz. {API}), nesne depolamanın yanıt verip vermediği, posta kutularının okunup okunmadığı.
+2166|*Operasyon Uyarıları*, *Bakım Modu*
+2167|Son yedi günde gönderilen uyarılar ve kapatılmış bir site.
+2168|*Site ve içerik*
+2169|*Kendi Adresinde WebP*, *Tuval Çizimi*
+2170|Tarayıcıların resmin daha hafif WebP kopyasını alıp almadığı ve bu sunucunun Yapıt Tuvali resimlerini kendi başına çizip çizemediği.
+2171|*Form Seçenekleri*, *Detay Tarih Filtreleri*, *Kapalı Sayfa Bölgeleri*
+2172|Ziyaretçilere hiçbir seçenek sunmayan zorunlu alan, listesindeki tarih filtresi kendisinde olmayan ayrıntı sayfası ve sayfası herkese açık olmadığı için boş kalan bölgeler.
+2173|Otomatik e-postalar
+2174|Otomatik e-postalar açık ama onları gönderen kampanya işi kapalı ya da bir gündür çalışmadı.
+2175|*Çalışma Alanı Belleği*, *Site Bekçisi*
+2176|Parola ya da kart numarasına benzeyen bellek kayıtları ve raporları için adresi olmayan {Site bekçisi}.
+2177|*Mağaza*
+2178|Ödeme modu
+2179|Açık olan bir ödeme yolu hâlâ deneme modunda, yani kimse gerçekten ödeyemez.
+2180|Mağaza Fiyatları
+2181|Mağaza başka bir ana para birimine geçiyor ve fiyatlar çevrilene kadar sipariş almıyor.
+2182|*Vergi Bölgesi*, *Vergili Hediye Kartları*
+2183|Mağazanın kendi ülkesi ya da ili vergi bölgelerinde yok; hediye kartı ürününde vergi var.
+2184|Ödenmemiş havaleler
+2185|İptal edilmek üzere olan, ödenmemiş havale siparişleri ve gelen havaleleri girmek için kalan süre.
+2186|Kart Siparişleri
+2187|Kartla verilmiş ama ne kartı ne ödemesi olan siparişler.
+2188|*Ürün Akışları*, *Google Merchant Center*, *Pazaryeri Fiyatları*
+2189|Oluşturulamayan akış, Google'ın geri çevirdiği ürünler ve pazaryerlerine gönderilen fiyatlar.
+2190|*İade Süresi*, *Çevrimiçi Cayma*
+2191|Tüketiciye satan mağazanın bakması gereken ayarlar, örneğin AB hukukunun istediği çevrimiçi cayma.
+2192|e-Fatura Eşiği
+2193|Türkiye'deki bir mağazanın e-Fatura kesmek zorunda olduğu tutara ulaşan ya da yaklaşan satışlar.
+2194|*Kuantum Sonrası Anahtar Değişimi.* Bu denetim, sunucunuzun ziyaretçilere gelecekteki bir kuantum bilgisayarın kıramayacağı bir anahtar değişimi sunup sunmadığını söyler; bugün kaydedilen trafik ileride de okunamaz. Puana girmez, çünkü Pinegrap'te değil web sunucusunda ya da barındırıcınızda ayarlanır: <em>Sunulmuyor</em> arıza değildir, yalnız barındırıcınıza sorulacak bir şeydir.
+2195|Bakım işlerinin tek yeri vardır: *Site Ayarları › Bakım taraması* içindeki *Araçlar* satırı. Sistem Durumu kartındaki *Araçlar* bağlantısı onu açar. Her iş çalışırken durumunu, bitince sonucunu gösterir.
+2196|*Tablo taraması* (*Çalıştır*): her tablonun tam denetimi. Büyük veritabanında birkaç dakika sürebilir.
+2197|*Önbellekler* (*Temizle*): OPcache'i ve dosya önbelleklerini temizler (bkz. {Önbelleği Temizle}).
+2198|*CA sertifika paketi* (*Güncelle*): dosyayı, Mozilla tarihini, kök sertifika sayısını, indirme kaynağını ve kullanılıp kullanılmadığını gösterir. *Güncelle* güncel listeyi indirir ve denetledikten sonra `data/cacert.pem` dosyasının yerine koyar. Yalnız Yöneticiler. İndirme kaynağı `CA_BUNDLE_SOURCE_URL` ile (bir https adresi) değiştirilebilir.
+2199|*Temizlik* (*Listeyi göster*): bkz. {Temizlik}.
+2200|*Depolama*: veritabanının, dosya kitaplığının, WebP kopyalarının ve yedek klasörünün ne kadar yer tuttuğu.

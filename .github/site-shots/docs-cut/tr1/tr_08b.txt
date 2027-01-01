@@ -1,0 +1,100 @@
+1701|Tıklamalar ve kaydırma
+1702|Ziyaretçilerin neye tıkladığını ve sayfayı ne kadar kaydırdığını sayar. Bkz. {Tıklamalar ve kaydırma}.
+1703|İçerik onayı
+1704|İçerik düzenleyenin yaptığı değişiklik bir tasarımcıyı ya da yöneticiyi bekler. Bkz. {İçerik onayı}.
+1705|Mobil görünüm
+1706|Telefonlar mobil sayfa stilini ve temayı alır. Ayrı bir mobil tasarımınız yoksa kapalı bırakın: açıkken sayfa önbelleği çalışmaz.
+1707|Canlı sohbet {İletişim} içinde açılır.
+1708|Site araması ve paylaşım düğmeleri
+1709|*Basit*, aranabilir sayfaların o andaki metninde ve arama sayfasında seçilen ürün grubunun ürünlerinde arar; kurulum istemez. *Gelişmiş* arama dizininde arar: sayfalar, PDF ve Office dosyaları gibi bağlantılı belgeler ve herkese açık form listelerinin kayıtları. Arama dizini işi onu günde bir yeniden oluşturur, *Arama Dizinini Güncelle* (Sayfalar menüsü) elle yapar. İkisinde de ziyaretçiler yalnız erişebildikleri sayfaları ve dosyaları bulur. Bkz. {Arama Sonuçları}.
+1710|Eş Anlamlılar
+1711|Her satırda aynı anlama gelen bir sözcük grubu, virgülle ayrılmış, örneğin `nakliye, teslimat, kargo`. Biri arandığında ötekilerin sayfaları da bulunur.
+1712|Öne Çıkan Sonuçlar
+1713|Bir aramada önce gelecek adresler, her satırda bir tane: arama sözcükleri, sonra `=&gt;` ve adres, örneğin `return, refund =&gt; return-policy`. Sonuç *Önerilen* olarak işaretlenir.
+1714|*Kurulum*: *Basit*, seçilen *Servisler* için (Facebook, X (Twitter), LinkedIn, WhatsApp, Telegram, Pinterest, Reddit, E-posta) hazır düğmeler gösterir; *Gelişmiş*, *Kod* alanındaki kendi HTML'inizi kullanır. Kodunuzda `{url}` paylaşılan sayfanın adresiyle değiştirilir, `&lt;rss&gt;…{rss_url}…&lt;/rss&gt;` içeriğini yalnız sayfanın RSS akışı varsa yazar. Paylaşılan bağlantılar *Sunucu Adı* ayarını kullanır, doğru olmasına dikkat edin.
+1715|Sayfalardaki resimlerin, ürün fotoğraflarının ve kitaplıktaki dosyaların nasıl gönderildiği, sıkıştırıldığı ve boyutlandırıldığı. Kart sunucunun kullandığı görsel kütüphanesini (Imagick ya da GD) ve `php.ini` içinde ayarlanan PHP yükleme sınırlarını yazar. İkisi de kurulu değilse görseller hafifletilemez ve boyutlandırılamaz.
+1716|Görselleri WebP olarak sun
+1717|Sayfalardaki resimler ekranın ihtiyaç duyduğu genişlikte, okuyabilen tarayıcılara da WebP olarak gönderilir; bu genellikle JPEG'den üçte bir kadar hafiftir. Her biri ilk istendiğinde üretilir.
+1718|Görselleri AVIF olarak sun
+1719|WebP'den de hafiftir. AVIF okuyamayan tarayıcılar onun yerine WebP'yi ya da aslını alır.
+1720|*WebP Kalitesi*, *AVIF Kalitesi*
+1721|Hafif kopyaların yüzde olarak kalitesi. Değiştirince resimler bir daha istendiklerinde yeniden üretilir.
+1722|Kaydet ve sayfa HTML'ini yeniden oluştur
+1723|Sayfa Tasarım Stüdyosu'nda yapılmış her sayfayı kayıtlı halinden yeniden çizer, böylece eski sayfalar güncel resim işaretlemesini alır. İçerikleri, tarihleri ve yazarları değişmez.
+1724|Yüklenirken Şundan Büyük Resimleri Küçült
+1725|Kitaplığa yüklenen ve en uzun kenarı bu piksel sayısının üzerinde olan resim ona küçültülür. 0 yüklenenleri olduğu gibi bırakır.
+1726|Piksel olarak en kısa kenar. Daha küçük resimler yine kabul edilir ama ürün ekranı ve SEO ayrıntıları onları gösterir. Google Merchant Center 2027'den itibaren 500 piksel istiyor.
+1727|*Şu Boyutun Üzerinde Küçültme Öner*, *Dosyaları Şu Boyuta Küçült*
+1728|Dosya Yöneticisi'nde boyutlandırma düğmesi yalnız en uzun kenarı ilk sayının üzerinde olan resimlerde görünür ve onları ikincisine indirir. Sade hafifletme düğmesi hiç boyutlandırmaz. Bkz. {Dosyalar}.
+1729|Hız
+1730|Sayfa Önbelleğini Etkinleştir
+1731|Oturum açmamış ziyaretçiler için sayfaların bitmiş HTML'ini *Sayfa Ömrü* ayarındaki süre (saniye) kadar saklar.
+1732|Formu Olan Sayfaları Sakla
+1733|İletişim, bülten ya da yorum formu veya Sepete Ekle düğmesi olan sayfalar da saklanır; form güvenlik belirtecini ziyaretçi onu kullanmaya başlayınca alır. Kendi betiğiniz belirteci formdan okuyorsa kapatın.
+1734|Menü Bağlantılarını Önceden Getir
+1735|Bkz. {Menü Bağlantılarını Önceden Getir}.
+1736|İmza zaman damgası
+1737|Yazanların kendi başlarına yayınlamamasını istiyorsanız *İçerik onayı* seçeneğini açın. İçerik düzenleyenin yayındaki sayfada yaptığı değişiklik o zaman bekler. Tasarımcı ya da yönetici eski ve yeni sürümü yan yana görür, uygular ya da nedenini yazıp geri çevirir. O zamana kadar ziyaretçiler sayfayı eski haliyle görür. *Kanalda da Sor* ile bekleyen değişiklik bir Çalışma Alanı kanalında da sorulur. Yazanın ne gördüğü {Sayfa içeriğini düzenleme} başlığında anlatılır.
+1738|Haritalar, sayfa revizyonları ve rozet
+1739|*Haritalar* harita bloğundaki yerleri gerçek bir harita üzerinde çizer. *Döşeme Adresi* ve *Kaynak Satırı* kimin haritası olacağını seçer (boşsa OpenStreetMap), *Sağlayıcı Anahtarı* sağlayıcı isterse adrese eklenir. Çerez bildirimi açıksa harita, ziyaretçi pazarlamaya izin verdikten sonra yüklenir.
+1740|*Rozet*, *Varsayılan Rozet Etiketi* ayarını tutar: kullanıcının adının yanında, örneğin yorumlarda görünen "özel kullanıcı" rozetinin sözü. Kullanıcıda ayarlanan rozet etiketi onun yerine geçer.
+1741|Arama motorlarına, sosyal ağlara ve yapay zekâ tarayıcılarına site hakkında ne söylendiği. SEO araçları ve raporları {SEO} sayfasında anlatılır.
+1742|Arama motorları ve site simgesi
+1743|Arama sonuçlarında büyük görsel önizlemesine izin ver
+1744|Arama sonucunun sayfayı, Google Discover'ın yaptığı gibi büyük resmiyle göstermesine izin verir.
+1745|Diğer alan adlarını site adresine yönlendir
+1746|Sitenin başka bir alan adından gelen ziyaretçi *Sunucu Adı* adresine gönderilir.
+1747|Sayfa değişince IndexNow'u destekleyen arama motorlarına haber verilir. Anahtar Bağlantılar'daki IndexNow sayfasında oluşturulur; *Bağlantılar'da bağla* oraya götürür.
+1748|*Site simgesi* kartı
+1749|Tarayıcı sekmesinde görünen simge; *Kurulu Uygulama* altında da telefonun ya da bilgisayarın ana ekranı için *Uygulama Simgesi*. Bir karenin içine bütün olarak sığdırılır; en az 512 × 512 piksellik kare resim en iyi görünür.
+1750|Sosyal paylaşım ve yapılandırılmış veri
+1751|*Sosyal paylaşım* altında: kendi paylaşım resmi olmayan bir sayfa sosyal ağlarda paylaşılınca kullanılan resim.
+1752|Paylaşım kartı
+1753|Kendi paylaşım resmi olmayan sayfa o zaman Varsayılan Paylaşım Görseli yerine, başlığından, Kuruluş Logosu'ndan ve site adından çizilmiş bir resimle paylaşılır. İki rengi anahtarın altında ayarlanır.
+1754|*Yapılandırılmış veri* altında: ürünleri, ürün listelerini, blog yazılarını, gezinme satırlarını ve kuruluşunuzu makinelerin okuyabildiği biçimde tanıtır.
+1755|Google Merchant
+1756|Her fiziksel ürüne eklenen nakliye ve iade bilgileri (dijital ürünler dışarıda kalır): *Satıcı Ülkesi*, *Standart Kargo Ücreti* (boşsa nakliye yazılmaz, 0 ücretsiz kargo demektir), gün olarak *Taşıma Süresi En Az* ve *En Çok*, gün olarak *İade Süresi* (boşsa iade politikası yazılmaz, 0 iade yok demektir) ve *İade kargosu* (*Müşteri için ücretsiz* ya da *Müşteri öder*).
+1757|Yapay zekâ tarayıcıları
+1758|*Yapay zekâ bot kurallarını robots.txt'e yaz* yapay zekâ araçlarının sayfaları nasıl kullanabileceğini söyler ve izin vermediğiniz tarayıcılardan uzak durmalarını ister. *Yapay zekâ eğitimine izin ver* eğitim için metin toplayan tarayıcılara karar verir.
+1759|*Güvenlik Duvarı* altındaki iki anahtar, size genellikle insan getirenleri içeri alır: biri siteniz hakkında soru sorunca sayfa getiren asistanlar için *Yapay Zekâ Asistan Botlarına İzin Ver*, yapay zekâ araması için *Yapay Zekâ Arama Botlarına İzin Ver*. İkisi de yapımcılarının yayınladığı adres listeleriyle karşılaştırılır. *Bot IP Listelerini Güncelle* listeleri şimdi getirir, yoksa kendiliğinden yenilenirler.
+1760|*llms.txt yayınla* `/llms.txt` adresine sitenin kısa bir rehberini koyar: açıklaması ve en çok 50 sayfa. *Ek llms.txt İçeriği* arkasına kendi Markdown'ınızı ekler.
+1761|Site Ayarları'nı panelin üstündeki dişli düğmesiyle açın ve Site başlığı altında *Ziyaretçiler ve Gizlilik* seçin. Kategori sitenin ziyaretçilerinden ne kaydettiğini, kişisel verileri ne kadar sakladığını ve onlara ne sorduğunu tutar. Tek bir *Kaydet* bütün bölümü kaydeder.
+1762|Ziyaretçi takibi
+1763|Ziyaretleri kaydet
+1764|{Ziyaretçi raporlarının} ve ziyaretçi bileşenlerinin arkasındaki istatistikleri toplar: ziyaretçiler nereden geliyor, hangi sayfaları açıyor. Gerekmiyorsa kapatın.
+1765|İzleme kodunu hatırlama süresi
+1766|Zorunlu, 1-365 gün. Ziyaretçinin izleme kodunun (örneğin `?t=spring_ad`) ve UTM etiketlerinin ne kadar hatırlanacağı. O süre içindeki siparişler ve öteki eylemler koda yazılır; yeni kod eskisinin yerine geçer. {Çerez izni} açıkken kod ve UTM etiketleri, ancak ziyaretçi istatistik çerezlerine izin verirse o ziyaretten sonra da hatırlanır.
+1767|Ücretli izleme kodu işareti
+1768|Ziyaretçi raporlarında bir izleme kodunu ücretli reklam olarak işaretleyen metin. Örneğin `ppc_` yazarsanız içinde `ppc_` geçen her kod tıklama başına ödemeli sayılır. Değiştirmek raporları yeniden hesaplatır, toplanan veriye dokunulmaz.
+1769|Google Analytics
+1770|Bağlantılar'daki Google Analytics sayfasında Google etiketinizle ya da ölçüm kimliğinizle, örneğin `G-XXXXXXXXXX`, bağlanır; satır bağlı olup olmadığını söyler ve oraya götürür. Etiket o zaman her sayfaya eklenir, tamamlanan satın almalar Google Analytics'e bildirilir. Çerez izni açıkken yalnız ziyaretçi istatistik çerezlerine izin verdikten sonra başlar.
+1771|Verileri ne kadar saklıyoruz
+1772|IP adreslerinin silineceği süre
+1773|Ziyaretin IP adresinin kaç gün sonra kaydından kaldırılacağı; kayıt, kaynağı ve rakamları kalır. 0 adresi kayıt durdukça saklar. Varsayılan 30.
+1774|Her günün günlük özetini tut
+1775|Her günü, kayıtları silinmeden önce toplar; ziyaretçi raporu ve API onu saymaya devam eder. Başta açıktır.
+1776|Geri Dönüşüm Kutusu'nda sakla
+1777|Silinen öğelerin ne kadar süre geri getirilebileceği.
+1778|Altlarında öteki her süre, örneğin denetim izi, güvenlik duvarı kaydı, API günlüğü, site konuşmaları ve onay geçmişi, şimdiki değeriyle görünür; *Değiştir* ayarlandığı kartı açar.
+1779|Video oynatıcıları onay verilene kadar beklet
+1780|YouTube, Vimeo ya da başka bir hizmetin videosu, ziyaretçi pazarlamaya izin verene kadar bekler. Bkz. {Videolar ve reddeden ziyaretçiler}.
+1781|*İstatistik*: *Ziyaretleri kaydet* açıkken ziyaretçi istatistiği çerezleri (ziyaret sayısı, izleme kodu ve UTM kampanyası), bağlıysa Google Analytics.
+1782|*Pazarlama*: ziyaretler kaydediliyorsa {ortaklık programının} yönlendirme çerezi.
+1783|Çok dilli sitede bildirim sayfanın dilinde görünür, örneğin `/en/` altındaki sayfada İngilizce. Kendi dil dosyası olmayan dil için (örneğin `/ko/`) metinleri {Çeviriler} ekranındaki *Çerez penceresi* grubunda çevrilir. Grup, henüz hiçbir ziyaretçi görmemiş olsa da bildirimin bütün metinlerini listeler; metin çevrilene kadar İngilizcesi gösterilir. Grup seçiliyken *Bekleyenleri çevir* dilin çeviri motoruna yalnız bu metinleri gönderir.
+1784|*Çerez izni* satırındaki *Video oynatıcıları onay verilene kadar beklet*, sayfaya gömülü bir YouTube ya da Vimeo oynatıcısının ziyaretçi kabul etmeden yüklenmesini ve çerez koymasını önler. Yerinde *Videoyu oynat* düğmeli bir kutu durur, düğme yalnız o videoyu yükler. YouTube pazarlama, Vimeo istatistik sayılır; o kategoriye izin vermiş ziyaretçi oynatıcıyı her zamanki gibi görür. Yeni sitede başta açıktır. Eski sürümden güncellenen sitede siz açana kadar kapalı kalır.
+1785|Yasal belgeler ve KVKK aydınlatma metni
+1786|Sayfalarınızın yazıldığı dil, sunulduğu diller ve onları çeviren motorlar. Kategorinin üç satırı vardır: *Site dilleri* (bkz. {Diller}), *Otomatik dil yönlendirmesi* (bkz. {Başka dillerdeki ziyaretçiler}) ve *Çeviri motorları* (bkz. {Çeviri motorları}). Hepsi {Diller ve Çeviri} sayfasında anlatılır.
+1787|İnsanların siteye, sitenin de onlara nasıl ulaştığı. E-postanın kendi kategorisi vardır, {E-posta} başlığında anlatılır.
+1788|Nasıl çalıştığı için bkz. {Canlı sohbet}.
+1789|Ekip üyeleri birbirine direkt mesaj yazar, balon açıksa ziyaretçiler sitede sohbet eder. Kapalıyken hiçbir yerde sohbet ve direkt mesaj görünmez.
+1790|*Sitede sohbet* satırı ziyaretçilere ne sunulacağını tutar:
+1791|Sohbet balonunu sitenizde gösterir.
+1792|Ziyaretçi sohbetlerini yanıtlayan personel (Yönetici, Tasarımcı ya da Menajer). Oturum açmamış ziyaretçiler balonu yalnız burada biri seçiliyse görür.
+1793|*Balon etiketi*, *Karşılama mesajı*
+1794|*Tema*, *Renk*, *İkon*
+1795|Balonun görünüşü: *Otomatik*, *Açık* ya da *Koyu*; bir vurgu rengi; ve simge (*Konuşma Balonu*, *Kulaklık (Destek)* ya da *Soru İşareti*).
+1796|*Görseller*, *Dosyalar*, *Sesli mesajlar*
+1797|Oturum açmamış ziyaretçilerin metin dışında ne gönderebileceği. *Konuşma başına görsel* görsel sayısını sınırlar (1-20).
+1798|Konuşmaların ne kadar saklanacağı {Verileri ne kadar saklıyoruz} içinde ayarlanır.
+1799|SMS, WhatsApp ve İYS
+1800|*SMS* ve *WhatsApp* kanalı açar ve hangi sağlayıcıyla gönderdiğini gösterir (SMS için Netgsm, İleti Merkezi ya da Twilio); sağlayıcının anahtarları Bağlantılar'da yazılır. *SMS mesajları* ve *WhatsApp mesajları* sitenin kendiliğinden gönderebildiği mesajları, örneğin <em>Sipariş kargoya verildi</em>, her birinin anahtarı ve metniyle listeler. *İYS*, siteyi Türkiye'nin ileti yönetim sistemine bağlar; ticari iletilerin onayları ve retleri orada tutulur. Mesajların ne yaptığı {Kampanyalar} sayfasında anlatılır.

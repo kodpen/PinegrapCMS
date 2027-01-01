@@ -1,0 +1,100 @@
+1201|*Güvenlik*, *Sistem*
+1202|*Güvenlik Duvarı*, *Performans*.
+1203|Ekip
+1204|*Ekip Nabzı*, *Görevlerim*, *Beni Bekleyenler*, *Haftam*, *Takvimler*, *Randevular*.
+1205|*E-Ticaret Özeti*, *Satış Haritası*, *Operasyon Masası*, *Siparişler*, *Teklifler*, *Kurtarılan sepetler*, *Döviz kurları*, *Paketleme*, *Müşteriler*, *Pazaryerleri*.
+1206|Canlı rakamları izleyen kartlar siz bakarken kendilerini yeniler. Grafikler bir rakamın arttığını ya da azaldığını yalnız renkle değil, sözle de söyler.
+1207|Asistan kartında iki işe yarayan tek bir yazı kutusu vardır. Siteyle ilgili bir soru için Sor seçili kalsın. Yapılacak bir iş varsa İş ver seçeneğine geçip kimin yapacağını seçin: Pinegrap AI, Claude, bir model asistanı ya da kendi ajanınız. İş bir Çalışma Alanı kanalına, o asistana en son sorduğunuz kanala gider. Kutunun altındaki satır siz göndermeden kanalın adını yazar, cevap da oraya gelir.
+1208|Her kartın üç noktasının arkasında bir menü vardır: *Kart ayarları*, kartın kendi seçenekleri, *Panoyu düzenle* ve *Panodan kaldır*. Kaldırırken soru sorulmaz ama *Geri al* ekranın altında birkaç saniye durur. *Kart ayarları* kartın üzerinde açılır ve siz seçtikçe kaydeder: *Genişlik* (*Dar*, *Orta* ya da *Tam*), *Dönem* ve neyle karşılaştırılacağı (*Önceki dönem*, *Geçen yıl* ya da *Kapalı*).
+1209|Ekranın tamamını yeniden düzenlemek için:
+1210|Üstteki *Panoyu düzenle* düğmesine basın. Kartların üstünde düğmeli bir çubuk, yanlarında bir panel belirir.
+1211|İsterseniz hazır bir düzenden başlayın: *Kurumsal*, *Blog*, *E-Ticaret*, *Ajans* ya da *Basit*.
+1212|Kartı tutamacından sürükleyerek ya da ok tuşlarıyla taşıyın. *Bir öne getir* ve *Bir geriye götür* aynısını tıklayarak yapar.
+1213|Yandaki paneldeki *Kart ekle* listesinden kart ekleyin. Arayın ya da gruba göre süzün. Zaten olanlar listenin sonundadır.
+1214|*Üst bölüm* altında karşılama kartının ne göstereceğini seçin; *Kısayol ekle* ve rakam kutuları kartın üzerinde değiştirilir.
+1215|*Kaydet* düğmesine basın. *İptal Et* eskisini geri koyar, *Varsayılana dön* baştan başlar.
+1216|Kartların görünüşü
+1217|Yandaki panelde *Görünüm* altında *Kart tarzı* (*Düz* ile *Gün Batımı* arasında sekiz tane), *Panel arka planı*, *Yoğunluk* ve ışıklarla gölgelerin çizilip çizilmeyeceğini seçersiniz. *Kapalı* zayıf cihazlarda daha akıcı çalışır. Bu sizin kendi görünümünüzdür.
+1218|Herkesin başladığı görünümü Yöneticiler ve Tasarımcılar *Site Ayarları › Görünüm* altında, *Pano* satırında belirler: *Kart tarzı*, *Panel arka planı* ve klasik pano için kartları varsayılan sırasına döndüren *Widget'ları sıfırla*. Aynı satırda *Yenileme aralığı* da vardır: panonun yeni rakamları ne sıklıkla istediği, en az 10 saniyede bir. O yalnız sizin içindir ve çıkış yapana kadar sürer.
+1219|Panoyu ekibin göreceği gibi düzenleyin ve düzenleme kipinde kalın.
+1220|Yandaki panelde *Ekiple paylaş* altında, *Bu düzeni şu rol için varsayılan yap* alanında kime gideceğini seçin: bir rol ya da *Herkes*.
+1221|Olduğu gibi kalsın istiyorsanız *Kilitle: bu roldekiler düzeni değiştiremesin* kutusunu işaretleyin. Yöneticiler ve Tasarımcılar hiç kilitlenmez.
+1222|*Varsayılan yap* düğmesine basın. *Varsayılanı kaldır* geri alır.
+1223|Yeni sitede pano yöneticiye *Bu site ne için?* diye sorar: mağaza, şirket, dernek ya da yardım kuruluşu, okul, klinik ya da randevu, ajans, blog ya da dergi, başka bir şey. *Sitenizi kurun* kartı o tür sitenin ihtiyaç duyduğu adımları, sizi en az yoracak sırayla listeler. Her adım durumunu gerçek ayardan okur, bu yüzden bitirince kendi kendini işaretler; elle işaretlenecek bir şey yoktur. *Yap* doğru ekranı açar. Gerekmeyen adım *Bu site için değil* ile gizlenir, kartın menüsündeki *Amacı değiştir* başka bir site türünden başlar. *Daha sonra* deyin, sonraki oturumunuzda yeniden sorar.
+1224|Ardından yedi gün boyunca *İlk hafta* kartı devralır: ilk sipariş ya da form kaydı, ziyaretçiler, ulaşan ilk e-posta, uyarılar. Ekibe yeni katılanların kendilerine ait kısa bir yolu olur.
+1225|Klasik pano
+1226|*Yeni pano* kapalıyken bunu görürsünüz: sitenin saatiyle bir karşılama kartı ve altında kutulardan oluşan bir ızgara. Her kullanıcı yalnız ulaşabildiği bölümlerin kutularını görür, özelliği kapalı olan kutu çizilmez. Çoğu 60 saniyede bir kendini yeniler, ama yalnız tarayıcı sekmesi öndeyken ve kutu ekrandayken.
+1227|Bugünün ve son günlerin ziyaretçi rakamları. Alttaki *En Çok Ziyaret Edilen* kutusu son yedi günün en çok ziyaret edilen sayfalarını açar; bugün yükselen sayfada alev işareti vardır. Personel ve Ziyaretçi Raporları yetkisi olan kullanıcılar içindir.
+1228|Sağlık puanı, arkasındaki her denetim ve bakım araçları. Başlığında *Sürüm Notları* düğmesi vardır. Yalnız personel rolleri görür. Bkz. {Sistem}.
+1229|Tıklamalar, haftalık çubuk grafik ve son 28 günün ilk beş araması; site {Google Search Console} ile bağlandıktan sonra.
+1230|Aktivite
+1231|Son zamanlarda olanlar tek akışta. Yalnız bir türü görmek için soldan birine tıklayın (*İçerik*, *Formlar*, *Siparişler*, *Rehber*, *Yorumlar*, *Kullanıcılar*, *Kampanyalar* ya da *Site Günlükleri*).
+1232|Mağaza listeleri: son siparişlerin yanında açık sepetler, teklifler ve döviz kurları. Ticaretin açık olmasını ve Ticaret yetkisini ister.
+1233|Operasyon Masası
+1234|Mağazanın borçlu olduğu işler üç şeritte: *Gönderilecek*, *İade edilecek* ve *Tükendi*. Siz bir şerit seçene kadar en acil olanı açıktır.
+1235|*Görevlerim*, *Beni Bekleyenler*, *Haftam*, *Ekip Nabzı*
+1236|Açık görevleriniz; sizi bekleyen onaylar, okunacak mesajlar ve sizden bahsedilen yerler; önünüzdeki yedi gün; ekip yönetenler için de kimin *Dışarıda*, *Yoğun* ya da *Çalışıyor* olduğu. Yalnız Çalışma Alanı üyeleri görür.
+1237|Ulaşabildiğiniz etkinliklerin takvimi.
+1238|İstek süreleri; *Performans İzlemeyi Etkinleştir* açıkken.
+1239|Yöneticiler ve Tasarımcılar kutuların yerini değiştirebilir: kutunun başlığını basılı tutup yeni yerine sürükleyin. Bırakınca sıra kaydedilir ve klasik panoyu kullanan herkes için geçerli olur. Göremediğiniz kutular yerinde kalır.
+1240|Ana menü yazılımın bölümlerini listeler; çoğu *E-Ticaret* ya da *Pazarlama* gibi bir başlığın altındadır. Yalnız açabildiğiniz ve özelliği açık olan satırları görürsünüz, başlık da yalnız böyle satırların üstünde durur. Bulunduğunuz ekranın satırı vurgulanır.
+1241|En üstte, başlıksız
+1242|*Pano*, *Otomasyon akışları*, *Veri tabloları* ve *Çalışma Alanı*. Sabitlediyseniz *Notlarım* ve *Gelen e-posta* da burada durur. *Sohbet* satırı ekip dışındakiler için, Çalışma Alanı kapalıyken de herkes için buradadır (bkz. {Sohbet}).
+1243|*Sayfalar*, *Dosya Yöneticisi*, *Takvimler* ve *Formlar*.
+1244|Yöneticiler ve Tasarımcılar için *Sayfa Tasarım Stüdyosu*. *Diğer* girişinde klasik tasarım ekranları (sayfa stilleri, temalar, menüler, bölgeler ve tasarım dosyaları) ve Reklamlar vardır.
+1245|Ticaret yetkisi olanlar için *Siparişler*, *Ürünler*, *Katalog Yöneticisi*, *Teklifler* ve *Nakliye*. Yalnız sipariş paketleyen biri bunların yerine *Toplama dalgaları* görür.
+1246|*Kaynak Planlama (ERP)*. Kendi anahtarı ve kendi yetkileri vardır, mağaza olmadan da çalışır.
+1247|*Ziyaretçiler*, *Rehber* ve kampanyaları tutan *İletişim*.
+1248|*Kullanıcılar* ve *Sistem Araçları*.
+1249|Birkaç ekranı olan bir satıra tıklayınca satırların yerinde onların paneli açılır; üstünde satırın adı ve bir geri oku vardır. Ok ya da `Esc` geri götürür. Orta tuşla tıklamak ya da `Ctrl` + tıklamak onun yerine satırın kendi ekranını açar.
+1250|Sayfa Tasarım Stüdyosu'ndaki *Diğer* gibi bazı girişler ikinci bir panel açar. Açık panelin ekranları arasında gezerken panel sonraki sayfada da açık kalır.
+1251|Menünün altındaki ok onu simgelerine daraltır ve yeniden genişletir; `Ctrl` + `D` aynısını yapar. Tarayıcınız seçimi hatırlar. Daraltılmış menüde tıklayınca menü panel için genişler, çıkınca yeniden daralır.
+1252|*Çalışma Alanı* satırı Çalışma Alanı listesini açar: tek bir arama alanı, yerleriniz, gruplarıyla kanallar, sohbetleriniz ve kutular halinde Çalışma Alanı araçları.
+1253|Site Ayarları'nın burada satırı yoktur. Üst çubuktaki dişliden açılır, bakım ekranları da *Sistem Araçları* altındadır.
+1254|Satırdaki kırmızı sayı sizi bekleyenleri sayar: okunmamış form gönderimleri, gönderilecek siparişler, okunmamış e-postalar, vadesi geçmiş ERP belgeleri, Çalışma Alanı'ndaki yenilikler. Tükenen ürünlerin ve çalışan akışların sayısı satırın adının yanında daha sönük durur.
+1255|*Logo:* panoya dönmek için tıklayın.
+1256|*Ara:* sayfalarda, dosyalarda, ürünlerde, panel ekranlarında ve ayarlarda tek arama. Arama alanıyla ya da `Ctrl` + `K` ile açın, sonuçlarda ok tuşlarıyla gezin.
+1257|*Hızlı not* (not simgesi): ekrandan çıkmadan bir şey yazmak için küçük bir kutu. İlk satır başlık olur; `Ctrl` + `Enter` ya da *Kaydet* onu {Notlarım} içinde saklar. *Notu aç* sonra notu, kutunun üstündeki *Notlarım* listeyi açar. Çalışma Alanı açıksa ve ekip üyesiyseniz görünür.
+1258|*Bu ekran için yardım* (soru işareti, `F1`): bu belgeleri bulunduğunuz ekranı anlatan bölümde açar.
+1259|*Bildirimler* (zil simgesi, `Ctrl` + `Q`): siz başka yerdeyken olanlar; form gönderimleri, siparişler, yorumlar ve yazılımın kendiliğinden çalıştırdığı işler. Altta *Bu cihazdaki bildirimler* seçeneğini açarak onları anlık bildirim olarak alabilirsiniz (bkz. {Sistem}).
+1260|{Site Ayarları › Genel › Yazılım} içinde lisans anahtarı girildiyse lisans durumu.
+1261|*Durum belirle*: meslektaşlarınızın adınızın yanında gördüğü kısa bir satır, örneğin <em>Toplantıda</em>. Çalışma Alanı açıksa ve ekip üyesiyseniz görünür.
+1262|*Yardım ve Destek:* *Arayüz turu*, *Yapay zekâ ajanı rehberi*, *Yardım*, *Geliştirici Müşteri Desteği* ve *Geri Bildirim*.
+1263|Metin alanı dışında herhangi bir yerde `?` tuşuna basın, liste ekranın üstünde açılır. Arama kutusu da bulur.
+1264|`Ctrl` + `K`
+1265|`Ctrl` + `Q`
+1266|`Ctrl` + `D`
+1267|Panelde: menü görünümünü değiştirir. Site sayfasında: tam ekranı açıp kapatır.
+1268|Bu ekran için yardım.
+1269|Kısayolların listesi.
+1270|`Ctrl` + `E`
+1271|`Ctrl` + `I`
+1272|Mac'te `Ctrl` yerine `⌘` kullanın; yalnız bildirimler `Ctrl` + `Q` olarak kalır.
+1273|Listelerle çalışma
+1274|Sayfalar, kişiler, ürünler, siparişler: paneldeki her liste aynı şekilde çalışır, bir kez öğrenirsiniz.
+1275|*Kaydı açma.* Adına tıklayın ya da satırın herhangi bir yerine çift tıklayın. Klavyede ok tuşlarıyla gezip `Enter` tuşuna basın.
+1276|*Satır seçme.* Onay kutusu yoktur. Seçmek için satıra tıklayın, tek tek ekleyip çıkarmak için `Ctrl`, iki satırın arasındaki her şeyi almak için `Shift` tuşunu basılı tutun. *Tümünü seç* ya da `Ctrl` + `A`, henüz kaydırıp görmedikleriniz de dahil aramanıza ve filtrenize uyan her satırı alır; sonra `Ctrl` + tıklama tek tek satırları dışarıda bırakır. Satırların üstündeki çubuk elinizdekileri sayar ve *Seçilenleri Sil* gibi yapabileceklerinizi gösterir. Yanlış bir tıklama uzun bir seçimi bozarsa *Önceki seçimi geri al* on saniye boyunca onu geri getirir.
+1277|Çevrilecek sayfa da yoktur. Kaydırdıkça yeni satırlar gelir.
+1278|Aynı çubuğun sağ ucunda dört araç durur:
+1279|Araç
+1280|*Hızlı düzenleme* (`F2`)
+1281|Değiştirebildiğiniz hücreleri alana çevirir; bkz. {Listelerde hızlı düzenleme}.
+1282|Bu görünümü Excel'e aktar
+1283|Listeyi gördüğünüz gibi kaydeder. Satır seçiliyse yalnız onları.
+1284|Sütunları gösterir, gizler ve sıralar. *Sıfırla* ilk sırayı geri getirir.
+1285|Listenin yanında, tıkladığınız satırın bütün değerlerini, sütunu gizli olanlar da dahil, gösteren bir panel açar.
+1286|Sütunlarınız ve Detaylar anahtarı, kullandığınız tarayıcıda her liste için ayrı ayrı hatırlanır. Telefonda her satır, adı ve en çok dört değeri gösteren bir karta dönüşür, gerisini altındaki *Detaylar* gösterir.
+1287|Sıralamak için sütun başlığına tıklayın, yönü çevirmek için yeniden tıklayın. İkinci bir düzey eklemek için başka bir başlığa `Shift` ile tıklayın; bir daha tıklayınca o düzeyin yönü değişir, üçüncüde düzey kalkar. `Shift` olmadan tıklamak tek sütuna döndürür. Başlıkların yanındaki sayılar hangi düzeyin önce geldiğini gösterir.
+1288|Araç çubuğundaki *Sıralama* aynısını dokunarak ya da klavyeyle yapar: *Ardından şuna göre sırala* düzey ekler, *Yönü ters çevir* ve *Bu sıralama düzeyini kaldır* birini değiştirir, *Sıralamayı varsayılana döndür* ilk haline getirir. Listeye döndüğünüzde sıranız durur.
+1289|Bazı değerler o kadar sık değişir ki her seferinde kaydı açmak sizi yavaşlatır. Listede `F2` tuşuna ya da satırların üstündeki kalem düğmesine basın; değiştirebildiğiniz her hücre bir alana dönüşür. Bitince yeniden basın.
+1290|Değişiklik, alandan çıkar çıkmaz kaydedilir. Hatırlamanız gereken bir Kaydet düğmesi yoktur.
+1291|`Enter` kaydeder ve sonraki satırda aynı sütuna geçer, böylece bir sütunda hızla aşağı inersiniz. `Shift` + `Enter` yukarı çıkar.
+1292|`Escape` saklı değeri geri koyar.
+1293|*Son değişikliği geri al* en son kaydettiğinizi geri alır.
+1294|Çok sayıda satıra aynı değeri vermek için önce onları seçin, sonra birini değiştirin. *Seçili … satıra uygula* değeri ekrandaki ötekilere yazar.
+1295|Neyi değiştirebileceğiniz listeye bağlıdır. Ürünler'de fiyattan ve stoktan ağırlığa ve vergiye kadar neredeyse her sütundur. Sayfalar'da adı, klasörü, sayfa türünü ve stili; Rehber'de adları, telefonları, e-posta adresini, onayı ve grupları değiştirirsiniz. Kullanıcılarda, tekliflerde, hediye kartlarında, anahtar kodlarda, nakliye yöntemlerinde ve bölgelerinde, para birimlerinde, menülerde, kısa bağlantılarda, yorumlarda ve gönderilen formlarda da vardır. Sipariş listesinde yalnız durum, *Tamamlanmış* ile *Dışa Aktarılmış* arasında değişir. Görüntülenme sayısı ve değişiklik tarihi gibi hesaplanan değerler hep metin kalır.
+1296|Her değişiklik tam formdaki kurallarla denetlenir ve yalnız o ekranı düzenleyebilen kişiler kullanabilir. Değer kabul edilmezse yazdığınız alanda kalır, kırmızıyla işaretlenir, nedeni altında yazar ve hiçbir şey kaydedilmez. Hızlı düzenleme açıkken metin kalan hücre orada değiştirilemez; stoğu izlenmeyen ürünün stoğu buna örnektir.
+1297|Hızlı düzenlemenin etkisi kaydın kendi formunu kaydetmekle aynıdır. Stok 0 olunca ürün tükendi olarak işaretlenir. Ürünü devre dışı bırakmak onu siteden kaldırır. Bağlı pazaryerlerine fiyat, stok ve durum değişiklikleri bildirilir, her değişiklik Site Günlüğü'ne yazılır.
+1298|Siparişi yeniden *Tamamlanmış* yapmak sonraki dışa aktarmanın onu bir daha almasını sağlar. Çalışma Alanı otomasyonları ve webhook'lar bunu başka her durum değişikliği gibi duyar, müşteriye e-posta gitmez. İptal satırın menüsünde kalır ve onay ister; iptal edilen sipariş, sipariş ekranındaki *Siparişi Geri Al* ile geri getirilir.
+1299|Hediye kartı bakiyeleri de burada değiştirilebilir. Listeyi açtığınızdan beri biri karttan harcadıysa değişiklik üzerine yazmak yerine reddedilir. Mağaza kredisi yalnız kendi ekranında değiştirilir.
+1300|*Excel'e aktar.* Her listede satırların üstünde *Bu görünümü Excel'e aktar* vardır. Çalışma kitabında gördüğünüz şey olur: sütunlarınız, filtreniz, aramanız ve sıralamanız, seçtiğiniz satırlar ya da listenin tamamı. 100.000 satırdan uzun liste bir mesajla reddedilir, hiçbir zaman kısaltılmaz. CSV dışa aktarması olan yerde o da yanında durur. CSV içe aktarma ekranları `.xlsx`, `.ods` ve `.xls` dosyalarını da okur ve hangi sayfanın kullanılacağını sorar.

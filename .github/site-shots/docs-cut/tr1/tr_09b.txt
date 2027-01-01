@@ -1,0 +1,100 @@
+1901|Kabul edilen kartlar
+1902|Ödeme sağlayıcısı
+1903|Karttan parayı çeken hizmet, örneğin Stripe, iyzico, PayPal, Authorize.Net ya da Sage. Alttaki alanlar sağlayıcıya göre değişir. *Stripe (klasik)* eski bağlantıdır; yeni kurulumda *Stripe* seçin. *Hiçbiri* seçiliyken kart bilgileri yalnız alınıp şifreli saklanır, para çekilmez; bunu yalnız deneme için kullanın.
+1904|İşlem türü
+1905|*Yetkilendir* (tutarı ayırıp sonra çekmek) ya da *Yetkilendir ve yakala* (satın alırken çekmek).
+1906|*Test* ya da *Canlı* (PayPal için *Kum Havuzu (Sandbox)* ya da *Canlı*).
+1907|iyzico seçenekleri
+1908|*Taksit*, *3D Güvenlik* ve Çoklu para birimi açıksa siparişlerin çevrileceği para birimiyle *iyzico kur korumalı alışveriş*.
+1909|*iyzico ile öde*, *PayPal Ekspres Ödeme*
+1910|Müşteri hizmetin kendi sayfasında öder ve sizinkine döner. İkisi de kartla ödemenin yanında kullanılabilir.
+1911|Çevrimdışı ödemeler
+1912|Özel erişim ver
+1913|*Siparişten sonra* altında: her müşterinin siparişini tamamlayınca görüntüleme erişimi aldığı özel bir klasör. Erişimin süresi dolmaz, müşterilere bundan söz edilmez.
+1914|Sipariş yinelendikten veya geri çağrıldıktan sonraki sayfa
+1915|Alıcı modu
+1916|*Tek alıcı* (sipariş başına bir teslimat adresi) ya da *Birden fazla alıcı* (sipariş başına istendiği kadar teslimat adresi).
+1917|Ölçü birimleri
+1918|*Kilogram ve santimetre* ya da *Libre ve inç*: panelin gösterdiği ve kabul ettiği birimler.
+1919|Anlık USPS ücretleri, teslim tarihleri ve ABD adres doğrulaması. developers.usps.com'daki uygulamanızın tüketici anahtarı ve gizli anahtarı Bağlantılar'daki USPS sayfasına yazılır.
+1920|ABD adreslerini doğrula
+1921|Ödemede ABD'deki teslimat ve fatura adreslerini denetler ve USPS kurallarına göre biçimler. *Yürütme*: *Uyarı* müşterinin adresle devam etmesine izin verir; *Hata* düzeltme ister. İletişim hataları Site Günlüğü'ne yazılır ve adres kabul edilir.
+1922|*UPS*, *FedEx*
+1923|Anlık UPS ücretleri ve FedEx teslim tarihleri. Kargo firmasının geliştirici portalındaki uygulamanızın anahtarları Bağlantılar'daki sayfasına yazılır. *Hesap numarası* UPS'te anlaşmalı ücretlerinizi getirir; FedEx onu zorunlu tutar.
+1924|Kargo firmasından bir belirteç ister ve olup olmadığını söyler.
+1925|Kargo etiketleri
+1926|Shippo, Sendcloud, Geliver, Basit Kargo, Kargonomi ve Aras Kargo gibi kargo etiketi basan hizmetler, her biri kendi anahtarı ve seçenekleriyle. Bkz. {Kargo etiketleri}.
+1927|Ürün kısıtlama mesajı
+1928|Kargo yöntemi yok mesajı
+1929|Gün sonu saati
+1930|Hediye kartları ve ödüller
+1931|Hediye kartlarını kabul et
+1932|Hediye kartlarını ödeme olarak kabul eder (bkz. {Hediye Kartları}). *Geçerlilik süresi*: yeni hediye kartının teslim tarihinden başlayarak kaç gün geçerli olduğu; süresiz olması için boş bırakın. Sizin için geçerli yasalara bakın.
+1933|Givex kartlarını kabul et
+1934|Fiziksel Givex hediye kartlarını da kabul eder. Givex'in sunucu adları, kullanıcı kimliği ve parolası Bağlantılar'da yazılır.
+1935|*Mağaza kredisi olarak verilen iadelerde bonus*, müşteri para yerine mağaza kredisi alınca bir yüzde ekler. Bonus istemiyorsanız boş bırakın.
+1936|Ödül programı
+1937|Kullanıcılar puanı olan ürünleri alınca ödül puanı toplar. *Hedef* ödül için gereken puandır. *Bir birim mağaza kredisi için puan*, puanları *En küçük çevirme tutarı* ve üstünde mağaza kredisine çevirmelerine izin verir.
+1938|Hedefe ulaşıldığında
+1939|Gün olarak *Üyelik süresi* ile (boşsa ömür boyu) *Üyelik ver* ve/veya *BCC e-posta adresi*, *Konu* ve gönderilecek *Sayfa* ile *E-posta gönder*.
+1940|Adres otomatik tamamlama
+1941|Müşteri ödemede adresini yazarken, seçtiğiniz sağlayıcı üzerinden tam adresi önerir.
+1942|Ürün akışları
+1943|Google Merchant Center ve OpenAI akışı gibi, başka hizmetlerin okuduğu ürün listelerini, her biri kendi adresiyle oluşturur.
+1944|Satış ortaklığı programı
+1945|Ortaklık programını aç
+1946|Ortakları otomatik onayla
+1947|Varsayılan komisyon oranı
+1948|Ortaklık kişi grubu
+1949|Ortaklık programı e-posta adresi
+1950|Grup teklifi
+1951|Site Ayarları'nı açın ve Satış başlığı altında *Muhasebe* seçin. Kaynak Planlama (ERP) menüsündeki *ERP Ayarları* aynı yeri açar. *ERP ayarlarını değiştir* yetkisi olan ama Site Ayarları'nı göremeyen kullanıcı aynı kartları *ERP Ayarları* ekranında bulur. Modülün kendisi {ERP} sayfasında anlatılır.
+1952|Belgeler, satışlar ve web siparişleri
+1953|Her fatura numarasının başladığı harfler, örneğin `PGF`. İrsaliyeler sonuna `S`, iadeler `I`, alış faturaları `A` ekler.
+1954|Adının yazılması gereken internet satışı faturalarına basılır.
+1955|Alış faturaları stoğu artırır, ERP'de yazılan satış faturaları azaltır. Kapalıyken yalnız maliyetler tutulur.
+1956|Web siparişinin faturası
+1957|*Sipariş ekranından kesilir* ya da sipariş ödenince veya gönderilince kendiliğinden. Henüz faturalayamadığı sipariş nedeniyle birlikte bekler. Küçük siparişleri ve vergi numarası olmayan alıcıları kendinize bırakabilir, Trendyol ve n11 siparişlerinin aynı kurala uymasını sağlayabilirsiniz.
+1958|Defterlerin başladığı gün
+1959|Bu günden önce verilen siparişler fatura beklemez.
+1960|Cari hesaplar, para birimleri ve bildirimler
+1961|*Cari fiyatları mağazada*, *Ödemede "Cari hesabıma yaz"*
+1962|Bir cari hesaba bağlı ve oturumu açık müşteri onun fiyatlarını görür ve öder; kredi limiti varsa ödemek yerine siparişi hesaba yazdırabilir.
+1963|Faturaların, cari hesapların ve kasaların *Belgelerde kullanılabilecek para birimleri* ile tutulmasına izin verir. *Kur farkını otomatik kaydet*, dövizli fatura kapatılınca aradaki farkı kapatır.
+1964|*Tahsilat girildiğinde* (belirlediğiniz tutardan itibaren), *Bir ürün minimum stoğuna düştüğünde* ve *Süresi dolmak üzere olan teklifleri bildir*; paneldeki zilde ve abone cihazlarda.
+1965|ERP'nin fatura ve irsaliyelerinin e-Fatura, e-Arşiv ya da e-İrsaliye olmak için nereye gittiği. Yalnız Bağlantılar'da bağlı olan bir sağlayıcı, bir seferde bir tane seçilebilir; her belge onu hangi sağlayıcının taşıdığını hatırlar. *Bağlantıyı test et* seçili sağlayıcıyı dener.
+1966|Paraşüt'ü kullan
+1967|Sipariş ekranına *Fatura Kes* ve *E-İrsaliye* ekler; Paraşüt bağlı olmalıdır. *Fatura Ayarları* T.C. kimlik numarasının bulunduğu alanı ve nakliye gibi Paraşüt ürün kartı olmayan fatura satırlarında kullanılan *Varsayılan Ürün/Hizmet ID* ayarını tutar.
+1968|Muhasebeciniz için kurallar
+1969|*Muhasebe kuralları*: satışlarda tevkif edilen KDV'nin KDV raporunda nasıl gösterileceği ve *%0 KDV'li satırların istisna kodu*.
+1970|*Stok planlama*: geceleri hazırlanan stok planını biçimlendiren *Emniyet günü*, *Karşılama günü* ve *Ölü stok sayılma süresi (gün)*.
+1971|*Belge şablonları*: fatura, irsaliye ve mutabakat mektubu şablonlarının kaydedilmiş mi yerleşik mi olduğu; *Düzenle* şablon düzenleyicisine götürür.
+1972|Başka birini getirmek için *Ekle* düğmesine basın. Dört türden birini seçer ve aynı üç adımdan geçersiniz: *Kim*, *Bağlantı* ve *Dene*. Sonuncusu onu herkesten önce dener. Kendi anahtarınızdaki model orada bir {yetenek testinden} geçer. Anahtarlar bir kez gösterilir ve şifreli saklanır. Modelin ve ajanın adımları {Çalışma Alanı'nda yapay zekâ asistanları} başlığında yazılıdır.
+1973|Pinegrap AI'ın satırında *Düzenle* düğmesine basınca *Web'de arama* anahtarını bulursunuz. Açıkken Pinegrap AI {web'de arayabilir} ve bulduğu sayfaları okuyabilir. Siteden yalnız aradığı sözcükler çıkar. Anahtarın altındaki satır günde kaç aramanız olduğunu söyler. Lisansınızda arama yoksa anahtar orada değildir.
+1974|*Dokunulmayacaklar* için ayrı bir satır vardır. Hiçbir {akışın} ve {Site bekçisinin} hiçbir görevinin değiştirmemesi gereken sayfaları, formları, ürünleri ve dosyaları oraya koyun; yine okunabilirler. Kayıt arayıp eklemek için *Düzenle* düğmesine basın, çıkarmak için işaretini kaldırın. Bir akışın kutusu ya da bir görev listenize kendi kayıtlarını ekleyebilir ama sizinkileri çıkaramaz. Listeyi yalnız yönetici değiştirir.
+1975|*{Site bekçisi}* masada kimse yokken ona verdiğiniz görevleri yapar. Satırı görevleri son çalışmalarıyla ve günün kullanımıyla listeler, *Duraklat* ve *Devam et* düğmeleri vardır. Bekçi açık ama hiçbir şey başlatmıyorsa satır nedenini söyler.
+1976|Başka yazılımların siteye nasıl ulaştığı. Uygulama anahtarları ve izinleri *Uygulama Erişimi* ekranında yönetilir; bkz. {API ve Entegrasyonlar}.
+1977|Kapalıyken hiçbir uygulama bir şey okuyamaz ya da değiştiremez: her API çağrısına, hangi anahtarı taşırsa taşısın 503 ile yanıt verilir. Anahtarlar saklanır, yeniden açınca çalışırlar.
+1978|Üyeler telefonlarındaki ekip uygulamasına giriş yapar ve orada kendi hesaplarının yapabildiğini yapar.
+1979|Yüklemeler, günlükler ve Google yorumları
+1980|Google yorumları
+1981|Google Yorumları bileşeninin bağlı olup olmadığını gösterir. Places API anahtarı Bağlantılar'da yazılır.
+1982|Site Ayarları'nı açın ve Site işletimi başlığı altında *Güncellemeler ve Bakım* seçin. Siteyi çalışır tutan kartlar oradadır. Güncellemeler, uyarılar ve sağlık adresi {Sistem} sayfasında daha ayrıntılı anlatılır.
+1983|Güncelleme kanalı
+1984|Kararlı'ya dönmek kurulu olan betayı kaldırmaz; kararlı bir sürüm onu geçene kadar site onda kalır. Kanal değişikliği Site Günlüğü'ne yazılır.
+1985|*Güncellemeden önce yedekle* önce güncellemenin değiştirdiği dosyaları ve veritabanını `data/backups` içine kaydeder, böylece Yazılım Onarımı geri dönebilir. En yeni üçü saklanır.
+1986|Sitenin kampanya göndermek ya da yedek almak gibi kendi başına yaptığı işler zamanlanmış görevlerde çalışır. Web sunucunuzda *Genel görev* için, dakikada bir çalışan tek bir görev ("cron işi") gerekir. Uyarıları ve sağlık adresini çalışır tutar, zamanlanmış yorumları yayınlar, {e-posta kuyruğunu} gönderir ve öteki işleri sizin için çalıştırabilir.
+1987|*Güncellemeler ve Bakım* içinde *Zamanlanmış görevler* satırını açın. Genel görevin komutu en üstte, sunucunuzun işletim sistemine göre yazılmış olarak durur. *Kopyala* düğmesine basın.
+1988|Onu hosting panelinizin zamanlanmış görevlerine (ya da `crontab -e` ile veya Windows'ta Görev Zamanlayıcı'ya) <em>dakikada bir</em> çalışacak şekilde ekleyin.
+1989|*İşleri genel işle birlikte çalıştır* seçeneğini açın ve listede gereken işleri işaretleyin. Genel görev onları o zaman, en uzun bekleyen önce olmak üzere teker teker çalıştırır.
+1990|İsterseniz bir işin kendi görevi olabilir: satırındaki *Nasıl zamanlanır* komutunu ve adımlarını gösterir. İkisini birden tutmak sakınca doğurmaz. Her iş son ne zaman bittiğini yazar, bu yüzden kendi takviminde çalışan iş hiçbir zaman ikinci kez başlatılmaz.
+1991|Hazır olan ve ileri bir saate ayarlanmış e-posta kampanyalarını gönderir.
+1992|Tekrarlayan ödemeler
+1993|Günü gelen abonelikleri saklı karttan tahsil eder ve biten PayPal profilleriyle ilgilenir. O olmadan hiçbir abonelik yenilenmez.
+1994|Üyelikleri bitmeden önce üyeleri uyarır ve süresi dolanları gruptan çıkarır.
+1995|Döviz kurları
+1996|Mağazanın para birimlerinin kurlarını günceller. Elle de güncellenebilirler.
+1997|Arama dizini
+1998|Yeni ve değişen sayfaları site aramasına ekler. Kendi göreviyle çalışırsa bütün siteyi okur, o zaman günde bir kez yeter.
+1999|*SEO skorları*, *HTML yapısı*, *Erişilebilirlik raporu*
+2000|Her sayfanın ve ürünün SEO puanını hesaplar, her sayfanın başlıklarını, resim metinlerini ve bağlantılarını denetler, erişilebilirlik raporunu hazırlar. HTML yapısı PHP'nin DOM eklentisini ister.

@@ -1,0 +1,100 @@
+2401|Listenin üstünde, tam, yarım, çeyrek ya da otomatik genişlikte, yer tutucu metniyle bir arama kutusu gösterir. Düzende kendi arama formunuzu çizdiyseniz genişliği ve metni orada ayarlanır.
+2402|*Gönderim Tarihi (varsayılan)*, *Gönderilen Form ID*, bir form alanı ya da bir sayıya (görüntüleme, son günlerdeki görüntüleme, yorum, en yeni etkinlik, ortalama yıldız puanı, beğeni) göre, artan ya da azalan; isteğe bağlı ikinci bir sırayla. Görüntülemeler ve yorumlar ayrıntı sayfasında sayılır, bu yüzden önce onu seçin.
+2403|Sayılan gün
+2404|*Son günlerdeki görüntüleme* ile sıralarken görünür: kaç günün sayılacağı, 1 ile 180 arası.
+2405|Gönderen başına en yeni kayıt
+2406|Formu birkaç kez gönderen üye, en yeni kaydıyla bir kez listelenir. Oturum açmadan gönderilen kayıtların hepsi listelenir.
+2407|İptal ve iade edilen biletler
+2408|Bilet sahiplerinin formu için. Kapalıyken iptal edilen siparişlerin ve geri verilen biletlerin kayıtları listelenmez.
+2409|Kayıt yoksa düzeni gizle
+2410|Kaydı olmayan sayfa o zaman yalnız bu duruma ayrılmış öğeleri ve mesajı gösterir. Kapalıyken düzen boş alanlarla çizilir.
+2411|Sayfa başlığı
+2412|Kayıt için tarayıcı sekmesinin ve arama sonuçlarının ne göstereceği. *Otomatik* formun başlık alanlarını alır; bir alan ve arkasına bir metin de seçebilirsiniz.
+2413|Alan etiketleri
+2414|Açıkken *Veri Bağla* her alanın değerinin yanında etiketini de sunar.
+2415|*Beğeniler*, *Son beğeni günü*
+2416|Oturumu açık üyeler kaydı beğenir. *Bileşenler* listesinden *Beğeni Düğmesi* parçasını durması gereken yere ekleyin. Son gün verirseniz sayfa oylamanın bittiğini söyler, sayı kalır.
+2417|Yapay zekâ asistanlarına soru
+2418|Ziyaretçi kaydı, bağladığınız bağlantılarla ChatGPT'de, Claude'da, Perplexity'de ya da Google AI'da açtığında yazılı gelen soru. `{url}` kaydın adresinin yerini tutar.
+2419|Bu kaydın satırları
+2420|Kayıtları başka bir koleksiyonun satırlarını tutan form için: *… listesini ekle* kaydın arkasına o satırların listesini koyar.
+2421|Sayfa kaydı yalnız bütün filtrelere uyuyorsa gösterir; başka her adres bulunamadı durumunu alır, kayıt akışta ve site haritasında da yer almaz. *Durum eşittir Yayında* taslakları sayfadan uzak tutar. Aynı formun herkese açık öteki listelerine de bu filtreyi verin.
+2422|Kayıt adresleri
+2423|*Güzel URL'leri etkinleştir*: kayıt, referans kodu yerine başlığından yapılan bir adreste açılır (`/blog-post/my-first-post`). Açınca elinizdeki kayıtlara da ad verilir, eski bağlantılar çalışmaya devam eder. *Başlık* rolü olan bir alan gerektirir.
+2424|*Koleksiyon olarak kullan*: her alana o zaman sayı, görsel ya da başka bir forma başvuru gibi bir tür verilebilir. Bkz. {Koleksiyonlar}.
+2425|*Şema Türü*, *Şema Yazarı*, *Paylaşım Görseli Alanı*
+2426|Kayıt sayfalarının arama motorlarına nasıl tanıtılacağı, yazar olarak kimin gösterileceği ve kayıt paylaşılınca hangi resmin görüneceği.
+2427|Yeni gönderimin kime haber verileceği (virgülle ayrılmış birkaç adres, toplam en çok 100 karakter; boşsa hiçbir şey gönderilmez) ve konusu. Konuda gönderilen bir değer de geçebilir: alanın adını çift şapka işareti arasına yazın.
+2428|Yeniden form, bir mesaj ya da bir sayfa. Yalnız oturumu açık ziyaretçi tanınır.
+2429|Yanıtlar
+2430|*Yanıt bekler*: gönderimler biri yanıtlayana kadar yanıtlanmamış sayılır. Form konuşma tutabiliyorsa sunulur.
+2431|Kişiye bağlı alanlar gönderenin kişi kaydını oluşturur ya da günceller, kayıt bu gruba katılır. *Gruba eklemeden önce e-postayla onay iste (çift onay)* açıksa yalnız o e-postadaki düğmeye bastıktan sonra katılırlar; form bunu söylemediği için gönderimden sonraki mesajda siz yazın.
+2432|*Hesabı olmayan ziyaretçiye hesap aç*: hesap formdaki e-postayla açılır ve ziyaretçinin oturumu başlar. Form Öğesi Görünümü bileşeni olan bir sonraki sayfa giriş bilgilerini gösterebilir ("form az önce hesap açtı" koşulu). Ortak kullanılan cihazda formu kiosk modunda açın, tarayıcıda oturum açılmaz.
+2433|Formun içindeki bir denetimi seçince, işaretlemenin söyleyemediklerini tutan *Form Alanı* panelini görürsünüz. Satırlar denetimin türüne göre değişir, yani hepsini birden hiç görmezsiniz:
+2434|Gönderilen verinin anahtarı; bildirim e-postası ve veri bağlama listesi alanı bununla tanır. Gruptaki bütün kutular tek adı paylaşır. Adı olmayan denetim gönderilmez.
+2435|Zengin Metin Editörü
+2436|Ziyaretçilerin cevabını biçimlendirebildiği çok satırlı alan. Böyle cevapları sitede ancak biri baktıktan sonra gösterin.
+2437|Koleksiyon olarak kullanılan formda: alanın ne tuttuğu, örneğin bir sayı, bir görsel ya da başka bir formun kaydı (*Başvurduğu form*).
+2438|Adresten doldur
+2439|Alan, sayfanın adresindeki bir değerle başlar, örneğin *Parametre adı* `topic` iken `?topic=returns`. Ziyaretçi onu değiştirebilir, bu yüzden elle yazılmış gibi değerlendirin.
+2440|Makale öner (klasör)
+2441|Ziyaretçi yazdıkça seçilen klasörün eşleşen sayfaları ve kayıtları alanın altında belirir. Soru belki gönderilmeden yanıtını bulur.
+2442|*Başlık* gönderimin adı, adresi ve RSS başlığıdır; *Açıklama* meta açıklama; *Medya* paylaşım ve akış için bir resim; *İçerik* akış öğesinin taşıdığı tam metin. Birkaç alan *Medya* olabilir, öteki her rol tek alana aittir.
+2443|Değerin tamamının uyması gereken düzenli ifade (örneğin `[0-9]{10}`) ve uymayınca gösterilecek mesaj. Hem tarayıcı hem sunucu denetler. Tarih alanında *Bugünden önce olamaz*, bağlantı alanında yalnız YouTube ve Vimeo adreslerini alan *Bir videonun adresi* vardır.
+2444|*Kaç tane*, *Şekil*
+2445|Puanlama: basamak sayısı ve *Yıldız*, *Kalp* ya da *Sayı*.
+2446|*En düşük sayı*, *En yüksek sayı*, *Sol metin*, *Sağ metin*
+2447|İki ucunda sözleriyle bir ölçek.
+2448|*Satır*, *Sütun*
+2449|Soru tablosu: her satır kendi başına bir alandır, sütunlar cevaplarıdır.
+2450|*Seçenekler*, *Seçin*
+2451|Sıralamanın seçenekleri; resim seçiminin resimleri ve ziyaretçinin bir mi birkaç mı seçeceği.
+2452|*Bu alanı şu durumda zorunlu yap*, *Bu alanı şu durumda göster*
+2453|Bkz. {Koşullu alanlar}.
+2454|Sınav formunda. Birkaç doğru cevap varsa her satıra birini yazın.
+2455|Yalnızca şurada ara
+2456|Alt klasörleriyle tek bir klasör, örneğin yardım merkezinin makaleleri. Ürünler ve öne çıkan sonuçlar o zaman dışarıda kalır.
+2457|Sonuçların sırası
+2458|*Önce ürünler*, *Önce sayfalar* ya da aranan sözcükler başlığında geçen sonucun önce geldiği *İlgiye göre*. Öne çıkan sonuçlar her sırada üstte kalır.
+2459|*İlk sonuçları atla*, *Adresteki sayfa numarası*
+2460|{Form Listesi Görünümü} bileşenindeki gibi.
+2461|Ürün sonuçlarının nereye bağlanacağı. Otomatik: ürün ayrıntısı bileşeni olan ilk sayfa, yoksa klasik katalog detay sayfası. Ürün sonuçları fiyatlarını gösterebilir. Hiç ürün ayrıntısı sayfası olmayan sitenin sonuçlarında ürün çıkmaz.
+2462|Takvim Görünümü: *Aylık*, *Haftalık*, *Saatleriyle gün* ya da *Yaklaşan etkinlikler*. Ziyaretçiler aylık ve haftalık arasında geçebilir, öteki ikisi sabittir.
+2463|Form Listesi Görünümü'ndeki gibi: sayfadaki kayıt sayısı, en çok kayıt, *Sayfalama* (kapalıyken ürünlerin yalnız ilk sayfası listelenir), ilklerini atlama, ayrıntı sayfası (*Otomatik*: Katalog Detayı sayfası), genişliği ve etiketiyle arama kutusu, boş durum mesajı (varsayılan "Ürün bulunamadı.") ve sıralama alanları: *Sıra (varsayılan)*, *Adı* (ziyaretçinin gördüğü), *Fiyat*, *Eklenme tarihi*, *Ürün ID*. Arama ürün adlarına ve açıklamalarına bakar.
+2464|*Yok (sadece ürün listesi)*, *Yok (ürünler ve varyant setleri)*, *Drill-down (?cat ile aynı sayfada)* ya da *Hedef katalog sayfası* ile *Hedef sayfa (ayrı catalog sayfası)*. Gezinirken grubun kendi ürünleri gösterilir, arama ya da filtre bütün alt gruplarına bakar. Görsel tasarımın katalog listesi bulunan sayfaları da hedef sayfa seçilebilir.
+2465|*Fiyat filtresi*
+2466|Fiyat aralığı filtresi.
+2467|Ürün özelliklerinden (renk, beden, marka) oluşan filtreler, *Checkbox listesi* ya da *Buton grubu* olarak. Düzenin filtre panelinde çizilirler.
+2468|Birlikte alınan ürünleri göster
+2469|Ayrıntının altında birlikte alınan ya da benzer ürünlerden bir sıra.
+2470|Varyant seçici görünümü
+2471|Ziyaretçinin rengi ya da bedeni nasıl seçeceği. *Özelliğin türüne göre* metni liste, rengi nokta, renk örneğini küçük resim, düğmeyi düğme olarak çizer; ya da hepsi için tek biçim seçin: açılır liste, radyo listesi, yatay düğme grubu ya da dikey düğme listesi. Kendiniz koyup biçimlendirdiğiniz *Varyant Özelliği* öğesi üstün gelir.
+2472|Boşsa mağazanın ana para biriminin simgesi kullanılır.
+2473|Çevrimdışı ödeme
+2474|Açıkken her sipariş çevrimdışı ödenebilir. Kapalıyken hangilerinin ödenebileceğine Site Ayarları › E-Ticaret › Ödeme yöntemleri içindeki *Sadece belirli siparişlerde* karar verir.
+2475|*Devam sayfası (send_to)*: ziyaretçinin onaydan sonra gidebileceği yer (varsayılan ana sayfa). *Giriş sayfası*: "Girişe dön" bağlantısının gittiği yer. *Parola sıfırlama e-postası*: yerleşik metnin yerine, {Hesap E-postası} bileşeni olan kendi sayfanız.
+2476|*Kayıt sonrası yönlendirme* (boşsa bağlantının `?send_to=` değeri, o da yoksa bir bildirimle bu sayfa), *Giriş sayfası* ("Zaten hesabınız var mı?"), yeni üyenin katılacağı *Rehber grubu* (varsayılan sitenin kayıt grubu), *Beni Hatırla seçeneği*, konusuyla birlikte *Hoş geldin e-postası*.
+2477|*Aktivasyon sonrası yönlendirme*, *Giriş sayfası* ("Zaten üye misiniz?"), *Rehber grubu* (varsayılan sitenin üyelik grubu), *Beni Hatırla seçeneği*, konusuyla birlikte *Hoş geldin e-postası*. Üye numarası ve soyadı rehberdeki bir üyeyle eşleşmelidir.
+2478|Personel sayfası
+2479|Personel bağlantısının gittiği yer. Yalnız o sayfanın klasörünün içeri aldığı kişilere görünür. *— Personel bağlantısı yok —* onu çıkarır.
+2480|ERP'nin üyeye kestiği satış faturaları ve iadeler: *Bağlı Kişi* alanı üyenin kişi kaydı olan cari hesabınkiler. Bakiyeyi mutabakat mektubundaki gibi, gecikmiş toplamı ve *Ekstreyi indir* bağlantısını (yıl başından itibaren bir PDF) gösterir; sonra her belge için numarası, türü, tarihi, vadesi, tutarı, kalan borcu, durumu (Ödenmiş, Kısmen ödendi, Açık ya da gecikme günü; İade) ve PDF bağlantısıyla bir satır gelir. Taslaklar ve iptal edilen belgeler listelenmez, belge yalnız ait olduğu üyeye açılır. *Listelenecek belge sayısı* en yeniden başlayarak kaç belge olacağını belirler (varsayılan 50, en çok 500); eskileri ekstrededir. Cari hesabı olmayan üye ya da ERP'si kapalı site hiçbir şey görmez, bu yüzden bileşen her Hesabım sayfasında kalabilir; yerleşik şablonlarda oradadır.
+2481|Ödeme adımlarından ve fotoğraf galerisinden Veri bileşenine kadar kalan bileşenler ve bir bileşenin başlayabileceği hazır düzenler {Sayfa Tasarım Stüdyosu (devamı)} sayfasında anlatılır.
+2482|*Yayınla* siteye çıkmak üzere olan sayfalarla bir pencere açar. Taslaklar ve değişen sayfalar işaretlidir; bekleyeceklerin işaretini kaldırın. Dışarıda bıraktığınız sayfa değişikliklerini düzenleyicide korur, ziyaretçiler eskisini görmeye devam eder. Her satır ne olduğunu söyler: *Taslak*, *Değişti*, *Yeni sayfa*, *Yeni sürüm* ya da *Zamanlandı*. Sonra *Yayınla* düğmesine basın. Bitince pencere sayfaları *Sayfayı görüntüle* ve *Bağlantıyı kopyala* ile listeler.
+2483|*Sayfayı siteden çekme*: sekme menüsünde *Yayından kaldır (taslak)* ya da Yayınla penceresinde *Daha fazla* altında *Bu sayfayı taslak olarak kaydet* seçin veya Sayfa Ayarları'nda *Taslak (sitede yayında değil)* seçeneğini açın. Ziyaretçilerin açabildiği bir sayfayı siteden çekmeden önce sorulur.
+2484|*Taslağı yayınlama*: *Yayınla* düğmesi, sekme menüsündeki ya da komut paletindeki *Bu sayfayı yayınla* ya da kaydetmeden önce Sayfa Ayarları'ndaki anahtarı kapatmak.
+2485|*Bütün tasarım bir kerede*: *Tasarımın tüm sayfalarını yayından kaldır* Yayınla penceresinde *Daha fazla* altındadır, oradaki bütün satırları işaretlemek hepsini yayınlar. Aynı iki iş {tasarım listesinde} *Yayından kaldır* ve *Yayına al* ile yapılır.
+2486|Düzenleme yetkisi olan kullanıcılar bileşenlerin gösterdiği ürünlerde, ürün gruplarında, form kayıtlarında ve yorumlarda, kaydın düzenleme ekranını açan bir düğme görür.
+2487|Bu bölümde {ilk sayfada} olmayan sistem bileşenleri ve her bileşenin başlayabileceği hazır düzenler vardır. Sistem bileşenini {Sistem bileşenleri} başlığında anlatıldığı gibi sol panelin *Sistem* sekmesinden ekleyin. Düzenini siz tasarlarsınız; gösterdiği veri ve formlarının gönderdikleri sistemindir.
+2488|*Ekle düğmesi* düğmenin yazısını, *Ekledikten sonra* ürünler sepete girince ziyaretçinin nereye gideceğini belirler. *Atla düğmesi* ve *Atladıktan sonra*, hiçbir şey eklemeden geçen ikinci bir düğme koyar; yazısı yoksa çizilmez. *Kod listesiyle sipariş* düzenli alıcılar için formun altına bir kutu ekler: her satıra bir kod ve miktar yapıştırır, ne anlaşıldığını görür ve hepsini sepete koyarlar. Formun grubu dışındakiler de dahil, alabilecekleri her ürünü bulur. Siparişler birkaç alıcıya gönderilebiliyorsa form ürünlerin kimin için olduğunu da sorar.
+2489|Adım adım ödeme
+2490|Hızlı Sipariş hepsini tek sayfada yapar. Her seferinde tek bir şey sormak isterseniz dört sayfa yapın ve her birine bir bileşen koyun. Aynı adlı klasik sayfalarla aynı ödemeye gönderirler; fiyatlar, yöntemler ve kurallar aynıdır.
+2491|Ne sorar, ayarları neler
+2492|Teslimat Adresi ve Varış
+2493|Bir alıcının adresi ve istenen varış tarihi. *Sonraki sayfa* nakliye yöntemi sayfasıdır. *Adres tipi* ev ya da iş yeri seçimini çizer ve zorunlu kılar; *Adres türü yardım sayfası* bir açıklamaya bağlantı verir. Bu sayfayı sepetin *Sonraki Sayfa (nakliye ile)* ayarında seçin.
+2494|Bu alıcının ürünlerini istediği tarihe kadar adrese getirebilen yöntemler, ücretleriyle. *Sonraki sayfa* fatura sayfasıdır.
+2495|Fatura adresi, e-posta ve telefon. *PO numarası* satın alma emri kutusu çizer, iki *Özel Alan* satırı kendi kutularınızı ekler. Özel alanın etiketini boş bırakırsanız çizilmez. *Sonraki sayfa* sipariş önizlemesidir. Bu sayfayı sepetin *Sonraki Sayfa (nakliye olmadan)* ayarında seçin.
+2496|Alıcılar, ürünler, toplamlar ve fatura bilgileri bir kez daha, ödeme yöntemi ve siparişi veren düğme. *Sonraki sayfa* makbuzdur. *Koşullar sayfası* müşterinin işaretlemesi gereken bir kutu ekler, *Güvenlik kodu yardımı* kartın kodunu anlatan bir sayfaya bağlantı verir, *Sipariş fişi e-postası* fatura adresine gönderilen sayfadır, *Çevrimdışı ödeme* de {Hızlı Sipariş} bileşenindeki gibi çalışır.
+2497|Sonraki sayfayı *— Sayfanın kendi ayarı —* olarak bırakırsanız sayfada kayıtlı olana uyar; dönüştürdüğünüz klasik sayfada istediğiniz de budur. Birkaç alıcılı sipariş iki nakliye sayfasından her alıcı için bir kez geçer. Alıcı olmadan elle açılırsa o ikisi yalnız bu durum için yapılmış bloğu gösterir.
+2498|Favoriler
+2499|Kataloğunuzdaki kalplerin arkasındaki sayfa: ziyaretçinin kaydettiği ürünler, en yenisi önce. Üye hesabının listesini görür. Oturum açmamış birinin listesi tarayıcısındadır, giriş yapınca hesaba taşınır. Karttaki bir düğmeyi *Sepete Ekle* ya da *Favorilerden çıkar* eylemine bağlayın.
+2500|Ayarları: *Listelenecek ürün sayısı*, *Giriş sayfası* ve boş listenin yönlendirdiği *Mağaza sayfası*. Kalbin kendisi {Ticaret} sayfasında anlatılır.

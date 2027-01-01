@@ -1,0 +1,401 @@
+hash;translation
+638bd65f331ffb47893b5d07b57b5e7ab5c117a0;"Puanları iki zamanlanmış iş güncel tutar. İkisi de sunucunun cron'undan çalışır; bkz. <a href=""/system#cron"">Sistem › Cron</a> ve <a href=""/site-settings#general-cron-jobs"">Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler</a>."
+59617a1ae8fe243c98ac75cb3b070c78da21a763;"<strong>Site Ayarları › SEO › Site Haritası ve Tarama</strong> içindeki <strong>Ek sitemap.xml İçeriği</strong> ile kendi girişlerinizi ekleyebilirsiniz. Site haritasına her gün bakılır, değiştiğinde arama motorlarına <a href=""#indexnow"">IndexNow</a> ile haber verilir."
+7d117a51f753a4f20466985214de62eaf920b586;"IndexNow, onu destekleyen arama motorlarının (Bing ve Yandex gibi) değişiklikleri hemen öğrenmesini sağlar. Anahtar Bağlantılar'daki IndexNow sayfasında tutulur, oradaki <strong>Üret</strong> sizin için bir tane oluşturur; <strong>Site Ayarları › SEO</strong> içinde <strong>IndexNow</strong> yanındaki <strong>Bağlantılar'da bağla</strong> oraya götürür. Site haritası değişince Pinegrap IndexNow'a haber verir; sonuç (gönderildi, başarısız ya da anahtar olmadığı için atlandı) <a href=""/introduction#site-log"">Site Günlüğü</a> içine yazılır."
+0497666cc609bcf0500979bb4cd528c318dbfa84;<strong>Sayfaları arama motorlarına yapılandırılmış veriyle tanıt</strong> açıkken (<strong>Site Ayarları › SEO</strong>) Pinegrap, arama motorları sayfalarınızı anlasın diye onlara JSON-LD ekler:
+360c075051595ddd61a343f91d2a922904721864;<strong>Ürünler ve ürün listeleri</strong>: katalog sayfalarında ad, resim, fiyat ve stok durumu. <strong>Yapılandırılmış Veri</strong> altındaki <strong>Google Merchant</strong> alanları doldurulduysa fiziksel ürünler nakliye ve iade bilgilerini de taşır (satıcının ülkesi, standart kargo ücreti, taşıma süresi, iade süresi, iade kargosu). Dijital ürünler bu bilgilerin dışında kendiliğinden tutulur.
+c28ccdc40c3d5a800a761e759e6508d71f754e1a;"Ürünü yalnız, tamamlanmış siparişinde o ürün bulunan ve oturumu açık olan müşteri değerlendirebilir. Her satın alma bir değerlendirme hakkı açar ve değerlendirme doğrulanmış satın alma olarak işaretlenir. Ürünün yıldız puanı, yani ortalaması ve değerlendirme sayısı, yalnız yayınlanmış, doğrulanmış ve yıldızlı değerlendirmeleri sayar; sayfa o değerlendirmeleri gösteriyorsa ürünün yapılandırılmış verisinde arama motorlarına <code>aggregateRating</code> olarak verilir. Siparişi iptal edilen ya da ürünü tamamen iade edilen değerlendirme sayılmaz olur. Eski sürümde yazılmış değerlendirmeler doğrulanmış değildir ve hiç sayılmaz, personelin yorumları da puana girmez."
+bb4257b21d73c53731a37a30961bf16c3658e4e9;"Her sayfa Open Graph etiketleri taşır; sosyal ağlarda ve mesajlaşma uygulamalarında paylaşılan bağlantılar bir başlık, açıklama ve resim gösterir. Başlık ve açıklama sayfanın arama motoru alanlarından gelir. Resim için Pinegrap, varsa sayfanın kendi resmini (örneğin ürün resmini ya da blog yazısı gibi bir form öğesinin ilk resmini), yoksa <strong>Site Ayarları › SEO</strong> içindeki <strong>Varsayılan Paylaşım Görseli</strong> ayarını kullanır."
+84c3f6e1101f55c2b94f37de5e9d35e55e3695dd;"Denetim, <strong>İşleri genel işle birlikte çalıştır</strong> açıkken, Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler içindeki <strong>Erişilebilirlik raporu</strong> işi olarak çalışır; kapalıyken ekran bunu söyler. <strong>Sayfaları Şimdi Denetle</strong> aynı denetimi hemen çalıştırır."
+c8d4950c58ecc13b10fdd72e53b56d36d725c03d;Ekranını yalnız yöneticiler açabilir. <strong>Site Ayarları › Asistanlar ve ajanlar › Site bekçisi</strong> altında, <strong>Site bekçisini kur</strong> düğmesindedir.
+b405da4df6fafc93ee87cccba11cc3e60276d0a4;Yazı için nasıl araştırma yapar
+a8b07c09c0cef4315fe2f76465eca40602f5b81f;"<strong>Blog yazısı yaz</strong> ziyaretçilerinizin aradıklarından ve sitenizde zaten yazanlardan yola çıkar. Önce bir konuyu okusun isterseniz görevin içine yazın: ""Yazmadan önce konuyu web'de araştır."" İşi Pinegrap AI yapmalı, sitede <a href=""/assistant#more"">web araması</a> da açık olmalıdır. İzin kartında o zaman <strong>Site dışında okuduğum</strong> yanında <strong>Web'de arama</strong> yazar."
+7eaff72e5249251b1d2a601661d3951b241fec77;Çalışmanın iki yarısı vardır ve ikincisi birincinin azını görür. İlk yarıda arar, bulduğu sayfaların en çok sekizini okur ve yalnız sayfadaki bir alıntının doğruladığı bilgileri tutar. Kendi sitenizin sayfaları kaynak sayılmaz. Denetim bir sayfada asistana emir vermeye çalışan sözler bulursa o sayfa atılır. İkinci yarıda yazı yalnız bu bilgilerden yazılır, her kaynağın adı verilir.
+6daec7e51da7ba5de9c8b948a9787d1a817a2244;Üçten az doğrulanmış bilgi varsa yazı da yoktur. Çalışma kaynak bulamadığını söyler. Görev için adres de listelediyseniz onlarla devam eder.
+2a57ed1ba2470d2f72783f1aebeeaed5411717c1;İşi izlemek için çalışmayı açın: aradığı sözcükler, okuduğu sayfalar ve her birinden çıkan bilgi sayısı, neyin neden dışarıda bırakıldığı orada yazar. Yazının kartı <strong>Kaynaklar</strong> altında onları bağlantı olarak listeler. İlk haftalarda birkaçını açıp bakın. Bir sayfa kötü niyet olmadan da yanlış olabilir.
+6a797b2a469ac173d4f3aa3ea56553c5ce395985;"Araştırılmış yazı, öteki yazılarını kendisi yayımlayabilen bir görevde bile sizin onayınızı bekler. Sizsiz çıkmasını istiyorsanız göreve <a href=""#publish-after-web"">Web'i okuduktan sonra yayımlar</a> hakkını verin."
+139e85a55f5a4eaacb1048d9239ddfdc9012eeb9;Bütün o sayfaları okuyup denetlemek günün kotasından sıradan bir yazıdan çok daha fazlasını alır. İzin kartındaki tahmin bunu da içerir. <strong>Prova yap</strong> araştırmayı dışarıda bırakır, o yüzden böyle bir görevi deneme haftasındaki ilk gerçek çalışmasına göre değerlendirin.
+c0954ac4434e034294485c16ebc57b9b5174ef78;<strong>İkinci denetim.</strong> Stok sayısı ve ekibinize yazdığı mesaj dışında her değişiklik yazılmadan önce bir kez daha okunur. Yazı ya da sayfa sizsiz siteye çıkmadan önce denetim iki ayrı soruyla iki kez sorulur, ancak iki evet onu dışarı bırakır. Geçmeyen değişiklik <em>İkinci denetim durdurdu</em> işaretiyle sizi bekler. Yeni yazının tek kusuru kaynaksız bir cümleyse bekçiden bir kez o cümleyi çıkarması istenir, kısalan metin iki sorudan yeniden geçer.
+2816ae7e7b5d61c425e9063e9e7613ee222fbaa8;"<strong>Bazı şeylere hiç dokunmaz</strong>, bir kişi onları tek bir görev için açmadıkça: yasal sayfalar, sepet ve ödeme sayfaları, fiyatlar, indirimler ve vergi, ana sayfanın tasarımı. Sitenin <a href=""/site-settings#assistants-and-agents-permissions"">Dokunulmayacaklar</a> listesindeki kayıtlar bir görev için hiç açılamaz."
+eadea990e950eb6d75fbd95d886c3b7b3ebb09fb;"<strong>Başaramayınca durur.</strong> Üst üste üç başarısız çalışma o görevi duraklatır ve size haber verilir. Asistanın hizmeti yanıt vermiyorsa bu başarısızlık sayılmaz, görev yeniden dener. Aynı türden bir değişiklik iki çalışmada geri alınırsa o tür bundan sonra sizi bekler. Kart bunu yazar; görevin defterindeki ilgili derslerden birini silin, bekçi sonrakilerle devam eder."
+a09a5fa5a1840e2c56ef327a182273b31f9567d0;"Haberleri izleyen ya da <a href=""#research"">yazılarını araştıran</a> görev <strong>Web'i okuduktan sonra yayımlar</strong> hakkını alabilir. Onu yalnız bir kişinin işareti verir. Arayarak bulduğu sayfalar sizin listelediğiniz adresler gibi sayılır. Bu hakla bir çalışma, adını verdiğiniz koleksiyonda ya da klasörde, resimleri ve dilleriyle birlikte tek bir yeni yazı ya da sayfa yayımlayabilir. Eski hiçbir metni ve başka hiçbir kaydı değiştirmez, e-posta göndermez, yalnız kaynaklarına ve kendi sitenize bağlantı verir. İkinci denetim yazıyı kaynakların söyledikleriyle karşılaştırır. Site bir kaynağın ne zaman yayınlandığını okuyamadıysa, kaynağın kendi sözleri söylemedikçe yazıda yayın tarihi verilmez."
+01e2109c758a902f849807c3d62a464718ea2dc2;"Çalışmaya başladıktan sonra aynı ekran ne yaptığını gösterir. Çabucak bakmak için <a href=""/site-settings#assistants-and-agents-by-itself"">Site Ayarları › Asistanlar ve ajanlar</a> içinde de satırı vardır: son çalışmasıyla her görev, günün kullanımı, <strong>Duraklat</strong> ve <strong>Devam et</strong>."
+e91dcd6ea1d210c29fcb59385e09fe59817e8a6d;Site Ayarları, web sitenizin bütününü ilgilendiren ayarları ve varsayılanları tutar. Üzerinde çalıştığınız ekranın üstünde bir pencerede açılır, kategoriler beş başlık altında gruplanır. Bu sayfa komşu ekranları da anlatır: e-posta gönderimi, e-posta kuyruğu, yazılım onarımı, yedekler ve Cloudflare.
+dffb1336522758492e371344a0124eb0915d5d37;Hesaplar ve Giriş
+bad56be49d781acf243f7ad30de875fb70f547e2;Güvenlik Duvarı ve HTTPS
+3705406ca349c210fd339601940e1a9ae3afa274;E-posta
+301f1baaf29af3deebf62099d8b1fa8185c5f9cb;"Soldaki liste amaçlarına göre gruplanmış kategorileri tutar. Birini seçin, kartları sağda katlanmış satırlar olarak belirir. Kapalı satırdaki yazı durumu söyler, örneğin <em>Güvenli Mod açık</em>; bakılması gereken satır kendiliğinden açılır. Yalnız rolünüzün açabildiği kategorileri görürsünüz."
+19cced585d7cd663c49c7dcf5972ea61bf85fd05;Genel, Görünüm, Özellikler, SEO, Ziyaretçiler ve Gizlilik, Diller ve Çeviri, İletişim, E-posta
+4cb3e050ce0e67f02eb264f447452d1045ae8d3f;Hesaplar ve Giriş, Güvenlik Duvarı ve HTTPS
+081e3d3e5faef350f85c6f9bb3495936ee8a2903;Satış
+3afa2c9f544c975e722e074ed956ac272f2043d4;E-Ticaret, Muhasebe, Randevular
+57af85c2b6d6f4d7fd91d6958d1b462686313916;Site işletimi
+655137e6914a7236a1a742ca4a7bfcff24604617;Entegrasyonlar, Fediverse, Güncellemeler ve Bakım
+67c8e11260d3e2f3c635465de8a59cc454b3b73f;Ekip ve çalışma saatleri, Asistanlar ve ajanlar, Kanallar
+3a244c648e847b3bab9043c20e3737ba5d7470e2;"Kategoriyi bilmiyorsanız aradığınızı listenin üstündeki <strong>Ayarlarda ara</strong> alanına yazın. Sonuç seçince kartı açılır (bkz. <a href=""/site-settings#site-settings-intro-search"">Ayar bulma</a>)."
+d2addb8be12cb6f63c16b8cc02276dbb6dc9cffd;"Listenin sonundaki <strong>Sistem Araçları ›</strong> ayar değil araç olan ekranlara götürür: Bağlantılar, e-posta kuyruğu ve Yazılım Onarımı gibi. Kendi sayfaları olarak açılırlar (bkz. <a href=""/site-settings#system-tools"">Sistem Araçları</a>)."
+ddcbb75a4ee44cd6c3194eccd0315e37f1d06371;Dış hizmetlerin anahtarları ve parolaları <strong>Bağlantılar</strong> ekranında, hizmet başına bir sayfada yazılır. Ayar kartı hizmetin bağlı olup olmadığını gösterir, <strong>Bağlantılar'da bağla</strong> ya da <strong>Bağlantılar'da yönet</strong> ile oraya götürür.
+3cf6df120720aecdb8b8f03ff7a5e9c2799e9465;"Küçük ekranda liste gizlidir; pencerenin sol üstündeki <strong>Bölümler</strong> düğmesiyle açın."
+6f8ade777a74e0ec13b7328512c0376be3d5eda1;Site Ayarları'nı 2026.4.10 ya da daha eski bir sürümden tanıyorsanız bazı kartların yeri değişti:
+de5aafd676f1f8989e86529a5659a0d8f46d4d93;<strong>İletişim</strong>: MailChimp
+009dd6daab92bbd7ca2aa02837008058009f5cbc;<strong>Sistem Araçları › Bağlantılar</strong>, Mailchimp sayfasında
+a6295254ec85e214a2faf53c99db720f0cb4d6e2;<strong>SMTP Ayarları</strong> ekranı
+3891fb7c72f12192da4157f42c545ea3a288fdb7;<strong>E-posta</strong>, <strong>E-posta gönderimi</strong> sekmesinde
+ecd532e3beaa52287aeb8874c68f740b8e51abbe;Ödeme, nakliye, SMS ve analiz hizmetlerinin anahtarları
+670d6a027081bee43e24009923861a14587dee25;Sistem Araçları › Bağlantılar
+db574573b0ad7daf9358806e4a04f37462e91a58;Her kart, ayar aramasında ve panel aramasında (<code>Ctrl</code> + <code>K</code>) alanlarının adları ve birkaç gündelik sözcükle kayıtlıdır. Aradığınızı yazın, örneğin <code>ssl</code>, <code>waf</code>, <code>cron</code>, <code>captcha</code>, <code>sitemap</code> ya da <code>iyzico</code>, sonucu seçin: pencere o kartta açılır. Adı değişen ayar eski adıyla da bulunur.
+0198da14702975754872aa65da55b29600905750;Siteyi kim yönetiyor, nerede, lisansı ve saati.
+00f5ea9aa58cbb9c7a0e5f22fb8ccb8c4182ec1e;Kuruluş
+ea49aefac031fcc4d27068e5da5180335e9054f5;Kuruluşunuzun bilgileri. Siparişlere, paketleme fişlerine, fiyat tekliflerine, faturalara ve ödeme hatırlatmalarına, istenmeyen e-posta yasalarının gerektirdiği gibi her e-posta kampanyasının alt bilgisine de yazılır.
+c94cd45f04ddc181221252f3f7b95c905f49cc23;<strong>Kuruluş Adı</strong>, <strong>Kuruluş Adresi</strong>, <strong>Kuruluş İlçesi/Şehri</strong>, <strong>Kuruluş Eyaleti/İli</strong>
+5ecb3031a9f958e1f148864712aa92e4997f26f4;Ad ve posta adresi. Adres iki satırdır.
+76a7dbcca7e9e64fe7cb40b3c42719669aa25f75;<strong>Kuruluş Ülkesi</strong>, <strong>Kuruluş Telefonu</strong>
+bb03a6741fe2b5252ab5ced33652e9d8e51781c3;Ülke ve telefon numarası. Ülke koduyla yazarsanız yurt dışındaki müşteriler de arayabilir.
+57c76ef97afa23b057568680ef2bdd12057d0e67;Yazılımın kendi adına gönderdiği parola, sipariş makbuzu ve form otomatik yanıtı gibi e-postaların gönderen adresi. Başka bir alan adı ayarlı değilse DKIM onun alan adıyla imzalar.
+89b02b77465a48bce5df1c36cde447ca84e20854;Faturaları kesen şirketin, faturada yazdığı haliyle vergi numarası. Türkiye'de alan <strong>Satıcı VKN / TCKN</strong> olur, yanında <strong>Satıcı Vergi Dairesi</strong> vardır.
+b82bb05c30cc510c6727f6635fe6b0674095e0cd;Site adresi
+c918cfdfeef872ef1059a4d298e9c29e7b0a1ac9;"Sitenizin alan adı, örneğin <code>www.example.com</code>; başında <code>http://</code>, sonunda başka bir şey olmadan (yapıştırılan <code>http://</code> ya da <code>https://</code> kaydedilince kaldırılır). Pinegrap onu yazdığı her tam adreste kullanır: paylaşılan bağlantılar, e-postalar, site haritaları ve Güvenli Mod yönlendirmesi. Siteyi geçici bir alan adında kuruyorsanız onu girin, yayına alınca değiştirin. Değişiklikten sonra kart, eski adresin hâlâ nerede kaldığını söyler."
+3fc62ee56f881de793401b8e5bc11eab87528297;Bu sunucunun IP adresi
+d83339011f19dd9228bede99b090f29ee28a2d60;Salt okunur, Sunucu Adı'nın altında. Siteyi yayına alırken alan adınızın DNS <code>A</code> kayıtlarını (<code>www</code> ve çıplak alan adı için) bu adrese yönlendirin.
+41ffbb278c3610dc8bc0072f40f99683152ab4f0;<strong>Diğer alan adları</strong>, <strong>HTTPS</strong>
+50c843da314e7b8949370e5ef49020829dab1181;"Öteki alan adlarının site adresine yönlendirilip yönlendirilmediğini ve Güvenli Mod'un açık olup olmadığını gösterir. <strong>Değiştir</strong> her birinin ayarlandığı kartı açar: <a href=""/site-settings#search-engine-optimization"">Arama motorları</a> ve <a href=""/site-settings#firewall-headers"">HTTPS</a>."
+09e18122537929269b23f6efbba03af70969b698;Giden vekil sunucu
+3ffd254d11ab528f1e0e615b70205ac479e0b1b8;Yalnız sunucudan çıkan bütün bağlantılar ağınızdaki bir vekil sunucudan geçmek zorundaysa: adresini girin. Değilse boş bırakın, genellikle doğrusu budur.
+a9542681dfa58fb254145151045d5e0c0ee15319;Kontrol panelinin ve yazılımın kendi metinlerinin dili: <strong>İngilizce</strong>, <strong>Türkçe</strong>, <strong>Almanca</strong>, <strong>İspanyolca</strong> ve <strong>Fransızca</strong>. Yapılandırma dosyası <code>ENFORCEMENT_SOFTWARE_LANGUAGE</code> ile bir dili zorunlu kılıyorsa etiket bunu söyler ve o dil geçerli olur.
+f9e5da0411a04bea1218b073a9ea6fa4438bea08;"Varsa <code>xxxx-xxxx-xxxx-xxxx</code> biçimindeki lisans anahtarı. Lisans durumu o zaman hesap menünüzün üstünde görünür (<strong>Lisansı Kontrol Et</strong> ile). Geçerli lisans olmadan bazı premium özellikler kullanılamaz. Anahtarı değiştirince lisansa yeniden bakılır. <a href=""/assistant"">Pinegrap AI</a> da aynı anahtarı kullanır, kendi anahtarı yoktur."
+faa75bc7279ca7c251504800063b70408ae42895;Ayrıntılı veritabanı hataları
+d524075bd935459ff1a137880ec0f6996344e9c4;Tarih ve saat
+0dd1f22e72b343d4b52d2540dff35b26e6380ea5;<strong>ay/gün/yıl</strong> (2/14) ya da <strong>gün/ay/yıl</strong> (14/2). Tarihler her yerde bununla girilir ve gösterilir, yazıyla olanlar da (Şubat 14 ya da 14 Şubat). Başka bir dilde sunulan sayfa o dilin kendi biçimini kullanır.
+9c5d3e66843d4ef9e52f06f957bb9949e6ed4cdd;Panelin, onu kullanan herkes için nasıl göründüğü. Açık ya da koyu temayı her kullanıcı hesap menüsünden kendisi seçer.
+af573041b74b5ae7a26f20c0f22aad1ecbe8a765;Panel görünümü
+07245a2bf0e44b44a8435cbad3e41ab307a826d8;Saydam akrilik efekti
+18bcb5353208b22b92fc45ea605f2d7336bdc5bc;Panelin çubuklarının, menülerinin ve pencerelerinin yarı saydam, buzlu görünümü. Panel zayıf donanımda ağır geliyorsa kapatın.
+85b7d6f2cb3371a51340105aa7655d02de44d30b;Panel CSS
+a4f4e80df66dde88e1b0843b22d79b9d51d06727;"Her kontrol paneli ekranına eklenen CSS; kod düzenleyicisinde yazılır. Herkese açık sitenizi etkilemez."
+027d55539c6ef4adccd7efe3efc01088d1a6a6c8;Tasarımcılar ve yöneticiler için. <strong>Kart tarzı</strong> ve <strong>Panel arka planı</strong> pano kartlarının nasıl çizileceğini ve arkalarında ne duracağını herkes için belirler. <strong>Widget'ları sıfırla</strong> kartları varsayılan sırasına döndürür, ekrandaki öteki ayarları da kaydeder. <strong>Yenileme aralığı</strong> (en az 10 saniye) yalnız sizindir ve sonraki girişinizde 60 saniyeye döner.
+7414040287f6d28f042cc3f95afcd5cbc08f7123;Yönetici kurulum seçeneklerini de burada bulur: <strong>Bu site ne için?</strong> panodaki kurulum adımlarını seçip sıralar, <strong>Kurulum kartını panoda göster</strong> o kartı gizler ya da gösterir, <strong>Ajans özeti</strong> müşteriden istediklerinizi, cevaplarını ve bağlantısını tutar.
+136c1a3ea95b17004348156b28ef578b14692ca0;Zengin metin editörü
+b2173d11cc8645f6592e37bb205f0cf3b04be9fb;"İçerik yöneticilerinin zengin metin editörünün araç çubuğunda hangi düğmeleri göreceği (bkz. <a href=""/tr/pages#rich-text-editor"">Zengin Metin Editörü</a>): <strong>Yazı Tipi</strong>, <strong>Yazı boyutu</strong>, <strong>Yazı stili</strong>, <strong>Yazı rengi düğmesi</strong> ve <strong>Arka plan rengi düğmesi</strong>. Editörün kullandığı yazım denetleyicisi altlarında gösterilir."
+08e8e62bfcd9ac0ee66e4a86c3295bfda0a9cd3b;<strong>İpucu:</strong> Yazı tipi ve renk denetimlerini kapatmak içeriğin görünüşünü bütün sitede tutarlı tutar. Onun yerine içerik yöneticilerine stil dosyasında kendi biçimlerinizi sunun.
+e096647c69fa98d75fbb2a89e36b44cafd8f9cfe;Özel marka kimliği
+de54b2609c3f94fa2993630da2be9f965ce549fd;Yöneticiler için. <strong>Kendi markanızı kullanın</strong> kontrol panelinde Pinegrap'inkilerin yerine sizin logonuzu (<strong>Logo adresi</strong>), stil dosyanızı (<strong>Panel stil sayfası adresi</strong>) ve <strong>Alt bilgi bağlantıları</strong> ayarınızı gösterir.
+ce8cd72fa6d5584b1b726edb7b435b2c8b856b1d;"Yazılımın hangi bölümlerinin açık olduğu; arama, paylaşım, görseller ve imzaların nasıl çalıştığı."
+cff3e69f76bc3900dc1850e70b6db05ee8084160;İlk kart modülleri, her biri kendi anahtarıyla ve <em>15 modülden 9'u açık</em> gibi bir sayıyla listeler. Modülü kapatmak ekranlarını ya da sitedeki yerini gizler, hiçbir şeyi silmez. Satırdaki <strong>Ayarlar</strong> modülün kendi ayarlarının durduğu kartı açar.
+618f09eb151e31960b072c1772cfd7954eb32b00;Anahtar ne yapar
+cb6f65eaecfb4e5db32da48f112a34d72818ea10;<strong>Ticaret</strong>, <strong>Muhasebe</strong>
+d8a6aa4b308fe6dd8bd5c547f322358ba4a6a1db;"Burada durumlarıyla gösterilir. Kendi kategorilerinde, <a href=""/site-settings#commerce"">E-Ticaret</a> ve <a href=""/site-settings#accounting"">Muhasebe</a> içinde açılırlar; <strong>Aç</strong> oraya götürür."
+957b348185de37684f6171f243be96547476767d;"Sayfalardaki formlar; gönderilenler panelde toplanır."
+d9ac714646361be171723ef833a459e43f1d2aba;Etkinlik takvimleri ve rezervasyonlar.
+945c1e7c33b109288da84868f00705dd4c6e9043;"Ekip için kanallar, görevler ve bir planlama panosu. Kullanıcı rolündekilere erişim kendi kullanıcı ekranlarında verilir. Bkz. <a href=""/workspace"">Çalışma Alanı</a>."
+f2332a94d891475f8bcf48b8ca087410e2ccd0b4;Sırayla ya da kayıttan birkaç gün sonra açılan dersler.
+93e88e24262bc8a6d1f929b031fbb6637fda4032;Biletler
+ef30fa002d7ebb15e5da2678c757bc6b520a1938;Tamamlanan siparişin ayırdığı her yer için QR kodlu bir bilet.
+17df2b966c92fbf6c7713eeb8f694c10c72098a7;Sayfalarda, Reklamlar ekranından doldurulan reklam alanları.
+0b25586df6373445db0f4b1595922aee8c88613a;Otomatik diyaloglar
+0053e013bc50b079ad08ebeb10ef2a6e2179afc5;"<a href=""/pages-cont#auto-dialogs"">Otomatik diyaloglarınız</a> sayfalarda kendiliğinden açılır."
+5fab63d8a7c769a074e3817142591ac876424904;Paylaşım düğmeleri
+761a23d9d59dc57479ca4cd05675eea13d9deccc;Sayfalarda, <strong>Paylaşım düğmeleri</strong> kartında ayarlanan paylaşım düğmeleri.
+541c7791f46c9ef77edf0d7d869eff9d0eb55729;Ziyaretçi bildirimleri
+ef3c5984976fe279ee2a244c24a1ab1cb3d5c420;"Ziyaretçiler Bana Haber Ver bloğuna basar ve haberlerinizi tarayıcıda alır. Bkz. <a href=""/site-settings#features-visitor-notifications"">Ziyaretçi bildirimleri</a>."
+1f8f42e6cea8056aeba8d2c9729ec76094aeb522;Haritalar
+46bdc651f058d8cc07c88b369a6d440e2d22bc44;Yerler haritası bloğu yerlerini listesinin yanında bir haritada çizer. Kapalıyken yalnız listeyi gösterir.
+a8379106f7968e7154fb7244e2bcea7329d6773a;Tıklamalar ve kaydırma
+8ade45a285c680a7a0d96698df8eeb690eda142f;"Ziyaretçilerin neye tıkladığını ve sayfayı ne kadar kaydırdığını sayar. Bkz. <a href=""/visitors#clicks"">Tıklamalar ve kaydırma</a>."
+03b7f187c2a73794f6585b320c13444d1adc5eae;İçerik onayı
+941205201fac3e1b28e216442a66e96e106b5336;"İçerik düzenleyenin yaptığı değişiklik bir tasarımcıyı ya da yöneticiyi bekler. Bkz. <a href=""/site-settings#features-content-approval"">İçerik onayı</a>."
+34b7490c9952dd41bcb3e76fe2a48c91c9b08c0e;Mobil görünüm
+7fbaeb0130d7adfb2bee1c6560fa815b662b84bd;Telefonlar mobil sayfa stilini ve temayı alır. Ayrı bir mobil tasarımınız yoksa kapalı bırakın: açıkken sayfa önbelleği çalışmaz.
+22358de082dce34fe8e1843fdc5ad0a84fd5a7bf;"Canlı sohbet <a href=""/site-settings#communication-chat"">İletişim</a> içinde açılır."
+d953b45a5e21cabc2c24bc8ac18087463f5c02d6;Site araması ve paylaşım düğmeleri
+f2690280120b3efc81c20b1a6349e2aee6c0b7cf;"<strong>Basit</strong>, aranabilir sayfaların o andaki metninde ve arama sayfasında seçilen ürün grubunun ürünlerinde arar; kurulum istemez. <strong>Gelişmiş</strong> arama dizininde arar: sayfalar, PDF ve Office dosyaları gibi bağlantılı belgeler ve herkese açık form listelerinin kayıtları. Arama dizini işi onu günde bir yeniden oluşturur, <strong>Arama Dizinini Güncelle</strong> (Sayfalar menüsü) elle yapar. İkisinde de ziyaretçiler yalnız erişebildikleri sayfaları ve dosyaları bulur. Bkz. <a href=""/tr/pages#search-results"">Arama Sonuçları</a>."
+3c6827475e532584393ae4a7f7bed1e267da925e;Eş Anlamlılar
+93ad14afb9de91c801669fd4c283fe09b05a3d78;Her satırda aynı anlama gelen bir sözcük grubu, virgülle ayrılmış, örneğin <code>nakliye, teslimat, kargo</code>. Biri arandığında ötekilerin sayfaları da bulunur.
+395e2daf2c8336061c61e0d9d30502adbcfbceae;Öne Çıkan Sonuçlar
+4c78465f3dc15078ab06a97377e65438ff69d755;"Bir aramada önce gelecek adresler, her satırda bir tane: arama sözcükleri, sonra <code>=&gt;</code> ve adres, örneğin <code>return, refund =&gt; return-policy</code>. Sonuç <strong>Önerilen</strong> olarak işaretlenir."
+36b09fe506cc40a3bb6886b42b0063362ea54e16;"<strong>Kurulum</strong>: <strong>Basit</strong>, seçilen <strong>Servisler</strong> için (Facebook, X (Twitter), LinkedIn, WhatsApp, Telegram, Pinterest, Reddit, E-posta) hazır düğmeler gösterir; <strong>Gelişmiş</strong>, <strong>Kod</strong> alanındaki kendi HTML'inizi kullanır. Kodunuzda <code>{url}</code> paylaşılan sayfanın adresiyle değiştirilir, <code>&lt;rss&gt;…{rss_url}…&lt;/rss&gt;</code> içeriğini yalnız sayfanın RSS akışı varsa yazar. Paylaşılan bağlantılar <strong>Sunucu Adı</strong> ayarını kullanır, doğru olmasına dikkat edin."
+f80535d2750762a328adc6340a80b7d5903002e3;Sayfalardaki resimlerin, ürün fotoğraflarının ve kitaplıktaki dosyaların nasıl gönderildiği, sıkıştırıldığı ve boyutlandırıldığı. Kart sunucunun kullandığı görsel kütüphanesini (Imagick ya da GD) ve <code>php.ini</code> içinde ayarlanan PHP yükleme sınırlarını yazar. İkisi de kurulu değilse görseller hafifletilemez ve boyutlandırılamaz.
+07a8b96c95618286e8fc9954acb781d9c147833f;Görselleri WebP olarak sun
+3272958ff14b18bc34ce44cfbaf53c3592a2df47;"Sayfalardaki resimler ekranın ihtiyaç duyduğu genişlikte, okuyabilen tarayıcılara da WebP olarak gönderilir; bu genellikle JPEG'den üçte bir kadar hafiftir. Her biri ilk istendiğinde üretilir."
+1b19e562f8be20546040b71f052e65117916cae3;Görselleri AVIF olarak sun
+30371261a542aab75dd3e14d3c1cd832fe9930ed;WebP'den de hafiftir. AVIF okuyamayan tarayıcılar onun yerine WebP'yi ya da aslını alır.
+f8b0e434f3ebc2167a72dbf5241d7e0eaaed4bb7;<strong>WebP Kalitesi</strong>, <strong>AVIF Kalitesi</strong>
+492a91ca0f53b9dcb53da126cf22f9d371a2f2ff;Hafif kopyaların yüzde olarak kalitesi. Değiştirince resimler bir daha istendiklerinde yeniden üretilir.
+69da49520a0b77296d1c8d6c65838346e539ffd9;Kaydet ve sayfa HTML'ini yeniden oluştur
+b062cb2ec587bc665e991fba06dd944f1205ed1a;Sayfa Tasarım Stüdyosu'nda yapılmış her sayfayı kayıtlı halinden yeniden çizer, böylece eski sayfalar güncel resim işaretlemesini alır. İçerikleri, tarihleri ve yazarları değişmez.
+4a31e6b24fa1ef568217bf746a499ca1e7d8e3a7;Yüklenirken Şundan Büyük Resimleri Küçült
+fba5a2f2a5a4dbc3d16acce2212f8e280b2ffabd;Kitaplığa yüklenen ve en uzun kenarı bu piksel sayısının üzerinde olan resim ona küçültülür. 0 yüklenenleri olduğu gibi bırakır.
+7c779709a42f1d137b2b3bc7aa7b0a5372007736;Piksel olarak en kısa kenar. Daha küçük resimler yine kabul edilir ama ürün ekranı ve SEO ayrıntıları onları gösterir. Google Merchant Center 2027'den itibaren 500 piksel istiyor.
+95af7e71f60d3240be33d6291728bce9d1cc6e10;<strong>Şu Boyutun Üzerinde Küçültme Öner</strong>, <strong>Dosyaları Şu Boyuta Küçült</strong>
+0cc712f9f2472f0698f20bd478dc047752a4e593;"Dosya Yöneticisi'nde boyutlandırma düğmesi yalnız en uzun kenarı ilk sayının üzerinde olan resimlerde görünür ve onları ikincisine indirir. Sade hafifletme düğmesi hiç boyutlandırmaz. Bkz. <a href=""/tr/files"">Dosyalar</a>."
+23556fe312309a8b166aa7c07e21a60dec62de22;Hız
+08a3c8ba9a35798d8134df13eae92115a1d47add;Sayfa Önbelleğini Etkinleştir
+3d26d8657782cce2c14f2f63626f930519a2c3e1;Oturum açmamış ziyaretçiler için sayfaların bitmiş HTML'ini <strong>Sayfa Ömrü</strong> ayarındaki süre (saniye) kadar saklar.
+6096bd006f0344525294d6f0d0b34b5a8106dd7d;Formu Olan Sayfaları Sakla
+a719c037881776787c3c94a206e57030f75280ef;"İletişim, bülten ya da yorum formu veya Sepete Ekle düğmesi olan sayfalar da saklanır; form güvenlik belirtecini ziyaretçi onu kullanmaya başlayınca alır. Kendi betiğiniz belirteci formdan okuyorsa kapatın."
+827519b0f7c07d8dc6c5c6196dc35b5ff86c8760;Menü Bağlantılarını Önceden Getir
+1fa25e56ba393dfa0b7dce77fa3a3251e157c0b7;"Bkz. <a href=""/site-settings#features-prefetch-menu-links"">Menü Bağlantılarını Önceden Getir</a>."
+41460a322ebd386481c3841e6fd14dfb8f002959;İmza zaman damgası
+c3269312cce11853d095e73e5836baf403eff3f0;"Yazanların kendi başlarına yayınlamamasını istiyorsanız <strong>İçerik onayı</strong> seçeneğini açın. İçerik düzenleyenin yayındaki sayfada yaptığı değişiklik o zaman bekler. Tasarımcı ya da yönetici eski ve yeni sürümü yan yana görür, uygular ya da nedenini yazıp geri çevirir. O zamana kadar ziyaretçiler sayfayı eski haliyle görür. <strong>Kanalda da Sor</strong> ile bekleyen değişiklik bir Çalışma Alanı kanalında da sorulur. Yazanın ne gördüğü <a href=""/tr/pages#editing-page-content-approval"">Sayfa içeriğini düzenleme</a> başlığında anlatılır."
+f190e4366f17e896c1aa77797fe9c33e844d2df7;Haritalar, sayfa revizyonları ve rozet
+2ea1808824d9ae673e9502c39f39714ae7825f89;<strong>Haritalar</strong> harita bloğundaki yerleri gerçek bir harita üzerinde çizer. <strong>Döşeme Adresi</strong> ve <strong>Kaynak Satırı</strong> kimin haritası olacağını seçer (boşsa OpenStreetMap), <strong>Sağlayıcı Anahtarı</strong> sağlayıcı isterse adrese eklenir. Çerez bildirimi açıksa harita, ziyaretçi pazarlamaya izin verdikten sonra yüklenir.
+2ab10e936393144a5bd15dbbee54c974d60e7dad;"<strong>Rozet</strong>, <strong>Varsayılan Rozet Etiketi</strong> ayarını tutar: kullanıcının adının yanında, örneğin yorumlarda görünen ""özel kullanıcı"" rozetinin sözü. Kullanıcıda ayarlanan rozet etiketi onun yerine geçer."
+9d89c8d687c2a7b97f5ed44614f3c3fe88b54ead;"Arama motorlarına, sosyal ağlara ve yapay zekâ tarayıcılarına site hakkında ne söylendiği. SEO araçları ve raporları <a href=""/seo"">SEO</a> sayfasında anlatılır."
+14a7aaef13c86ce9eaaaa37ce1c11c834ed11109;Arama motorları ve site simgesi
+21c8a44ebf46005eead5c2f59b580b32099a53f0;Arama sonuçlarında büyük görsel önizlemesine izin ver
+15554f1171a5ba8cfeb0dd7364d90971cf7fac14;Arama sonucunun sayfayı, Google Discover'ın yaptığı gibi büyük resmiyle göstermesine izin verir.
+28439ce1675c322868378730e00f6fc0d5484680;Diğer alan adlarını site adresine yönlendir
+3808e76b1808e0d36fc38b18208001b97f829bee;Sitenin başka bir alan adından gelen ziyaretçi <strong>Sunucu Adı</strong> adresine gönderilir.
+c071fd822d2b0b8a00774b549d5a9a18b62ec653;"Sayfa değişince IndexNow'u destekleyen arama motorlarına haber verilir. Anahtar Bağlantılar'daki IndexNow sayfasında oluşturulur; <strong>Bağlantılar'da bağla</strong> oraya götürür."
+9687b39ae4e3984c839a4f6be787a5353e53a054;<strong>Site simgesi</strong> kartı
+f5fd95f9f42f4c2d012f47094c775ddd2d09f6e8;"Tarayıcı sekmesinde görünen simge; <strong>Kurulu Uygulama</strong> altında da telefonun ya da bilgisayarın ana ekranı için <strong>Uygulama Simgesi</strong>. Bir karenin içine bütün olarak sığdırılır; en az 512 × 512 piksellik kare resim en iyi görünür."
+1115b0c160dfbad3a6c1beac98b4be0739623158;Sosyal paylaşım ve yapılandırılmış veri
+2566b6e41f14dec9226094d59a6672eb389b82dd;<strong>Sosyal paylaşım</strong> altında: kendi paylaşım resmi olmayan bir sayfa sosyal ağlarda paylaşılınca kullanılan resim.
+007d442f0b6c78cac4d192cdd0c58c2e102fed2f;Paylaşım kartı
+ebfc64a720ec8cb2abc5eef21055496e49515f5e;Kendi paylaşım resmi olmayan sayfa o zaman Varsayılan Paylaşım Görseli yerine, başlığından, Kuruluş Logosu'ndan ve site adından çizilmiş bir resimle paylaşılır. İki rengi anahtarın altında ayarlanır.
+0a08a0ad833e748b9a55042c8a14108cb16a0acc;<strong>Yapılandırılmış veri</strong> altında: ürünleri, ürün listelerini, blog yazılarını, gezinme satırlarını ve kuruluşunuzu makinelerin okuyabildiği biçimde tanıtır.
+805b7ff724fd31a66dd5fe720e5ac3040fd7805c;Google Merchant
+166a466c847497a76caaf1305c9d90312f97b4a2;Her fiziksel ürüne eklenen nakliye ve iade bilgileri (dijital ürünler dışarıda kalır): <strong>Satıcı Ülkesi</strong>, <strong>Standart Kargo Ücreti</strong> (boşsa nakliye yazılmaz, 0 ücretsiz kargo demektir), gün olarak <strong>Taşıma Süresi En Az</strong> ve <strong>En Çok</strong>, gün olarak <strong>İade Süresi</strong> (boşsa iade politikası yazılmaz, 0 iade yok demektir) ve <strong>İade kargosu</strong> (<strong>Müşteri için ücretsiz</strong> ya da <strong>Müşteri öder</strong>).
+00ba4c3a08c892769bce74d6c14948aa313aadf0;Yapay zekâ tarayıcıları
+954b674a32fd5887359988a59d2ed76f43de3c0f;<strong>Yapay zekâ bot kurallarını robots.txt'e yaz</strong> yapay zekâ araçlarının sayfaları nasıl kullanabileceğini söyler ve izin vermediğiniz tarayıcılardan uzak durmalarını ister. <strong>Yapay zekâ eğitimine izin ver</strong> eğitim için metin toplayan tarayıcılara karar verir.
+a6035f347d5ccc28dc50f9afa7d7976ef262b2bd;<strong>Güvenlik Duvarı</strong> altındaki iki anahtar, size genellikle insan getirenleri içeri alır: biri siteniz hakkında soru sorunca sayfa getiren asistanlar için <strong>Yapay Zekâ Asistan Botlarına İzin Ver</strong>, yapay zekâ araması için <strong>Yapay Zekâ Arama Botlarına İzin Ver</strong>. İkisi de yapımcılarının yayınladığı adres listeleriyle karşılaştırılır. <strong>Bot IP Listelerini Güncelle</strong> listeleri şimdi getirir, yoksa kendiliğinden yenilenirler.
+03879e5fa996104f0a24e0df953375b24f3b5bd1;<strong>llms.txt yayınla</strong> <code>/llms.txt</code> adresine sitenin kısa bir rehberini koyar: açıklaması ve en çok 50 sayfa. <strong>Ek llms.txt İçeriği</strong> arkasına kendi Markdown'ınızı ekler.
+147c93691410573909f2d6846923c405f8246ee1;Site Ayarları'nı panelin üstündeki dişli düğmesiyle açın ve Site başlığı altında <strong>Ziyaretçiler ve Gizlilik</strong> seçin. Kategori sitenin ziyaretçilerinden ne kaydettiğini, kişisel verileri ne kadar sakladığını ve onlara ne sorduğunu tutar. Tek bir <strong>Kaydet</strong> bütün bölümü kaydeder.
+4cf41e67e89dc12051b8cd46036d78d01e230ea3;Ziyaretçi takibi
+b19a54d543cd974c4600f8675ccbfe12cef2ce3c;Ziyaretleri kaydet
+b4aaefd0ab9c73d7b5b352ec94fad98666e32abe;"<a href=""/visitors#visitor-reports"">Ziyaretçi raporlarının</a> ve ziyaretçi bileşenlerinin arkasındaki istatistikleri toplar: ziyaretçiler nereden geliyor, hangi sayfaları açıyor. Gerekmiyorsa kapatın."
+bfc6c92d7e425d0ce95e4926b4eba3facf7e65c2;İzleme kodunu hatırlama süresi
+2582b0397aadb45087b111c317790e80de98b89c;"Zorunlu, 1-365 gün. Ziyaretçinin izleme kodunun (örneğin <code>?t=spring_ad</code>) ve UTM etiketlerinin ne kadar hatırlanacağı. O süre içindeki siparişler ve öteki eylemler koda yazılır; yeni kod eskisinin yerine geçer. <a href=""/site-settings#cookie-consent"">Çerez izni</a> açıkken kod ve UTM etiketleri, ancak ziyaretçi istatistik çerezlerine izin verirse o ziyaretten sonra da hatırlanır."
+7fd9160de879324309ad2f2fd5f9b9a0e1080b66;Ücretli izleme kodu işareti
+274cf249c98dfe8327039f568f8b5118266f4312;Ziyaretçi raporlarında bir izleme kodunu ücretli reklam olarak işaretleyen metin. Örneğin <code>ppc_</code> yazarsanız içinde <code>ppc_</code> geçen her kod tıklama başına ödemeli sayılır. Değiştirmek raporları yeniden hesaplatır, toplanan veriye dokunulmaz.
+87cad2591ab130ea10e447b8249a2a1747a8af79;Google Analytics
+ad9d4689c6ef6490f455d134ee59ce1d5d128e88;"Bağlantılar'daki Google Analytics sayfasında Google etiketinizle ya da ölçüm kimliğinizle, örneğin <code>G-XXXXXXXXXX</code>, bağlanır; satır bağlı olup olmadığını söyler ve oraya götürür. Etiket o zaman her sayfaya eklenir, tamamlanan satın almalar Google Analytics'e bildirilir. Çerez izni açıkken yalnız ziyaretçi istatistik çerezlerine izin verdikten sonra başlar."
+2f93b3d3ee64c106d631b316dae51a457b115b3f;Verileri ne kadar saklıyoruz
+62bac0a4393050704a829b5d58eafd92a38b6be9;IP adreslerinin silineceği süre
+f3e56e71ca4089a587e3516f143457f803bd3c27;"Ziyaretin IP adresinin kaç gün sonra kaydından kaldırılacağı; kayıt, kaynağı ve rakamları kalır. 0 adresi kayıt durdukça saklar. Varsayılan 30."
+6678b6b1b23599e05dbfdcec83e4d80c1e43f2d7;Her günün günlük özetini tut
+679655b3f7cd4305c16430dd785a6746b8da02e2;"Her günü, kayıtları silinmeden önce toplar; ziyaretçi raporu ve API onu saymaya devam eder. Başta açıktır."
+0e87be971ebf43018988092a22b8e14663838327;Geri Dönüşüm Kutusu'nda sakla
+7babc8c0f54e166ceeebfebf6b6b800e819c1ee7;Silinen öğelerin ne kadar süre geri getirilebileceği.
+1c27ef84e58542fe0b10c9fdad703ff3920f4cdf;"Altlarında öteki her süre, örneğin denetim izi, güvenlik duvarı kaydı, API günlüğü, site konuşmaları ve onay geçmişi, şimdiki değeriyle görünür; <strong>Değiştir</strong> ayarlandığı kartı açar."
+1716c9159a1747dbfd094dcfa41edeca3a914380;Video oynatıcıları onay verilene kadar beklet
+f2e46d97146ed83c688adbc99acb986689a132bd;"YouTube, Vimeo ya da başka bir hizmetin videosu, ziyaretçi pazarlamaya izin verene kadar bekler. Bkz. <a href=""/site-settings#visitors-and-privacy-video"">Videolar ve reddeden ziyaretçiler</a>."
+de0320fa09026026738fc98140f78b65d942a652;<strong>İstatistik</strong>: <strong>Ziyaretleri kaydet</strong> açıkken ziyaretçi istatistiği çerezleri (ziyaret sayısı, izleme kodu ve UTM kampanyası), bağlıysa Google Analytics.
+d43fcc4fd792eb8e15111a41b6dbfd1f8c1c2081;"<strong>Pazarlama</strong>: ziyaretler kaydediliyorsa <a href=""/site-settings#affiliate-program"">ortaklık programının</a> yönlendirme çerezi."
+67cb62aeaf22e2759397d6d22f643a0dcaaf44d1;"Çok dilli sitede bildirim sayfanın dilinde görünür, örneğin <code>/en/</code> altındaki sayfada İngilizce. Kendi dil dosyası olmayan dil için (örneğin <code>/ko/</code>) metinleri <a href=""/multilingual#translations"">Çeviriler</a> ekranındaki <strong>Çerez penceresi</strong> grubunda çevrilir. Grup, henüz hiçbir ziyaretçi görmemiş olsa da bildirimin bütün metinlerini listeler; metin çevrilene kadar İngilizcesi gösterilir. Grup seçiliyken <strong>Bekleyenleri çevir</strong> dilin çeviri motoruna yalnız bu metinleri gönderir."
+d72e8b9bdf67fb5a2719d6ebe5904d8bfb506e96;"<strong>Çerez izni</strong> satırındaki <strong>Video oynatıcıları onay verilene kadar beklet</strong>, sayfaya gömülü bir YouTube ya da Vimeo oynatıcısının ziyaretçi kabul etmeden yüklenmesini ve çerez koymasını önler. Yerinde <strong>Videoyu oynat</strong> düğmeli bir kutu durur, düğme yalnız o videoyu yükler. YouTube pazarlama, Vimeo istatistik sayılır; o kategoriye izin vermiş ziyaretçi oynatıcıyı her zamanki gibi görür. Yeni sitede başta açıktır. Eski sürümden güncellenen sitede siz açana kadar kapalı kalır."
+87243345b6a9009f5b88ad14f2dff97a438eb29e;Yasal belgeler ve KVKK aydınlatma metni
+7a387f401ecf825e71878360a6bddc607359a59d;"Sayfalarınızın yazıldığı dil, sunulduğu diller ve onları çeviren motorlar. Kategorinin üç satırı vardır: <strong>Site dilleri</strong> (bkz. <a href=""/multilingual#languages"">Diller</a>), <strong>Otomatik dil yönlendirmesi</strong> (bkz. <a href=""/multilingual#multilingual-redirect"">Başka dillerdeki ziyaretçiler</a>) ve <strong>Çeviri motorları</strong> (bkz. <a href=""/multilingual#engines"">Çeviri motorları</a>). Hepsi <a href=""/multilingual"">Diller ve Çeviri</a> sayfasında anlatılır."
+66145fe626105261a9eaf321a321ec7ad16a5caa;"İnsanların siteye, sitenin de onlara nasıl ulaştığı. E-postanın kendi kategorisi vardır, <a href=""/site-settings#smtp-settings"">E-posta</a> başlığında anlatılır."
+b83a9696c2d9ab7a00b3355fa5a4c0e93218bc71;"Nasıl çalıştığı için bkz. <a href=""/chat"">Canlı sohbet</a>."
+541f14fbf76573816fb53677758fcca898209c18;Ekip üyeleri birbirine direkt mesaj yazar, balon açıksa ziyaretçiler sitede sohbet eder. Kapalıyken hiçbir yerde sohbet ve direkt mesaj görünmez.
+5ec4077977fc0e78b558359e63c73c44376ff413;<strong>Sitede sohbet</strong> satırı ziyaretçilere ne sunulacağını tutar:
+d2eb570b99c46d19628625e16d3cda9e1733c3c9;Sohbet balonunu sitenizde gösterir.
+d487799a5e8a030e33ba9c191fc350511e3ae9ce;Ziyaretçi sohbetlerini yanıtlayan personel (Yönetici, Tasarımcı ya da Menajer). Oturum açmamış ziyaretçiler balonu yalnız burada biri seçiliyse görür.
+4e9ab285756c96b8803d2e39e5dbfae64ee3bc8d;<strong>Balon etiketi</strong>, <strong>Karşılama mesajı</strong>
+c2d60a5fef32e85a7e060a621bfeb5ec8a9b2573;<strong>Tema</strong>, <strong>Renk</strong>, <strong>İkon</strong>
+f14f41eb5d6d8cd2ed24aa7b6e4d96b0d5d25e24;"Balonun görünüşü: <strong>Otomatik</strong>, <strong>Açık</strong> ya da <strong>Koyu</strong>; bir vurgu rengi; ve simge (<strong>Konuşma Balonu</strong>, <strong>Kulaklık (Destek)</strong> ya da <strong>Soru İşareti</strong>)."
+7e9f2e3eaf348220d945e853e0bb5e2a7417647a;<strong>Görseller</strong>, <strong>Dosyalar</strong>, <strong>Sesli mesajlar</strong>
+f19af2d4003f79923eb94bd1719247111db6f1a3;Oturum açmamış ziyaretçilerin metin dışında ne gönderebileceği. <strong>Konuşma başına görsel</strong> görsel sayısını sınırlar (1-20).
+b52fbe2158e19beeb60c9c62de35199cd9e80d81;"Konuşmaların ne kadar saklanacağı <a href=""/site-settings#visitors-and-privacy-tracking"">Verileri ne kadar saklıyoruz</a> içinde ayarlanır."
+bf9faa2939e062207c43b6694299317ccaa97ba9;SMS, WhatsApp ve İYS
+22573ccab01df72165b6c88b25889fb117c20779;"<strong>SMS</strong> ve <strong>WhatsApp</strong> kanalı açar ve hangi sağlayıcıyla gönderdiğini gösterir (SMS için Netgsm, İleti Merkezi ya da Twilio); sağlayıcının anahtarları Bağlantılar'da yazılır. <strong>SMS mesajları</strong> ve <strong>WhatsApp mesajları</strong> sitenin kendiliğinden gönderebildiği mesajları, örneğin <em>Sipariş kargoya verildi</em>, her birinin anahtarı ve metniyle listeler. <strong>İYS</strong>, siteyi Türkiye'nin ileti yönetim sistemine bağlar; ticari iletilerin onayları ve retleri orada tutulur. Mesajların ne yaptığı <a href=""/campaigns"">Kampanyalar</a> sayfasında anlatılır."
+0fdfae0b43d2c426292820b4ff7dec72544a4185;"Parolalar, giriş, cihazlar, iki adımlı doğrulama, spam koruması, kayıt ve üyelik. Hesap güvenliği ve oturumlar <a href=""/security"">Güvenlik</a> sayfasında anlatılır."
+18231ec8e062b484fe44e0819ff2982d84947609;Girişle, denetim iziyle, toplu silmeyle ve şifreleme anahtarıyla ilgili satırları yalnız yönetici değiştirebilir. Menajer <strong>Formlar ve spam</strong> ile <strong>Kayıt ve üyelik</strong> satırlarını değiştirebilir.
+48026826b2e0c7d728a41f1be76e781bb27386d7;Parolalar ve giriş denemeleri
+20203b61154830590529e4abbffd0848d8d94019;Güçlü parola iste
+70506ffb713787a7049b1ea05d3f9d997be0714c;Yeni ya da değiştirilen parolada en az on karakter, bir büyük harf, iki rakam ve bir simge (örneğin <code>!</code> ya da <code>$</code>) olmalıdır. Var olan parolalar değiştirilene kadar çalışmaya devam eder.
+7db61dfedd87029dd28eb5f8b7254e68518c5e88;Kullanıcıların bir parola ipucu saklamasına izin verir. Onu yalnız personel, kullanıcı ekranında okuyabilir.
+ff4b26ee69f064c2cb63b38db2b3a8b9eb5bbf48;Giriş ekranları kişinin o cihazda oturumunu açık tutmayı önerir. Başında kimse olmayan bir bilgisayara oturan herkes o zaman hesabı kullanabilir.
+9b617f8ca25fc00159582bfea5f4ec65c7577b4c;Parolamı unuttum bağlantısı
+512eb923dc1ae63113e960074e5ade68790a1d69;Giriş ekranları, kullanıcıların parolalarını e-postayla sıfırladığı parolamı unuttum ekranına bağlantı verir.
+f4c362731a6d967fae64f60db4090d9f889fc0f4;Başarısız girişleri sınırla
+de11ad3335a57c94cda591214f8c9d5d94938902;"<strong>Giriş denemeleri</strong> satırındadır. Başarısız girişleri ziyaretçinin adresi ve hesap için sayar, sınır aşılınca bir süre dışarıda tutar. Başarılı girişler hiç sayılmaz. <strong>Başarısız deneme</strong>, <strong>Sayıldığı süre</strong> (dakika), <strong>Kilit süresi</strong> (dakika) ve <strong>Şu kadar sonra soru sor</strong> ayarlarını belirleyin (o kadar hatadan sonra girişte basit bir aritmetik sorusu da yanıtlanmalıdır; 0 bunu kapatır). Ofisler ve okullar tek adresi paylaşır; insanlar dışarıda kalıyorsa deneme sayısını yükseltin ya da adresi izinli listeye ekleyin."
+be7132354be14defaf8ef9029cd64c361c42116c;<strong>Oturumlar</strong> düğmesi açık oturumların listesini açar.
+d9b4edd13ccfc9ce1c45c333780d6156cad99350;İki adımlı doğrulama ve geçiş anahtarları
+a53b3a908a6c6b7cc69c39376e9bf916cefa51f7;"Hangi rollerin parolalarından sonra kimlik doğrulama uygulamasından bir kod girmesi gerektiği: <strong>Zorunlu değil (herkes kendi hesabında açabilir)</strong>, <strong>Yöneticiler</strong>, <strong>Yöneticiler ve tasarımcılar</strong>, <strong>Yöneticiler, tasarımcılar ve menajerler</strong> ya da <strong>Oturum açan herkes</strong>. Zorunlu roldeki kişiler kurmadıysa sonraki girişlerinde kurmaları istenir. Ne seçerseniz seçin herkes onu kendi hesap sayfasından açabilir. Şifreleme anahtarı gerektirir; sitede yoksa kart bunu söyler (bkz. <a href=""/site-settings#security-encryption-key"">Şifreleme anahtarı</a>)."
+fe8d7354402e35b30aa7a0c766c1c1b70920ed89;Yalnızca geçiş anahtarıyla oturum açma
+e98a153c6bbe1a25abb622ce6046bf4d3b62b7d3;Giriş ekranlarında <strong>Geçiş anahtarıyla oturum aç</strong> düğmesi görünür. Cihazda doğrulanan (PIN, parmak izi ya da yüz) geçiş anahtarı kişiyi parolasız ve kodsuz içeri alır. Geçiş anahtarları hesap sayfasından eklenir.
+1a561703bd9ee0bccadba6fb40fbaa2e20a573ca;Google, Microsoft ve Apple ile Giriş
+61e492ce4cc2bbf5ff091fedb441bf302bccb8d7;"Her sağlayıcı için bir anahtar. Sağlayıcıda kaydettiğiniz uygulama, istemci kimliği, gizli anahtarı ve sağlayıcıya vereceğiniz dönüş adresi Bağlantılar'da o sağlayıcının sayfasındadır; <strong>Bağlantılar'da kur</strong> oraya götürür, iş bitene kadar anahtarda <strong>Kurulmadı</strong> yazar."
+45a0c73a01c0294aa7c520a50a705ef036943856;"Kurallar her sağlayıcı için aynıdır. Hesap, ona bağlı sağlayıcı hesabıyla, yoksa doğrulanmış aynı e-posta adresiyle bulunur. Personel girişi hiçbir zaman yeni hesap açmaz, kayıt ve üyelik sayfaları açar. İki adımlı doğrulama yine geçerlidir. Adımlar <a href=""/security#sign-in-with-microsoft-and-apple"">Güvenlik</a> sayfasındadır."
+1b1ccaacc6b74c4d9dfb636e98ae654539c243ac;Formlar ve spam
+32646887ed42c2586d29605045748e4d3c2ebf24;CAPTCHA
+25019c99d195795c01bf1ca5fd762c643b6ccb12;Oturum açmamış ziyaretçiler özel form, yorum ve kayıt gibi formları göndermeden önce bir denetimden geçmelidir: basit bir soru ya da anahtarları Bağlantılar'a girildiyse Cloudflare Turnstile veya hCaptcha. Oturumu açık kullanıcılar onu hiç görmez.
+1188a84522df8b59da15a56b9deec317fbaa1d62;Ziyaretçileri StopForumSpam ile denetle
+d9256bea82dc2df8677d022470e593be286bfaa5;Form, yorum ya da kayıt kabul edilmeden önce ziyaretçinin IP adresi stopforumspam.com'a gönderilir, listede olan adres reddedilir. Hizmete ulaşılamazsa gönderim kabul edilir.
+bbb4d6df5245984d8e623fd4bc9f18ad50df16cb;Form gönderim sınırları
+4d3f0d2e9fe293d80610690013d84f37a2fae1b5;<strong>Ziyaretçi adresi başına</strong> (saatte), <strong>E-posta adresi başına</strong> (günde) ve <strong>E-posta alan adı başına</strong> kaç gönderimin kabul edileceği. Bir fuar standındaki ya da ofisteki kişiler tek adresi paylaşır, öyle günlerde ilk sınırı yükseltin.
+d6066369cb1f035e6798a7efcc13651dafe34f54;Engellenen e-posta adresleri
+af3842bf519a9a050ad5228661ff60c789c74d64;"Hiçbir formdan kayıt olamayan ve giriş sağlayıcısı bağlayamayan tam adresler ya da alan adları (örneğin <code>tempmail.com</code>); adresi engellenen üye giriş yapamaz. Personel hesapları durdurulmaz."
+7a2183c5168a2aa4b0b2700281ce26e9cba95b33;Kayıt ve üyelik
+204bba5cb8cbecc45ba73dbf7c4b322f0883a7d1;Bir adresin hesabı olup olmadığı söylenmesin
+5d0851e320b70af7f47c675ad090e8f5edd97884;Kayıt, formlar, ödeme, adres değişikliği ve sağlayıcıyla giriş o zaman her adrese aynı cevabı verir.
+76c5e043847ecf1ee6346fafb1a0e0b7cb9fc9f2;Kayıt kişi grubu
+75b4de9edc74c6354e88dc2032fbe41058753849;Kayıt e-posta adresi
+701884e01f25360e2af93b735e7dd48cd43286e2;Üye numarası etiketi
+6c88101f8b4c17aecc06e237a365b620ae98bef3;Üyelik kişi grubu
+ff031989d7dba8639cc5bce65bbb73e4a2fccfca;Üyelik e-posta adresi
+3c28b6608a2095e44ad538990312ca6915fa2be4;Üyelere süre bitimi uyarısı gönder
+dfc16ec1feba88aa5aa2fcb0e59b029efd959a5d;"Üyelikleri bitmeden önce üyelere e-posta gönderir. Üyelik işini gerektirir (bkz. <a href=""/site-settings#general-cron-jobs"">Zamanlanmış görevler</a>). <strong>Konu</strong> (sonuna üyenin bitiş tarihi eklenir), gönderilecek <strong>Sayfa</strong> ve <strong>Kaç gün önce</strong> alanlarını ayarlayın. Üyenin bitiş tarihini, uyarının gitmiş olacağı günden öncesine çekerseniz uyarı gönderilmez."
+1edfad5b117cf68adbb3b643c42a233d05d7af98;Denetim izi ve toplu silme
+8ce23e47e36948f20fe4c503702d37d2093ce8de;"<strong>Denetim izi</strong> satırlarının kaç yıl saklanacağını belirler (<strong>Satırları saklama süresi</strong>). <strong>Aç</strong> <a href=""/security#audit-trail"">Denetim izi</a> ekranına götürür."
+78d387f5d9cb150380bd6e9266f803574d421b9a;<strong>Toplu silme</strong> altında, kolayca geri alamayacağınız silmeler için iki anahtar durur.
+8b838ba50163cc5a34d206fb6dfb575293f6d8d4;Şifreleme anahtarı
+b209a806e00e2cc46ca28bd69625d871111f95e8;"<strong>Şifreleme anahtarını sıfırla</strong> yapılandırma dosyasında yeni bir anahtar oluşturur ve saklanan gizli bilgileri aynı kayıtta onunla yeniden kapatır. Anahtar bağlantılarınızın anahtarlarını, sağlayıcı olmadan saklanan kart numaralarını ve iki adımlı doğrulamanın anahtarlarını korur. Siteyi taşırken dosyayı saklayın. Sıfırlamadan sonra oturumu açık cihazların yeniden eşleşmesi gerekir; gönderilmiş bağlantılar ve basılmış kodlar, sertifikaların kodları da dahil, çalışmaz olur. PHP'nin OpenSSL eklentisini ister."
+472ae6d64402d2aeeacb121771c29a57bc7b5a86;"HTTPS, istek süzgeci, bot kuralı ve adres listeleri. Bu bölüm alanları listeler; güvenlik duvarının nasıl çalıştığı ve kaydının nasıl okunacağı <a href=""/security"">Güvenlik</a> sayfasında anlatılır."
+1a2266a8db175b41eaa4e6beb9bd4996eac49e70;HTTPS ve Güvenlik Başlıkları
+fab21c015f54cdd0e96642bbe0da3d2ffb441bf7;Güvenlik başlıklarını gönder
+54f5f002f0840a195b3cecb2e862dc162cad48b8;Başka sitelerin çerçeve içinde göstermesini reddet
+f16eed46f0765aefbe4da9f5f59627f410a88853;İçerik güvenliği politikası
+05995a2b87f44d366c1d2e8f8467163b4644c5c2;"<strong>Kapalı</strong>; <strong>Yalnızca rapor</strong> (tarayıcılar politikanın neyi reddedeceğini bildirir; buradan başlayın); ya da <strong>Uygula</strong> (politikada olmayan kaynaklar yüklenmez olur). <strong>Politika</strong>: yerleşik politika için boş bırakın ya da onu buraya yapıştırıp sitenizin ihtiyaç duyduğu kaynakları ekleyin. <strong>Politika raporları</strong> raporların listelendiği güvenlik duvarı kaydını açar."
+f3a3bcb6e1ed484f5c2acc76f5c3ffa0e98c0205;Herkese açık Sistem Bilgisi sayfası
+af480f1a13b02c9111fef7cc6c2c269b649e3edc;"Sunucuyu, yazılım sürümlerini ve PHP'nin ayarlarını gösteren Sistem Bilgisi sayfasını herkesin açmasına izin verir. Kapalı tutun: o ayrıntılar saldırgana yardım eder, açıkken <a href=""/security"">Güvenlik Taraması</a> bunu kritik olarak bildirir. Kapalıyken onu yalnız oturumu açık bir Yönetici açar."
+4776b89e9831217284a076e2676994a2c5106108;"<strong>Önemli:</strong> Sitenin çalışan bir SSL sertifikası olduğunu karttaki uyarının <strong>doğrulama</strong> bağlantısıyla doğrulamadan Güvenli Mod'u açmayın. SSL, istek sunucunuza gelmeden bir vekil sunucuda ya da CDN'de bitiyorsa (örneğin Cloudflare'in ""Flexible"" SSL'i) sunucu düz HTTP görür ve Güvenli Mod sonsuz döngüde yönlendirir. Kart böyle bir vekil sunucu fark ederse onu güvenilen vekil sunuculara eklemeyi önerir."
+6c6cf6af06ab3ac8b0420468e43dd3cc102f4943;Güvenlik duvarı ve sınırlar
+a263ce61e53d71c1b15f4b7d6a40b66c580bd48d;Kart üstte bildirimler gösterebilir: sitenin önünde dış bir güvenlik duvarı ya da CDN bulunup bulunmadığı, güvenlik duvarının gördüğü kendi adresiniz, adresiniz yasaklı listesindeyse bir uyarı ve sitenin dışarıya giden isteklerde kendini nasıl tanıttığı.
+aeb4a4a0bc53feda63176ea7f484354619cc0d50;Güvenlik duvarını kullan
+4edbd5a6eb965578632d1f353e6a12e889765d4e;Her isteği enjeksiyon, betik ve dizin gezinme saldırılarına karşı inceler, istek hızını sınırlar ve IP listelerini uygular.
+48c44069e58ec471966bc262fd907af4b7b5bb87;Sızma testi araçlarını engelle
+fcf1d41d6e0e926147e7d6d5ef7019f47b8048bf;Arama motoru botlarını doğrula
+706e69c54b37a61db267dc3e964f59ccee2749c8;<strong>Sınırlar</strong> satırı sayıları tutar:
+e6007b954b35917083d0f7ca742c010546666666;İstek hızı sınırlama
+9cfe199446785f4ff71567dbbcf5f7cc7f0304f5;Otomatik geçici yasaklar
+beb0ec4baf7c0d731a4a15437a2f584f3ffa2b1c;"Giriş denemelerinin ve form gönderimlerinin sınırları altlarında gösterilir; <strong>Değiştir</strong> onların Hesaplar ve Giriş içindeki satırını açar. Yapay zekâ tarayıcılarının ne yapabileceği <a href=""/site-settings#seo-ai-crawlers"">SEO › Yapay zekâ tarayıcıları</a> içinde ayarlanır."
+9e1933bf764df8e085c1cdedfc64b77baebc9295;Botlar
+3622b1a318486949fcebe3ad129b693560f95d8c;Arama motorları, sosyal medya bağlantı önizlemeleri, çalışma süresi izleyicileri ve ödeme sağlayıcısı dönüşleri tanınır ve hiç engellenmez.
+8becf1b8afd19d988419955c589f61fc4cfe1ce5;Bilinmeyen botları engelle
+63bda651f712dd6259c97c7bee4f7dbea54b0468;İzin verilen botlar
+02012bbcf4c074ccf6ce41642488fb6b76e4c804;Engellenen botlar
+a0fdc96da552beed40dc57d15cf1007304a88032;Her zaman engellenen ek tarayıcılar. Bir arama motorunun ya da ödeme sağlayıcısının önüne geçemezler. SEO kazıyıcıları zaten yerleşik ret listesindedir.
+d1583be37e66200eba8aa4d2316ce0fea40c4246;Adresler ve ülkeler
+696353e18d9bf33ab0aaf54b478188065a3f99f2;Adres listelerine öteki bütün kurallardan önce bakılır. CDN arkasında, CDN <strong>Güvenilen vekil sunucular</strong> altında listelendiyse ziyaretçinin gerçek adresiyle karşılaştırılırlar.
+69ff7adf94170b50ef6baab34b85a85fa8291f38;Aktif otomatik yasaklar
+2271e573ad7030008f5088bdc833b5741dbd0d41;"<strong>Yasakları gör</strong> güvenlik duvarının yasakladığı adresleri nedeni ve yasağın bitiş saatiyle listeler. <strong>Kaldır</strong> birini hemen kaldırır; kaydetmek onları silmez."
+6bfdf08eb365e233302be59b4ac1922ad8317efc;Ülkeler
+1a9e55fb16acfa0e4336aa19a68b280f2f4661cb;"<strong>Kısıtlama</strong>: <strong>Kapalı</strong>, <strong>Listedeki ülkeleri reddet</strong> ya da <strong>Yalnız listedeki ülkeleri içeri al</strong>; ülkeler iki harfli kodlarıyla yazılır. Panelin giriş ekranlarına, API'ye ve doğrulanmış arama motoru tarayıcılarına her ülkeden ulaşılır. İzleme modunda ret yalnız yazılır."
+44b6bcad937a7928211de40661bee3e4080ee3ae;Güvenilen vekil sunucular
+3218a48e0464badd4beb92fc44418ac57fd4371c;"<strong>Kayıt Saklama Süresi</strong> güvenlik duvarı olaylarının kaç gün saklanacağı, <strong>Kayıt Boyut Sınırı</strong> kayıttaki en çok satır sayısıdır; aşılınca en eski satırlar atılır. <strong>Güvenlik duvarı kaydını aç</strong> kayda götürür."
+c504b5202b9a4a13d398b508e3f3d0232f03bb67;"<strong>Düz metin engel günlüğü</strong> reddedilen her istek ve otomatik yasak için, fail2ban'ın izleyebileceği bir dosyaya bir satır yazar; böylece kendi yönettiğiniz sunucu yasaklı adresleri ağ düzeyinde düşürebilir. <strong>Günlük dosyası ve fail2ban</strong> dosyanın yolunu, hazır bir süzgeci ve jail'i gösterir. Paylaşımlı hostingde kapalı bırakabilirsiniz."
+4a52e34e2cfe9779d32997a1fb12bcbdd4d196aa;"Mağazanın nasıl sattığı, ödeme aldığı ve gönderdiği. Mağaza ekranları <a href=""/commerce"">Ticaret</a> ve <a href=""/commerce-cont"">Ticaret (devamı)</a> sayfalarında anlatılır."
+683aacf845ef1a73c1e45d7fff4f5d4ecc3a5797;Kategorinin en üstünde <strong>Ticareti Etkinleştir</strong> durur. Mağazayı açar: ticaret menüleri, bileşenleri ve sitedeki özellikleri. Kapalıyken aşağıdaki ayarlar saklanır ama sitede hiçbir şey onları kullanmaz.
+84fbd01a9bcdee6e4944a6a82a6f3caa1c2f959f;Sıradaki sipariş numarası
+4478b6f86aee1c45b2eb33379faedc2f4651ded5;Ticaret e-posta adresi
+0fc75360cef90fed1e32f960fdcfb8498e848597;Her sipariş makbuzunun bir kopyasını alır, mağaza ve muhasebe bildirimleri için de mağazanın adresidir. Birkaç kişiye haber vermek için yönlendirme adresi kullanın.
+9349e6beb6245b8e464dd43080b4291b3853820c;Çoklu para birimi
+791c03415da41ac9ce3055cf920b674a96dd79c9;"Ödeme sayfalarında vergiyi hesaplar ve gösterir (bkz. <a href=""/commerce-cont#tax-zones"">Vergi Bölgeleri</a>). <strong>Vergi muafiyetine izin ver</strong> müşterilere ödemede bir vergi muafiyeti kutusu sunar, <strong>Yalnızca belgesi olan müşterilere</strong> onu sınırlar; <strong>Vergi muafiyeti etiketi</strong> kutunun yazısıdır."
+950409d9f6915d165705ee70e8d66a65d839352a;Tablolarda Ürün Görsellerini Göster
+a2d665c698c481a5f967ec7e7a6131750260f311;Stok azaldı sayılan adet
+a22b53588af1956c47b9cf3f1383e4d5f002746e;"Ürünün kaç adette azalmış sayılacağı. ERP'de kendi alt sınırı olan ürün panelde ona göre değerlendirilir; mağazadaki ""Son 3 ürün"" yalnız bu sayıya bakar. Boşsa hiçbir ürün kendiliğinden az sayılmaz. Sayıyı <code>config.php</code> belirliyorsa kutu onu yalnız gösterir."
+711ae8e39dd9c958742223bf61d7611da7ca6c25;Ücretsiz ürünler tek başına sipariş edilebilir
+91e904ce7424166044f2a5cfffae9199bc54b728;Kendi fiyatı 0 olan bir ürünün, örneğin bir numunenin, yanında ücretli ürün olmadan gönderilmesine izin verir. Teslimat yine ücretlidir. Bir teklifin ücretsiz verdiği ürün için yine ücretli bir ürün gerekir.
+080799b1595f104ba985966f111f42c4b9c1b435;Fotoğraflı değerlendirmeler
+9e4fbc07b06eb778aa31086660af22825b98da15;Müşteriler ürün değerlendirmesine fotoğraf ekleyebilir.
+13d3a9073cc641dd625168d57599d90433f5f779;Barkodlar
+0fb436f0a797004c07cb6e20209fef0882af67c1;Ürün barkodlarını açar. <strong>Varsayılan barkod türü</strong>: Code 128, EAN-13, Code 39 ya da UPC-A.
+da4d8aeb7192d1c96557183a2828e3face8d97d6;Özel ürün alanlarının etiketleri
+b798bdf6c850ed497061d23196f8338f245d9e20;İade ve iptal
+3b91129ce016777c9f6bc3b905bafa96dc8f2620;"<strong>Müşteriler hesaplarından iade talep edebilir</strong> ve <strong>Müşteriler kargoya verilmemiş siparişi iptal edebilir</strong>; iade süresi ve dönüş kargosunu kimin ödeyeceği de burada. İade karşılığında değişim olarak gönderdiğinizin kargosu ücretsizdir; <strong>Değişim siparişinin kargosunu ücretlendir</strong> onu ödeme adımındaki ücrete çıkarır."
+1de72814d66a58b5f297f4cb9dec8a3d24d24ad5;Etiketi yalnızca paket kontrol edildikten sonra oluştur
+25d36b6b50a389e6fd6243c437c1c51163873f9d;<strong>Etiketler</strong> altında: kargo etiketi paket kontrol edilene kadar bekler.
+a45530e97bbddf54a64d83c342907bfeb229b8d0;Ödeme yöntemleri
+0d7da44c69319582079f7f2a63f67b81643d4995;"Her ödeme yolunun başında anahtarı durur. Ödeme hizmetinin anahtarları Bağlantılar'daki sayfasında yazılır; kart <strong>Bağlı</strong> ya da <strong>Bağlı değil</strong> gösterir ve oraya götürür. Anahtarları girilmemiş sağlayıcı seçilemez."
+686e9c6c4d8bf219f6ff7bb84d99b04fa273d406;Kabul edilen kartlar
+2dce11d2ebf6be7394f7eddeb52488089a178eb3;Ödeme sağlayıcısı
+cf666cd1b4a036d33b2913b06cf13072c6f27cff;"Karttan parayı çeken hizmet, örneğin Stripe, iyzico, PayPal, Authorize.Net ya da Sage. Alttaki alanlar sağlayıcıya göre değişir. <strong>Stripe (klasik)</strong> eski bağlantıdır; yeni kurulumda <strong>Stripe</strong> seçin. <strong>Hiçbiri</strong> seçiliyken kart bilgileri yalnız alınıp şifreli saklanır, para çekilmez; bunu yalnız deneme için kullanın."
+82931beff11addabcba24a6785c7501ae238ffc1;İşlem türü
+edde380b1841dab6b4263f5a8d1e545837078e9b;<strong>Yetkilendir</strong> (tutarı ayırıp sonra çekmek) ya da <strong>Yetkilendir ve yakala</strong> (satın alırken çekmek).
+410a0ea37390d2e158748370af4961ab3f7388c2;<strong>Test</strong> ya da <strong>Canlı</strong> (PayPal için <strong>Kum Havuzu (Sandbox)</strong> ya da <strong>Canlı</strong>).
+1ed7b2b5628c39e90ec8bd8fd4136f0574a7b786;iyzico seçenekleri
+23d87a6cfb23aa37a81c4110e9bcffd14b05a7a8;<strong>Taksit</strong>, <strong>3D Güvenlik</strong> ve Çoklu para birimi açıksa siparişlerin çevrileceği para birimiyle <strong>iyzico kur korumalı alışveriş</strong>.
+109b2ba7105631a746e978c5cc03c5285f32579f;<strong>iyzico ile öde</strong>, <strong>PayPal Ekspres Ödeme</strong>
+e3c8ea48e3381b14751f1dbd05449cbd31715baf;Müşteri hizmetin kendi sayfasında öder ve sizinkine döner. İkisi de kartla ödemenin yanında kullanılabilir.
+3c3b6a1d009f1fabfcc81877f7ed1f82428354ac;Çevrimdışı ödemeler
+646266687cbc4baad1db55eb2f12b19c3644d68d;Özel erişim ver
+1dc4f008b7a4c36ac81ed1d685d75c991c802ae4;<strong>Siparişten sonra</strong> altında: her müşterinin siparişini tamamlayınca görüntüleme erişimi aldığı özel bir klasör. Erişimin süresi dolmaz, müşterilere bundan söz edilmez.
+ecbe3ad0dd8962f6bc7231c8711629884d4c22c9;Sipariş yinelendikten veya geri çağrıldıktan sonraki sayfa
+0a8b931d50d75ccbfdf4c8782baed86e81e64536;Alıcı modu
+eccf1d9386a09b4a95ba7e2fa8720da5a734459a;<strong>Tek alıcı</strong> (sipariş başına bir teslimat adresi) ya da <strong>Birden fazla alıcı</strong> (sipariş başına istendiği kadar teslimat adresi).
+9f5622aa139d48e7b18704908856dd1867615022;Ölçü birimleri
+129f3967f6599d2ac74113535d670fecebe9b1c3;<strong>Kilogram ve santimetre</strong> ya da <strong>Libre ve inç</strong>: panelin gösterdiği ve kabul ettiği birimler.
+31605fa15a26760f11c9428220b83dd44a2d97e5;Anlık USPS ücretleri, teslim tarihleri ve ABD adres doğrulaması. developers.usps.com'daki uygulamanızın tüketici anahtarı ve gizli anahtarı Bağlantılar'daki USPS sayfasına yazılır.
+bd86f02ae5d0ec86853870bf7b50b8d68a4ecfac;ABD adreslerini doğrula
+023b884b4700a3b0ee9ec1ecb6b9a07097c1eb74;"Ödemede ABD'deki teslimat ve fatura adreslerini denetler ve USPS kurallarına göre biçimler. <strong>Yürütme</strong>: <strong>Uyarı</strong> müşterinin adresle devam etmesine izin verir; <strong>Hata</strong> düzeltme ister. İletişim hataları Site Günlüğü'ne yazılır ve adres kabul edilir."
+ebcef63627ea60b2a3aba2fe37fbde5b7fb33f8f;<strong>UPS</strong>, <strong>FedEx</strong>
+23b44d58ac183432b606078e0123ee3a8a11f969;"Anlık UPS ücretleri ve FedEx teslim tarihleri. Kargo firmasının geliştirici portalındaki uygulamanızın anahtarları Bağlantılar'daki sayfasına yazılır. <strong>Hesap numarası</strong> UPS'te anlaşmalı ücretlerinizi getirir; FedEx onu zorunlu tutar."
+62ba25fec9b01735ec0b93cbe1146a6f0e87b2a2;Kargo firmasından bir belirteç ister ve olup olmadığını söyler.
+b3bb562b714bfbc81457340cf47621f5c2c42742;Kargo etiketleri
+902e5e868c5f957fd10d5d083b77e246077342af;"Shippo, Sendcloud, Geliver, Basit Kargo, Kargonomi ve Aras Kargo gibi kargo etiketi basan hizmetler, her biri kendi anahtarı ve seçenekleriyle. Bkz. <a href=""/commerce-cont#shipping-methods-carrier-labels"">Kargo etiketleri</a>."
+7be5e6a9c65dc2fb3b59cb472e995d1cdb7e1981;Ürün kısıtlama mesajı
+6d92e3c9fdbe6d1f8cd1a13a1457ca3a0876e7c9;Kargo yöntemi yok mesajı
+72660debf9cf38866cf8ac910fbbe603b0b1bd3e;Gün sonu saati
+f280268be4321fd7f095c0ce0942ccf992180511;Hediye kartları ve ödüller
+1d2a7c9ca7101fe0082f4c4d30576549ac1a68b1;Hediye kartlarını kabul et
+7e6cbc48be870de5765423fe0a5ab63f54f4577d;"Hediye kartlarını ödeme olarak kabul eder (bkz. <a href=""/commerce#gift-cards"">Hediye Kartları</a>). <strong>Geçerlilik süresi</strong>: yeni hediye kartının teslim tarihinden başlayarak kaç gün geçerli olduğu; süresiz olması için boş bırakın. Sizin için geçerli yasalara bakın."
+8e9e8cd49d5a6740e4193bc249ab58468b314996;Givex kartlarını kabul et
+3cea36e3f9c917dd3df07aaf5b68b5080e0234dd;Fiziksel Givex hediye kartlarını da kabul eder. Givex'in sunucu adları, kullanıcı kimliği ve parolası Bağlantılar'da yazılır.
+78d77ab8587f4efcbbd36aa359f773eedcf27dd2;<strong>Mağaza kredisi olarak verilen iadelerde bonus</strong>, müşteri para yerine mağaza kredisi alınca bir yüzde ekler. Bonus istemiyorsanız boş bırakın.
+bc312f1e2ada50a4fa6c81e60e24ad976cabff7c;Ödül programı
+1fa802a53b7dc57d33f798d4f04bdd041a5d8e84;Kullanıcılar puanı olan ürünleri alınca ödül puanı toplar. <strong>Hedef</strong> ödül için gereken puandır. <strong>Bir birim mağaza kredisi için puan</strong>, puanları <strong>En küçük çevirme tutarı</strong> ve üstünde mağaza kredisine çevirmelerine izin verir.
+04d938a276efa60638427b1e98a9d2c3242e4658;Hedefe ulaşıldığında
+457153f790a56511a6b439a28211c4cf03b5b139;Gün olarak <strong>Üyelik süresi</strong> ile (boşsa ömür boyu) <strong>Üyelik ver</strong> ve/veya <strong>BCC e-posta adresi</strong>, <strong>Konu</strong> ve gönderilecek <strong>Sayfa</strong> ile <strong>E-posta gönder</strong>.
+00b71950bd388a4f99a816b9a489c608ec48050b;Adres otomatik tamamlama
+a678eee9bc7b5f94ebdf176495bb5660c1c4659c;Müşteri ödemede adresini yazarken, seçtiğiniz sağlayıcı üzerinden tam adresi önerir.
+c22af699911794544b6953fa228b26c477cf7db5;Ürün akışları
+b10591130824fdf5d53e4c835bee59e5bbcc4071;Google Merchant Center ve OpenAI akışı gibi, başka hizmetlerin okuduğu ürün listelerini, her biri kendi adresiyle oluşturur.
+2d7dca320697a3e53f40a35b8f10ad683fce87c3;Satış ortaklığı programı
+67471bc2e8f9b8e14850e17b4b11a77d32dd573a;Ortaklık programını aç
+880e5023785c1d8913fd524a1eebbc23665a4b35;Ortakları otomatik onayla
+f6c741533573983087b2b8a6b531449769a8a50c;Varsayılan komisyon oranı
+7c12e06a21b7b16cc2277068c8aae6ac14250780;Ortaklık kişi grubu
+01c0aaefa0cef4e076e28ac7297513ed2f2e54be;Ortaklık programı e-posta adresi
+b17fad31b33a67e91dac4852be5841a454def7d5;Grup teklifi
+3a430cfe294a4b42155fc6a0a9df6664f24dac88;"Site Ayarları'nı açın ve Satış başlığı altında <strong>Muhasebe</strong> seçin. Kaynak Planlama (ERP) menüsündeki <strong>ERP Ayarları</strong> aynı yeri açar. <strong>ERP ayarlarını değiştir</strong> yetkisi olan ama Site Ayarları'nı göremeyen kullanıcı aynı kartları <strong>ERP Ayarları</strong> ekranında bulur. Modülün kendisi <a href=""/erp"">ERP</a> sayfasında anlatılır."
+1339cf168f1851e7450624609e9824c98179bf7f;Belgeler, satışlar ve web siparişleri
+32b498c297cd8e760291ee2c41ea301f68d49f99;Her fatura numarasının başladığı harfler, örneğin <code>PGF</code>. İrsaliyeler sonuna <code>S</code>, iadeler <code>I</code>, alış faturaları <code>A</code> ekler.
+e4c21640caa436ed260488b59980054099ddeaf0;Adının yazılması gereken internet satışı faturalarına basılır.
+644c9e0c135d8f6235fe5d27554caf03fc56a336;Alış faturaları stoğu artırır, ERP'de yazılan satış faturaları azaltır. Kapalıyken yalnız maliyetler tutulur.
+fbb9ba8c07eb4c3a27cdd23d7871ac9a5843bf45;Web siparişinin faturası
+21f4bf583f5ba095a06aed64afd3dc0c817668c8;<strong>Sipariş ekranından kesilir</strong> ya da sipariş ödenince veya gönderilince kendiliğinden. Henüz faturalayamadığı sipariş nedeniyle birlikte bekler. Küçük siparişleri ve vergi numarası olmayan alıcıları kendinize bırakabilir, Trendyol ve n11 siparişlerinin aynı kurala uymasını sağlayabilirsiniz.
+4b39cac1737fcf0727e45ca18646ab040c97a3a9;Defterlerin başladığı gün
+fddef044948cb295ee8550296211875d05400416;Bu günden önce verilen siparişler fatura beklemez.
+9130aab8f98be08f6e9b4927e19a26af21268d81;Cari hesaplar, para birimleri ve bildirimler
+295dbb572e180770ea0c0fd2d40653c876d8dcd8;"<strong>Cari fiyatları mağazada</strong>, <strong>Ödemede ""Cari hesabıma yaz""</strong>"
+acfc0449d1726a4a07ea262388201db11de993dc;"Bir cari hesaba bağlı ve oturumu açık müşteri onun fiyatlarını görür ve öder; kredi limiti varsa ödemek yerine siparişi hesaba yazdırabilir."
+5479e4c147b65b949c7f3e351e4539fd6d332d96;Faturaların, cari hesapların ve kasaların <strong>Belgelerde kullanılabilecek para birimleri</strong> ile tutulmasına izin verir. <strong>Kur farkını otomatik kaydet</strong>, dövizli fatura kapatılınca aradaki farkı kapatır.
+09dbb6a098303707da1d1d14570a4f2d612f42f3;"<strong>Tahsilat girildiğinde</strong> (belirlediğiniz tutardan itibaren), <strong>Bir ürün minimum stoğuna düştüğünde</strong> ve <strong>Süresi dolmak üzere olan teklifleri bildir</strong>; paneldeki zilde ve abone cihazlarda."
+4ebc620599220bfb55f9a5db8bde1b6a8067023e;"ERP'nin fatura ve irsaliyelerinin e-Fatura, e-Arşiv ya da e-İrsaliye olmak için nereye gittiği. Yalnız Bağlantılar'da bağlı olan bir sağlayıcı, bir seferde bir tane seçilebilir; her belge onu hangi sağlayıcının taşıdığını hatırlar. <strong>Bağlantıyı test et</strong> seçili sağlayıcıyı dener."
+bc217d7d07be0bdf82e72dc91169411859c5b80a;Paraşüt'ü kullan
+7acbc83c478be4b8ef48f3dd3c914838c6a2793c;"Sipariş ekranına <strong>Fatura Kes</strong> ve <strong>E-İrsaliye</strong> ekler; Paraşüt bağlı olmalıdır. <strong>Fatura Ayarları</strong> T.C. kimlik numarasının bulunduğu alanı ve nakliye gibi Paraşüt ürün kartı olmayan fatura satırlarında kullanılan <strong>Varsayılan Ürün/Hizmet ID</strong> ayarını tutar."
+6f02774c529f88838b3a5a2f3b7088a8093df770;Muhasebeciniz için kurallar
+749a4b05d069f92b98bddd35d134db97c6ac99bf;<strong>Muhasebe kuralları</strong>: satışlarda tevkif edilen KDV'nin KDV raporunda nasıl gösterileceği ve <strong>%0 KDV'li satırların istisna kodu</strong>.
+63491c9c4d70602b6949a1e8999db2b9b915dff2;<strong>Stok planlama</strong>: geceleri hazırlanan stok planını biçimlendiren <strong>Emniyet günü</strong>, <strong>Karşılama günü</strong> ve <strong>Ölü stok sayılma süresi (gün)</strong>.
+f55a8b6065264dd7c2456a42d19c549c311e3931;"<strong>Belge şablonları</strong>: fatura, irsaliye ve mutabakat mektubu şablonlarının kaydedilmiş mi yerleşik mi olduğu; <strong>Düzenle</strong> şablon düzenleyicisine götürür."
+3622e500d3c229cb9bc0e0fff9744ad45e8898d0;"Başka birini getirmek için <strong>Ekle</strong> düğmesine basın. Dört türden birini seçer ve aynı üç adımdan geçersiniz: <strong>Kim</strong>, <strong>Bağlantı</strong> ve <strong>Dene</strong>. Sonuncusu onu herkesten önce dener. Kendi anahtarınızdaki model orada bir <a href=""/workspace-cont#ai-assistant-model-assistants-test"">yetenek testinden</a> geçer. Anahtarlar bir kez gösterilir ve şifreli saklanır. Modelin ve ajanın adımları <a href=""/workspace-cont#ai-assistant-model-assistants"">Çalışma Alanı'nda yapay zekâ asistanları</a> başlığında yazılıdır."
+5b54a8c6a9b7433b74915676d672c348495d9f6d;"Pinegrap AI'ın satırında <strong>Düzenle</strong> düğmesine basınca <strong>Web'de arama</strong> anahtarını bulursunuz. Açıkken Pinegrap AI <a href=""/assistant#more"">web'de arayabilir</a> ve bulduğu sayfaları okuyabilir. Siteden yalnız aradığı sözcükler çıkar. Anahtarın altındaki satır günde kaç aramanız olduğunu söyler. Lisansınızda arama yoksa anahtar orada değildir."
+10360cef440e2f925dbf1b10be1e7d3e8c6fb4d5;"<strong>Dokunulmayacaklar</strong> için ayrı bir satır vardır. Hiçbir <a href=""/flows#assistant-box"">akışın</a> ve <a href=""/site-keeper"">Site bekçisinin</a> hiçbir görevinin değiştirmemesi gereken sayfaları, formları, ürünleri ve dosyaları oraya koyun; yine okunabilirler. Kayıt arayıp eklemek için <strong>Düzenle</strong> düğmesine basın, çıkarmak için işaretini kaldırın. Bir akışın kutusu ya da bir görev listenize kendi kayıtlarını ekleyebilir ama sizinkileri çıkaramaz. Listeyi yalnız yönetici değiştirir."
+655886052c454ddc7547750fadc7d1a7f85f4205;"<strong><a href=""/site-keeper"">Site bekçisi</a></strong> masada kimse yokken ona verdiğiniz görevleri yapar. Satırı görevleri son çalışmalarıyla ve günün kullanımıyla listeler, <strong>Duraklat</strong> ve <strong>Devam et</strong> düğmeleri vardır. Bekçi açık ama hiçbir şey başlatmıyorsa satır nedenini söyler."
+2004092f2b78d899bedc0e792c2cea460ec69451;"Başka yazılımların siteye nasıl ulaştığı. Uygulama anahtarları ve izinleri <strong>Uygulama Erişimi</strong> ekranında yönetilir; bkz. <a href=""/api"">API ve Entegrasyonlar</a>."
+35492a53a21bb37929c1a9169e29cb049b4e7ef6;Kapalıyken hiçbir uygulama bir şey okuyamaz ya da değiştiremez: her API çağrısına, hangi anahtarı taşırsa taşısın 503 ile yanıt verilir. Anahtarlar saklanır, yeniden açınca çalışırlar.
+5072463c95d29c79b43ce6f3c2a5cf4f1ef51168;Üyeler telefonlarındaki ekip uygulamasına giriş yapar ve orada kendi hesaplarının yapabildiğini yapar.
+51773443479f4c61d814d7696bef815ed6cf1556;Yüklemeler, günlükler ve Google yorumları
+abeb00b230f79f87f577dcaf62243e769775d473;Google yorumları
+b5104cd99bf6b987bf115d3276614717da861853;Google Yorumları bileşeninin bağlı olup olmadığını gösterir. Places API anahtarı Bağlantılar'da yazılır.
+402d6edd642c64ee16e1f3e21c4afe7c027a034c;"Site Ayarları'nı açın ve Site işletimi başlığı altında <strong>Güncellemeler ve Bakım</strong> seçin. Siteyi çalışır tutan kartlar oradadır. Güncellemeler, uyarılar ve sağlık adresi <a href=""/system"">Sistem</a> sayfasında daha ayrıntılı anlatılır."
+f46a3f4693eecbcd5ea0f85d402a9ef7afa72bf0;Güncelleme kanalı
+d3131f0285ae8e375d291d31b6270c9fae115d9d;"Kararlı'ya dönmek kurulu olan betayı kaldırmaz; kararlı bir sürüm onu geçene kadar site onda kalır. Kanal değişikliği Site Günlüğü'ne yazılır."
+d389aa7f9d18c0998c93985b6737e1753ad73fea;<strong>Güncellemeden önce yedekle</strong> önce güncellemenin değiştirdiği dosyaları ve veritabanını <code>data/backups</code> içine kaydeder, böylece Yazılım Onarımı geri dönebilir. En yeni üçü saklanır.
+a7e62f78c57a8a0436da3da8a2e78582017924ec;"Sitenin kampanya göndermek ya da yedek almak gibi kendi başına yaptığı işler zamanlanmış görevlerde çalışır. Web sunucunuzda <strong>Genel görev</strong> için, dakikada bir çalışan tek bir görev (""cron işi"") gerekir. Uyarıları ve sağlık adresini çalışır tutar, zamanlanmış yorumları yayınlar, <a href=""/site-settings#mail-queue"">e-posta kuyruğunu</a> gönderir ve öteki işleri sizin için çalıştırabilir."
+29f2e29e893badc87b2f25406ed80a73319c4d7c;<strong>Güncellemeler ve Bakım</strong> içinde <strong>Zamanlanmış görevler</strong> satırını açın. Genel görevin komutu en üstte, sunucunuzun işletim sistemine göre yazılmış olarak durur. <strong>Kopyala</strong> düğmesine basın.
+5463405b4de442775cf0f7f03889be3857f6033a;Onu hosting panelinizin zamanlanmış görevlerine (ya da <code>crontab -e</code> ile veya Windows'ta Görev Zamanlayıcı'ya) <em>dakikada bir</em> çalışacak şekilde ekleyin.
+57759da9593eed89ed28b3c35a8e1e270827af2f;<strong>İşleri genel işle birlikte çalıştır</strong> seçeneğini açın ve listede gereken işleri işaretleyin. Genel görev onları o zaman, en uzun bekleyen önce olmak üzere teker teker çalıştırır.
+18e19589264a0606ebf350c56683ba98ad820789;İsterseniz bir işin kendi görevi olabilir: satırındaki <strong>Nasıl zamanlanır</strong> komutunu ve adımlarını gösterir. İkisini birden tutmak sakınca doğurmaz. Her iş son ne zaman bittiğini yazar, bu yüzden kendi takviminde çalışan iş hiçbir zaman ikinci kez başlatılmaz.
+d8ee32819b12f7ef18e369bd1d81947360ab4106;Hazır olan ve ileri bir saate ayarlanmış e-posta kampanyalarını gönderir.
+3515530159da3219bf1129d1d39573c7a9c18db4;Tekrarlayan ödemeler
+5278e1e463f50626c5c800978965dbaca25ce2ad;Günü gelen abonelikleri saklı karttan tahsil eder ve biten PayPal profilleriyle ilgilenir. O olmadan hiçbir abonelik yenilenmez.
+b1326a2cafd5effa4e0056172b886ffaa4cc1ca9;Üyelikleri bitmeden önce üyeleri uyarır ve süresi dolanları gruptan çıkarır.
+1ae16340c08229496e8403f2eed17139b79e2d60;Döviz kurları
+1a072657c789cfe0617d27b0db65ca50b44af063;Mağazanın para birimlerinin kurlarını günceller. Elle de güncellenebilirler.
+582f322294947951f8b0e1c5be37f6b3496e3b36;Arama dizini
+5fbe78580d3ac13e494ba9f967d8d8e3ecc7ebd1;Yeni ve değişen sayfaları site aramasına ekler. Kendi göreviyle çalışırsa bütün siteyi okur, o zaman günde bir kez yeter.
+d95d8c81bdd740a47df9aaafb968735bec9fbf3f;<strong>SEO skorları</strong>, <strong>HTML yapısı</strong>, <strong>Erişilebilirlik raporu</strong>
+ae3c1bf725cbf2074270100e017dcb4d84661a94;Her sayfanın ve ürünün SEO puanını hesaplar, her sayfanın başlıklarını, resim metinlerini ve bağlantılarını denetler, erişilebilirlik raporunu hazırlar. HTML yapısı PHP'nin DOM eklentisini ister.

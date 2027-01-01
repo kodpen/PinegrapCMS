@@ -1,0 +1,100 @@
+1801|Parolalar, giriş, cihazlar, iki adımlı doğrulama, spam koruması, kayıt ve üyelik. Hesap güvenliği ve oturumlar {Güvenlik} sayfasında anlatılır.
+1802|Girişle, denetim iziyle, toplu silmeyle ve şifreleme anahtarıyla ilgili satırları yalnız yönetici değiştirebilir. Menajer *Formlar ve spam* ile *Kayıt ve üyelik* satırlarını değiştirebilir.
+1803|Parolalar ve giriş denemeleri
+1804|Güçlü parola iste
+1805|Yeni ya da değiştirilen parolada en az on karakter, bir büyük harf, iki rakam ve bir simge (örneğin `!` ya da `$`) olmalıdır. Var olan parolalar değiştirilene kadar çalışmaya devam eder.
+1806|Kullanıcıların bir parola ipucu saklamasına izin verir. Onu yalnız personel, kullanıcı ekranında okuyabilir.
+1807|Giriş ekranları kişinin o cihazda oturumunu açık tutmayı önerir. Başında kimse olmayan bir bilgisayara oturan herkes o zaman hesabı kullanabilir.
+1808|Parolamı unuttum bağlantısı
+1809|Giriş ekranları, kullanıcıların parolalarını e-postayla sıfırladığı parolamı unuttum ekranına bağlantı verir.
+1810|Başarısız girişleri sınırla
+1811|*Giriş denemeleri* satırındadır. Başarısız girişleri ziyaretçinin adresi ve hesap için sayar, sınır aşılınca bir süre dışarıda tutar. Başarılı girişler hiç sayılmaz. *Başarısız deneme*, *Sayıldığı süre* (dakika), *Kilit süresi* (dakika) ve *Şu kadar sonra soru sor* ayarlarını belirleyin (o kadar hatadan sonra girişte basit bir aritmetik sorusu da yanıtlanmalıdır; 0 bunu kapatır). Ofisler ve okullar tek adresi paylaşır; insanlar dışarıda kalıyorsa deneme sayısını yükseltin ya da adresi izinli listeye ekleyin.
+1812|*Oturumlar* düğmesi açık oturumların listesini açar.
+1813|İki adımlı doğrulama ve geçiş anahtarları
+1814|Hangi rollerin parolalarından sonra kimlik doğrulama uygulamasından bir kod girmesi gerektiği: *Zorunlu değil (herkes kendi hesabında açabilir)*, *Yöneticiler*, *Yöneticiler ve tasarımcılar*, *Yöneticiler, tasarımcılar ve menajerler* ya da *Oturum açan herkes*. Zorunlu roldeki kişiler kurmadıysa sonraki girişlerinde kurmaları istenir. Ne seçerseniz seçin herkes onu kendi hesap sayfasından açabilir. Şifreleme anahtarı gerektirir; sitede yoksa kart bunu söyler (bkz. {Şifreleme anahtarı}).
+1815|Yalnızca geçiş anahtarıyla oturum açma
+1816|Giriş ekranlarında *Geçiş anahtarıyla oturum aç* düğmesi görünür. Cihazda doğrulanan (PIN, parmak izi ya da yüz) geçiş anahtarı kişiyi parolasız ve kodsuz içeri alır. Geçiş anahtarları hesap sayfasından eklenir.
+1817|Google, Microsoft ve Apple ile Giriş
+1818|Her sağlayıcı için bir anahtar. Sağlayıcıda kaydettiğiniz uygulama, istemci kimliği, gizli anahtarı ve sağlayıcıya vereceğiniz dönüş adresi Bağlantılar'da o sağlayıcının sayfasındadır; *Bağlantılar'da kur* oraya götürür, iş bitene kadar anahtarda *Kurulmadı* yazar.
+1819|Kurallar her sağlayıcı için aynıdır. Hesap, ona bağlı sağlayıcı hesabıyla, yoksa doğrulanmış aynı e-posta adresiyle bulunur. Personel girişi hiçbir zaman yeni hesap açmaz, kayıt ve üyelik sayfaları açar. İki adımlı doğrulama yine geçerlidir. Adımlar {Güvenlik} sayfasındadır.
+1820|Formlar ve spam
+1821|CAPTCHA
+1822|Oturum açmamış ziyaretçiler özel form, yorum ve kayıt gibi formları göndermeden önce bir denetimden geçmelidir: basit bir soru ya da anahtarları Bağlantılar'a girildiyse Cloudflare Turnstile veya hCaptcha. Oturumu açık kullanıcılar onu hiç görmez.
+1823|Ziyaretçileri StopForumSpam ile denetle
+1824|Form, yorum ya da kayıt kabul edilmeden önce ziyaretçinin IP adresi stopforumspam.com'a gönderilir, listede olan adres reddedilir. Hizmete ulaşılamazsa gönderim kabul edilir.
+1825|Form gönderim sınırları
+1826|*Ziyaretçi adresi başına* (saatte), *E-posta adresi başına* (günde) ve *E-posta alan adı başına* kaç gönderimin kabul edileceği. Bir fuar standındaki ya da ofisteki kişiler tek adresi paylaşır, öyle günlerde ilk sınırı yükseltin.
+1827|Engellenen e-posta adresleri
+1828|Hiçbir formdan kayıt olamayan ve giriş sağlayıcısı bağlayamayan tam adresler ya da alan adları (örneğin `tempmail.com`); adresi engellenen üye giriş yapamaz. Personel hesapları durdurulmaz.
+1829|Kayıt ve üyelik
+1830|Bir adresin hesabı olup olmadığı söylenmesin
+1831|Kayıt, formlar, ödeme, adres değişikliği ve sağlayıcıyla giriş o zaman her adrese aynı cevabı verir.
+1832|Kayıt kişi grubu
+1833|Kayıt e-posta adresi
+1834|Üye numarası etiketi
+1835|Üyelik kişi grubu
+1836|Üyelik e-posta adresi
+1837|Üyelere süre bitimi uyarısı gönder
+1838|Üyelikleri bitmeden önce üyelere e-posta gönderir. Üyelik işini gerektirir (bkz. {Zamanlanmış görevler}). *Konu* (sonuna üyenin bitiş tarihi eklenir), gönderilecek *Sayfa* ve *Kaç gün önce* alanlarını ayarlayın. Üyenin bitiş tarihini, uyarının gitmiş olacağı günden öncesine çekerseniz uyarı gönderilmez.
+1839|Denetim izi ve toplu silme
+1840|*Denetim izi* satırlarının kaç yıl saklanacağını belirler (*Satırları saklama süresi*). *Aç* {Denetim izi} ekranına götürür.
+1841|*Toplu silme* altında, kolayca geri alamayacağınız silmeler için iki anahtar durur.
+1842|Şifreleme anahtarı
+1843|*Şifreleme anahtarını sıfırla* yapılandırma dosyasında yeni bir anahtar oluşturur ve saklanan gizli bilgileri aynı kayıtta onunla yeniden kapatır. Anahtar bağlantılarınızın anahtarlarını, sağlayıcı olmadan saklanan kart numaralarını ve iki adımlı doğrulamanın anahtarlarını korur. Siteyi taşırken dosyayı saklayın. Sıfırlamadan sonra oturumu açık cihazların yeniden eşleşmesi gerekir; gönderilmiş bağlantılar ve basılmış kodlar, sertifikaların kodları da dahil, çalışmaz olur. PHP'nin OpenSSL eklentisini ister.
+1844|HTTPS, istek süzgeci, bot kuralı ve adres listeleri. Bu bölüm alanları listeler; güvenlik duvarının nasıl çalıştığı ve kaydının nasıl okunacağı {Güvenlik} sayfasında anlatılır.
+1845|HTTPS ve Güvenlik Başlıkları
+1846|Güvenlik başlıklarını gönder
+1847|Başka sitelerin çerçeve içinde göstermesini reddet
+1848|İçerik güvenliği politikası
+1849|*Kapalı*; *Yalnızca rapor* (tarayıcılar politikanın neyi reddedeceğini bildirir; buradan başlayın); ya da *Uygula* (politikada olmayan kaynaklar yüklenmez olur). *Politika*: yerleşik politika için boş bırakın ya da onu buraya yapıştırıp sitenizin ihtiyaç duyduğu kaynakları ekleyin. *Politika raporları* raporların listelendiği güvenlik duvarı kaydını açar.
+1850|Herkese açık Sistem Bilgisi sayfası
+1851|Sunucuyu, yazılım sürümlerini ve PHP'nin ayarlarını gösteren Sistem Bilgisi sayfasını herkesin açmasına izin verir. Kapalı tutun: o ayrıntılar saldırgana yardım eder, açıkken {Güvenlik Taraması} bunu kritik olarak bildirir. Kapalıyken onu yalnız oturumu açık bir Yönetici açar.
+1852|*Önemli:* Sitenin çalışan bir SSL sertifikası olduğunu karttaki uyarının *doğrulama* bağlantısıyla doğrulamadan Güvenli Mod'u açmayın. SSL, istek sunucunuza gelmeden bir vekil sunucuda ya da CDN'de bitiyorsa (örneğin Cloudflare'in "Flexible" SSL'i) sunucu düz HTTP görür ve Güvenli Mod sonsuz döngüde yönlendirir. Kart böyle bir vekil sunucu fark ederse onu güvenilen vekil sunuculara eklemeyi önerir.
+1853|Güvenlik duvarı ve sınırlar
+1854|Kart üstte bildirimler gösterebilir: sitenin önünde dış bir güvenlik duvarı ya da CDN bulunup bulunmadığı, güvenlik duvarının gördüğü kendi adresiniz, adresiniz yasaklı listesindeyse bir uyarı ve sitenin dışarıya giden isteklerde kendini nasıl tanıttığı.
+1855|Güvenlik duvarını kullan
+1856|Her isteği enjeksiyon, betik ve dizin gezinme saldırılarına karşı inceler, istek hızını sınırlar ve IP listelerini uygular.
+1857|Sızma testi araçlarını engelle
+1858|Arama motoru botlarını doğrula
+1859|*Sınırlar* satırı sayıları tutar:
+1860|İstek hızı sınırlama
+1861|Otomatik geçici yasaklar
+1862|Giriş denemelerinin ve form gönderimlerinin sınırları altlarında gösterilir; *Değiştir* onların Hesaplar ve Giriş içindeki satırını açar. Yapay zekâ tarayıcılarının ne yapabileceği {SEO › Yapay zekâ tarayıcıları} içinde ayarlanır.
+1863|Botlar
+1864|Arama motorları, sosyal medya bağlantı önizlemeleri, çalışma süresi izleyicileri ve ödeme sağlayıcısı dönüşleri tanınır ve hiç engellenmez.
+1865|Bilinmeyen botları engelle
+1866|İzin verilen botlar
+1867|Engellenen botlar
+1868|Her zaman engellenen ek tarayıcılar. Bir arama motorunun ya da ödeme sağlayıcısının önüne geçemezler. SEO kazıyıcıları zaten yerleşik ret listesindedir.
+1869|Adresler ve ülkeler
+1870|Adres listelerine öteki bütün kurallardan önce bakılır. CDN arkasında, CDN *Güvenilen vekil sunucular* altında listelendiyse ziyaretçinin gerçek adresiyle karşılaştırılırlar.
+1871|Aktif otomatik yasaklar
+1872|*Yasakları gör* güvenlik duvarının yasakladığı adresleri nedeni ve yasağın bitiş saatiyle listeler. *Kaldır* birini hemen kaldırır; kaydetmek onları silmez.
+1873|Ülkeler
+1874|*Kısıtlama*: *Kapalı*, *Listedeki ülkeleri reddet* ya da *Yalnız listedeki ülkeleri içeri al*; ülkeler iki harfli kodlarıyla yazılır. Panelin giriş ekranlarına, API'ye ve doğrulanmış arama motoru tarayıcılarına her ülkeden ulaşılır. İzleme modunda ret yalnız yazılır.
+1875|Güvenilen vekil sunucular
+1876|*Kayıt Saklama Süresi* güvenlik duvarı olaylarının kaç gün saklanacağı, *Kayıt Boyut Sınırı* kayıttaki en çok satır sayısıdır; aşılınca en eski satırlar atılır. *Güvenlik duvarı kaydını aç* kayda götürür.
+1877|*Düz metin engel günlüğü* reddedilen her istek ve otomatik yasak için, fail2ban'ın izleyebileceği bir dosyaya bir satır yazar; böylece kendi yönettiğiniz sunucu yasaklı adresleri ağ düzeyinde düşürebilir. *Günlük dosyası ve fail2ban* dosyanın yolunu, hazır bir süzgeci ve jail'i gösterir. Paylaşımlı hostingde kapalı bırakabilirsiniz.
+1878|Mağazanın nasıl sattığı, ödeme aldığı ve gönderdiği. Mağaza ekranları {Ticaret} ve {Ticaret (devamı)} sayfalarında anlatılır.
+1879|Kategorinin en üstünde *Ticareti Etkinleştir* durur. Mağazayı açar: ticaret menüleri, bileşenleri ve sitedeki özellikleri. Kapalıyken aşağıdaki ayarlar saklanır ama sitede hiçbir şey onları kullanmaz.
+1880|Sıradaki sipariş numarası
+1881|Ticaret e-posta adresi
+1882|Her sipariş makbuzunun bir kopyasını alır, mağaza ve muhasebe bildirimleri için de mağazanın adresidir. Birkaç kişiye haber vermek için yönlendirme adresi kullanın.
+1883|Çoklu para birimi
+1884|Ödeme sayfalarında vergiyi hesaplar ve gösterir (bkz. {Vergi Bölgeleri}). *Vergi muafiyetine izin ver* müşterilere ödemede bir vergi muafiyeti kutusu sunar, *Yalnızca belgesi olan müşterilere* onu sınırlar; *Vergi muafiyeti etiketi* kutunun yazısıdır.
+1885|Tablolarda Ürün Görsellerini Göster
+1886|Stok azaldı sayılan adet
+1887|Ürünün kaç adette azalmış sayılacağı. ERP'de kendi alt sınırı olan ürün panelde ona göre değerlendirilir; mağazadaki "Son 3 ürün" yalnız bu sayıya bakar. Boşsa hiçbir ürün kendiliğinden az sayılmaz. Sayıyı `config.php` belirliyorsa kutu onu yalnız gösterir.
+1888|Ücretsiz ürünler tek başına sipariş edilebilir
+1889|Kendi fiyatı 0 olan bir ürünün, örneğin bir numunenin, yanında ücretli ürün olmadan gönderilmesine izin verir. Teslimat yine ücretlidir. Bir teklifin ücretsiz verdiği ürün için yine ücretli bir ürün gerekir.
+1890|Fotoğraflı değerlendirmeler
+1891|Müşteriler ürün değerlendirmesine fotoğraf ekleyebilir.
+1892|Barkodlar
+1893|Ürün barkodlarını açar. *Varsayılan barkod türü*: Code 128, EAN-13, Code 39 ya da UPC-A.
+1894|Özel ürün alanlarının etiketleri
+1895|İade ve iptal
+1896|*Müşteriler hesaplarından iade talep edebilir* ve *Müşteriler kargoya verilmemiş siparişi iptal edebilir*; iade süresi ve dönüş kargosunu kimin ödeyeceği de burada. İade karşılığında değişim olarak gönderdiğinizin kargosu ücretsizdir; *Değişim siparişinin kargosunu ücretlendir* onu ödeme adımındaki ücrete çıkarır.
+1897|Etiketi yalnızca paket kontrol edildikten sonra oluştur
+1898|*Etiketler* altında: kargo etiketi paket kontrol edilene kadar bekler.
+1899|Ödeme yöntemleri
+1900|Her ödeme yolunun başında anahtarı durur. Ödeme hizmetinin anahtarları Bağlantılar'daki sayfasında yazılır; kart *Bağlı* ya da *Bağlı değil* gösterir ve oraya götürür. Anahtarları girilmemiş sağlayıcı seçilemez.

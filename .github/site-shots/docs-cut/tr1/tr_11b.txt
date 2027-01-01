@@ -1,0 +1,100 @@
+2301|Bağlı sağlayıcının bir *Bağlantıyı kes* düğmesi vardır, örneğin *Google Bağlantısını Kes*. Bağlantı e-posta adresine değil sağlayıcının hesabına bağlıdır, bu yüzden buradaki e-postayı değiştirmek onu kaldırmaz. Yalnız o yoldan giriş yapan hesap önce bir parola almalıdır.
+2302|*Oluştur* ya da *Kaydet* düğmesine tıklayın. Oluşturduktan sonra bir bildirim parola bağlantısının e-postayla gönderilip gönderilmediğini söyler ya da iletmeniz için bağlantıyı gösterir. Düzenleme ekranında *Sil*, onay aldıktan sonra hesabı kaldırır (kişi kaydını kaldırmaz).
+2303|CSV dosyasından ya da tablodan (`.xlsx`, `.ods` ya da `.xls`, en çok 2 MB) birçok kullanıcıyı birden oluşturmak için kullanıcı listesinde *İçe Aktar* düğmesine tıklayın. İçe aktarılan her kullanıcı için bir kişi oluşturulup ona bağlanır. Hepsi aynı rolü ve yetkileri alır.
+2304|Kişi içe aktarıcısının bütün kişi sütunları eklenebilir: `opt_in`, `salutation`, `first_name`, `last_name`, `suffix`, `nickname`, `company`, `title`, `department`, `office_location`, iş ve ev adresi ile telefon sütunları, `mobile_phone`, `website`, `lead_source`, `description`, `member_id`, `expiration_date` (`yyyy-mm-dd`), `affiliate_approved`, `affiliate_name`, `affiliate_code` ve `affiliate_commission_rate`. `opt_in` varsayılan olarak `1`, `affiliate_approved` `0` olur. Evet ya da hayır yazılan `use_assistants` sütunu *Asistanları kullanabilir* seçeneğini kişi kişi ayarlar; boş hücre ekrandaki anahtara uyar.
+2305|Kullanıcılarınızın bulunduğu dosya. Birkaç sayfası olan çalışma kitabında hangisinin okunacağı sorulur. CSV dosyasından ş, ñ ya da é gibi harfler bozuk geliyorsa kaydedildiği *Karakter seti* değerini seçin.
+2306|İçe aktarılan her kullanıcıya kullanıcı adını ve parola belirleme bağlantısını gönderir. Kapalı bırakırsanız giriş sayfasındaki *Parolamı Unuttum* ile belirleyebilirler.
+2307|*Kullanıcılar › Oturumlar* ekranını açın (*Site Ayarları › Hesaplar ve Giriş* içindeki *Oturumlar* düğmesi de açar). Ekran bütün hesapların açık oturumlarını listeler. Kendi oturumlarınızda ve rolü sizinkinden düşük hesaplarınkinde işlem yapabilirsiniz; Yöneticiler hepsinde yapabilir.
+2308|Dış bir sağlayıcıyla (Google, Microsoft ya da Apple) giriş yapabilen hesaplar; *Kullanıcı*, *E-posta*, *Rol*, *Bağlı hesap* (hesabın kendi parolası yoksa *Yalnız Google*) ve açık *Oturumlar* sayısıyla. Bağlantı bütün oturumlardan uzun yaşar; kullanıcının düzenleme ekranında kaldırmak için *Yönet* düğmesine tıklayın.
+2309|*Site Ayarları › Hesaplar ve Giriş* içinde *Hesap başına cihaz sınırla* açıksa hesapta en çok *Hesap başına en fazla cihaz* kadar cihazdan oturum açılabilir. Sınırı aşan giriş *Çok fazla açık cihaz* ekranını açar; orada *Diğerlerinden çık ve devam et* (en eski oturumlar kapatılır) ya da *İptal Et* sunulur. *Sınır doluyken yeni girişi reddet* seçiliyse bu teklif yapılmaz, giriş reddedilir. Kilitli oturumlar bu yolla hiç kapatılmaz. Bu ayarlar ve üyelerin kendi hesap sayfasında gördüğü hesap güvenliği seçenekleri için bkz. {Güvenlik}.
+2310|Kurtarılan sepetler
+2311|Ticaret açıksa *Dönüşümler* sekmesi hatırlatmalarınızın insanları geri getirip getirmediğini de gösterir. Sepet, başlatıldıktan altı saat sonra terk edilmiş sayılır.
+2312|Rakam
+2313|Neyi sayar
+2314|Terk edilen sepetler
+2315|O altı saat içinde sipariş edilmemiş sepetler.
+2316|Ulaşıldı
+2317|Mesaj gönderilen ya da sayfada teklif gösterilen terk edilmiş sepetler.
+2318|Geri döndü
+2319|Müşterisi bağlantıyı açan ya da teklifi kullanan sepetler.
+2320|Kurtarıldı
+2321|Son mesajdan sonraki yedi gün içinde sipariş edilen sepetler.
+2322|Kurtarılan ciro
+2323|O siparişlerin tutarı, sonradan iade edilenler düşülmüş olarak. İptal edilen sipariş sayılmaz.
+2324|İki tablo rakamları böler: biri kanala (e-posta, WhatsApp, SMS, sayfadaki teklif), öteki mesaja göre. Sepet terk edilince başlayan {kampanya profili} ve {otomasyon akışı} orada kendi adlarıyla durur. Müşteri iki hatırlatma aldıysa sipariş sonuncusuna yazılır.
+2325|*Kurtarmayı ne zayıflatıyor*, rakamlar değiştirebileceğiniz bir şeye işaret ettiğinde görünür: e-posta adresi ya da onayı olmayan müşteriler, bir günden geç giden ilk mesaj, stokta olmayan bir ürün.
+2326|Bu ekran kayıtlı ziyaretçi raporlarını listeler. Ana menünün *Ziyaretçiler* panelindeki ya da Ziyaretçiler ekranındaki *Kayıtlı raporlar* ile açılır. Raporlar ortaktır: bu bölümü kullanabilen herkes bütün raporları görür ve çalıştırabilir, yani meslektaşlarınız için rapor hazırlayabilirsiniz. Başkasının dayandığı bir raporu değiştirirken dikkatli olun.
+2327|Çalıştırmak için rapora tıklayın.
+2328|*Web Sitesi Analitiği* dış analiz hizmetinizi yeni sekmede açar. Düğme yalnız Bağlantılar'daki Google Analytics sayfasında *Web Sitesi Analizi URL'si* girildiyse görünür.
+2329|Raporu silmek için açın, *Rapor ayarları*, sonra *Sil* düğmesine tıklayın. Rapor silmek ziyaret verilerini hiçbir zaman silmez.
+2330|Ana menünün *Ziyaretçiler* panelinde *Ziyaretçi Raporu Oluştur*, *Potansiyel müşteri kaynakları* ve ayarlandıysa *Web Sitesi Analitiği* de vardır. Sipariş raporlarını görebiliyorsanız {Tüm Sipariş Raporları}, *Sipariş Raporu Oluştur* ve nakliye açıksa {Nakliye Raporu} ekranlarına da götürür. Pano'daki *Ziyaretçi Özetleri* ve *Çevrimiçi Etkileşim* kartları çabucak bir bakış verir (bkz. {Pano}).
+2331|Ziyaretler yalnız *Site Ayarları › Ziyaretçiler ve Gizlilik › Ziyaretçi takibi* altında *Ziyaretleri kaydet* açıkken yazılır (bkz. {Site Ayarları}). Takip kapalıyken raporlar çalışmaya devam eder ama yeni ziyaret eklenmez.
+2332|`https://www.example.com/offer?t=spring-mail` gibi bir bağlantının izleme kodu. Kod ziyaretçinin tarayıcısında, ziyaretçi takibi ayarlarındaki *İzleme kodunu hatırlama süresi* kadar gün saklanır; yeni kod eskisinin yerine geçer. Ziyaretçinin verdiği her sipariş aynı kodu taşır.
+2333|Yeni rapor son 30 günün sonuçlarıyla açılır. Başlığın altındaki *Hazır raporlar* sizin için hazırlanmış birini açar: *Zamana göre ziyaretçiler*, *Kaynağa göre ziyaretçiler*, *Giriş sayfasına göre ziyaretçiler* ve *Ülkeye göre ziyaretçiler*. Kendi raporunuzu yapmak ya da kayıtlı birini değiştirmek için *Rapor ayarları* düğmesine tıklayın. *Kaydet* gördüğünüzü rapor olarak saklar.
+2334|Rapor ayarları
+2335|Rapora en çok 100 karakterlik bir *Ziyaretçi Raporu Adı* verin; ad tek olmalıdır. *Özetle* ziyaretleri en çok üç düzeyde gruplar: ilki, *ve sonra* ve *ve son olarak*. Her düzeyin bir *sırala* seçimi vardır: *alfabe*, *ziyaretçi sayısı*, *sayfa görüntüleme sayısı* ya da *sipariş toplamı*. Daha az düzey için *-Hiçbiri-* seçin. Yeni rapor *Yıl*, sonra *Ay*, sonra *Gün* ile özetlenir.
+2336|Ziyaret
+2337|*Yıl*, *Ay*, *Gün* (başladığı zaman), *Site Arama Terimleri* (ziyaretçinin sitenizde aradıkları), *Cihaz* ve birkaç para birimi açıksa *Para Birimi*.
+2338|Nereden geldi
+2339|*Kaynak*, *Mecra*, *Kampanya*, *Terim*, *İçerik*.
+2340|Ne yaptı
+2341|İzleme kodunda ziyaretçi takibi ayarlarındaki *Ücretli izleme kodu işareti* geçen ziyaret *Tıklama Başına Ödeme*, tanınan bir arama motorundan gelen ziyaret *Organik* sayılır, ötekiler ikisi de değildir. *Cihaz* ziyaretleri tarayıcı kimliğine bakarak masaüstü, mobil ve tablet olarak ayırır.
+2342|Raporu belli ziyaretlerle sınırlamak için *Filtreler* altında *Filtre Ekle* düğmesine tıklayın. Her filtre satırında şunlar vardır:
+2343|*Değer*: karşılaştırılacak değer. Değerleri belli alanlar bir seçim listesi sunar, örneğin ilk ya da tekrar ziyaret, arama motorlarının ve para birimlerinin listesi.
+2344|Sonuçların üstünde dönemi seçersiniz: *Bugün*, *Dün*, *Son 7 gün*, *Son 30 gün*, *Son 90 gün*, *Bu ay*, *Geçen ay* ya da kendi iki tarihiniz. Raporda *Tarih* filtresi varsa tarihlere filtre karar verir ve dönem seçimi gizlenir.
+2345|Önce birkaç rakam ve bir grafik, sonra tablo gelir. Her grup satırı ve alttaki *Genel Toplam* satırı şunları gösterir:
+2346|*Sipariş Tutarı*, *Sipariş Tutarı %* ve *Ziyaretçi başına sipariş tutarı*.
+2347|Her ziyaret ziyaretçi tablosuna bir satır yazar. Kalabalık sitede bu eskiden milyonlarca satırı ve bir gigabaytın büyük kısmını bulurdu; bu yüzden Pinegrap ziyaretçi kayıtlarını belli bir süre saklar, eskilerini kendiliğinden kaldırır. Yönlendiren her adres ve her tarayıcı ortak bir listede bir kez saklanır, ziyaretçi kayıtları ona numarasıyla başvurur, böylece yeni kayıt yarı kadar yer tutar; güncellemeden önce yazılan kayıtlar saklama süresi onları kaldırana kadar kendi kopyalarını korur. Ziyaretçi kayıtları ay başına bir bölümde tutulur; saklama süresinden eski ay bir kerede kaldırılır ve disk alanı boşalır. Bölümlemesi olmayan veritabanı sunucularında eski kayıtlar önceki gibi küçük adımlarla kaldırılır. Ziyaretin IP adresi 30 gün sonra kaydından silinir, kaydın kendisi, kaynağı ve rakamları raporlarda kalır; süre Site Ayarları › Ziyaretçiler ve Gizlilik › Ziyaretçi takibi altında ayarlanır (*IP adreslerinin silineceği süre*), 0 adresi kayıt durdukça saklar. Veritabanı Motoru ekranındaki Ziyaretçi kayıtları kartı listede kaç farklı değer bulunduğunu gösterir.
+2348|*Her günün günlük özetini tut* (başta açık): bir günün kayıtları silinmeden önce o gün yönlendirene, arama motoru ve arama terimlerine, ücretli ya da organik oluşuna, giriş sayfasına, ilk ya da tekrar ziyaret olmasına, izleme ve ortaklık kodlarına, beş UTM alanına, forma, ülkeye, ile, şehre, site arama terimlerine, para birimine ve cihaza göre toplanır. Ziyaretçi raporu ve API o günleri özetten saymaya devam eder. Toplamlar tam kalır; her gün için her gruplamanın en yüksek 100 değeri adıyla saklanır, kalanlar "(diğer değerler)" olarak birlikte sayılır. Özet kapalıysa kaldırılan günler ziyaretçi raporundan gider. Pano grafikleri kendi saatlik toplamlarından çizilir ve iki durumda da bütün günleri korur.
+2349|*Sistem Araçları › İşler › Veritabanı Motoru* ekranında bir *Ziyaretçi kayıtları* kartı vardır: kayıt sayısı, tablonun boyutu, boş alanı, en eski kayıt, saklama süresi, günlük özetin nereye geldiği ve son temizlik. Altlarında kaç kaydın süreden eski olduğu ve yaklaşık ne kadar yer tuttuğu yazar. Kart her rakamın nereden geldiğini söyler: kayıtlar sayılır (bir milyondan çok kaydı olan tabloda veritabanı sunucusunun tahmini "yaklaşık" işaretiyle gösterilir), dosya boyutu tablonun dosyasından okunur, veritabanı sunucusu bildirir ya da siteden ikisine de ulaşılamıyorsa istatistiklerinden tahmin edilir.
+2350|Sistem Durumu'nda bir *Ziyaretçi Kayıtları* satırı vardır; tabloda 2 milyondan çok kayıt varsa ya da 512 MB'tan fazla yer tutuyorsa sarıdır. Puanı değiştirmez.
+2351|Search Console hangi aramaların insanları siteye getirdiğini, sayfalarının Google'da ne sıklıkla ve hangi sırada gösterildiğini söyler. Ziyaretçi raporları gelenleri, Search Console onlardan önceki aramaları sayar. Ana menünün *Ziyaretçiler* panelindeki *Search Console ayarları* ile açılır. Ziyaretçi raporlarını görebilen herkes rakamları görür; siteyi yöneticiler, tasarımcılar ve menajerler bağlar ve bağlantıyı yönetir.
+2352|Pinegrap Google Search Console'u siteye bağlı bir Google hesabı üzerinden okur, bu yüzden önce {Bağlı hesaplar} içinde Google uygulaması kurulmalıdır.
+2353|`seo_search_job.php` işi yeni rakamları her gün indirir. Siteyi bağlamak onu *Google Search Console* adıyla {Zamanlanmış görevler} içindeki *İşleri genel işle birlikte çalıştır* listesine ekler; o kapalıysa cron işi olarak zamanlayın. Google son günlerini düzelttiği için her çalışma elindeki son günden üç gün öncesinden yeniden okur, on altı aydan eski rakamlar silinir. Alan adı mülkünde yalnız bu sitenin adresleri sayılır. *Şimdi indir* onu hemen çalıştırır, *Site haritasını yeniden gönder* site haritasını yeniden gönderir.
+2354|Terim küçük harfle, ziyaret başına günde bir kez sayılır. Oturumu açık personel, tarayıcı botlar ve betikler sayılmaz; üyeler ve oturumu kapalı ziyaretçiler sayılır. Ziyaretçi arama sonuçları bileşenindeki bir sonucu açınca sonuç tıklaması sayılır; eski Arama Sonuçları sayfası yalnız aramaları sayar. Yalnız terimler ve günlük toplamlar saklanır, ziyaretçiyle ilgili hiçbir şey saklanmaz; bu yüzden ziyaretçi takibi açık olsa da olmasa da sayılırlar. 400 gün saklanırlar.
+2355|*Eskiden adı Görsel Sayfa Düzenleyici'ydi.* Eski adla yaptığınız sayfalar stüdyoda olduğu gibi açılır.
+2356|Ana menüdeki *Sayfa Tasarım Stüdyosu* {ana ekranı} açar. Aynı panelde *Boş Başla*, *HTML / ZIP İçe Aktar*, *Şablondan Seç*, *Çeviriler*, *Deneyler* ve *Paketler* vardır.
+2357|Tasarımın menüsünde *Sil* ya da düzenleyicinin araç çubuğunda *Sil* (çöp kutusu) seçin. *Tasarımı Sil* onayı tasarımın adını ve kaç sayfasının Geri Dönüşüm Kutusu'na taşınacağını söyler; düzenleyicide kaç klasörün onu varsayılan tasarım olarak kullandığını da yazar. *Evet, sil* düğmesine tıklayın. Tasarım sayfalarıyla birlikte dosya yöneticisinin Geri Dönüşüm Kutusu'na gider; orada sayfa sayısıyla birlikte *Sayfa Stili* olarak listelenir.
+2358|Ekranın üstünde yöneticiler ve tasarımcılar için *Ortak bileşenler ve sistem widget'ları* düğmesi vardır. Sitedeki bütün {ortak bileşenleri} ve {sistem bileşenlerini} gösteren bir panel açar. Bunlar tek bir tasarıma ait değildir: tasarım silinince kalırlar. Hiç yoksa panel boştur.
+2359|Taslakta *Kaydet* sayfayı siteden uzak tutar, *Yayınla* siteye koyar. Zaten sitede olan sayfada yalnız *Yayınla* vardır. Kaydetmek siteye yalnız açık sayfayı yazar; ziyaretçilerin görebildiği başka sayfaları da değiştirdiyseniz mesaj kaçının *Yayınla* beklediğini söyler.
+2360|*Resimler*: Dosya Yöneticisi'nden seçmek için çift tıklayın. Sağ tık menüsündeki *Yapıt Tuvalinde Düzenle* {Yapıt Tuvali} ekranını açar.
+2361|Öğenin arka planı bir katman listesidir: *Renk ve arka plan* bölümündeki *Arka plan katmanları*. *Katman ekle* ötekilerin önüne bir Renk, Geçiş ya da Resim katmanı ekler, bir öğede en çok sekiz. Ayarlarını açmak için katmana tıklayın; sırayı değiştirmek için tutamacından sürükleyin ya da Alt ile Yukarı veya Aşağı tuşuna basın. Tema rengi olan *Arka Plan Rengi* bütün katmanların altında kalır.
+2362|Yapıt Tuvalinde Düzenle
+2363|Öğenin resmini {Yapıt Tuvali} ekranında açar.
+2364|Açık sayfayı kaydeder. Taslak siteden uzak kalır, sitedeki sayfa hemen yayına girer. Sitedeki öteki değişmiş sayfalar Yayınla'yı bekler
+2365|*Etiket*: grubu katlamak ya da açmak için tıklayın, adını değiştirmek için çift tıklayın. Menüsünde (⋮ ya da sağ tık) *Grubu yeniden adlandır*, *Grup rengi* (gri, mavi, kırmızı, sarı, yeşil, pembe, mor, camgöbeği ya da turuncu), katlanmışken *Grubu şeritte aç* ve grubu kaldırıp sayfalarını oldukları yerde bırakan *Grubu dağıt* vardır.
+2366|Sosyal ağ düğmelerinin nerede görüneceği: *Sol Üst*, *Sağ Üst*, *Sol Alt*, *Sağ Alt* ya da *Devre dışı*. Yalnız *Site Ayarları › Özellikler* içinde sosyal ağlar açıksa görünür.
+2367|*Ortak Bölge*, *Tasarımcı Bölgesi*, *Dinamik Bölge*, *Menü*, *Menü Sırası*, *Reklam Bölgesi*, *Etiket Bulutu*, *Mobil Geçiş*, *PDF*: *Eski* olarak işaretlidir. Sitede çalışmaya devam ederler ama yeni tasarımlarda aynı şeyi {ortak bileşen} olarak yapın: bir kez tasarlanır, bütün sayfalarda birlikte güncellenir. Klasik bölgelerin kendisi için bkz. {Tasarım}. Sayfada zaten duran menü, menü sırası, reklam bölgesi, etiket bulutu, giriş, sepet ya da yorum bloğu tasarladığınız bir bileşene dönüşebilir: seçin ve panelinde *Tasarlanabilir yap* düğmesine basın. İçeriği bugün nerede düzenleniyorsa orada kalır.
+2368|Bu yerleşim
+2369|Görünüş ve metinler her yerde bileşeninki olarak kalırken yalnız bu yerin ne göstereceği: ek *Filtreler*, bir *Ürün Grubu*, *Kayıt sayısı* ya da *Etkinlik sayısı*, başka bir sıralama, başka *Takvimler*, *Menü* ya da *Reklam Bölgesi*. Bir şey listeleyen türlerde görünür.
+2370|Düzenleme yetkisi olan kullanıcılar canlı sitede bileşenlerin gösterdiği ürünlerde, ürün gruplarında, form kayıtlarında ve yorumlarda bir düzenleme düğmesi görür; düğme kaydın düzenleme ekranını açar, sonra sayfaya döner.
+2371|Aylık, haftalık, günlük ya da yaklaşan etkinlikler; rezervasyonuyla tek bir etkinlik.
+2372|*Randevu*
+2373|Ziyaretçiler bir hizmeti boş bir saate ayırtır.
+2374|*Sipariş Formu*
+2375|Bir grubun birkaç ürününü sepete tek seferde koyar.
+2376|*Favoriler*
+2377|Ziyaretçinin kalple kaydettiği ürünler.
+2378|Ödemenin tamamı tek sayfada: adresler, nakliye, ödeme ve sipariş.
+2379|*Teslimat Adresi ve Varış*, *Nakliye Yöntemi*, *Fatura Bilgileri*, *Sipariş Önizleme*
+2380|Her biri bir sayfa olmak üzere adım adım ödeme.
+2381|*Hesap E-postası*
+2382|Sayfa olarak tasarlanan hoş geldiniz ve parola sıfırlama e-postaları.
+2383|*Ortaklık Kayıt Formu*
+2384|Ortaklık programınıza başvuru.
+2385|*Yorumlar*, *Son Yorumlar*
+2386|Sayfanın yorumları kendi düzeninizde; öteki sayfaların en yeni yorumları.
+2387|*Klasör Görünümü*, *Fotoğraf Galerisi*
+2388|Klasörün sayfaları ve dosyaları; alt klasörler albüm olarak, resimleri.
+2389|*Menü*, *Menü Sırası*, *Reklam Bölgesi*, *Etiket Bulutu*
+2390|Klasik bölgeler, sizin düzeninizle.
+2391|*Veri*
+2392|Veri tablosu; satırlar, grafik ya da JSON olarak.
+2393|*Google Yorumları*
+2394|İşletmenizin Google'daki puanı ve yorumları.
+2395|*Erişilebilirlik Beyanı*
+2396|Gece denetiminin güncel tuttuğu beyan.
+2397|İlk kayıtları atla
+2398|Listeyi bu kadar kayıttan sonra başlatır, örneğin en yenisini zaten gösteren bir kutunun yanında.
+2399|Adresteki sayfa numarası
+2400|Bir sayfadaki iki liste normalde sayfalarını birlikte çevirir. Bu listeye kendi adını verin (harf, rakam, alt çizgi), tek başına döner.

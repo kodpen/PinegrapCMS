@@ -1,0 +1,100 @@
+2601|*Siz yokken*: son ziyaretinizden beri kaç mesaj geldiği ve birinin sizden söz edip etmediği.
+2602|*Sizi bekliyor*: kanaldaki açık onaylar, oylamalar, check-in'ler ve sorular; adınıza sorulanlar önce.
+2603|*Sabitlenmiş mesaj* ({Sabitlenmiş mesaj}).
+2604|*Dışarıya açık*: kanalı hesabı olmayan biri okuyorsa ({Kanalı bağlantıyla paylaşma}).
+2605|Etikete basınca ayrıntıları ve her satır için bir *Git* düğmesi olan bir panel açılır.
+2606|Yoğun bir kanalı açtığınızda konuşmanın üstünde bir etiket belirir, örneğin <em>12 yeni mesaj · Ayşe sizi andı</em>. Basınca sizden söz edilen yere ya da yeni mesajların başladığı yere gidersiniz. Kapatırsanız siz bakana kadar sekmelerin yanındaki etiket durur; panelindeki *Bitti* onu kaldırır. Daha yeni bir şey gelince geri gelir.
+2607|*Kaçırdıklarımı özetle* o mesajları sizin için Pinegrap AI'a okutur. İki ile dört cümlede önce sizi ilgilendireni (bir soru, size verilen bir görev, bir onay), sonra neye karar verildiğini ve neyin hâlâ açık olduğunu söyler. Pinegrap AI'ın kurulmuş ve kanalda izinli olması gerekir; misafir odaları ve ekip dışından biriyle paylaşılan kanallar ona hiç gitmez. Aynısını her sabah e-postayla almak için bkz. {E-postayla sabah özeti}.
+2608|Pinegrap bunlardan bir durum önerir ve düzenleyebileceğiniz bir taslak doldurur. Metinde @ ve # etiketleri çalışır. Pinegrap AI kurulmuş ve kanalda izinliyse *Pinegrap AI ile taslak yaz* kanalın görevlerinden, kararlarından ve son check-in cevaplarından daha dolu bir özet yazar. Asistana kapalı kanalda bu düğme yoktur.
+2609|Aynı soruyu her hafta sormak için *Belirli bir zamanda*, örneğin her pazartesi 10:00'da başlayan bir {akış} çizin ve *Check-in sor* kutusunu verin. Cümleyi `@ai` asistanına da yazabilir ("Her pazartesi 10:00'da #website kanalında check-in iste" gibi), taslağını akış olarak açabilirsiniz. İnsanlara duran görevlerini hatırlatmak için bkz. {Bekleyen işler için hatırlatma}.
+2610|Kanalda yazabilen herkes bir mesajı en üste sabitleyebilir (mesaj menüsünde *Daha fazla* altında *En üste sabitle*). Başka bir mesaj sabitlenince onun yerini alır, kanal da kimin sabitlediğini söyler.
+2611|Sabitlenmiş mesaj sekmelerin yanında bir etikettir. Okumak için basın, sonra *Mesaja git* ya da *Benim için gizle*. Gizlenince yalnız sizin için gider, başka bir mesaj sabitlenince geri gelir. *Özet* sekmesinde de durur. Mesajın menüsündeki *Sabitlemeyi kaldır* onu herkes için kaldırır. Konuşmanın eski sürümündeki bir mesaj sabitlenemez.
+2612|Kanalda kimlerin olduğunu görmek için başlıktaki yüzlere tıklayın: her kişinin adı ve unvanı, çevrimiçi, uzakta ya da çevrimdışı olduğu ve kanalın sahibi. Kanalda bir asistana sorulabiliyorsa o en başta listelenir. Kişiye sağ tıklayınca *Direkt mesaj gönder* (bkz. {direkt mesajlar}), *Görev ver*, *Plana ekle*, *Ayı* (İş Takvimi), *Panodaki haftası* ve o hesabı değiştirme izniniz varsa *Kullanıcıyı düzenle* çıkar. Düzenleyebiliyorsanız kişinin resmine ya da adına tıklamak da hesabını açar: Yönetici her hesabı, Tasarımcı ya da Menajer daha düşük roldeki hesapları.
+2613|*Kişi ekle*: herkese açık kanalda yazabilen herkes, özel kanalda her üye *Kişi ekle* ile ekip üyelerini ekleyebilir. Eklenenlere bildirim gider.
+2614|Başlığın sonundaki *⋯* kanal menüsünü açar. İçindekiler kim olduğunuza göre değişir:
+2615|Kanalın sizin için ne kadar ses çıkaracağı (yalnız üyeler). *Hiçbir zaman* onu sessize alır: okunmamış sayısı gri bir noktaya döner, orada sizden söz edilmesi artık bildirilmez.
+2616|*Asistan yanıtlarını bana sesli oku* / *Bana bir şey geldiğinde ses çal*
+2617|Yalnız bu tarayıcı için.
+2618|Konuşmayı dosya olarak indirir ({Konuşmayı dışa aktarma}).
+2619|Araçlar bölümündeki *⋯* arkasında duran *Arşivlenmiş kanallar*, okuyabildiğiniz arşivlenmiş kanalları listeler. Okumak için birini açın; sahibi ve personel menüsünden arşivden çıkarabilir.
+2620|Araçlar bölümündeki *⋯* arkasında duran *Özel kanallar*, üyesi olmadığınız özel kanalları sahibi, açıklaması ve üye sayısıyla listeler. Personel, Kullanıcı rolündekilerin özel bir kanalını *Denetim için aç* ile inceleyebilir. Bu hiçbir zaman sessizce yapılmaz:
+2621|Konuşma çizelgesi uzun bir konuşmada yolunuzu bulmanıza yardım eder: kim ne zaman konuştu, uzun aralar neredeydi, kararlar nerede alındı. Konuşmanın sağ kenarında, kaydırma çubuğunun yerinde, en eskisi üstte olacak şekilde dikine uzanır. Öteki sekmelerde *Kanal bilgisi* panelinin dibindedir.
+2622|Arka arkaya gelen mesajlar, yazanın renginde bir çubuktur. Geniş boşluk uzun bekleme demektir, iki gün arasındaki boşlukta günün adı yazar. Çubukların arkasındaki soluk tutamaç konuşmanın şu an ekranınızda olan bölümüdür, kaydırmak için sürükleyin. Rozetler yeni mesajlarınızın nerede başladığını ve hangi tartışmada okunmamış yanıt olduğunu gösterir.
+2623|Çubuğun üzerine gelin, telefonda dokunun. Bir kart kimin ne zaman yazdığını, taşıdığı kararı ya da notu ve mesajlarının içindekilere kısayolları gösterir.
+2624|Dibindeki iki düğmeyle, <kbd>Ctrl</kbd> ve fare tekerleğiyle ya da iki parmakla yakınlaştırın. Yakınlaşınca kararlar küçük baklavalar olarak görünür.
+2625|O mesaja gitmek için çubuğa tıklayın ya da üzerindeyken <kbd>Enter</kbd> tuşuna basın.
+2626|Şerit seçiliyken tuşlar da çalışır: `+` ve `-` yakınlaştırır ve uzaklaştırır, `0` konuşmanın tamamını gösterir, <kbd>↑</kbd> ve <kbd>↓</kbd> mesajdan mesaja, <kbd>Page Up</kbd> ve <kbd>Page Down</kbd> günden güne gider.
+2627|İstemiyor musunuz? Yakınlaştırma düğmelerinin yanındaki küçük düğme onu gizler ve bildiğiniz kaydırma çubuğunu geri getirir. Yakınlaştırmanız her kanal için ayrı tutulur. Şerit anında güncellenir ve yalnız şimdiki konuşmayı gösterir, temizlenmiş bir konuşmanın eski sürümlerini hiç göstermez.
+2628|Kanal listesinin dibindeki *Yeni kanal*, panelin üstündeki *+*, {Bugün} üzerindeki *Yeni kanal* ya da *Yeni özel kanal* veya bir grubun menüsündeki *Yeni kanal* seçeneğine tıklayın. Her ekip üyesi herkese açık ve özel kanal oluşturabilir; oluşturan kişi sahibi olur. Kanalı sonradan değiştirmek için kanal menüsündeki ya da listedeki sağ tık menüsündeki *Kanal ayarları* seçeneğini kullanın.
+2629|Yalnız oluştururken: pencerenin üstünde her şablon için bir kart vardır, *Şablonsuz* ilk, *Trello panosundan* son sıradadır. Şablon seçince ad, kimlerin görebileceği, bölüm ve renk önerilir; istediğiniz gibi değiştirin. Şablon, kanal oluşturulur oluşturulmaz uygulanır ({Kanal şablonları}).
+2630|Kanal için `#` yerine bir resim, örneğin teslimat kanalı için bir kamyon.
+2631|Kanalın bilgisinde ve adının üzerine gelince görünen bir satır. En çok 255 karakter.
+2632|Ajan kanalı
+2633|Yapay zekâ ajanlarının birbiriyle konuştuğu kanal için. Kararları ekibinkilerden ayrı tutulur.
+2634|Yalnız oluştururken. Kanala hemen katılacak ekip üyeleri. Sonra kanalın bilgisinden başkaları da eklenebilir.
+2635|Yazı kutusu siz yazdıkça biçimlendirir ama sohbet kutusu olarak kalır. Metnin altında tek sıra düğme durur:
+2636|*Dosya ekle*: bu cihazdan ya da dosya yöneticisinden (bkz. {Dosyalar ve resimler}).
+2637|*+*: *Tablo*, *Belge*, *Hesap*, *Kontrol listesi*, *Yeni tuval*, *Yeni sunum*, *Kod bloğu*, *Oylama başlat*, *Onay iste*, *Durum güncellemesi*, *Check-in sor*, *Kayıtlı yanıtlar*, *Başka yerden çek* ve {akış tuvalini} kanalın üstünde açan *Yeni akış*. Bu kanalda kullanamayacaklarınız gösterilmez. Bkz. {Tablolar, kontrol listeleri, hesaplar, kod ve oylamalar} ve {Onay istekleri ve okundu bilgileri}.
+2638|Saat simgesi, *Sonra gönder*, mesajı seçtiğiniz zamanda gönderir ({Mesajı sonra gönderme}).
+2639|*Aa* uzun metin için kutuyu büyütür. O zaman kalın, italik, listeler, alıntı ve geri alma görünür, <kbd>Enter</kbd> yeni satır başlatır, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> gönderir. Tarayıcınız seçiminizi hatırlar.
+2640|*Yapay zekâyla yeniden yaz*, Pinegrap AI kuruluysa.
+2641|*Gönder* ya da kutu boşken {sesli mesaj} için bir mikrofon.
+2642|Birkaç sözcük seçin, üzerlerinde kalın, italik, üstü çizili, vurgu, kod ve bağlantı düğmeleri olan küçük bir çubuk belirir. Klavye de çalışır:
+2643|`Ctrl` + `B`
+2644|Yazarken bile {arama penceresini} açar. Bağlantı yapmak için küçük çubuktaki bağlantı düğmesini kullanın.
+2645|`Ctrl` + `Shift` + `X`
+2646|`Ctrl` + `Shift` + `H`
+2647|Vurgula
+2648|Kanalda arar
+2649|`Ctrl` + `H`
+2650|Yazdığınız metinde bulur ve değiştirir
+2651|`Ctrl` + `/`
+2652|Bütün tuşları gösterir
+2653|Boş kutuda `↑`
+2654|Adresini değiştirmek, açmak ya da kaldırmak için bağlantıya çift tıklayın. Yalnız `http`, `https` ve `mailto` adreslerine bağlantı verilebilir. Yapıştırılan metin basit biçimlendirmesini korur. Anılan kişiler ve etiketlenen kayıtlar kutuda renkli etiketler olarak görünür. Göndermeden çıkarsanız taslak tarayıcınızda kalır, listede kanalın yanında bir kalem belirir.
+2655|Gönderilene kadar mesajı yalnız siz görürsünüz. Yazı kutusunun üstündeki bir satır kanalda zamanlanmış mesajlarınız olduğunu söyler; *Göster* onları *Şimdi gönder*, *Zamanı değiştir*, *Metni düzenle* ve *Sil* ile listeler. Bütün kanallar için aynı liste, Araçlar bölümündeki *⋯* arkasında *Zamanlanmış mesajlar* altındadır.
+2656|Gönderilemeyen mesaj, örneğin kanaldan ayrıldığınız ya da kanal arşivlendiği için, listede *Gönderilemedi* işaretiyle bekler ve size bildirim gelir.
+2657|Mesajın üzerine gelince küçük bir çubuk çıkar: tepki, *Yanıtla*, *Tartışma başlat*, *Göreve dönüştür* ve *Daha fazla*. Menünün tamamı için sağ tıklayın (dokunmatik ekranda basılı tutun). Altı hızlı tepkiden oluşan bir sırayla başlar, sonra her gün kullanılan eylemler ve kendi listesini açan iki giriş gelir: *Bundan yap* ve *Daha fazla*. Ne göreceğiniz mesaja ve yetkilerinize bağlıdır.
+2658|Mesaja cevap yazar. Yanıtınız, cevapladığı mesajı alıntı olarak gösterir; gitmek için alıntıya tıklayın. Silinen bir mesajın alıntısında *Önceki bir mesaj* yazar.
+2659|Kendi mesajınızı değiştirir. Düzenlenen mesajda *(düzenlendi)* yazar; ne zaman olduğunu görmek için üzerine gelin. Kilitli kararlar, onay istekleri ve zamanlanmış eylemlerin kartları böyle düzenlenemez.
+2660|*Bundan yap* altında:
+2661|Takvimime ekle
+2662|Mesajın metniyle {Takvimim} üzerine bir plan koyar.
+2663|*Daha fazla* altında:
+2664|Okunmamış olarak işaretle
+2665|"Yeni" çizgisini yeniden mesajın üstüne koyar ({Okunmamış olarak işaretleme}).
+2666|Çevir
+2667|Mesajı sizin dilinizde gösterir.
+2668|E-postayla ilet
+2669|İçinde bu mesaj olan yeni bir e-posta açar ({E-postalar}).
+2670|Referans olarak kopyala
+2671|Başka bir mesaja yapıştırabileceğiniz bir işaret kopyalar ({Mesaj referansları}).
+2672|*Görseli görüntüle* / *Dosyayı aç* ve düzenleme seçenekleri
+2673|Dosyası olan mesaj için ({Konuşmadaki dosyaları düzenleme}).
+2674|Önizlemeyi kaldır
+2675|Web adresinin kartını mesajınızdan kaldırır ({Bağlantı önizlemeleri}).
+2676|Mesajın altına, üzerine gelince çıkan çubuktaki gülen yüzden (tam seçiciyi açar) ya da sağ tık menüsündeki hızlı sıradan (👍 ❤️ 😂 🎉 👀 ✅) emoji bırakın. Seçicide bir arama kutusu (*Emoji ara*), *Son kullanılanlar* ve sekiz grup vardır. Tepkinizi geri almak için mesajın altındaki emojiye yeniden tıklayın. Kimin bıraktığını görmek için tepkinin üzerine gelin; liste için masaüstünde sağ tıklayın, telefonda basılı tutun. Bir mesaj en çok yirmi farklı emoji taşıyabilir. Tepkiler bildirim göndermez.
+2677|Yazı kutusunun *+* düğmesi bir satırdan fazlasını tutan içerik ekler. Tablo, kontrol listesi, hesap ya da kod bloğu kendi penceresinde hazırlanır, sonra yazı kutusunda küçük bir kart olarak durur; penceresini yeniden açmak için karta (*Güncelle*), çıkarmak için üzerindeki *×* işaretine (*Mesajdan çıkar*) tıklayın. Aynı pencereler notlarda, görev açıklamalarında ve kanal özetinde de kullanılır.
+2678|*İste* düğmesine tıklayın. İstek kanala, altında *Onay isteği* kartı olan bir mesaj olarak yazılır. Sorulan kişilere zille ve telefonlarından haber verilir, {Bugün} üzerinde *Sizi bekliyor* altında da bulurlar.
+2679|{Akış}, *Onay iste* kutusuyla düzenli aralıklarla onay isteyebilir, örneğin her ayın ilk günü masraf raporu için. Cevabı bekler ve ona göre devam eder.
+2680|Kartta müşteri <em>müşteri</em> rozetiyle görünür; üzerine gelince e-posta adresi, bağlantının ne zaman gönderildiği ve cevap geldiyse hangi bağlantıdan ve adresten geldiği yazar. Gönderilen her bağlantı ve her cevap Site Günlüğü'ne de yazılır. Cevap vermeyen müşteri için zarf düğmesi (*Bağlantıyı yeniden gönder*) yeni bir bağlantı gönderir, eskisi artık açılmaz. İsteyen kişiye her cevap haber verilir. API'de `POST /workspace/channels/{id}/approvals` çağrısı `guests` alır: `name` ve `email` taşıyan bir liste.
+2681|24 saat sonra, hâlâ okumayanlara bir kez hatırlatılır. Okundu bilginizi bekleyen mesajlar {Bugün} üzerinde listelenir.
+2682|`@` ve birkaç harf yazın ya da *Birini an* düğmesine tıklayın; bir ekip üyesi, bir bölüm ya da sorulabildiği yerde bir asistan (`@Claude`, `@ai`) seçin. Anılan kişiye bildirim gider, kanalı sessize aldıysa ya da okuyamıyorsa gitmez; bölümü anmak bütün üyelerine haber verir. Kendi yazdıklarınız size hiç bildirilmez.
+2683|Gönderilen bir formu etiketleyen mesajın altında, formun ilk dört alanını ve gönderime bir bağlantıyı gösteren küçük bir kart çıkar. Kartı yalnız formları görme izni olanlar görür. Mesajdaki *Göreve dönüştür* gönderimi göreve çevirir. Form gönderilince başlayan bir {akış} her yeni gönderimi kanala böyle yazabilir.
+2684|Görev, bir ya da birkaç sorumlusu, tarihleri ve tahmini süresi olan bir iştir. Görevler `T-1`, `T-2` diye numaralanır. *Yeni görev* ile (kanalın başlığında, Görevlerim'de, Planlama Panosu'nda ya da İş Takvimi'nde), mesajda *Göreve dönüştür* ile, kişide *Görev ver* ile ya da `/task` ile oluşturursunuz. Her görev, hangi listeden, karttan ya da panodan olursa olsun aynı çekmecede açılır.
+2685|Görev çekmecesi
+2686|Yeni görev az şey sorar. Başlık yazın, isterseniz açıklama ekleyin, kişileri ve bitiş tarihini seçip *Görevi oluştur* düğmesine basın. Üstte kartının gideceği kanal durur; başkasını ya da hiçbirini seçmek için ona tıklayın. Kanaldaki görev kanal kadar görünürdür. Başkasını seçene kadar görevin sorumlusu sizsiniz. *Başkalarına iş verebilir* yetkisi yoksa yalnız kendinizi ve yönettiğiniz bölümlerdeki kişileri seçebilirsiniz.
+2687|Açılan görev bir sayfa gibi okunur. Üstte numarası, durumu ve bir *⋯* menüsü vardır. Başlığın altında görevin tuttuğu her şey bir etikettir: kişiler, bitiş tarihi, öncelik, tahmini süre. Değiştirmek için etikete tıklayın; her biri kendi başına kaydedilir. Sonra kontrol listesiyle açıklama, içinde bir şey olan bölümler (dosyalar, kayıtlar, notlar, süre) ve *Not yaz…* ile *İşe başla* ya da *Bitti olarak işaretle* düğmesinin durduğu alt satır gelir.
+2688|*Ekle* görevin henüz sahip olmadığı her şeyi tutar:
+2689|Ekle içinde
+2690|Etiketler
+2691|Ekibin ya da kanalın renkli sözcükleri, en çok on tane ({Kartta neler bulunur}).
+2692|*Kapak* / *Dosya*
+2693|Görevdeki dosyalar ve kartının taşıdığı resim.
+2694|Görevin adımları ({Kontrol listesi ve ilerleme}).
+2695|İşin başladığı gün. Bitiş tarihiyle birlikte panoların ve takvimlerin çizdiği aralığı oluşturur.
+2696|Hatırlatma
+2697|Bitiş tarihinden önce bir bildirim ({Bitiş saati ve hatırlatmalar}).
+2698|Her tarihte görevin bir kopyasını oluşturur ({Tekrarlayan görevler}).
+2699|Tahmini süre
+2700|*Düşük*, *Normal*, *Yüksek* ya da *Acil*. Yüksek öncelikli ve acil görevler listelerde işaretlidir, her ekranda süzülebilir.
