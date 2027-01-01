@@ -99,7 +99,7 @@ function element(tag) {
         close: function () { this.open = false; this.dispatch('close'); }
     };
 }
-var card = {hidden: true};
+var card = {hidden: true, boxes: [{}], getClientRects: function () { return this.boxes; }};
 var document_listeners = {};
 var document = {
     body: element('body'),
@@ -176,6 +176,30 @@ JS;
 		pg_assert_same('modal', $out['opened'], $script . ': it opens centred once the card is answered');
 		pg_assert_same(array('7s', '7c'), $out['marks'], $script . ': marked shown when it opens and closed when it closes');
 		pg_assert_same(array('shown', 'closed'), $out['counted'], $script . ': shown and closed are counted');
+	}
+}
+
+function test_a_popup_does_not_wait_for_a_cookie_notice_nobody_sees()
+{
+	// A content blocker hides the cookie notice with a style rule: its card
+	// is open but has no box, so no answer can come. A pop-up a button of the
+	// page opens waited for that answer and the press did nothing.
+	$code = <<<'JS'
+card.hidden = false;
+card.boxes = [];
+var answer = software.open_dialog({url: '/sizes'});
+out = {open: document.body.children[0] ? document.body.children[0].open : null, waiting: (document_listeners['pg:consent'] || []).length};
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'popup_frame_url'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same('modal', $out['open'], $script . ': the press opens the pop-up at once');
+		pg_assert_same(0, $out['waiting'], $script . ': nothing waits for an answer');
 	}
 }
 
