@@ -618,8 +618,9 @@ function pg_ltd_run_start($style_ids, $user, $set_keys = array(), $starters = ar
 
 /**
  * A new run's starter layouts kept beside its cursor (pg_ltd_starters_path()),
- * the last run's removed. Each passes the check a tree saved from the editor
- * passes; one that fails is dropped and its pages keep their System region.
+ * the last run's removed. Each passes the check a page saved from the editor
+ * passes, as a widget's layout: its record lists are the widget's own. One
+ * that fails is dropped and its pages keep their System region.
  *
  * @param array $starters  kind => tree
  * @return array  the kinds whose starter was refused => the check's reason
@@ -629,7 +630,7 @@ function pg_ltd_starters_keep($starters)
     $kept = array();
     $refused = array();
     foreach ((array)$starters as $kind => $tree) {
-        $check = _validate_and_clean_tree_json(json_encode($tree));
+        $check = _validate_and_clean_tree_json(json_encode($tree), true);
         $clean = $check['ok'] ? json_decode((string)$check['cleaned_json'], true) : null;
         if (is_array($clean)) {
             $kept[(string)$kind] = $clean;
