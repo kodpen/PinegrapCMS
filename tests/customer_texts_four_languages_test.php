@@ -34,3 +34,14 @@ function test_customer_texts_total_left_after_a_refund_is_no_net_price()
 		pg_assert_false((bool) preg_match($net, $text), $code . ': ' . $text);
 	}
 }
+
+function test_customer_texts_a_proof_approved_by_the_shop_says_on_whose_behalf()
+{
+	// "für Sie freigegeben" says that the proof may now be looked at.
+	$map = pg_test_language_map('de');
+
+	foreach (array('The shop approved it for you on {var:1}', 'Your proof was approved for you: order #{var:1}', 'Your proof was approved for you',
+		'We approved the proof of {var:1} from order #{var:2} for you and start making it.') as $key) {
+		pg_assert_contains('in Ihrem Namen', $map[$key]);
+	}
+}
