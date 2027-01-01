@@ -839,6 +839,22 @@ $output_exchange = pg_return_exchange_card($return, $form_keys, $user);
 // it went back another way.
 $refund_plan = pg_return_can_refund($return) ? pg_return_refund_plan($return) : null;
 
+// The rest of a return whose order was paid back from its ERP card: why it is
+// not given here.
+if (($refund_plan === null) && ((int) $return['refunded_at'] > 0)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $rest_by_hand = pg_return_rest_by_hand_text($return);
+    $output_forms .= ($rest_by_hand === '') ? '' : '
+            <div class="card mb-7">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
+                    <span>' . h(lang('Payment Refund')) . '</span>
+                </div>
+                <div class="card-body">
+                    <p class="small fg-secondary mb-0">' . h($rest_by_hand) . '</p>
+                </div>
+            </div>';
+}
+
 // A refund refused because part of its money pays another invoice is asked
 // about once more here.
 $output_refund_question = '';
@@ -933,11 +949,32 @@ if ($refund_plan !== null) {
     // Units that never left the shop go back on sale with the refund.
     $output_unsent_stock = '';
 
-    if (!pg_return_exchange_freed($return)) {
+    if ((int) $return['refunded_at'] === 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
         $output_unsent_stock = pg_return_unsent_stock_switch_html(
             pg_return_unsent_stock_offer($return, (int) $refund_plan['suggested'] > 0),
             !$liveform->field_in_session('put_stock_back_shown') || ((string) $liveform->get_field_value('put_stock_back') === '1'));
+    }
+
+    // A return refunded for less gives the rest: what went back with it, and
+    // the warning where the payment service gave less than it was asked for.
+    $second = $refund_plan['second'];
+    $fell_short = null;
+    $output_second = '';
+
+    if ($second) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+        $fell_short = pg_return_fell_short($return, $refund_plan);
+        $refund_plan['suggested'] = min($refund_plan['suggested'], $fell_short['owed'] ?? $refund_plan['suggested']);
+        $vars = ($fell_short === null)
+            ? array($refund_plan['given'], pg_return_refund_less_worth($refund_plan))
+            : array($fell_short['given'], $fell_short['asked'], $fell_short['owed']);
+        $vars = array_map(function ($cents) use ($refund_plan) {
+            return pg_return_money_text((int) $cents, $refund_plan['order']);
+        }, $vars);
+        $output_second = ($fell_short === null) ? '
+                    <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.', 'vars' => $vars))) . '</p>' : '
+                    <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The payment service gave back {var:1} of the {var:2} asked for. {var:3} can still be given back to the customer here.', 'vars' => $vars))) . '</div>';
     }
 
     // Paid in part: the way to record the rest, when it did arrive.
@@ -958,7 +995,7 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . (((int) $refund_plan['went'] > 0) ? '
+                    </div>' . $output_second . (((int) $refund_plan['went'] > 0) && !$second ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
@@ -970,14 +1007,14 @@ if ($refund_plan !== null) {
                         <div class="row g-5">
                             <div class="col-12 md:col-3">
                                 <label for="refund_amount" class="form-label">' . h(lang('Amount to refund')) . '</label>
-                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => pg_money_box($refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
+                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => ($second && ($fell_short === null)) ? '' : pg_money_box($refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
                             </div>
                             <div class="col-12 md:col-4">
                                 <label for="refund_reference" class="form-label">' . h(lang('Refund reference')) . ' <span class="fg-secondary fw-normal">(' . h(lang('optional')) . ')</span></label>
                                 ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_reference', 'id' => 'refund_reference', 'maxlength' => '255', 'class' => 'form-control', 'autocomplete' => 'off')) . '
                             </div>
                         </div>
-                        <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
+                        <div class="form-text">' . h($second ? lang('The reference is kept only with a refund made another way.') : (($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
                         ' . $output_unsent_stock . '
                         ' . $output_erp_note . '
                         ' . $output_notify . '

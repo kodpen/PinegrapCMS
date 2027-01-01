@@ -496,6 +496,7 @@
 - featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - feedback-survey-hunt.md: Bug hunt of the survey editor and its list (edit_feedback_survey.php, messages_surveys.php, feedback_surveys.php, 2026-12-18): a form survey's choice field tied to its form, what read clean
+- few-rights-after-december-hunt.md: Bug hunt of what was added since 15 December 2026 as staff with few rights meet it (2027-01-01): six accounts on a sandbox, what was walked, fixed (#24139), read clean and left
 - field-caption-links.md: Captions tied to their fields on the code-field screens, Generate Layout, Create File and the order tracking numbers; why chips need a label, not an aria-label
 - field-form-checks.md: What the form field screens refuse on save (type, a required field without choices, number boxes, blank choices) and which pages the form view and field screens open for
 - field-help-describedby.md: pgBindFieldHelp() in backend.src.js ties a panel field's .form-text help to the field with aria-describedby at runtime: which field, what is skipped, when it runs, what is left
@@ -785,6 +786,7 @@
 - invoice-order-form-hunt.md: The bug hunt of the Invoice an Order screen (add_erp_invoice.php, invoice_order_form.php) and the order-to-invoice writer it calls (2026-12-10): three faults fixed, what was read clean, what was left
 - invoice-order-shared-form.md: add_erp_invoice.php (Invoice an Order) draws its Order card, Summary and save bar through includes/forms/invoice_order_form.php (wide layout, step B11); what the screen keeps
 - key-code-shared-form.md: The key code create and edit screens share includes/forms/key_code_form.php: the checks, the offer-code clash, the values, the generator, what stays in the screens
+- large-shop-new-year-hunt.md: Bug hunt of a large shop (PR #24136), the code of 29 December 2026 beside 1 January 2027: what was slow or failed and is fixed, what reads clean, what was left
 - large-site-before-release-hunt.md: Bug hunt of a large site before the release (PR #23194): the code of 24 December beside today's on one database; what was slow and fixed, what reads clean, what was left
 - launch-journey-catalogue.md: The launch journey's pure catalogue (SJ1a, PR #11160): purposes, steps per purpose, each step's rule over a facts array, blocker or warning, payment live per driver, the first week
 - launch-journey-describe-line.md: The set-up card's line "Make your site from a description" (SB6): when it is shown, where "Start" leads, why it is not a step, how the brief gets the purpose

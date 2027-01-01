@@ -869,7 +869,16 @@ function pg_subscription_event_write($subscription_id, $kind, $order_id = 0, $am
         return 0;
     }
 
-    return (int) mysqli_insert_id(db::$con);
+    $id = (int) mysqli_insert_id(db::$con);
+
+    // Every other event is written with its row. This one alone changes what
+    // the API answers of the subscription (new_amount), so the row reads as
+    // changed for GET /subscriptions?updated_since=.
+    if ($row['kind'] === 'price_notice') {
+        db_q("UPDATE subscriptions SET updated_at = ? WHERE id = ?", array((string) $row['created_at'], (string) $row['subscription_id']));
+    }
+
+    return $id;
 }
 
 /**

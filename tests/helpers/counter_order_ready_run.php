@@ -61,7 +61,7 @@ S::$db = pg_test_sqlite(array(
 
 foreach (array(
 	'CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, inventory INT, inventory_quantity INT DEFAULT 0, shippable INT DEFAULT 1, preorder INT DEFAULT 0, preorder_date TEXT, bundle INT DEFAULT 0)',
-	'CREATE TABLE product_bundle_items (bundle_product_id INT, product_id INT, quantity INT)',
+	'CREATE TABLE product_bundle_items (bundle_id INT, product_id INT, quantity INT)',
 	'CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, order_date INT)',
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT DEFAULT 'P', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 1, stock_taken INT, stock_returned INT, preorder_date TEXT, recurring_payment_period TEXT DEFAULT '', recurring_start_date TEXT DEFAULT '')",
 	'CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',

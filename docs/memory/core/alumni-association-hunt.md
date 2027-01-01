@@ -20,7 +20,7 @@ description: Bug hunt along a school's alumni association: the old list, members
 - A closed account: no sign-in, no e-mails, its page as the office left it. An erasure leaves the namesake's records alone.
 
 ## What was left?
-- A board vote on a form has no "one answer per member" rule: the newest-record setting of a list shows one each, the count of all records stays with the office.
+- A board vote on a form needs its "one answer per member" setting switched on (`designer/custom-form-answered-once.md`).
 - A People search in quotation marks finds nothing; the words alone do.
 - Not walked: buying a reunion place on a sandbox, the office's approval of a sign-up, the recount, the handing over to a new board (hunts of memberships, conferences and rights read them).
 

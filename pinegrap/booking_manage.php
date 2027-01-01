@@ -170,7 +170,7 @@ $bm_facts = array(
     lang('Time zone') => $bm_times['zone'],
     lang('Place')   => (string) $bm_context['place'],
     lang('Status')  => pg_booking_customer_status_label($bm_status),
-    lang('Deposit') => pg_booking_deposit_words(pg_booking_deposit_view($bm_row)),
+    (lang(array('string' => 'Deposit (of a booking)', 'if_known' => true)) ?? lang('Deposit')) => pg_booking_deposit_words(pg_booking_deposit_view($bm_row)),
 );
 
 $bm_content .= '<dl class="mb-12">';

@@ -522,7 +522,15 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 
-    return ws_keeper_unread_refused($job, $state, $name, $args);
+    $unread = ws_keeper_unread_refused($job, $state, $name, $args);
+
+    if ($unread !== '') {
+        return $unread;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+
+    return ws_keeper_own_words_refused($job, $state, $name, (array) $args);
 }
 
 /**

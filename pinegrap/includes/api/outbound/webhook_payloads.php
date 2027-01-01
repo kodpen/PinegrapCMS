@@ -236,7 +236,7 @@ function api_webhook_event_payloads() {
 		'balance'     => array('integer', 'What is left on the card, in minor units (cents).'),
 		'expires_at'  => array('string?', 'When the card ends (UTC), null for never.'),
 		'source'      => array('string', 'The name of the kind, in the site\'s language.'),
-		'name'        => array('string', 'The customer\'s name, empty when not known.')
+		'name'        => array('string', 'The customer\'s name, empty when not known or when the application lacks customers:read.')
 	);
 
 	$credit_sample = function ($balance) {
@@ -373,7 +373,7 @@ function api_webhook_event_payloads() {
 
 		'order.return.refunded' => array(
 			'fields' => $return + array(
-				'amount'        => array('integer', 'The amount refunded, in minor units (cents).'),
+				'amount'        => array('integer', 'The amount refunded, in minor units (cents). No event follows when the payment service gives it back to the shop later: GET /orders with modified_since lists the order.'),
 				'refund_method' => array('string', 'How it went back: driver (the payment service), manual or credit (store credit).'),
 				'unclear'       => array('boolean', 'Always false: a refund without a clear answer from the payment service is announced once it is known to be paid.')
 			),

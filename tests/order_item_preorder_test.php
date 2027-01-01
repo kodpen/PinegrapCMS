@@ -67,7 +67,7 @@ function test_order_item_preorder_note_from_stored_date()
 
 	// Sold on pre-order; the stock has come in since and the product's
 	// pre-order is over: the order keeps its note.
-	$row = array('line_preorder_date' => '2027-01-15', 'preorder' => '0', 'preorder_date' => '2027-01-15', 'inventory' => '1', 'inventory_quantity' => '20');
+	$row = array('line_preorder_date' => '2027-01-15', 'preorder_ships' => '1', 'preorder' => '0', 'preorder_date' => '2027-01-15', 'inventory' => '1', 'inventory_quantity' => '20');
 	$label = pg_preorder_order_line_label($row, $today, true);
 	pg_assert_contains(pg_preorder_date_text('2027-01-15'), $label, 'the stored date');
 	pg_assert_true($label !== '', 'a note after the stock came in');
@@ -104,7 +104,7 @@ function test_order_item_preorder_note_follows_a_moved_day()
 function test_order_item_preorder_line_without_date()
 {
 	$today = '2026-12-04';
-	$product_now = array('preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '0');
+	$product_now = array('preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '0');
 
 	pg_assert_same('', pg_preorder_order_line_label($product_now + array('line_preorder_date' => null), $today, true), 'NULL');
 	pg_assert_same('', pg_preorder_order_line_label($product_now + array('line_preorder_date' => '0000-00-00'), $today, true), 'zero date');

@@ -483,6 +483,8 @@ function ws_keeper_research_read(&$state, $args, $ways)
     $state['sheet'] = array_merge($state['sheet'], $facts);
     // The check is asked about all its reader was shown, and comes after the last page.
     $state['shown'] = ($facts ? array($read['url'] => $shown) : array()) + ($state['shown'] ?? array());
+    // Compared with the article's title alone (site_keeper_own_words.php).
+    $state['titles'][$read['url']] = $read['titles'];
     $lines = array_map(function ($fact) {
         return '- ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"';
     }, $facts);

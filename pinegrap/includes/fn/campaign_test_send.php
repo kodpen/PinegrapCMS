@@ -204,6 +204,24 @@ function pg_campaign_test_body(array $campaign, array $fields, $address, $base =
 }
 
 /**
+ * What is said when a test did not go out: where the mail server is checked,
+ * or, to somebody the settings are closed to, who checks it. Pure but for
+ * lang().
+ *
+ * @param string[] $failed pg_campaign_test_send()'s failed
+ * @param array    $user   validate_user(); the setting is offered to role <= 2
+ * @return string HTML
+ */
+function pg_campaign_test_failed_text(array $failed, $user)
+{
+    return h(lang(array(
+        'string' => ((int) ($user['role'] ?? 3) <= 2)
+            ? 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.'
+            : 'The test could not be sent ({var:1}). A manager can check the campaign mail server.',
+        'vars'   => array(implode(', ', $failed)))));
+}
+
+/**
  * Sends the test. The campaign row is given without its id, so the mail
  * carries no bounce reference and nothing is counted against the campaign;
  * the web version and preferences links of the stored body lead nowhere in

@@ -961,6 +961,7 @@ function test_currency_step_typed_refund()
 		function pg_return_staff_actions($status, $row = null) { return array(); }
 		function pg_return_can_refund($row) { return $row["status"] === "received"; }
 		function pg_return_status_label($status) { return $status; }
+		function pg_return_money_text($cents, $order = null) { return (string) $cents; }
 		function pg_return_refund_split($method, $amount, $remaining, $owed = 0) { return ($amount <= $remaining + $owed) ? array("payment" => $amount, "gift_card" => 0) : null; }
 		require $pg_dir . "/includes/fn/order_currency.php";
 		require dirname($pg_dir) . "/tests/helpers/file_alone.php";

@@ -12,7 +12,8 @@
  * A pre-order is running while the flag is set, the date is after today and
  * the product has no stock in hand (a tracked product with a quantity above
  * zero ships now). While it runs the catalog widgets, the cart line and the
- * order mails say "Pre-order, ships from <date>", and a requested arrival
+ * order mails say "Pre-order, ships from <date>", or "available from" for what
+ * is not shipped (pg_preorder_text()), and a requested arrival
  * date of the checkout may not fall before the date. The general job clears
  * the flag once the date has come or the stock is in; the back order switch
  * stays as it is.
@@ -78,8 +79,8 @@ function pg_preorder_limit_ready()
 
 /**
  * The columns for a SELECT on the products table (or its alias), with a
- * comma in front: the product's two and, once there are bundles,
- * preorder_parts_date. Before the upgrade the same names with "no
+ * comma in front: the product's two, preorder_ships and, once there are
+ * bundles, preorder_parts_date. Before the upgrade the same names with "no
  * pre-order", so a reader needs no second branch.
  *
  * @param  string    $table   The products table's name or alias in the query.
@@ -101,8 +102,28 @@ function pg_preorder_select_sql($table, $ready, $bundles = null, $limits = null)
     $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
     $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
 
-    return ', ' . $table . '.preorder, ' . $table . '.preorder_date'
+    return ', ' . $table . '.preorder, ' . $table . '.preorder_date, ' . pg_preorder_ships_sql($table, $bundles) . ' AS preorder_ships'
         . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
+}
+
+/**
+ * Whether a product is shipped, 1 or 0, as an SQL expression over a products
+ * row: the product itself or, for a bundle, a product in it. A part's counted
+ * stock makes no goods of it here, as it does on the picking list: a course
+ * sold by the seat has one too. A product that is gone counts as shipped.
+ *
+ * @param  string    $table   The products table's name or alias in the query.
+ * @param  bool|null $bundles null reads pg_bundles_ready()
+ * @return string
+ */
+function pg_preorder_ships_sql($table, $bundles = null)
+{
+    $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
+
+    return "CASE WHEN COALESCE(" . $table . ".shippable, 1) <> 0" . ($bundles ? "
+            OR (" . $table . ".bundle = 1 AND EXISTS (SELECT 1 FROM product_bundle_items
+                INNER JOIN products AS shipped_part ON shipped_part.id = product_bundle_items.product_id
+                WHERE product_bundle_items.bundle_id = " . $table . ".id AND shipped_part.shippable <> 0))" : '') . " THEN 1 ELSE 0 END";
 }
 
 /**
@@ -362,8 +383,49 @@ function pg_preorder_date_text($date)
 }
 
 /**
- * "Pre-order, ships from <date>" for a product row whose pre-order runs,
- * else ''. Plain text: escape it where it goes into HTML.
+ * Whether the product of a row is shipped, as pg_preorder_ships_sql() read it.
+ * A row without the answer is a fault of its caller: no sentence is guessed.
+ *
+ * @param  array $row preorder_ships
+ * @return bool
+ */
+function pg_preorder_ships($row)
+{
+    if (!isset($row['preorder_ships'])) {
+        throw new InvalidArgumentException('A pre-order row needs preorder_ships (pg_preorder_ships_sql()).');
+    }
+
+    return (int) $row['preorder_ships'] !== 0;
+}
+
+/**
+ * What every place says of a running pre-order: the day it ships from or, for
+ * what is not shipped (a file, a course, a ticket, a service), the day it is
+ * available. Plain text.
+ *
+ * @param  string   $date  YYYY-MM-DD
+ * @param  bool     $ships pg_preorder_ships()
+ * @param  int|null $units how many of a line wait for it; null for all
+ * @return string
+ */
+function pg_preorder_text($date, $ships, $units = null)
+{
+    $day = pg_preorder_date_text($date);
+
+    if ($units !== null) {
+        return $ships
+            ? (string) lang(array('string' => '{var:1} on pre-order, ships from {var:2}', 'vars' => array($units, $day)))
+            : (string) lang(array('string' => '{var:1} on pre-order, available from {var:2}', 'vars' => array($units, $day)));
+    }
+
+    return $ships
+        ? (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array($day)))
+        : (string) lang(array('string' => 'Pre-order, available from {var:1}', 'vars' => array($day)));
+}
+
+/**
+ * pg_preorder_text() for a product row whose pre-order runs, else ''. Plain
+ * text: escape it where it goes into HTML.
  *
  * @param  array  $product
  * @param  string $today
@@ -373,11 +435,7 @@ function pg_preorder_label($product, $today)
 {
     $date = pg_preorder_active_date($product, $today);
 
-    if ($date === '') {
-        return '';
-    }
-
-    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($date))));
+    return ($date === '') ? '' : pg_preorder_text($date, pg_preorder_ships($product));
 }
 
 /**
@@ -668,7 +726,7 @@ function pg_preorder_line_date($product, $today)
 }
 
 /**
- * The "Pre-order, ships from <date>" note of a placed order's line, else ''.
+ * The pre-order note of a placed order's line (pg_preorder_text()), else ''.
  * Once the line can hold its date, the note is the line's own: a line sold
  * from stock says nothing after its product goes on pre-order, and a line
  * sold on pre-order keeps its note after the stock comes in; while it waits
@@ -679,7 +737,8 @@ function pg_preorder_line_date($product, $today)
  * e-mail, which is drawn just before the line is given its date. Plain text.
  *
  * @param  array  $row        line_preorder_date, and the product's preorder,
- *                            preorder_date, inventory, inventory_quantity
+ *                            preorder_date, preorder_ships, inventory,
+ *                            inventory_quantity
  * @param  string $today
  * @param  bool   $line_ready pg_order_item_preorder_ready()
  * @param  string|null $audience null reads pg_order_receipt_audience()
@@ -699,9 +758,7 @@ function pg_preorder_order_line_label($row, $today, $line_ready, $audience = nul
         return '';
     }
 
-    $date = pg_preorder_line_date_now($date, $row, $today);
-
-    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($date))));
+    return pg_preorder_text(pg_preorder_line_date_now($date, $row, $today), pg_preorder_ships($row));
 }
 
 /**
@@ -858,8 +915,10 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
 /**
  * The day a line sold on pre-order could be sent from, as an SQL expression
  * over order_items and products: the product's own day, which may have been
- * moved since the sale, else the line's; for a bundle the latest day of the
- * products it was sold with when that is later.
+ * moved since the sale, else the line's. A bundle goes by the latest day of
+ * the products it was sold with: while one of them is on pre-order by that
+ * alone, so a day moved earlier counts too, afterwards by the line's own when
+ * that is later (a part taken off its pre-order by hand keeps no day).
  *
  * @param  bool|null $parts as pg_preorder_line_waits_sql()
  * @return string
@@ -869,9 +928,18 @@ function pg_preorder_line_day_sql($parts = null)
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
     $day = 'IFNULL(products.preorder_date, order_items.preorder_date)';
 
-    return $parts ? "GREATEST(" . $day . ", IFNULL((SELECT MAX(sold_part.preorder_date) FROM order_item_components
+    if (!$parts) {
+        return $day;
+    }
+
+    $latest = function ($running) {
+        return "(SELECT MAX(sold_part.preorder_date) FROM order_item_components
                 INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
-                WHERE order_item_components.order_item_id = order_items.id), '1970-01-01'))" : $day;
+                WHERE order_item_components.order_item_id = order_items.id" . ($running ? " AND sold_part.preorder = 1" : "") . ")";
+    };
+
+    return "IFNULL(CASE WHEN IFNULL(products.preorder, 0) = 1 THEN NULL ELSE " . $latest(true) . " END,
+                GREATEST(" . $day . ", IFNULL(" . $latest(false) . ", '1970-01-01')))";
 }
 
 /**
@@ -1185,9 +1253,9 @@ function pg_preorder_labels($product_ids, $for_sale = true)
 }
 
 /**
- * The day each product's pre-order ships from, as the site prints dates, for
- * a text that names the day apart from pg_preorder_labels()' note: product id
- * => day, only the products whose pre-order runs. Plain text.
+ * The day of each product's pre-order, as the site prints dates, for a text
+ * that names the day apart from pg_preorder_labels()' note: product id => day
+ * and ships (pg_preorder_ships()), only the products whose pre-order runs.
  *
  * @param  array $product_ids
  * @return array
@@ -1206,7 +1274,7 @@ function pg_preorder_days_text($product_ids)
         $day = pg_preorder_active_date($row, pg_preorder_today());
 
         if ($day !== '') {
-            $days[(int) $row['id']] = pg_preorder_date_text($day);
+            $days[(int) $row['id']] = array('day' => pg_preorder_date_text($day), 'ships' => pg_preorder_ships($row));
         }
     }
 
@@ -1316,7 +1384,7 @@ function pg_preorder_note_html($label, $always = false)
 
 /**
  * The note behind a product's name in a pick list or a line of text:
- * " - Pre-order, ships from <date>", or ''. Plain text.
+ * " - " and the note, or ''. Plain text.
  *
  * @param  string $label pg_preorder_label()
  * @return string

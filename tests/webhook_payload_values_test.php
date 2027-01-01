@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
 
 function test_webhook_payload_values_ship_date_is_a_day_or_null()
@@ -211,4 +213,18 @@ function test_webhook_payload_values_parcel_and_quote_samples_fit_their_moment()
 	pg_assert_true($payloads['cart_quote.applied']['sample']['order_id'] > 0, 'an applied quote names its cart');
 	pg_assert_same(0, $payloads['cart_quote.created']['sample']['order_id'], 'a new quote has none');
 	pg_assert_same('online', $payloads['shipment.problem']['sample']['order_type'], 'an order type the store stores');
+}
+
+// The catalogue says the same as the fields: a refund without a clear answer
+// is announced when it is settled, and the exports, which mark many orders at
+// once, announce nothing.
+function test_webhook_payload_values_catalogue_says_what_is_sent()
+{
+	$events = api_webhook_core_events();
+
+	pg_assert_contains('so unclear is always false', $events['order.return.refunded']);
+	pg_assert_contains('Always false', api_webhook_event_payloads()['order.return.refunded']['fields']['unclear'][1]);
+
+	pg_assert_false(strpos(pg_test_function_source('pg_order_export_done'), 'pg_announce(') !== false, 'an export announces nothing');
+	pg_assert_contains('not an export of the orders list', $events['order.status_changed']);
 }

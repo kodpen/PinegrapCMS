@@ -1100,6 +1100,61 @@ function pg_db_run_table_statement($table, $statement, $result, $marker = '', $l
 }
 
 /**
+ * Reads the statistics of one InnoDB table anew, after a statement that
+ * copied it.
+ *
+ * On MariaDB an ALTER TABLE that copies a table leaves it without any, and
+ * the server counts again only after a tenth of its rows changed or after a
+ * restart: until then a query may read the table whole although an index
+ * fits. ANALYZE reads a few pages of each index, whatever the table's size.
+ * A table on another engine is left alone: there ANALYZE reads every key.
+ *
+ * A refusal stops nothing and is no failure of what the caller did; it goes
+ * to the server's error log.
+ *
+ * @param string $table
+ * @return bool whether the statistics were read
+ */
+function pg_db_refresh_statistics($table)
+{
+    if (!class_exists('db') || empty(db::$con)) {
+        return false;
+    }
+
+    $table = (string) $table;
+
+    $row = db_q(
+        "SELECT ENGINE, @@SESSION.lock_wait_timeout
+        FROM information_schema.TABLES
+        WHERE (TABLE_SCHEMA = DATABASE()) AND (TABLE_NAME = ?)", array($table));
+    $row = $row ? mysqli_fetch_row($row) : null;
+
+    if (!is_array($row) || (strtolower((string) $row[0]) !== 'innodb')) {
+        return false;
+    }
+
+    // Not worth a wait behind a statement that holds the table.
+    @mysqli_query(db::$con, "SET SESSION lock_wait_timeout = 2");
+
+    $answer = @mysqli_query(db::$con, 'ANALYZE TABLE `' . str_replace('`', '``', $table) . '`');
+    $error = $answer ? '' : (string) mysqli_error(db::$con);
+
+    while (($answer instanceof mysqli_result) && ($message = mysqli_fetch_assoc($answer))) {
+        if (pg_db_admin_message_failed($message)) {
+            $error = (string) $message['Msg_text'];
+        }
+    }
+
+    db_q("SET SESSION lock_wait_timeout = ?", array((int) $row[1]));
+
+    if ($error !== '') {
+        error_log('Pinegrap: the statistics of the table ' . $table . ': ' . $error);
+    }
+
+    return ($error === '');
+}
+
+/**
  * The health caches that a CHECK or REPAIR outdates: the hourly table sweep
  * and the System Status widget built on it.
  */

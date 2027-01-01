@@ -188,7 +188,8 @@ function ws_source_pictures_of_page($html, $page)
 
 /**
  * A job's list of source pictures with a page's added, each under an id of
- * its own; one it holds keeps its id. Pure.
+ * its own; one it holds keeps its id. A description long enough to be copied
+ * is kept too (site_keeper_own_words.php). Pure.
  *
  * @param array   $list id => url, page
  * @param array[] $new  ws_source_pictures_of_page()
@@ -209,7 +210,7 @@ function ws_source_pictures_add($list, $new, $page, $feed = '')
 
         if (($at === '') && (count($list) < WS_SOURCE_PICTURES_JOB)) {
             $at = 's' . (count($list) + 1);
-            $list[$at] = array('url' => $one['url'], 'page' => (string) $page) + (($feed !== '') ? array('feed' => (string) $feed) : array());
+            $list[$at] = array('url' => $one['url'], 'page' => (string) $page) + ((mb_strlen($one['alt'] ?? '') >= 25) ? array('alt' => $one['alt']) : array()) + (($feed !== '') ? array('feed' => (string) $feed) : array());
         }
 
         $ids[] = $at;

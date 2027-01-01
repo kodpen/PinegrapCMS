@@ -15,6 +15,7 @@
 // carries the order, who it is from and who it is for). Here a card is
 // issued, its balance, expiry and notes are changed, and it is removed, as on
 // that screen. The code is the money, so it travels only under its own scope.
+// A card bound to a customer (store credit) tells only the last four digits.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -53,11 +54,13 @@ function api_gift_card_present($row) {
 
 	$code = (string)$row['code'];
 
+	$bound = api_gift_card_is_store_credit($row);
+
 	return array(
 		'id'              => (int)$row['id'],
-		'code'            => $code,
+		'code'            => $bound ? pg_credit_audit_label($code) : $code,
 		// The code as the screens and e-mails print it: 1234-5678-9012-3456.
-		'code_display'    => output_gift_card_code($code),
+		'code_display'    => $bound ? pg_gift_card_log_code($code) : output_gift_card_code($code),
 		'amount'          => api_money($row['amount']),
 		'balance'         => api_money($row['balance']),
 		'status'          => api_gift_card_status($row),
@@ -181,6 +184,23 @@ function api_gift_card_answer($id, $status = 200) {
 
 }
 
+// The cards whose code a search of $digits finds: any part of a gift card's
+// code; of a store credit card's, which is answered as its last four digits,
+// only those four or the whole code. Pure.
+function api_gift_card_code_search_sql($digits, $credit_ready) {
+
+	$part = "code LIKE '%" . escape(escape_like($digits)) . "%'";
+
+	if (!$credit_ready) {
+
+		return $part;
+
+	}
+
+	return "((user_id = 0 AND " . $part . ") OR (user_id > 0 AND (code = '" . escape($digits) . "' OR RIGHT(code, 4) = '" . escape($digits) . "')))";
+
+}
+
 // Newest first.
 function api_gift_cards_list($params) {
 
@@ -226,7 +246,7 @@ function api_gift_cards_list($params) {
 
 		$q = escape(escape_like($params['q']));
 
-		$where[] = "(code LIKE '%" . escape(escape_like($digits)) . "%' OR notes LIKE '%" . $q . "%'
+		$where[] = "(" . api_gift_card_code_search_sql($digits, pg_credit_ready()) . " OR notes LIKE '%" . $q . "%'
 			OR from_name LIKE '%" . $q . "%' OR recipient_email_address LIKE '%" . $q . "%'" . pg_email_search_or_sql(array('recipient_email_address'), $params['q']) . ")";
 
 	}

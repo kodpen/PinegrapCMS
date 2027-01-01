@@ -512,8 +512,10 @@ function ws_keeper_source_chat($job, $most = 4000)
  */
 function ws_keeper_source_short()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+
     return 'A short source makes a short article: of two or three facts write two or three sentences, and never fill it up. No sentence explains, sums up or judges what the facts themselves do not.'
-        . ' Never tell the readers that a source does not say something: leave the matter out.';
+        . ' Never tell the readers that a source does not say something: leave the matter out.' . ws_keeper_own_words_rule();
 }
 
 /**
@@ -696,7 +698,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     $given = ws_keeper_source_given($source, $all, $items);
     $length = ws_keeper_source_length($told);
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $together, $checked) {
+    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $source, $together, $checked) {
         $config = ws_keeper_no_room_with($config, array_diff(array_keys($checked['dropped'], 'no_room', true), array_column($items, 'url')), array_merge(array($read['url']), array_keys($checked['dropped']), array_column($checked['items'], 'url')));
         $config['source_given'] = (int) ($config['source_given'] ?? 0) + $length;
 
@@ -709,8 +711,9 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
         }
 
         $config['read_addresses'] = array_values(array_unique(array_merge((array) ($config['read_addresses'] ?? array()), array($read['url']), array_column($items, 'url'))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
 
-        return ws_keeper_facts_keep(ws_keeper_news_alone_keep($config, $together, $items), $items);
+        return ws_keeper_facts_keep(ws_keeper_own_words_titles_kept(ws_keeper_news_alone_keep($config, $together, $items), ($read['titles'] ?? array()) ?: array_column(array_intersect_key($source['parts'], array_flip(array_column($items, 'part'))), 'text')), $items);
     });
 
     return $told;

@@ -48,7 +48,7 @@ define('OUTPUT_PATH', '/');
 define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 define('WS_STEP_TRIGGER', 'trigger');
 define('DATE_FORMAT', 'month_day');
-$world += array('row' => null, 'item' => true, 'newest' => null, 'told' => array(), 'moved' => '', 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array(), 'subject' => array('contact', 5), 'cart' => null, 'again' => false, 'empty' => false, 'lapsed' => false, 'ordered' => false, 'called_off' => false, 'disabled' => false, 'card' => null);
+$world += array('row' => null, 'item' => true, 'newest' => null, 'told' => array(), 'moved' => '', 'account' => '', 'contact' => null, 'readable' => true, 'language' => '', 'config' => array(), 'subject' => array('contact', 5), 'cart' => null, 'again' => false, 'empty' => false, 'lapsed' => false, 'ordered' => false, 'called_off' => false, 'disabled' => false, 'card' => null, 'idle' => false);
 define('ECOMMERCE', true);
 define('PG_CREDIT_EXPIRING_DAYS', 7);
 $mail = null;
@@ -85,6 +85,7 @@ function db_items($sql) {
 	throw new Exception('db_items: ' . $sql);
 }
 function pg_subscription_change_io() { global $world; return array('read' => function ($id) use ($world) { return array('told' => $world['told']) + $world['row']; }); }
+function pg_subscription_vat_idle_read($ids) { global $world; return array_fill_keys($ids, array('profile' => $world['idle'], 'cards' => $world['idle'])); }
 function pg_subscription_price_comparable($row) { return true; }
 function pg_subscription_price_reached($row, $line, $at) { return true; }
 function pg_subscription_skip_amount_text($row, $at) { return ''; }
@@ -156,6 +157,7 @@ $read('fn/subscription_line', array('pg_subscription_price_told_sql'));
 $read('fn/subscription_customer_price', array('pg_subscription_price_before'));
 $read('fn/subscription_own_currency', array('pg_subscription_own_notices'));
 $read('fn/subscription_vat', array('pg_subscription_notice_parts', 'pg_subscription_notice_reason_text'));
+$read('fn/subscription_vat_other', array('pg_subscription_notice_reason_of'));
 $read('fn/subscription_change', array('pg_subscription_change_told', 'pg_subscription_change_due', 'pg_subscription_change_mail_fields'));
 $read('fn/subscription_skip', array('pg_subscription_skip_moved_text'));
 $read('fn/subscriptions_account', array('pg_subscription_customer_confirm_url'));

@@ -668,9 +668,10 @@ function _pg_privacy_form_rows(array $form_ids)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
     $member_ids = pg_privacy_member_accounts(pg_privacy_own_forms_asked($found));
+    $another = pg_privacy_forms_for_another($found);
 
     foreach ($found as $row) {
-        $rows[(int) $row['id']] = array('id' => $row['id'], 'contact_id' => $row['contact_id'], 'user_id' => pg_privacy_own_form_user_id($row, $member_ids), 'value' => '', 'name' => '', 'parts' => array());
+        $rows[(int) $row['id']] = array('id' => $row['id'], 'contact_id' => $row['contact_id'], 'user_id' => in_array((int) $row['id'], $another, true) ? 0 : pg_privacy_own_form_user_id($row, $member_ids), 'value' => '', 'name' => '', 'parts' => array());
     }
 
     foreach ((array) db_items("SELECT d.form_id, d.data, f.contact_field FROM form_data AS d INNER JOIN form_fields AS f ON f.id = d.form_field_id WHERE " . _pg_privacy_export_in('d.form_id', array_keys($rows) ?: array(0)) . " AND (f.contact_field IN ('first_name', 'last_name')) ORDER BY d.id") as $answer) {
@@ -1158,14 +1159,21 @@ function pg_privacy_request_people_kept($request_id)
 }
 
 /**
- * Whether the ticks sent are the ones whose records were shown.
+ * Whether the ticks sent are the ones whose records were shown. An erasure
+ * under way goes on with the ticks it began with: its screen draws none that
+ * could be compared.
  *
  * @param int   $request_id
  * @param array $choice      pg_privacy_people_input()
+ * @param bool  $begun       whether the request's erasure is under way
  * @return bool
  */
-function pg_privacy_request_people_same($request_id, array $choice)
+function pg_privacy_request_people_same($request_id, array $choice, $begun = false)
 {
+    if ($begun) {
+        return true;
+    }
+
     $plain = function (array $one) {
         $people = array_map('strval', is_array($one['people'] ?? null) ? $one['people'] : array());
         sort($people);

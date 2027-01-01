@@ -6,6 +6,7 @@ module: custom_form
 
 ## What happens to a submission whose typed address is over its limit for the day?
 - It is stored and staff are told (bell, administrator e-mail, support request). Nothing is mailed to, subscribed with or registered for the address. The visitor's own hourly limit (`cfi`) and the domain limit (`cfd`, off by default) still refuse.
+- Not for a person signed in who sends the form with the confirmed address of their own account: nothing is held or counted (`form-limit-own-confirmed-address.md`).
 - Before (#19138, PR #19693): a script that typed a customer's address three times closed every such form to that customer for the day; the enquiry was stored nowhere and nobody was told.
 
 ## Where is it decided?

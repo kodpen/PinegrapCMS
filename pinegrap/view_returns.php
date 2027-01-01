@@ -197,7 +197,8 @@ $output_limit = (count($rows) >= PG_RETURN_PANEL_LIMIT) ? '
 // The customers' side is switched off: staff are reminded that only the
 // requests they record or that came through the API will show up.
 $output_customer_switch = (pg_returns_customer_enabled() || !$ready) ? '' : '
-                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account.')) . ' <a href="#settings/commerce/pgset-store">' . h(lang('Switch it on in Site Settings')) . '</a></div>';
+                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account.')) . ' '
+                . (((int) $user['role'] < 3) ? '<a href="#settings/commerce/pgset-store">' . h(lang('Switch it on in Site Settings')) . '</a>' : h(lang('A manager can turn it on.'))) . '</div>';
 
 // Goods are on their way back or here, so a refund falls due, and nothing runs
 // the job that reminds staff of it.

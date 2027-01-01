@@ -13,7 +13,7 @@ description: Start file for the order-cancel-* files: the one cancel path, what 
 - The one-use key code it used: `order-cancel-key-code.md`.
 - Reward points, taken and given back by the record on the order: `order-cancel-points.md`.
 - Affiliate commissions and commission profiles: `order-cancel-commissions.md`.
-- Private folder access: `order-cancel-folder-access.md`. Membership days: `order-cancel-membership-days.md`. A refunded return takes both back for its units.
+- Private folder access: `order-cancel-folder-access.md`. Membership days: `order-cancel-membership-days.md`. A refunded return takes both back for its units. Units whose refund waits for an answer: `order-cancel-access-ends.md`.
 - The stock, by the box's switch: `order-cancel-stock.md`.
 - The subscriptions the order started, by the box's switch; a restore does not start them again: `order-cancel-subscriptions.md`.
 - The payment: `order-cancel-refunded-payment.md`; a deposit: `order-cancel-deposit-owed.md`.

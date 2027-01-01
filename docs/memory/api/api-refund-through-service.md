@@ -32,6 +32,6 @@ module: order_refund
 - An app connected by sign-in over MCP: `api_order_refund_money_gate()` comes before the order is read (`api-moves-money-path.md`).
 
 ## What does the customer hear?
-- The refund's own e-mail unless `notify` is false; `message` is the shop's sentence. A refund of all that is left cancels the order and that mail goes. `customer_notice`: email, cancellation_email, marketplace, failed (the refund stands), none.
+- The refund's own e-mail unless `notify` is false; `message` is the shop's sentence. A refund of all that is left cancels the order and that mail goes; with `lines` not always, `cancels_order` of a dry run says it (`commerce/order-refund-cancels.md`). `customer_notice`: email, cancellation_email, marketplace, failed (the refund stands), none.
 
 Tests: `tests/order_refund_service_test.php`. Related: docs/memory/api/api-order-payment-and-refund.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/order-part-refund-mail.md

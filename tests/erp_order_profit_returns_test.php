@@ -349,3 +349,29 @@ function test_erp_order_profit_typed_refund_split_is_said_on_the_card()
 		erp_order_profit_given_back_words(array('used' => 'refund', 'once' => false, 'split' => true), array()));
 	pg_assert_same('', erp_order_profit_given_back_words(array('used' => '', 'once' => false, 'split' => false), array()));
 }
+
+// A return that gave less than its goods are worth gives the rest later: two
+// rows of money for the same units, read as one refund.
+function test_erp_order_profit_the_rest_of_a_return_is_the_same_refund()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$read = pg_test_php_run('
+		function pg_schema_has($table, $column = "") { return true; }
+		function pg_returns_ready() { return true; }
+		function erp_order_refund_noted_invoices($notes) { return array(); }
+		function db_items($sql) {
+			if (strpos($sql, "FROM order_refunds") === false) { return array(array("order_id" => 9, "return_id" => 4, "order_item_id" => 11, "quantity" => 1)); }
+			$row = function ($cents, $type, $notes) { return array("order_id" => 9, "amount_cents" => $cents, "refund_type" => $type, "notes" => $notes); };
+			return array($row(300, "refund", ""), $row(2500, "return", "Return request #4"), $row(700, "return", "Return request #44"), $row(3000, "return_manual", "Return request #4"));
+		}
+		' . pg_test_function_source('erp_order_profit_refund_request') . pg_test_function_source('erp_order_profit_refund_notes') . '
+		list($refunds, $requests) = erp_order_profit_refund_notes(array(9));
+		echo json_encode(array(array_column($refunds[9], "amount_cents"), array_column($refunds[9], "request"), $requests[4]));');
+
+	pg_assert_same(array(array(300, 5500, 700), array(0, 4, 44), array('9' => array('11' => 1))), $read);
+
+	$order = erp_order_profit_returns_test_order(array('refunded_amount' => 5500));
+	$once = erp_order_profit_returns_test_returns(array(701 => 1), array(array('amount' => 5500, 'lines' => array(701 => 1), 'lump' => true)));
+	pg_assert_same(5000, erp_order_profit_given_back($order, $once)['amount'], 'what the return invoice credits, once');
+}

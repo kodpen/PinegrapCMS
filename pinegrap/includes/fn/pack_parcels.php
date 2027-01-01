@@ -524,8 +524,9 @@ function pg_pack_orders_loose(array $order_ids)
 }
 
 /**
- * The packed parcel of an address that leaves next, 0 when every one left.
- * Pure.
+ * The packed parcel of an address that leaves next, 0 when every one left. A
+ * box that holds only parts of a set has no unit to be told as sent by, so the
+ * one that makes the set whole goes before it. Pure.
  *
  * @param array $parcels pg_pack_parcels()
  * @param array $sent    line id => units sent
@@ -535,7 +536,10 @@ function pg_pack_parcels_next(array $parcels, array $sent)
 {
     $gone = pg_pack_parcels_gone($parcels, $sent, $parcels['left']);
 
-    return (int) (array_values(array_diff(array_keys($parcels['packs']), $gone))[0] ?? 0);
+    $open = array_diff_key($parcels['packs'], array_flip($gone));
+    $whole = array_filter($open, 'array_filter');
+
+    return (int) (array_keys($whole ?: $open)[0] ?? 0);
 }
 
 /**

@@ -144,3 +144,20 @@ function test_privacy_download_page_has_one_refusal()
 	pg_assert_same(1, substr_count($page, '!pg_privacy_link_valid('), 'one check');
 	pg_assert_same(1, substr_count($page, 'pg_secure_card('), 'one card');
 }
+
+// The notice after "Erase and send" does not call the person erased while
+// records are left out, as the erase screen's does not.
+function test_privacy_request_sent_says_what_is_left_out()
+{
+	pg_assert_same(lang('The answer was sent.'), pg_privacy_request_sent_text('information', 0), 'an answer');
+	pg_assert_same(lang('The answer was sent and the person\'s data erased.'), pg_privacy_request_sent_text('erasure', 0), 'everything erased');
+	pg_assert_same(lang('The answer was sent and the person\'s data erased, but some records are left out.'), pg_privacy_request_sent_text('erasure', 4), 'some left out');
+
+	$former = array('ticked' => false, 'left' => 3, 'named' => 1, 'tied' => 0, 'marks' => array());
+	pg_assert_same(0, pg_privacy_request_left_out(array()), 'nothing looked up');
+	pg_assert_same(6, pg_privacy_request_left_out(array('old' => array('left' => 2), 'former' => $former)), 'an earlier holder\'s and a former address\'s');
+	pg_assert_same(1, pg_privacy_request_left_out(array('former' => array('ticked' => true) + $former)), 'ticked, only what names somebody else');
+
+	$centre = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/privacy_centre_requests.php');
+	pg_assert_contains('pg_privacy_request_sent_text((string) $requests_request[\'kind\'], $requests_left_out)', $centre, 'the screen says it');
+}

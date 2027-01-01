@@ -13,10 +13,10 @@ module: bundle_parts, bundles, preorder
 ## What of a bundle that already holds one?
 - It goes on selling and is saved as before; a copy of it keeps its contents. Only adding one is refused. Private access alone is refused at the next save (`workflow/decisions-made-product-34.md`).
 - The Bundle card, the part's own Edit Product screen (with links to the bundles; also after the save that turned the gift on) and the line on View Order name the part and the gift, so staff hand it over.
-- Giving each part's gift by itself is not built: mails, tickets, returns and cancels all read the order line, so it would be a plan of its own.
+- Giving each part's gift by itself is not built: mails, tickets, returns and cancels read the order line.
 
 ## When does a bundle ship? (#19840)
-- On the latest pre-order date still to come among its products, or its own when later. Read live as `preorder_parts_date` (`pg_preorder_select_sql()`), decided in `pg_preorder_active_date()`; a row rebuilt from a query must carry that column on.
+- On the latest pre-order date still to come among its products, or its own when later (and only until its tracked parts are in stock; its file: [[product-bundle-file-day]]). Read live as `preorder_parts_date` (`pg_preorder_select_sql()`), decided in `pg_preorder_active_date()`; a row rebuilt from a query must carry that column on.
 - A bundle nobody can buy (sold out, no back orders) names no date. A part in stock does not count.
 - The order line keeps the date. Picking and the automatic label wait for the products the line was sold with (`order_item_components`), not for today's contents.
 - A save that moves a part's date queues its bundles for the channels (`pg_bundle_preorder_moved()`).

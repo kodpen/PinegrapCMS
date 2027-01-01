@@ -166,9 +166,8 @@ function pg_units_parcel_short($ship_to_id, $left = false, $units = null)
         // The parcel that leaves next is a packed one: it carries what its
         // pack counted, whatever came in since.
         if ($next > 0) {
-            return array_filter($parcels['packs'][$next], function ($units, $id) use ($asked) {
-                return isset($asked[$id]) && ($units < $asked[$id][0]);
-            }, ARRAY_FILTER_USE_BOTH);
+            return pg_units_parcel_box_short($parcels['packs'][$next], $asked,
+                array_diff_key($lines, $short, array_filter(array_column($lines, 'advance', 'id'))));
         }
     }
 
@@ -180,6 +179,25 @@ function pg_units_parcel_short($ship_to_id, $left = false, $units = null)
     }
 
     return array_filter(array_diff_key($short, array_diff_key($whole, $packed)), 'is_int');
+}
+
+/**
+ * The lines a packed box takes fewer units of than are still to send. A box
+ * with nothing but parts of sets carries no whole unit of any line: a line
+ * whose goods are all in the shop since goes whole beside it. Pure.
+ *
+ * @param array $box   order_items.id => units in the box
+ * @param array $asked order_items.id => array(units to send, sent before)
+ * @param array $here  the lines the shop holds all of, by order_items.id
+ * @return array order_items.id => units
+ */
+function pg_units_parcel_box_short(array $box, array $asked, array $here)
+{
+    $short = array_filter($box, function ($units, $id) use ($asked) {
+        return isset($asked[$id]) && ($units < $asked[$id][0]);
+    }, ARRAY_FILTER_USE_BOTH);
+
+    return array_filter($box) ? $short : array_diff_key($short, $here);
 }
 
 /**

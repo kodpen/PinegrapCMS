@@ -18,7 +18,7 @@ module: membership, local_order
 - Read in the code only: the entrance and confirmation screens, recurring payments, days taken back by a cancelled order, the membership conditions of a rule-filled contact group.
 
 ## What is left?
-- Contacts import only creates: the member list exported, edited and imported again makes second contacts.
+- A member list imported again: "Update the contacts whose member ID matches" (`core/contact-import-member-update.md`); the other two modes make second contacts.
 - A vote by form needs its "one answer per member" setting switched on (`designer/custom-form-answered-once.md`); a form is still no secret ballot (`designer/general-assembly-hunt.md`).
 - Nothing is sent after a membership has ended; a rule-filled contact group (membership expired) with a campaign can do it.
 - The dues in the reports, card and transfer payments and the meeting's sign-up were not run in this hunt.

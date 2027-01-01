@@ -415,3 +415,54 @@ function _pg_privacy_erase_apply_webhook_queue($where, array $fields, array $sco
         db("UPDATE api_webhook_queue SET payload = '" . e($payload) . "' WHERE id = '" . (int) $id . "'");
     });
 }
+
+/**
+ * Whether one of these subscriptions may have told an outside program of a
+ * person: it listens to an event that can be about one, and it is sent events
+ * now or was sent some before it, or its application, was switched off. An
+ * event counts unless its name says it is about the shop's or the site's own
+ * things. Pure.
+ *
+ * @param array $hooks  rows: events (JSON), status, last_success, app_status
+ * @return bool
+ */
+function pg_privacy_webhook_may_hold_person(array $hooks)
+{
+    $things = '/^(?:product(?!\.review\.)|product_group|inventory|stock|offer|page|experiment|file|content|campaign|zone|tax_zone|shipping_method|currency|calendar_day)\./';
+
+    foreach ($hooks as $hook) {
+        $sent = ((string) ($hook['status'] ?? '') !== 'disabled') && ((string) ($hook['app_status'] ?? '') === 'active');
+
+        if (!$sent && ((int) ($hook['last_success'] ?? 0) <= 0)) {
+            continue;
+        }
+
+        foreach ((array) json_decode((string) ($hook['events'] ?? ''), true) as $event) {
+            if (is_string($event) && ($event !== '') && !preg_match($things, $event)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The line beside the confirmation of an erasure: no event tells a connected
+ * program of it, so whoever erases deletes the person there too.
+ *
+ * @return string  markup, '' on a site whose subscriptions tell of nobody
+ */
+function pg_privacy_webhook_not_told_html()
+{
+    if (!pg_schema_has('api_webhooks') || !pg_schema_has('api_apps')) {
+        return '';
+    }
+
+    $hooks = db_items("SELECT api_webhooks.events, api_webhooks.status, api_webhooks.last_success, api_apps.status AS app_status
+        FROM api_webhooks INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id");
+
+    return (is_array($hooks) && pg_privacy_webhook_may_hold_person($hooks))
+        ? '<div class="alert theme-warning small py-3">' . h(lang('Programs connected by webhook are not told. Delete this person there too.')) . '</div>'
+        : '';
+}

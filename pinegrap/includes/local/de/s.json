@@ -2805,6 +2805,8 @@
     "Sent as they are written": "Gesendet, sobald sie geschrieben sind",
     "Sent as {var:1}, once a day. It is changed under {var:2}.": "Als {var:1} gesendet, einmal am Tag. Geändert wird es unter {var:2}.",
     "Sent back": "Zurückgesendet",
+    "Sent back once: it repeated a source word for word": "Einmal zurückgegeben: Es wiederholte eine Quelle Wort für Wort",
+    "Sent back once: its title is the title of a source": "Einmal zurückgegeben: Sein Titel ist der Titel einer Quelle",
     "Sent back to Legacy": "Zurück an Legacy gesendet",
     "Sent back to committee": "An den Ausschuss zurückverwiesen",
     "Sent before a confirmed booking starts, at the reminder hours of the booking settings.": "Vor Beginn einer bestätigten Buchung gesendet, zu den Erinnerungszeiten der Buchungseinstellungen.",

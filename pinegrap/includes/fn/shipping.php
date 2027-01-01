@@ -678,6 +678,7 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
         }
 
         db("UPDATE shipping_tracking_numbers SET " . $set . " WHERE id = '" . (int) $existing['id'] . "'");
+        $changed = (mysqli_affected_rows(db::$con) > 0);
 
         // A status of its own statement, so its guard holds against a
         // delivery pg_shipment_delivered() recorded since the row was read.
@@ -689,6 +690,12 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
             db("UPDATE shipping_tracking_numbers
                 SET " . pg_shipment_status_set_sql($status, $status_at) . "
                 WHERE (id = '" . (int) $existing['id'] . "') AND (delivered_at = 0) AND (status != '" . e($status) . "')");
+            $changed = (mysqli_affected_rows(db::$con) > 0) || $changed;
+        }
+
+        // The same answer again, as a tracking job brings it, is no change.
+        if ($changed) {
+            pg_shipment_order_touch($order_id);
         }
 
         $out['ok'] = true;
@@ -721,7 +728,26 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
     $out['id'] = (int) mysqli_insert_id(db::$con);
     $out['ok'] = ($out['id'] > 0);
 
+    if ($out['created']) {
+        pg_shipment_order_touch($order_id);
+    }
+
     return $out;
+}
+
+/**
+ * Moves the last change of an order whose parcels changed: the order's answer
+ * in the API shows them, so GET /orders?modified_since= lists it again, and
+ * the ShipWorks feed reads by the same stamp.
+ *
+ * @param  int $order_id
+ * @return void
+ */
+function pg_shipment_order_touch($order_id)
+{
+    if ((int) $order_id > 0) {
+        db("UPDATE orders SET " . pg_order_touch_sql() . " WHERE id = '" . (int) $order_id . "'");
+    }
 }
 
 /**
@@ -831,8 +857,13 @@ function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
     }
 
     db("DELETE FROM shipping_tracking_numbers WHERE (ship_to_id = '" . $ship_to_id . "') AND (id IN (" . implode(', ', $ids) . "))");
+    $removed = max(0, (int) mysqli_affected_rows(db::$con));
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    if ($removed > 0) {
+        pg_shipment_order_touch(db_value("SELECT order_id FROM ship_tos WHERE id = '" . $ship_to_id . "'"));
+    }
+
+    return $removed;
 }
 
 /**
@@ -942,6 +973,7 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
 
     $kept = pg_delivery_told_ready();
     $announce = !empty($opts['first']);
+    $changed = false;
     $parcels = pg_delivery_told_parcels($ship_to_id);
 
     if ($parcels) {
@@ -965,6 +997,10 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
         // Before the upgrade adds the column the rows are the record: the
         // call that stamps the first arrival announces.
         $announce = !$later && ($kept ? ($announce || $changed) : ($changed && (pg_delivery_told_time($parcels) === 0)));
+    }
+
+    if ($changed || $announce) {
+        pg_shipment_order_touch($order_id);
     }
 
     if (!$announce) {
@@ -1772,7 +1808,7 @@ function pg_shipment_recipient_names($ship_to_ids)
  *
  * @param  array $lines     rows of ship_to_id, units (still to send), name,
  *                          day (Y-m-d a pre-order that waits can be sent
- *                          from, '' for any other line)
+ *                          from, '' for any other line), preorder_ships
  * @param  array $addresses pg_shipment_order_addresses()
  * @param  bool  $several   the order sends to more than one address
  * @return string plain text, '' when nothing is left to send
@@ -1788,7 +1824,7 @@ function pg_shipment_still_to_come_text($lines, $addresses, $several)
 
         $name = trim((string) preg_replace('/[\s\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', (string) $line['name']));
         $name .= ((string) $line['day'] !== '')
-            ? ' (' . lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($line['day'])))) . ')'
+            ? ' (' . pg_preorder_text($line['day'], pg_preorder_ships($line)) . ')'
             : '';
         $units = &$of_address[(int) $line['ship_to_id']][$name];
         $units = (int) $units + (int) $line['units'];
@@ -1856,7 +1892,7 @@ function pg_shipment_still_to_come($ship_to_ids)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day
+        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day, " . pg_preorder_ships_sql('products') . " AS preorder_ships
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id > 0)

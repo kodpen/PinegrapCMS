@@ -34,11 +34,11 @@ function preorder_classic_test_template($type)
 function test_preorder_classic_labels_of_a_list()
 {
 	$labels = pg_preorder_labels_of(array(
-		array('id' => '1', 'preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '0'),
-		array('id' => '2', 'preorder' => '1', 'preorder_date' => '2026-12-01', 'inventory' => '0', 'inventory_quantity' => '0'),
-		array('id' => '3', 'preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '4'),
+		array('id' => '1', 'preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '0'),
+		array('id' => '2', 'preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2026-12-01', 'inventory' => '0', 'inventory_quantity' => '0'),
+		array('id' => '3', 'preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2027-03-01', 'inventory' => '1', 'inventory_quantity' => '4'),
 		array('id' => '4', 'preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '0'),
-		array('id' => '5', 'preorder' => '0', 'preorder_date' => null, 'preorder_parts_date' => '2027-04-02', 'inventory' => '0', 'inventory_quantity' => '0'),
+		array('id' => '5', 'preorder_ships' => '1', 'preorder' => '0', 'preorder_date' => null, 'preorder_parts_date' => '2027-04-02', 'inventory' => '0', 'inventory_quantity' => '0'),
 	), '2026-12-24');
 
 	pg_assert_same(array(1 => preorder_classic_test_label('2027-03-01'), 5 => preorder_classic_test_label('2027-04-02')), $labels, 'the day passed, stock in hand and no pre-order say nothing; a bundle waits for its product');

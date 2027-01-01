@@ -854,7 +854,8 @@ function ws_keeper_after_web_lists($duty, $job, $change)
 
 /**
  * Is a record one whose completion writes to nobody: a record of a
- * collection, with no mail, no staff notice and no campaign?
+ * collection, with no mail, no staff notice, no campaign, no flow that mails
+ * or may mail its sender and no e-mail of its fee's product?
  *
  * @param int $id
  * @return bool

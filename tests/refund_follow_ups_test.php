@@ -50,6 +50,7 @@ function pg_money_decimals($n, $code) { return 2; }
 function pg_audit_record($action, $table, $id, $before) {}
 function pg_order_mail_address($id) { return 'ann@example.test'; }
 function pg_order_refund_lines_load() {}
+function pg_order_rights_lock($id) { return function () {}; }
 function erp_order_refund_lines_note($lines, $invoice = 0) { return ''; }
 // The refund's lines are the ERP's; what follows is asked with the order's.
 function pg_credit_points_erp_quantities($id, $source, $quantities) { return ($quantities === array(1 => 2)) ? array(11 => 2) : array(); }
@@ -62,7 +63,7 @@ function pg_order_refund_cards_stopped($order, $cards, $user = '') { $GLOBALS['f
 function pg_order_refund_cards_marker($cards) { return 'gift-cards:31'; }
 function pg_referral_order_refunded($id) { $GLOBALS['followed']['referral'] = $id; }
 function pg_delivery_told_order($id) {}
-function pg_order_refund_cancels(array $order, $refunded) { return $refunded >= $order['total']; }
+function pg_order_refund_cancels(array $plan, $noted = false) { return $plan['refunded_total'] >= $plan['order']['total']; }
 function pg_order_refund_stock_back(array $order, array $units, $user = '') { $GLOBALS['followed']['stock'] = $units; return 2; }
 function pg_order_auto_receipt_back($id) { $GLOBALS['followed']['receipt'] = $id; }
 function pg_review_order_refunded($id) { $GLOBALS['followed']['reviews'] = $id; }

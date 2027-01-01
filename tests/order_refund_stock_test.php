@@ -101,9 +101,33 @@ function test_order_refund_stock_restore_with_settled_units()
 
 function test_order_refund_stock_cancels_the_order_with_all_of_it()
 {
-	pg_assert_true(pg_order_refund_cancels(array('status' => 'complete', 'total' => 1000), 1000));
-	pg_assert_false(pg_order_refund_cancels(array('status' => 'complete', 'total' => 1000), 999));
-	pg_assert_false(pg_order_refund_cancels(array('status' => 'cancelled', 'total' => 1000), 1000));
+	pg_assert_true(pg_order_refund_all_back(array('status' => 'complete', 'total' => 1000), 1000));
+	pg_assert_false(pg_order_refund_all_back(array('status' => 'complete', 'total' => 1000), 999));
+	pg_assert_false(pg_order_refund_all_back(array('status' => 'cancelled', 'total' => 1000), 1000));
+	pg_assert_false(pg_order_refund_all_back(array('status' => 'complete', 'total' => 0), 0), 'units taken off a free order leave the others');
+
+	$order = array('id' => 5, 'status' => 'complete', 'total' => 1000, 'refunded_amount' => 400);
+	pg_assert_true(pg_order_refund_cancels(array('order' => $order, 'cents' => 600, 'by_lines' => null)), 'an amount, with what went back before');
+	pg_assert_false(pg_order_refund_cancels(array('order' => $order, 'cents' => 599, 'by_lines' => null)));
+	pg_assert_false(pg_order_refund_cancels(array('order' => $order, 'cents' => 600, 'refunded_total' => 900, 'by_lines' => null), true), 'the service gave less than was asked');
+}
+
+function test_order_refund_stock_says_why_a_paid_back_order_stands()
+{
+	$order = array('id' => 5, 'status' => 'complete', 'total' => 7000, 'refunded_amount' => 7000, 'gift_card_owed' => 0);
+
+	pg_assert_same('', pg_order_refund_stands_text($order), 'no card paid anything that is still out');
+	pg_assert_same('', pg_order_refund_stands_text(array('refunded_amount' => 6999, 'gift_card_owed' => 5000) + $order));
+	pg_assert_same('', pg_order_refund_stands_text(array('status' => 'cancelled', 'gift_card_owed' => 5000) + $order), 'its banner says what is owed');
+}
+
+function test_order_refund_stock_units_kept()
+{
+	$items = array(array('id' => 1, 'price' => 5000, 'quantity' => 2), array('id' => 2, 'price' => 0, 'quantity' => 1));
+
+	pg_assert_same(2, pg_order_refund_units_kept($items, array()), 'a free line is paid for by nobody');
+	pg_assert_same(1, pg_order_refund_units_kept($items, array(1 => 1)), 'a line given back in part');
+	pg_assert_same(0, pg_order_refund_units_kept($items, array(1 => 3)));
 }
 
 // The choice travels from the screen and the API to the write and, for a
@@ -113,7 +137,7 @@ function test_order_refund_stock_every_path()
 	$refund = _order_refund_stock_source('includes/fn/order_refund.php');
 
 	pg_assert_contains("'put_stock_back' => \$plan['put_stock_back'],", $refund, 'the attempt keeps it until it is settled');
-	pg_assert_contains("(\$plan['put_stock_back'] !== false) && !pg_order_refund_cancels(\$plan['order'], \$plan['refunded_total'])", $refund);
+	pg_assert_contains("(\$plan['put_stock_back'] !== false) && !\$plan['cancels']", $refund);
 	pg_assert_contains("\$done['put_stock_back'] ?? null, null, null, \$cancel_booking);", $refund);
 	pg_assert_contains('pg_order_refund_stock_back($plan[\'order\'], $points_lines, $log_user)', $refund, 'only a refund by lines that is noted');
 }

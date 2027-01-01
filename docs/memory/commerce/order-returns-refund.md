@@ -21,7 +21,7 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - An open attempt of the order holds back every method, store credit and manual too. Refused: a second click, a refund made meanwhile on the order screen too (`refunded_was`, order-screen-opened-earlier.md).
 
 ## What is written?
-- Money moved ([[order-returns-refund-given-less]]): `orders.refunded_amount += amount`, `order_refunds` row (`refund_type` `return` or `return_manual`, `transaction_id` = the driver's `refund_reference` (never the typed one) or a manual refund's typed reference, `notes` "Return request #N"). Order status and totals stay (only the order screen's full refund cancels).
+- Money moved ([[order-returns-refund-given-less]], [[order-returns-refund-the-rest]]): `orders.refunded_amount += amount`, `order_refunds` row (`refund_type` `return` or `return_manual`, `transaction_id` = the driver's `refund_reference` (never the typed one) or a manual refund's typed reference, `notes` "Return request #N"). Order status and totals stay (only the order screen's full refund cancels).
 - The refund on the return itself (`refund_*`, 11.0.34): order-returns-refund-columns.md.
 - `pg_audit('update', 'order_return', …)` with the refund fields; a log line; mail: [[return-mail-tick]].
 - Commissions: `order-returns-full-commission.md`.
@@ -31,4 +31,4 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - An order with an issued invoice and a person with ERP rights (`pg_return_erp_hand_off($user)`: ERP on and role < 3 or `manage_erp`) go on to `add_erp_return.php?invoice_id=…&back_order=…&refund=<key>`, filled in with the same lines (`erp-return-refund-hand-off.md`); nothing is issued until they save.
 - The note under the Payment Refund card asks the same helper (PR #1135, issue #973): anyone else reads that an ERP user must issue it.
 
-Reminders: `order-returns-reminders.md`. Tests: `returns_test.php`
+Reminders: `order-returns-reminders.md`

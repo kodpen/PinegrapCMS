@@ -83,5 +83,6 @@
 - start-and-end-times-hunt.md: Bug hunt of what starts and ends at a set time (2026-12-23): offers, gift cards, events, programmes and feeds in the minutes around both ends; what was fixed, what read clean, what was left
 - submitted-form-delete-thread.md: What deleting a submitted form removes besides forms/form_data (comments, attachments, notifications, watchers, counters), the shared helper and the three delete paths.
 - table-engines-and-row-size.md: Table engines since 2026.4.8 (InnoDB, MyISAM left over the limits), why a write over several tables validates first, InnoDB's 8126-byte row rule, pg_innodb_row_estimate(), maintenance code. [decision: decisions-made-product-471.md]
+- table-rebuild-statistics.md: On MariaDB an ALTER TABLE that copies a table leaves it without statistics and queries read it whole; which statements lose them and which places read them anew (#24153)
 - two-at-the-same-moment-hunt.md: Bug hunt (2026-12-29) of two things at one moment: lists saved twice, stock notice, channel clear, poll option voted for while taken out; pg_turn_take(), race counts, what read clean, what was left
 - widget-pages-index.md: How pg_sw_widget_pages() finds the pages carrying a system widget type: one read of the page trees per request into a sharedId map instead of a LIKE scan per component (#4459)

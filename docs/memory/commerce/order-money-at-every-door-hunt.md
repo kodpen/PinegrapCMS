@@ -21,7 +21,7 @@ module: order_page_facts, ad_conversions_ga4
 - Three orders on one invoice (USD): part paid, one returned before and after the payment, paid back, another cancelled and restored: no order takes another's money.
 
 ## What differs on purpose?
-- Money paid back from the ERP card moves no `refunded_amount`: the order reads "Paid" and "Credited on return invoices". "Refund Pending" on View Order and the dashboard keeps the whole sum until the refund is marked as processed; View Order names the part paid back beside it.
+- Money paid back from the ERP card moves no `refunded_amount`: the order reads "Paid" and "Credited on return invoices". "Refund Pending" on View Order and the dashboard keeps the whole sum until the refund is marked as processed; View Order names the part paid back beside it, and on an order that stands under its payment (`order-view-erp-paid-back.md`).
 - "Mark refund as processed" writes no amount, so "Total Refunded" stands nowhere for it: the word "Refunded" says it.
 
 ## What was left?

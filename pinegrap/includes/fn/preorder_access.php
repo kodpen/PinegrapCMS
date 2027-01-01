@@ -361,6 +361,7 @@ function pg_preorder_order_open($order_id, $today)
     $user_id = pg_order_rights_user_id($order);
     $opened = array();
     $claimed = 0;
+    $given = array();
 
     mysqli_begin_transaction(db::$con);
 
@@ -386,11 +387,16 @@ function pg_preorder_order_open($order_id, $today)
             }
 
             pg_order_complete_line_folder_access($line, $user_id);
+            $given[] = (int) $line['order_item_id'];
 
             if ((int) $line['private_folder'] > 0) {
                 $opened[] = $line;
             }
         }
+
+        // A counter sale's lines go to the account its buyer has today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_given.php');
+        pg_order_rights_given_record($order, $user_id, $given);
 
         mysqli_commit(db::$con);
     } catch (Throwable $error) {

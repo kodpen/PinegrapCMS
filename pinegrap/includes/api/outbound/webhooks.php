@@ -45,8 +45,10 @@ function api_webhook_events() {
 function api_webhook_core_events() {
 
 	return array(
-		'order.created'        => 'A new order was placed',
-		'order.status_changed' => 'An order moved to another status',
+		// What no event tells stands at the line a receiver starts from, with
+		// the read that finds it.
+		'order.created'        => 'A new order was placed. No order event tells of a payment recorded later or taken back, of a refund made without a return, or of refunded money that came back to the shop: GET /orders with modified_since lists the order each time',
+		'order.status_changed' => 'An order moved to another status, or a cancelled one was restored (not an export of the orders list or a download by ShipWorks, which mark many orders at once as exported; those orders are listed by GET /orders?modified_since=)',
 		'order.shipped'        => 'A tracking number was recorded for an order',
 		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
@@ -71,7 +73,7 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit). A refund the service gave no clear answer to is announced once it is known to be paid, so unclear is always false (closing a return, and a refund that comes back to the store later, are not announced)',
 		// A buyer's statement of withdrawal (includes/fn/withdrawal_staff.php).
 		// id is the order's. Announced by the model, so from the public page,
 		// the panel, the API and a cancelled order alike; the same statement
@@ -229,7 +231,7 @@ function api_webhook_core_events() {
 		// honest about its edge.
 		'customer.created'     => 'A customer record was created (not bulk imports)',
 		'customer.updated'     => 'A customer record was changed through the API',
-		'customer.deleted'     => 'A customer record was deleted through the API',
+		'customer.deleted'     => 'A customer record was deleted through the API. No event tells of one deleted or merged into another on the panel, or erased by a personal data request, and GET /changes/deleted does not list it: GET /customers/{id} then answers 404, and the record is missing when GET /customers is read whole',
 		// Panel accounts opened, changed or closed by an application; the
 		// panel's own user screens do not announce.
 		'user.created'         => 'A panel user account was created through the API',
@@ -776,6 +778,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 				is_array($owner) ? array('channel_app' => (int)$hook['app_id']) + ws_viewer($owner) : null);
 
 		}
+
+		// A field that needs a permission of its own goes empty without it.
+		$read = api_webhook_data_as_held($read, api_webhook_app_scopes(api_webhook_hook_app($hook)), $event, api_webhook_event_field_scopes());
 
 		$told = ($read === $payload) ? $body : api_webhook_body($event, $read, $created_at);
 
@@ -1346,7 +1351,16 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	}
 
-	$body = (string)$row['payload'];
+	// A field's own permission lost since then empties that field alone.
+	$body = api_webhook_body_as_held($row['payload'], api_webhook_app_scopes($app), $row['event'], api_webhook_event_field_scopes());
+
+	if ($body === null) {
+
+		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		return true;
+
+	}
 
 	$timestamp = (string)time();
 

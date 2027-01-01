@@ -63,7 +63,7 @@ foreach (array(
 	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_named_orders_where', 'pg_privacy_erase_order_ids'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'pg_privacy_export_orders_where', 'pg_privacy_export_forms_where', '_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
-	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_own_forms_asked', 'pg_privacy_address_only_forms', 'pg_privacy_form_sender', '_pg_privacy_listed_rows'),
+	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_form_names_another', 'pg_privacy_forms_for_another', 'pg_privacy_own_forms_asked', 'pg_privacy_address_only_forms', 'pg_privacy_form_sender', '_pg_privacy_listed_rows'),
 	'privacy_erase_state.php' => array('pg_privacy_erase_held_requests'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,

@@ -6,7 +6,7 @@ module: preorder
 
 ## Which classic pages say that a product is a pre-order?
 - Catalog (cards, the top, Featured and New items), Catalog Detail, Order Form, Shopping Cart, Express Order, Shipping Method, Order Preview, Order Receipt, View Order and Search Results, drawn by the page's own code or by the starter layout. Before #20020 none did: a buyer paid without reading that the goods come later (#20027).
-- The words are the widgets' (`pg_preorder_label()`, [[product-preorder]]): nothing once the day has passed or stock is in.
+- The words are the widgets' (`pg_preorder_label()`, [[product-preorder]]; "available from" for what is not shipped, [[preorder-not-shipped]]): nothing once the day has passed or stock is in.
 - Pick lists say it behind the name (`pg_preorder_list_text()`): the drop-down order form, a group's products on Catalog Detail, Quick Add of the cart and Express Order.
 
 ## Where does the note come from?

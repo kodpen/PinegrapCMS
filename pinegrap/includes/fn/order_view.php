@@ -169,7 +169,7 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
  * @param int  $order_id
  * @param bool $counter only the lines with no address, as a counter sale's:
  *                      no pack tells of those (pg_pack_order_view_states())
- * @return array order_items.id => "Pre-order, ships from <date>", plain text
+ * @return array order_items.id => pg_preorder_text(), plain text
  */
 function pg_order_view_preorders($order_id, $counter = false)
 {
@@ -181,7 +181,7 @@ function pg_order_view_preorders($order_id, $counter = false)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day
+        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day, " . pg_preorder_ships_sql('products') . " AS preorder_ships
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
@@ -208,7 +208,7 @@ function pg_order_view_preorders($order_id, $counter = false)
             continue;
         }
 
-        $notes[$id] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+        $notes[$id] = pg_preorder_text(substr((string) $line['day'], 0, 10), pg_preorder_ships($line));
     }
 
     return $notes;

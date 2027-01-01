@@ -60,6 +60,7 @@ function pg_log_lang($text) { return lang($text); }
 function log_activity($text) {}
 function pg_schema_has($table, $column = '') { return true; }
 function pg_returns_ready() { return true; }
+function pg_refund_attempt_open($order_id) { return null; }
 function pg_credit_ready() { return false; }
 function pg_credit_points_settings() { return array('rate' => 0, 'smallest' => 0); }
 function pg_order_log_number($order) { return $order['order_number']; }
@@ -70,6 +71,7 @@ function pg_order_gave_sql() { return ''; }
 function pg_return_only_recorded_sql() { return '(order_returns.refund_amount = 0)'; }
 function pg_return_refund_kind($return) { return ($return === null) ? 'screen' : (($return['amount'] > 0) ? 'paid' : 'recorded'); }
 function pg_order_came_with_merge($order_id) { return array('local' => db::$merged); }
+function pg_order_rights_given($order_id) { return array('user_id' => null, 'lines' => array()); }
 function pg_return_kept_shares($order_id, $return_id) { return array(); }
 function pg_return_later_steps($order_id, $return_id) { return array(); }
 function pg_order_line_reward_points(array $line, $on) { return $on ? (int) $line['reward_points'] * (int) $line['quantity'] : 0; }
@@ -79,7 +81,7 @@ function pg_shop_money_step() { return 1; }
 $code = '';
 
 // The shop's rate is given above.
-foreach (array('store_credit_points', 'store_credit_points_undone') as $module) {
+foreach (array('store_credit_points', 'store_credit_points_undone', 'order_rights_waiting') as $module) {
 	$code .= preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php')));
 }
 

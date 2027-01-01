@@ -29,7 +29,7 @@ module: order_refund_till
 - "Collect later": 0. The row is written with 0, the return invoice takes the units off what is owed, and View Order asks for it until it is issued (`erp_order_taken_off_unpaid()`). No e-mail goes out for 0.
 - `refunded_amount` does not move with 0, so the window also carries how many units were given back (`given_was`): one opened earlier records nothing.
 - Cash is rounded in the buyer's favour (`counter-sale-cash-rounding.md`): the window and the notice name the cash, the order keeps the exact amount.
-- All of the money cancels the sale, as every refund by lines does. A sale of 0 stays: its other units still wait.
+- All of the money cancels the sale, as every refund by lines does ([[order-refund-cancels]]: not while cards still pay for goods left on it). A sale of 0 stays: its other units still wait.
 
 ## What follows with the ERP on?
 - The return invoice opens with the same lines, then "Record the refund" on the documents card opens Record a Payment, which asks for the till.

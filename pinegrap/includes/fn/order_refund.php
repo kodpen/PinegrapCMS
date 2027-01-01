@@ -133,12 +133,13 @@ function pg_order_refund_closed(array $order)
  *               (as asked, null for an amount), attempt (the
  *               open one that holds this refund back, with the code
  *               refund_unclear), till (null, or pg_order_refund_till_money():
- *               the money is given by hand, and cents may be 0)
+ *               the money is given by hand, and cents may be 0), cancels
+ *               (pg_order_refund_cancels())
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
     $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
-        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null, 'till' => null);
+        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null, 'till' => null, 'cancels' => false);
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
     };
@@ -290,6 +291,7 @@ function pg_order_refund_plan($order_id, array $ask)
     }
 
     $plan['driver'] = pg_payment_refund_driver($order);
+    $plan['cancels'] = pg_order_refund_cancels($plan);
 
     // Money a return freed can pay a later invoice by now: nothing is
     // refunded until the caller has confirmed it.
@@ -445,7 +447,7 @@ function pg_order_refund_send_locked(array $plan, array $ask, $log_user)
  *                          'person' for an attempt settled later), user_id,
  *                          message
  * @param string $log_user  as for pg_order_refund_send()
- * @return array the plan with reference and refunded_total; not ok, with the
+ * @return array the plan with reference, refunded_total and cancels; not ok, with the
  *               code unclear, when the money could not be written down: the
  *               attempt then stays open
  */
@@ -454,6 +456,10 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     $order_id = (int) $plan['order']['id'];
     $plan['reference'] = (string) $reference;
     $plan['settled'] = (string) $how['by'];
+    // A cancellation at this moment takes its steps before these or after
+    // them, so each unit's points and access are taken once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock($order_id);
     // Somebody may have cancelled the order while the service was asked.
     $plan['order']['status'] = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
     // A cancelled order gave everything back already: its money alone is
@@ -501,6 +507,10 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
 
     db($written ? 'COMMIT' : 'ROLLBACK');
 
+    if (!$written) {
+        $unlock_rights();
+    }
+
     if (!$written && (($plan['till'] ?? null) !== null)) {
         return array('ok' => false, 'code' => 'not_written', 'error' => lang('The refund could not be recorded. Nothing was changed; try again.')) + $plan;
     }
@@ -515,7 +525,11 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     // refund row above, whose note names the lines.
     pg_review_order_refunded($order_id);
 
+    // What came back is what decides, not what was asked for.
+    $plan['cancels'] = pg_order_refund_cancels($plan, true);
+
     if (!$stays) {
+        $unlock_rights();
         pg_refund_attempt_order_paid_back($order_id, $plan['reference']);
 
         return $plan;
@@ -531,11 +545,12 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     // gift cards they sold.
     pg_order_refund_rights_back($order_id, $points_lines);
     pg_order_refund_cards_stopped($plan['order'], $plan['cards'] ?? array(), $log_user);
+    $unlock_rights();
 
     // The units that have not left the shop go back on sale; read after the
-    // refund row above. A refund of all that is left leaves them to the
+    // refund row above. A refund that cancels the order leaves them to the
     // cancellation that follows.
-    if (($plan['put_stock_back'] !== false) && !pg_order_refund_cancels($plan['order'], $plan['refunded_total'])) {
+    if (($plan['put_stock_back'] !== false) && !$plan['cancels']) {
         $plan['stock_put_back'] = pg_order_refund_stock_back($plan['order'], $points_lines, $log_user);
     }
 
@@ -600,7 +615,8 @@ function pg_order_refund_attempt_paid(array $attempt, array $order, array $how)
  * the automatic receipt taken back, the activity line, the cancellation of an
  * order refunded in full, the audit line and the buyer's e-mail.
  *
- * The full amount back cancels the order through the store's one
+ * A refund that leaves nothing of the order (cancels of the plan,
+ * pg_order_refund_cancels()) cancels it through the store's one
  * cancellation: the canceller, date and reason are recorded, a waiting review
  * request is cancelled, the gift cards the order issued are expired, the
  * customer is mailed and order.cancelled is announced. No void: the money is
@@ -650,7 +666,7 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
 
     $cancelled = null;
 
-    if (pg_order_refund_cancels($order, $done['refunded_total'])) {
+    if (!empty($done['cancels'])) {
         // Worded when it is written: in the buyer's language for their e-mail.
         $cancelled = process_order_cancellation($order_id, function () use ($mail) {
             return trim(lang('The full amount was refunded.') . ' ' . $mail['message']);

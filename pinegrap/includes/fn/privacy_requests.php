@@ -618,6 +618,40 @@ function pg_privacy_request_answer_state($work)
 }
 
 /**
+ * How many records an erasure leaves out, by what its dry run found: those of
+ * an earlier holder of the address or number, and those at an address or
+ * number the person had before. Pure.
+ *
+ * @param array $found  pg_privacy_export_find()
+ * @return int
+ */
+function pg_privacy_request_left_out(array $found)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+
+    return (int) ($found['old']['left'] ?? 0) + (int) pg_privacy_former_left($found)['left'];
+}
+
+/**
+ * The notice after an answer has gone. The person is not called erased
+ * without a word while records are left out. Pure but for lang().
+ *
+ * @param string $kind
+ * @param int    $left_out  pg_privacy_request_left_out()
+ * @return string
+ */
+function pg_privacy_request_sent_text($kind, $left_out)
+{
+    if ($kind !== 'erasure') {
+        return lang('The answer was sent.');
+    }
+
+    return ((int) $left_out > 0)
+        ? lang('The answer was sent and the person\'s data erased, but some records are left out.')
+        : lang('The answer was sent and the person\'s data erased.');
+}
+
+/**
  * Send the answer by e-mail and close the request. For an erasure the person
  * is erased first and the answer goes once every section has succeeded,
  * just before the request loses the address; then the answer is kept with
@@ -636,6 +670,7 @@ function pg_privacy_request_answer_state($work)
  *                          address: people, address_only
  * @param bool   $unsent    finish an erasure whose answer cannot reach the
  *                          person: nothing is sent, the address goes
+ * @param int    $left_out  set for an erasure to the records it leaves out
  * @return string  ok | open | unverified | empty | mail | choose (nobody is
  *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
@@ -648,7 +683,7 @@ function pg_privacy_request_answer_state($work)
  *                 sent) | begun (an erasure under way is not refused) | save
  *                 (done, but the request could not be closed)
  */
-function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false)
+function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false, &$left_out = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
@@ -741,6 +776,8 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         if (!empty($dry['places']['refused'])) {
             return 'places';
         }
+
+        $left_out = pg_privacy_request_left_out($dry['found'] ?? array());
     }
 
     // An information answer carries one signed link to the export, never
@@ -1821,6 +1858,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     // So are the places that carry the address.
     $left .= is_array($gathered) ? (string) ($gathered['places'] ?? '') : '';
+
+    // Said while "Erase and send" still erases somebody.
+    if ($erase && is_array($gathered) && ($gathered['status'] === 'ok') && (($work === null) || !pg_privacy_erase_answer_left($work))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+        $left .= pg_privacy_webhook_not_told_html();
+    }
 
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
