@@ -278,3 +278,30 @@ PHP
 
 	pg_assert_contains('ws_message_mentions_told($message[\'id\'], $mentioned_before)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'the edit asks');
 }
+
+// A conversation given to one person, then to another or closed: "given to
+// you" went on counting for the first.
+function test_workspace_unread_a_mail_given_on_leaves_its_last_holder()
+{
+	$run = workspace_unread_steps_run(array('workspace/mail_notice.php' => array('ws_mail_notice_settle', 'ws_mail_notice_let_go'), 'workspace/notify.php' => array('ws_inbox_settled')), <<<'PHP'
+function ws_bell_sync_read($id) {}
+db('CREATE TABLE ws_mail_items (id INT, conversation_id INT, message_id INT)');
+db('INSERT INTO ws_mail_items VALUES (1, 9, 40), (2, 9, 41), (3, 10, 42)');
+$lines = "INSERT INTO ws_inbox (id, user_id, kind, message_id) VALUES (1, 2, 'mail_assigned', 40), (2, 2, 'mail_customer', 41), (3, 3, 'mail_assigned', 40), (4, 2, 'mail_customer', 42), (5, 2, 'mail_remind', 40), (6, 1, 'mail_unheld', 40)";
+$out = array();
+foreach (array('given' => array('assignee_id' => 3), 'nobody' => array('assignee_id' => 0), 'closed' => array('status' => 'closed'), 'waiting' => array('status' => 'waiting')) as $key => $fields) {
+	db('DELETE FROM ws_inbox'); db($lines);
+	ws_mail_notice_settle(array('id' => 9, 'message_id' => 40), $fields);
+	$out[$key] = unread();
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(3, 4, 5), $run['given'] ?? $run, 'the new holder keeps theirs; another conversation and a reminder stay');
+		pg_assert_same(array(4, 5, 6), $run['nobody'], 'nobody holds it: the box still waits for somebody');
+		pg_assert_same(array(4, 5), $run['closed']);
+		pg_assert_same(array(1, 2, 3, 4, 5, 6), $run['waiting']);
+	}
+}
