@@ -15,8 +15,8 @@ module: returns
 - Split as at the first refund. Less given again leaves a rest again.
 
 ## When is it closed?
-- Architect (2027-01-01, message 14364): while the order's ERP card holds money paid back by hand beyond what the refunds count and the order's payments are recorded by hand or the ERP is off (`pg_return_rest_by_hand()`). Every door says so; the payment cancelled, it opens.
-- With an automatic receipt it is open beside such a payment, up to what is left (#24144, [[order-refund-after-erp-paid-back]]): of 93.30, 21.65 given and 60.00 by hand leave 11.65.
+- Architect (2027-01-01, message 14364): while the order's ERP card holds money paid back by hand beyond what the refunds count and the order's payments are recorded by hand or the ERP is off (`pg_return_rest_by_hand()`). Every door says so; that payment cancelled, it opens.
+- With an automatic receipt it stays open, up to what is left (#24144, [[order-refund-after-erp-paid-back]]).
 - While a refund of the order waits for a clear answer, and while the return's refund came back and waits for "Send It Again".
 - The order cancelled; the return recorded with 0, whose money went back from the order screen.
 
