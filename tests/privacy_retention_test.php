@@ -322,6 +322,13 @@ function test_privacy_rule_audit_entry()
 }
 
 // An open order: placed and paid recently or with its refund unresolved.
+function test_privacy_rule_a_card_past_its_last_day_holds_nobody()
+{
+	$now = mktime(1, 0, 0, 1, 2, 2027);
+	pg_assert_same("(balance > 0) AND ((expiration_date = '0000-00-00') OR (expiration_date >= '2027-01-02'))", pg_privacy_rule_balance_where($now), 'its last day counts, and a card without one goes on');
+	pg_assert_contains('FROM gift_cards WHERE " . pg_privacy_rule_balance_where($now) . "', pg_test_function_source('pg_privacy_rule_facts'), 'what the rules ask');
+}
+
 function test_privacy_rule_open_order_where()
 {
 	$now = mktime(12, 0, 0, 11, 20, 2026);

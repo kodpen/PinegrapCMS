@@ -1281,6 +1281,19 @@ function pg_privacy_rule_open_order_where($now, $has_refund)
 }
 
 /**
+ * The gift cards and store credit that can still be spent: a balance, and no
+ * last day that has gone. A gift card keeps its balance after that day, so
+ * without it the card held its person for good. Pure.
+ *
+ * @param int $now
+ * @return string
+ */
+function pg_privacy_rule_balance_where($now)
+{
+    return "(balance > 0) AND ((expiration_date = '0000-00-00') OR (expiration_date >= '" . date('Y-m-d', (int) $now) . "'))";
+}
+
+/**
  * Whether a rule's pass is owed: switched on, with a period and its yes, and
  * either a pass under way or the interval gone since the last one. Pure.
  *
@@ -1505,7 +1518,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
     ));
 
     if (($cards !== '') && pg_schema_has('gift_cards', 'balance')) {
-        $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (balance > 0) AND " . $cards);
+        $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE " . pg_privacy_rule_balance_where($now) . " AND " . $cards);
     }
 
     $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), pg_privacy_former_where('bookings', $scope), _pg_privacy_export_in('id', array_merge($scope['booking_ids'] ?? array(), $scope['merged_booking_ids'] ?? array()))));
