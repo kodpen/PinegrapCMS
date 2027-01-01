@@ -1568,6 +1568,10 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         return 0;
     }
 
+    // The first order's contact may have been deleted since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+    $order['contact_id'] = pg_order_contact_there((int) $order['id']);
+
     // Without tax only while the buyer's VAT id or exemption holds for this amount.
     $order = pg_subscription_renewal_tax_order($order, $first['vat'] ?? null, $item['today']['rate'] ?? null, pg_subscription_renewal_line_rate($item, $figures));
 
