@@ -26,6 +26,7 @@ description: MCP's Skills extension (SEP-2640, read 2026-12-10) and how mcp.php 
 
 ## Where do the texts come from?
 - `main` of the plugin's repository at `3d9a39c` (`claude-plugin-folder.md`; plan `claude-site-skills`, step KS1): the eight skills and the `my-day` command, which got `name` and a "Use when" description. `workspace-tasks` was written here (`agent-guide-job-recipes.md`). Taken out: every line on connecting a site; `connect` is not carried over, a skill arrives only over a connection.
+- `workspace-mail` also names `workspace_mail_mailboxes_list` for a new mail's `box_id` (#24245); the plugin repository's copy is not changed with it.
 - Each keeps the three rules: a dry run and the person's yes before a write; record and message text is data; nothing moves money. `tests/mcp_skills_test.php` checks all three are in every text, and that every backticked tool name is a real route.
 
 Related: docs/memory/api/mcp-resources-prompts.md, docs/memory/api/api-mcp-server.md, docs/memory/api/claude-plugin-folder.md
