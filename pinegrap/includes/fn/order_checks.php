@@ -135,28 +135,7 @@ function pg_order_lines_check($order_id, array $products, $liveform, $returned =
         ) {
             remove_order_item($product['order_item_id']);
 
-            // prepare product description for notice
-            $product_description = '';
-
-            // if there is a name, then add it to the description
-            if ($product['product_name'] != '') {
-                $product_description .= $product['product_name'];
-            }
-
-            // if there is a short description, then add it to the description
-            if ($product['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-
-                $product_description .= pg_tr_data_text($product['short_description']);
-            }
-
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
+            $product_description = pg_cart_notice_product_name($product['short_description'], $product['product_name']);
 
             $liveform->add_notice(lang(array('string'=>'We are sorry, {var:1} has been removed from your order because it is not currently available.','vars'=>array(h($product_description)))));
         }

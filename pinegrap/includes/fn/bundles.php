@@ -1564,12 +1564,7 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
             continue;
         }
 
-        $description = trim(implode(' - ', array_filter(array((string) $row['name'], (string) pg_tr_data_text((string) $row['short_description'])), 'strlen')));
-
-        if ($description === '') {
-            $description = lang('an item');
-        }
-
+        $description = pg_cart_notice_product_name($row['short_description'], $row['name']);
         $later = ($later === null) ? pg_stock_pickup_later($order_id) : $later;
         $held_words = pg_stock_hold_notice_words(pg_stock_hold_line_held($line_products[(int) $row['id']], $stock_before_holds, $held));
 

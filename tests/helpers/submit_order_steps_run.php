@@ -80,6 +80,7 @@ function db_values($sql) { return db::$says['lines'] ?? array(1, 2); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
 function pg_tr_data_text($text) { return $text; }
+function pg_cart_notice_product_name($short_description, $name) { return ($short_description !== '') ? $short_description : $name; }
 function h($value) { return $value; }
 function output_error($text) { echo $text; exit(1); }
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0])) : $text; }

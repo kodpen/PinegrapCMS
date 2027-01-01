@@ -5834,21 +5834,23 @@ function _civ_fill_list(&$node, $token, array $set)
  * one chosen. The entry for a new name says "+ Add new recipient" and keeps
  * the value catalog_detail.php knows it by. Pure.
  *
- * @param array $options get_recipient_options(false), names as typed
+ * @param array  $options get_recipient_options(false), names as typed
+ * @param string $picked  the one a form sent back had chosen, '' for none
  * @return string '' without a recipient
  */
-function pg_civ_recipient_options_html(array $options)
+function pg_civ_recipient_options_html(array $options, $picked = '')
 {
     $html = '';
+    $picked = ($picked !== '') && in_array($picked, array_map('strval', array_keys($options)), true) ? $picked : null;
     $chosen = false;
     foreach ($options as $value => $label) {
         $value = (string)$value;
         if ($value === '' && (string)$label === '') continue;
         if ($value === lang('- add name below -')) {
-            $html .= '<option value="' . h($value) . '" data-pg-recipient-add="1">' . h(lang('+ Add new recipient')) . '</option>';
+            $html .= '<option value="' . h($value) . '" data-pg-recipient-add="1"' . (($value === $picked) ? ' selected' : '') . '>' . h(lang('+ Add new recipient')) . '</option>';
             continue;
         }
-        $html .= '<option value="' . h($value) . '"' . ($chosen ? '' : ' selected') . '>' . h((string)$label) . '</option>';
+        $html .= '<option value="' . h($value) . '"' . ((($picked === null) ? !$chosen : ($value === $picked)) ? ' selected' : '') . '>' . h((string)$label) . '</option>';
         $chosen = true;
     }
     return ($html === '') ? '' : '<option value="" disabled>' . h(lang('Select recipient...')) . '</option>' . $html;
@@ -6806,6 +6808,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (!is_array($cfg)) $cfg = array();
     // An add sent back with a refusal: the Messages node empties it below.
     $_civ_sent_back = $_SESSION['software']['liveforms']['catalog_detail'][0] ?? null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_page_refused.php');
+    $_civ_typed_back = pg_product_page_typed($_civ_sent_back);
+    // A set drawn at its own address opens on the variant that was sent back.
+    $_civ_kept_first = ($_civ_typed_back['product_id'] > 0) ? "(products.id = '" . $_civ_typed_back['product_id'] . "') DESC, " : '';
 
     // ── Config resolution ─────────────────────────────────────────────────
     $not_found_message = (isset($cfg['not_found_message']) && is_string($cfg['not_found_message']) && $cfg['not_found_message'] !== '')
@@ -6863,7 +6869,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
                      WHERE products.enabled = 1
                        AND pgx.product_group = '$_civ_grp_id'
-                     ORDER BY pgx.sort_order ASC, products.id ASC
+                     ORDER BY {$_civ_kept_first}pgx.sort_order ASC, products.id ASC
                      LIMIT 1"
                 );
             }
@@ -7179,7 +7185,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
                      WHERE products.enabled = 1
                        AND pgx.product_group = '" . $select_group_id . "'
-                     ORDER BY pgx.sort_order ASC, products.id ASC
+                     ORDER BY {$_civ_kept_first}pgx.sort_order ASC, products.id ASC
                      LIMIT 1"
                 );
             }
@@ -8209,7 +8215,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // product.related list): set below from the rows read.
             '__has_related'          => '',
         ) + _civ_layout_values($p, $_civ_products, $cfg, $_civ_back_url, $currency_symbol, $_civ_line_rows) + array(
-            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array()),
+            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array(), (string)$_civ_typed_back['ship_to']),
             // A classic layout's sidebar: the keywords as searches, the
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '', $_civ_search_url),
@@ -8459,6 +8465,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         ) + $_civ_typed), '/<button\b[^>]*\sdata-pg-civ-action="add_to_cart"/');
     }
 
+    // A refused add to cart: what was typed is back in its boxes, and the
+    // quantity alone is marked, when it was the one refused.
+    if (in_array($_civ_typed_back['product_id'], array_merge(array((int)$p['id']), array_keys($_civ_asks)), true)) {
+        pg_page_cache_personal('message');
+        $_civ_html = pg_product_page_typed_boxes($_civ_html, $_civ_typed_back, $_civ_typed_back['ship_to'] === lang('- add name below -'));
+        if ($_civ_typed_back['quantity_error']) {
+            pg_widget_load('cart');
+            $_civ_html = pg_cart_refused_qty_box($_civ_html, 'quantity', new pg_liveform_snapshot($_civ_sent_back));
+        }
+    }
+
     // ── Auto-wrap in <form> targeting catalog_detail.php ──────────────────
     // Every catalog_item_view widget is wrapped — designer doesn't need to
     // place a form node. The wrapper carries the hidden fields catalog_detail
@@ -8562,17 +8579,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     }
 
     // A set drawn at an address of its own or of one variant: stock_notify.php,
-    // and catalog_detail.php with an amount it refuses, send the visitor back
-    // to the variant asked for. Not where the widget's
-    // group filter leaves a variant without a page of its own.
-    $_civ_drawn_address = ($_civ_variants_scripted && ($product_address_name !== '')
+    // and catalog_detail.php with an add to cart it refuses, send the visitor
+    // back to the variant asked for. Not where the widget's group filter
+    // leaves a variant without a page of its own.
+    // $_civ_ask_names holds the products the page lets the visitor pick from.
+    $_civ_own_pages = $is_select_group && $_civ_ask_names && ($product_address_name !== '')
             && (($product_group_id <= 0) || !array_diff(array_keys($vproducts), array_map('intval', db_values(
-                "SELECT product FROM products_groups_xref WHERE product_group = '" . $product_group_id . "'")))))
-        ? $product_address_name : '';
+                "SELECT product FROM products_groups_xref WHERE product_group = '" . $product_group_id . "'"))));
+    $_civ_drawn_address = ($_civ_variants_scripted && $_civ_own_pages) ? $product_address_name : '';
 
-    // A refused amount comes back to the variant it was typed for.
-    if ($_civ_ask_any && ($_civ_drawn_address !== '')) {
-        $_civ_hidden .= '<input type="hidden" name="drawn_address" value="' . h($_civ_drawn_address) . '">';
+    if ($_civ_own_pages) {
+        $_civ_hidden .= '<input type="hidden" name="drawn_address" value="' . h($product_address_name) . '">';
     }
 
     // The back-in-stock form, when a field or a button of it is drawn: the

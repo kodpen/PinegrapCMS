@@ -113,21 +113,9 @@ $out["access"] = pg_order_access_quantity_html(array(array("name" => "Mug", "qua
 	pg_assert_contains('The price of de:Mug has changed', $run['price']);
 	pg_assert_contains('de:Mug: 2', $run['access']);
 
-	// The checks that look a cart through name a line "SKU - Product Name":
-	// the name in it is the translated one.
-	foreach (array('includes/fn/ecommerce.php' => 3, 'includes/fn/order_checks.php' => 1) as $file => $count) {
-		$lines = array_filter(second_language_visitor_lines($file, '$product_description .= '), function ($line) {
-			return strpos($line, "['short_description']") !== false;
-		});
-
-		pg_assert_same($count, count($lines), $file);
-
-		foreach ($lines as $line) {
-			pg_assert_contains('pg_tr_data_text(', $line, $file);
-		}
-	}
-
-	pg_assert_contains("pg_tr_data_text((string) \$row['short_description'])", pg_test_function_source('pg_bundle_check_inventory'), 'a bundle');
+	// The checks that look a cart through ask one function for the name.
+	$run = second_language_visitor_run(array('pg_cart_notice_product_name'), '$out[] = pg_cart_notice_product_name("Mug", "MUG-1");');
+	pg_assert_same(array('de:Mug'), $run, 'the checks of a cart');
 }
 
 // A redirect made while a page is drawn: the member who opens /de/sign-in and

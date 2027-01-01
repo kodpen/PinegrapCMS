@@ -88,6 +88,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function h($text) { return htmlspecialchars($text, ENT_QUOTES, 'UTF-8'); }
 function pg_tr_data_text($text) { return $text; }
+function pg_cart_notice_product_name($short_description, $name) { return $short_description; }
 function pg_cart_checks_wait() { return false; }
 function pg_order_item_active_sql() { return ''; }
 function pg_event_ticket_only_cart_check() {}
@@ -126,8 +127,8 @@ PHP
 		return;
 	}
 
-	$names = array('L1 - Veggie - Lunch &lt;1&gt;, Day 1.3 has been', 'L1 - Veggie - Lunch &lt;2&gt;, Day 2.0 has been', 'L1 - Veggie - Lunch &lt;3&gt;, Day 3.0 has been',
-		'L1 - Veggie - Lunch &lt;4&gt;, Day 4.0 has been', 'L1 - Veggie - Lunch &lt;5&gt;, Day 5.0 is limited', 'L1 - Veggie has been', 'L1 - Veggie - Lunch &lt;6&gt;, Day 6.0 has been');
+	$names = array('Veggie - Lunch &lt;1&gt;, Day 1.3 has been', 'Veggie - Lunch &lt;2&gt;, Day 2.0 has been', 'Veggie - Lunch &lt;3&gt;, Day 3.0 has been',
+		'Veggie - Lunch &lt;4&gt;, Day 4.0 has been', 'Veggie - Lunch &lt;5&gt;, Day 5.0 is limited', 'Veggie has been', 'Veggie - Lunch &lt;6&gt;, Day 6.0 has been');
 	pg_assert_same(count($names), is_array($run) ? count($run) : $run, 'a notice for each line');
 
 	foreach ($names as $i => $name) {

@@ -12669,6 +12669,22 @@ function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_of
     return array('quantity' => $quantity, 'kind' => '');
 }
 
+/**
+ * The product of a cart line as a notice to the shopper names it: the name
+ * the line itself shows (pg_product_store_name()), in the page's language.
+ * The product's own code is left to the shop's screens. Plain text.
+ *
+ * @param string|null $short_description products.short_description
+ * @param string|null $name              products.name, the SKU
+ * @return string never empty
+ */
+function pg_cart_notice_product_name($short_description, $name)
+{
+    $text = trim((string) pg_tr_data_text(pg_product_store_name($short_description, $name)));
+
+    return ($text === '') ? (string) lang('an item') : $text;
+}
+
 function check_quantity($liveform)
 {
     // Every cart and checkout page comes here first: the shopper reads which
@@ -12753,22 +12769,10 @@ function check_quantity($liveform)
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
             update_shipping_cost_for_ship_to($order_item['ship_to_id']);
         }
-        $product_description = '';
-        if ($order_item['name'] != '') {
-            $product_description .= $order_item['name'];
-        }
-        if ($order_item['short_description'] != '') {
-            if ($product_description != '') {
-                $product_description .= ' - ';
-            }
-            $product_description .= pg_tr_data_text($order_item['short_description']);
-        }
-        if ($product_description == '') {
-            $product_description = lang('an item');
-        }
+        $product_description = pg_cart_notice_product_name($order_item['short_description'], $order_item['name']);
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
         if ($one_is_enough) {
-            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? pg_tr_data_text($order_item['short_description']) : $product_description));
+            $liveform->add_notice(pg_order_access_one_is_enough_html($product_description));
         } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
@@ -12978,24 +12982,7 @@ function check_inventory($liveform)
         }
         // loop through order items in order to check if there is enough inventory quantity for them
         foreach ($order_items as $order_item) {
-            // prepare product description for notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($product['name'] != '') {
-                $product_description .= $product['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($product['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= pg_tr_data_text($product['short_description']);
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
+            $product_description = pg_cart_notice_product_name($product['short_description'], $product['name']);
             $stock = pg_cart_line_stock_allowance($order_item['quantity'], $product['inventory_quantity'], $product['starting_inventory_quantity'], $product['minimum_quantity']);
             if (($later === null) && ($stock['remove'] || ($stock['allowed'] < $order_item['quantity']))) {
                 $later = pg_stock_pickup_later($cart_order_id);
@@ -13120,24 +13107,7 @@ function check_reservations($liveform)
                     $removed_dates[] = $row['recurrence_number'];
                 }
             }
-            // prepare product description in case we need to add a notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($reservation_order_item['name'] != '') {
-                $product_description .= $reservation_order_item['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($reservation_order_item['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= pg_tr_data_text($reservation_order_item['short_description']);
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
+            $product_description = pg_cart_notice_product_name($reservation_order_item['short_description'], $reservation_order_item['name']);
             // if the calendar event no longer exists,
             // or if the product no longer exists,
             // or if the product is disabled,
