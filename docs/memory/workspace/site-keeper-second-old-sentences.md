@@ -16,7 +16,7 @@ description: Site keeper: the second check asks no source for the sentences a li
 ## Which sentence is old?
 - One that is the same as a whole, tags and words letter for letter, in the same order and under the same headings (`ws_keeper_stood_units()`, `ws_keeper_stood_sentences()`).
 - Where the end of a sentence is not sure (an abbreviation, a short number, a small letter or a short number next, a tag, quotation or brackets over it, no end sign), the whole paragraph is the unit: touched, it is new (`ws_keeper_stood_apart()`). Four digits or more ("in 2019.", "2019'da …") end and begin one. A heading is always one unit.
-- An old sentence right after something new counts as new, with one exception on top: docs/memory/workspace/site-keeper-second-news-place.md.
+- An old sentence right after something new counts as new, on top of the text too: docs/memory/workspace/site-keeper-second-news-place.md.
 - New as well: one whose neighbour right before it was removed or altered, a moved one, one that also stands in anything new, one past the first 300 (`WS_KEEPER_STOOD_MOST`), and all of a text whose tags do not fit.
 
 ## What is the check told?
@@ -29,7 +29,7 @@ description: Site keeper: the second check asks no source for the sentences a li
 - Architect (2027-01-01): if the count shows that the list alone does not carry clean news, the same question is asked once more, at most once. Not built.
 
 ## What still waits for a person?
-- News in the middle of an article, on top before a first sentence without a word of the title, or in a paragraph that cannot be split, where the check asks a source for an old one.
+- News in the middle of an article, on top of it, or in a paragraph that cannot be split, where the check asks a source for an old one.
 - Words of a page (`page_text`): not covered.
 
 Tests: `tests/site_keeper_second_stood_test.php`.

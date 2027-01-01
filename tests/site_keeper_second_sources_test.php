@@ -39,7 +39,7 @@ function site_keeper_second_sources_test_articles()
 /** stood and fresh of a text that became another one; the note is the one given. */
 function site_keeper_second_sources_test_split($was, $is, $note)
 {
-	return ws_keeper_stood_sentences($was, $is, 'Mill', function () use ($note) {
+	return ws_keeper_stood_sentences($was, $is, function () use ($note) {
 		return $note;
 	});
 }

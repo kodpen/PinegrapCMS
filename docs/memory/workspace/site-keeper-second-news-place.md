@@ -1,6 +1,6 @@
 ---
 name: site-keeper-second-news-place
-description: Site keeper: an old sentence right after something new in a live article counts as new; the exception for news on top, by a word of the title; where the writing run puts news
+description: Site keeper: an old sentence right after something new in a live article counts as new, on top of the text too; where the writing run puts news
 ---
 
 ## When is an old sentence new because of what stands before it?
@@ -9,18 +9,16 @@ description: Site keeper: an old sentence right after something new in a live ar
 - Accepted: news in the middle of an article always waits for a person.
 
 ## What of news on top of the article?
-- The one exception: the article's first old sentence stays old where it shares a word with the title (`ws_keeper_stood_names()`). Words of five letters or more, the same in their first five; İ, I, ı and i are one letter; a number is no word.
-- The sentence's own first word does not count ("Their", "These", "Onlar" open a sentence). There is no list of pronouns.
-- No title, or no such word in it: new. A heading above the news changes nothing.
-- Architect (2027-01-01): the title is the one that stood on the site before the run, read from the record. Where a change alters the title, every sentence is new.
-- Accepted: clean news on top waits more often that way.
+- Architect (2027-01-01): the same: the article's first old sentence right after it is new, without an exception. A word it shares with the title does not tell whom it speaks of, and the code does not read that.
+- So news on top waits where the check finds no source for that sentence; a heading after the news keeps the old text old.
+- Found and not taken: on 15 texts "the first old sentence names a proper name of the title itself" told wrong from clean. Its limits: a sentence's first word always has a capital, so has every word of some titles, and there was one wrong and one clean text per language. Whoever wants news on top published by itself starts there.
+- At the end nothing old stands after the news but the line of sources and the note about AI, which stay old letter for letter.
 
-## What is the limit?
-- The code does not read whom a sentence speaks of: it measures only the place and the title's word. A first sentence that carries a word of the title and still speaks of somebody by a pronoun stays old.
-- The share of articles written by people that have such a word is not known.
-
-## What is the writing run told?
-- A run whose duty may change records by itself is told that what it adds goes at the top of an article or at its end, nowhere between (`ws_keeper_stood_writer()`, in `ws_keeper_wake_brief()`). Other runs read nothing of it.
+## Where does news go in a standing article?
+- Owner (2027-01-01): news added to a standing article goes to its end, above the sources. Why: the old sentence below news on top is read as part of the news, and there is no rule that tells this apart reliably.
+- A run whose duty may change records by itself is told that what it adds goes at the end of an article and nowhere else, above the line of sources and the note about AI. Other runs read nothing of it.
+- The place is named in one spot of the code, `ws_keeper_stood_writer()` (told in `ws_keeper_wake_brief()`).
+- The code does not refuse another place: it only leaves the sentence below the news off the list of old ones, and the check's no holds the change.
 
 Tests: `tests/site_keeper_second_stood_test.php`.
 Related: docs/memory/workspace/site-keeper-second-old-sentences.md

@@ -516,11 +516,12 @@ function ws_keeper_facts_behind($jobs)
  * The facts the check is given for the changes of one request. Only what is
  * put on the site counts: any other change is asked whatever its record was
  * written from, and must not take the quotes from an article beside it. A
- * draft whose sources gave nothing alone is not (ws_keeper_facts_none()).
+ * draft whose sources gave nothing is not, nor are words of a standing article
+ * whose facts cannot be given (ws_keeper_facts_none()).
  *
  * @param array   $job
  * @param array[] $changes ws_ai_changes rows
- * @return array facts (array[], null for a run without them), why ('', or why it is not asked, as a publication or a draft whose sources gave nothing would be judged without quotes: ws_keeper_facts_lost())
+ * @return array facts (array[], null for a run without them), why ('', or why it is not asked, as it would be judged without the quotes it needs: ws_keeper_facts_lost())
  */
 function ws_keeper_facts_given($job, $changes)
 {
@@ -538,9 +539,10 @@ function ws_keeper_facts_given($job, $changes)
 }
 
 /**
- * Is a change a new article or page of a run that asked its sources, or
- * researched, and was left without one fact? The check would judge it as if
- * the run had had no source. Pure.
+ * Does a change that is no publication wait, as the check would judge it as if
+ * the run had had no source? A new article or page of a run that asked its
+ * sources, or researched, and was left without one fact; and words of a
+ * standing article whose facts cannot be given (ws_keeper_facts_short()).
  *
  * @param array $job
  * @param array $change ws_ai_changes row
@@ -548,7 +550,36 @@ function ws_keeper_facts_given($job, $changes)
  */
 function ws_keeper_facts_none($job, $change)
 {
-    return in_array((string) $change['record_type'], array('record_new', 'page_new'), true) && ws_keeper_facts_empty(json_decode((string) $job['config'], true));
+    return (in_array((string) $change['record_type'], array('record_new', 'page_new'), true) && ws_keeper_facts_empty(json_decode((string) $job['config'], true)))
+        || ws_keeper_facts_short($job, $change);
+}
+
+/**
+ * Does a run that read outside the site change the words of an article that
+ * is on it, while the facts behind it cannot be given? A run that read nothing
+ * there, one that only mends or links old articles, needs none: it is asked
+ * without them, whatever those articles were written from.
+ *
+ * @param array $job
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_facts_short($job, $change)
+{
+    $names = array_column((array) json_decode((string) ($change['fields'] ?? ''), true), 'name');
+
+    if (((string) $change['record_type'] !== 'form') || !in_array('answers', $names, true) || (ws_keeper_held_act($change) === 'publish')) {
+        return false;
+    }
+
+    $config = json_decode((string) $job['config'], true);
+
+    // What a job carries once it read a source or a page, or where it may search the web unseen.
+    if (is_array($config) && !isset($config['research']) && !array_filter(array_intersect_key($config, array('read_apart' => 0, 'read_facts' => 0, 'read_facts_long' => 0, 'read_whole' => 0, 'web_search' => 0)))) {
+        return false;
+    }
+
+    return (ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array())) === null) && ((int) db_value("SELECT complete FROM forms WHERE id = '" . (int) $change['record_id'] . "'") === 1);
 }
 
 /**
@@ -717,7 +748,8 @@ function ws_keeper_facts_unseen($assistant)
 /**
  * Why a change waits before the check is asked, by what it was written from.
  * Asked of what puts an article or a page on the site; of a draft, whether its
- * sources gave a fact at all. What rests on pages the site's own search found
+ * sources gave a fact at all, and of words of a standing article, whether the
+ * facts can be given. What rests on pages the site's own search found
  * goes on by "Publishes after reading the web" alone, whichever job publishes it.
  *
  * @param array $job
