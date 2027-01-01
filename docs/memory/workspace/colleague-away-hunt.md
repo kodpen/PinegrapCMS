@@ -6,7 +6,7 @@ description: Bug hunt of a colleague back from a three-week leave (2026-12-23, #
 ## What happens to a line that asks for something once that is settled?
 - `ws_inbox_settled($kinds, $column, $id, $user_ids)` (`includes/workspace/notify.php`) marks the people's unread lines of these kinds read, in the bell too; a read line's queued banner is dropped by the push queue.
 - An approval that settles (`ws_approval_settle()`) reads `approval_requested` and `approval_reminder` for everybody asked, before `approval_decided` tells how it ended; an answer (`ws_approval_decide()`) reads the answerer's own.
-- A task's line is not touched: `task_overdue` reads "T-4 was overdue" once the task is finished, has a later date or none (`ws_task_is_late_now()`), and its held banner is not sent; nor is a finished task's reminder (`ws_push_outdated()`).
+- A task's line is not touched while the person sees the task: `task_overdue` reads "T-4 was overdue" once the task is finished, has a later date or none (`ws_task_is_late_now()`), and its held banner is not sent; nor is a finished task's reminder (`ws_push_outdated()`).
 - Symptom: after three weeks away the bell and the phone asked for approvals settled long ago and called finished tasks overdue. Lines settled before the change stay unread until read: no upgrade pass.
 - The request's own line then says how it ended (`settled` of `ws_approval_inbox_describe()`), and the bell treats it as `approval_decided`: no "Approve", not under "Asked of me".
 
