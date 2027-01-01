@@ -413,6 +413,7 @@
 - member-moves-shared-address.md: Which contacts take the new address when a signed-in member changes it on Email Preferences while a family shares the old one: their own, not the relatives'; a member without a name; waiting campaigns
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
+- merged-contact-bookings.md: A booking made with the address of a contact that was merged away belongs to the contact that stays: whose it is, the limits, who asks, the personal data request, speed (#24045) [decision: here]
 - merged-contact-followed.md: A personal data request with the address of a contact that was merged away follows the merge to the contact that was kept; what is taken with the same name and with another, how long it lasts, speed [decision: here]
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
 - message-file-readers.md: Who opens a file sent with a message (comment) on a submitted form's record: whoever the page shows that message; the function that answers and what it asks
