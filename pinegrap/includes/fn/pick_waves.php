@@ -564,8 +564,9 @@ function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
                 WHERE wave_row.wave_id = pick_waves.id AND wave_row.removed_at = 0
                     AND EXISTS (SELECT 1 FROM order_packs WHERE order_packs.status = '" . PG_PACK_PACKED . "' AND " . pg_pack_of_wave_sql() . ")) AS packed,
             EXISTS (SELECT 1 FROM pick_wave_orders AS wave_row
-                INNER JOIN order_packs ON order_packs.status <> '" . PG_PACK_OPEN . "' AND " . pg_pack_of_wave_sql() . "
-                WHERE wave_row.wave_id = pick_waves.id) AS has_closed_pack
+                INNER JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id
+                -- MySQL 5.7 knows pick_waves in this WHERE, not in the ON.
+                WHERE wave_row.wave_id = pick_waves.id AND order_packs.status <> '" . PG_PACK_OPEN . "' AND " . pg_pack_of_wave_sql() . ") AS has_closed_pack
         FROM pick_waves
         LEFT JOIN user ON user.user_id = pick_waves.created_by
         " . ($where ? "WHERE " . implode(' AND ', $where) : "") . "

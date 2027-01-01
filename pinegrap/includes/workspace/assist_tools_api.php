@@ -379,8 +379,9 @@ function ws_assist_tools_api_run($params)
     $job = $open['job'];
     $name = (string) $params['tool'];
 
-    // Two calls at once would each lay their state over the other's.
-    $lock = "CONCAT(DATABASE(), '.ws_assist_tools." . (int) $job['id'] . "')";
+    // Two calls at once would each lay their state over the other's. MySQL
+    // refuses a lock name over 64 letters, so the database's name is hashed.
+    $lock = "CONCAT('pg_assist_tools_', MD5(CONCAT(DATABASE(), ':', " . (int) $job['id'] . ")))";
 
     if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") !== 1) {
         api_fail(503, 'service_unavailable', lang('This job is busy with another call. Try again in a moment.'));
