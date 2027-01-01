@@ -34,7 +34,7 @@ description: An order's invoice issued on its own once it is paid or shipped (co
 - `erp_invoice_from_order()` holds the named lock `erp_order_invoice_lock_sql()` (database + order, MD5) for up to 10 s around the check and the write (`erp_invoice_from_order_locked()`), a double click too
 
 ## What runs after the response?
-- `pg_erp_auto_invoice_defer()`: one shutdown function that closes the session, calls `fastcgi_finish_request()` where present, then invoices; never inside an open ERP transaction.
+- `pg_erp_auto_invoice_defer()`: one shutdown function that closes the session, calls `pg_finish_request()`, then invoices; never inside an open ERP transaction.
 - `erp_archive_defer()` and `erp_mail_defer()` empty their queue as they run: an invoice written at shutdown gets its PDF and e-mail.
 
 Related: docs/memory/erp/erp-awaiting-transfer-orders.md

@@ -19,7 +19,7 @@ description: E-mailing an issued ERP invoice (4.97): the attachment, erp_documen
 ## When does the automatic e-mail go? (`config.erp_invoice_mail_auto`)
 - One door: `erp_event_invoice()` calls `erp_mail_auto_consider()` on `erp.invoice.created` and `erp.invoice.edoc_changed`. Nothing else sends an invoice on its own.
 - `erp_mail_auto_target()` decides: without e-documents at the issue; with e-documents in use (`erp_edoc_in_use()`) only once GİB accepted it, so the customer gets the official copy. Not when the account's `invoice_mail` is off, not without a valid address, never twice (an automatic row or any sent row exists).
-- The row is written inside the writer's transaction; `erp_mail_defer()` sends after the response (`register_shutdown_function()`, `fastcgi_finish_request()` where present), when what was committed can be read back. A row whose invoice rolled back is dropped as not sent. The queue empties as it runs, so an invoice written during shutdown gets its e-mail (erp-auto-invoice.md).
+- The row is written inside the writer's transaction; `erp_mail_defer()` sends after the response (`register_shutdown_function()`, `pg_finish_request()` where the server can), when what was committed can be read back. A row whose invoice rolled back is dropped as not sent. The queue empties as it runs, so an invoice written during shutdown gets its e-mail (erp-auto-invoice.md).
 
 ## Who hears of an automatic e-mail that did not leave?
 - The bell, as `erp-mail-failed-bell.md` says; an e-mail sent by hand answers on the screen.
