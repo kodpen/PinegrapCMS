@@ -131,6 +131,9 @@ function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick) { $GLOB
 function pg_email_campaign_follow_up_action($profile_id, $recipient) { return $recipient + array('action' => 'email_campaign_sent', 'action_item_id' => 9); }
 function create_auto_email_campaigns($properties) { pg_auto_campaigns_write($properties); }
 
+// No record here is one a message may come too late for.
+function ws_flow_record_not_due($owner, $run) { return ''; }
+
 function pg_email_address_sql($column, $address) { return "LOWER(" . $column . ") = '" . strtolower($address) . "'"; }
 
 /**
