@@ -310,3 +310,14 @@ function test_privacy_names_left_typed_on_other_records()
 	pg_assert_same(array(9), $ids['contact_notes'] ?? null, 'the person\'s own contact is not listed');
 	pg_assert_contains('href="edit_booking.php?id=43"', $out['html1'], 'each with its screen');
 }
+
+// What a waiting event says in the words typed on an order goes as the
+// order's own columns do.
+function test_privacy_waiting_order_event_loses_what_was_typed()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+	$fields = pg_privacy_erase_tables()['orders']['fields'];
+
+	pg_assert_same(array($fields['cancellation_reason'], ''), array(pg_privacy_webhook_fields('order.cancelled')['reason'] ?? null, $fields['cancellation_reason']));
+	pg_assert_same(false, array_key_exists('reason', pg_privacy_webhook_fields('order.return.requested')), 'a return\'s is one of a list');
+}

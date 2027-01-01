@@ -42,6 +42,26 @@ function _privacy_tied_records_run()
 	return $got = (is_array($got) ? $got : null);
 }
 
+// A record of an address or a number tied to somebody else who still exists
+// says that it was not one person's alone, though one has it today.
+function test_privacy_tied_records_are_a_sign_of_another_holder()
+{
+	if (($got = _privacy_tied_records_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('Bora Ak', array(2), false), array('Ayla Kaya', array(), true), array('Cem Su', array(), true)), $got['bora_names'], 'who is meant is asked, the others by the name alone');
+	pg_assert_same(array('ticked' => false, 'shared' => array('491711234567')), array('ticked' => $got['bora_number']['ticked'] ?? null, 'shared' => $got['bora_number']['shared'] ?? null), 'the tick of the number does not come set');
+
+	foreach (array('bora_unsaid', 'bora_named') as $how) {
+		pg_assert_same(array(array(12), array(22), array(32), array(), array(62), array()), array($got[$how]['orders'], $got[$how]['whatsapp_outbox'], $got[$how]['sms_outbox'], $got[$how]['mail_outbox'], $got[$how]['email_recipients'], $got[$how]['waiting_tickets']), $how . ': only what is tied to him');
+	}
+
+	pg_assert_same(array(array(), array(92)), array($got['bora_unsaid']['bookings'], $got['bora_named']['bookings']), 'one in his name once he is ticked');
+	pg_assert_same(array(31, 33, 34, 35, 36, 38), $got['ayla_all']['sms_outbox'], 'her request takes her own, with the tick what names nobody, never his');
+	pg_assert_same(array(array(), array('Ayla Kaya'), array('Ayla Kaya'), array()), array_values($got['signs']), 'a record in the person\'s own name is none, nor a contact of the same name');
+}
+
 function test_privacy_tied_records_stay_with_their_contact()
 {
 	if (($got = _privacy_tied_records_run()) === null) {
@@ -49,7 +69,7 @@ function test_privacy_tied_records_stay_with_their_contact()
 	}
 
 	foreach (array('bora', 'by_address') as $case) {
-		pg_assert_same(false, $got[$case]['asked'], 'one person has the address and the number');
+		pg_assert_same(true, $got[$case]['asked'], 'the number was somebody else\'s too; ticked, as what follows');
 		pg_assert_same(array(12, 13, 14, 15), $got[$case]['orders'], 'theirs, nobody\'s, a gone contact\'s and an earlier holder\'s of the number');
 		pg_assert_same($got[$case]['orders'], $got[$case]['copied'], 'the copy takes the same');
 		pg_assert_same(array(62, 63, 64), $got[$case]['email_recipients'], 'one without a day stays with whoever has the number');
@@ -79,7 +99,7 @@ function test_privacy_tied_records_stay_with_their_account()
 
 	pg_assert_same(array(82, 83), $got['bora']['watchers'], 'an account that is gone holds nothing');
 	pg_assert_same(array(92, 93), $got['bora']['bookings'], 'a booking in the person\'s name is theirs, whoever made it');
-	pg_assert_same(array(95, 96), $got['bora']['chat_conversations'], 'a conversation goes by its address');
+	pg_assert_same(array(96), $got['bora']['chat_conversations'], 'a conversation of a shared address goes by its account');
 }
 
 function test_privacy_tied_records_keep_their_own_fields()
@@ -88,8 +108,8 @@ function test_privacy_tied_records_keep_their_own_fields()
 		return;
 	}
 
-	pg_assert_same(array(302, 303, 305), $got['bora']['cells'], 'a field naming a further person is about them; the sender\'s own is not');
-	pg_assert_same(array(102, 103), $got['bora']['revised'], 'so are the revisions');
+	pg_assert_same(array(303), $got['bora']['cells'], 'a field of a record of hers stays: the address was hers too');
+	pg_assert_same(array(103), $got['bora']['revised'], 'so are the revisions');
 	pg_assert_same(array(3, 4), $got['lines'], 'the lines of contacts that have the number now');
 	pg_assert_same(array(401, 407), $got['accounts'], 'an account with the address that another contact is linked to, an earlier holder\'s not');
 }
@@ -103,7 +123,7 @@ function test_privacy_tied_records_a_name_is_a_person()
 	}
 
 	$got = $got['name'];
-	pg_assert_same(array(true, array('Emre Or', 'Filiz Ay')), array($got['not_said']['asked'], $got['not_said']['names']), 'who is meant is asked');
+	pg_assert_same(array(true, array('Emre Or', 'Filiz Ay', 'Ayla Kaya')), array($got['not_said']['asked'], $got['not_said']['names']), 'who is meant is asked');
 	pg_assert_same(array(array(504), 3), array($got['not_said']['taken'], $got['not_said']['left']), 'nobody asked: what is tied to the contact alone, the rest counted');
 	pg_assert_same(array(array(502, 504), 2, 1), array($got['emre']['taken'], $got['emre']['left'], $got['emre']['marked']), 'theirs; the other name and the nameless one are counted and the address is marked');
 	pg_assert_same(array(array(501), 2, 1), array($got['filiz']['taken'], $got['filiz']['left'], $got['filiz']['marked']), 'and the other way round');
@@ -374,8 +394,7 @@ function test_privacy_waiting_of_one_person()
 
 	pg_assert_same(array('can_booking', 'can_customer', 'can_linked', 'can_nameless', 'can_ticket'), $can['events'], 'not the booking for a child, a ticket and a booking tied to Eda, one in a strange name');
 	pg_assert_same(4, $can['left'], 'the strange name is counted');
-	pg_assert_same(array('account_says', 'eda_says_can'), $can['said'][0], 'a mention is taken out and the event stays');
-	pg_assert_same(array('id' => 804, 'notes' => 'Gone, Gone'), $can['payloads']['eda_says_can'] ?? null, 'the rest of her note stays');
+	pg_assert_same(array(), $can['said'][0], 'a shared address stays in another record\'s words');
 	pg_assert_same(array('id' => 895, 'user_id' => 0, 'name' => 'Gone', 'email' => null), $can['payloads']['can_booking'] ?? null);
 	pg_assert_false(isset($can['payloads']['eda_booking']) || isset($can['payloads']['eda_ticket']), 'her address and number stay with her booking and ticket');
 }

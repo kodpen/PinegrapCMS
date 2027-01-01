@@ -5,7 +5,7 @@ module: privacy_numbers
 ---
 
 ## When is a number shared?
-- A contact with another name has it, a record of it carries another name (`number-names-counted.md`), or it is marked (`address-shared-once.md`). Numbers are read as the text messages read them (`pg_sms_number()`, by the contact's own country), so 0171… and +49 171… are one.
+- A contact with another name has it, a record of it carries another name (`number-names-counted.md`) or is tied to somebody with another name (`tied-record-is-a-sign.md`), or it is marked (`address-shared-once.md`). Numbers are read as the text messages read them (`pg_sms_number()`, by the contact's own country), so 0171… and +49 171… are one.
 
 ## What is asked?
 - A tick alone, "Also the records that carry only the phone number", with how many and why beside it. Never set by itself, and only when such records exist.
