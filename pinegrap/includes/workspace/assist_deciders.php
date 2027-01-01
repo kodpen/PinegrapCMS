@@ -439,6 +439,13 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
     $pending = ws_assist_decide_pending($job);
+
+    // Closed at the end of its time, refused or written since it was read:
+    // nobody is waited for.
+    if (!in_array((int) $id, $pending, true)) {
+        return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    }
+
     $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id);
 
     // Counted but not written yet: the other deciders (or, under "Apply
