@@ -151,6 +151,7 @@ function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value ===
 
 // The lines whose subscription ended, by the story.
 function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0) { return array_intersect_key(db::$ended, array_flip(array_column($lines, 'order_item_id'))); }
+function pg_subscription_folder_access_line_ends(array $lines, $order_id = 0) { return array_fill_keys(array_keys(pg_subscription_folder_access_ended_lines($lines, $order_id)), ''); }
 function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0) { return $lines; }
 
 // The line of the trail has stories of its own (order_cancel_merged_contact_run.php).

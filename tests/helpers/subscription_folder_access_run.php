@@ -87,6 +87,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
 	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_charged', 'pg_subscription_folder_access_left'),
+	'includes/fn/subscription_folder_access_skip.php' => array('pg_subscription_folder_access_skip_written'),
 	'includes/fn/order_access_account.php' => array('pg_order_access_over_folders'),
 ), __NAMESPACE__);
 
@@ -210,9 +211,15 @@ foreach (array(
 	shop(array('status' => 'cancelled', 'next_charge_at' => time() + 30 * 86400));
 	$day = date('Y-m-d', strtotime($skip[0] . ' days')) . ' customer';
 	event(1, 'skipped', 0, $day);
+	pg_subscription_folder_access_skip_written(1);
 
 	foreach ($skip[1] as $kind) {
-		event(1, $kind, 0, ($kind === 'skip_taken_back') ? $day : '');
+		if ($kind === 'renewed') {
+			order(9, array(91 => 1));
+		}
+
+		event(1, $kind, ($kind === 'renewed') ? 9 : 0, ($kind === 'skip_taken_back') ? $day : '');
+		pg_subscription_folder_access_skip_written(1);
 	}
 
 	$out[$story] = array('ended' => pg_subscription_cancelled_ends_run(time())) + told();

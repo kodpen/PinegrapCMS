@@ -2536,6 +2536,7 @@
     "The access that comes with this subscription ended on {var:1} and opens again with the next delivery.": "Bu abonelikle gelen erişim {var:1} tarihinde sona erdi; sonraki teslimatla yeniden açılır.",
     "The access that comes with this subscription ends on {var:1} and opens again with the charge on {var:2}.": "Bu abonelikle gelen erişim {var:1} tarihinde sona erer ve {var:2} tarihindeki ödemeyle yeniden açılır.",
     "The access that comes with this subscription ends on {var:1} and opens again with the next delivery.": "Bu abonelikle gelen erişim {var:1} tarihinde sona erer ve sonraki teslimatla yeniden açılır.",
+    "The access that comes with {var:1} ends on {var:2}, the day of the skipped delivery, and does not open again.": "{var:1} ile gelen erişim, atlanan teslimatın günü olan {var:2} tarihinde sona erer ve yeniden açılmaz.",
     "The access that comes with {var:1} ends with each one's next payment, unless something else the customer bought gives it.": "{var:1} ile gelen erişim, müşterinin satın aldığı başka bir şey onu vermiyorsa, her birinin sonraki ödemesiyle sona erer.",
     "The access that comes with {var:1} ends with the next payment.": "{var:1} ile gelen erişim sonraki ödemeyle sona erer.",
     "The access to folders that hold files you may not open was left as it is.": "Açamayacağınız dosyaların bulunduğu klasörlerin erişimi olduğu gibi bırakıldı.",

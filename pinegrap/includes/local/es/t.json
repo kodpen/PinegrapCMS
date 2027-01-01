@@ -2536,6 +2536,7 @@
     "The access that comes with this subscription ended on {var:1} and opens again with the next delivery.": "El acceso que viene con esta suscripción terminó el {var:1} y se abre de nuevo con la próxima entrega.",
     "The access that comes with this subscription ends on {var:1} and opens again with the charge on {var:2}.": "El acceso que viene con esta suscripción termina el {var:1} y se abre de nuevo con el cargo del {var:2}.",
     "The access that comes with this subscription ends on {var:1} and opens again with the next delivery.": "El acceso que viene con esta suscripción termina el {var:1} y se abre de nuevo con la próxima entrega.",
+    "The access that comes with {var:1} ends on {var:2}, the day of the skipped delivery, and does not open again.": "El acceso que incluye {var:1} termina el {var:2}, el día de la entrega omitida, y no se abre de nuevo.",
     "The access that comes with {var:1} ends with the next payment.": "El acceso que incluye {var:1} termina con el próximo pago.",
     "The access to folders that hold files you may not open was left as it is.": "El acceso a carpetas con archivos que usted no puede abrir quedó como está.",
     "The access to these private folders has already expired: {var:1}": "El acceso a estas carpetas privadas ya ha caducado: {var:1}",

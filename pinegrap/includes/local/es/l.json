@@ -854,7 +854,7 @@
     "Left behind": "Quedaron atrás",
     "Left blank, it is the {var:1} of General: {var:2}.": "En blanco, se toma {var:1} de General: {var:2}.",
     "Left blank, nothing is told until the {var:1} in General names a country.": "En blanco, no se comunica nada hasta que {var:1} en General indique un país.",
-    "Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.": "Si se deja vacío, el acceso termina con la suscripción. Introduzca días solo para un acceso que termine antes o después.",
+    "Left blank, the access ends with the subscription, and a period whose delivery is skipped has no access. Enter days only for an access that ends earlier or later.": "Si se deja vacío, el acceso termina con la suscripción, y no hay acceso en un periodo cuya entrega se omite. Introduzca días solo para un acceso que termine antes o después.",
     "Left carts": "Carritos abandonados",
     "Left carts the messages brought back, by channel": "Carritos abandonados que recuperaron los mensajes, por canal",
     "Left empty": "Sin rellenar",

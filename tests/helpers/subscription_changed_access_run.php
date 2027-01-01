@@ -39,7 +39,7 @@ class db
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
-function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
+function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array($text['vars'][0], $text['vars'][1] ?? ''), $text['string']) : $text; }
 function pg_log_lang($text) { return lang($text); }
 function log_activity($text) { db::$log[] = $text; }
 function pg_schema_has($table, $column = '') { return true; }
@@ -58,6 +58,8 @@ function pg_subscriptions_ready() { return true; }
 function pg_subscription_line_ready() { return true; }
 function pg_subscription_mail_send() {}
 function pg_subscription_renewal_ask_io() { return array(); }
+function pg_subscription_card_move_io() { return array(); }
+function prepare_form_data_for_output($day) { return $day; }
 function mysqli_affected_rows($con) { return db::$changed; }
 
 function pg_subscription_event_write($id, $kind, $order_id = 0, $amount = 0, $remote = '', $detail = '')
@@ -95,6 +97,9 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_io'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
 	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_changed', 'pg_subscription_folder_access_closing'),
+	'includes/fn/subscription_folder_access_skip.php' => array('pg_subscription_folder_access_skip_written', 'pg_subscription_folder_access_skip_until', 'pg_subscription_folder_access_skip_paid'),
+	'includes/fn/subscription_skip.php' => array('pg_subscription_skip_last_sql'),
+	'includes/fn/subscriptions_account.php' => array('pg_subscription_customer_io'),
 	'includes/fn/subscription_skip_ends.php' => array('pg_subscription_change_ends_text', 'pg_subscription_change_ends_all_text'),
 	'includes/fn/order_access_account.php' => array('pg_order_access_folder_and_above', 'pg_order_access_folder_given'),
 ), __NAMESPACE__);
@@ -129,7 +134,7 @@ function shop($product = 1)
 
 	foreach (array(
 		"orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, order_date INT, follows_kind TEXT)",
-		"order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT,
+		"order_items (id INT, order_id INT, product_id INT, quantity INT, ship_to_id INT DEFAULT 0, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT,
 			preorder_date TEXT, recurring_number_of_payments INT DEFAULT 0, recurring_start_date TEXT DEFAULT '0000-00-00')",
 		"products (id INT, name TEXT DEFAULT '', short_description TEXT DEFAULT '', grant_private_access INT, private_folder INT, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0,
 			recurring_profile_disabled_revoke_private_access INT DEFAULT 0)",
@@ -426,5 +431,208 @@ foreach (array(array(1, 2), array(2, 6), array(1, 3), array(1, 4), array(4, 2), 
 
 db_q("UPDATE folder SET folder_access_control_type = 'public'");
 $out['sentence_all'][] = pg_subscription_change_ends_all_text(1, 2);
+
+// Skipped deliveries. The day left out is $days ahead.
+function skip($days, $id = 1, $kind = 'skipped')
+{
+	call_user_func(pg_subscription_customer_io()['event'], $id, $kind, date('Y-m-d', strtotime($days . ' days 12:00')) . ' customer');
+}
+
+// So many days go by: all that is written moves back.
+function pass($days)
+{
+	$back = function ($day) use ($days) { return in_array($day, array('', '0000-00-00'), true) ? $day : date('Y-m-d', strtotime('-' . $days . ' days', strtotime($day . ' 12:00'))); };
+
+	foreach (db_items('SELECT rowid AS id, expiration_date FROM aclfolder') as $row) {
+		db_q('UPDATE aclfolder SET expiration_date = ? WHERE rowid = ?', array($back($row['expiration_date']), $row['id']));
+	}
+
+	foreach (db_items("SELECT id, detail FROM subscription_events WHERE kind IN ('skipped', 'skip_taken_back')") as $row) {
+		db_q('UPDATE subscription_events SET detail = ? WHERE id = ?', array($back(substr($row['detail'], 0, 10)) . substr($row['detail'], 10), $row['id']));
+	}
+
+	db_q('UPDATE orders SET order_date = order_date - ' . (int) ($days * 86400));
+}
+
+// What a skip in $days would write, as the question asks it.
+function skip_asked($days, array $ids = array(1))
+{
+	$asked = array();
+
+	foreach ($ids as $id) {
+		$asked[$id] = array('user' => 7, 'folder' => 20, 'day' => date('Y-m-d', strtotime($days . ' days 12:00')));
+	}
+
+	return array_map(function ($day) {
+		return (int) round((strtotime($day . ' 12:00') - strtotime(date('Y-m-d') . ' 12:00')) / 86400);
+	}, pg_subscription_folder_access_skip_until($asked, count($ids) > 1));
+}
+
+$skips = array();
+shop();
+$skips['plain'][] = skip_asked(10);
+skip(10);
+$skips['plain'][] = open();
+pass(11);
+$skips['plain'][] = open();
+charge(6);
+$skips['plain'][] = open();
+skip(10);
+$skips['plain'][] = open();
+$skips['plain_events'] = closed_events();
+
+// Taken back before the day; the shop's own hand before it stays.
+shop();
+skip(10);
+skip(10, 1, 'skip_taken_back');
+$skips['back'] = open();
+shop();
+skip(10);
+db_q("UPDATE aclfolder SET expiration_date = '" . date('Y-m-d', strtotime('3 days 12:00')) . "'");
+skip(10, 1, 'skip_taken_back');
+$skips['back_shortened'] = open();
+shop();
+skip(10);
+db_q('UPDATE aclfolder SET aclfolder_rights = 0');
+skip(10, 1, 'skip_taken_back');
+$skips['back_closed'] = open();
+
+// Another purchase gives the folder: for good, and by days that reach further
+// or not as far.
+shop();
+order(8, 3);
+$skips['bought_too'][] = skip_asked(10);
+skip(10);
+$skips['bought_too'][] = open();
+cancel(8);
+$skips['bought_too'][] = open();
+shop();
+order(8, 3);
+skip(10);
+pass(11);
+$skips['bought_too_late'][] = open();
+cancel(8);
+$skips['bought_too_late'][] = open();
+shop();
+order(8, 4);
+$skips['bought_days'][] = skip_asked(10);
+skip(10);
+$skips['bought_days'][] = open();
+shop();
+order(8, 4);
+$skips['bought_days_less'][] = skip_asked(40);
+skip(40);
+$skips['bought_days_less'][] = open();
+
+// Bought without an end during the skipped period.
+shop();
+skip(10);
+pass(11);
+order(8, 3);
+$skips['bought_then'][] = open();
+cancel(8);
+$skips['bought_then'][] = open();
+
+// Two subscriptions of one folder, asked alone and together.
+shop();
+order(8, 1);
+subscription(2, 8, 1);
+$skips['two'] = array(skip_asked(10), skip_asked(10, array(1, 2)));
+skip(10);
+$skips['two'][] = open();
+skip(12, 2);
+$skips['two'][] = open();
+pass(13);
+charge(6);
+$skips['two'][] = open();
+
+shop();
+db_q('UPDATE aclfolder SET aclfolder_rights = 2');
+skip(10);
+$skips['edit_rights'] = open();
+shop(4);
+$skips['days'][] = skip_asked(10);
+skip(10);
+$skips['days'][] = open();
+shop(7);
+skip(10);
+$skips['everybody'] = open();
+
+// The end: on the day left out, at once before it, after it.
+foreach (array('ended_before' => 0, 'ended_on_the_day' => 10, 'ended_after' => 11) as $story => $days) {
+	shop();
+	skip(10);
+	pass($days);
+	pg_subscription_set_status(1, 'ended');
+	$skips[$story] = open();
+}
+
+// Opened by hand in the skipped period: neither the end nor a charge for
+// another product closes it again.
+foreach (array('hand_ended', 'hand_changed') as $story) {
+	shop();
+	skip(10);
+	pass(11);
+	db_q("UPDATE aclfolder SET expiration_date = ''");
+
+	if ($story === 'hand_ended') {
+		pg_subscription_set_status(1, 'ended');
+	} else {
+		change(2);
+		$skips['hand_told'] = db::$told;
+		charge(6);
+	}
+
+	$skips[$story] = open();
+}
+
+// Changed while the skip stands: the old folder ends with the skip.
+shop();
+skip(10);
+$row = array('change_product_id' => '1') + db_item('SELECT * FROM subscriptions');
+$skips['changed_sentence'] = str_replace(date('Y-m-d', strtotime('10 days 12:00')), 'DAY', pg_subscription_change_ends_text($row, 2));
+$skips['changed_same_sentence'] = pg_subscription_change_ends_text($row, 3);
+change(2);
+$skips['changed'][] = open();
+pass(11);
+charge(6);
+$skips['changed'][] = open();
+$skips['changed'][] = closed_events();
+// Changed and charged before the skip: the left folder is the shop's.
+shop();
+change(2);
+charge(6);
+db_q("UPDATE aclfolder SET aclfolder_rights = 1, expiration_date = '' WHERE aclfolder_folder = 20");
+skip(10);
+$skips['left_before'] = open();
+
+// The order cancelled and given back before the day and after it.
+foreach (array('restored_before' => 0, 'restored_after' => 11) as $story => $days) {
+	shop();
+	skip(10);
+	pass($days);
+	cancel(5);
+	$skips[$story] = array(open(), restore(5), open());
+}
+
+// A failed charge after the skipped period opens nothing.
+shop();
+skip(10);
+pass(11);
+fail();
+$skips['failed'][] = open();
+charge(6);
+$skips['failed'][] = open();
+// Paid, but its order could not be written.
+foreach (array('no_order' => 1, 'no_order_changed' => 2) as $story => $product) {
+	shop();
+	skip(10);
+	pass(11);
+	change($product);
+	call_user_func(pg_subscription_renewal_io()['event'], 1, 'renewed', 0, 1000, '');
+	$skips[$story] = open();
+}
+
+$out['skips'] = $skips;
 
 echo '@@RESULT@@' . json_encode($out);

@@ -91,9 +91,24 @@ function test_subscription_skip_ends_after_a_change_to_a_product_that_gives_the_
 	subscription_skip_ends_test_check(array(
 		'changed_same_folder' => array('access' => '2097-03-12'),
 		'changed_to_no_end'   => array('access' => '2097-03-12'),
-		'changed_from_no_end' => array(),
+		'changed_from_no_end' => array('access' => '2097-03-10'),
 		'changed_back'        => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
 		'changed_and_charged' => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
+	));
+}
+
+// A folder without days ends with the period paid for.
+function test_subscription_skip_ends_names_the_day_left_out_for_a_folder_without_days()
+{
+	$day = array('access' => '2097-03-10');
+
+	subscription_skip_ends_test_check(array(
+		'no_end_sold'       => $day,
+		'no_end_sold_again' => $day,
+		'no_end_above'      => array(),
+		'no_end_shortened'  => array('access' => '2097-03-01'),
+		'no_end_skipped'    => $day,
+		'no_end_skipped_by_hand' => array(),
 	));
 }
 

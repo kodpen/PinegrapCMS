@@ -3436,15 +3436,18 @@ function pg_order_folder_access_held(array $lines, array $returned)
 /**
  * How far the purchases of these lines reach on their own: each line's days
  * x quantity added in the order of the sales, as the completion added them
- * (pg_order_extended_until()). A line with no units left adds nothing. Pure.
+ * (pg_order_extended_until()). A line with no units left adds nothing, and one
+ * of a subscription that skips a delivery reaches to the day left out. Pure.
  *
  * @param array $lines rows, oldest sale first: day (Y-m-d of the sale),
- *                     private_days, quantity (the units still held)
+ *                     private_days, quantity (the units still held), until
+ *                     (pg_subscription_folder_access_running_lines())
  * @return string Y-m-d, '0000-00-00' when one of them never ends, '' for none
  */
 function pg_order_folder_access_bought_until(array $lines)
 {
     $end = '';
+    $skipped = '';
 
     foreach ($lines as $line) {
         if ((int) $line['quantity'] <= 0) {
@@ -3452,13 +3455,18 @@ function pg_order_folder_access_bought_until(array $lines)
         }
 
         if ((int) $line['private_days'] <= 0) {
-            return '0000-00-00';
+            if (!isset($line['until'])) {
+                return '0000-00-00';
+            }
+
+            $skipped = max($skipped, (string) $line['until']);
+            continue;
         }
 
         $end = pg_order_extended_until($end, $line['private_days'], $line['quantity'], $line['day']);
     }
 
-    return $end;
+    return max($end, $skipped);
 }
 
 /**
@@ -3787,7 +3795,8 @@ function pg_order_folder_access_cancelled(array $order)
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
  * home page is left as it is. What ended with its subscription or its
- * recurring profile stays closed.
+ * recurring profile stays closed, and so does a folder in the period its
+ * subscription skips.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3807,11 +3816,18 @@ function pg_order_folder_access_restored(array $order)
             continue;
         }
 
-        if (($account <= 0) || ((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
+        if (($account <= 0) || ((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])
+            || (isset($line['until']) && ($line['until'] < date('Y-m-d')))) {
             continue;
         }
 
         pg_order_complete_line_folder_access(array('send_to_page' => 0) + $line, $account);
+
+        // The day left out is ahead: open to that day, as before the cancel.
+        if (isset($line['until'])) {
+            pg_order_folder_access_profile_ended($account, (int) $line['private_folder'], $order['id']);
+        }
+
         $granted++;
     }
 

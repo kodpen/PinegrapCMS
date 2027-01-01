@@ -357,7 +357,7 @@ function pg_preorder_order_open($order_id, $today)
     $lines = pg_order_folder_access_held(is_array($lines) ? $lines : array(), pg_credit_points_order_refunded($order_id)['returned']);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
-    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
+    $ends = pg_subscription_folder_access_line_ends($lines, $order_id);
     $user_id = pg_order_rights_user_id($order);
     $opened = array();
     $claimed = 0;
@@ -382,11 +382,17 @@ function pg_preorder_order_open($order_id, $today)
 
             $claimed++;
 
-            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']])) {
+            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || (($ends[(int) $line['order_item_id']] ?? $today) < $today)) {
                 continue;
             }
 
             pg_order_complete_line_folder_access($line, $user_id);
+
+            // Its subscription skips a delivery: open to the day left out.
+            if (isset($ends[(int) $line['order_item_id']])) {
+                pg_order_folder_access_profile_ended($user_id, (int) $line['private_folder'], $order_id);
+            }
+
             $given[] = (int) $line['order_item_id'];
 
             if ((int) $line['private_folder'] > 0) {
