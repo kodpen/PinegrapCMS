@@ -82,7 +82,7 @@ function ws_mail_api_routes()
             'returns'     => 'WorkspaceMailConversation',
             'summary'     => 'One e-mail conversation, with its mails',
             'description' => 'A conversation of a channel the owner reads, with its mails oldest first (at most ' . WS_API_MAIL_ITEMS_MAX . ', the newest kept): direction in is the customer\'s, out the team\'s. A text cut by text_max has text_cut true; GET /workspace/mail/items/{id} reads one mail whole, and its HTML part (has_html) with include_html. files are the attachments taken in: fetch one with GET /workspace/messages/{message_id}/file/content.' . $untrusted,
-            'details'     => 'Mails: what the customer wrote (direction in; verified when the mailbox\'s checking server vouched for the sender), the team\'s answers (direction out, user_id the writer, bcc whom it was copied to in secret), the mailbox\'s automatic answer (automatic), an answer written in a mail program and read from the mailbox\'s Sent folder (direction out, send_state external, user_id null) and a delivery failure of an answer (bounce, its text the receiving server\'s words). Each mail\'s text is whole unless text_max cuts it. An answer\'s text is what its writer typed: the name, the Signature and the quote are added when it leaves. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only. Each file is the file of a message under the card; GET /workspace/messages/{message_id}/file gives its bytes. refused_files names attachments that were not taken in. outside is true for mail that came from outside the team.',
+            'details'     => 'Mails: what the customer wrote (direction in; verified when the mailbox\'s checking server vouched for the sender), the team\'s answers (direction out, user_id the writer), the mailbox\'s automatic answer (automatic), an answer written in a mail program and read from the mailbox\'s Sent folder (direction out, send_state external, user_id null) and a delivery failure of an answer (bounce, its text the receiving server\'s words). Each mail\'s text is whole unless text_max cuts it. An answer\'s text is what its writer typed: the name, the Signature and the quote are added when it leaves. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only. bcc: the Bcc addresses, for the writer only (for a mail a flow or an assistant wrote, the owner of that job); null for everybody else and for a mail that came in. send_error: why a failed mail was not sent, as its card says it to the same person; for everybody but the writer an address in Bcc reads … there. Each file is the file of a message under the card; GET /workspace/messages/{message_id}/file gives its bytes. refused_files names attachments that were not taken in. outside is true for mail that came from outside the team.',
             'params'      => array(
                 $id,
                 array('name' => 'text_max', 'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => WS_MAIL_TEXT_MAX, 'default' => 0, 'description' => 'Characters of each mail\'s text kept, so a long conversation fits; 0 keeps every text whole.'),
@@ -98,7 +98,7 @@ function ws_mail_api_routes()
             'returns'     => 'WorkspaceMail',
             'summary'     => 'One e-mail, whole',
             'description' => 'One mail of a conversation (an id from the mails of GET /workspace/mail/conversations/{id}, or mail.item_id of a channel message) with its whole text, reached through the conversation\'s channel (404 otherwise); conversation_id names it. include_html adds its cleaned HTML part; html is null otherwise. files are the attachments taken in; GET /workspace/messages/{message_id}/file/content fetches one.' . $untrusted,
-            'details'     => 'The HTML part is as the site keeps it, cleaned of scripts, forms and outside loads: outside pictures wait in data-pg-src and the mail\'s own pictures name their file in data-pg-file. html is null also when the mail has no HTML part. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only.',
+            'details'     => 'The HTML part is as the site keeps it, cleaned of scripts, forms and outside loads: outside pictures wait in data-pg-src and the mail\'s own pictures name their file in data-pg-file. html is null also when the mail has no HTML part. not_delivered names the recipients the mail server refused although the mail was sent, with the server\'s reason cut short; an address in Bcc is there for the mail\'s writer only. bcc: the Bcc addresses, for the writer only (for a mail a flow or an assistant wrote, the owner of that job); null for everybody else and for a mail that came in. send_error: why a failed mail was not sent, as its card says it to the same person; for everybody but the writer an address in Bcc reads … there.',
             'params'      => array(
                 $id,
                 array('name' => 'include_html', 'in' => 'query', 'type' => 'bool', 'default' => false, 'description' => 'true adds the cleaned HTML part in html.'),
@@ -496,8 +496,9 @@ function ws_api_mail_conversation_schema()
 
 /**
  * A mail with the person the call reads for, who is told of an address in Bcc
- * when they wrote it (ws_mail_missed_seen()). A reader whose answer is
- * written where others read it as well is nobody's writer. Pure.
+ * when they wrote it (ws_mail_missed_is_writer()). A reader whose answer is
+ * written where others read it as well, or is held to what a second person
+ * sees (ws_viewer_with()), is nobody's writer. Pure.
  *
  * @param array $item   ws_mail_items row
  * @param array $viewer ws_api_viewer()
@@ -505,7 +506,10 @@ function ws_api_mail_conversation_schema()
  */
 function ws_api_mail_read_by($item, $viewer)
 {
-    return array('reader_id' => ws_viewer_answers_others($viewer) ? 0 : (int) ($viewer['id'] ?? 0)) + $item;
+    $reader = (int) ($viewer['id'] ?? 0);
+    $alone = !ws_viewer_answers_others($viewer) && ($reader === (int) ($viewer['both']['viewer']['id'] ?? $reader));
+
+    return array('reader_id' => $alone ? $reader : 0) + $item;
 }
 
 /**
@@ -534,8 +538,9 @@ function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = fal
         'from_name'      => (string) $item['from_name'],
         'to'             => (string) $item['to_list'],
         'cc'             => (string) ($item['cc_list'] ?? ''),
-        // Who the team copied in secret; an incoming mail never shows it.
-        'bcc'            => $out ? (string) ($item['bcc_list'] ?? '') : null,
+        // For its writer alone (ws_mail_missed_is_writer()): the card shows
+        // nobody that a mail went to somebody in Bcc.
+        'bcc'            => ($out && ws_mail_missed_is_writer($item)) ? (string) ($item['bcc_list'] ?? '') : null,
         'subject'        => (string) $item['subject'],
         'text'           => $text['text'],
         'text_cut'       => $text['cut'],
@@ -553,10 +558,11 @@ function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = fal
         'sent_at'        => api_time($item['sent_at']),
         'created_at'     => api_time($item['created_at']),
         // An outgoing mail's state in the mail queue (ws_mail_send_state()):
-        // sent, queued or failed with the queue's reason, external for one
+        // sent, queued or failed with the reason its card shows this reader
+        // (ws_mail_missed_reason_shown()), external for one
         // read from the mailbox's Sent folder; null for one that came in.
         'send_state'     => $out ? ws_mail_send_state($item) : null,
-        'send_error'     => ($out && (ws_mail_send_state($item) === 'failed')) ? (string) ($item['send_error'] ?? '') : null,
+        'send_error'     => ($out && (ws_mail_send_state($item) === 'failed')) ? ws_mail_missed_reason_shown($item) : null,
         // Who of a sent mail's recipients did not get it (mail_missed.php).
         'not_delivered'  => $out ? ws_mail_missed_seen($item) : null,
         // Send later (mail_later.php): the time a waiting mail leaves.

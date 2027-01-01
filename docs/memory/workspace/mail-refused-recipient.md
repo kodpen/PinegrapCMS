@@ -13,7 +13,7 @@ module: mail, mail_queue
 ## Who sees it?
 - Everybody who reads the conversation. An address in Bcc is named to the writer alone (`ws_mail_missed_seen()`, the item's `user_id` against `reader_id`); when only a Bcc missed the mail the others see no line. The reason of a failed mail leaves a Bcc address out for them too (`ws_mail_missed_reason_shown()`).
 - One function each: `ws_mail_missed_is_writer($item, $reader_id)` says who the writer is, `ws_mail_missed_line_text($item, $reader_id)` gives the line's text, not escaped.
-- A reader whose answer other people read counts as somebody else (`ws_api_mail_read_by()`, `ws_viewer_answers_others()`).
+- A reader whose answer other people read counts as somebody else (`ws_api_mail_read_by()`, `ws_viewer_answers_others()`, `ws_viewer_with()`).
 
 ## Who is told, and how often?
 - The item's `user_id`, once for each e-mail, by the inbox kind `mail_unsent`: "Your e-mail in {channel} did not reach everyone". A second address that is given up later joins the line and tells nobody again.
@@ -28,7 +28,9 @@ module: mail, mail_queue
 - An empty `missed` list means the writer was told and everybody has the mail since. A `failed` mail's `send_error` is plain text as before.
 
 ## The API?
-- `WorkspaceMail.not_delivered`: a list of `address` and `reason`, by the same rule for a Bcc. A field added; none changed.
+- `WorkspaceMail.not_delivered`: a list of `address` and `reason`, by the same rule for a Bcc. A field added.
+- `bcc` is given to the writer alone, else null; `send_error` of a failed mail is the card's own text for that reader (`ws_mail_missed_reason_shown()`). A flow's or an assistant's mail has the job's owner as its writer. The API gives a reader no more than the card does.
+- Send again names a blocked Bcc address to the writer alone.
 
 ## What do orders, forms and campaigns do?
 - What they did: only a row that names `on_missed` is told of (`pg_mail_missed_given_up()`).
