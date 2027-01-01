@@ -46,7 +46,7 @@ function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FET
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
-db('CREATE TABLE orders (id INTEGER, order_number INTEGER, status TEXT, paid_at INTEGER, total INTEGER, gift_card_short INTEGER, erp_invoice_id INTEGER, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT "", follows_order_id INTEGER DEFAULT 0)');
+db('CREATE TABLE orders (id INTEGER, order_number INTEGER, status TEXT, paid_at INTEGER, total INTEGER, gift_card_short INTEGER, erp_invoice_id INTEGER, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT "", follows_order_id INTEGER DEFAULT 0, cancelled_at INTEGER)');
 db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, reverses_id INTEGER DEFAULT 0, opening_txn_id INTEGER DEFAULT 0, doc_date TEXT DEFAULT "2026-02-01", created_at INTEGER DEFAULT 0)');

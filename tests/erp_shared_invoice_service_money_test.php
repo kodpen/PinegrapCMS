@@ -151,9 +151,102 @@ function test_erp_shared_invoice_service_money_day_by_day()
 	pg_assert_same(array(26940, 18540, 8540, 8540), $days(array(array('2026-12-15', 10000), array('2026-12-20', 8400))), 'a part, then the receipt of the service');
 	pg_assert_same(array(16940, 8540, 8540, 8540), $days(array(array('2026-12-05', 10000))), 'a part before the service took its money');
 	pg_assert_same(array(26940, 18540, 18540, 18540), $days(array(array('2026-12-12', 8400, '2026-12-18'))), 'its receipt taken back');
-	$beside = array(2 => array('paid_at' => strtotime('2026-12-10 12:00:00')), 3 => array('status' => 'cancelled'));
-	pg_assert_same(array(20400, 12000, 6540, 6540), $days(array(array('2026-12-15', 12000)), $beside),
-		'known limit: beside a cancelled order nobody paid, a receipt is taken for that order\'s money first');
+}
+
+// Order 3 cancelled unpaid. The days are the 1st, 5th, 10th, 15th and 20th of
+// December, the invoice due on the 1st.
+function test_erp_shared_invoice_service_money_beside_an_order_cancelled_unpaid()
+{
+	$days = function ($receipts, $cancelled_at, $changes = array(), $cancelled_on = '2026-12-01') {
+		$orders = erp_shared_invoice_service_money_test_orders($receipts, $changes
+			+ array(2 => array(), 3 => array('status' => 'cancelled', 'cancelled_at' => $cancelled_at ? strtotime($cancelled_at . ' 12:00:00') : null)));
+		$booked = $orders[0]['receipts'][5];
+		$rows = array_merge($booked, erp_overdue_shared_reductions(erp_overdue_shared_orders($orders)[5], $booked, $cancelled_on));
+
+		return array_map(function ($day) use ($rows) {
+			return 26940 - array_sum(array_column(array_filter($rows, function ($row) use ($day) {
+				return $row['date'] <= $day;
+			}), 'amount'));
+		}, array('2026-12-01', '2026-12-05', '2026-12-10', '2026-12-15', '2026-12-20'));
+	};
+	$rest = array(array('2026-12-10', 20400));
+
+	pg_assert_same(array(20400, 20400, 0, 0, 0), $days($rest, '2026-12-05'), 'cancelled, then the others paid');
+	pg_assert_same(array(20400, 20400, 0, 0, 0), $days($rest, '2026-11-20'), 'cancelled before the invoice was due');
+	pg_assert_same(array(20400, 20400, 6540, 0, 0), $days($rest, '2026-12-15'), 'the days before the cancel keep their figure');
+	pg_assert_same(array(20400, 20400, 6540, 6540, 6540), $days($rest, ''), 'no day of the cancel kept: none is made up');
+	pg_assert_same(array(20400, 20400, 15400, 15400, 15400), $days(array(array('2026-12-10', 5000)), '2026-12-05'), 'a part receipt pays the orders that stand');
+	pg_assert_same(array(15400, 15400, 15400, 0, 0), $days(array(array('2026-11-28', 5000), array('2026-12-15', 15400)), '2026-11-30'), 'a part came before the cancel');
+	pg_assert_same(array(20400, 20400, 0, 0, 0), $days(array(array('2026-12-10', 26940)), '2026-12-05'), 'the cancelled one paid for too: no day below nothing');
+	pg_assert_same(array(20400, 20400, 0, 20400, 20400), $days(array(array('2026-12-10', 20400, '2026-12-15')), '2026-12-05'), 'the receipt taken back');
+
+	$service = array(2 => array('paid_at' => strtotime('2026-12-05 12:00:00')));
+	pg_assert_same(array(20400, 12000, 12000, 0, 0), $days(array(array('2026-12-15', 12000)), '2026-12-05', $service), 'one of the others paid through a service');
+
+	$all = array_fill_keys(array(1, 2), array('status' => 'cancelled', 'cancelled_at' => strtotime('2026-12-05 12:00:00')));
+	pg_assert_same(array(0, 0, 0, 0, 0), $days(array(array('2026-12-10', 5000)), '2026-12-05', $all), 'every order cancelled');
+
+	$two = array(2 => array('status' => 'cancelled', 'cancelled_at' => strtotime('2026-12-15 12:00:00')));
+	pg_assert_same(array(12000, 12000, 8400, 0, 0), $days(array(array('2026-12-10', 12000)), '2026-12-05', $two), 'two cancelled, each from its own day');
+
+	$restored = array(3 => array('status' => 'complete', 'cancelled_at' => null));
+	pg_assert_same(array(26940, 26940, 6540, 6540, 6540), $days($rest, '', $restored), 'restored: owed like any other');
+	pg_assert_same(array(26940, 26940, 6540, 6540, 6540), $days($rest, '2026-12-05', array(), ''), 'a reader that keeps the cancelled ones');
+}
+
+// The credit note of the cancelled order takes its amount off once.
+function test_erp_shared_invoice_service_money_beside_a_cancelled_order_that_went_back()
+{
+	$left = function ($back, $receipts) {
+		$returns = array(array('date' => '2026-12-15', 'amount' => $back));
+		$orders = erp_shared_invoice_service_money_test_orders($receipts, array(2 => array(), 3 => array('status' => 'cancelled',
+			'cancelled_at' => strtotime('2026-12-05 12:00:00'), 'returned' => $back, 'returns' => $returns)));
+		$booked = array_merge($orders[0]['receipts'][5], array(array('returned' => true) + $returns[0]));
+		$rows = array_merge($booked, erp_overdue_shared_reductions(erp_overdue_shared_orders($orders)[5], $booked, '2026-12-01'));
+
+		return array_map(function ($day) use ($rows) {
+			return 26940 - array_sum(array_column(array_filter($rows, function ($row) use ($day) {
+				return $row['date'] <= $day;
+			}), 'amount'));
+		}, array('2026-12-05', '2026-12-10', '2026-12-15', '2026-12-20'));
+	};
+
+	pg_assert_same(array(20400, 20400, 20400, 20400), $left(6540, array()), 'nothing paid');
+	pg_assert_same(array(20400, 15400, 15400, 15400), $left(6540, array(array('2026-12-10', 5000))), 'a part paid');
+	pg_assert_same(array(20400, 15400, 15400, 15400), $left(4000, array(array('2026-12-10', 5000))), 'a part of it went back');
+	pg_assert_same(array(20400, 0, 0, 0), $left(6540, array(array('2026-12-10', 20400))), 'the others paid');
+}
+
+// The cancelled amount stands on the account until the shop takes it out: off
+// the open invoices alone, the money the customer holds there read as less.
+function test_erp_shared_invoice_service_money_held_keeps_an_order_cancelled_unpaid()
+{
+	$orders = erp_shared_invoice_service_money_test_orders(array(), array(2 => array(), 3 => array('status' => 'cancelled', 'cancelled_at' => strtotime('2026-12-05 12:00:00'))));
+
+	pg_assert_same(array(), erp_held_money_paid_credits(array(array('id' => 5, 'order_id' => 0, 'grand_total' => 26940, 'effective_due' => '2026-12-01')), $orders, '2026-12-31'));
+}
+
+// What the reminder asks on the last day is what that day's fee counts.
+function test_erp_shared_invoice_service_money_the_fee_and_the_reminder_ask_the_same()
+{
+	foreach (array(0, 5000, 12000, 20400, 23000, 26940) as $received) {
+		foreach (array(0, strtotime('2026-12-06 12:00:00')) as $paid_at) {
+			$orders = erp_shared_invoice_service_money_test_orders($received ? array(array('2026-12-10', $received)) : array(), array(
+				2 => array('paid_at' => $paid_at),
+				3 => array('status' => 'cancelled', 'cancelled_at' => strtotime('2026-12-05 12:00:00')),
+			));
+			$row = array('id' => 5, 'order_id' => 0, 'account_id' => 3, 'currency' => 'USD', 'exchange_rate' => 1,
+				'open' => 26940 - $received, 'open_base' => 26940 - $received, 'phase' => 'new', 'title' => 'A');
+			$asked = 0;
+
+			if ($row['open'] > 0) {
+				$sorted = erp_overdue_notify_sort(array($row + array('cancelled_open' => erp_overdue_cancelled_open($row, $orders))), array());
+				$asked = (int) array_sum(array_column(erp_overdue_asked_of_customer($sorted['new'], $orders), 'money_left'));
+			}
+
+			pg_assert_same($asked, erp_shared_invoice_service_money_test_read($orders)['fee'], $received . ' received, ' . ($paid_at ? 'one' : 'none') . ' paid through a service');
+		}
+	}
 }
 
 function test_erp_shared_invoice_service_money_of_a_cancelled_order()
