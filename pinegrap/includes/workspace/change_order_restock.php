@@ -151,7 +151,8 @@ function ws_order_restock_words($offer, $local, $values)
 }
 
 /**
- * ws_order_restock_words() of a stored order.
+ * ws_order_restock_words() of a stored order, after what the Cancel window
+ * says of a parcel closed for pickup (pg_order_cancel_pickup_line()).
  *
  * @param int   $order_id
  * @param array $values
@@ -161,11 +162,16 @@ function ws_order_restock_warning($order_id, $values)
 {
     $order = db_item("SELECT status, type FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    if (!is_array($order)) {
+    if (!is_array($order) || in_array((string) $order['status'], array('', 'cancelled', 'incomplete'), true)) {
         return '';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
 
-    return ws_order_restock_words(ws_order_restock_offer($order_id, (string) $order['status']), (string) $order['type'] === 'local', $values);
+    $offer = ws_order_restock_offer($order_id, (string) $order['status']);
+
+    $pickup = pg_order_cancel_pickup_line($order_id, ($offer['here'] > 0) && (ws_order_restock_asked($values)['here'] !== false));
+
+    return trim((($pickup === null) ? '' : lang($pickup)) . ' ' . ws_order_restock_words($offer, (string) $order['type'] === 'local', $values));
 }

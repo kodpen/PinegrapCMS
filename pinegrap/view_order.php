@@ -2776,7 +2776,8 @@ if (!$_POST) {
         // The stock switches: the units that have not left, on, as a cancel
         // with no box does; the sent ones, off.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
-        $cancel_stock_switches = pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local);
+        $cancel_stock_offer = pg_order_cancel_stock_offer($cancel_order_id);
+        $cancel_stock_switches = pg_order_cancel_stock_switches($cancel_stock_offer, $order_is_local);
 
         // The cancelled order's "Mark refund as processed" gives what is owed
         // as store credit, on the same terms as there. Of an order whose
@@ -2811,6 +2812,7 @@ if (!$_POST) {
             'card_lines' => ($order_card_parts === null) ? array() : pg_order_cancel_parts_lines($order_card_parts, $order_cents, true),
             'credit_offer' => $cancel_credit_offer,
             'labels' => $cancel_labels,
+            'pickup' => pg_order_cancel_pickup_line($cancel_order_id, $cancel_stock_offer['here'] > 0),
             'mails' => $cancel_mails,
             'gift_cards_spent' => array_map(function ($spent) {
                 return array('vars' => array_map('h', $spent['vars'])) + $spent;

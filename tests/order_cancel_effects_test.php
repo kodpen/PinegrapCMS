@@ -155,6 +155,22 @@ function test_order_cancel_effects_name_the_bought_labels()
 	pg_assert_contains("id=\"shipment-labels-' . (int) \$ship_to_id", $source, 'the link has its target');
 }
 
+// A parcel closed for pickup is said in the words the caller read.
+function test_order_cancel_effects_say_a_parcel_closed_for_pickup()
+{
+	$line = array('string' => 'A parcel of this order was closed for pickup. What is in it goes back to the stock.');
+
+	pg_assert_same(array('mail'), _order_cancel_effects_keys(pg_order_cancel_effects(array('pickup' => null))), 'none, no line');
+	$effects = pg_order_cancel_effects(array('pickup' => $line));
+	pg_assert_same(array('pickup', 'mail'), _order_cancel_effects_keys($effects));
+	pg_assert_same($line, $effects[0]['text']);
+
+	// The three places staff cancel from a question ask the one rule.
+	foreach (array('view_order.php', 'includes/api/resources/orders.php', 'includes/workspace/change_order_restock.php') as $file) {
+		pg_assert_contains('pg_order_cancel_pickup_line(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
 // The cancel box's stock switches: the units that have not left, on, and the
 // sent ones, off; one with no units is not drawn.
 function test_order_cancel_stock_switches()
