@@ -1820,6 +1820,7 @@
     "Only the person who has this desk open can work at it.": "Bu masada yalnızca masayı açan kişi çalışabilir.",
     "Only the person who made a highlight can write its note.": "Bir vurgunun notunu yalnızca onu yapan kişi yazabilir.",
     "Only the person who made the change can withdraw it.": "Değişikliği yalnızca onu yapan kişi geri çekebilir.",
+    "Only the person who posted this drawing, or an agent of the channel with its own key, can put an earlier version of it back.": "Bu çizimin önceki bir sürümünü yalnızca onu gönderen kişi ya da kendi anahtarıyla çalışan bir kanal ajanı geri getirebilir.",
     "Only the person who started the call or a manager of the channel can end it for everyone.": "Görüşmeyi herkes için yalnızca başlatan kişi ya da kanalın yöneticisi bitirebilir.",
     "Only the person who wrote the message can remove its preview.": "Önizlemeyi yalnızca mesajı yazan kişi kaldırabilir.",
     "Only the person {var:1} proposed this change to can apply it.": "Bu değişikliği yalnız {var:1} önerisinin yapıldığı kişi uygulayabilir.",
