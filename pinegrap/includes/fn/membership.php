@@ -126,7 +126,7 @@ function pg_membership_account_note($user_id, $class = 'alert-warning')
 function pg_membership_account_note_html($refusal, $expiration_date, $class, $order_number = '', $order_url = '', $ordered = '')
 {
     $text = ($refusal === 'expired')
-        ? lang(array('string' => 'Your membership ended on {var:1}. Member pages stay closed until the membership is renewed.', 'vars' => array(prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false))))
+        ? lang(array('string' => 'Your membership ended on {var:1}. Member pages stay closed until the membership is renewed.', 'vars' => array(pg_tr_day_text(pg_date_input_iso($expiration_date)))))
         : lang(array('string' => 'Your account has no {var:1} yet, so member pages are closed to it.', 'vars' => array(MEMBER_ID_LABEL)));
 
     $again = ((string) $order_url !== '') ? pg_order_access_order_link_html($order_number, $order_url) : (string) $ordered;
@@ -217,7 +217,7 @@ function pg_membership_page_no_member_message($entrance_url)
  */
 function pg_membership_page_ended_message($expiration_date, $account_url, $order_number = '', $order_url = '', $ordered = '')
 {
-    $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
+    $date = pg_tr_day_text(pg_date_input_iso($expiration_date));
     $message = h(lang(array('string' => 'Access denied. The page that you requested requires membership. Your membership ended on {var:1}. Please contact us for more information.', 'vars' => $date)));
 
     if ((string) $account_url !== '') {
@@ -249,7 +249,7 @@ function pg_membership_album_refusal_message($refusal, $expiration_date)
     }
 
     if ($refusal === 'expired') {
-        $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
+        $date = pg_tr_day_text(pg_date_input_iso($expiration_date));
 
         return h(lang(array('string' => 'Access denied. The album that you requested requires membership. Your membership ended on {var:1}. You can view your membership status in your account area. Please contact us for more information.', 'vars' => $date)));
     }

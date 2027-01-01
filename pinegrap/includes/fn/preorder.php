@@ -368,7 +368,7 @@ function pg_preorder_today()
 }
 
 /**
- * A pre-order date as the site prints dates.
+ * A pre-order date as the site, or the language of the page, prints dates.
  *
  * @param  string $date YYYY-MM-DD
  * @return string
@@ -376,7 +376,7 @@ function pg_preorder_today()
 function pg_preorder_date_text($date)
 {
     if (function_exists('prepare_form_data_for_output')) {
-        return (string) prepare_form_data_for_output($date, 'date', false);
+        return function_exists('pg_tr_day_text') ? pg_tr_day_text($date) : (string) prepare_form_data_for_output($date, 'date', false);
     }
 
     return (string) $date;
