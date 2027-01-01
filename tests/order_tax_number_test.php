@@ -37,6 +37,101 @@ function test_order_tax_the_orders_own_else_the_cards()
 	pg_assert_same(order_tax_test_row('DE 123.456.789', 'Berlin'), pg_order_tax_pair(order_tax_test_row('DE 123.456.789'), $card), 'one number written two ways');
 }
 
+// An order without a number of its own takes the card's only when it does
+// not name another person. The comparison is the billing step's.
+function test_order_tax_another_person_takes_none()
+{
+	$card = order_tax_test_row('1234567890', 'Kadıköy') + array('first_name' => 'John', 'last_name' => 'Smith');
+	$order = function ($first, $last, $company = '', $number = '', $office = '') {
+		return order_tax_test_row($number, $office) + array('billing_first_name' => $first, 'billing_last_name' => $last, 'billing_company' => $company);
+	};
+	$cards = order_tax_test_row('1234567890', 'Kadıköy');
+	$none = order_tax_test_row('');
+
+	foreach (array(
+		'another person' => array($order('Jane', 'Doe'), $card, $none),
+		'a shortened name' => array($order('J.', 'Smith'), $card, $none),
+		'another person, with a company' => array($order('Jane', 'Doe', 'ACME'), $card, $cards),
+		'a company of spaces is none' => array($order('Jane', 'Doe', ' '), $card, $none),
+		'the same name in other case and spaces' => array($order(' JOHN', 'smith  '), $card, $cards),
+		'an order that names nobody' => array($order('', null), $card, $cards),
+		'a card that names nobody' => array($order('Jane', 'Doe'), array('first_name' => '', 'last_name' => null) + $card, $cards),
+		'a number typed for the order' => array($order('Jane', 'Doe', '', '10000000146', 'Beşiktaş'), $card, order_tax_test_row('10000000146', 'Beşiktaş')),
+		'the card\'s number typed for the order' => array($order('Jane', 'Doe', '', '123 456 78 90'), $card, order_tax_test_row('123 456 78 90', 'Kadıköy')),
+		'no card' => array($order('Jane', 'Doe'), null, $none),
+	) as $name => $case) {
+		pg_assert_same($case[2], pg_order_tax_of($case[0], $case[1]), $name);
+	}
+}
+
+// pg_order_tax() and pg_order_tax_settle() over rows held in memory: what an
+// order is placed with, and what it goes by afterwards.
+function test_order_tax_another_person_is_placed_without_one()
+{
+	if (!function_exists('PgOrderTaxPlaced\\pg_order_tax')) {
+		$code = '';
+
+		foreach (array('pg_order_tax_own', 'pg_order_tax_row', 'pg_order_tax_card', 'pg_order_tax', 'pg_order_tax_settle') as $function) {
+			$code .= pg_test_function_source($function) . "\n";
+		}
+
+		eval('namespace PgOrderTaxPlaced;
+			function pg_order_tax_ready() { return true; }
+			function pg_contact_since_of($table, $id, $contact_id) { return $contact_id; }
+			function db_item($sql) {
+				preg_match("/FROM (\\w+) WHERE id = .(\\d+)/", $sql, $at);
+				preg_match("/^SELECT (.+?) FROM/", $sql, $columns);
+				$row = $GLOBALS["order_tax_placed"][$at[1]][$at[2]] ?? null;
+				return $row ? array_intersect_key($row, array_flip(explode(", ", $columns[1]))) : null;
+			}
+			function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+			function pg_order_tax_write($id, $values) { $GLOBALS["order_tax_placed"]["orders"][$id] = $values + $GLOBALS["order_tax_placed"]["orders"][$id]; }
+			' . $code);
+	}
+
+	$row = function ($id, $first, $last, $number = '', $company = '') {
+		return array('id' => $id, 'contact_id' => 7, 'billing_first_name' => $first, 'billing_last_name' => $last, 'billing_company' => $company) + order_tax_test_row($number);
+	};
+	$GLOBALS['order_tax_placed'] = array(
+		'contacts' => array(7 => array('id' => 7, 'first_name' => 'John', 'last_name' => 'Smith') + order_tax_test_row('1234567890')),
+		'orders' => array(1 => $row(1, 'Jane', 'Doe'), 2 => $row(2, 'JOHN', 'Smith'), 3 => $row(3, 'Jane', 'Doe', '', 'ACME'), 4 => $row(4, 'Jane', 'Doe', '10000000146')),
+	);
+	$orders = &$GLOBALS['order_tax_placed']['orders'];
+
+	try {
+		foreach (array(1 => '', 2 => '1234567890', 3 => '1234567890', 4 => '10000000146') as $id => $number) {
+			\PgOrderTaxPlaced\pg_order_tax_settle($id);
+			pg_assert_same($number, $orders[$id]['tax_number'], 'order ' . $id . ' is placed with');
+			pg_assert_same($number, \PgOrderTaxPlaced\pg_order_tax($id)['tax_number'], 'order ' . $id . ' by its id');
+			pg_assert_same($number, \PgOrderTaxPlaced\pg_order_tax($id, 7)['tax_number'], 'order ' . $id . ' and its contact');
+			pg_assert_same($number, \PgOrderTaxPlaced\pg_order_tax($orders[$id])['tax_number'], 'order ' . $id . ' by its row');
+			pg_assert_same($number, \PgOrderTaxPlaced\pg_order_tax(array('id' => $id, 'contact_id' => 7))['tax_number'], 'order ' . $id . ', a row read without the names');
+		}
+
+		pg_assert_same('1234567890', \PgOrderTaxPlaced\pg_order_tax(0, 7)['tax_number'], 'a sale that is no order yet');
+
+		// Staff write one on View Order, and an order placed before keeps the
+		// card's that stands on it.
+		foreach (array('20000000046', '1234567890') as $number) {
+			$orders[1]['tax_number'] = $number;
+			\PgOrderTaxPlaced\pg_order_tax_settle(1);
+			pg_assert_same($number, \PgOrderTaxPlaced\pg_order_tax(1)['tax_number'], 'written on the order');
+		}
+	} finally {
+		unset($orders, $GLOBALS['order_tax_placed']);
+	}
+}
+
+// What a checkout's tax boxes start with.
+function test_order_tax_the_boxes_start_without_another_persons()
+{
+	foreach (array('get_billing_information.php', 'includes/fn/widgets_billing_information.php', 'includes/fn/widgets_express_order.php', 'includes/fn/vat_checkout.php') as $file) {
+		$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_order_tax_of(', $code, $file);
+		pg_assert_false(strpos($code, 'pg_order_tax_pair('), $file);
+	}
+}
+
 function test_order_tax_what_a_checkout_writes()
 {
 	pg_assert_same(order_tax_test_row('3130557669', 'Kadıköy'), pg_order_tax_typed(' 313 055.76-69', ' Kadıköy ', 'TR'));

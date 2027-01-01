@@ -4731,9 +4731,9 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     _eo_prefill_offer_code($lf, $order);
     _eo_prefill_billing_boxes($lf, $order, $contact);
     // Identity / tax number and tax office: typed for this order, else a
-    // member's own from the contact.
+    // member's own from the contact, unless the order names another person.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
-    foreach (pg_order_tax_pair(pg_order_tax_own((int)$order_id), $contact) as $f => $value) {
+    foreach (pg_order_tax_of(pg_order_tax_own((int)$order_id) + $order, $contact) as $f => $value) {
         if ($lf->field_in_session($f)) continue;
         if ($value !== '') $lf->assign_field_value($f, $value);
     }

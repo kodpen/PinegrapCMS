@@ -135,7 +135,9 @@ function erp_order_shared_number_note($order, $invoice)
         $title = (string) $account['title'];
         $number = (string) $account['tax_number'];
     } else {
-        $number = erp_sale_tax_number($contact_id, $order);
+        // The account the invoice opens is the customer's own, with the card's
+        // number also where the order names another person and goes by none.
+        $number = pg_order_tax_pair(pg_order_tax_own($order), pg_order_tax_card((int) $order['id'], $contact_id))['tax_number'];
     }
 
     $others = erp_accounts_of_tax_number($number, $account_id);
