@@ -26,7 +26,7 @@ module: product_payment_ways, widgets_catalog
 
 ## What does it cost?
 - Only a layout that has the table asks. A product page of the Online Store template: 153 queries before; 155 now with the box off (the two drivers' settings), 153 to 156 with it on (sandbox, 2027-01-01).
-- The pages that always offer it are kept in `data/cache/offline-payment-pages.json` under the page cache's generation, ten minutes at the longest. Reading them costs about 10 queries a checkout page, 29 a page that was one (it is drawn once to look for the widget): 297 queries with five such pages, 153 on the next view.
+- The pages that always offer it are kept in `data/cache/offline-payment-pages.json` under the page cache's generation, ten minutes at the longest. Reading them costs about 5 queries a checkout page, 22 a page that was one (it is drawn once to look for the widget): 297 queries with five such pages, 153 on the next view.
 
 ## What is not named yet?
 - The ways Stripe offers beside the card (iDEAL, BLIK, …).
