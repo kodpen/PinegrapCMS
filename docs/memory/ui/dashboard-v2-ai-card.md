@@ -5,7 +5,7 @@ description: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js)
 
 ## Where is it?
 - `includes/dashboard/v2/cards/ai.php`; renderer `pgDash.renderers.ai` in `assets/js/pg_dash_cards_assistant.js` (bundle `pg_dash.min.js`); styles in the "Assistant card" section of `pg_dash.src.css`. Tests: `tests/dashboard_v2_ai_test.php`. Gate `workspace` (`pg_dashboard_workspace_rights()`).
-- Parts: the two states `dashboard-v2-ai-card-states.md`, the digest `dashboard-v2-ai-card-digest.md`, the writing box `dashboard-v2-ai-card-box.md` and `dashboard-v2-ai-card-ask.md`, the agent note `dashboard-v2-ai-card-claude-off.md`.
+- Parts: the two states `dashboard-v2-ai-card-states.md`, the digest `dashboard-v2-ai-card-digest.md`, the writing box `dashboard-v2-ai-card-box.md` and `dashboard-v2-ai-card-ask.md`, the agent note `dashboard-v2-ai-card-claude-off.md`, the foot `dashboard-v2-ai-card-foot.md`.
 
 ## Which proposals are counted?
 - Agent questions sit above them: `workspace/poll-agent-question-reach.md`.

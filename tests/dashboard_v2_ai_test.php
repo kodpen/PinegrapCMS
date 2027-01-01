@@ -7,8 +7,9 @@
  * proposal opens, a change's name, which assistant the head's chip names,
  * what waits for the person as one list, the four ways while no assistant
  * works, the one writing box (includes/dashboard/v2/ai_box.php): whom a job
- * can be given, its channel, what is posted, and the talk's newest line; and
- * what a job is refused for (includes/workspace/job_send.php).
+ * can be given, its channel, what is posted, and the talk's newest line; the
+ * foot (includes/dashboard/v2/ai_foot.php); and what a job is refused for
+ * (includes/workspace/job_send.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -274,7 +275,7 @@ function test_dashboard_v2_ai_on()
 {
 	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())));
 
-	pg_assert_same(array('ready', 'chip', 'waiting', 'digest', 'box', 'talk'), array_keys($data), 'the data');
+	pg_assert_same(array('ready', 'chip', 'waiting', 'digest', 'box', 'talk', 'team'), array_keys($data), 'the data');
 	pg_assert_same(true, $data['ready'], 'an assistant works');
 	pg_assert_same('Pinegrap AI · ready', $data['chip']['text'], 'the chip');
 	pg_assert_same('Nothing is waiting for you.', $data['waiting']['none'], 'nothing waiting is said');
@@ -372,6 +373,10 @@ echo json_encode(array(
 	$to('ai', 0, $rooms), $to('ai', 2, $rooms), $to('ai', 2, $shut), $to('ai', 2, $closed), $to('ai', 77, $rooms), $to('claude', 0, $rooms),
 	$to('agent:9', 0, $rooms, array(4 => array(9 => array('allowed' => 1)))), $to('agent:9', 0, $rooms, array(4 => array(9 => array('allowed' => 0)))), $to('agent:9', 2, $rooms, array(2 => array(9 => array('allowed' => 1)))),
 	$to('model:7', 0, $rooms, array(4 => array(7 => array('allowed' => 1)))), $to('model:7', 0, $rooms, array(4 => array(9 => array('allowed' => 1)))), $to('ai', 0, array()),
+	$to('agent:9', 0, $rooms, array(2 => array(9 => array('allowed' => 1)))), $to('model:7', 0, $rooms, array(2 => array(7 => array('allowed' => 1)))),
+	$to('agent:9', 0, $rooms, array(2 => array(9 => array('allowed' => 1)), 4 => array(9 => array('allowed' => 1)))),
+	$to('agent:9', 0, $shut, array(2 => array(9 => array('allowed' => 1)))), $to('agent:9', 2, $shut, array(2 => array(9 => array('allowed' => 1)))),
+	$to('ai', 0, array(2 => $rooms[2])),
 ));
 PHP
 	);
@@ -385,7 +390,20 @@ PHP
 		'stock',   // the oldest public one that lets Claude in
 		'stock', null, 'desk',
 		'stock', null, null,
+		'desk', 'desk', // never asked there, and it stands nowhere else
+		'stock',        // a public one goes before a private one
+		null, null,     // a private one the person is not in is never named
+		null,           // Pinegrap AI: a private one only where it was asked
 	), $got, 'the channel for each kind, and none');
+}
+
+// The private channels are read only through the person's own membership, so
+// the name of one they are not in never reaches the card.
+function test_dashboard_v2_ai_job_private_channels_read()
+{
+	$source = pg_test_function_source('pg_dashboard_v2_ai_job_channels');
+	pg_assert_contains("c.kind = 'private' AND c.archived_at = 0", $source, 'the private ones an agent stands in');
+	pg_assert_contains('INNER JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = ', $source, 'where the person is a member');
 }
 
 function test_dashboard_v2_ai_job_refused()
@@ -429,6 +447,82 @@ function test_dashboard_v2_ai_job_checked_before_it_is_written()
 	sort($sorted);
 	pg_assert_true(!in_array(false, $order, true), 'each is there');
 	pg_assert_same($sorted, $order, 'the person\'s right to post, the assistant, and only then the message');
+}
+
+/**
+ * The foot of a site with Pinegrap AI, two model assistants and an agent.
+ */
+function dashboard_v2_ai_team($overrides = array())
+{
+	$given = array_merge(array(
+		'ready'    => array('ai' => 'Pinegrap AI', 'model:7' => 'Atlas', 'model:8' => 'Gemini', 'agent:9' => 'Stock agent'),
+		'able'     => array('ai', 'model:7', 'model:8'),
+		'left'     => null,
+		'settings' => true,
+	), $overrides);
+	$face = function ($key) {
+		return array('avatar' => '/pg/' . $key . '.svg', 'avatar_kind' => ($key === 'agent:9') ? 'agent' : 'mark');
+	};
+
+	return pg_dashboard_v2_ai_team($given['ready'], $given['able'], $face, $given['left'], $given['settings']);
+}
+
+function test_dashboard_v2_ai_team()
+{
+	$team = dashboard_v2_ai_team();
+	pg_assert_same('4 assistants work', $team['title'], 'how many');
+	pg_assert_same('Pinegrap AI, 2 model assistants, 1 agent · Claude is not connected', $team['text'], 'who');
+	pg_assert_same(array('/pg/ai.svg', '/pg/model:7.svg', '/pg/model:8.svg', '/pg/agent:9.svg'), array_column($team['faces'], 'avatar'), 'their faces, in the chip\'s order');
+	pg_assert_same('agent', $team['faces'][3]['avatar_kind'], 'a picture of its own is cut to the hexagon');
+	pg_assert_same('Assistants and agents', $team['button']['label'], 'the way to the settings');
+
+	$many = dashboard_v2_ai_team(array('ready' => array('ai' => 'Pinegrap AI', 'claude' => 'Claude', 'model:7' => 'Atlas', 'agent:9' => 'A', 'agent:10' => 'B'), 'able' => array('ai', 'claude', 'model:7')));
+	pg_assert_same(array('5 assistants work', 'Pinegrap AI, Claude, 1 model assistant, 2 agents'), array($many['title'], $many['text']), 'Claude by name while it is connected');
+	pg_assert_same(4, count($many['faces']), 'four faces at most');
+
+	$one = dashboard_v2_ai_team(array('ready' => array('agent:9' => 'A'), 'able' => array()));
+	pg_assert_same(array('1 assistant works', '1 agent · Claude is not connected'), array($one['title'], $one['text']), 'one alone');
+}
+
+function test_dashboard_v2_ai_team_counts_who_can_answer()
+{
+	$some = dashboard_v2_ai_team(array('able' => array('model:7')));
+	pg_assert_same(array('2 assistants work', '1 model assistant, 1 agent · Claude is not connected', 2), array($some['title'], $some['text'], count($some['faces'])), 'one that lacks something does not work');
+
+	$lacking = dashboard_v2_ai_team(array('ready' => array('ai' => 'Pinegrap AI', 'claude' => 'Claude'), 'able' => array()));
+	pg_assert_same(array('', '', array()), array($lacking['title'], $lacking['text'], $lacking['faces']), 'none can answer: nobody is said to work');
+	pg_assert_same('Assistants and agents', $lacking['button']['label'], 'the way to the settings stays');
+
+	pg_assert_same(null, dashboard_v2_ai_team(array('settings' => false))['button'], 'no button for who may not open the settings');
+	pg_assert_same(null, dashboard_v2_ai_team(array('ready' => array('ai' => 'Pinegrap AI'), 'able' => array(), 'settings' => false)), 'nothing to say: no foot');
+}
+
+function test_dashboard_v2_ai_allowance_left()
+{
+	pg_assert_same(array('label' => 'Pinegrap AI allowance', 'text' => '62% left', 'share' => 62), pg_dashboard_v2_ai_left(true, true, array('percent_left' => 62)), 'the share left');
+	pg_assert_same(0, pg_dashboard_v2_ai_left(true, true, array('percent_left' => 0))['share'], 'spent is a figure too');
+	pg_assert_same(null, pg_dashboard_v2_ai_left(true, true, array('percent_left' => null)), 'no daily limit');
+	pg_assert_same(null, pg_dashboard_v2_ai_left(true, true, null), 'not known');
+	pg_assert_same(null, pg_dashboard_v2_ai_left(false, true, array('percent_left' => 62)), 'Pinegrap AI is off');
+	pg_assert_same(null, pg_dashboard_v2_ai_left(true, false, array('percent_left' => 62)), 'the licence card does not show it');
+}
+
+function test_dashboard_v2_ai_licence_shows_the_allowance()
+{
+	$today = new DateTime('2027-01-01');
+	$valid = array('status' => 'success', 'expiration_date_formatted' => new DateTime('2027-01-01'));
+
+	pg_assert_same(true, pg_dashboard_v2_ai_licence_shows('KEY', $valid, $today), 'a valid licence, its last day included');
+	pg_assert_same(false, pg_dashboard_v2_ai_licence_shows(' ', $valid, $today), 'no key: no licence card');
+	pg_assert_same(false, pg_dashboard_v2_ai_licence_shows('KEY', array('expiration_date_formatted' => new DateTime('2026-12-31')) + $valid, $today), 'ended');
+	pg_assert_same(false, pg_dashboard_v2_ai_licence_shows('KEY', array('status' => 'error') + $valid, $today), 'refused');
+	pg_assert_same(false, pg_dashboard_v2_ai_licence_shows('KEY', null, $today), 'not checked in this session yet');
+}
+
+function test_dashboard_v2_ai_card_asks_no_allowance()
+{
+	$source = pg_test_function_source('pg_dashboard_v2_ai_foot') . pg_test_function_source('pg_dashboard_v2_card_ai');
+	pg_assert_same(0, preg_match('/ws_ai_quota_refresh\(|ws_ai_license_check\(|\blicense_check\(/', $source), 'the kept figure alone is read');
 }
 
 function test_dashboard_v2_ai_none()
@@ -512,6 +606,7 @@ Node.prototype.querySelector = function () { return null; };
 Node.prototype.removeChild = function (c) { this.children.splice(this.children.indexOf(c), 1); };
 Node.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
 Node.prototype.addEventListener = function () {};
+Object.defineProperty(Node.prototype, 'style', { get: function () { return { setProperty: function () {} }; } });
 Node.prototype.closest = function () { return null; };
 Object.defineProperty(Node.prototype, 'firstChild', { get: function () { return this.children[0] || null; } });
 document = { createElement: function (t) { return new Node(t); }, createTextNode: function (t) { var n = new Node('#text'); n.textContent = t; return n; } };
@@ -579,6 +674,24 @@ function test_dashboard_v2_ai_rendered_on()
 	pg_assert_same(array('pg-dash-card-empty', 'pg-dash-ai-talk', 'pg-dash-ai-box', 'visually-hidden', 'pg-input pg-dash-ai-input', 'pg-dash-ai-box-row', 'pg-seg', 'pg-seg-item', 'visually-hidden', 'pg-seg-item', 'visually-hidden', 'pg-assistant-who', 'pg-icon-button pg-icon-button-fill pg-dash-ai-send', 'bi bi-arrow-up', 'pg-dash-card-note pg-dash-ai-status'),
 		array_slice(dashboard_v2_ai_classes($drawn), 0, 15), 'none waiting in one line without a heading, then the box: field, switch, picker, Send');
 	pg_assert_true(!in_array('pg-dash-ai-agents', dashboard_v2_ai_classes($drawn), true), 'no note with an active agent');
+}
+
+function test_dashboard_v2_ai_rendered_team()
+{
+	$left = array('label' => 'Pinegrap AI allowance', 'text' => '62% left', 'share' => 62);
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'team' => dashboard_v2_ai_team(array('left' => $left))))));
+
+	if ($drawn === null) {
+		return;
+	}
+
+	$classes = dashboard_v2_ai_classes($drawn);
+	$at = array_search('pg-dash-ai-team', $classes, true);
+	pg_assert_same(array('pg-dash-ai-team', 'pg-dash-ai-faces', 'ws-hexagon-cut', 'pg-dash-ai-team-text', 'pg-dash-ai-left', 'pg-dash-ai-left-bar', 'pg-dash-btn-sm'), array_slice($classes, $at), 'faces, who works, what is left, the button, last on the card');
+	pg_assert_true(array_search('pg-dash-ai-agents', $classes, true) < $at, 'under the agent note');
+
+	$bare = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'team' => dashboard_v2_ai_team(array('settings' => false)))))));
+	pg_assert_same('pg-dash-ai-team-text', end($bare), 'no allowance and no button');
 }
 
 function test_dashboard_v2_ai_question_two_lines()

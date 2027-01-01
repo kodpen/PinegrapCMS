@@ -72,22 +72,26 @@ function pg_dashboard_v2_ai_job_ones($ready, $able)
 
 /**
  * The channel a job for this one goes to: the one the person last asked it
- * in, else the oldest public one; either only where they may post and it may
- * be asked.
+ * in, else the oldest public one, else, for a registry's agent, the oldest
+ * private one they are a member of; only where they may post and it may be
+ * asked.
  *
  * @param array   $viewer  ws_viewer()
  * @param string  $key     ai | claude | model:<id> | agent:<id>
  * @param int     $last    the channel it was last asked in, 0 for none
- * @param array[] $rooms   ws_channels rows by id, the public ones oldest first
+ * @param array[] $rooms   ws_channels rows by id, oldest first
  * @param array   $allowed channel id => agent id => its ws_channel_agents row
  * @return array|null id, name
  */
 function pg_dashboard_v2_ai_job_channel($viewer, $key, $last, $rooms, $allowed)
 {
     $agent = ws_job_agent_of($key)['id'];
-    $ids = array_keys(array_filter((array) $rooms, function ($room) {
-        return (string) $room['kind'] === 'public';
-    }));
+    $of_kind = function ($kind) use ($rooms) {
+        return array_keys(array_filter((array) $rooms, function ($room) use ($kind) {
+            return (string) $room['kind'] === $kind;
+        }));
+    };
+    $ids = array_merge($of_kind('public'), ($agent > 0) ? $of_kind('private') : array());
 
     if (isset($rooms[$last])) {
         array_unshift($ids, $last);
@@ -131,7 +135,8 @@ function pg_dashboard_v2_ai_job_channels($viewer, $ones)
     }
 
     // The oldest public ones for Pinegrap AI and Claude, and for the
-    // registry's agents those that let one of them in.
+    // registry's agents those that let one of them in, the private ones only
+    // where the person is a member: no other private channel is read.
     $agents = array_filter(array_map(function ($one) {
         return ws_job_agent_of($one['key'])['id'];
     }, $ones));
@@ -140,6 +145,10 @@ function pg_dashboard_v2_ai_job_channels($viewer, $ones)
     if ($agents) {
         $sql .= " UNION (SELECT c.id FROM ws_channel_agents a
             INNER JOIN ws_channels c ON c.id = a.channel_id AND c.kind = 'public' AND c.archived_at = 0
+            WHERE a.allowed = 1 AND a.agent_id IN (" . implode(',', $agents) . ") ORDER BY c.id LIMIT 200)
+            UNION (SELECT c.id FROM ws_channel_agents a
+            INNER JOIN ws_channels c ON c.id = a.channel_id AND c.kind = 'private' AND c.archived_at = 0
+            INNER JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . $me . "'
             WHERE a.allowed = 1 AND a.agent_id IN (" . implode(',', $agents) . ") ORDER BY c.id LIMIT 200)";
     }
 

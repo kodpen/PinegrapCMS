@@ -49,7 +49,7 @@ function pg_dashboard_v2_gallery_cards()
         'launch'     => $g(lang('The steps before going live, marked from the settings'), 1, 'check'),
         'firstweek'  => $g(lang('The seven days after going live: first order or entry, visitors, mail, alerts'), 1, 'check'),
         'starthere'  => $g(lang('A new team member\'s first screens for their role'), 1, 'check'),
-        'ai'         => $g(lang('A daily summary, proposals and jobs from the connected Claude'), 1, 'chat'),
+        'ai'         => $g(lang('A daily summary, what waits for you and jobs for the site\'s assistants'), 1, 'chat'),
         'goals'      => $g(lang('Goals you set yourself, progress ring by ring'), 1, 'rings'),
         'pipeline'   => $g(lang('From visit to result step by step; named after the kind of site'), 1, 'funnel'),
         'queue'      => $g(lang('Work waiting for you in the modules that are on'), 1, 'rows'),
