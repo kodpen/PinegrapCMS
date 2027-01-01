@@ -17,6 +17,7 @@ module: campaign_profile_switch
 - The converter, `includes/fn/campaign_profile_flow.php`: [[campaign-profile-flow-converter]]; when a chain stays a profile: [[campaign-profile-flow-chain-stays]]; the dry-run report: [[campaign-profile-flow-dry-run]].
 - The switch writer, `includes/fn/campaign_profile_switch.php` (update step, general job tick, data/ file, events around S, followers turned off, report notice and bell): [[campaign-profile-switch-writer]].
 - The profile screens after the switch and who reads which part of the report: [[campaign-profile-screens-left]].
+- The seven automatic e-mails and the second conversion: [[campaign-profile-seven-actions]].
 - What bug hunts of the switch fixed and read clean: [[campaign-profile-switch-hunt]].
 
 ## How is a new part added?
