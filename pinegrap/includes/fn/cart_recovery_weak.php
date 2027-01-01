@@ -409,8 +409,31 @@ function pg_cart_recovery_weak_carts(array $touches, $from, $to)
 }
 
 /**
+ * Whether a flow's e-mail to whoever left a cart needs their opt-in: a flow
+ * that starts on a left cart with a marketing e-mail to them. Pure.
+ *
+ * @param string $graph the flow's live version, JSON
+ * @return bool
+ */
+function pg_cart_recovery_weak_flow_consent($graph)
+{
+    $graph = json_decode((string) $graph, true);
+    $starts = false;
+    $marketing = false;
+
+    foreach ((is_array($graph) && is_array($graph['nodes'] ?? null)) ? $graph['nodes'] : array() as $node) {
+        $config = (array) ($node['config'] ?? array());
+        $starts = $starts || ((($node['kind'] ?? '') === 'event') && (($config['event'] ?? '') === 'order.abandoned'));
+        $marketing = $marketing || ((($node['kind'] ?? '') === 'email') && (($config['recipient'] ?? '') === 'record_person') && (($config['purpose'] ?? '') === 'marketing'));
+    }
+
+    return $starts && $marketing;
+}
+
+/**
  * Whether the abandoned-order mail needs the contact's opt-in: an enabled
- * profile of that kind whose purpose is not transactional.
+ * profile of that kind whose purpose is not transactional, or a live flow's
+ * (pg_cart_recovery_weak_flow_consent()).
  *
  * @return bool
  */
@@ -432,6 +455,15 @@ function pg_cart_recovery_weak_consent_needed()
         if (pg_email_campaign_opt_in_required((string) $row['purpose'])) {
             $needed = true;
         }
+    }
+
+    $flows = (!$needed && pg_flows_enabled()) ? db_values("SELECT ws_flow_versions.graph
+        FROM ws_flows
+        INNER JOIN ws_flow_versions ON ws_flow_versions.id = ws_flows.version_id
+        WHERE (ws_flows.status = 'live') AND (ws_flow_versions.graph LIKE '%\"order.abandoned\"%')") : array();
+
+    foreach (is_array($flows) ? $flows : array() as $graph) {
+        $needed = $needed || pg_cart_recovery_weak_flow_consent($graph);
     }
 
     return $needed;

@@ -514,6 +514,14 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
 function ws_step_whatsapp_person($owner, $run, $fallback, $marketing = false)
 {
     $phone = ws_step_sms_person($owner, $run, $marketing);
+
+    // Nobody is to be written to, so no e-mail goes in its place either.
+    if (!empty($phone['not_due'])) {
+        $why = ws_step_whatsapp_person_error($phone['error']);
+
+        return array('number' => '', 'email' => '', 'error' => $why, 'email_error' => $why);
+    }
+
     $mail = $fallback ? ws_flow_mail_person($owner, $run, $marketing) : array('email' => '', 'error' => '');
     $email = ((string) ($mail['error'] ?? '') === '') ? (string) ($mail['email'] ?? '') : '';
 
@@ -601,7 +609,8 @@ function ws_step_whatsapp_nothing_said($person, $fallback)
 {
     $why = (string) $person['error'];
 
-    if (!$fallback || ($why === ws_flow_marketplace_buyer_line())) {
+    // The same reason kept the e-mail back: it is said once.
+    if (!$fallback || ($why === ws_flow_marketplace_buyer_line()) || ($why === (string) ($person['email_error'] ?? ''))) {
         return $why;
     }
 

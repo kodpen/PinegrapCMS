@@ -94,7 +94,9 @@ function test_flow_quick_review_overlaps()
 
 	pg_assert_same(array(), $notes('paused', flow_quick_review_test_old()), 'a paused flow writes to nobody');
 	pg_assert_same(array('thank_order'), array_keys($notes('live', flow_quick_review_test_graph('thank_order'))));
-	pg_assert_same(array('ask_review'), array_keys($notes('live', flow_quick_review_test_graph('ask_review'))));
+	$asks = array_keys($notes('live', flow_quick_review_test_graph('ask_review')));
+	sort($asks);
+	pg_assert_same(array('ask_review', 'review_due'), $asks, 'both recipes that ask for a review');
 	pg_assert_same(array(), $notes('live', flow_quick_review_test_graph('approve_order')), 'an e-mail after an approval thanks nobody');
 }
 
