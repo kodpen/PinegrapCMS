@@ -28,10 +28,11 @@ if (!defined('PG_TEST_RUNNER')) {
 // whose counter sales are the account's too), 'waiting' (the line the account
 // ordered and that is not open: 'preorder' or 'transfer'), 'ordered' and
 // 'back' (its units, and those given back), 'folder' and 'days' (the folder and
-// the membership days of its product).
+// the membership days of its product), 'skipped' (the status of a subscription
+// that skips the delivery of 20 December 2026).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0, 'folder' => 5, 'days' => 0);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0, 'folder' => 5, 'days' => 0, 'skipped' => '');
 
 	$script = <<<'PHP'
 <?php
@@ -62,6 +63,10 @@ function db_items($query) {
 		if ((strpos($query, "orders.user_id = '17'") === false) || (strpos($query, 'order_items.saved_for_later = 0') === false)) { exit('ERROR another line'); }
 		return array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['ordered'], 'id' => 3, 'private_folder' => $site['folder'], 'membership_renewal' => $site['days'], 'name' => 'Novel <e-book>',
 			'inventory' => 0, 'inventory_quantity' => 0, 'preorder' => 1, 'preorder_date' => '2999-01-20', 'preorder_parts_date' => null));
+	}
+	if (strpos($query, 'FROM subscriptions AS s') !== false) {
+		if ((strpos($query, "s.user_id = '17'") === false) || (strpos($query, 'products.private_folder IN (5)') === false)) { exit('ERROR another subscription'); }
+		return ($site['skipped'] === '') ? array() : array(array('id' => 4, 'status' => $site['skipped'], 'next_charge_at' => mktime(12, 0, 0, 1, 20, 2099), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2026-12-20 customer'));
 	}
 	if (strpos($query, 'FROM order_return_items') !== false) {
 		return $site['back'] ? array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['back'], 'recorded' => 0)) : array();
@@ -201,6 +206,18 @@ function test_file_access_ended_says_when_what_is_ordered_again_opens()
 	pg_assert_same($ordered . 'Opens when your payment arrives.', _file_access_ended_run('access', array('waiting' => 'transfer') + $preorder));
 	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('back' => 1) + $preorder), 'given back');
 	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('folder' => 6) + $preorder), 'another folder');
+}
+
+// Closed by a skipped delivery: the file says so and which payment opens it
+// again, with no link to buy it. A later last day is another purchase's.
+function test_file_access_ended_says_that_a_delivery_is_skipped()
+{
+	$text = 'Your access to this page ended on 20/12/2026, as a delivery of your subscription was skipped. It opens again with the next payment';
+	$skipped = array('designed' => 'reorder', 'skipped' => 'active');
+
+	pg_assert_same($text . ', on 20/1/2099.', _file_access_ended_run('access', $skipped));
+	pg_assert_same($text . '.', _file_access_ended_run('access', array('skipped' => 'paused') + $skipped), 'paused');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('until' => '2026-12-25') + $skipped), 'another purchase reached further');
 }
 
 // So do membership days that wait for their payment.

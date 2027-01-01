@@ -124,7 +124,7 @@ function pg_file_access_site($config)
  */
 function pg_file_access_ordered_modules()
 {
-    foreach (array('order_access_sale', 'bundles', 'preorder', 'store_credit_points', 'returns') as $module) {
+    foreach (array('order_access_sale', 'bundles', 'preorder', 'store_credit_points', 'returns', 'subscriptions', 'subscription_skip') as $module) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
     }
 }
