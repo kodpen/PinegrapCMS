@@ -551,6 +551,7 @@ function get_my_account($properties) {
     // So do the subscriptions: the way to cancel one does not wait for the
     // site to edit its layout.
     if ($subscriptions_html !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
         $output .= pg_my_account_subscriptions_under($subscriptions_html, pg_my_account_own_layout_source($page_id));
     }
 
