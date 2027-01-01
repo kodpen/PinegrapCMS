@@ -23,7 +23,7 @@ module: importers
 - 250 (`PG_IMPORT_VARIANTS_MAX`), as many as `POST /product-groups/variant-sets` takes. An "any" row that would pass it is left out whole and named; rows that name every value are never counted out.
 
 ## What becomes of the row's stock and barcode?
-- One count above 0 for several variants is written on none: no stock here is shared by variants, and on each it would multiply the shop's stock. They come in not tracked and the report names the count, as for the parent's shared stock. 0 is 0 on each; a row with one variant left keeps its count.
+- One count above 0 for several variants is written on none: no stock here is shared by variants, and on each it would multiply the shop's stock. They come in not tracked; the report names each such row with its count and says they can be ordered without a limit until counted. It follows the reader's precedent for a stock shared through the parent (`pg_import_woocommerce_notes()`): one case, one answer. 0 is 0 on each; a row with one variant left keeps its count.
 - One barcode for several variants is not kept and is named.
 
 Tests: `test_import_woocommerce_any_value*` in `tests/import_woocommerce_test.php`.

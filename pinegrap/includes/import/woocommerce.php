@@ -1271,7 +1271,7 @@ function pg_import_woocommerce_variants($row, $children, $parent)
 
     if ($shared['stock']) {
         ksort($shared['stock']);
-        $notes[] = lang(array('string' => 'One stock stood for several variants in the old shop ({var:1}): here each is counted by itself, and not tracked until you enter its count.', 'vars' => array(implode('; ', $shared['stock']))));
+        $notes[] = lang(array('string' => 'One stock stood for several variants in the old shop ({var:1}): here each is counted by itself. Until you enter its count, a variant is not tracked and can be ordered without a limit.', 'vars' => array(implode('; ', $shared['stock']))));
     }
 
     if ($shared['barcode']) {

@@ -1208,7 +1208,7 @@
     "One step has been running for some minutes and may be waiting for room.": "Ein Schritt läuft seit einigen Minuten und wartet möglicherweise auf freien Speicherplatz.",
     "One step has been running for some minutes. A large table can take that long.": "Ein Schritt läuft seit einigen Minuten. Eine große Tabelle kann so lange dauern.",
     "One step jumps back on the page.": "Ein Schritt springt auf der Seite zurück.",
-    "One stock stood for several variants in the old shop ({var:1}): here each is counted by itself, and not tracked until you enter its count.": "Ein Bestand galt im alten Shop für mehrere Varianten ({var:1}): Hier wird jede einzeln gezählt, und zwar erst, wenn Sie ihre Zahl eingeben.",
+    "One stock stood for several variants in the old shop ({var:1}): here each is counted by itself. Until you enter its count, a variant is not tracked and can be ordered without a limit.": "Ein Bestand galt im alten Shop für mehrere Varianten ({var:1}): Hier wird jede einzeln gezählt. Bis Sie ihre Zahl eingeben, wird eine Variante nicht verfolgt und kann unbegrenzt bestellt werden.",
     "One stop.": "Ein Halt.",
     "One stylesheet for the whole site, and the few rules that make text easy to read.": "Ein Stylesheet für die ganze Website und die wenigen Regeln, die Text gut lesbar machen.",
     "One sum for each currency; amounts in different currencies are never added together.": "Eine Summe pro Währung; Beträge in verschiedenen Währungen werden nie zusammengezählt.",

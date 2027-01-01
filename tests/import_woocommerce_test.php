@@ -547,6 +547,7 @@ function test_import_woocommerce_any_value_stock()
 	pg_assert_same(array(null, null, 0, 0), array_column($data['variants'], 'stock'), 'stock');
 	pg_assert_same(array('', '', '', ''), array_column($data['variants'], 'barcode'), 'one barcode is not two products\'');
 	pg_assert_contains('Tee - Blue: 12', implode(' ', $data['notes']), 'the count is told');
+	pg_assert_contains('without a limit', implode(' ', $data['notes']), 'and what it means');
 	pg_assert_contains('4006381333931', implode(' ', $data['notes']), 'the barcode is told');
 
 	$data = pg_test_woocommerce_set($lists, array(
