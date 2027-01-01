@@ -20,9 +20,9 @@ description: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000
 - The buying rhythm's walk keeps an order's amount as a double (exact to 2^53) in a 21-byte record; `PG_CUSTOMER_RHYTHM_STATE_VERSION` is raised when the record changes, or the walk reads an old file in the new shape.
 
 ## Which amounts keep a lower limit?
-- A product's price, compare-at price and extra shipping cost, a variant's and a market's price: 21,474,836.47 a unit (`PG_PRODUCT_PRICE_MAX`), refused with words. A larger line is made with the quantity.
+- A product's price, compare-at price and extra shipping cost, a variant's and a market's price: 21,474,836.47 a unit (`PG_PRODUCT_PRICE_MAX`), refused with words that name the largest one (`pg_product_price_too_large_text()`, #24235). A larger line is made with the quantity; the ERP's own lines have no such limit.
 - A gift card and store credit: 42,949,672.95 a card (INT UNSIGNED). A refund to store credit above it is refused with words and undone whole; several cards pay a larger order.
-- An offer's fixed amount and a booking service's price: 21,474,836.47, their forms refuse more. Shipping rates and a container's cost: 42,949,672.95 (INT UNSIGNED); the shipping methods list refuses more, the full shipping form and the container form do not and the column keeps its top.
+- An offer's fixed amount and a booking service's price: 21,474,836.47, their forms refuse more. Shipping rates and a container's cost: 42,949,672.95 (INT UNSIGNED); the shipping methods list, the full shipping form (its bands' subtotals too), the zone form and the container form refuse more.
 - `customer_rhythm.avg_order` (INT UNSIGNED): a customer whose average order is more has it kept at the top; the API answers `average_order` null then.
 
 ## What of the payment provider?
