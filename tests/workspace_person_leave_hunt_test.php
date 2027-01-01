@@ -137,3 +137,13 @@ function test_person_leave_hunt_was_names_days_the_reader_knew()
 	pg_assert_same(array('2027-01-11', '2027-01-15'), $out['lines'][2][1]['was'] ?? null, 'and its title changed after that');
 	pg_assert_same(array(array('2027-01-11', '2027-01-15'), false), array($out['lines'][3][1]['days'], isset($out['lines'][3][1]['was'])), 'back to the days the reader knew');
 }
+
+// The assistants read who may change a plan item: a leave too by the person
+// it is about and by their lead (ws_event_edit_right()).
+function test_person_leave_hunt_assistants_know_who_corrects_a_leave()
+{
+	$guide = ws_change_types()['plan_item']['guide'] ?? '';
+
+	pg_assert_contains("its department's lead changes one", $guide);
+	pg_assert_contains('a leave also the person it names alone and the lead of everybody it names, its days, title and note only', $guide);
+}
