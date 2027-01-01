@@ -103,3 +103,30 @@ function test_screen_warning_campaign_where_the_site_sends_none_itself()
 	pg_assert_contains('until Send Campaign is pressed', ws_change_campaign_goes($campaign, array('status' => 'ready'), 5, false, time()));
 	pg_assert_same('', ws_change_campaign_goes(array('status' => 'complete') + $campaign, array('status' => 'ready'), 5, true, time()));
 }
+
+// A run, an answer and a link that ends have no way back.
+function test_screen_warning_what_starts_or_ends_at_once()
+{
+	$got = _test_screen_warnings(array(
+		'CREATE TABLE ws_flows (id INTEGER PRIMARY KEY, name TEXT, status TEXT, version_id INT)',
+		"INSERT INTO ws_flows VALUES (1, 'Morning run', 'live', 9)",
+		'CREATE TABLE ws_flow_versions (id INTEGER PRIMARY KEY, flow_id INT, n INT, graph TEXT)',
+		"INSERT INTO ws_flow_versions VALUES (9, 1, 3, '{}')",
+	), array(
+		'run'   => array('flow_state', 'update', 1, array('run' => true)),
+		'pause' => array('flow_state', 'update', 1, array('live' => false)),
+		'sent'  => array('mail_reply', 'create', 0, array('conversation_id' => 5, 'text' => 'Yes.', 'send' => true)),
+		'draft' => array('mail_reply', 'create', 0, array('conversation_id' => 5, 'text' => 'Yes.')),
+		'quote' => array('cart_quote', 'update', 2, array('status' => 'cancelled')),
+	), 'array_push($GLOBALS["has"], "ws_flow_run_steps", "ws_scheduled_actions.flow_id");');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	pg_assert_same('Run “Morning run” now? Version 3 starts at once in the name of the owner of the flow.', $out['run']);
+	pg_assert_same('E-mails the customer. An e-mail that was sent is not taken back.', $out['sent']);
+	pg_assert_same('The link of this cart quote stops working. This cannot be undone.', $out['quote']);
+	pg_assert_same(array('', ''), array($out['pause'], $out['draft']));
+}

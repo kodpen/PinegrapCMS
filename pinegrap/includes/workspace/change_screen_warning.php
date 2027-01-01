@@ -32,6 +32,10 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
 {
     $id = (int) $id;
 
+    if (($type === 'mail_reply') && ($action === 'create')) {
+        return !empty($values['send']) ? lang('E-mails the customer') . '. ' . lang('An e-mail that was sent is not taken back.') : '';
+    }
+
     if ($id <= 0) {
         return '';
     }
@@ -46,6 +50,12 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
 
             return is_array($campaign) ? ws_change_campaign_goes($campaign, $values,
                 (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE email_campaign_id = '" . $id . "' AND complete = '0'"), email_campaign_job_enabled(), time()) : '';
+
+        case 'flow_state':
+            return !empty($values['run']) ? ws_change_flow_run_asks(ws_flow($id)) : '';
+
+        case 'cart_quote':
+            return (($values['status'] ?? '') === 'cancelled') ? lang('The link of this cart quote stops working. This cannot be undone.') : '';
     }
 
     return '';
@@ -94,4 +104,17 @@ function ws_change_campaign_goes($campaign, $values, $waiting, $job_on, $now)
         : lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} right away.', 'vars' => array((int) $waiting), 'suffix' => $suffix));
 
     return $said . ' ' . lang('An e-mail that was sent is not taken back.');
+}
+
+/**
+ * The question the canvas asks before Run.
+ *
+ * @param array|null $flow ws_flows row
+ * @return string
+ */
+function ws_change_flow_run_asks($flow)
+{
+    $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
+
+    return $version ? lang(array('string' => 'Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 'vars' => array((string) $flow['name'], (int) $version['n']))) : '';
 }
