@@ -11,7 +11,7 @@ description: Record a Receipt / Record a Payment opened for an invoice lists onl
 - Before, every active till was listed and the wrong one was refused only after the form was filled in.
 
 ## What stands there when no till fits?
-- One sentence in place of the list, and Save is off (`erp_receipt_no_till_hint()`). The way is Open a Till with the currency already chosen (`add_erp_till.php?currency=EUR`).
+- One sentence in place of the list, and Save is off (`erp_receipt_no_till_hint()`). The way is Open a Till with the currency already chosen (`add_erp_till.php?currency=EUR`), for who may open a till; anybody else reads who can (`erp-no-till-hint.md`).
 - When the switch is off, or the ERP does not use the currency, a till in it cannot be opened: the way is Site Settings > Accounting > the currency card, linked only for a role that may open the settings.
 - A shop without any till, whose invoice is in its own currency, reads the older sentence (`erp_no_till_hint()`).
 

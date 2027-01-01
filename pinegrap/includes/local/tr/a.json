@@ -2183,6 +2183,7 @@
     "A management view, not the books: sales and returns by the date they were issued, the cost of the goods as the stock moves recorded it, costs and expenses by their date. Cancelled documents and expenses count for nothing.": "Bu bir yönetim görünümüdür, resmi defter değildir: satışlar ve iadeler düzenlendikleri tarihe göre, malların maliyeti stok hareketlerinin kaydettiği şekliyle, masraf ve giderler kendi tarihlerine göre alınır. İptal edilen belgeler ve giderler hesaba katılmaz.",
     "A manager can fix this.": "Bunu bir menajer düzeltebilir.",
     "A manager can keep the old address working with a short link.": "Eski adresin çalışmaya devam etmesi için bir yöneticiden kısa bağlantı eklemesini isteyebilirsiniz.",
+    "A manager can open one, or somebody who may change the ERP and has the right \"See cash and bank\".": "Bir menajer ya da ERP'de değişiklik yapabilen ve \"Kasa ve bankayı gör\" yetkisi olan biri açabilir.",
     "A manager can turn it on in Site Settings, Features.": "Bir yönetici bunu Site Ayarları, Özellikler'de açabilir.",
     "A manager has to look for it on {var:1}'s own screen.": "Bir yöneticinin iadeyi {var:1} hizmetinin kendi ekranında araması gerekir.",
     "A manager or an administrator allows it here.": "Buna bir yönetici ya da site yöneticisi burada izin verir.",

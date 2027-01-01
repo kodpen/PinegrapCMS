@@ -2174,6 +2174,7 @@
     "A management view, not the books: sales and returns by the date they were issued, the cost of the goods as the stock moves recorded it, costs and expenses by their date. Cancelled documents and expenses count for nothing.": "Eine Managementansicht, nicht die Buchhaltung: Verkäufe und Rücksendungen nach Ausstellungsdatum, die Warenkosten, wie die Lagerbewegungen sie erfasst haben, Kosten und Ausgaben nach ihrem Datum. Stornierte Dokumente und Ausgaben zählen nicht.",
     "A manager can fix this.": "Ein Manager kann das beheben.",
     "A manager can keep the old address working with a short link.": "Ein Manager kann die alte Adresse mit einem Kurzlink weiter nutzbar halten.",
+    "A manager can open one, or somebody who may change the ERP and has the right \"See cash and bank\".": "Öffnen kann sie ein Manager oder jemand, der das ERP ändern darf und das Recht „Kasse und Bank ansehen“ hat.",
     "A manager can turn it on in Site Settings, Features.": "Ein Manager kann es in den Website-Einstellungen unter Funktionen einschalten.",
     "A manager has to look for it on {var:1}'s own screen.": "Ein Manager muss sie in der eigenen Ansicht von {var:1} suchen.",
     "A manager or an administrator allows it here.": "Ein Manager oder Administrator erlaubt es hier.",
