@@ -22,10 +22,10 @@ module: form_widget_parts, form_widget_settle
 - A page open from before: a choice taken off meanwhile is refused in the page's language and the rest stays typed; a question taken off is dropped; a renamed one lands right.
 - A copied page has its own application form and shares the footer's.
 - German labels, choices, errors and thanks; the sender's copy of a form sent from the German page.
+- A draft page, published after the form changed: its fields follow. The CSV export has each answer under its own heading. The Site API completes a record by its own form's questions.
 
 ## What was left?
 - "Show this field if" on a staff-only field: no visitor sees the question, staff are refused for it (issue #24048, needs a decision).
-- Read, not tried: the Site API's change of such a record (it asks the same function as the panel's "Complete"), the import, a flow's start.
-- Not reached: a signature beside two forms, the record widget, the CSV export, a draft page published the day after, an old mail list that lost a question before the fix.
+- Not reached: a signature beside two forms, the record widget, a flow's start, the import, a mail list that lost a question before the fix (it stays as it is).
 
 Related: docs/memory/designer/two-form-widgets-one-page.md, docs/memory/designer/form-widget-pages-hunt.md
