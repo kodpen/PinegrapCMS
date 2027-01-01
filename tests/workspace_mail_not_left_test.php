@@ -62,6 +62,11 @@ function test_workspace_mail_not_left_whatsapp_and_sms()
 	pg_assert_contains('ws_mail_answer_outcome($item, $change[\'set\']', $source, 'the conversation follows the outcome');
 	pg_assert_contains('ws_mail_answer_outcome($item, $change[\'set\']', pg_test_function_source('ws_mail_send_outcome'), 'by the e-mail answer\'s rule');
 	pg_assert_contains('ws_mail_answer_leaves($item', pg_test_function_source('ws_mail_phone_resend'), 'Send again');
+
+	// Sent again after an unknown outcome and then refused, nothing reached
+	// the customer: the first try's time may not stand for the second.
+	pg_assert_contains("send_state = 'queued', send_error = '', sent_at = 0", pg_test_function_source('ws_mail_phone_resend'), 'Send again forgets when the first try may have left');
+	pg_assert_contains("\$item['sent_at'] = 0", pg_test_function_source('ws_mail_phone_resend'), 'on the row it hands on too');
 }
 
 function test_workspace_mail_not_left_assistant_reads_the_cards_rule()

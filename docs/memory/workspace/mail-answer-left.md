@@ -15,6 +15,7 @@ description: When a Workspace e-mail, WhatsApp or SMS counts as an answer: a can
 
 ## And when nobody knows whether it left?
 - A WhatsApp or SMS queue's `uncertain` is no refusal: the item reads Not sent, and its `sent_at` keeps when it may have left (`pg_whatsapp_reply_outcome_change()`). `ws_mail_refused()` and `ws_mail_refused_sql()` are the one test: `failed` with `sent_at` 0. The API gives `sent_at` null for both.
+- Send again sets that `sent_at` to 0 (`ws_mail_phone_resend()`): a second try refused for certain is a refusal. An e-mail that failed never has a `sent_at`.
 
 ## Where does a conversation with neither time stand?
 - By `created_at`: `ws_mail_last_at()` and `ws_mail_last_at_sql()` (`frame.php`) are the one order of the list, its cursor, the API and the assistant. With `GREATEST(last_in_at, last_out_at)` alone it would be last, dated 1970.
