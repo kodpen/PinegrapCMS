@@ -13,6 +13,7 @@ module: widgets_shipping_address, widgets_express_order
 
 ## When is a zip code required?
 - The zip code box's star and mark follow the country the same way (#20072): "Zip Code *" stood on the form in the Emirates, where none is asked. The server draws it so already (`_pg_sa_zip_control()`, `_pg_sa_label_star()`; every address widget), for a page without scripts (#20243).
+- The star itself comes from the design on the express checkout; the other designed address forms get it while they are drawn (`designer/member-required-marks.md`).
 - Only a `<span>` that holds the star alone is hidden; a star written into the label's words stays, for the state and the zip code. The editor's "Add Recipient List Block" wrote it into the words until #20243: such a page keeps it until its label is changed.
 
 ## And the classic pages?

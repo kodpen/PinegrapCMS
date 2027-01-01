@@ -809,6 +809,36 @@ function _pg_sa_zip_control(&$tree, $asked, $name = 'zip_code')
     return true;
 }
 
+/**
+ * Mark the boxes of a designed address form its handler refuses when they are
+ * empty (pg_member_mark_required()) and fit the state and the zip code to the
+ * country the form starts with: their stars are drawn too, hidden where that
+ * country asks for neither, so pg_sa_state_script() shows them when another
+ * one is picked. Without a country box the handlers ask for neither.
+ *
+ * @param array    $tree
+ * @param string   $prefix the controls' name prefix ('billing_' or '')
+ * @param array    $values control name => value; the country and the state are read
+ * @param array    $states country code => list of [code, name]
+ * @param array    $zip    country codes that require a zip code
+ * @param string[] $more   the form's other controls refused empty, full names
+ * @param array    $labels token => text of the labels bound to one
+ * @return void
+ */
+function pg_sa_mark_required(&$tree, $prefix, $values, $states, $zip, array $more = array(), array $labels = array())
+{
+    $country = (string)$values[$prefix . 'country'];
+    $names = array('first_name', 'last_name', 'address_1', 'city', 'country');
+    if (in_array($prefix . 'country', array_column(_pg_member_controls($tree), 'name'), true)) {
+        $names[] = 'state';
+        $names[] = 'zip_code';
+    }
+    foreach ($names as $name) $more[] = $prefix . $name;
+    pg_member_mark_required($tree, $more, $labels);
+    _pg_sa_state_controls($tree, $values[$prefix . 'state'], isset($states[$country]) ? $states[$country] : array(), $prefix . 'state');
+    _pg_sa_zip_control($tree, in_array($country, $zip, true), $prefix . 'zip_code');
+}
+
 // The id a control is drawn with, '' without one.
 function _pg_sa_control_id($node)
 {
@@ -1056,8 +1086,6 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             $district_asks = pg_ship_to_district_method_asks(is_array($recipient) ? (int)$recipient['shipping_method_id'] : 0);
             pg_ship_to_district_tree_mark($tree, $named('district'), 'country', pg_ship_to_district_tr_codes(), $district_asks);
         }
-        _pg_sa_state_controls($tree, $values['state'], isset($states[$values['country']]) ? $states[$values['country']] : array());
-        _pg_sa_zip_control($tree, in_array((string)$values['country'], $zip, true));
         if ($type_on) {
             _pg_acct_check_value($tree, 'address_type', $values['address_type']);
             _pg_member_edit_control($tree, 'address_type', function (&$node) { _pg_member_set_attr($node, 'required', ''); });
@@ -1083,6 +1111,8 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     }
     pg_cf_apply_section_bindings($tree, $sections);
     pg_cf_link_labels($tree);
+    // What shipping_address_and_arrival.php refuses empty.
+    if ($has_recipient) pg_sa_mark_required($tree, '', $values, $states, $zip);
     _pg_inject_messages_node($tree, 'shipping_address_and_arrival');
 
     $split = _split_widget_tree($tree);
