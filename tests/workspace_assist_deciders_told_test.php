@@ -222,3 +222,39 @@ function test_workspace_assist_deciders_told_in_the_bell()
 	pg_assert_same('', ws_notice_tool_kinds()['assist_decide'] ?? null);
 	pg_assert_true(pg_notification_asks('workspace', 'assist_decide'), 'it stands under "Asked of me"');
 }
+
+// An approval that waits for the others is counted without the job moving.
+function test_workspace_assist_deciders_told_own_approval_reads_the_line()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	$count = pg_test_function_source('ws_assist_decide_count');
+	$wait = substr($count, (int) strpos($count, "(\$next === 'wait')"));
+	pg_assert_contains('ws_assist_deciders_settled(', substr($wait, 0, (int) strpos($wait, "'waiting' => true")));
+}
+
+// The jobs the dashboard's Assistant card and GET /workspace/my-day count for
+// a chosen person.
+function test_workspace_assist_deciders_told_lists_count_the_job()
+{
+	$ran = workspace_assist_deciders_told_test_run('
+function pg_schema_has($table, $column = "") { return false; }
+function db_items($sql) { $GLOBALS["asked"] = $sql; return $GLOBALS["jobs"]; }
+function ws_assist_job($id) { return $GLOBALS["jobs"][$id]; }
+$all = job(array(6, 7), "all", array(approved(11, 6)));
+$jobs = array(1 => array("id" => 1) + $all, 2 => array("id" => 2) + job(array(7)), 3 => array("id" => 3) + job(array(), "one", array(), "waiting", "channel"));
+$look = function ($id) { return array_map(function ($one) { return array($one["job"]["id"], $one["changes"], $one["pages"]); }, ws_assist_asked(array("id" => $id, "role" => 3))); };
+$pending = array(11, 12, -4);
+echo json_encode(array("bo" => $look(6), "cem" => $look(7), "ada" => $look(5), "sql" => $asked));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array(1, array(12), 0)), $ran['bo'] ?? $ran, 'approved one of two, and may not change the page');
+		pg_assert_same(array(array(1, array(11, 12), 1), array(2, array(11, 12), 1)), $ran['cem']);
+		pg_assert_same(array(), $ran['ada'], 'nobody chose the person the flow runs for');
+		pg_assert_contains("j.actor_id <> '5'", $ran['sql'], 'whose own changes the lists read by who asked');
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
+	pg_assert_contains('ws_assist_asked($viewer)', pg_test_function_text('includes/workspace/api_day.php', 'ws_api_my_day_get_for'));
+	pg_assert_contains('ws_assist_asked($viewer)', pg_test_function_text('includes/dashboard/v2/cards/ai.php', 'pg_dashboard_v2_ai_proposals'));
+}

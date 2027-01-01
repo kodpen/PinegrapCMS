@@ -334,3 +334,47 @@ function ws_assist_decide_describe($viewer, $row, $channel, $base)
         'settled' => true,
     );
 }
+
+/**
+ * What waits in jobs for a person their boxes chose to decide, for the lists
+ * that count what waits for somebody: the dashboard's Assistant card and
+ * GET /workspace/my-day. A job that runs for the person themselves is left
+ * out: both lists read its changes by who asked.
+ *
+ * @param array $viewer
+ * @return array[] a job each, the newest first: job, changes (ws_ai_changes
+ *                 ids), pages (how many page designs)
+ */
+function ws_assist_asked($viewer)
+{
+    $me = (int) $viewer['id'];
+
+    if (($me <= 0) || !ws_assist_ready()) {
+        return array();
+    }
+
+    $pages = pg_schema_has('design_proposals', 'request_id')
+        ? " OR EXISTS (SELECT 1 FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id WHERE r.assist_job_id = j.id AND p.status = 'pending')" : '';
+    $out = array();
+
+    foreach ((array) db_items("SELECT j.id, j.actor_id, j.config FROM ws_assist_jobs j
+        WHERE j.status IN ('waiting', 'stopped') AND j.trial = 0 AND j.message_id > 0 AND j.actor_id <> '" . $me . "' AND j.config LIKE '%\"chosen\"%'
+        AND (EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'pending')" . $pages . ")
+        ORDER BY j.id DESC LIMIT 200") as $row) {
+        if (!in_array($me, ws_assist_job_settings($row)['deciders']['ids'], true)) {
+            continue;
+        }
+
+        $job = ws_assist_job((int) $row['id']);
+        $waits = $job ? ws_assist_waits_on($viewer, $job) : array();
+        $changes = array_values(array_filter($waits, function ($id) {
+            return $id > 0;
+        }));
+
+        if ($waits) {
+            $out[] = array('job' => $job, 'changes' => $changes, 'pages' => count($waits) - count($changes));
+        }
+    }
+
+    return $out;
+}
