@@ -1,6 +1,6 @@
 ---
 name: currency-keep-my-rate
-description: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
+description: The switch "Keep my rate" on a currency (currencies.keep_rate): what the rate update leaves alone, the same figure saved again as today's rate, what the ERP and feeds read, a new base
 module: store_currencies, currency_list_edit
 ---
 
@@ -14,8 +14,13 @@ module: store_currencies, currency_list_edit
 - The kept one: shop and ERP keep one rate. The dated history (`currency_rates`) holds it as source `store`.
 - Switching on writes today's `store` row when the history has no such row or another rate, although the rate itself did not move (`pg_store_currency_kept_rate_dated()`). A feed's row from before would else give an ERP document another rate than the shop's. A run does the same for a kept rate whose history is missing, as after a new base.
 
-## Since when is a rate kept?
-- The Currencies list says "Kept by hand since …" under the rate: the day of the history's `store` row. Without one it says "Kept by hand". There is no column for the day.
+## Of which day is a rate, and how is it made today's?
+- Its day is that of the newest row in `currency_rates`; there is no column for it. An e-document is refused when that day is more than seven days back (`erp/erp-edoc-lira-rate.md`).
+- Architect (2027-01-01): the same figure saved again on purpose counts as today's rate. Before, only another figure was recorded, so an invoice of a shop with a kept lira rate stayed refused after a week.
+- On purpose is: in Edit Currency the box "This rate is right today" (typing in the rate box ticks it); in the list's quick edit, Enter or Save on the rate, also unchanged; over the API and on an assistant's card, a request that carries `exchange_rate`.
+- Opening the page, a save of another field, the switch alone on an already dated rate, and the exchange rate update renew no day. The base currency never gets a row.
+- `pg_store_currency_save()` takes it as `rate_today` among its values and writes one `store` row a day. The rate did not move, so marketplace prices and supplier feeds are not worked out again, unless the history held another rate than the shop's.
+- The Currencies list says "Kept by hand, rate of …" under a kept rate, Edit Currency "Rate of …" under every rate. It said "Kept by hand since …", which a renewed day would make untrue.
 
 ## What happens when another currency becomes the base?
 - Kept rates are divided like every other one and stay kept. The new base loses the switch. The old base has it off, so the next update writes its rate.
