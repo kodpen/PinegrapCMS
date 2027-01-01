@@ -1482,9 +1482,11 @@ function pg_preorder_line_opened_sql()
  * @param  string $today YYYY-MM-DD in the site's time zone.
  * @param  array  $has   array(returns, refunds, parts, access => bool): what the
  *                       database has
+ * @param  int    $order_id 0 for every placed order, else this order alone,
+ *                       whatever its status: what it counts once restored
  * @return array SQL strings
  */
-function pg_preorder_sold_sql($product_id, $today, array $has)
+function pg_preorder_sold_sql($product_id, $today, array $has, $order_id = 0)
 {
     $product_id = (int) $product_id;
     $today = pg_preorder_date_parse((string) $today);
@@ -1512,7 +1514,7 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
     }
 
     $where = "order_items.preorder_date IS NOT NULL
-            AND orders.status IN ('complete', 'exported')
+            AND " . (((int) $order_id > 0) ? "orders.id = '" . (int) $order_id . "'" : "orders.status IN ('complete', 'exported')") . "
             AND NOT (order_items.preorder_date <= '" . $today . "'
                 AND (order_items.shipped_quantity >= order_items.quantity" . (empty($has['access']) ? '' : ' OR ' . pg_preorder_line_opened_sql()) . "))";
 
@@ -1553,9 +1555,10 @@ function pg_preorder_sold($product_id)
  * bundles.
  *
  * @param  int $product_id
+ * @param  int $order_id   as pg_preorder_sold_sql()
  * @return array array(alone => int, bundles => int)
  */
-function pg_preorder_sold_counts($product_id)
+function pg_preorder_sold_counts($product_id, $order_id = 0)
 {
     $counts = array('alone' => 0, 'bundles' => 0);
 
@@ -1568,7 +1571,7 @@ function pg_preorder_sold_counts($product_id)
         'refunds' => pg_schema_has('order_refunds', 'notes'),
         'parts'   => pg_bundles_ready(),
         'access'  => pg_preorder_access_ready(),
-    ));
+    ), $order_id);
 
     $counts['alone'] = (int) db_value($queries[0]);
     $counts['bundles'] = isset($queries[1]) ? (int) db_value($queries[1]) : 0;
