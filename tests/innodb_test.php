@@ -636,6 +636,19 @@ function test_innodb_marker_keeps_an_earlier_aborted_table()
 	pg_assert_same(200, pg_innodb_marker_started($left, 'b'));
 }
 
+// The server may finish a conversion after its request has gone: the marker is
+// left and the table is on InnoDB. Only such a table is ended later; one still
+// on MyISAM is the attempt that did not finish.
+function test_innodb_marker_converted_names_what_the_server_finished()
+{
+	$marker = array('table' => 'orders', 'started' => 200, 'pid' => 8, 'earlier' => array('products' => 100, 'gone' => 50));
+	$status = array('orders' => array('engine' => 'innodb'), 'products' => array('engine' => 'myisam'), 'other' => array('engine' => 'innodb'));
+
+	pg_assert_same(array('orders'), pg_innodb_marker_converted($marker, $status));
+	pg_assert_same(array(), pg_innodb_marker_converted($marker, array()), 'nothing could be read');
+	pg_assert_same(array(), pg_innodb_marker_converted(null, $status), 'no marker');
+}
+
 // Two conversions at once (the upgrade and the screen, or two tabs): each one
 // ends against the marker as the file holds it then, not as it was when that
 // conversion started, or the first to end wipes out the other's record and a
