@@ -120,6 +120,81 @@ function api_seo_flag_codes($flags) {
 
 }
 
+// The meta half of it: the failed checks of a stored analysis, each under its
+// place among the analysis's checks. The record's own block and the site-wide
+// list (resources/seo.php) both read it, so the two say the same.
+//
+// A form record's analysis names its problems by flag (pg_seo_record_analysis());
+// each is told by the code of the check that raises the flag on a page.
+function api_seo_meta_issues($analysis_json) {
+
+	$analysis = json_decode((string)$analysis_json, true);
+
+	$out = array();
+
+	if (!is_array($analysis) || empty($analysis['checks'])) {
+
+		return $out;
+
+	}
+
+	foreach ($analysis['checks'] as $place => $check) {
+
+		if (!isset($check['c']) || !isset($check['s']) || $check['s'] === 'ok') {
+
+			continue;
+
+		}
+
+		$code = (string)$check['c'];
+
+		if ($code === 'record_flag') {
+
+			$flag = array_search((int)($check['d']['flag'] ?? 0), pg_seo_flag_defs(), true);
+
+			$code = api_seo_record_flag_codes()[$flag] ?? $code;
+
+		}
+
+		if (strpos($code, 'speed_') === 0) {
+
+			continue;
+
+		}
+
+		$out[$place] = array(
+			'source'   => 'meta',
+			'code'     => $code,
+			'severity' => ($check['s'] === 'fail') ? 'error' : 'warning',
+			// "Description is empty" is about the text search results show,
+			// not a product's long description.
+			'label'    => pg_seo_check_label($check) . ((strpos($code, 'desc_') === 0) ? ' (meta_description)' : ''),
+			'weight'   => isset($check['w']) ? (int)$check['w'] : 0,
+			'earned'   => isset($check['e']) ? (int)$check['e'] : 0
+		);
+
+	}
+
+	return $out;
+
+}
+
+// The flags a form record keeps of its meta checks => the check's code.
+function api_seo_record_flag_codes() {
+
+	return array(
+		'title_missing' => 'title_present',
+		'title_short'   => 'title_length',
+		'title_long'    => 'title_length',
+		'title_filler'  => 'title_distinct',
+		'desc_missing'  => 'desc_present',
+		'desc_short'    => 'desc_length',
+		'desc_long'     => 'desc_length',
+		'url_non_ascii' => 'slug'
+	);
+
+}
+
 // Everything wrong with the record, from both halves of it.
 //
 // The meta half is the checks array inside seo_analysis, written whenever the
@@ -133,40 +208,7 @@ function api_seo_issues($type, $id, $analysis_json) {
 
 	api_seo_library();
 
-	$out = array();
-
-	$analysis = json_decode((string)$analysis_json, true);
-
-	if (is_array($analysis) && !empty($analysis['checks'])) {
-
-		foreach ($analysis['checks'] as $check) {
-
-			if (!isset($check['c']) || !isset($check['s']) || $check['s'] === 'ok') {
-
-				continue;
-
-			}
-
-			if (strpos((string)$check['c'], 'speed_') === 0) {
-
-				continue;
-
-			}
-
-			$out[] = array(
-				'source'   => 'meta',
-				'code'     => $check['c'],
-				'severity' => ($check['s'] === 'fail') ? 'error' : 'warning',
-				// "Description is empty" is about the text search results show,
-				// not a product's long description.
-				'label'    => pg_seo_check_label($check) . ((strpos((string)$check['c'], 'desc_') === 0) ? ' (meta_description)' : ''),
-				'weight'   => isset($check['w']) ? (int)$check['w'] : 0,
-				'earned'   => isset($check['e']) ? (int)$check['e'] : 0
-			);
-
-		}
-
-	}
+	$out = array_values(api_seo_meta_issues($analysis_json));
 
 	if (pg_seo_structure_schema_ready()) {
 

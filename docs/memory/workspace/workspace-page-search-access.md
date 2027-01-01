@@ -9,7 +9,7 @@ description: A page not open to everyone in the change catalogue: read_record sa
 ## What does the assistant read about a page's access?
 - `read_record` for a page (`ws_ai_record_present()` in `ai.php`) adds `ws_ai_page_open_to()`: `open_to: everyone`, or the folder's access type (`registration`, `membership`, `private`, `guest`) with `search_engines`: the sentence below and "Propose none of its search engine fields".
 - The access type is `ws_change_page_access()` (changes.php): `get_access_control_type()` of the page's folder, or of `folder_id` when the same proposal moves it.
-- The SEO structure and accessibility passes already render public folders only (`platform/background-render.md`), so `read_report seo_issues` lists no finding of a closed page.
+- The SEO structure and accessibility passes already render public folders only (`platform/background-render.md`), so `read_report seo_issues` lists no structure or link finding of a closed page. Its title and description findings are listed, as the page's own SEO panel shows them (`api/api-seo-issues-list.md`).
 
 ## Which proposals are refused?
 - `ws_change_check()` for a page ends on `ws_change_page_search_refusal()`: any of `ws_change_page_search_fields()` (noindex, sitemap, nofollow, canonical_url, noarchive, max_snippet) on a page whose access is not `public` answers "This page is not open to visitors, so search engines cannot read it." It runs at proposal time (no card), at apply, in bulk, flows, scheduled changes and the record drawer.

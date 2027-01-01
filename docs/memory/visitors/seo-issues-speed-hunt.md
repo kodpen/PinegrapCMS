@@ -19,6 +19,6 @@ module: seo
 - Meta checks (lengths, uniqueness, filler, inherited pages, slug, indexability), the score composition and group weights, the speed group, the issue labels, the a11y split of `seo_issue`.
 
 ## What was left?
-- `GET /seo/issues` (category seo) lists the rows of a page binned or made private until its next structure pass forgets them; the a11y category is scoped (`api_seo_issues_a11y_scope_sql()`). Not changed: the pass clears them once the page's timestamp moves.
+- `GET /seo/issues` (category seo) lists the structure and link rows of a page binned or made private until its next structure pass forgets them; the a11y category is scoped (`api_seo_issues_a11y_scope_sql()`). Not changed: the pass clears them once the page's timestamp moves. Its meta findings leave the Recycle Bin and archived folders out (`api/api-seo-issues-list.md`).
 
 Related: docs/memory/visitors/page-vitals-beacon.md, docs/memory/visitors/page-clicks-script.md, docs/memory/core/recycle-bin-offline.md
