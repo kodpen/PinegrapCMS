@@ -273,7 +273,8 @@ function pg_preorder_access_none_sql()
 /**
  * Lines sold on pre-order of a product that is out and gives no access are
  * done: a folder the shop adds to the product later is for the buyers from
- * then on. Without a product, those that came out in the last week.
+ * then on. Without a product, those that came out in the last week, and the
+ * sets that hold one of them: a set has no day of its own.
  *
  * @param  int    $product_id
  * @param  string $today
@@ -281,18 +282,32 @@ function pg_preorder_access_none_sql()
  */
 function pg_preorder_access_none_close($product_id, $today)
 {
-    $products = ((int) $product_id > 0)
-        ? "(products.id = '" . (int) $product_id . "')"
-        : "(products.preorder_date >= '" . e(date('Y-m-d', strtotime('-7 day', strtotime($today)))) . "')";
+    if ((int) $product_id > 0) {
+        $products = array("(products.id = '" . (int) $product_id . "')");
+    } else {
+        $since = e(date('Y-m-d', strtotime('-7 day', strtotime($today))));
+        $products = array("(products.preorder_date >= '" . $since . "')");
+        $sets = pg_bundles_ready() ? db_values(
+            "SELECT DISTINCT product_bundle_items.bundle_id
+            FROM product_bundle_items
+            INNER JOIN products AS part ON part.id = product_bundle_items.product_id
+            WHERE part.preorder_date >= '" . $since . "'") : array();
 
-    db("UPDATE products
-        STRAIGHT_JOIN order_items ON order_items.product_id = products.id
-        SET order_items.access_from = '" . e($today) . "'
-        WHERE " . $products . "
-            AND " . pg_preorder_access_none_sql() . "
-            AND (order_items.access_from IS NULL)
-            AND NOT " . pg_preorder_line_waits_sql($today) . "
-            AND (order_items.preorder_date IS NOT NULL)");
+        if (is_array($sets) && ($sets !== array())) {
+            $products[] = '(products.id IN (' . implode(', ', array_map('intval', $sets)) . '))';
+        }
+    }
+
+    foreach ($products as $which) {
+        db("UPDATE products
+            STRAIGHT_JOIN order_items ON order_items.product_id = products.id
+            SET order_items.access_from = '" . e($today) . "'
+            WHERE " . $which . "
+                AND " . pg_preorder_access_none_sql() . "
+                AND (order_items.access_from IS NULL)
+                AND NOT " . pg_preorder_line_waits_sql($today) . "
+                AND (order_items.preorder_date IS NOT NULL)");
+    }
 }
 
 /**

@@ -108,3 +108,22 @@ function test_publisher_set_file_names_the_day_of_the_print()
 	pg_assert_same($opens, $run['bought'][0]['opens'], 'My Account');
 	pg_assert_same(array(), $run['mail out'], 'a set whose print is out keeps its own message');
 }
+
+// A folder added to a product after its day is for the buyers from then on.
+// The hourly pass finds a set by the products inside it that came out.
+function test_publisher_folder_added_to_a_set_later_opens_nothing_for_old_orders()
+{
+	$run = _small_publisher_set_run();
+
+	pg_assert_same(2, count($run['closed hourly']), 'the products that came out, and the sets that hold one');
+	pg_assert_contains("(products.preorder_date >= '", $run['closed hourly'][0]);
+	pg_assert_contains('(products.id IN (81))', $run['closed hourly'][1]);
+
+	foreach ($run['closed hourly'] as $sql) {
+		pg_assert_contains(pg_preorder_access_none_sql(), $sql, 'only what gives no access');
+		pg_assert_contains('AND NOT (order_items.preorder_date IS NOT NULL', $sql, 'a line that still waits stays');
+	}
+
+	pg_assert_same(1, count($run['closed by a save']), 'a save closes its own product\'s lines');
+	pg_assert_contains("(products.id = '12')", $run['closed by a save'][0]);
+}
