@@ -812,6 +812,7 @@
     "Goods": "Mercancías",
     "Goods and toys": "Productos y juguetes",
     "Goods came back with no refund, and no return invoice takes them off the customer's account yet. The return form comes up with them.": "Volvieron mercancías sin reembolso, y ninguna factura de devolución las descuenta todavía de la cuenta del cliente. El formulario de devolución se abre con ellas.",
+    "Goods credited by a return invoice alone, with no refund recorded on the order, are not taken off here; the VAT report in Accounting takes them off.": "La mercancía abonada solo con una factura de devolución, sin un reembolso registrado en el pedido, no se descuenta aquí; la descuenta el Informe de IVA de Contabilidad.",
     "Goods delivered in the country of the seller are charged VAT.": "A las mercancías entregadas en el país del vendedor se les cobra IVA.",
     "Goods exchanged for others count as refunded on the day the exchange order was made. A cancelled exchange counts nowhere, not in a period you filed either.": "La mercancía cambiada por otra cuenta como reembolsada el día en que se creó el pedido de cambio. Un cambio cancelado no cuenta en ninguna parte, tampoco en un periodo que usted presentó.",
     "Goods for an address": "Mercancía para una dirección",
