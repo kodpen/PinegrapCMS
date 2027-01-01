@@ -21,7 +21,7 @@ function test_job_web_run_is_anonymous()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
 
-	$web = strpos($source, "if (PHP_SAPI !== 'cli') {");
+	$web = strpos($source, "if (!pg_command_line()) {");
 	$anonymous = strpos($source, "define('PG_ANONYMOUS_RENDER', true);");
 	$init = strpos($source, "require('init.php');");
 	$role = strpos($source, "pg_user_row_runs_manager_tools(pg_session_manager_row(\$_SESSION['sessionuserid'] ?? 0))");

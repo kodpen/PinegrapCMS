@@ -60,6 +60,7 @@ function lang($text) {
 	foreach (array_values((array) ($text['vars'] ?? array())) as $i => $var) { $said = str_replace('{var:' . ($i + 1) . '}', $var, $said); }
 	return preg_replace('/\{suffix:\d\}/', (string) ($text['suffix'] ?? ''), $said);
 }
+function pg_trim_letters($text, $letters) { return (string) preg_replace('/\A[' . $letters . ']+|[' . $letters . ']+\z/u', '', (string) $text); }
 function waf_table_has_column($table, $column) { return true; }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_tax_exempt_offered() { return true; }

@@ -13,7 +13,7 @@ description: MCP resources (pinegrap://workspace/my-day, channels/{id}/context a
 - Listed and readable only while its route is one of the caller's tools (`pg_mcp_routes_for()`: offered, not `'mcp' => false`, in the caller's scopes). Giving a route `'mcp' => false` takes its resource and the prompts that need it away.
 
 ## How is a uri matched?
-- `pg_mcp_resource_parse()`: scheme and host in any case, the path as written; id `[1-9][0-9]{0,17}`, type `[a-z][a-z_]{0,31}`; no query, fragment, extra part or percent-decoding (`%35` is not 5); 512 bytes at most.
+- `pg_mcp_resource_parse()`: scheme and host in any case, the path as written; id `[1-9][0-9]{0,17}`, type `[a-z][a-z_]{0,31}`, a guide topic wider (`agent-guide-not-found.md`); no query, fragment, extra part or percent-decoding; 512 bytes at most.
 
 ## Which errors and cache hints?
 - A uri that names nothing, a route not offered or out of scope, any 4xx of the route: "Resource not found", -32602 in 2026-07-28 (its spec), -32002 before; `data.uri`, and `data.error` = the route's error object exactly as the tool shows it, its code included: Claude's key gets 403 `forbidden` for a channel it may not be asked in and 404 `not_found` for a missing one, as over the tool and REST. 5xx, or a 2xx body JSON cannot hold (INF, NAN): -32603; a broken byte is U+FFFD (`api-response-json-encoding.md`). No uri: -32602. HTTP 200.
@@ -27,4 +27,4 @@ description: MCP resources (pinegrap://workspace/my-day, channels/{id}/context a
 - English texts naming each resource and its tool, ending with `pg_ai_prompt_rules('assistant')`. Unknown prompt or argument, a missing one, an id that is not a positive whole number: -32602.
 
 ## Where is it tested?
-- `tests/mcp_resources_test.php`. The decisions are pure functions it runs: `pg_mcp_list_answer()`, `pg_mcp_resource_target()` (before the route), `pg_mcp_resource_answer()` (after it), `pg_mcp_prompt_embedded()` (2xx only); request functions only write what they return.
+- `tests/mcp_resources_test.php`. The decisions are pure functions it runs: `pg_mcp_list_answer()`, `pg_mcp_resource_target()` (before the route), `pg_mcp_resource_answer()` (after it), `pg_mcp_prompt_embedded()` (2xx only).

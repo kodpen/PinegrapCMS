@@ -49,12 +49,12 @@ foreach (array(
     'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
     'custom_form_pages (page_id INTEGER)',
     'form_item_view_pages (page_id INTEGER, custom_form_page_id INTEGER, collection)',
-    'forms (id INTEGER PRIMARY KEY, page_id INTEGER, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)',
+    'forms (id INTEGER PRIMARY KEY, page_id INTEGER, complete, user_id, contact_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)',
     'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, name, type, wysiwyg, multiple, sort_order)',
     'form_data (form_id INTEGER, form_field_id INTEGER, file_id INTEGER, data, name, type)',
     'comments (id INTEGER PRIMARY KEY, page_id INTEGER, item_id INTEGER, item_type, name, message, published, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)',
     'files (id INTEGER PRIMARY KEY, name)',
-    'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)',
+    'user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)',
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
     'page (page_id INTEGER PRIMARY KEY, page_name, comments INTEGER)',
     'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
@@ -272,7 +272,7 @@ $no_page = function () {
 $out = array();
 
 try {
-    db("INSERT INTO user VALUES (1, 0)");
+    db("INSERT INTO user VALUES (1, 0, 0)");
     db("INSERT INTO form_fields VALUES (1, 5, 'title', 'text box', 0, 0, 1)");
 
     // ---- No form has a page that shows its records ----

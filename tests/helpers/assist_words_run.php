@@ -34,8 +34,8 @@ class db
 
 require_once(__DIR__ . '/sqlite.php');
 db::$pdo = pg_test_sqlite();
-db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '', actor_id INT DEFAULT 7)");
-db::$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, action TEXT, snapshot TEXT, applied_by_kind TEXT DEFAULT 'user')");
+db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '', actor_id INT DEFAULT 7, trial INT DEFAULT 0)");
+db::$pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT, action TEXT, snapshot TEXT, applied_by_kind TEXT DEFAULT 'user', record_type TEXT DEFAULT 'product')");
 db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
 db::$pdo->exec("CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0, steps TEXT DEFAULT '[]')");
 
@@ -330,6 +330,36 @@ db_q('UPDATE ws_assist_jobs SET summary = ?', array('As it was.'));
 $change(1, 1, 'applied');
 ws_assist_words_renew(1);
 $look('older');
+
+// A refused new record: with none beside it, beside one that waits, is made,
+// is taken back or is dismissed, beside a new product, and in a trial.
+$refused = function ($type, $made, $trial = 0) use ($job, $change, $ask) {
+	$job();
+	db_q('UPDATE ws_assist_jobs SET config = ?, trial = ? WHERE id = 1', array(json_encode(array('record_refused' => $type)), $trial));
+
+	if ($made !== '') {
+		$change(1, 1, $trial ? 'stale' : 'pending');
+		db_q('UPDATE ws_ai_changes SET record_type = ? WHERE id = 1', array($made));
+	}
+
+	ws_assist_words_kept($ask(1, ''), 'Done.');
+};
+$refused('record_new', '');
+$look('refused_alone');
+$refused('record_new', 'record_new');
+$look('refused_waiting');
+
+foreach (array('applied', 'undone', 'dismissed', 'failed', 'stale') as $state) {
+	$status(1, $state);
+	$look('refused_' . $state);
+}
+
+$refused('record_new', 'product_new');
+$look('refused_other_kind');
+$refused('product_new', 'product_new');
+$look('refused_product');
+$refused('record_new', 'record_new', 1);
+$look('refused_trial');
 
 // Tags the assistant wrote in its own way.
 $job();

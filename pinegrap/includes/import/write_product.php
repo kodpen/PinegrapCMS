@@ -358,7 +358,13 @@ function pg_import_write_product($item, $import)
     $mapped = (int) ($import['mapping']['product_group'] ?? 0);
     $group_ids = array();
 
-    foreach ((array) ($data['categories'] ?? array()) as $path) {
+    // A set is one product group and stands under one other: only that one is
+    // looked for or made, and the rest of its categories are named.
+    $paths = (count($variants) > 1)
+        ? pg_import_product_set_category((array) ($data['categories'] ?? array()), $notes)
+        : (array) ($data['categories'] ?? array());
+
+    foreach ($paths as $path) {
         $group_ids[] = pg_import_product_category($path, $mapped, $user_id, $notes);
     }
 
@@ -386,6 +392,13 @@ function pg_import_write_product($item, $import)
     $data['tax_class'] = pg_import_product_tax_class($data, $kept);
 
     if (!$variants) {
+        // Without a price the old shop shows a product and does not sell it;
+        // on sale here it would be ordered for nothing.
+        if (($data['price'] === null) && !empty($data['enabled'])) {
+            $data['enabled'] = false;
+            $notes[] = lang('It has no price in the file, so the old shop did not sell it. It came in switched off: enter its Unit Price, then switch on Enabled.');
+        }
+
         $row = pg_import_product_row($data, $user_id);
         $row['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
         $row['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
@@ -586,7 +599,8 @@ function pg_import_product_row($data, $user_id)
 /**
  * The columns an item or one of its variations says for itself: taxable,
  * shippable and backorder (true or false in the item; left out or null when
- * the file does not say) and a tax class kept here. Pure.
+ * the file does not say), a tax class kept here and a product sold once an
+ * order. Pure.
  *
  * @param array $data
  * @return array<string,string>
@@ -603,6 +617,11 @@ function pg_import_product_kind_cells($data)
 
     if (in_array($data['tax_class'] ?? '', array('reduced', 'zero'), true)) {
         $cells['tax_class'] = $data['tax_class'];
+    }
+
+    // Counted for one order, as the old shop did.
+    if (!empty($data['one_per_order'])) {
+        $cells['maximum_quantity'] = '1';
     }
 
     return $cells;
@@ -806,6 +825,43 @@ function pg_import_product_media()
 }
 
 /**
+ * The one category a variant set goes into: the first the file names that no
+ * other of them lies under, as an old shop files a product in "Clothing" and
+ * in "Clothing > Tees" alike. Pure but for lang().
+ *
+ * @param array[]  $paths each category as its path from the top
+ * @param string[] $notes grows by the categories left out, an upper one of the
+ *                        chosen aside: the set is found there too
+ * @return array[] that path alone, none for a product without a category
+ */
+function pg_import_product_set_category($paths, &$notes)
+{
+    $under = function ($path, $upper) {
+        return (count($path) > count($upper)) && (array_slice($path, 0, count($upper)) === $upper);
+    };
+
+    $paths = array_values(array_unique($paths, SORT_REGULAR));
+    $ends = array_values(array_filter($paths, function ($path) use ($paths, $under) {
+        foreach ($paths as $other) {
+            if ($under($other, $path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }));
+
+    if (count($ends) > 1) {
+        $named = array_map(function ($path) {
+            return implode(' > ', $path);
+        }, $ends);
+        $notes[] = lang(array('string' => 'A product with variations stands in one product group: it is in {var:1}, and not in {var:2}.', 'vars' => array($named[0], implode(', ', array_slice($named, 1)))));
+    }
+
+    return array_slice($ends, 0, 1);
+}
+
+/**
  * The product group of a category path, each step found by its name under
  * the one above (the mapped group, else the top) or made there. A mapped
  * group that is gone or in the Recycle Bin by now is not used: the path
@@ -966,10 +1022,11 @@ function pg_import_product_option_told($attribute_id, $label, $made)
 }
 
 /**
- * The barcode of a made product, kept where the product screen keeps it
- * (product_barcodes) when this site uses barcodes; a code that does not fit
- * the site's barcode type or another product holds is a note. A site without
- * barcodes keeps an EAN or UPC as the product's GTIN.
+ * The barcode of a made product. An EAN or UPC is the product's GTIN, which
+ * the product feeds and the product page's structured data read. A site that
+ * uses barcodes keeps it also where the product screen does
+ * (product_barcodes); a code that does not fit the site's barcode type or
+ * another product holds is a note.
  *
  * @param int      $product_id
  * @param string   $barcode
@@ -983,13 +1040,13 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
         return;
     }
 
+    $gtin = pg_product_feed_gtin($barcode);
+
+    if ($gtin !== '') {
+        db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
+    }
+
     if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
-        $gtin = pg_product_feed_gtin($barcode);
-
-        if ($gtin !== '') {
-            db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
-        }
-
         return;
     }
 
