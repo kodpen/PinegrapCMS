@@ -7,6 +7,7 @@ module: preorder_access
 ## When does a file bought as a pre-order open?
 - When its product is out, by the rule of `pg_preorder_active()`: the date has come, stock is in, or the shop ended the pre-order. A moved date moves the opening. The days of access (Access duration on Edit Product) count from the day it opened.
 - Before (#19589) it opened with the order, and the days ran out before the file was there.
+- A set's own file follows the set's day, the latest of its products ([[product-bundle-parts-told]]): a line has one day.
 - Each line for itself: a file that is out opens with the order. The same for a free file and a counter sale.
 
 ## What does the order line keep?
