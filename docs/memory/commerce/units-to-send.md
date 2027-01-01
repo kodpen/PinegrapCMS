@@ -6,8 +6,8 @@ module: units_to_send
 
 ## How many units of an order have left, how many are still to send?
 - `pg_orders_units_to_send($order_ids)` (`includes/fn/units_to_send.php`, `require_once` where needed): order id => line id => `ordered`, `refunded` (given back before sending), `sent`, `to_send`, `known`. The rule itself is the pure `pg_units_to_send($order, $lines, $now, $waiting_days)`.
-- The one reader (architect, #19571): a new screen adds no rule.
-- So does what orders hold on the shelf (`erp/erp-stock-count-held-units.md`).
+- The one reader (architect, #19571): a new screen that asks "has this left?" adds no rule.
+- What orders hold on the shelf reads it too (`erp/erp-stock-count-held-units.md`).
 - Callers: `includes/fn/pack_units.php` hands its answer to the pick waves, Pack, the packing slip, labels, "Mark as shipped", the tracking number file, the Site API's shipment and ShipWorks (`pick-pack-refunded.md`).
 - "Has this parcel left?" has one rule too: `pg_shipment_left_shop()`, in SQL `pg_shipment_left_shop_sql()`. The Shipped pill, the quick filters, the search in the Shipping column, the Shipping Report's units and the waiting list read it.
 - Part sent: `pg_units_part_sent()`, for an address `pg_ship_to_part_sent()` (`order-sent-in-parts.md`).
@@ -32,7 +32,7 @@ module: units_to_send
 - Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A pre-order line counts from its own day or its product's later one, up to 365 days.
 
 ## What of refunds?
-- The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them. A return's refund keeps how many of its units never left: those count as given back before sending (`order-returns-unsent-units.md`). A return without that figure names sent units first. One not refunded yet counts for nothing (`order-returns-never-left.md`). An invoiced order's refund from before the `points-lines` marker names no lines.
+- The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them. A return's refund keeps how many of its units never left: those count as given back before sending (`order-returns-unsent-units.md`). A return without that figure names sent units first. An invoiced order's refund from before the `points-lines` marker names no lines.
 
 Tests: `units_to_send_test.php`, `orders_units_refunded_test.php`.
 
