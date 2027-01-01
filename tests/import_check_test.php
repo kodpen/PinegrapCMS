@@ -157,6 +157,44 @@ function test_import_files_left_out_ask_no_address()
     pg_assert_contains('The featured image was not taken', $case['notes'], 'the featured image is named');
 }
 
+// PHP's upload limit is for what a visitor sends; the import has its own.
+function test_import_picture_larger_than_an_upload_is_fetched()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(true, $a['large']['ok'], 'a picture of 5 MB where PHP takes 2 MB');
+    pg_assert_same(array(false, true), array($a['large_no_room']['ok'], $a['large_no_room']['again']), 'a full disk takes none, and may later');
+    pg_assert_same(array(false, false), array($a['large_no_memory']['ok'], $a['large_no_memory']['again']), 'one the memory does not hold is refused, not read');
+}
+
+function test_import_pictures_of_a_post_go_on_in_the_next_step()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    $case = $a['many'];
+    pg_assert_same(array('done', 2, 2), array($case['status'], $case['position'], $case['records']), 'both posts, each once');
+    pg_assert_true($case['steps'] > 1, 'in more steps than one');
+    pg_assert_same(30, count($case['asked']), 'each picture asked once');
+    pg_assert_same(array(), $case['lines'], 'nothing stays behind');
+
+    $case = $a['some_dead'];
+    pg_assert_same(array('done', 2, 1), array($case['status'], $case['records'], count($case['lines'])), 'one line for the post');
+    pg_assert_contains('Pictures that stay at the old address', $case['lines'][0]);
+    pg_assert_contains('https://dead.test/1.jpg', $case['lines'][0], 'the first address');
+    pg_assert_contains('https://dead.test/2.jpg', $case['lines'][0], 'the second address');
+    pg_assert_true(count(array_keys($case['asked'], 'https://dead.test/1.jpg')) <= 2, 'one that fails is not asked in every step');
+
+    $case = $a['all_dead'];
+    pg_assert_same(array('done', 1, 25, 1), array($case['status'], $case['steps'], count($case['asked']), count($case['lines'])), 'a dead site is left after 25');
+
+    pg_assert_same(array(25, 30), array($a['product']['asked'], $a['product']['left']), 'a product is written in one step');
+    pg_assert_contains('one text fetches', $a['product']['last']);
+}
+
 // What the screen shows for a folder row: its first choice imports, and only
 // the last one leaves the kind out.
 function test_import_folder_rows_say_what_they_do()
@@ -356,42 +394,4 @@ function test_import_check_screen_escapes_the_names()
 
     pg_assert_contains("'<li>' . h(\$name) . '</li>'", $list);
     pg_assert_contains("h(\$row['reason'])", $list);
-}
-
-// PHP's upload limit is for what a visitor sends; the import has its own.
-function test_import_picture_larger_than_an_upload_is_fetched()
-{
-    if (($a = pg_test_import_check()) === null) {
-        return;
-    }
-
-    pg_assert_same(true, $a['large']['ok'], 'a picture of 5 MB where PHP takes 2 MB');
-    pg_assert_same(array(false, true), array($a['large_no_room']['ok'], $a['large_no_room']['again']), 'a full disk takes none, and may later');
-    pg_assert_same(array(false, false), array($a['large_no_memory']['ok'], $a['large_no_memory']['again']), 'one the memory does not hold is refused, not read');
-}
-
-function test_import_pictures_of_a_post_go_on_in_the_next_step()
-{
-    if (($a = pg_test_import_check()) === null) {
-        return;
-    }
-
-    $case = $a['many'];
-    pg_assert_same(array('done', 2, 2), array($case['status'], $case['position'], $case['records']), 'both posts, each once');
-    pg_assert_true($case['steps'] > 1, 'in more steps than one');
-    pg_assert_same(30, count($case['asked']), 'each picture asked once');
-    pg_assert_same(array(), $case['lines'], 'nothing stays behind');
-
-    $case = $a['some_dead'];
-    pg_assert_same(array('done', 2, 1), array($case['status'], $case['records'], count($case['lines'])), 'one line for the post');
-    pg_assert_contains('Pictures that stay at the old address', $case['lines'][0]);
-    pg_assert_contains('https://dead.test/1.jpg', $case['lines'][0], 'the first address');
-    pg_assert_contains('https://dead.test/2.jpg', $case['lines'][0], 'the second address');
-    pg_assert_true(count(array_keys($case['asked'], 'https://dead.test/1.jpg')) <= 2, 'one that fails is not asked in every step');
-
-    $case = $a['all_dead'];
-    pg_assert_same(array('done', 1, 25, 1), array($case['status'], $case['steps'], count($case['asked']), count($case['lines'])), 'a dead site is left after 25');
-
-    pg_assert_same(array(25, 30), array($a['product']['asked'], $a['product']['left']), 'a product is written in one step');
-    pg_assert_contains('one text fetches', $a['product']['last']);
 }
