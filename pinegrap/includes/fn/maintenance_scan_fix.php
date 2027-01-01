@@ -338,6 +338,7 @@ function pg_maintenance_scan_fix_state_after(array $state, array $fixed)
 function pg_maintenance_job_server_config()
 {
     $result = pg_server_config_repair(true);
+    $scan_server = pg_server_config_detect_server();
 
     // The status widget renders from a ten-minute cache and would keep
     // reporting the rules as missing until it expired.
@@ -357,9 +358,24 @@ function pg_maintenance_job_server_config()
         $backup = substr($backup, strlen($root));
     }
 
+    // What was written and what the server follows are two things. On nginx
+    // the message above already says that nothing is applied yet.
+    $said = '';
+
+    if ($scan_server !== 'nginx') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
+
+        $asked = pg_server_rules_ask();
+
+        // OpenLiteSpeed may follow the rules it had and not the new ones.
+        $said = ' ' . ((($asked['state'] === 'run') && $result['applied'] && pg_server_config_openlitespeed())
+            ? pg_server_rules_ask_remedy($scan_server)
+            : pg_server_rules_ask_text($asked));
+    }
+
     return array(
         'status'  => 'success',
-        'message' => $result['message'] . (($result['backup'] !== '') ? ' ' . lang(array('string' => 'The previous file was kept as {var:1}.', 'vars' => $backup)) : ''),
+        'message' => $result['message'] . $said . (($result['backup'] !== '') ? ' ' . lang(array('string' => 'The previous file was kept as {var:1}.', 'vars' => $backup)) : ''),
         'summary' => lang('Done'),
     );
 }

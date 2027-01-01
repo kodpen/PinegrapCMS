@@ -346,6 +346,7 @@ function pg_panel_actions()
         // worse than a tile that was never drawn. The two CA bundle jobs are
         // administrator-only and keep the general gate.
         'database_deep_check' => array('file' => 'system.php', 'handler' => 'pg_panel_database_deep_check', 'exempt' => true, 'token' => true, 'write' => true),
+        'server_rules_ask' => array('file' => 'system.php', 'handler' => 'pg_panel_server_rules_ask', 'exempt' => true, 'token' => true, 'write' => false),
         'server_config_repair' => array('file' => 'system.php', 'handler' => 'pg_panel_server_config_repair', 'exempt' => true, 'token' => true, 'write' => true),
         'write_permissions_repair' => array('file' => 'system.php', 'handler' => 'pg_panel_write_permissions_repair', 'exempt' => true, 'token' => true, 'write' => true),
         'purge_cache' => array('file' => 'system.php', 'handler' => 'pg_panel_purge_cache', 'exempt' => true, 'token' => true, 'write' => true),

@@ -102,6 +102,56 @@ function pg_install_ui_copy($sentence, $list, $base)
         . pg_site_copy_rows_html($list, $base);
 }
 
+// The web server does not follow the rules the installer wrote, or was not
+// seen to ($sentence, pg_server_rules_install_notice()): above everything
+// else on the last screen. With the key of "Set up your site" it can be asked
+// again there ($address, the escaped address of that request).
+function pg_install_ui_server_rules($sentence, $key, $address)
+{
+    if ((string) $sentence === '') {
+        return '';
+    }
+
+    $again = '';
+
+    if ((string) $key !== '') {
+        $again = '<div class="mt-2"><button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_install_rules_again"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Check again')) . '</button></div>'
+            . '<script>
+                (function () {
+                    var box = document.getElementById("pg_install_rules");
+                    var button = document.getElementById("pg_install_rules_again");
+
+                    if (!box || !button) { return; }
+
+                    button.addEventListener("click", function () {
+                        var data = new FormData();
+                        data.append("key", ' . json_encode((string) $key) . ');
+                        button.disabled = true;
+
+                        fetch(' . json_encode(html_entity_decode($address, ENT_QUOTES, 'UTF-8')) . ', {method: "POST", body: data, credentials: "same-origin"}).then(function (answer) {
+                            return answer.json();
+                        }).then(function (answer) {
+                            if (answer.status !== "success") { throw new Error(); }
+                            document.getElementById("pg_install_rules_text").textContent = answer.text;
+                            if (!answer.run) { button.disabled = false; return; }
+                            box.className = box.className.replace("theme-warning", "theme-success");
+                            box.querySelector(".bi").className = "bi bi-check-circle-fill";
+                            button.remove();
+                        }).catch(function () {
+                            document.getElementById("pg_install_rules_text").textContent = ' . json_encode(lang('The server could not be asked. System Status on the dashboard asks it again.')) . ';
+                            button.disabled = false;
+                        });
+                    });
+                })();
+            </script>';
+    }
+
+    return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-3 small" id="pg_install_rules">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break"><b>' . h(lang('Web Server Rules')) . '</b><div id="pg_install_rules_text" role="status">' . h($sentence) . '</div>' . $again . '</div>'
+        . '</div>';
+}
+
 // What a restore did with the files that did not come whole with the backup,
 // under the result; the run's list and the Site Log name them too.
 // $lines: label, file names.

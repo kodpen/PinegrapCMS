@@ -15,7 +15,7 @@ module: ini_set, library_functions
 ```php
 pg_time_limit(0);              // never set_time_limit(): includes/fn/ini_set.php
 pg_ini_set('memory_limit', '512M'); // never ini_set()
-pg_ignore_user_abort(true);    // never ignore_user_abort()
+pg_ignore_user_abort(true);    // server-config-litespeed.md
 $pid = function_exists('getmypid') ? getmypid() : uniqid();
 $request['uname'] = function_exists('php_uname') ? php_uname() : PHP_OS;
 ```

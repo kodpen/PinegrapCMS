@@ -2587,6 +2587,7 @@
     "OpenAI product feed (JSON Lines)": "OpenAI-Produktfeed (JSON Lines)",
     "OpenAI, Gemini, Mistral, xAI and others, on your own key. It can be asked after a short test.": "OpenAI, Gemini, Mistral, xAI und andere, mit Ihrem eigenen Schlüssel. Nach einem kurzen Test können Sie ihn fragen.",
     "OpenAPI description": "OpenAPI-Beschreibung",
+    "OpenLiteSpeed reads the rules only when it is started: restart it. If they still do not run, switch on \"Auto Load from .htaccess\" in the Rewrite settings of its virtual host and restart it again.": "OpenLiteSpeed liest die Regeln nur beim Start: Starten Sie den Server neu. Greifen sie dann immer noch nicht, schalten Sie in den Rewrite-Einstellungen des virtuellen Hosts \"Auto Load from .htaccess\" ein und starten Sie ihn noch einmal neu.",
     "OpenRouter keeps no prompts unless you opt in, but passes them to the model's provider, whose own policy applies; its privacy settings can leave out providers that train on them.": "OpenRouter speichert keine Prompts, sofern Sie nicht zustimmen, gibt sie aber an den Anbieter des Modells weiter, für den dessen eigene Richtlinie gilt; in den Datenschutzeinstellungen lassen sich Anbieter ausschließen, die damit trainieren.",
     "OpenSSL is disabled": "OpenSSL ist deaktiviert",
     "OpenStreetMap tiles": "OpenStreetMap-Kacheln",

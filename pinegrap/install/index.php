@@ -84,6 +84,18 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 
 }
 
+// "Check again" on that screen: whether the web server follows the rules by now. See
+// includes/install_server_rules.php.
+if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'server_rules')) {
+
+	define('PG_INSTALL_SERVER_RULES', true);
+
+	require(dirname(__FILE__) . '/../includes/install_server_rules.php');
+
+	exit();
+
+}
+
 // Settings are changed through pg_ini_set(): a host may have disabled ini_set().
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 
@@ -7171,6 +7183,26 @@ else {
 
 		}
 
+		// Whether the web server follows the rules written above: OpenLiteSpeed does not before it
+		// is restarted. Asked at the site's stored address; the command line has no web server.
+		$install_rules_notice = '';
+
+		if ($install_cli == false) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
+
+			$install_rules_base = (string) db_value("SELECT CONCAT(url_scheme, hostname) FROM config");
+
+			$install_rules_notice = pg_server_rules_install_notice(pg_server_rules_ask($install_rules_base), $install_rules_base);
+
+			if ($install_rules_notice !== '') {
+
+				add_install_step(lang('Web Server Rules'), $install_rules_notice, 'warning');
+
+			}
+
+		}
+
 		// Steps of the versions that could not do their work, also those a request before this
 		// one left (install_undone()).
 		$install_undone = install_undone_texts();
@@ -7427,6 +7459,9 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_copy,
 			$install_undone
 		);
+
+		// What the web server does not follow yet stands above everything else.
+		$output_install_result = pg_install_ui_server_rules($install_rules_notice, $install_first_sign_in_key, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=server_rules') . $output_install_result;
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
 		// because the wizard is still on screen and only needs the outcome.
