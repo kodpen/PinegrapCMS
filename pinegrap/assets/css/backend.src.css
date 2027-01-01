@@ -41787,6 +41787,32 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     border-color: currentcolor;
   }
 
+  /* A dot is a fill and nothing else: unread, unsaved, a state beside its
+     word. Each is drawn in the text's colour; one that names a part of a bar
+     by its colour keeps that colour. */
+  :root .pg-unread-dot:not([class*="bg-"]),
+  :root .pg-state-dot,
+  :root .pg-health-dot,
+  :root .pg-site-unsaved-dot,
+  :root .pg-menu-unread::after,
+  :root .pg-menu-live::before,
+  :root .ws-side-dot,
+  :root .ws-status-dot,
+  :root .ws-agent-dot,
+  :root .ws-tab-dot {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .pg-unread-dot[class*="bg-"] {
+    forced-color-adjust: none;
+  }
+  /* Who is online is told by a full mark, who is not by an empty one. */
+  .avatar-status.status-online {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: CanvasText;
+  }
+
   /* A sample of a colour is its fill: the one thing here that keeps the
      author's own. */
   .ws-swatch,

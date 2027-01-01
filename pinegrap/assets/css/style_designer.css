@@ -11405,6 +11405,11 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
         outline: 2px solid Highlight;
         outline-offset: -2px;
     }
+    /* The mark of a page with changes not saved. */
+    .sd-tab-dot {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
     .sd-tab-color,
     .sd-tab-color-dot,
     .sd-theme-row-color,

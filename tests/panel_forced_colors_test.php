@@ -141,6 +141,8 @@ function test_panel_forced_colors_draws_the_looks_own_parts()
 		'button edge' => '/\.pg-button:not\(\.pg-button-ghost, :focus-visible\)[^{]*\{[^}]*outline:\s*1px solid currentcolor;/',
 		'an unchosen card has no tick' => '/\.pg-start-mark > \*\s*\{[^}]*visibility:\s*hidden;/',
 		'the chosen card has one' => '/:has\(:checked\) \.pg-start-mark > \*\s*\{[^}]*visibility:\s*visible;/',
+		'dots are drawn' => '/:root \.pg-unread-dot:not\(\[class\*="bg-"\]\),[^{}]*:root \.pg-site-unsaved-dot,[^{}]*\{\s*forced-color-adjust:\s*none;\s*background-color:\s*CanvasText;/',
+		'an online person has a full mark' => '/\.avatar-status\.status-online\s*\{[^}]*background-color:\s*CanvasText;/',
 		'colour samples keep their colour' => '/\.ws-swatch,[^{}]*\{\s*forced-color-adjust:\s*none;/',
 	);
 	foreach ($expect as $what => $pattern) {
