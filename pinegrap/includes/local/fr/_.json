@@ -1257,7 +1257,7 @@
     "{var:1} cannot answer right now.": "{var:1} ne peut pas répondre pour le moment.",
     "{var:1} cannot answer yet: {var:2}": "{var:1} ne peut pas encore répondre : {var:2}",
     "{var:1} cannot be asked about one payment. Look at it on its own screen, then say here what you saw.": "{var:1} ne peut pas être interrogé sur un paiement précis. Regardez-le sur son propre écran, puis dites ici ce que vous avez vu.",
-    "{var:1} cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.": "{var:1} ne peut pas être interrogé dans ce canal. La personne qui gère le canal peut l'autoriser dans le menu du canal.",
+    "{var:1} cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.": "{var:1} ne peut pas être interrogé dans ce canal. La personne qui gère le canal peut l’autoriser dans le menu du canal.",
     "{var:1} cannot be before today.": "{var:1} ne peut pas être antérieur à aujourd’hui.",
     "{var:1} cannot be before {var:2}.": "{var:1} ne peut pas précéder {var:2}.",
     "{var:1} cannot be changed. The fields are: {var:2}.": "{var:1} ne peut pas être modifié. Les champs sont : {var:2}.",
