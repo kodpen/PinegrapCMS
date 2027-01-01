@@ -20,6 +20,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
 
 // The customer's carts that wait for the store, newest payment first: order
