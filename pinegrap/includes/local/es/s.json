@@ -4191,6 +4191,7 @@
     "Shown on the home screen when the panel is installed as an application. The picture is fitted whole onto a square, so nothing is cropped; a square picture of at least 512x512 looks best.": "Se muestra en la pantalla de inicio cuando el panel está instalado como aplicación. La imagen se ajusta entera a un cuadrado, así que no se recorta nada; queda mejor una imagen cuadrada de al menos 512x512.",
     "Shown on the map and in the Pages window.": "Se muestra en el mapa y en la ventana Páginas.",
     "Shown on the programme's page.": "Se muestra en la página del programa.",
+    "Shown on the site, or written by the team for it": "Se muestra en el sitio o lo escribió el equipo para él",
     "Shown on the site: {var:1}": "Se muestra en el sitio: {var:1}",
     "Shown on this page once the form is sent, when no next page is chosen. Empty: the sentence shown in grey.": "Se muestra en esta página una vez enviado el formulario, cuando no se ha elegido una página siguiente. Vacío: la frase que aparece en gris.",
     "Shown once": "Se muestra una vez",

@@ -2016,6 +2016,8 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
  */
 function pg_privacy_rule_orders_run(array $ids, $apply, $work)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
     $returns = pg_schema_has('order_returns', 'order_id') ? _pg_privacy_export_ids(db_values("SELECT id FROM order_returns WHERE order_id IN (" . implode(', ', array_map('intval', $ids)) . ")")) : array();
 
     return pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => $ids, 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries('orders'));
