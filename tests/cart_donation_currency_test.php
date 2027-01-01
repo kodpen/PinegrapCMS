@@ -43,5 +43,5 @@ function test_cart_donation_handlers_pass_the_stored_amount()
 
 	pg_assert_contains("pg_market_cart_typed_minor(\$donation_amount, \$order_item['price'])", file_get_contents($root . 'shopping_cart.php'), 'shopping_cart.php');
 	pg_assert_contains("pg_market_cart_typed_minor(\$donation_amount, \$order_item['price'])", file_get_contents($root . 'express_order.php'), 'express_order.php');
-	pg_assert_contains('pg_market_cart_typed_minor($amount, $owns[\'price\'])', file_get_contents($root . 'cart_action.php'), 'cart_action.php');
+	pg_assert_contains('pg_market_cart_typed_minor($amount, $owns[\'price\'])', file_get_contents($root . 'includes/fn/cart_posted_lines.php'), 'the designed cart');
 }

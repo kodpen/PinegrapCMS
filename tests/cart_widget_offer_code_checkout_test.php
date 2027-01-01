@@ -48,14 +48,41 @@ function test_cart_widget_offer_code_box_is_in_the_cart_form()
 	pg_assert_true((bool)preg_match('~<button[^>]*name="submit_special_offer_code"[^>]*form="pg-cart-form-w9"[^>]*formnovalidate~', $html), 'the Apply button');
 }
 
-// A design's own button sends only the form around it: the box stays there.
-function test_cart_widget_offer_code_box_stays_with_an_own_button()
+function _pcoc_own_button($attrs)
 {
-	$own  = array('type' => 'semantic', 'props' => array('tag' => 'button', '_attrs' => array(array('name' => 'name', 'value' => 'submit_special_offer_code'))), 'children' => array());
-	$html = _pcoc_form_html($own);
+	$list = array();
+	foreach ($attrs as $name => $value) {
+		$list[] = array('name' => $name, 'value' => $value);
+	}
 
-	pg_assert_contains('name="special_offer_code"', $html);
-	pg_assert_true(strpos($html, 'pg-cart-form-w9') === false, 'nothing moved to the cart form');
+	return array('type' => 'semantic', 'props' => array('tag' => 'button', '_attrs' => $list), 'children' => array());
+}
+
+// A plain <button> of the design sends the cart form too, with the
+// quantities just typed in it.
+function test_cart_widget_offer_code_own_button_sends_the_cart_form()
+{
+	foreach (array(array('name' => 'submit_special_offer_code'), array('type' => 'submit', 'class' => 'x'), array()) as $attrs) {
+		$html = _pcoc_form_html(_pcoc_own_button($attrs));
+
+		pg_assert_contains('name="special_offer_codes[]"', $html);
+		pg_assert_true((bool)preg_match('~<button[^>]*type="submit"[^>]*name="submit_special_offer_code"[^>]*form="pg-cart-form-w9"[^>]*formnovalidate~', $html), 'the button');
+	}
+}
+
+// A button that does something else, or one in custom HTML, cannot be told to:
+// the box stays in the form around it.
+function test_cart_widget_offer_code_box_stays_without_an_apply_button()
+{
+	foreach (array(array('type' => 'button'), array('name' => 'other'), array('formaction' => '/x')) as $attrs) {
+		$html = _pcoc_form_html(_pcoc_own_button($attrs));
+
+		pg_assert_contains('name="special_offer_code"', $html);
+		pg_assert_true(strpos($html, 'pg-cart-form-w9') === false, 'nothing moved to the cart form');
+	}
+
+	$written = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '<button name="submit_special_offer_code">Go</button>'), 'children' => array());
+	pg_assert_contains('name="special_offer_code"', _pcoc_form_html($written));
 }
 
 // The token's box, and the form's own first button for Enter.

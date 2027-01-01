@@ -556,6 +556,10 @@ function get_express_order_content($properties) {
                 </script>';
         }
 
+        // The remove links take the quantities just typed along.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+        $system .= pg_cart_remove_link_script();
+
         $system .=
             '<script>
                 software.init_country({

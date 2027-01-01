@@ -15,6 +15,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+
 // The software's wording of a button label, in the language the page is drawn
 // in and in the site's source language: a cart saved in the designer carries
 // the source wording, and a page served in another language still has to
@@ -307,14 +309,36 @@ function pg_cart_posted_offer_code($post, $stored)
 }
 
 /**
- * Whether a part of the cart tree holds the wired Apply button of the offer
- * code box. Pure.
+ * Whether a <button> of a design sends the offer code form it stands in: one
+ * the designer wrote and bound to nothing. One that goes to another address
+ * or carries a name of its own does that design's work and is left alone.
+ * Pure.
+ */
+function _pg_cart_own_apply_button($node)
+{
+    if (!is_array($node) || ($node['type'] ?? '') !== 'semantic'
+        || strtolower((string)($node['props']['tag'] ?? '')) !== 'button'
+        || !empty($node['props']['_bindings']['action'])) return false;
+    foreach ((array)($node['props']['_attrs'] ?? array()) as $attr) {
+        $name  = is_array($attr) ? strtolower((string)($attr['name'] ?? '')) : '';
+        $value = is_array($attr) ? (string)($attr['value'] ?? '') : '';
+        if ($name === 'type' && in_array(strtolower($value), array('button', 'reset'), true)) return false;
+        if ($name === 'name' && $value !== '' && $value !== 'submit_special_offer_code') return false;
+        if (in_array($name, array('form', 'formaction', 'formmethod'), true)) return false;
+    }
+    return true;
+}
+
+/**
+ * Whether a part of the cart tree holds an Apply button of the offer code box
+ * that can send the cart form. Pure.
  */
 function _pg_cart_has_apply_button($node)
 {
     if (!is_array($node)) return false;
     if (($node['type'] ?? '') === 'component' && ($node['props']['componentType'] ?? '') === 'btn'
         && ($node['props']['_bindings']['action'] ?? '') === 'apply_coupon') return true;
+    if (_pg_cart_own_apply_button($node)) return true;
     foreach ((array)($node['children'] ?? array()) as $child) {
         if (_pg_cart_has_apply_button($child)) return true;
     }
@@ -627,9 +651,11 @@ function _apply_shopping_cart_bindings(&$node, $context)
             if (!isset($node['children']) || !is_array($node['children'])) $node['children'] = array();
             array_unshift($node['children'], $hidden_node);
         }
-        // Its box and Apply button belong to the cart form (below). With a
-        // button of the design's own the box stays in this form, the only
-        // one that button sends.
+        // Its box and Apply button belong to the cart form (below), so the
+        // quantities just typed go with the code. Without a button that can
+        // be told so (one written in custom HTML) the box stays in this form,
+        // the only one that button sends.
+        $context['coupon_form_inside'] = true;
         if (!_pg_cart_has_apply_button($node)) $context['coupon_own_form'] = true;
     }
 
@@ -672,6 +698,19 @@ function _apply_shopping_cart_bindings(&$node, $context)
         && pg_cart_section_token($bindings['section']) !== '') {
         pg_cart_fill_section_box($node, pg_cart_section_token($bindings['section']));
         return;
+    }
+
+    // A plain <button> of the design in the offer code form: Apply as well.
+    if (!empty($context['coupon_form_inside']) && _pg_cart_own_apply_button($node)) {
+        $kept = array();
+        foreach ((array)($node['props']['_attrs'] ?? array()) as $a) {
+            if (is_array($a) && isset($a['name']) && !in_array(strtolower($a['name']), array('type', 'name', 'value', 'formnovalidate'), true)) $kept[] = $a;
+        }
+        foreach (array('type' => 'submit', 'name' => 'submit_special_offer_code', 'value' => '1',
+                'form' => isset($context['cart_form_id']) ? $context['cart_form_id'] : '', 'formnovalidate' => '') as $_name => $_value) {
+            $kept[] = array('name' => $_name, 'value' => $_value);
+        }
+        $node['props']['_attrs'] = $kept;
     }
 
     // ── Component btn: apply_coupon ──────────────────────────────────────
@@ -1709,6 +1748,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                       // Where "Proceed to Checkout" continues once the cart
                       // is saved (cart_action.php, submit_checkout).
                       . '<input type="hidden" name="checkout_to" value="' . h($checkout_url) . '">'
+                      // What the boxes were drawn with: Apply writes only
+                      // the ones that came back changed.
+                      . pg_cart_boxes_drawn_html($items, function ($item) {
+                          return pg_format_input_amount(pg_visitor_amount((int)$item['line_cents'] / 100));
+                      })
                       . '</form>';
     // Update button HTML — submits through the cart form via form="..." attr.
     // w-100 so it fills the d-grid container in the default layout (designer
@@ -2198,7 +2242,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $rendered = str_replace('<!--pg-applied-offers-placeholder-->', pg_sw_box_mark('offers', $applied_offers_html), $rendered);
         }
         $rendered = _pg_sw_resolve_visibility(pg_sw_box_auto('offers', $applied_offers_html) . $rendered, $_cart_layout_flags);
-        return _pg_widget_layout_css_once() . $update_form_html . $rendered . _pg_qty_stepper_inline_js() . _pg_remove_from_cart_inline_js();
+        return _pg_widget_layout_css_once() . $update_form_html . $rendered . _pg_qty_stepper_inline_js() . pg_cart_remove_link_script();
     }
 
     $static_html = pg_sw_fill_longest($static_html, $static_values);
@@ -2238,7 +2282,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     $body = _pg_sw_resolve_visibility($body, $_cart_layout_flags);
-    return _pg_widget_layout_css_once() . $update_form_html . $body . _pg_qty_stepper_inline_js() . _pg_remove_from_cart_inline_js();
+    return _pg_widget_layout_css_once() . $update_form_html . $body . _pg_qty_stepper_inline_js() . pg_cart_remove_link_script();
 }
 
 /**
@@ -4039,7 +4083,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                . _pg_eo_modal_relocate_inline_js()
                . _pg_eo_terms_accept_inline_js()
                . _pg_eo_address_inline_js()
-               . _pg_remove_from_cart_inline_js()
+               . pg_cart_remove_link_script()
                . pg_payment_button_script(array_keys(array_filter(pg_payment_builtin_switches())), $form_id);
 
     // ── Wrap everything in the form ──────────────────────────────────────────
@@ -5876,35 +5920,6 @@ function pg_cart_quick_add_html($label, $options, $needs_qty, $needs_amt, $recip
       .     '<div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">' . h(lang('Add')) . '</button></div>'
       .   '</div>'
       . '</form>';
-}
-
-// ── Inline JS: remove-from-cart click handler (universal action binding) ──
-// When the designer wires `_bindings.action='remove_from_cart'` on a non-<a>
-// element (button, span, div), the action-binding walker stamps
-// `data-pg-remove-href="^^__item_remove_url^^"` on it. The per-row token
-// substitution swaps in the real URL, then this delegated click handler
-// navigates the page to that URL on click. For real <a> elements the
-// walker sets href directly and this handler is a no-op (anchor handles
-// its own navigation).
-function _pg_remove_from_cart_inline_js()
-{
-    if (defined('PG_REMOVE_FROM_CART_JS_EMITTED')) return '';
-    define('PG_REMOVE_FROM_CART_JS_EMITTED', true);
-    return <<<'HTML'
-<script>
-(function(){
-    if (window.__pgRemoveFromCart) return; window.__pgRemoveFromCart = 1;
-    document.addEventListener('click', function(e){
-        var t = e.target && e.target.closest && e.target.closest('[data-pg-remove-href]');
-        if (!t) return;
-        var url = t.getAttribute('data-pg-remove-href');
-        if (!url || url === '#') return;
-        e.preventDefault();
-        window.location.href = url;
-    });
-})();
-</script>
-HTML;
 }
 
 // ── Inline JS: relocate any .modal inside the EO form out to <body> ─────
