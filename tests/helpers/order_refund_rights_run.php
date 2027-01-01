@@ -299,6 +299,9 @@ function pg_order_cancel_lock($order_id)
 }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
 
 foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));

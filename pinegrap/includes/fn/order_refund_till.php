@@ -173,19 +173,23 @@ function pg_order_refund_till_value($order_id, array $source, array $quantities,
  * @param int   $amount     what the chosen lines come to
  * @return array cents (what is given), remaining (the most that could be),
  *               part (pg_return_refund_most() of a sale not paid in full,
- *               else null)
+ *               else null), paid_back (pg_order_refund_open())
  */
 function pg_order_refund_till_money(array $order, array $source, array $quantities, $amount)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
     $order_id = (int) $order['id'];
-    $remaining = max(0, pg_order_refund_remaining($order));
+    $open = pg_order_refund_open($order);
+    $remaining = $open['left'];
     $money = pg_return_part_received($order);
 
     if ($money === null) {
-        return array('cents' => min(max(0, (int) $amount), $remaining), 'remaining' => $remaining, 'part' => null);
+        return array('cents' => min(max(0, (int) $amount), $remaining), 'remaining' => $remaining, 'part' => null, 'paid_back' => $open['paid_back']);
     }
+
+    // Of what was collected, the ERP card's payment back is gone as a refund is.
+    $order['refunded_amount'] = (int) round((float) ($order['refunded_amount'] ?? 0)) + $open['paid_back'];
 
     $money += array(
         'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")),
@@ -195,7 +199,7 @@ function pg_order_refund_till_money(array $order, array $source, array $quantiti
     $part = pg_return_refund_most($order, $money, max($value, (int) $money['returned']));
     $remaining = min($remaining, pg_order_money_kept($part['remaining'], 0, pg_order_exchanged_away($order))[0]);
 
-    return array('cents' => min(max(0, (int) $amount), $remaining), 'remaining' => $remaining, 'part' => $part);
+    return array('cents' => min(max(0, (int) $amount), $remaining), 'remaining' => $remaining, 'part' => $part, 'paid_back' => $open['paid_back']);
 }
 
 /**
@@ -215,7 +219,7 @@ function pg_order_refund_till_texts(array $order, array $money, $amount)
 
     if (($money['part'] !== null) && ((int) $money['part']['received'] <= 0)) {
         $texts[] = lang('No payment is recorded for this sale, so no money is given back: the lines come off what is owed. If it was paid, record its receipt first.');
-    } elseif (($money['part'] !== null) && ($cents < (int) $amount)) {
+    } elseif (($money['part'] !== null) && ($cents < (int) $amount) && ((int) ($money['paid_back'] ?? 0) <= 0)) {
         $texts[] = lang(array(
             'string' => '{var:1} was collected for this sale and what the buyer keeps comes to {var:2}, so {var:3} is given back. The rest of the lines comes off what is owed.',
             'vars'   => array(pg_order_money($order, (int) $money['part']['received']), pg_order_money($order, (int) $money['part']['kept']), pg_order_money($order, $cents))));

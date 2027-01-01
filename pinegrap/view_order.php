@@ -2297,12 +2297,15 @@ if (!$_POST) {
     $refund_offer = pg_payment_provider_refund_offer($head_order);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $exchanged_away_cents = pg_order_exchanged_away($head_order);
-    $refund_remaining_cents = pg_order_money_asked($head_order) - $refunded_amount_cents - $exchanged_away_cents;
+    $refund_open = pg_order_refund_open(array('id' => (int) $id) + $head_order);
+    $refund_remaining_cents = $refund_open['left'];
+    // All of the money went back from the ERP card: the window only says so.
+    $refund_all_back = ($refund_remaining_cents <= 0) && ($refund_open['paid_back'] > 0);
     $refund_offered = ($refund_offer['service'] !== '')
         && $transaction_id
         && ($status != 'cancelled')
         && ($status != 'incomplete')
-        && ($refund_remaining_cents > 0);
+        && (($refund_remaining_cents > 0) || $refund_all_back);
 
     // A refund attempt without a clear answer holds back every other one, so
     // the note about it stands in the button's place.
@@ -2349,7 +2352,9 @@ if (!$_POST) {
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
-    if ($refund_offered && ($refund_till === null) && ($refund_offer['driver'] === '')) {
+    if ($refund_offered && ($refund_till === null) && $refund_all_back) {
+        $output_payment_refund_modal = pg_order_refund_paid_back_dialog($head_order, $refund_open);
+    } elseif ($refund_offered && ($refund_till === null) && ($refund_offer['driver'] === '')) {
         $output_payment_refund_modal = pg_payment_provider_elsewhere_dialog($head_order, ((int) $user['role'] <= 2)
             ? pg_payment_gateway_connections_url(pg_payment_provider_page(pg_payment_provider_known($head_order))) : '');
     } elseif ($refund_offered) {
@@ -2475,7 +2480,7 @@ if (!$_POST) {
                             <div class="dialog-body">
                                 ' . ($refunded_amount_cents > 0 ?
                                     '<p class="fg-secondary small">' . lang('Total Refunded') . ': ' . $refund_refunded_formatted . '</p>'
-                                : '') . (($refund_reopen && $liveform->check_field_error('refund_qty'))
+                                : '') . (($refund_open['paid_back'] > 0) ? '<p class="fg-secondary small">' . h(pg_order_refund_paid_back_text($head_order, $refund_open, false)) . '</p>' : '') . (($refund_reopen && $liveform->check_field_error('refund_qty'))
                                     ? '<div class="alert theme-danger small py-3" role="alert">' . implode(' ', $liveform->get_errors()) . '</div>'
                                 : '') . $output_payment_refund_body . '
                                 ' . $output_refund_booking . '

@@ -75,7 +75,7 @@ function pg_return_rest_left(array $return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || ((int) ($plan['paid_back'] ?? 0) > 0)
+    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_by_hand($plan)
         || (pg_return_refund_less_worth($plan) <= 0)) {
         return 0;
     }
@@ -97,10 +97,24 @@ function pg_return_rest_waits(array $return)
 }
 
 /**
+ * Whether the rest of a return is left to a person: its order's ERP card holds
+ * money paid back beyond the refunds the order counts, and no refund of the
+ * order writes a payment of its own (pg_order_auto_receipt_follows()).
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @return bool
+ */
+function pg_return_rest_by_hand(array $plan)
+{
+    return ((int) ($plan['paid_back'] ?? 0) > 0)
+        && !pg_order_auto_receipt_follows((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $plan['order']['id'] . "'"));
+}
+
+/**
  * Why a return with a rest gives none of it: its order's ERP card holds money
- * paid back beyond the refunds the order counts. A refund made beside such a
- * payment would be read as recorded by it, and the same money could go out
- * once more. A payment that only records a refund closes nothing. The till's own
+ * paid back by a person, and the payments of this order are recorded by hand,
+ * those of its refunds as well (pg_return_rest_by_hand()). A payment that only
+ * records a refund closes nothing. The till's own
  * payment for a refund that came back is not by hand: it waits to be sent again.
  *
  * @param array $return a row of order_returns
@@ -115,7 +129,7 @@ function pg_return_rest_by_hand_text(array $return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    if (((int) ($plan['paid_back'] ?? 0) <= 0) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_waits($loaded)) {
+    if (($plan === null) || !pg_return_rest_by_hand($plan) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_waits($loaded)) {
         return '';
     }
 

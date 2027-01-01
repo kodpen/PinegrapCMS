@@ -896,12 +896,11 @@ function pg_refund_attempt_to_send_again(array $order, $return_id = 0)
         return null;
     }
 
-    // What a return paid, and what this order's returns paid others with, is
-    // not the payment service's to give back.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-    $left = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
+    // What a return paid, what this order's returns paid others with and what
+    // its ERP card paid back is not the payment service's to give back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
-    return ((int) $attempt['amount'] <= $left) ? $attempt : null;
+    return ((int) $attempt['amount'] <= pg_order_refund_remaining($order)) ? $attempt : null;
 }
 
 /**

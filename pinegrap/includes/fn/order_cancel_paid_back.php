@@ -47,8 +47,8 @@ function pg_order_cancel_plan_paid_back(array $plan, $sent)
  * The payment money an order can still give back once the money its ERP card
  * paid back ("Refund of the money") is taken off: such a payment moves no
  * orders.refunded_amount. One that records a refund the order counts already
- * comes off once (pg_credit_refund_sent_part()). The one measure of a cancel
- * and of the rest of a return, by the figure the order's Refund Pending banner
+ * comes off once (pg_credit_refund_sent_part()). The one measure of a cancel,
+ * of a refund (pg_order_refund_open()) and of the rest of a return, by the figure the order's Refund Pending banner
  * names (pg_credit_refund_cancel_owed()).
  *
  * @param array $order orders row with its id and refunded_amount
@@ -61,6 +61,55 @@ function pg_order_refund_left(array $order, $left)
     $back = (int) pg_credit_refund_cancel_owed($order, array('payment' => $left, 'gift_card' => 0, 'total' => $left))['sent'];
 
     return array('left' => $left - $back, 'paid_back' => $back);
+}
+
+/**
+ * Why an order has less to refund than was paid, or nothing: the sum its ERP
+ * card paid back. The sum alone, as the till, the account and the document are
+ * the ERP's.
+ *
+ * @param array $order orders row
+ * @param array $open  pg_order_refund_open()
+ * @param bool  $most  name what is left too
+ * @return string plain text, '' when nothing was paid back
+ */
+function pg_order_refund_paid_back_text(array $order, array $open, $most = true)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+
+    $text = pg_order_erp_paid_back_text((int) $open['paid_back'], pg_order_money($order, (int) $open['paid_back']));
+
+    if (($text === '') || ((int) $open['left'] <= 0)) {
+        return ($text === '') ? '' : $text . ' ' . lang('There is nothing left to refund on this order.');
+    }
+
+    return $most ? $text . ' ' . lang(array('string' => 'At most {var:1} can still be refunded.', 'vars' => array(pg_order_money($order, (int) $open['left'])))) : $text;
+}
+
+/**
+ * View Order's refund window of an order whose money all went back from its
+ * ERP card: no amount and no button, only why.
+ *
+ * @param array $order orders row
+ * @param array $open  pg_order_refund_open()
+ * @return string HTML
+ */
+function pg_order_refund_paid_back_dialog(array $order, array $open)
+{
+    return
+        '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
+            <div class="dialog-header">
+                <h5 class="dialog-title" id="payment-refund-modal-label">' . h(lang('Payment Refund')) . '</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+            </div>
+            <div class="dialog-body">
+                <p class="mb-3">' . h(pg_order_refund_paid_back_text($order, $open)) . '</p>
+                <p class="small fg-secondary mb-0">' . h(lang('Goods that come back are recorded with Record a Return instead.')) . '</p>
+            </div>
+            <div class="dialog-footer">
+                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Close')) . '</button>
+            </div>
+        </dialog>';
 }
 
 /**

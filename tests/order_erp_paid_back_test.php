@@ -34,7 +34,8 @@ function erp_base_currency() { return 'USD'; }
 function erp_order_invoice_currency($order, $base) { return array('currency' => $order['charged_currency'] ?: $base, 'rate' => 1.1); }
 function erp_store_credit_receipts($id, $currency, $rate) { return array(5 => array('out' => $GLOBALS['facts']['own'][$currency] ?? 0)); }
 function erp_store_credit_refunded($id) { return $GLOBALS['facts']['credit'] ?? 0; }
-function pg_credit_refund_sent_part($out, $refunded, $credit, $owed) { return max(0, min($owed, $out - max(0, $refunded - max(0, $credit)))); }
+function erp_order_paid_back_apart($order, $currency, $rate) { return array('apart' => $GLOBALS['facts']['apart'] ?? 0, 'waits' => 0); }
+function pg_credit_refund_sent_part($out, $refunded, $credit, $owed, $told) { return max(0, min($owed, max($told['apart'], $out - max(0, $refunded - max(0, $credit))))); }
 RUN;
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
 	$source = preg_replace(array('/^<\?php/', '/^\s*require_once\(.*\);\s*$/m'), '', $source);
@@ -54,6 +55,7 @@ function test_order_erp_paid_back_counts_what_the_order_does_not()
 	pg_assert_same('0', order_erp_paid_back_test_amount(array('any' => false, 'back' => $usd(3995))), 'no payment out: the ERP is not asked');
 	pg_assert_same('0', order_erp_paid_back_test_amount(array('back' => $usd(0))), 'an order without an invoice');
 	pg_assert_same('0', order_erp_paid_back_test_amount(array('back' => $usd(3995)), array('refunded_amount' => 3995)), 'the payment records a refund the order counts');
+	pg_assert_same('3995', order_erp_paid_back_test_amount(array('back' => $usd(3995), 'apart' => 3995), array('refunded_amount' => 3995)), 'a refund made after the payment, which no till shows yet');
 	pg_assert_same('2000', order_erp_paid_back_test_amount(array('back' => $usd(5995)), array('refunded_amount' => 3995)), 'a refund and a payment beyond it');
 	pg_assert_same('3995', order_erp_paid_back_test_amount(array('back' => $usd(3995), 'credit' => 1000), array('refunded_amount' => 1000)), 'store credit is no payment out');
 }

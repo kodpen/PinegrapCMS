@@ -124,6 +124,9 @@ function pg_order_cancel_lock($order_id) { return true; }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_mail_address($order_id) { return 'buyer@example.test'; }
 function pg_order_refund_mail_send($order, $cents, $lines = array(), $message = '') { S::$mails[] = array($cents, array_column($lines, 'quantity', 'name')); return array('mailed' => true, 'error' => ''); }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
 // The rights have stories of their own (order_refund_rights_run.php).
 function pg_order_refund_rights_back($order_id, $units, $return = null) {}
 function pg_order_cancellation_mails_customer($order) { return true; }
