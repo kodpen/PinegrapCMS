@@ -264,6 +264,7 @@
     "Last purchase: {var:1}": "Son alış: {var:1}",
     "Last quarter": "Son dördün",
     "Last question": "Son soru",
+    "Last ran at {var:1}": "Son çalışma: {var:1}",
     "Last read": "Son okuma",
     "Last read {var:1}": "Son okuma: {var:1}",
     "Last read {var:1} by {var:2}, from {var:3}": "Son okuma: {var:1} · {var:2} · IP {var:3}",

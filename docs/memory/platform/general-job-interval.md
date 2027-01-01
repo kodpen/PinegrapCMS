@@ -18,7 +18,7 @@ module: cron, maintenance_settings_fold
 - 0, not known: fewer than four runs, gaps under 45 s (clicks), no majority, or a job silent for longer than three of its intervals (ten minutes at least). After a changed schedule line the new interval shows once it holds the majority of the ten runs.
 
 ## Where is it said?
-- The closed Scheduled jobs row and the open card's line under the command say the same words, `pg_maintenance_cron_pace()`: "Runs every 15 minutes", or "Runs, last at 14:05" where it is not known.
+- The closed Scheduled jobs row and the open card's line under the command say the same words, `pg_maintenance_cron_pace()`: "Runs every 15 minutes", or "Last ran at 14:05" where it is not known.
 - System Status and `GET /meta` name the last run and whether it is late, no interval: nothing there to contradict. "Stopped" keeps its two hours (`stale_after`).
 
 Related: docs/memory/platform/cron-jobs-start-together.md, docs/memory/platform/cron-start-wait.md, docs/memory/core/mail-queue-hourly-job.md, docs/memory/ui/settings-maintenance.md

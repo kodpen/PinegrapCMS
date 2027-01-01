@@ -258,8 +258,8 @@ function pg_maintenance_cron_interval(array $runs, $now)
 }
 
 /**
- * How often the general job runs, in words; when it last ran where the
- * interval is not known.
+ * How often the general job runs, in words; where the interval is not known,
+ * when it last ran (the row's pill says that it runs).
  *
  * @param int    $interval  pg_maintenance_cron_interval()
  * @param int    $ran_at
@@ -273,7 +273,7 @@ function pg_maintenance_cron_pace($interval, $ran_at, $now, $time_code = 'H:i', 
     $minutes = (int) round((int) $interval / 60);
 
     if ($minutes < 1) {
-        return lang(array('string' => 'Runs, last at {var:1}', 'vars' => pg_maintenance_fold_time($ran_at, $now, $time_code, $date_code)));
+        return lang(array('string' => 'Last ran at {var:1}', 'vars' => pg_maintenance_fold_time($ran_at, $now, $time_code, $date_code)));
     }
 
     if ($minutes === 1) {

@@ -3339,7 +3339,6 @@
     "Runs with the site's account, as you have not connected your own.": "Kendi hesabınızı bağlamadığınız için sitenin hesabıyla çalışır.",
     "Runs with the site's connection.": "Sitenin bağlantısıyla çalışır.",
     "Runs with your own account on @{var:1}.": "@{var:1} üzerinde kendi hesabınızla çalışır.",
-    "Runs, last at {var:1}": "Çalışıyor, son çalışma: {var:1}",
     "Runs, open evenings, collection days and talks. Every event is free to join; signing up tells us how many to expect.": "Koşular, tanışma akşamları, toplama günleri ve söyleşiler. Her etkinliğe katılım ücretsizdir; kaydınız kaç kişi bekleyeceğimizi bize söyler.",
     "Runs, open evenings, collection days and talks: the coming dates and how to join us.": "Koşular, tanışma akşamları, toplama günleri ve söyleşiler: yaklaşan tarihler ve bize nasıl katılacağınız.",
     "Ruscus": "Ruskus",

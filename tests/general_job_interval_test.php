@@ -153,7 +153,7 @@ function test_general_job_card_says_the_measured_interval()
 	pg_assert_same('Runs every 15 minutes · 6 jobs with it', $line(900));
 	pg_assert_same('Runs every 90 minutes · 6 jobs with it', $line(5400));
 	pg_assert_same('Runs every hour · 6 jobs with it', $line(3600));
-	pg_assert_same('Runs, last at 14:05 · 6 jobs with it', $line(0), 'the interval is not known');
+	pg_assert_same('Last ran at 14:05 · 6 jobs with it', $line(0), 'the interval is not known');
 }
 
 // The runs the card measures: kept in cron_runs, all moved in one write.
