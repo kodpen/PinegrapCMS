@@ -24,7 +24,7 @@ module: order_refund_attempts
 - A gift card used meanwhile stays; the others stop.
 
 ## What if the service gives back less than was asked?
-- The sum it names is booked, kept on the attempt and told (`pg_order_refund_given()`, #24053); the rest can be refunded again. Before, the asked sum was booked. A return's refund still books the asked one.
+- The sum it names is booked, kept on the attempt and told (`pg_order_refund_given()`, #24053); the rest can be refunded again. Before, the asked sum was booked. A return's refund does the same since #24095: [[order-returns-refund-given-less]].
 
 ## What of a refund the service accepted and that failed there later?
 - `refund-came-back.md`.
