@@ -169,6 +169,7 @@ function form_reply_test_classes()
 		'includes/workspace/assist_names.php'            => 'by_id',
 		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
 		'includes/workspace/change_open.php'             => 'by_id',
+		'includes/workspace/change_screen_warning.php'   => 'by_id',
 		'includes/workspace/scheduled.php'               => 'waiting',
 		'includes/workspace/site_keeper_own_draft.php'   => 'meets',
 		'job.php'                                        => 'waiting',
