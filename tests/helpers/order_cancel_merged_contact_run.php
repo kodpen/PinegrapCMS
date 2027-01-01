@@ -321,6 +321,38 @@ foreach (array('three_own' => 60, 'three_other' => 200) as $name => $other) {
 	$out[$name] = cancel(5);
 }
 
+// The sale is the account's own (contact 30) and the membership of the
+// contact merged into it runs longer: the days it sold fell away. So did
+// those of a sale an earlier merge brought.
+foreach (array('own' => 30, 'own_site' => 30, 'brought' => 2) as $name => $contact) {
+	shop(array('status' => 'incomplete', 'joins' => 95));
+	order(6, $contact, array('type' => ($name === 'own_site') ? 'site' : 'local', 'user_id' => ($name === 'own_site') ? 7 : 1));
+
+	if ($contact !== 30) {
+		merge(30, array($contact), -20);
+	}
+
+	db_q("INSERT INTO contacts VALUES (4, 'ada@example.test', 'Ada', 'Holder', '', 'M-4', ?)", array(day(200)));
+	merge(30, array(4));
+	$out['dropped'][$name] = array(box(6)[1], cancel(6)[2], restore(6)[2]);
+}
+
+// It counts for nothing beside a later one either, which goes back whole.
+shop(array('status' => 'incomplete'));
+order(6, 30, array('type' => 'local', 'user_id' => 1, 'quantity' => 20));
+db_q("INSERT INTO contacts VALUES (4, 'ada@example.test', 'Ada', 'Holder', '', 'M-4', ?)", array(day(200)));
+merge(30, array(4));
+order(7, 30, array('type' => 'local', 'user_id' => 1, 'at' => -1));
+$out['dropped']['beside'] = cancel(7)[2];
+
+// A sale made after the merge, and a line that opened after it.
+shop(array('status' => 'incomplete'));
+order(6, 30, array('type' => 'local', 'user_id' => 1, 'at' => -5));
+order(7, 30, array('type' => 'local', 'user_id' => 1, 'access_from' => day(-5)));
+db_q("INSERT INTO contacts VALUES (4, 'ada@example.test', 'Ada', 'Holder', '', 'M-4', ?)", array(day(200)));
+merge(30, array(4));
+$out['dropped']['after'] = array(cancel(6)[2], cancel(7)[2]);
+
 // Whose sales date a course.
 shop();
 merge(30, array(2));

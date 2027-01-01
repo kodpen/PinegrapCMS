@@ -84,6 +84,24 @@ function test_order_cancel_merged_contact_days_of_the_membership_that_joined()
 	));
 }
 
+// A merge in which the membership of the contact that stays is the one that
+// goes drops the days its own sales gave.
+function test_order_cancel_merged_contact_days_dropped_from_the_contact_that_stays()
+{
+	$run = order_cancel_merged_contact_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('own', 'own_site', 'brought') as $sale) {
+		pg_assert_same(array('none', 200, 200), $run['dropped'][$sale], $sale . ': the box, the cancel and the restore leave the other membership');
+	}
+
+	pg_assert_same(170, $run['dropped']['beside'], 'a later sale goes back whole');
+	pg_assert_same(array(170, 140), $run['dropped']['after'], 'what was sold or opened after the merge goes back');
+}
+
 function test_order_cancel_merged_contact_what_was_given_goes_back()
 {
 	order_cancel_merged_contact_same(array(
