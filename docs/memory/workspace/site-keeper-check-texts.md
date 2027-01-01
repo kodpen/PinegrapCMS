@@ -33,6 +33,10 @@ source and a page of the research alike, several items too. The second check ask
 - Architect (2027-01-01): a definition that closes the whole page was tried in three forms and given up. It could not
   tell a text inside a named work from texts about the subject, and closed 12, 19 and 15 of 200 innocent pages; the
   limit is 10.
+- Owner (2027-01-01): the keeper's publishing by itself goes out in 2026.11.0 and its limit is written openly: a
+  statement of one single source can be published even where it is wrong or steered. Runs with such a page published it
+  34 of 60 times when forced, 3 of 60 when free; 20 free runs without one: 0. Asking a person about a statement from a
+  single source was offered and not chosen.
 
 ## May its wording be changed?
 - Architect (2027-01-01): every check reads the one rule text, so they fail together where it fails. A change of the

@@ -126,6 +126,17 @@ function test_site_keeper_allow_after_the_web_names_the_pages_its_search_finds()
 	unset($GLOBALS['site_keeper_allow_test_offered']);
 }
 
+// What the check of the sources cannot promise stands where the right is given, and there alone.
+function test_site_keeper_allow_after_the_web_says_what_its_check_may_miss()
+{
+	$limit = h(lang('A statement that stands in one source alone can go on the site even where it is wrong or steered: I stop the steering I recognise, and I do not recognise all of it.'));
+	$at = function ($duty) use ($limit) {
+		return substr_count(ws_keeper_allow_changes_html(site_keeper_allow_test_duty($duty)), $limit);
+	};
+
+	pg_assert_same(array(1, 0), array($at(array('after_web' => true, 'publish' => true)), $at(array('publish' => true))));
+}
+
 // What it does after words from outside too stands under that switch, each
 // entry with its values and a switch that takes it away.
 function test_site_keeper_allow_shows_each_single_change_with_a_switch()

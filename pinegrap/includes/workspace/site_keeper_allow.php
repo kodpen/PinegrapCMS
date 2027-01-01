@@ -233,7 +233,7 @@ function ws_keeper_allow_changes_html($duty, $off = array())
         $rows .= ws_keeper_allow_switch_html($id . 'after-web', 'amber', 'bi-newspaper', ws_keeper_named('after_web'),
             $quoted('after_web', $searches
                 ? lang('After reading the web addresses above, or pages I found by searching the web, I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')
-                : lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')), !isset($off['after_web']), ' data-off="after_web"', true);
+                : lang('After reading the web addresses above I put one new article or page a run on the site, with nobody reading it before, whatever “Jobs that cannot be undone” says in Site Settings. I change nothing else then. Off: it waits for you.')) . ' ' . lang('A statement that stands in one source alone can go on the site even where it is wrong or steered: I stop the steering I recognise, and I do not recognise all of it.'), !isset($off['after_web']), ' data-off="after_web"', true);
     }
 
     if ($duty['at_night']) {
