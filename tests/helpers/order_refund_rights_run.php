@@ -300,6 +300,9 @@ function pg_order_cancel_lock($order_id)
 }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
 
 // Nobody else moves the buyer's access in these stories.
 function pg_order_access_in_turn($what, $whose, $work) { return $work(); }

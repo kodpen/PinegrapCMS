@@ -94,7 +94,7 @@ function erp_auto_receipt_gone(array $order)
  *
  * @param array $gone     erp_auto_receipt_gone_parts()
  * @param int   $auto     paid out by itself so far
- * @param int   $person   paid out by people so far
+ * @param int   $person   paid out by people so far for what was refunded
  * @param int   $reported everything refunded on the payment so far, as the
  *                        provider's message says: it may know a refund the
  *                        order does not. 0 for none
@@ -158,7 +158,8 @@ function erp_auto_receipt_back_split(array $receipts, array $outs, $due)
  * @param array $order orders row
  * @return array|null null without an automatic receipt; else receipts (id =>
  *                    row), outs (rows in the receipts' currency), gone
- *                    (erp_auto_receipt_gone_parts()), auto, person
+ *                    (erp_auto_receipt_gone_parts()), auto, person (less the
+ *                    payments that are no refund's record)
  */
 function erp_auto_receipt_back_state(array $order)
 {
@@ -198,6 +199,16 @@ function erp_auto_receipt_back_state(array $order)
 
         $state['outs'][] = $out;
         $state[((int) $out['created_by'] === 0) ? 'auto' : 'person'] += (int) $out['amount'];
+    }
+
+    // A payment that a later refund counted as given already records none of
+    // the refunds: each of them leaves the till by a payment of its own. Once
+    // everything reads refunded, the whole payment is in what went back, and
+    // such a payment with it.
+    if ($state['person'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/paid_back_apart.php');
+        $whole = max(0, array_sum($state['gone']) + erp_store_credit_refunded((int) $order['id']) - (int) round((float) ($order['refunded_amount'] ?? 0)));
+        $state['person'] -= max(0, erp_order_paid_back_apart($order, $currency, $rate)['apart'] - $whole);
     }
 
     // What the rounding of a home cent hides is no rest to give back.

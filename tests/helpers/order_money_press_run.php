@@ -147,6 +147,7 @@ function pg_refund_attempt_order($order, $attempt) { return $order; }
 function pg_order_money_asked($order) { return (int) $order['total']; }
 function pg_order_short_asked($order) { return (int) ($order['gift_card_short'] ?? 0); }
 function pg_order_exchanged_away($order) { return 0; }
+function pg_order_refund_open($order) { return array('left' => $order['total'] - $order['refunded_amount'], 'paid_back' => 0); }
 function pg_order_refund_source($id, $user) { return null; }
 function pg_order_refund_lines_needed($user) { return false; }
 function pg_order_refund_erp_on() { return false; }

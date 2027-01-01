@@ -10406,6 +10406,7 @@
     "At most {var:1} addresses at a time.": "Como máximo {var:1} direcciones a la vez.",
     "At most {var:1} addresses can be entered here.": "Aquí se pueden introducir como máximo {var:1} direcciones.",
     "At most {var:1} agents can be asked to approve.": "Se puede pedir aprobación como máximo a {var:1} agentes.",
+    "At most {var:1} can still be refunded.": "Como máximo se pueden reembolsar todavía {var:1}.",
     "At most {var:1} changes at once, each step of a chain counted.": "Como máximo {var:1} cambios a la vez, contando cada paso de una cadena.",
     "At most {var:1} channels for customers are opened an hour, so none was opened for this one.": "Se abren como máximo {var:1} canales para clientes por hora, así que no se abrió ninguno para este.",
     "At most {var:1} characters and {var:2} lines.": "Como máximo {var:1} caracteres y {var:2} líneas.",
