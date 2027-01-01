@@ -492,6 +492,7 @@
     "Tax in shipping and charges": "Taxe sur l’expédition et les frais",
     "Tax included": "Taxes comprises",
     "Tax included: {var:1}": "Taxe comprise : {var:1}",
+    "Tax is added at the payment step": "La taxe est ajoutée au paiement",
     "Tax is charged": "La taxe est facturée",
     "Tax is charged from that date on, because your account has no tax exemption certificate that is valid on it. To go on without tax, send us your valid certificate before that date.": "La taxe est facturée à partir de cette date, car votre compte n’a pas de certificat d’exonération fiscale valable à cette date. Pour continuer sans taxe, envoyez-nous votre certificat valable avant cette date.",
     "Tax is charged from the date of the new amount on.": "La taxe est facturée à partir de la date du nouveau montant.",

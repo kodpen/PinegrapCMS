@@ -492,6 +492,7 @@
     "Tax in shipping and charges": "Steuer in Versand und Gebühren",
     "Tax included": "Steuer inbegriffen",
     "Tax included: {var:1}": "Enthaltene Steuer: {var:1}",
+    "Tax is added at the payment step": "Steuer kommt an der Kasse hinzu",
     "Tax is charged": "Steuer wird berechnet",
     "Tax is charged from that date on, because your account has no tax exemption certificate that is valid on it. To go on without tax, send us your valid certificate before that date.": "Ab diesem Datum wird Steuer berechnet, weil Ihr Konto keine dann gültige Steuerbefreiungsbescheinigung hat. Um weiter ohne Steuer zu bleiben, senden Sie uns Ihre gültige Bescheinigung vor diesem Datum.",
     "Tax is charged from the date of the new amount on.": "Ab dem Datum des neuen Betrags wird Steuer berechnet.",

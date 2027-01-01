@@ -38,4 +38,4 @@ description: Cart widget row types (donation, offer gift, normal), pending offer
 - The recurring split cannot be sorted in SQL: `is_recurring` depends on a date comparison. `_pg_cart_row_charged_later()` decides it with `pg_order_line_charged_today()`, the rule `submit_order()` charges with: a recurring row whose start date is today or earlier is a today's charge (on ClearCommerce every recurring row is later). Before (#7602) only a date equal to today counted, so a row whose stored date had passed moved to "Recurring charges" and `^^__cart_today_total^^` left it out while checkout charged it.
 - Recipient band shows under legacy's three conditions: shipping on + multi-recipient mode + `ship_to_id > 0`. `ship_to_id = 0` means "myself": nothing to distinguish, no band.
 
-Related: docs/memory/commerce/cart-widget-payment-plan-and-gates.md
+Related: docs/memory/commerce/cart-widget-payment-plan-and-gates.md, docs/memory/commerce/cart-charged-today.md
