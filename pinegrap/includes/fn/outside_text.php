@@ -195,15 +195,50 @@ function pg_outside_answer($body, $language = null)
 }
 
 /**
- * pg_outside_text() of a file, where it is and a part at a time.
+ * Whether an XML text says in its declaration that it is in another set than
+ * UTF-8: an XML reader reads it by that.
+ *
+ * @param string $head the start of the text
+ * @return bool
+ */
+function pg_outside_xml_says($head)
+{
+    return (preg_match('/^(?:\xEF\xBB\xBF)?\s*<\?xml\s[^>]*?\bencoding\s*=\s*["\']([^"\']+)/i', (string) $head, $said) === 1)
+        && !in_array(strtolower(trim($said[1])), array('utf-8', 'utf8'), true);
+}
+
+/**
+ * pg_outside_text() of an XML answer, as its bytes when it says its set.
+ *
+ * @param string      $xml
+ * @param string|null $language
+ * @return string
+ */
+function pg_outside_xml($xml, $language = null)
+{
+    return pg_outside_xml_says(substr((string) $xml, 0, 1024)) ? (string) $xml : pg_outside_text($xml, $language);
+}
+
+/**
+ * pg_outside_text() of a file, where it is and a part at a time. A file with
+ * a NUL byte near its start (a workbook, a zip, UTF-16) and an XML file that
+ * says another set keep their bytes.
  *
  * @param string      $file
+ * @param bool        $page     whether a file wholly in a code page is read in
+ *                              it; without it that file keeps its bytes
  * @param string|null $language
  * @return string '' or 'write', the file untouched then
  */
-function pg_outside_file($file, $language = null)
+function pg_outside_file($file, $page = true, $language = null)
 {
     $file = (string) $file;
+    $head = is_file($file) ? (string) @file_get_contents($file, false, null, 0, 1024) : '';
+
+    if (($head === '') || (strpos($head, "\0") !== false) || pg_outside_xml_says($head)) {
+        return '';
+    }
+
     $whole = 0;
     $broken = 0;
     $seen = '';
@@ -232,6 +267,10 @@ function pg_outside_file($file, $language = null)
     $set = '';
 
     if (pg_outside_in_page($whole, $broken, $end)) {
+        if (!$page) {
+            return '';
+        }
+
         $language = ($language === null) ? pg_text_site_language() : (string) $language;
         $country = pg_csv_country_encoding($sample, $language);
         $set = ($country !== '') ? $country : pg_text_code_page_fitting($seen, $language);

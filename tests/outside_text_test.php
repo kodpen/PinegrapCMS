@@ -78,17 +78,27 @@ function test_outside_text_file()
 	// A letter of two bytes stands on each side of the 64 KB border.
 	foreach (array(0, 1) as $shift) {
 		file_put_contents($file, str_repeat('a', $shift) . $long . "Ay\xFEe" . $long);
-		pg_assert_same('', pg_outside_file($file, 'tr'));
+		pg_assert_same('', pg_outside_file($file, true, 'tr'));
 		pg_assert_same(str_repeat('a', $shift) . $long . "Ay\xEF\xBF\xBDe" . $long, file_get_contents($file), 'shift ' . $shift);
 	}
 
 	file_put_contents($file, "<n>G\xFCl \xDEahin</n>");
-	pg_assert_same('', pg_outside_file($file, 'tr'));
+	pg_assert_same('', pg_outside_file($file, true, 'tr'));
 	pg_assert_same('<n>Gül Şahin</n>', file_get_contents($file));
 	pg_assert_same(array(), glob($file . '.utf8'), 'nothing is left beside it');
 
+	foreach (array("PK\x03\x04\0\xFE", "<?xml version='1.0' encoding='iso-8859-9'?><n>\xFE</n>") as $bytes) {
+		file_put_contents($file, $bytes);
+		pg_outside_file($file, true, 'tr');
+		pg_assert_same($bytes, file_get_contents($file), 'a workbook, and an XML file that says its set');
+	}
+
+	file_put_contents($file, "G\xFCl \xDEahin");
+	pg_outside_file($file, false, 'tr');
+	pg_assert_same("G\xFCl \xDEahin", file_get_contents($file), 'a file in a code page, not asked for');
+
 	file_put_contents($file, $long);
-	pg_outside_file($file, 'tr');
+	pg_outside_file($file, true, 'tr');
 	pg_assert_same($long, file_get_contents($file), 'a good file stays');
 	unlink($file);
 }
@@ -153,4 +163,23 @@ function test_outside_text_doors()
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($times, (int) preg_match_all('/= api_http_body\(|pg_outside_(?:json|answer)\(\$(?:body|raw|result)/', str_replace('return pg_outside_answer($body);', '', $source)), $file);
 	}
+}
+
+function test_outside_text_supplier_feed()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgo');
+	$feeds = array(
+		'xml'  => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><p><n>Kalem şık</n></p><p><n>Ay\xC5</n></p><p><n>Silgi ü</n></p></r>",
+		'json' => "[{\"n\":\"Kalem şık\"},{\"n\":\"Ay\xC5\"},{\"n\":\"Silgi ü\"}]",
+	);
+
+	foreach ($feeds as $format => $feed) {
+		file_put_contents($file, $feed);
+		pg_assert_same('', pg_supplier_feed_text_ready($file, $format, '', ''));
+		$read = pg_supplier_feed_read($file, $format, ($format === 'xml') ? 'r/p' : '', array(), 50);
+		pg_assert_same('', $read['error'], $format);
+		pg_assert_same(array('Kalem şık', "Ay\xEF\xBF\xBD", 'Silgi ü'), array_column($read['records'], 'n'), $format);
+	}
+
+	unlink($file);
 }
