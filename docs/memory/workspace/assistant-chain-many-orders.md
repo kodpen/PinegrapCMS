@@ -8,18 +8,19 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 - `includes/workspace/bulk_orders.php`, on the card of rows of tasks (`bulk_work.php`, `assistant-bulk-work.md`): no engine of its own. No application rule, job, leave or automatic tier applies it: a person presses.
 - A row is one step of one order and, for a delivery note, label or shipped mark, of one address. Tracking numbers of an order with several addresses need `address_id`; without it the row is refused by name (#22610). An order's rows stand together in the order they are worked: invoice, delivery note, label, shipped.
 - What the assistant is told of it: `ws_bulk_orders_guide()`, only when a request is about orders (`assistant-change-kinds-on-demand.md`).
-- `from` and `to` are days in the site's time zone, not the server's.
+- `from` and `to` are days in the site's time zone.
 
 ## What does a row do?
 - What the order's own card does: checked by `ws_changes_input()` when proposed and again when applied, written by `ws_change_write()` (`assistant-chain-order-documents.md`). A step the order cannot take is named under "Not proposed" with its reason; the rest stay. A failed row is listed as `#<number>: <reason>` and holds no other.
 
 ## What are the limits?
-- 200 rows a card (`WS_BULK_CREATE_MAX`), 20 labels a card (`WS_BULK_ORDERS_LABELS`, the Orders list's own bulk limit); the rest are left out by name.
-- A run is 10 rows or 15 seconds (`WS_BULK_PRESSED_SECONDS`), whichever is first: a carrier can be slow.
+- 200 rows a card (`WS_BULK_CREATE_MAX`), 20 labels (`WS_BULK_ORDERS_LABELS`, the Orders list's own bulk limit); the rest are left out by name.
+- A run is 10 rows or 15 seconds (`WS_BULK_PRESSED_SECONDS`), whichever is first.
 
 ## What does the card say before the press?
+- An invoice's row: the order's own currency; the heading's total: base (#24033).
 - Steps with their counts, orders, total (only orders with a waiting row), what is not undone for each step, that the carrier may charge (on the label's row), that the customer is told by e-mail (shipped), the rows left out.
-- "Apply" asks once for the whole card, for one waiting row too. "Apply … alone" asks its own step's sentence first (`asks` of a row), in a channel and in the Assistant column (`assistant-card-asks-once-more.md`). There is no Undo.
+- "Apply" asks once for the whole card, for one waiting row too. "Apply … alone" asks its own step's sentence first (`asks` of a row), in a channel and in the Assistant column (`assistant-card-asks-once-more.md`). No Undo.
 
 ## What if a run is cut off?
 - The row in hand is `lost`, saved before the write. The next run settles it (`ws_bulk_orders_settle()`): the invoice, delivery note or label is there: applied; an invoice or delivery note is not there: not applied, ask again. A label or a shipped mark nobody can tell stays "Not known", never written again: the carrier may have charged.
