@@ -2375,18 +2375,20 @@ if (!$_POST) {
 
         $refund_typed_message = $refund_refused ? $liveform->get_field_value('refund_message') : '';
         $refund_mail_to = pg_order_mail_address((int) $id);
+        $refund_cards_text = pg_order_refund_cards_text($head_order);
         $output_refund_mail_fields = pg_order_refund_mail_fields(
             $refund_mail_to,
             pg_order_refund_mail_refusal($head_order, $refund_mail_to),
             !$refund_refused || ((string) $liveform->get_field_value('refund_tell_buyer') === '1'),
             is_scalar($refund_typed_message) ? (string) $refund_typed_message : '',
-            $liveform->check_field_error('refund_message')
+            $liveform->check_field_error('refund_message'),
+            $refund_cards_text !== ''
         );
 
         // The booking whose deposit is refunded: only the whole amount cancels
         // the order, and the booking with it.
         $output_refund_booking = pg_booking_deposit_cancel_html(pg_booking_deposit_cancel_offer($id, $user, time()), 'payment_refund', time(),
-            lang('Only when the whole amount goes back, which cancels the order.'),
+            ($refund_cards_text !== '') ? lang('Only when the refund cancels the order.') : lang('Only when the whole amount goes back, which cancels the order.'),
             !$refund_refused || ((string) $liveform->get_field_value('cancel_booking') === '1'));
 
         // What the modal asks for: an amount, or - with the ERP - the lines
@@ -2432,7 +2434,8 @@ if (!$_POST) {
         // An amount names no line, so what the lines gave stays; what was
         // spent from a gift card stays spent whichever amount goes back.
         $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
-        $output_refund_sum_texts = ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
+        $output_refund_sum_texts = (($erp_refund_dialog === '') && ($refund_cards_text !== '')) ? '<p class="small fg-emphasis-warning mt-3 mb-0">' . h($refund_cards_text) . '</p>' : '';
+        $output_refund_sum_texts .= ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
         foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
             $output_refund_sum_texts .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
         }

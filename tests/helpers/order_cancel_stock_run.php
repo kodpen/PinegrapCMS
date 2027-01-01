@@ -222,7 +222,7 @@ function play(array $case)
 		foreach ($case['refunds'] as $refund) {
 			$line_id = $order_id * 100 + $refund[0];
 			$units = array($line_id => $refund[1]);
-			$out['refund offers'][] = pg_order_refund_stock_offer(array('order' => $order, 'units' => $units, 'cents' => empty($case['whole']) ? 1 : 1000));
+			$out['refund offers'][] = pg_order_refund_stock_offer(array('order' => $order, 'units' => $units, 'cancels' => !empty($case['whole'])));
 			$GLOBALS['refunded'][$order_id][$line_id]['screen'] = ($GLOBALS['refunded'][$order_id][$line_id]['screen'] ?? 0) + $refund[1];
 			$out['refunds'][] = ($case['put'] ?? true) ? pg_order_refund_stock_back($order, $units) : 0;
 		}

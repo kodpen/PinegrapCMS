@@ -8281,6 +8281,7 @@
     "The order is billed to this account, not to the contact's own, so a different number may be right.": "El pedido se factura a esta cuenta, no a la del propio contacto, así que puede corresponder otro número.",
     "The order is billed to {var:1}, and another active account has the same tax number: {var:2}. The two stay apart; nothing is merged by itself.": "El pedido se factura a {var:1}, y otra cuenta activa tiene el mismo número fiscal: {var:2}. Las dos siguen separadas; nada se combina solo.",
     "The order is cancelled": "El pedido está cancelado",
+    "The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.": "El pedido también se cancela, con las líneas que pagaron las tarjetas de regalo o el crédito de la tienda. Lo que pagaron queda entonces por devolver.",
     "The order is cancelled, so its proofs are closed.": "El pedido está cancelado, así que sus pruebas están cerradas.",
     "The order is cancelled.": "El pedido está cancelado.",
     "The order is complete. You may only delete incomplete orders.": "El pedido está completado. Solo puede eliminar pedidos incompletos.",

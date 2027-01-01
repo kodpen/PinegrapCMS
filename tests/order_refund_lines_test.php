@@ -128,6 +128,41 @@ function test_order_refund_lines_one_by_one_come_to_the_whole()
 	}
 }
 
+// Gift cards paid a part: all of the payment money by lines leaves the order
+// while goods nobody gave back stand on it. Each row: the plan's word, the
+// money, the status, the cancellations, the stock of each line, the refund's
+// e-mails, and whether the window says what becomes of the order.
+function test_order_refund_lines_beside_gift_cards()
+{
+	if (!($run = order_refund_lines_test_run())) {
+		return;
+	}
+
+	$stays = array(false, 7000, 'complete', 0);
+	$gone = array(true, 7000, 'cancelled', 1);
+
+	foreach (array('service', 'till') as $way) {
+		$cards = $run['cards_' . $way];
+		$read = function ($name, $from = 0, $count = 4) use ($cards, $way) {
+			return is_array($cards[$name]) ? array_slice($cards[$name], $from, $count) : $way . ' ' . $name . ': ' . json_encode($cards[$name]);
+		};
+
+		pg_assert_same($stays, $read('two_lines'), $way . ': the third line stands');
+		pg_assert_same(array(1, 1), $read('two_lines', 5, 2), $way . ': the buyer hears of the refund alone, and the window says it');
+		pg_assert_same(array(false, 4000, 'complete', 0), $read('one_line'), $way . ': a line worth more than the payment money');
+		pg_assert_same(array(false, 3000, 'complete', 0), $read('first'), $way);
+		pg_assert_same(array(true, 4000, 'cancelled', 1), $read('last_goods'), $way . ': nothing is left for the cards to pay');
+		pg_assert_same($gone, $read('amount'), $way . ': an amount names no line');
+		pg_assert_same(array(true, 7500, 'cancelled', 1), $read('shipping_left'), $way . ': shipping is no goods');
+		pg_assert_same(array(false, 7500, 'complete', 0), $read('shipping_taken'), $way);
+		pg_assert_same(array(false, 10000, 'complete', 0), $read('a_unit_left'), $way . ': one unit of two stands');
+		pg_assert_same(array(true, 4000, 'cancelled', 1), $read('free_line_left'), $way . ': a free line');
+		pg_assert_same($gone, $read('no_cards'), $way . ': without cards as ever');
+	}
+
+	pg_assert_same('1,0,0', $run['cards_service']['two_lines'][4], 'the two lines are on sale again, the third keeps its unit');
+}
+
 function test_order_refund_lines_who_and_which_order()
 {
 	if (!($run = order_refund_lines_test_run())) {

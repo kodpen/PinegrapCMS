@@ -394,10 +394,12 @@ function pg_panel_erp_refund_preview($request, $action)
         'order' => $order,
         'cents' => min((int) $refund['amount'], pg_order_refund_remaining($order)),
         'units' => pg_credit_points_erp_quantities((int) $request['order_id'], $source, (array) $refund['quantities']),
+        'by_lines' => $refund,
     );
-    $stock = pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($order, (int) $order['refunded_amount'] + $plan['cents']));
+    $plan['cancels'] = pg_order_refund_cancels($plan);
+    $stock = pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), $plan['cancels']);
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'stock' => $stock, 'refusal' => $back['refusal'])));
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => array_merge(pg_order_refund_end_texts($plan), $back['texts']), 'stock' => $stock, 'refusal' => $back['refusal'])));
 }
 
 // pg_panel_erp_refund_preview() of money given from the till, and of every
@@ -430,8 +432,8 @@ function pg_panel_till_refund_preview($request, $user)
         'lines_text' => (object) array_map(function ($cents) use ($order) { return pg_order_money($order, (int) $cents); }, $plan['by_lines']['lines']),
         'notes'   => pg_order_refund_lines_texts($plan),
         'lines'   => $plan['by_lines']['lines'],
-        'back'    => $back['texts'],
-        'stock'   => pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($plan['order'], (int) $plan['order']['refunded_amount'] + $plan['cents'])),
+        'back'    => array_merge(pg_order_refund_end_texts($plan), $back['texts']),
+        'stock'   => pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), $plan['cancels']),
         'refusal' => $back['refusal'],
     )));
 }

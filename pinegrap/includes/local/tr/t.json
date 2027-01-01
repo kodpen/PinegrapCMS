@@ -8308,6 +8308,7 @@
     "The order is billed to this account, not to the contact's own, so a different number may be right.": "Sipariş kişinin kendi carisine değil bu cariye kesiliyor; numaranın farklı olması doğru olabilir.",
     "The order is billed to {var:1}, and another active account has the same tax number: {var:2}. The two stay apart; nothing is merged by itself.": "Sipariş {var:1} cari hesabına faturalanır; aynı vergi numarasını taşıyan başka bir etkin cari hesap daha var: {var:2}. Hesaplar ayrı kalır; hiçbir şey kendiliğinden birleştirilmez.",
     "The order is cancelled": "Sipariş iptal edildi",
+    "The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.": "Hediye kartlarının veya mağaza kredisinin ödediği satırlarla birlikte sipariş de iptal edilir. Onların ödediği tutarın ayrıca geri verilmesi gerekir.",
     "The order is cancelled, so its proofs are closed.": "Sipariş iptal edildi, bu yüzden provaları kapalı.",
     "The order is cancelled.": "Sipariş iptal edilmiş.",
     "The order is complete. You may only delete incomplete orders.": "Sipariş tamamlanmış. Yalnızca tamamlanmamış siparişleri silebilirsiniz.",

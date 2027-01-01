@@ -42,7 +42,7 @@ define('PG_PICK_WAITING_DAYS', 90);
 
 require __DIR__ . '/sqlite.php';
 
-class S { public static $db; public static $changed = 0; public static $log = array(); public static $mails = array(); public static $asked = 0; public static $cancels = 0; }
+class S { public static $db; public static $cards = 0; public static $changed = 0; public static $log = array(); public static $mails = array(); public static $asked = 0; public static $cancels = 0; }
 class db { public static $con = null; }
 
 function pg_schema_has($table, $column = null)
@@ -114,6 +114,7 @@ function pg_order_money($order, $cents) { return number_format($cents / 100, 2);
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_order_currency_code($code) { return strtoupper((string) $code); }
 function pg_order_money_step($order_id) { return 1; }
+function pg_order_gift_card_owed($order_id) { return S::$cards; }
 function erp_shipping_taxed() { return false; }
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
@@ -277,6 +278,57 @@ function arrive($id, $units)
 	return state($id);
 }
 
+// A sale of 50.00, 30.00 and 40.00, of which gift cards paid a part: the
+// lines are 1, 2 and 3, $items more of them.
+function beside_cards($cards, array $order = array(), array $items = array())
+{
+	static $id = 500;
+
+	$id++;
+	S::$cards = $cards;
+	S::$log = S::$mails = array();
+	S::$asked = S::$cancels = 0;
+	$rows = array('orders' => array($order + array('id' => $id, 'order_number' => 1000 + $id, 'order_date' => time() - 3600, 'subtotal' => 12000, 'gift_card_discount' => $cards, 'total' => 12000 - $cards)));
+
+	foreach (array(1 => 5000, 2 => 3000, 3 => 4000) as $at => $price) {
+		$rows['order_items'][] = ($items[$at] ?? array()) + array('id' => $id * 10 + $at, 'order_id' => $id, 'product_id' => 1, 'quantity' => 1, 'price' => $price, 'stock_taken' => 1, 'shipped_quantity' => 0, 'show_shipped_quantity' => 1);
+	}
+
+	foreach ($rows as $table => $list) {
+		foreach ($list as $row) {
+			db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
+		}
+	}
+
+	return $id;
+}
+
+// Refunds lines of that sale (null: an amount). Whether the plan said it
+// cancels, what was refunded, the order's status, its cancellations, the
+// stock each line keeps, and the e-mails of the refund; or why it was refused.
+function back_beside_cards($id, $lines, array $ask)
+{
+	$quantities = null;
+
+	foreach ((array) $lines as $at => $count) {
+		$quantities[($at > 0) ? $id * 10 + $at : $at] = $count;
+	}
+
+	$ask += array('quantities' => $quantities, 'refunded_was' => null);
+	$plan = pg_order_refund_plan($id, $ask);
+	$said = count(pg_order_refund_end_texts($plan));
+	$done = pg_order_refund_send($id, $ask);
+
+	if (!$done['ok']) {
+		return $done['code'];
+	}
+
+	pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
+
+	return array($plan['cancels'], (int) $done['cents'], db_value("SELECT status FROM orders WHERE id = " . $id), S::$cancels,
+		implode(',', db_values("SELECT stock_taken FROM order_items WHERE order_id = " . $id . " ORDER BY id")), count(S::$mails), $said);
+}
+
 $out = array();
 
 if (!ERP_ENABLED) {
@@ -330,6 +382,45 @@ if (!ERP_ENABLED) {
 
 		$out[$way] = $story;
 	}
+
+	foreach (array('service' => $paid + array('type' => 'site'), 'till' => array()) as $way => $order) {
+		$ask = ($way === 'service') ? $service : array('till' => true, 'user' => $service['user']);
+		$cards = array();
+
+		$id = beside_cards(5000, $order);
+		$cards['two_lines'] = back_beside_cards($id, array(2 => 1, 3 => 1), $ask);
+		$id = beside_cards(8000, $order);
+		$cards['one_line'] = back_beside_cards($id, array(1 => 1), $ask);
+
+		$id = beside_cards(5000, $order);
+		$cards['first'] = back_beside_cards($id, array(2 => 1), $ask);
+		$cards['last_goods'] = back_beside_cards($id, array(1 => 1, 3 => 1), $ask);
+
+		$id = beside_cards(5000, $order);
+		$cards['amount'] = back_beside_cards($id, null, array('cents' => 7000, 'typed' => '70.00') + $ask);
+
+		// Shipping is no goods: left on the order, it does not keep it.
+		$id = beside_cards(5000, array('shipping' => 500, 'total' => 7500) + $order);
+		$cards['shipping_left'] = back_beside_cards($id, array(1 => 1, 2 => 1, 3 => 1), $ask);
+		$id = beside_cards(5000, array('shipping' => 500, 'total' => 7500) + $order);
+		$cards['shipping_taken'] = back_beside_cards($id, array(-1 => 1, 2 => 1, 3 => 1), $ask);
+
+		// One of two units of a line stays.
+		$id = beside_cards(5000, array('subtotal' => 15000, 'total' => 10000) + $order, array(2 => array('quantity' => 2, 'stock_taken' => 2)));
+		$cards['a_unit_left'] = back_beside_cards($id, array(1 => 1, 2 => 1, 3 => 1), $ask);
+
+		// A free line is paid for by nobody.
+		$id = beside_cards(5000, array('subtotal' => 9000, 'total' => 4000) + $order, array(2 => array('price' => 0)));
+		$cards['free_line_left'] = back_beside_cards($id, array(1 => 1, 3 => 1), $ask);
+
+		// No card paid anything, or its part is back.
+		$id = beside_cards(0, array('total' => 7000) + $order);
+		$cards['no_cards'] = back_beside_cards($id, array(2 => 1, 3 => 1), $ask);
+
+		$out['cards_' . $way] = $cards;
+	}
+
+	S::$cards = 0;
 
 	// Refunds noted on an invoice while the ERP was on count on the order's line.
 	$id = sale(array(), $paid);
