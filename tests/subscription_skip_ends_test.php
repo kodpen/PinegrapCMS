@@ -274,3 +274,18 @@ function test_subscription_resume_ends_beside_the_next_charge()
 	pg_assert_same('', pg_subscription_skip_ends_beside(array('status' => 'paused') + $row, $date), 'the question says it');
 	pg_assert_contains('11/2/2097', pg_subscription_skip_ends_beside(array('skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-10 customer') + $row, $date), 'a skip that stands has its own words, once');
 }
+
+// The shop reads the reason too, also once the subscription is paused.
+function test_subscription_skip_ends_tells_the_shop_the_reason()
+{
+	$row = function (array $over) {
+		return subscription_skip_ends_test_row($over + array('skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-03-10 customer'));
+	};
+	$told = lang(array('string' => 'The delivery of {var:1} is skipped.', 'vars' => array('10/3/2097'))) . ' '
+		. lang(array('string' => 'The access that comes with this subscription ends on {var:1} and opens again with the next delivery.', 'vars' => array('10/3/2097')));
+	$ends = array('access' => '2097-03-10');
+
+	pg_assert_same($told, pg_subscription_skip_ends_shop_beside($row(array('skip_ends' => $ends)), 'subscription_skip_ends_test_date'));
+	pg_assert_same($told, pg_subscription_skip_ends_shop_beside($row(array('status' => 'paused', 'skip_ends' => array(), 'resume_ends' => $ends)), 'subscription_skip_ends_test_date'), 'paused');
+	pg_assert_same('', pg_subscription_skip_ends_shop_beside($row(array('skip_ends' => array())), 'subscription_skip_ends_test_date'), 'nothing ends');
+}

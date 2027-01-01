@@ -5007,6 +5007,7 @@
     "The delivery note has been cancelled.": "Se ha cancelado la nota de entrega.",
     "The delivery note is sent to {var:1} as an e-Delivery Note.": "La nota de entrega se envía a {var:1} como nota de entrega electrónica.",
     "The delivery of your order {{trigger.order_number}} is taking longer than usual. We are looking into it with the carrier. If you have a question, write to us.": "La entrega de su pedido {{trigger.order_number}} tarda más de lo habitual. Lo estamos averiguando con el transportista. Si tiene alguna pregunta, escríbanos.",
+    "The delivery of {var:1} is skipped.": "Se omite la entrega del {var:1}.",
     "The delivery plan of the website: what the customer sends, when the design is approved and when the site goes live.": "El plan de entrega del sitio web: qué envía el cliente, cuándo se aprueba el diseño y cuándo se publica el sitio.",
     "The delivery problem settings were saved.": "Se guardó la configuración de problemas de entrega.",
     "The delivery skipped is the one of {var:1}. Taking the skip back names that day.": "La entrega omitida es la del {var:1}. Para anular la omisión se indica ese día.",

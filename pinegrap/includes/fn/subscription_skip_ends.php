@@ -504,6 +504,27 @@ function pg_subscription_skip_ends_beside($row, $date)
 }
 
 /**
+ * The same as the shop reads it on the subscription's page: the skip is named
+ * as the reason, and a pause that began while it stands does not hide it.
+ *
+ * @param array    $row  with skip_ends and resume_ends
+ * @param callable $date unix time => date text
+ * @return string plain text, '' when nothing ends
+ */
+function pg_subscription_skip_ends_shop_beside($row, $date)
+{
+    $skipped = pg_subscription_skip_left_out($row);
+    $ends = (($skipped !== '') && ((string) ($row['status'] ?? '') === 'paused'))
+        ? pg_subscription_resume_ends_text($row, 0, $date)
+        : pg_subscription_skip_ends_beside($row, $date);
+
+    return (($skipped === '') || ($ends === '')) ? $ends : lang(array(
+        'string' => 'The delivery of {var:1} is skipped.',
+        'vars'   => array((string) call_user_func($date, (int) strtotime($skipped))),
+    )) . ' ' . $ends;
+}
+
+/**
  * The sentences of a resume.
  *
  * @param array    $row  with resume_ends

@@ -5016,6 +5016,7 @@
     "The delivery note has been cancelled.": "İrsaliye iptal edildi.",
     "The delivery note is sent to {var:1} as an e-Delivery Note.": "İrsaliye {var:1} sağlayıcısına e-İrsaliye olarak gönderilir.",
     "The delivery of your order {{trigger.order_number}} is taking longer than usual. We are looking into it with the carrier. If you have a question, write to us.": "{{trigger.order_number}} numaralı siparişinizin teslimatı her zamankinden uzun sürüyor. Konuyu kargo firmasıyla takip ediyoruz. Bir sorunuz varsa bize yazın.",
+    "The delivery of {var:1} is skipped.": "{var:1} tarihli teslimat atlandı.",
     "The delivery plan of the website: what the customer sends, when the design is approved and when the site goes live.": "Web sitesinin teslim planı: müşterinin ne göndereceği, tasarımın ne zaman onaylanacağı ve sitenin ne zaman yayına gireceği.",
     "The delivery problem settings were saved.": "Teslimat sorunu ayarları kaydedildi.",
     "The delivery skipped is the one of {var:1}. Taking the skip back names that day.": "Atlanan teslimat {var:1} gününün teslimatı. Atlamayı geri almak o günü belirtir.",
