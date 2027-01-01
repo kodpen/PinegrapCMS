@@ -1431,7 +1431,7 @@
 - markdown-link-words.md: Which words a link or a picture of the Markdown component may hold: paired square brackets, an inner link wins; the one-pass reader, its cost on a hostile line, long addresses
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed
-- member-required-marks.md: The red star in the labels of the designed sign-up (registration) and membership forms: which fields get it, where it is put on, when it is left out, what the built-in screens do
+- member-required-marks.md: The red star in the labels of the designed sign-up, membership, password, profile, address book, affiliate, billing and shipping forms: which fields get it, where it is put on, when it is left out
 - member-widgets-handlers-and-forms.md: Membership widgets (login/forgot/registration/membership): legacy handlers, pg_member_register/activate, control naming, form wrap, validation script.
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.
