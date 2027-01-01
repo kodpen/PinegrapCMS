@@ -32,7 +32,7 @@ module: returns_stock, returns_stock_form
 - A correction whose units were sold meanwhile is refused and changes nothing. `return` may lower a location closed to sale for this (`pg_stock_reason_lowers_closed()`).
 
 ## What follows a move?
-- `pg_return_stock_announce()`: waiting orders take their units, then each product whose total changed is announced once, source `return`. Units at a closed location change no total.
+- `pg_return_stock_announce()`: waiting orders take their units, then each product whose total changed is announced once, source `return`. Units at a closed location change no total; from one open location to another: [[stock-random-steps-hunt]].
 
 API and assistant: `api/api-returns-goods.md`. Tests: `tests/returns_stock_test.php`.
 
