@@ -160,6 +160,15 @@ if ($subscription_id > 0) {
 
     $moved = pg_subscription_card_moved_from($row, $record['events']);
 
+    // What a skip leaves without access, asked before it and said beside its
+    // new date.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    $skip_date = function ($time) {
+        return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
+    };
+    $row['skip_ends'] = pg_subscription_skip_ends(array($row))[(int) $row['id']] ?? array();
+    $skip_ends = pg_subscription_skip_ends_beside($row, $skip_date);
+
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
         array(lang('Product'), pg_subscription_operator_product_html($row)),
@@ -167,7 +176,8 @@ if ($subscription_id > 0) {
         array(lang('Period'), h(pg_subscription_operator_period_label((string) $row['period']))),
         array(lang('Status'), $output_status($status)
             . (((int) $row['retry_count'] > 0) ? ' <span class="small fg-secondary">' . h(lang(array('string' => 'Failed payment attempts: {var:1}', 'vars' => array((int) $row['retry_count'])))) . '</span>' : '')),
-        array($next_label, $output_date(pg_subscription_operator_next_charge($row))),
+        array($next_label, $output_date(pg_subscription_operator_next_charge($row))
+            . (($skip_ends === '') ? '' : '<div class="small fg-secondary">' . h($skip_ends) . '</div>')),
         array(lang('Card'), ((string) $row['card_last4'] !== '') ? h(lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])))) : $output_date(0)),
         array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))
             . (($moved === null) ? '' : ' <span class="small fg-secondary">' . h(lang(array('string' => 'moved from {var:1} on {var:2}', 'vars' => array(
@@ -239,13 +249,10 @@ if ($subscription_id > 0) {
     // Each move is its own small form beside the others, never in a table.
     // The first is the bar's primary action; the others stand in its tools,
     // which a phone scrolls sideways, as the head row holds one action.
-    $skip_date = function ($time) {
-        return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
-    };
     $buttons = array(
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
         'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
-        'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_question($row, $skip_date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.')),
+        'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_shop_question($row, $skip_date)),
         'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
         'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status !== 'past_due')
             ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
