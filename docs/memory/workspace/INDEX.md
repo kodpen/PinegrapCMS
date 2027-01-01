@@ -537,6 +537,7 @@
 - canvas-sent-layers-word.md: A canvas sent to a channel or kept for a note without its layers says so: kept, why, why_text of workspace_file_save.php, the sentences, where each is shown
 - canvas-split-hunt.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - canvas-tables.md: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): who binds, read or write, 20 a canvas, the card's line of tables, cleanup, a page's read
+- canvas-versions-menu.md: Versions in the message menu of a canvas in a channel: for which canvases and whom it stands, the drawer it opens, and the sentence of Undo that names it
 - change-card-required-fields.md: A change card never empties a field its kind requires (product code, group or event name, all that says who a contact is), and says how many filled fields it empties for good
 - change-erp-account-contact.md: The change kind erp_account sets an account's contact, discount rate and "Uses the prices of": its checks, what a contact's card fills, all or nothing, who reads what
 - change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
