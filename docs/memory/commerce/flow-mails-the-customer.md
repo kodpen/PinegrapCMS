@@ -10,12 +10,13 @@ module: order_ship_mark
 
 ## When does it count only if it mails at every run?
 - `pg_event_flow_mails($event, true)`, for a caller whose own mail stays away when a flow counts. `pg_event_flow_box_sure()` (pure): every arrow into the mail box comes from the start itself (a return arrow aside), the start has no filter, the flow no leave rule; the box goes to the record's person, not as marketing, with no sending hours. Any box in between can fail, and a failure skips what is behind it; a Wait can be stopped by hand. `{{…}}` addresses are not sure.
-- Only the two subscription events ask it; a shipment and a booking ask whether a flow may mail.
+- The subscription screens ask it: a price change, a changed subscription, the card of a held renewal. A shipment and a booking ask whether a flow may mail.
 
 ## Who asks?
 - The shipment card and "Mark Shipped Selected" (`order-mark-shipped.md`), the Workspace's ship change, `customer_notice` of the Site API (`api/api-order-shipment-notice.md`).
 - `pg_booking_flow_mails()`: the line before and after a booking is moved, confirmed or cancelled, the Bookings settings, and whether the site is given its own profile of a booking action (`booking-mail-profiles.md`).
 - `pg_subscription_told_by_mail()`: whether the customers are told of a price change or a changed subscription (at every run; `workspace/workspace-flows-subscription-change.md`).
+- `pg_subscription_settle_flows()`: the card of a held renewal asks both, and is silent about a flow that only may mail (`subscriptions-held-card-mails.md`).
 
 ## What does a run do with a page that is gone?
 - Deleted: the box fails with "That page could not be found." and nobody is mailed.
