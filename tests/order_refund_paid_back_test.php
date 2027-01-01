@@ -73,12 +73,13 @@ function test_order_refund_paid_back_reads_the_refunds_in_time()
 		$row(10, 3995, 'refund', 98, 'Paid back from a till'),
 		$row(11, 400, 'return_manual', 99, 'Return request #10'),
 	), array(
+		array('order_refund_id' => 2, 'created_at' => 60, 'amount' => 2165, 'status' => 'paid', 'ceiling' => '1'),
 		array('order_refund_id' => 1, 'created_at' => 10, 'amount' => 1000, 'status' => 'paid'),
 		array('order_refund_id' => 8, 'created_at' => 90, 'amount' => 1200, 'status' => 'refused'),
 	));
 
-	pg_assert_same(array('refund 1000 10', 'refund 2165 60', 'refund 2165 70', 'refund 500 80', 'refund 300 95', 'booked 3995 98', 'first 400 99'),
-		array_map(function ($move) { return $move['kind'] . ' ' . $move['amount'] . ' ' . $move['at']; }, $read['moves']), 'answered late, it counts from the moment it was asked');
+	pg_assert_same(array('refund 1000 10', 'refund 2165 60', 'refund 2165 70', 'first 500 80', 'refund 300 95', 'booked 3995 98', 'first 400 99'),
+		array_map(function ($move) { return $move['kind'] . ' ' . $move['amount'] . ' ' . $move['at']; }, $read['moves']), 'answered late, it counts from the moment it was asked; a first refund whose attempt says it asked what is left is none that did not');
 	pg_assert_same(array(10525, 1200), array($read['counted'], $read['waits']));
 }
 

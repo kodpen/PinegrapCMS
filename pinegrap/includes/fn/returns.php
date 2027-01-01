@@ -7412,7 +7412,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // Written down before the service is asked. The return names the lines.
         if (pg_refund_attempts_ready()) {
             $attempt = pg_refund_attempt_start($plan['order'], $plan['driver'], $amount, 'return', (int) $user_id,
-                array('tell' => !empty($options['notify'] ?? true), 'put_stock_back' => $options['put_stock_back'] ?? null, 'freed' => $freed ? pg_return_refund_stood((array) $before, $second) : array()),
+                array('tell' => !empty($options['notify'] ?? true), 'put_stock_back' => $options['put_stock_back'] ?? null, 'freed' => $freed ? pg_return_refund_stood((array) $before, $second) : array(), 'ceiling' => true),
                 array('return_id' => (int) $return['id']));
 
             if ($attempt === null) {

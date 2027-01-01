@@ -11,8 +11,10 @@
  * (pg_order_refund_left()) is money of its own: that refund counted it as
  * given already and gave only what was left beside it. One recorded after a
  * refund that no payment shows yet is that refund's record. A first refund of
- * a return that was only recorded asks no such ceiling, so a payment recorded
- * before it may be its counterpart written first and is read as that.
+ * a return that was only recorded asks no such ceiling, nor did one sent
+ * through the payment service before its attempt kept that it asked (ceiling):
+ * a payment recorded before it may be its counterpart written first and is
+ * read as that.
  *
  * Loaded where it is needed (require_once), not by includes/erp/bootstrap.php.
  *
@@ -33,8 +35,7 @@ if (!defined('PG_ERP_ENTRY')) {
  *                      currency), oldest first. Kinds: auto (a payment
  *                      written by itself), person (one a person recorded),
  *                      refund (its ceiling took the payments before it off),
- *                      first (a return's first refund recorded by hand, which
- *                      asked none), booked (payments out themselves, added to the
+ *                      first (a return's first refund that asked none), booked (payments out themselves, added to the
  *                      refunded amount)
  * @param int   $before what the order counts as refunded and no row names
  * @return array apart (of the payments by people, money no refund of the
@@ -87,7 +88,8 @@ function erp_paid_back_walk(array $moves, $before = 0)
  * @param array $rows     order_refunds rows: id, amount_cents, refund_type,
  *                        notes, at; oldest first
  * @param array $attempts order_refund_attempts rows: order_refund_id,
- *                        created_at, amount, status; oldest first
+ *                        created_at, amount, status, ceiling (whether it
+ *                        asked what was left); oldest first
  * @return array moves (kind, amount, at), counted (their sum), waits (what
  *               refunds that came back gave: the order does not count them any
  *               more, the payment written for them stands)
@@ -96,10 +98,12 @@ function erp_paid_back_refunds(array $rows, array $attempts)
 {
     $asked = array();
     $refused = array();
+    $held = array();
 
     foreach ($attempts as $attempt) {
         $row_id = (int) $attempt['order_refund_id'];
         $asked[$row_id] = (int) $attempt['created_at'];
+        $held[$row_id] = !empty($held[$row_id]) || !empty($attempt['ceiling']);
         $refused[$row_id] = ((string) $attempt['status'] === 'refused') ? (int) $attempt['amount'] : 0;
     }
 
@@ -126,8 +130,7 @@ function erp_paid_back_refunds(array $rows, array $attempts)
             continue;
         }
 
-        // Money sent through the payment service asked what was left.
-        $kind = (($type !== 'return_manual') || $second) ? 'refund' : 'first';
+        $kind = (($type === 'refund') || $second || (($type === 'return') && !empty($held[$row_id]))) ? 'refund' : 'first';
         $moves[] = array(
             'kind'   => (($type === 'refund') && ((string) $row['notes'] === 'Paid back from a till')) ? 'booked' : $kind,
             'amount' => $amount,
@@ -165,7 +168,7 @@ function erp_order_paid_back_apart(array $order, $currency, $rate)
     }
 
     $refunds = erp_paid_back_refunds($rows, pg_schema_has('order_refund_attempts', 'order_refund_id')
-        ? (array) db_items("SELECT order_refund_id, created_at, amount, status FROM order_refund_attempts
+        ? (array) db_items("SELECT order_refund_id, created_at, amount, status, details LIKE '%\"ceiling\":true%' AS ceiling FROM order_refund_attempts
             WHERE order_id = '" . $order_id . "' AND order_refund_id > 0 ORDER BY id ASC") : array());
     $moves = array();
 

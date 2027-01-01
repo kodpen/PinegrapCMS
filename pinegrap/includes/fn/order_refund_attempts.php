@@ -63,8 +63,11 @@ function pg_refund_attempts_ready()
  *                       cancel_booking and put_stock_back (bool or null), freed
  *                       (pg_return_refund_stood() of a return that was
  *                       refunded before, empty for any other), asked (what
- *                       was asked for where the service gave back less: kept
- *                       once the attempt is settled, and nothing else is)
+ *                       was asked for where the service gave back less),
+ *                       ceiling (true: the amount was held to what is left
+ *                       beside money paid back by hand, pg_order_refund_left(),
+ *                       null where a return's refund did not ask it). These
+ *                       two alone are kept once the attempt is settled
  * @return string|null JSON; null when there is nothing to keep
  */
 function pg_refund_attempt_details_text(array $details)
@@ -102,6 +105,7 @@ function pg_refund_attempt_details(array $attempt)
         'put_stock_back' => isset($read['put_stock_back']) ? (bool) $read['put_stock_back'] : null,
         'freed'          => $list('freed'),
         'asked'          => (int) ($read['asked'] ?? 0),
+        'ceiling'        => !empty($read['ceiling']) ? true : null,
     );
 }
 
@@ -238,7 +242,7 @@ function pg_refund_attempt_words(array $answer)
  */
 function pg_refund_attempt_close(array $attempt, $status, array $set = array())
 {
-    $text = pg_refund_attempt_details_text(array('asked' => pg_refund_attempt_details($attempt)['asked']));
+    $text = pg_refund_attempt_details_text(array_intersect_key(pg_refund_attempt_details($attempt), array('asked' => 0, 'ceiling' => 0)));
     $fields = array("status = '" . e($status) . "'", "settled_at = '" . time() . "'", 'details = ' . (($text === null) ? 'NULL' : "'" . e($text) . "'"));
 
     foreach (array('order_refund_id', 'checked_user_id') as $name) {
@@ -968,7 +972,7 @@ function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
             return $answer('unavailable', pg_payment_provider_refund_refusal($order));
         }
 
-        $attempt = pg_refund_attempt_start($order, $driver, (int) $back['amount'], 'again', $user_id, array(),
+        $attempt = pg_refund_attempt_start($order, $driver, (int) $back['amount'], 'again', $user_id, array('ceiling' => true),
             array('return_id' => (int) $back['return_id'], 'order_refund_id' => (int) $back['order_refund_id']));
 
         if ($attempt === null) {

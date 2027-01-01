@@ -225,7 +225,7 @@ function test_return_refund_gives_the_rest()
 	pg_assert_true($first['refundable'], 'the rest can go back');
 	pg_assert_contains('another refund on the return', $first['short']);
 	pg_assert_same(array('given' => 2000, 'asked' => 5000, 'owed' => 3000), $first['fell_short']);
-	pg_assert_same('{"asked":5000}', $first['details'], 'the settled attempt keeps the sum asked for alone');
+	pg_assert_same('{"asked":5000,"ceiling":true}', $first['details'], 'the settled attempt keeps the sum asked for, and that it asked what was left, alone');
 
 	pg_assert_same(array(false, array('refunded', '400', '2000', 'driver', 'R-2000', '0')), array($run['more']['ok'], $run['more']['row']), 'more than the rest');
 	pg_assert_contains('at most 30.00', $run['more']['error']);

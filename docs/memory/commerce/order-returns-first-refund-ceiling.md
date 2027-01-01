@@ -24,8 +24,12 @@ module: returns, return_refund_less
 - `paid_back_by_hand` beside `refund_suggested`, on one return that can be refunded and in a refund's rehearsal: 0 for none, null where no service can be asked. The assistant's read of a return has it too.
 
 ## What is left after it?
-- A payment before a first refund through the service (`order_refunds.refund_type` `return`) reads as other money, as before any refund that asks the ceiling: 28.35. Before a recorded one (`return_manual`) it reads as its counterpart: 50.00.
-- An older refund through the service whose payment staff wrote first reads as paid back twice: less is offered, never more.
+- A payment before a first refund through the service that asked the ceiling reads as other money, as before any refund that asks it: 28.35. Before a recorded one (`return_manual`) it reads as its counterpart: 50.00.
+- That it asked is kept with its attempt, settled too: `"ceiling":true` in `order_refund_attempts.details` (`erp_paid_back_refunds()` reads it).
+
+## What does an older order say?
+- A refund through the service sent before this has no such mark and reads as it did: a payment staff wrote before it is its record. Nothing to put right.
+- Without the mark (tried on a sandbox): 43.30 written by hand as the record, then 43.30 by the service, and the till's catch-up wrote a second payment out of 43.30 and moved the account.
 
 ## What is left?
 - Store credit for a return asks no ceiling: with everything paid back by hand it can still be given (seen on a sandbox, 2027-01-01).
