@@ -25,10 +25,12 @@ if (!defined('PG_TEST_RUNNER')) {
 // 'designed' (its order page is a designed one: 'plain', or 'reorder' with the
 // reorder link), 'on_sale' (the bought product still is), 'shop' (the switch),
 // 'locations' (two stock locations sell), 'contact' (the account's contact,
-// whose counter sales are the account's too).
+// whose counter sales are the account's too), 'waiting' (the line the account
+// ordered and that is not open: 'preorder' or 'transfer'), 'ordered' and
+// 'back' (its units, and those given back).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0);
 
 	$script = <<<'PHP'
 <?php
@@ -55,6 +57,14 @@ function db_items($query) {
 		return array(array('id' => 1, 'enabled' => 1, 'is_default' => 1, 'closed_to_sale' => 0), array('id' => 2, 'enabled' => 1, 'is_default' => 0, 'closed_to_sale' => 0));
 	}
 	if ($site['locations'] && (strpos($query, 'FROM shipping_methods') !== false)) { return array(array('stock_location_id' => 2)); }
+	if (($site['waiting'] !== '') && (strpos($query, (($site['waiting'] === 'preorder') ? 'order_items.preorder_date IS NOT NULL' : "'9999-12-31'")) !== false) && (strpos($query, 'AS order_item_id') !== false)) {
+		if ((strpos($query, "orders.user_id = '17'") === false) || (strpos($query, 'order_items.saved_for_later = 0') === false)) { exit('ERROR another line'); }
+		return array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['ordered'], 'id' => 3, 'private_folder' => 5, 'name' => 'Novel <e-book>',
+			'inventory' => 0, 'inventory_quantity' => 0, 'preorder' => 1, 'preorder_date' => '2999-01-20', 'preorder_parts_date' => null));
+	}
+	if (strpos($query, 'FROM order_return_items') !== false) {
+		return $site['back'] ? array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['back'], 'recorded' => 0)) : array();
+	}
 	if ($site['designed'] === '') { return array(); }
 	$widgets = array('order_view' => 9, 'catalog_item_view' => 8);
 	if (strpos($query, 'FROM shared_components') !== false) {
@@ -112,7 +122,6 @@ function db_value($query) {
 	if (strpos($query, 'FROM stock_locations') !== false) { return $site['locations'] ? 2 : 0; }
 	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
 }
-function pg_tr_data_text($text) { return $text; }
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
@@ -162,6 +171,34 @@ function test_file_access_refused_names_the_product()
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'on_sale' => false)), 'nothing on sale');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'shop' => false)), 'the shop is off');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => '')), 'no product page');
+}
+
+// Who ordered the folder and waits for it is not sent to buy it again: the
+// file says when it opens, as a page of the folder does.
+function test_file_access_refused_says_when_what_is_ordered_opens()
+{
+	$text = 'You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: ';
+	$preorder = array('designed' => 'plain', 'waiting' => 'preorder');
+
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', $preorder));
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', array('contact' => 5, 'locations' => true) + $preorder), 'a contact, and stock at two locations');
+	pg_assert_same($text . 'Opens when your payment arrives.', _file_access_ended_run('refused', array('designed' => 'plain', 'waiting' => 'transfer')));
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 1) + $preorder), 'one of two given back');
+	pg_assert_contains('Get access: ', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 2) + $preorder), 'all given back');
+	pg_assert_same('', _file_access_ended_run('refused', array('shop' => false) + $preorder), 'the shop is off');
+}
+
+// The file carries a copy of the one function it needs of ecommerce.php.
+function test_file_access_ended_copy_of_the_active_line()
+{
+	$texts = array();
+
+	foreach (array('/includes/fn/ecommerce.php', '/includes/file_access_ended.php') as $file) {
+		pg_assert_same(1, preg_match('/^( *)function pg_order_item_active_sql\(.*?^\1\}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $found), $file);
+		$texts[] = preg_replace('/^\s+/m', '', $found[0]);
+	}
+
+	pg_assert_same($texts[0], $texts[1]);
 }
 
 // A designed order page without the reorder link cannot sell anything again, so
