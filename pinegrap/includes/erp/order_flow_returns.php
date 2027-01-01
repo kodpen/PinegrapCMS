@@ -22,27 +22,35 @@ if (!defined('PG_ERP_ENTRY')) {
  * The return invoices written against an order's invoice, in the order they
  * were made. A cancelled one keeps its number in the register and is listed
  * with that state; erp_invoice_returns(), which counts what was taken back,
- * leaves it out.
+ * leaves it out. Of an invoice several orders share only those that gave back
+ * a line of the order asked about: the others are their own orders'.
  *
- * @param array|null $invoice  erp_invoices row: id, status
- * @return array
+ * @param array|null $invoice   erp_invoices row: id, order_id, status
+ * @param int        $order_id  The order whose card is drawn
+ * @return array  With own, the order's part in minor units, on a shared invoice
  */
-function erp_order_flow_returns($invoice)
+function erp_order_flow_returns($invoice, $order_id = 0)
 {
     if (!is_array($invoice) || ((int) ($invoice['id'] ?? 0) <= 0) || ((string) ($invoice['status'] ?? '') === 'draft')) {
         return array();
     }
 
-    return (array) db_items("SELECT id, full_number, issue_date, currency, grand_total, status
+    $shared = ((int) $order_id > 0) && erp_invoice_shares_order($invoice, $order_id);
+    $lines = "FROM erp_invoice_items l WHERE l.invoice_id = erp_invoices.id AND l.order_id = '" . (int) $order_id . "'";
+
+    return (array) db_items("SELECT id, full_number, issue_date, currency, grand_total, status"
+            . ($shared ? ", (SELECT COALESCE(SUM(" . erp_invoice_line_payable_sql('l') . "), 0) " . $lines . ") AS own" : '') . "
         FROM erp_invoices
         WHERE parent_invoice_id = '" . (int) $invoice['id'] . "'
-          AND doc_type = 'return'
+          AND doc_type = 'return'" . ($shared ? "
+          AND EXISTS (SELECT 1 " . $lines . ")" : '') . "
         ORDER BY issue_date ASC, id ASC");
 }
 
 /**
  * One row for each return invoice: its number, day, amount and state, and the
- * way to it.
+ * way to it. One that gave back lines of other orders too names this order's
+ * part.
  *
  * @param array $returns  From erp_order_flow_returns()
  * @return string  HTML, empty when there is none
@@ -54,6 +62,9 @@ function erp_order_flow_returns_rows(array $returns)
     foreach ($returns as $return) {
         $status = (string) $return['status'];
         $url = (($status === 'draft') ? 'edit_erp_invoice_draft.php?id=' : 'edit_erp_invoice.php?id=') . (int) $return['id'];
+        $currency = strtoupper(trim((string) $return['currency']));
+        $part = (isset($return['own']) && ((int) $return['own'] !== (int) $return['grand_total']))
+            ? ' · ' . lang(array('string' => 'this order\'s part {var:1}', 'vars' => array(erp_money_out_currency((int) $return['own'], $currency)))) : '';
         $number = (($status === 'draft') || (trim((string) $return['full_number']) === '')) ? '' : (string) $return['full_number'];
 
         $output .= '
@@ -61,7 +72,7 @@ function erp_order_flow_returns_rows(array $returns)
                                 <div class="flex-grow-1 min-w-0" style="flex-basis: 10rem">
                                     <div class="text-break">' . h(trim(lang('Return invoice') . ' ' . $number)) . '</div>
                                     <div class="small fg-secondary">' . h(prepare_form_data_for_output((string) $return['issue_date'], 'date', false)) . ' · '
-                                        . h(erp_money_out_currency((int) $return['grand_total'], strtoupper(trim((string) $return['currency'])))) . '</div>
+                                        . h(erp_money_out_currency((int) $return['grand_total'], $currency) . $part) . '</div>
                                 </div>
                                 ' . pg_pill(erp_invoice_status_label($status), ($status === 'cancelled') ? 'secondary' : 'success') . '
                                 <a href="' . h($url) . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('View')) . '</a>

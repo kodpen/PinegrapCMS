@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
@@ -82,4 +83,49 @@ function test_plant_nursery_goods_beside_a_pre_order_are_read()
 
 	pg_assert_same(array(1, 2, 5, 6), $lines(true), 'the pre-orders and what waits beside them');
 	pg_assert_same(array(), $lines(false), 'before the upgrade the order date alone');
+}
+
+// An invoice two orders share: a return of the other order's plants is no
+// paper of this one, and one that gives back lines of both names its part.
+function test_plant_nursery_an_order_lists_its_own_return_invoices()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$found = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INTEGER, parent_invoice_id INTEGER, doc_type, full_number, issue_date, currency, grand_total INTEGER, status)");
+$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, order_id INTEGER, line_total INTEGER, discount_amount INTEGER, tax_total INTEGER, withholding_amount INTEGER)");
+$pdo->exec("INSERT INTO erp_invoices VALUES (5, 0, 0, 'invoice', 'A-5', '2027-04-01', 'EUR', 9000, 'issued'), (7, 0, 5, 'return', 'R-1', '2027-04-03', 'EUR', 1090, 'issued'),
+	(8, 0, 5, 'return', 'R-2', '2027-04-04', 'EUR', 545, 'issued'), (9, 0, 5, 'return', 'R-3', '2027-04-05', 'EUR', 3270, 'issued'), (10, 0, 5, 'return', 'R-4', '2027-04-06', 'EUR', 109, 'cancelled')");
+$pdo->exec("INSERT INTO erp_invoice_items VALUES (1, 5, 101, 6000, 0, 540, 0), (2, 5, 102, 2257, 0, 203, 0), (3, 7, 101, 1000, 0, 90, 0), (4, 8, 102, 500, 0, 45, 0),
+	(5, 9, 101, 2000, 0, 180, 0), (6, 9, 102, 1000, 0, 90, 0), (7, 10, 101, 100, 0, 9, 0)");
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function erp_invoice_shares_order($invoice, $order_id) { return ((int) $invoice['order_id'] === 0) && in_array((int) $order_id, array(101, 102), true); }
+function erp_invoice_line_payable_sql($line) { return "$line.line_total - $line.discount_amount + $line.tax_total - $line.withholding_amount"; }
+function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_NOQUOTES); }
+function prepare_form_data_for_output($day, $type) { return $day; }
+function erp_money_out_currency($amount, $code) { return $code . ' ' . $amount; }
+function erp_invoice_status_label($status) { return $status; }
+function pg_pill($text, $theme) { return '[' . $text . ']'; }
+require PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php';
+$invoice = array('id' => 5, 'order_id' => 0, 'status' => 'issued');
+$read = function ($order_id) use ($invoice) {
+	return array_map(function ($row) { return array($row['full_number'], (int) ($row['own'] ?? -1)); }, erp_order_flow_returns($invoice, $order_id));
+};
+print json_encode(array($read(101), $read(102), $read(0), erp_order_flow_returns_rows(erp_order_flow_returns($invoice, 101))));
+PHP
+	);
+
+	pg_assert_same(array(array('R-1', 1090), array('R-3', 2180), array('R-4', 109)), $found[0], 'the first order, a cancelled one of its own among them');
+	pg_assert_same(array(array('R-2', 545), array('R-3', 1090)), $found[1], 'the second');
+	pg_assert_same(4, count($found[2]), 'an invoice read for itself: all of them');
+	pg_assert_contains("EUR 3270 · this order's part EUR 2180", $found[3], 'its part of a return of both');
+	pg_assert_contains('2027-04-03 · EUR 1090</div>', $found[3], 'nothing more on one that is its own');
 }

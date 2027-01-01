@@ -1897,7 +1897,7 @@ function erp_order_flow_card($order_id, $state = null)
                         ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
                         ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
-                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null)) : '') . '
+                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null, $order_id)) : '') . '
                     </div>
                     ' . (($output_step_buttons !== '') ? '<div class="d-flex flex-wrap gap-3">' . $output_step_buttons . '</div>' : '') . '
                 </li>';

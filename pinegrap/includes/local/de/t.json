@@ -18189,6 +18189,7 @@
     "this application": "diese Anwendung",
     "this channel's": "das dieses Kanals",
     "this job did not make the draft": "dieser Auftrag hat den Entwurf nicht erstellt",
+    "this order's part {var:1}": "Anteil dieser Bestellung {var:1}",
     "this page": "diese Seite",
     "this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key": "diese Website hat keinen eigenen Verschlüsselungsschlüssel, daher kann hier Veröffentlichtes nicht geprüft werden; ein Administrator legt ihn unter Website-Einstellungen › Konten und Anmeldung › Verschlüsselungsschlüssel fest",
     "this window": "dieses Fenster",
