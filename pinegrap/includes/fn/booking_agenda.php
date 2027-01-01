@@ -1152,6 +1152,7 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 /**
  * The customer card of a booking: the contact with the booking's e-mail
  * address, of several the person it names (pg_contact_of_person()), else the
+ * one a contact with that address was merged into, else the
  * linked account's contact, else, for a booking without an address, the one
  * with its phone number and name; 0 when there is none.
  *
@@ -1163,6 +1164,12 @@ function pg_booking_agenda_contact_id($booking)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 
     $id = pg_contact_of_person($booking['email'] ?? '', $booking['name'] ?? '', (int) ($booking['user_id'] ?? 0));
+
+    if (($id === 0) && (trim((string) ($booking['email'] ?? '')) !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+
+        $id = pg_contact_booking_merged_ids(array($booking))[0] ?? 0;
+    }
 
     if ($id > 0) {
         return $id;

@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * A delete line of the trail as pg_privacy_old_lines() gives it. Pure.
  *
  * @param array $row  id, created_at, request_id, entity_id, label, before_json
- * @return array  id, contact_id, at, email, first_name, last_name, request,
+ * @return array  id, contact_id, at, email, first_name, last_name, company, request,
  *                merged (false), erased (the line says nothing of its contact
  *                any more: that person was erased)
  */
@@ -49,6 +49,7 @@ function pg_privacy_merged_line(array $row)
         'email'      => (strpos((string) $row['label'], '@') !== false) ? pg_privacy_normalize_email($row['label']) : '',
         'first_name' => $erased ? '' : (string) ($before['first_name'] ?? ''),
         'last_name'  => $erased ? '' : (string) ($before['last_name'] ?? ''),
+        'company'    => $erased ? '' : (string) ($before['company'] ?? ''),
         'request'    => (string) $row['request_id'],
         'merged'     => false,
         'erased'     => $erased,

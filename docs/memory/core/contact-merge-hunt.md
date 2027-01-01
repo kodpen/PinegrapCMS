@@ -21,6 +21,6 @@ module: contacts
 
 ## What is left?
 - The member ID of the shorter membership goes: a member without an account can no longer activate one with that number, only with the one that stays.
-- A second phone or address the kept contact has its own of stays only in the Audit Trail's delete line. Notes are all kept: `contact-merge-note.md`.
+- A second phone or address the kept contact has its own of stays only in the Audit Trail's delete line. A booking made with such an address is found through that line: `merged-contact-bookings.md`. Notes are all kept: `contact-merge-note.md`.
 
 Related: docs/memory/core/contact-merge-columns.md, docs/memory/core/contact-holders.md, docs/memory/core/contact-merge-refused.md
