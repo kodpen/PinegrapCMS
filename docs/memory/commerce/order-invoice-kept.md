@@ -14,8 +14,8 @@ module: order_invoice_kept
 - `pg_order_invoice_kept($order_id, $user)` (`includes/fn/order_invoice_kept.php`, loaded by view_order.php): number and `shared`, null for who issues invoices (`pg_order_invoice_writer()`).
 - `pg_order_invoice_kept_cancel_effects()` puts the line in place of the `invoice` line of `pg_order_cancel_effects()`, which promises the document card.
 
-## What is left?
-- The accountant who also has the store right refunds by lines and is then sent to a return invoice that cannot be saved (#24145).
+## What of a refund by lines?
+- The accountant who also has the store right chooses lines; that window says the same: `order-returns-refund-who-issues.md`.
 
 Tests: `tests/order_invoice_kept_test.php`.
 

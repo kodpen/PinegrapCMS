@@ -630,6 +630,7 @@
 - decisions-made-schema-144.md: Decisions made, schema part 144 (2026-12-30, owner poll 13533): the column that keeps an order's return period enters 2026.11.0, as a new step of the open version
 - decisions-made-schema-145.md: Decisions made, schema part 145 (2026-12-30, owner poll 13562): an invoice line names the order it came from, for one invoice over several orders (#20545)
 - decisions-made-schema-146.md: Decisions made, schema part 146 (2026-12-31, owner poll 693): a kept part's later return keeps how many units its refund paid for, so a unit is never paid twice (#23903)
+- decisions-made-schema-147.md: Decisions made, schema part 147 (2027-01-01, owner poll 14443): subscription_events gets an index on order_id before 2026.11.0 is out (#24152)
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
 - decisions-made-schema-17.md: Decisions list, schema part 17 (2026-11-12 on): canvas-one's ws_canvas_parts, ws_canvas_tables, ws_canvas_consents, via_message_id, ws_wtables.channel_id; WhatsApp's tables; ws_agents' role and report

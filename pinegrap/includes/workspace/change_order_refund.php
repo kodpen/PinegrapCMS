@@ -223,7 +223,7 @@ function ws_order_refund_write($viewer, $order_id, $values)
     }
 
     return array('ok' => true, 'error' => '', 'made' => null)
-        + ws_change_said_told(ws_order_refund_told($done, pg_order_refund_follow($done, $mail, (int) $viewer['id'], $before, '', $booking), (int) $order_id));
+        + ws_change_said_told(ws_order_refund_told($done, pg_order_refund_follow($done, $mail, (int) $viewer['id'], $before, '', $booking), (int) $order_id, !empty($viewer['erp_readonly'])));
 }
 
 /**
@@ -258,9 +258,10 @@ function ws_order_refund_failed_text($done)
  * @param array $done     pg_order_refund_send(), ok
  * @param array $followed pg_order_refund_follow()
  * @param int   $order_id
+ * @param bool  $readonly whoever applied it reads the ERP and issues nothing
  * @return array[] kinds, sentences (ws_change_said_told())
  */
-function ws_order_refund_told($done, $followed, $order_id)
+function ws_order_refund_told($done, $followed, $order_id, $readonly = false)
 {
     $cancelled = is_array($followed['cancelled']) ? $followed['cancelled'] : array();
     $order = array('order' => (int) $order_id);
@@ -309,7 +310,9 @@ function ws_order_refund_told($done, $followed, $order_id)
 
     // The amount was worked out from the lines of an invoice.
     if (is_array($done['source'] ?? null) && ($done['source']['source'] === 'invoice')) {
-        $more[] = array($order + array('invoice' => 0), array(lang('Issue the return invoice for the same lines to finish.')));
+        $more[] = array($order + array('invoice' => 0), array($readonly
+            ? lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => array((string) $done['source']['invoice_number'])))
+            : lang('Issue the return invoice for the same lines to finish.')));
     }
 
     return array_merge(array(array($order, $told)), $more);

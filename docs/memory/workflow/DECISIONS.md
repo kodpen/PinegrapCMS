@@ -1659,6 +1659,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
 - decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-146.md: Does a later return keep the units its refund paid for? (owner, 2026-12-31, poll 693)
+- decisions-made-schema-147.md: Does subscription_events get an index on order_id? (owner, 2027-01-01, poll 14443)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2364,6 +2365,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set
+- commerce/my-account-subscriptions-placed.md: A My Account page that names the subscriptions nowhere shows them under the orders, the classic page in every layout too; their order beside bought access and store credit
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-item-lists.md: What a person is told on making a variant set no shop list shows, or a product that takes over a list of one product: the panel, the Workspace's card, which lists count
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
@@ -2541,6 +2543,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
+- commerce/subscription-events-order-index.md: subscription_events.idx_order (11.0.470): which subscription an order renews is found by the order, no longer by reading every event; the questions that use it, figures on four servers
 - commerce/subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job

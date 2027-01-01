@@ -6268,11 +6268,14 @@ function pg_return_money_text($cents, $order = null)
 
 /**
  * Whether a person goes on to the ERP return invoice after a refund: the ERP
- * must be on and they must be allowed to use it (role below 3 or manage_erp).
- * The redirect after the refund and the note under the refund card both ask
- * this, so the screen promises the invoice only to whoever will see it.
+ * must be on and they must be allowed to write in it, as the ERP's own gate
+ * asks when the form is saved (validate_erp_access()): the accountant's right
+ * reads the form and is refused the save, after the money has gone back.
+ * The redirect after a refund and the note in the refund window both ask
+ * this, so the screen promises the invoice only to whoever can issue it.
  *
- * @param array     $user   validate_user() row (role, manage_erp)
+ * @param array     $user   validate_user() row (role, manage_erp,
+ *                          manage_erp_readonly)
  * @param bool|null $erp_on null reads ERP_ENABLED
  * @return bool
  */
@@ -6286,7 +6289,9 @@ function pg_return_erp_hand_off($user, $erp_on = null)
         return false;
     }
 
-    return ((int) (isset($user['role']) ? $user['role'] : 99) < 3) || !empty($user['manage_erp']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_invoice_kept.php');
+
+    return pg_order_invoice_writer($user);
 }
 
 /**

@@ -3092,6 +3092,7 @@
     "{var:1} refunded before sending": "{var:1} vor dem Versand erstattet",
     "{var:1} refunded before sending: take them out of the box ({var:2}).": "{var:1} vor dem Versand erstattet: Nehmen Sie sie aus dem Karton ({var:2}).",
     "{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.": "Für die früher erstatteten {var:1} gibt es noch keine Retourenrechnung. Stellen Sie sie aus, bevor Sie mehr erstatten, damit dieselbe Ware nicht zweimal erstattet wird.",
+    "{var:1} refunded earlier has no return invoice yet. Someone who uses the ERP must issue it before more is refunded, so the same goods are not refunded twice.": "Für die früher erstatteten {var:1} gibt es noch keine Retourenrechnung. Jemand, der das ERP nutzt, muss sie ausstellen, bevor mehr erstattet wird, damit dieselbe Ware nicht zweimal erstattet wird.",
     "{var:1} refunded on the order's screen": "{var:1} in der Ansicht der Bestellung erstattet",
     "{var:1} refund{suffix:1}": "{var:1} Erstattung(en)",
     "{var:1} refund{suffix:1} waiting": "{var:1} Erstattung(en) wartet/warten",

@@ -16,9 +16,9 @@ module: widgets_account, subscriptions_account, store_credit_account
 - `_pg_my_account_extras()` keeps `subscriptions` and `store_credit` (balance_info, cards) and the flags `has_subscriptions`, `has_store_credit_cards`.
 
 ## How does a page get the trees?
-- "Convert to design elements" on either section's panel; the my account starter places store credit open. Subscriptions are still in no starter. A saved page keeps its sections.
+- "Convert to design elements" on either section's panel; the my account starter places store credit open. The starter does not place subscriptions; a My Account that names them nowhere shows them under the orders by itself (`commerce/my-account-subscriptions-placed.md`). A saved page keeps its sections.
 - The palette's "Orders that spent the card" lands as the card's own box draws it; before, it brought the member's orders.
-- The Online Store template (1.6.9) places the section under the orders. Any other My Account that names the store credit nowhere shows it there while it is drawn (`pg_acct_place_store_credit()`, #20996), saved shops included; the saved tree is not written.
+- The Online Store template (1.6.9) places the section under the orders. Any other My Account that names the store credit nowhere shows it there while it is drawn (`pg_acct_unplaced_html()`, #20996), saved shops included; the saved tree is not written.
 - Opened, inline boxes (the balance, a card's kind and badge, a use's number, date and amount) are separate elements: one space falls between them where the section's spans touched, as CB6e1's order row.
 
 ## What does the canvas draw?
