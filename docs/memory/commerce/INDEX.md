@@ -165,6 +165,7 @@
 - bought-access-shown.md: Where a buyer reads about bought access: a file names the day it ended and the order, the Account widget lists it, the Membership widget links one by member number
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bridal-shop-hunt.md: Bug hunt of a bridal shop from the first fitting to the wedding (2026-12-28, #22689), over the seams between bookings, a made-to-measure order, a hired tiara, the till, an exchange and the books [decision: decisions-made-product-431.md]
+- building-machines-dealer-hunt.md: Bug hunt (2027-01-01, #24235) of a dealer of building machines: sums of millions to billions, 60 payments, dates after 19 January 2038; what was fixed, read clean and left
 - bulk-price-change-points-to-offers.md: The two bulk price change dialogs say that the change is immediate and stays, and that a sale for some days is better made as an offer; when the line about the missing old price is shown
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
 - buyer-on-a-train-hunt.md: Bug hunt of a buyer whose connection comes and goes (PR #19458): passkey sign-in, survey score, wishlist heart and cookie answer on a lost line, what was driven clean, what is left
