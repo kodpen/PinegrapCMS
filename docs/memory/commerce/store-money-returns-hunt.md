@@ -27,6 +27,6 @@ module: order_cancel_settled, store_credit_points_undone, order_refund_rights, s
 - The Site API and an assistant's change card: both call the functions tried above.
 
 ## What was left?
-- A refund of one line that comes to all the card money cancels the order although gift cards still pay for its other lines: #24071, needs a decision.
+- A refund of one line that comes to all the card money cancels the order although gift cards still pay for its other lines: #24071, fixed in #24128 ([[order-refund-cancels]]).
 
 Related: docs/memory/commerce/gift-card-overview.md, docs/memory/commerce/store-credit-refunds.md, docs/memory/commerce/cancelled-order-restored-hunt.md

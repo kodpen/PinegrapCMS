@@ -29,7 +29,7 @@ description: pg_order_status_move(), the one order status rule the API and the W
 - Now: a restore another request beat fails with "Only cancelled orders can be restored."; a plain move carries `AND status = <the status read>` and fails with "The record changed meanwhile, so nothing was written.", so a cancellation in between is never written over.
 
 ## What does a full refund on the order screen do? (PR #1500)
-- `pg_order_refund_follow()` (`includes/fn/order_refund.php`), when `refunded_amount` reaches `total`: `process_order_cancellation($order_id, lang('The full amount was refunded.'), true, <operator id>, false)`, then the one `refund` audit line. No void: the money is back; `pg_order_cancel_payment_plan()` sees nothing left, so no flag either. What gift cards paid is still flagged (REFUND ACTION REQUIRED, `manual_required`).
+- `pg_order_refund_follow()` (`includes/fn/order_refund.php`), when the refund cancels the order ([[order-refund-cancels]]: `refunded_amount` reaches `total`, and chosen lines leave no goods cards still pay for): `process_order_cancellation($order_id, lang('The full amount was refunded.'), true, <operator id>, false)`, then the one `refund` audit line. No void: the money is back; `pg_order_cancel_payment_plan()` sees nothing left, so no flag either. What gift cards paid is still flagged (REFUND ACTION REQUIRED, `manual_required`).
 - Before, it wrote only the status, by hand.
 - The customer now gets the cancellation e-mail (unless switched off, or a marketplace order) with the reason "The full amount was refunded." (plus the shop's: `order-part-refund-mail.md`) and no refund paragraph, except "processed manually" when gift cards paid part.
 

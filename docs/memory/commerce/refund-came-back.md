@@ -21,7 +21,7 @@ module: order_refund_attempts
 
 ## What does "Send It Again" do?
 - A new attempt of the same sum. When it is paid the same row gets its sum back (`pg_refund_attempt_book_again()`), so nothing is given back twice and the day does not move.
-- When it gives the last money back, the order is cancelled, as after every refund of all that is left (#24053). A return's refund cancels nothing.
+- When it gives the last money back, the order is cancelled, as after every refund of all that is left (#24053, [[order-refund-cancels]]). A return's refund cancels nothing.
 - Not offered once the refund was given another way, or for a cancellation's void, which has no row (it has one where cards paid a part: `order-cancel-void-beside-cards.md`).
 
 ## What do the readers of order_refunds show in between?
