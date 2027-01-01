@@ -8,7 +8,7 @@ module: form_widget_settle
 - Step 11.0.467, cut while it completed one page's form, left that page half done for good: the e-mail text without the new field, a form made but in no list. One page is now one transaction: `designer/form-widget-pages-completed.md`.
 
 ## How was it walked?
-- Tag v2026.4.10 with the Turkish starter, filled through its own functions (`upgrade-test-from-tag.md`): orders with and without the tick, counter and marketplace sales, carts of 4 and 30 hours, eight campaign profiles, eight pages with form widgets. MariaDB 10.11, PHP 8.6, local mail sinks, later days with `faketime`.
+- Tag v2026.4.10 with the Turkish starter, filled through its own functions (`upgrade-test-from-tag.md`): orders with and without the tick, counter and marketplace sales, carts of 4 and 30 hours, eight campaign profiles, eight pages with form widgets. MariaDB 10.11 and MySQL 8.0.46 (its defaults, strict), PHP 8.6, local mail sinks, later days with `faketime`.
 - To date one process's database clock: `SET GLOBAL init_connect='SET timestamp=…'` (not for a user with SUPER). `php job.php --now` skips the job's pause at its start.
 
 ## Whom may the shop write marketing mail to after the update?
@@ -25,13 +25,14 @@ module: form_widget_settle
 ## What else read clean?
 - Contact numbers: the last contacts deleted and the counter set back, an old order still naming one: the next number is above it. Six processes making ten contacts each at once: 60 numbers, none twice.
 - A database stopped at 11.0.457 and one from 2026.4.10: same schema and rows but for clock values. Steps run twice: one marker row more.
-- SIGKILL after each kind of write from 11.0.458 on, 46 and 32 times in one chain: the same data as uncut, row numbers aside.
-- The update screen and its notes, at 1,440 and 390 px, against what the steps did. View Orders, Submitted Forms, Automatic sends, Flows and the order report open.
+- SIGKILL after each kind of write from 11.0.458 on, 46 and 32 times in one chain (MySQL once): the data of an uncut run, row numbers aside.
+- The update screen and its notes, at 1,440 and 390 px, against what the steps did.
+- Return period (11.0.463): a delivered old order follows the setting, 60 days, 14 again, 90; an order completed under 60 keeps 60 when the shop goes back to 14.
 
 ## What was read only, or taken from earlier figures?
-- Return period (11.0.463), a renewal's link (11.0.462), invoice lines (11.0.465), a kept part's units (11.0.468): new columns no old row fills. Time and free space of 11.0.458, 11.0.460 and 11.0.461: `order-amounts-bigint-step.md`, `columns-open-issues-step.md`, `visitors/page-clicks-by-record.md`.
+- A renewal's link (11.0.462), invoice lines (11.0.465), a kept part's units (11.0.468): new columns no old row fills. Time and free space of 11.0.458, 11.0.460 and 11.0.461: `order-amounts-bigint-step.md`, `columns-open-issues-step.md`, `visitors/page-clicks-by-record.md`.
 
 ## What was not tried?
-- MySQL; a mail of a profile "Product ordered" from a real order; dark colours of the update screen; a site with more than about 9,000 pages showing a form, whose list would not fit the 64 KB of a `config_text` row: a later pass would start the list anew.
+- On MySQL, the days after the update; a mail of a profile "Product ordered" from a real order; dark colours of the update screen; a site with more than about 9,000 pages showing a form (their list does not fit a `config_text` row, so a later pass would start anew).
 
 Related: docs/memory/release/updated-shop-old-data-hunt.md, docs/memory/release/day-after-update-hunt.md, docs/memory/platform/updated-shop-after-29-december-hunt.md
