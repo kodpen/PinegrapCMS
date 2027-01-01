@@ -1822,6 +1822,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     // So are the places that carry the address.
     $left .= is_array($gathered) ? (string) ($gathered['places'] ?? '') : '';
 
+    // Said while "Erase and send" still erases somebody.
+    if ($erase && is_array($gathered) && ($gathered['status'] === 'ok') && (($work === null) || !pg_privacy_erase_answer_left($work))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+        $left .= pg_privacy_webhook_not_told_html();
+    }
+
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
     } elseif ($gathered['status'] === 'choose') {

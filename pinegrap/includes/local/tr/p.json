@@ -3798,6 +3798,7 @@
     "Programmes from nursery to summer school with a page each: ages, group size, hours and what a day holds.": "Yuvadan yaz okuluna her biri kendi sayfasıyla programlar: yaş aralığı, grup büyüklüğü, saatler ve bir günün içeriği.",
     "Programmes in the field": "Sahadaki programlar",
     "Programmes laid on a scale of ages from two to ten, each spanning its years as a link, with the class groups as pills below.": "İki ile on yaş ölçeğine yerleştirilmiş programlar, her biri kendi yıllarını kaplayan bir bağlantı; altında etiketlerle sınıf grupları.",
+    "Programs connected by webhook are not told. Delete this person there too.": "Webhook ile bağlı programlara haber verilmez. Bu kişiyi orada da silin.",
     "Programs that read the shop over the API get old figures until their part is converted.": "Mağazayı API üzerinden okuyan programlar, ilgili kısım çevrilene kadar eski tutarları alır.",
     "Progress": "İlerleme",
     "Progress (Subscribers)": "İlerleme (abone)",
