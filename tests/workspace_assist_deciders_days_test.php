@@ -211,3 +211,20 @@ $out = array(); foreach (array(array(11, 12, 13), array(11)) as $ids) { $log = a
 	pg_assert_true(ws_assist_decided_by(array($became(11, 'stale')), 1)['failed'], 'though nobody approved it');
 	pg_assert_same(false, strpos(pg_test_function_source('ws_assist_decide_close'), 'applied_on_close'));
 }
+
+// A change approved but refused by its record names who approved it, not the
+// person it was to be written for.
+function test_workspace_assist_deciders_days_refused_change_names_the_approver()
+{
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_decide_apply'), '
+function ws_assist_deciding($on) {} function ws_assist_applying($on) {} function ws_keeper_rhythm_pressed($by) {} function ws_assist_job_settle($id) {}
+function ws_keeper_words_pages($rows) { return array(); } function ws_keeper_words_within($job, $pages, $do) { return $do(); } function db_item($sql) { return array(); }
+function db($sql) { $GLOBALS["ran"][] = preg_replace("/\s+/", " ", $sql); }
+function ws_change_apply($viewer, $id, $by_app) { return array("ok" => false, "error" => $GLOBALS["error"]); }
+$out = array(); foreach (array("The record changed.", "Somebody has already decided about this proposal.") as $error) { $ran = array(); ws_assist_decide_apply($job, array(11), false, 6); $out[] = $ran; } echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_same(array("UPDATE ws_ai_changes SET decided_by = '6' WHERE id = '11' AND status IN ('stale', 'failed')"), $ran[0] ?? $ran);
+		pg_assert_same(array(), $ran[1], 'decided by somebody else');
+	}
+}

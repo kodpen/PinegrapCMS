@@ -572,6 +572,11 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
                 $out[(int) $id] = ws_change_said_answer($reader ?: array('id' => (int) $by, 'role' => 9), $out[(int) $id], db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'"));
             }
         }
+
+        // So does one its record refused, unless somebody else decided first.
+        if (!$out[(int) $id]['ok'] && ((int) $by > 0) && ((string) $out[(int) $id]['error'] !== lang('Somebody has already decided about this proposal.'))) {
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status IN ('stale', 'failed')");
+        }
     }
 
     ws_keeper_rhythm_pressed(0);
