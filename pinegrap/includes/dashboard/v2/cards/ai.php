@@ -9,8 +9,10 @@
  * for the person as one list, agent questions first, then the proposals
  * (record changes, ws_ai_changes, and task drafts, ws_ai_drafts), each chip
  * opening its card; the one writing box; while no application agent is active a short
- * note saying what an agent is and where one is connected. The head's chip
- * names one of the assistants that work.
+ * note saying what an agent is and where one is connected; the foot
+ * (../ai_foot.php): who works, what is left of Pinegrap AI's allowance and
+ * the way to the settings. The head's chip names one of the assistants that
+ * work.
  *
  * While none works: a lead and four tiles of one weight, Pinegrap AI, a model
  * assistant, Claude and an agent, each with the way to its settings for who
@@ -39,6 +41,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 require_once(__DIR__ . '/../ai_box.php');
+require_once(__DIR__ . '/../ai_foot.php');
 
 /**
  * The chips shown, questions and proposals together; the count says how
@@ -746,6 +749,22 @@ function pg_dashboard_v2_ai_ready_ones($talks, $agents)
 }
 
 /**
+ * Those of them that can answer now, in the same order: an assistant that is
+ * switched on but lacks something (its key, its licence) cannot; an agent
+ * lacks nothing. Pure.
+ *
+ * @param array    $ready pg_dashboard_v2_ai_ready_ones()
+ * @param string[] $whole keys of the talks' assistants that lack nothing
+ * @return string[] keys
+ */
+function pg_dashboard_v2_ai_able_keys($ready, $whole)
+{
+    return array_values(array_filter(array_map('strval', array_keys((array) $ready)), function ($key) use ($whole) {
+        return (strpos($key, 'agent:') === 0) || in_array($key, (array) $whole, true);
+    }));
+}
+
+/**
  * Which of them the head's chip names, and whether it can answer: the
  * digest's writer, else the first that can. One that is switched on but
  * still lacks something (its key, its licence) cannot; the first of those is
@@ -758,13 +777,10 @@ function pg_dashboard_v2_ai_ready_ones($talks, $agents)
  */
 function pg_dashboard_v2_ai_named_one($ready, $whole, $writer)
 {
-    $keys = array_map('strval', array_keys((array) $ready));
-    $able = array_values(array_filter($keys, function ($key) use ($whole) {
-        return (strpos($key, 'agent:') === 0) || in_array($key, (array) $whole, true);
-    }));
+    $able = pg_dashboard_v2_ai_able_keys($ready, $whole);
 
     if (!$able) {
-        return array('key' => $keys[0] ?? '', 'able' => false);
+        return array('key' => (string) (array_keys((array) $ready)[0] ?? ''), 'able' => false);
     }
 
     return array('key' => in_array((string) $writer, $able, true) ? (string) $writer : $able[0], 'able' => true);
@@ -796,7 +812,7 @@ function pg_dashboard_v2_ai_head_chip($name, $face, $able = true)
 }
 
 /**
- * The note at the foot of the card while no application agent is active:
+ * The note above the card's foot while no application agent is active:
  * what an agent and its channel are, and where one is connected. Pure.
  *
  * @param bool $settings may open the Workspace settings
@@ -943,11 +959,12 @@ function pg_dashboard_v2_ai_none_data($settings, $chips, $questions)
 
 /**
  * The card while an assistant works: the digest, what waits and the writing
- * box; the agent note last while no agent is active. Pure.
+ * box; the agent note while no agent is active; the foot last. Pure.
  *
  * @param array $parts chip (pg_dashboard_v2_ai_head_chip()), chips, questions,
  *                     digest, box (pg_dashboard_v2_ai_box_data()), talk,
- *                     agent_active, settings (may open the Workspace settings)
+ *                     team (pg_dashboard_v2_ai_team()), agent_active,
+ *                     settings (may open the Workspace settings)
  * @return array
  */
 function pg_dashboard_v2_ai_on_data($parts)
@@ -959,6 +976,7 @@ function pg_dashboard_v2_ai_on_data($parts)
         'digest'  => $parts['digest'] ?? null,
         'box'     => $parts['box'] ?? null,
         'talk'    => $parts['talk'] ?? null,
+        'team'    => $parts['team'] ?? null,
     );
 
     if (empty($parts['agent_active'])) {
@@ -1037,6 +1055,7 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
         'digest'       => $digest,
         'box'          => $may_use ? pg_dashboard_v2_ai_box($viewer, $talk, $ready, $able) : null,
         'talk'         => $talk,
+        'team'         => pg_dashboard_v2_ai_foot($ready, $able, $settings),
         'agent_active' => pg_dashboard_v2_ai_agent_active($agents),
         'settings'     => $settings,
     ));

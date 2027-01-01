@@ -124,7 +124,7 @@
         return part.ask ? el("p", "pg-dash-ai-quiet-ask", part.ask) : null;
     }
 
-    // While no application agent is active: a grey block at the foot saying
+    // While no application agent is active: a grey block above the foot saying
     // what an agent and its channel are, and where one is connected.
     function agentNote(body, part) {
         var el = pgDash.el;
@@ -147,6 +147,53 @@
             block.appendChild(action);
         }
         body.appendChild(block);
+    }
+
+    // The foot: the faces of the assistants that work, how many and who they
+    // are, what is left of Pinegrap AI's allowance (the bar repeats the words
+    // before it), and the way to the settings.
+    function teamFoot(body, part) {
+        var el = pgDash.el;
+
+        if (!part) {
+            return;
+        }
+
+        var foot = el("footer", "pg-dash-ai-team");
+
+        if (part.title) {
+            var faces = el("span", "pg-dash-ai-faces");
+            part.faces.forEach(function (one) {
+                faces.appendChild(face(one.avatar, one.avatar_kind));
+            });
+            foot.appendChild(faces);
+
+            var text = el("p", "pg-dash-ai-team-text");
+            text.appendChild(el("strong", "", part.title));
+            text.appendChild(document.createTextNode(part.text));
+            foot.appendChild(text);
+        }
+
+        if (part.left) {
+            var left = el("span", "pg-dash-ai-left");
+            var words = el("span", "");
+            words.appendChild(document.createTextNode(part.left.label + " "));
+            words.appendChild(el("b", "", part.left.text));
+            left.appendChild(words);
+
+            var bar = el("span", "pg-dash-ai-left-bar");
+            bar.setAttribute("aria-hidden", "true");
+            bar.style.setProperty("--share", part.left.share + "%");
+            bar.appendChild(el("i", ""));
+            left.appendChild(bar);
+            foot.appendChild(left);
+        }
+
+        var action = quietAction(part);
+        if (action) {
+            foot.appendChild(action);
+        }
+        body.appendChild(foot);
     }
 
     // A digest's lines as rows, each opening its record or the message.
@@ -646,5 +693,6 @@
         waiting(body, data.waiting);
         writingBox(body, data, hub, card || {});
         agentNote(body, data.agent);
+        teamFoot(body, data.team);
     };
 })();

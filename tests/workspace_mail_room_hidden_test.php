@@ -64,7 +64,7 @@ function workspace_mail_room_hidden_test_readers()
 		// channel; an old file's channel.
 		'includes/fn/contact_number_since.php::pg_contact_since_channel_ties' => array('key:contact_id'),
 		'includes/fn/file_open.php::pg_file_open_facts'                    => array('key:folder_id', 'id', 'kinds', 'id'),
-		'includes/dashboard/v2/ai_box.php::pg_dashboard_v2_ai_job_channels' => array('kinds', 'kinds', 'kinds'),
+		'includes/dashboard/v2/ai_box.php::pg_dashboard_v2_ai_job_channels' => array('kinds', 'kinds', 'kinds', 'kinds'),
 		// Every channel's folder is one, the room's as well.
 		'includes/fn/image.php::pg_image_warmup_fetch'                     => array('key:folder_id'),
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),

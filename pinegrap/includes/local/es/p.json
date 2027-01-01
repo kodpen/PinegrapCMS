@@ -1815,6 +1815,7 @@
     "PineWorks keeps every store in step": "PineWorks mantiene todas las tiendas al mismo paso",
     "Pinegrap 3D drawings": "Dibujos 3D de Pinegrap",
     "Pinegrap AI": "Pinegrap AI",
+    "Pinegrap AI allowance": "Cupo de Pinegrap AI",
     "Pinegrap AI already has a key.": "Pinegrap AI ya tiene una clave.",
     "Pinegrap AI already has {var:1} requests of yours waiting. Please wait for those to be answered.": "Pinegrap AI ya tiene {var:1} solicitudes suyas en espera. Espere a que se respondan.",
     "Pinegrap AI and Claude use the connections of the Workspace module: Pinegrap AI the site's model connection, Claude the routine set up in the Workspace Settings. Both read the style note and the glossary of the Translations screen.": "Pinegrap AI y Claude usan las conexiones del módulo Espacio de trabajo: Pinegrap AI, la conexión con el modelo del sitio; Claude, la rutina configurada en la Configuración del espacio de trabajo. Ambos leen la nota de estilo y el glosario de la pantalla Traducciones.",

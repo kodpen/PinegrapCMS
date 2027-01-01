@@ -16,8 +16,9 @@ description: The dashboard Assistant card's one writing box, "Just ask" or "Give
 - The picker is the Assistant column's (`assistant-panel-picker.md`); its rows take `line` and `off`. A site whose only assistants are agents has no column, so the dashboard prints that script itself (`pg_dashboard_v2_assistant_script()`).
 
 ## Which channel does the job go to?
-- Per assistant: the public or private channel the person last asked it in, else the oldest public one; only where they may post and it may be asked. A line of their own talk, a discussion, a direct message and the digest do not count as "asked in".
-- An agent that is only in a private channel where the person never asked it has none, so the note says there is no channel.
+- Per assistant: the public or private channel the person last asked it in, else the oldest public one, else, for an agent or a model assistant, the oldest private one the person is a member of; only where they may post and it may be asked. A line of their own talk, a discussion, a direct message and the digest do not count as "asked in".
+- "No channel" is said only when it stands in none of those (architect, 2027-01-01). Before #24324 an agent alone in the person's private channel, never asked there, read so. The name of a private channel they are not in is never read.
+- Pinegrap AI and Claude go to a private channel only where the person asked them before.
 - "Last asked" is looked for among the site's newest 5,000 requests (`PG_DASHBOARD_V2_AI_ASKED_SPAN`): the table has no index by the person.
 - Measured (MariaDB, 2027-01-01): the card's request 90 queries before the box and 95 with it, 94 with 200 channels, 17 agents and 30,000 requests; 45 ms in each.
 
