@@ -18192,6 +18192,7 @@
     "this application": "cette application",
     "this channel's": "celle de ce canal",
     "this job did not make the draft": "cette tâche n’a pas créé le brouillon",
+    "this order's part {var:1}": "part de cette commande {var:1}",
     "this page": "cette page",
     "this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key": "ce site n’a pas sa propre clé de chiffrement, rien de ce qui est publié ici ne peut donc être vérifié ; un administrateur la définit dans Paramètres du site › Comptes et connexion › Clé de chiffrement",
     "this window": "cette fenêtre",

@@ -174,7 +174,7 @@ function test_erp_waybill_part_noted_preorder_is_not_too_old()
 
 	$sql = erp_waybill_units_part_sql(true);
 	pg_assert_contains("order_items.preorder_date >= '" . date('Y-m-d', time() - 90 * 86400) . "'", $sql);
-	pg_assert_same(1, preg_match('/orders\.order_date >= (\d+)\)\)/', $sql, $since));
+	pg_assert_same(1, preg_match('/orders\.order_date >= (\d+) AND/', $sql, $since));
 	pg_assert_same(365, (int) round((time() - (int) $since[1]) / 86400));
 	pg_assert_same(false, strpos(erp_waybill_units_part_sql(false), 'preorder_date'), 'before the upgrade that adds the day');
 }
