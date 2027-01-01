@@ -47,6 +47,7 @@
     "PHP fixes": "Correcciones de PHP",
     "PHP has no certificate store of its own on this server and the bundled data/cacert.pem is missing: outbound HTTPS calls - updates, Pinegrap AI, payments, webhooks - fail. Update the CA certificate bundle.": "PHP no tiene un almacén de certificados propio en este servidor y falta el archivo incluido data/cacert.pem: las llamadas HTTPS salientes (actualizaciones, Pinegrap AI, pagos, webhooks) fallan. Actualice el paquete de certificados CA.",
     "PHP has no certificate store of its own on this server; outbound HTTPS is verified against the bundled data/cacert.pem.": "PHP no tiene un almacén de certificados propio en este servidor; el HTTPS saliente se verifica con el archivo incluido data/cacert.pem.",
+    "PHP in the record layout": "PHP en el diseño del registro",
     "PHP information": "Información de PHP",
     "PHP memory": "Memoria de PHP",
     "PHP settings": "Configuración de PHP",

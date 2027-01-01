@@ -68905,10 +68905,16 @@ const StyleDesigner = (function () {
     // (o.tree, pg_layout_widget_tree_seed()): the column of its first loop
     // area spans 12 / columns from the small screen up, the image bound
     // to the product picture gets the width and height, and the blocks shown
-    // under a flag of `without` go. Twin of
+    // under a flag of `without` go. A record page's own layout (`layout`)
+    // takes the place of the whole starter. Twin of
     // pg_layout_widget_tree_apply().
     function _sdClassicTreeSeed(tree, seed) {
         seed = (seed && typeof seed === 'object') ? seed : {};
+        if (seed.layout && typeof seed.layout === 'object') {
+            tree = JSON.parse(JSON.stringify(seed.layout));
+            _backfillIds(tree);
+            return tree;
+        }
         var columns = parseInt(seed.columns, 10) || 0;
         var width = parseInt(seed.image_width, 10) || 0;
         var height = parseInt(seed.image_height, 10) || 0;

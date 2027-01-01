@@ -2641,10 +2641,18 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             if ($secondary['join']) $order_join .= ' ' . $secondary['join'];
         }
     }
+    // A converted classic list orders numbers as numbers where its page did,
+    // and leaves equal records in the order they were sent.
+    $classic_row = !empty($cfg['classic_row']);
+    if ($classic_row) {
+        foreach (array('order_by_numeric', 'order_by_2_numeric') as $i => $numeric) {
+            if (!empty($cfg[$numeric]) && isset($order_parts[$i])) $order_parts[$i] = preg_replace('/ (ASC|DESC)$/', ' + 0 $1', $order_parts[$i]);
+        }
+    }
     if ($primary && !empty($primary['last'])) $order_parts[] = $primary['last'];
     // Final tie-breaker so identical primary/secondary values don't reorder
     // mid-page on subsequent loads.
-    $order_parts[] = "forms.id $order_by_direction";
+    $order_parts[] = 'forms.id ' . ($classic_row ? 'ASC' : $order_by_direction);
     $order_by_sql  = implode(', ', $order_parts);
 
     // ── Resolve search-field tokens to ids (whitelist) ────────────────────
@@ -2858,6 +2866,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // records' parent may hold: a search that found nothing says so, not
     // that the list has no records.
     $empty_html = pg_sw_state_message_html(pg_sw_form_list_empty_message($empty_message, $search_active), $split['loop_parent'], 'pg-sw-empty', pg_sw_row_cells($loop_template));
+    // A converted classic list holds its page's own words for it.
+    if ($classic_row && strpos($tree_json, '"eo_visible_if":"no_records"') !== false) $empty_html = '';
 
     // The records go where the loop_area was. The search box and the
     // pagination go there too, except into a list or a table: those may
@@ -3100,6 +3110,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // The values as stored, for the links to another page: the list there
     // compares them with what it stores, not with a translation.
     $by_form_source = $by_form;
+    // A converted classic list: its conditions, dates and links read as the
+    // classic page reads them (includes/fn/classic_record_row.php).
+    if ($classic_row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_row.php');
+        $classic_base = pg_classic_row_list_name($detail_page_id, $custom_form_page_id);
+        $classic_fields = pg_classic_row_fields($custom_form_page_id);
+        $classic_values = pg_classic_row_values(pg_record_rich_text_rows($data_rows), $classic_fields);
+        $loop_template  = str_replace('?r=^^reference_code^^', pg_classic_row_url('?r=^^reference_code^^'), $loop_template);
+    }
 
     // A widget that includes its records in the translation prints their
     // texts in the language the page is served in (includes/fn/translate.php).
@@ -3137,6 +3156,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             'submitted_form_id' => (string)$fid,
             'submitter_user_id' => isset($f['user_id']) ? (string)$f['user_id'] : '',
         );
+        if ($classic_row) {
+            if ($classic_base !== '' && (string)$f['address_name'] !== '') $extra['form_item_view'] = PATH . encode_url_path($classic_base) . '/' . h($f['address_name']);
+            $extra['form_item_view'] = pg_classic_row_url($extra['form_item_view']);
+        }
         // The catalog's name for the same link. A link bound to it in a
         // form list printed an empty address.
         $extra['__detail_url'] = $extra['form_item_view'];
@@ -3152,13 +3175,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             'submitter_user_id' => $extra['submitter_user_id'],
         ));
 
-        $rendered = pg_sw_apply_tokens(
-            $loop_template,
-            $f,
-            isset($by_form[$fid]) ? $by_form[$fid] : array(),
-            $extra
-        );
-        $rendered = pg_sw_hide_empty_fields(pg_sw_sweep_tokens($rendered));
+        $rendered = $classic_row
+            ? pg_classic_row_html($loop_template, $f, isset($classic_values[$fid]) ? $classic_values[$fid] : array(), $classic_fields, $extra, true)
+            : pg_sw_sweep_tokens(pg_sw_apply_tokens(
+                $loop_template,
+                $f,
+                isset($by_form[$fid]) ? $by_form[$fid] : array(),
+                $extra
+            ));
+        $rendered = pg_sw_hide_empty_fields($rendered);
 
         // Uniquify Bootstrap component IDs per loop iteration so tabs, collapses
         // and dropdowns in different rows don't share the same id/target.
@@ -3166,8 +3191,9 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         // across multiple instances of the same widget on the same page.
         $rendered = pg_sw_uniquify_row_ids($rendered, $widget_id, $fid);
 
-        // The pencil for whoever may edit the submissions of this form.
-        if (pg_sw_can_edit_submitted_forms($custom_form_page_id)) {
+        // The pencil for whoever may edit the submissions of this form; a
+        // classic list has none.
+        if (!$classic_row && pg_sw_can_edit_submitted_forms($custom_form_page_id)) {
             $rendered = pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', $fid), lang('Edit the record'), 'forms');
         }
 
@@ -4936,7 +4962,16 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     ));
 
     // ── Apply tokens to template + static_html (single render, NO loop) ──
-    $rendered = pg_sw_hide_empty_fields(pg_sw_sweep_tokens(pg_sw_apply_tokens($loop_template, $form_row, $custom, $extra)));
+    if (!empty($cfg['classic_row']) && $found_and_allowed) {
+        // A converted classic record page: its conditions and dates read as
+        // the classic page reads them (includes/fn/classic_record_row.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_row.php');
+        $classic_fields = pg_classic_row_fields($custom_form_page_id);
+        $classic_values = pg_classic_row_values(pg_record_rich_text_rows($data_rows), $classic_fields);
+        $rendered = pg_sw_hide_empty_fields(pg_classic_row_html($loop_template, $form_row, $classic_values[(int)$form_row['id']] ?? array(), $classic_fields, $extra, false));
+    } else {
+        $rendered = pg_sw_hide_empty_fields(pg_sw_sweep_tokens(pg_sw_apply_tokens($loop_template, $form_row, $custom, $extra)));
+    }
     $static   = $static_html;
     if ($static !== '') {
         $static = pg_sw_hide_empty_fields(pg_sw_sweep_tokens(pg_sw_apply_tokens($static, $form_row, $custom, $extra)));

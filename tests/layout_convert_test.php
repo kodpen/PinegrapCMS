@@ -112,7 +112,7 @@ function test_lc_form_list_template_with_nothing_on()
 	$r = pg_layout_convert('form list view', _test_lc_template('form list view'), array('row' => pg_layout_convert_row(_test_lc_starter())));
 	pg_assert_same(true, $r['ok']);
 	pg_assert_same(array(), $r['dropped'], 'browse and search off: the conditions on them are never drawn');
-	pg_assert_same(array('empty_message' => 'There are no results.'), $r['cfg'], 'the empty branch becomes the widget\'s empty message');
+	pg_assert_contains('There are no results.', json_encode(array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return ($n['props']['_bindings']['eo_visible_if'] ?? '') === 'no_records'; }))), 'the empty branch is drawn for an empty list');
 	$loops = _test_lc_of_type($r['tree'], 'loop_area');
 	pg_assert_same(1, count($loops), 'the forms loop is the widget\'s list');
 	$cards = array_values(array_filter(_test_lc_nodes($loops[0]['children']), function ($n) { return ($n['props']['cssClass'] ?? '') === 'card'; }));
@@ -148,8 +148,8 @@ function test_lc_form_list_header_footer_and_flags()
 		. '<?php if ($number_of_forms == 0): ?><p>None.</p><?php else: ?><p class="tail">More soon.</p><?php endif ?>';
 	$r = pg_layout_convert('form list view', $code, array('header' => '<h2>Ads</h2>', 'footer' => '', 'row' => array()));
 	pg_assert_same(array(), $r['dropped']);
-	pg_assert_same(array('empty_message' => 'None.'), $r['cfg']);
-	pg_assert_same(array('has_records'), _test_lc_flags($r['tree']), 'the else branch shows with records');
+	pg_assert_same(array(), $r['cfg']);
+	pg_assert_same(array('no_records', 'has_records'), _test_lc_flags($r['tree']), 'the else branch shows with records');
 	pg_assert_same('heading', $r['tree']['children'][0]['props']['contentType'] ?? '', 'the header\'s markup is kept');
 	pg_assert_same('item', _test_lc_of_type($r['tree'], 'loop_area')[0]['children'][0]['props']['cssClass'], 'the loop body\'s wrapper is kept');
 }
@@ -201,7 +201,7 @@ function test_lc_form_list_starting_site_texts()
 		pg_assert_same(array(), $off['dropped'], $label . ': browse and search off');
 		pg_assert_same(1, count(_test_lc_of_type($off['tree'], 'loop_area')), $label);
 		pg_assert_same(false, strpos(json_encode($off['tree']), '<?'), $label . ': no PHP');
-		pg_assert_same(true, ($off['cfg']['empty_message'] ?? '') !== '', $label . ': its own empty words');
+		pg_assert_same(true, in_array('no_records', _test_lc_flags($off['tree']), true), $label . ': its own empty words');
 
 		$search = pg_layout_convert('form list view', $code, array('state' => array('search' => true, 'show_results' => true)));
 		pg_assert_same(array('$browse_active or $search_active'), array_map(function ($d) { return $d['piece']; }, $search['dropped']), $label . ': search on');

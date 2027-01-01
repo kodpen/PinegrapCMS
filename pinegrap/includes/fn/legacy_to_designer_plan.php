@@ -1274,7 +1274,7 @@ function pg_ltd_type_file_dropped($page_id, $facts)
     $code = pg_ltd_type_file_code($page_id, $facts);
     if ($code === null) return null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
-    $r = pg_layout_convert((string)$facts['type'], $code, array('state' => (array)($facts['state'] ?? array())));
+    $r = pg_layout_convert((string)$facts['type'], $code, array('state' => (array)($facts['state'] ?? array())) + (array)($facts['record'] ?? array()));
     return $r['ok'] ? $r['dropped'] : null;
 }
 
