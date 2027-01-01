@@ -2957,6 +2957,7 @@
     "The answer was cut short: there was too much to sort at once. Try again with fewer sections.": "Die Antwort wurde abgeschnitten: Es war zu viel auf einmal zu sortieren. Versuchen Sie es mit weniger Abschnitten.",
     "The answer was not sent: {var:1}": "Die Antwort wurde nicht gesendet: {var:1}",
     "The answer was posted in {var:1}.": "Die Antwort wurde in {var:1} gepostet.",
+    "The answer was sent and the person's data erased, but some records are left out.": "Die Antwort wurde gesendet und die Daten der Person gelöscht, aber einige Datensätze wurden ausgelassen.",
     "The answer was sent and the person's data erased.": "Die Antwort wurde gesendet und die Daten der Person gelöscht.",
     "The answer was sent to {var:1}. It is published after their review.": "Die Antwort wurde an {var:1} gesendet. Sie wird nach deren Prüfung veröffentlicht.",
     "The answer was sent.": "Die Antwort wurde gesendet.",

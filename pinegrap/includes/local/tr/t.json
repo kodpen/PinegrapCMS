@@ -2961,6 +2961,7 @@
     "The answer was cut short: there was too much to sort at once. Try again with fewer sections.": "Cevap yarıda kesildi: bir seferde düzenlenecek çok fazla şey vardı. Daha az bölümle yeniden deneyin.",
     "The answer was not sent: {var:1}": "Yanıt gönderilemedi: {var:1}",
     "The answer was posted in {var:1}.": "Yanıt {var:1} kanalına gönderildi.",
+    "The answer was sent and the person's data erased, but some records are left out.": "Yanıt gönderildi ve kişinin verileri silindi, ancak bazı kayıtlar dışarıda bırakıldı.",
     "The answer was sent and the person's data erased.": "Yanıt gönderildi ve kişinin verileri silindi.",
     "The answer was sent to {var:1}. It is published after their review.": "Yanıt {var:1} pazaryerine gönderildi. İncelendikten sonra yayınlanır.",
     "The answer was sent.": "Yanıt gönderildi.",
