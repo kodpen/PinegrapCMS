@@ -28,6 +28,7 @@ module: privacy_gift_recipients
 - Yes: the order is cancelled, or View Order calls that address Delivered.
 - Architect (2026-12-25): yes also for goods sent with no tracking number. Their row says "Shipped on <day>, arrival not recorded"; whoever ticks it decides, and no number of days is asked for.
 - No: something is still to be sent, or a tracked parcel is on its way or coming back. The recipient stays and the row says so.
+- No: a running subscription began with that order and no other address is chosen for it (`renews`, `subscription_first_orders.php`): each renewal copies this recipient. Before (#24197) a ticked one was replaced, and the next charge was taken for an order with no address. Cancel the subscription or choose another address first.
 - A tracked parcel the carrier never closes: a Delivery Date typed on View Order marks it delivered, and the row can be ticked then; it says where, and that the buyer gets the delivery e-mail where an "Order Delivered" profile is on or a live flow mails at every delivery (`pg_privacy_gift_buyer_mail()`; when that e-mail goes is not changed). Tried on a sandbox (confirmed 1, 2026-12-25).
 
 ## What does the read cost?
