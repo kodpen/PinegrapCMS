@@ -551,6 +551,33 @@ RewriteRule ^(' . $dir . '/)?includes/ - [F,L]',
 RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
         ),
 
+        // The hidden block's "^\." takes the name .well-known too: when the
+        // folder is not on disk, Apache matches <FilesMatch> against the first
+        // part of the address that is missing. The section that comes last
+        // answers, so this one stands below the hidden block, in a file that
+        // already has it as well.
+        array(
+            'key'    => 'well-known',
+            'label'  => 'Addresses under /.well-known/',
+            'why'    => 'Without this rule the one that hides dot files also refuses /.well-known/: an AI application cannot sign in to the site, a team device cannot find it and a certificate may not be renewed.',
+            'level'  => 'recommended',
+            'detect' => '/#\s*pg-well-known\b/i',
+            'anchor' => 'before-rewrite',
+            'snippet' =>
+'# pg-well-known
+# Not a hidden file: fixed addresses other software asks for, answered by the
+# router or, for a certificate, from the folder.
+<Files ".well-known">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Allow from all
+    </IfModule>
+</Files>',
+        ),
+
         array(
             'key'    => 'charset',
             'label'  => 'UTF-8 for static files',
@@ -774,6 +801,8 @@ add_header X-Content-Type-Options "nosniff" always;
 ' . $blocks['cache'] . '
 
 ' . $blocks['hidden'] . '
+
+' . $blocks['well-known'] . '
 
 RewriteEngine on
 
