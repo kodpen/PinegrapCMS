@@ -254,9 +254,9 @@ function ws_subscription_warning($row, $values)
             return lang('The subscription is charged again from its next charge date.');
     }
 
-    return ((string) $row['status'] !== 'past_due')
-        ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
-        : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.');
+    return pg_subscription_cancel_ends_now($row)
+        ? lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')
+        : lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.');
 }
 
 /**

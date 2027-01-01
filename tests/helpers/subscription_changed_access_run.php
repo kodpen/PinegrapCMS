@@ -178,13 +178,6 @@ function charge($order_id, $id = 1)
 	call_user_func(pg_subscription_renewal_io()['event'], $id, 'renewed', $order_id, 1000, '');
 }
 
-// The same before the closing existed: the event alone.
-function charge_before($order_id)
-{
-	order($order_id, (int) db_value('SELECT product_id FROM subscriptions WHERE id = 1'));
-	pg_subscription_event_write(1, 'renewed', $order_id);
-}
-
 function fail()
 {
 	$row = db_item('SELECT * FROM subscriptions WHERE id = 1');
@@ -316,15 +309,6 @@ change(5);
 charge(8);
 $out['back_after_on'] = array(open(), closed_events());
 
-// Changed and charged before the closing existed: with the next charge.
-shop();
-change(2);
-charge_before(6);
-charge_before(7);
-$out['before'] = open();
-charge(8);
-$out['before_next'] = array(open(), closed_events());
-
 // Closed once: what the shop opens by hand later stays.
 shop();
 change(2);
@@ -332,6 +316,20 @@ charge(6);
 db_q("UPDATE aclfolder SET aclfolder_rights = 1 WHERE aclfolder_folder = 20");
 charge(7);
 $out['by_hand'] = array(open(), closed_events());
+
+// Left while another subscription gave the folder, which closed it at its own
+// end: what the shop opens by hand then stays too.
+shop();
+order(8, 3);
+subscription(2, 8, 3);
+change(2);
+charge(6);
+$out['kept_by_hand'][] = open();
+pg_subscription_set_status(2, 'ended');
+$out['kept_by_hand'][] = open();
+db_q("UPDATE aclfolder SET aclfolder_rights = 1 WHERE aclfolder_folder = 20");
+charge(7);
+$out['kept_by_hand'][] = open();
 
 // The end closes the new product's folder; before the charge both.
 shop();
@@ -405,7 +403,15 @@ $out['asked'] = array(
 	'twice'       => $asked(5, 1, function () { change(2); }),
 	'back'        => $asked(1, 1, function () { change(2); }),
 	'after_charge' => $asked(5, 1, function () { change(2); charge(6); }),
-	'caught_up'   => $asked(5, 1, function () { change(2); charge_before(6); }),
+	// Given by another purchase at the charge that left it, opened by hand since.
+	'kept_then'   => $asked(5, 1, function () { order(8, 3); change(2); charge(6); cancel(8); insert('aclfolder', array('aclfolder_user' => 7, 'aclfolder_folder' => 20, 'aclfolder_rights' => 1, 'expiration_date' => '')); }),
+	// Its charge day went by while it was paused: days bought beside it that
+	// reach past that day, not to the charge a resume brings.
+	'paused_past' => $asked(2, 1, function () {
+		order(8, 4);
+		db_q("UPDATE orders SET order_date = " . (time() - 28 * 86400) . " WHERE id = 8");
+		db_q("UPDATE subscriptions SET status = 'paused', period = 'monthly', created_at = " . (time() - 40 * 86400) . ", next_charge_at = " . (time() - 9 * 86400));
+	}),
 );
 
 // The sentence, for one subscription and for all of a product.

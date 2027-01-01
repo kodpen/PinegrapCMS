@@ -444,6 +444,9 @@ function test_subscription_customer_cancel_words_follow_the_paid_period()
 	pg_assert_contains($ends, $html, 'paused past its paid period: nothing paid is left');
 	pg_assert_false(strpos($html, $runs) !== false);
 
+	$html = pg_subscription_customer_actions_html(subscriptions_account_test_row(array('status' => 'active', 'next_charge_at' => '0')), '/s', '/account', 'tok');
+	pg_assert_contains($ends, $html, 'a charge still being settled: the job ends it');
+
 	$paused = subscriptions_account_test_row(array('status' => 'cancelled', 'next_charge_at' => (string) (time() + 86400 * 20), 'retry_count' => '0'));
 	pg_assert_false(pg_subscription_cancelled_is_over($paused, time()), 'a row cancelled while paused runs until its date');
 }
