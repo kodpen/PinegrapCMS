@@ -1498,7 +1498,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
         $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (balance > 0) AND " . $cards);
     }
 
-    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), _pg_privacy_export_in('id', $scope['booking_ids'] ?? array())));
+    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), _pg_privacy_export_in('id', array_merge($scope['booking_ids'] ?? array(), $scope['merged_booking_ids'] ?? array()))));
 
     if (($bookings !== '') && pg_schema_has('bookings', 'start_at') && function_exists('pg_booking_erase_cancel_where')) {
         $facts['booking'] = (int) db_value("SELECT COUNT(*) FROM bookings WHERE (" . $bookings . ") AND " . pg_booking_erase_cancel_where($now));
@@ -1531,7 +1531,8 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * the accounting without an order. Pure.
  *
  * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
- *                      phones, feedback_hashes, booking_ids, account_ids
+ *                      phones, feedback_hashes, booking_ids,
+ *                      merged_booking_ids, account_ids
  * @return array  list of array(table, time column, where), with a fourth
  *                value when the condition reads a column a site that has
  *                not been upgraded yet may lack
@@ -1546,7 +1547,8 @@ function pg_privacy_rule_activity_checks(array $scope)
     $bookings = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $list('user_ids')),
         _pg_privacy_export_in('email', $list('emails')),
-        _pg_privacy_export_in('id', $list('booking_ids')),
+        // Also one a merge brought in another name: it stands on the card.
+        _pg_privacy_export_in('id', array_merge($list('booking_ids'), $list('merged_booking_ids'))),
     ));
 
     return array(

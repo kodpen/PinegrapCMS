@@ -20,7 +20,7 @@ module: audiences
 - Everybody the "yes" side does not take, those who never came included, as "Last order". To ask back people who came once, add "Came for a service: yes".
 
 ## Whose contact is a booking?
-- `pg_audience_sql_booked()`: a booking holds no contact id. It is of every contact with its e-mail address; when no contact has that address, of the contact of the account it was made with (as Edit Booking's customer card).
+- `pg_audience_sql_booked()`: a booking holds no contact id. It is of every contact with its e-mail address; when no contact has that address, of the contact of the account it was made with (as Edit Booking's customer card); merged: [[merged-contact-bookings]].
 - A family that shares an address is one inbox: each of its contacts "came". "No" leaves out every contact of the address ([[audiences-did-not]]).
 - One taken by phone, without an address and an account, is of the contact with its number and whole name: `pg_audience_booked_by_phone()` asks the Bookings card's own matcher ([[contact-card-bookings]]) and hands the ids to the query. The number or the name alone matches nobody. Before #23013 a customer who gave only a number counted as one who never came.
 
