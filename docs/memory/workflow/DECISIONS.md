@@ -1360,6 +1360,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
 - decisions-made-product-497.md: When does the earlier product's folder close once a subscription is changed to another product? (owner, 2027-01-01, agent channel poll, message 14076)
 - decisions-made-product-498.md: Is an invoice sent with a lira rate fixed by hand long ago? (owner, 2027-01-01, agent channel message 14442)
+- decisions-made-product-499.md: Does a folder a subscription gives without days stay open in a period the customer skipped? (owner, 2027-01-01, agent channel, message 14448)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2549,6 +2550,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
 - commerce/subscription-events-order-index.md: subscription_events.idx_order (11.0.470): which subscription an order renews is found by the order, no longer by reading every event; the questions that use it, figures on four servers
 - commerce/subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own
+- commerce/subscription-skipped-month-closes.md: A skipped delivery ends the folder access a subscription gives without days on the day left out, until the next payment; why no job closes it, closed once, what the closed page and file say
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job
 - commerce/subscriptions-change-mail.md: The mail after a subscription's goods are changed: campaign profile action subscription_updated ("Subscription Changed"), sent once the lock is let go, which amount it names
@@ -2564,7 +2566,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-renewal-other-person.md: A reverse-charge subscription whose order names another person: the daily VAT check asks the order's own number alone; what the notice and the panel's "Tax" row say once it ends
 - commerce/subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426)
 - commerce/subscriptions-resume-says-gap.md: Access or a membership that ended during a pause and opens again with a later charge (#24089): the question before "Resume", the sentence beside the next charge, when there is none
-- commerce/subscriptions-skip-ends-access.md: The folder access or the membership a subscription gives by days that ends before the next charge after a skip (#23990): the sentence, where it stands, when there is none, the bulk skip
+- commerce/subscriptions-skip-ends-access.md: The folder access or membership a subscription gives that ends before the next charge after a skip (#23990): the sentence, where it stands, when there is none, the bulk skip
 - commerce/subscriptions-skip-then-cancel.md: When a subscription cancelled while a skip stands ends: with the paid period, on the day left out; which function says it, who reads it, why next_charge_at is not written
 - commerce/subscriptions-skip.md: "Skip next delivery" of a store-run subscription and its take back (#20546): who is offered it, what moves, one skip until the next charge, the day the form sends, no order, who is mailed, no column
 - commerce/subscriptions-start-day-midnight.md: A subscription starting tomorrow, ordered just before midnight, completed after it: judged by the day its total was made (legal_acceptance "at"); order_date, created_at follow (#22536)
