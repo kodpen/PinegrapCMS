@@ -215,7 +215,8 @@ try {
         try {
             pg_import_write_record(array('source_key' => 'old:post:' . $login, 'title' => 'T', 'data' => array('author' => array('login' => $login, 'name' => $name), 'status' => 'published')), $wordpress);
         } catch (Error $no_mysql) {
-            if (strpos($no_mysql->getMessage(), '"db"') === false) {
+            // PHP 7 writes the class's name in single quotes, PHP 8 in double ones.
+            if (!preg_match('/^Class ["\']db["\'] not found/', $no_mysql->getMessage())) {
                 throw $no_mysql;
             }
         }
