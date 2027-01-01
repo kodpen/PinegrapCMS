@@ -1263,7 +1263,7 @@ description: Generated from the module field of the memory files: each includes/
 - `slh_dsa`: [[release-signature-slh-dsa-verifier]], [[signed-update-hunt]]
 - `sms`: [[built-in-text-settings-save]], [[connections-refused-save-kept]], [[connections-sms-providers-page]], [[iys-hunt]], [[list-search-phone-number]], [[phone-customer-hunt]], [[phone-search-places]], [[sms-number-country]]
 - `sms_campaigns`: [[api-sms-campaign-write]], [[campaign-month-hunt]], [[mistake-put-right-hunt]], [[sms-campaign-limit-and-labels]], [[sms-campaign-pace]], [[sms-campaign-screen-layout]], [[sms-campaigns]], [[sms-campaigns-hunt]], [[sms-campaigns-module-load]]
-- `sms_codes`: [[express-order-payment-fields]], [[sms-codes]]
+- `sms_codes`: [[express-order-payment-fields]], [[sms-code-sent-at-once]], [[sms-codes]]
 - `sms_inbox`: [[sms-inbox-hunt]], [[sms-incoming]], [[sms-incoming-stop-words]], [[waf-signed-form]]
 - `sms_messages`: [[base-currency-move-order-pages]], [[built-in-text-settings-save]], [[customer-other-language-after-order-hunt]], [[shop-off-automatic-messages]], [[store-country-tax-number-doors]]
 - `sms_reply`: [[mail-sms-reply]]

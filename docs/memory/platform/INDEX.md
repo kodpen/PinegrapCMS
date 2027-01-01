@@ -763,6 +763,7 @@
 - sms-campaigns-hunt.md: Bug hunt of SMS campaigns (2026-12-12): service SMS before marketing in the queue, the save's group writes checked, campaign.sent id text; what read clean and what was left
 - sms-campaigns-module-load.md: functions.php does not load fn/sms_campaigns.php: a reader of SMS campaigns loads it itself, or a function_exists() check drops them silently (Sends lost them)
 - sms-campaigns.md: SMS campaigns beside the e-mail campaigns (PR #3846, tables decided #3847): the two tables, the audience, the job's queueing through pg_sms_enqueue(), the screens [decision: decisions-made-schema-7.md]
+- sms-code-sent-at-once.md: An SMS one-time code leaves as the request ends, after the answer, through the queue's own sender; what a server that cannot answer first does, and when the general job takes over
 - sms-codes-hunt.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
 - sms-codes.md: One-time codes by SMS (includes/fn/sms_codes.php): session hash bound to purpose, subject and number, ten minutes, five guesses, queue reference and expires_at per send
 - sms-erp-overdue.md: ERP overdue receivable SMS (PR #3626): event erp_overdue (kind reminder, off by default), one text per account per notice, which number, the reference, digest count, invoice screen line
