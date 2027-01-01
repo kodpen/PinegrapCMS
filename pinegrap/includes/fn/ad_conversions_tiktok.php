@@ -313,7 +313,7 @@ function pg_ad_conversion_tiktok_answer(array $http)
         $status = (($code === 40100) || ($code >= 50000)) ? 429 : 400;
     }
 
-    return array('ok' => false, 'status' => $status, 'error' => substr($message, 0, 500));
+    return array('ok' => false, 'status' => $status, 'error' => mb_substr($message, 0, 500, 'UTF-8'));
 }
 
 /**

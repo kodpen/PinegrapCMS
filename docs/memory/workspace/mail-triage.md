@@ -7,7 +7,7 @@ description: Pinegrap AI's one suggestion on a new e-mail conversation (G8, PR #
 - `ws_mail_boxes.settings.ai_triage` (JSON, no schema), off by default (`ws_mail_triage_on()`). The box form shows it only while `ws_mail_triage_ai_ready()` (`ws_ai_ready()`) and for a box kept in a channel; a box kept in no channel saves it off (`mail-room.md`); without AI the posted form keeps the stored value (`ws_mail_triage_input()`).
 
 ## When does it run?
-- `ws_mail_ingest()` calls `ws_mail_triage_queue()` only when the mail opened a new conversation (`ws_mail_triage_due()`); a reply never does. The first queued id registers `ws_mail_triage_flush()` at shutdown: `fastcgi_finish_request()`, then `ws_mail_triage_run()` for each id (at most 5). Ingest never waits on the model.
+- `ws_mail_ingest()` calls `ws_mail_triage_queue()` only when the mail opened a new conversation (`ws_mail_triage_due()`); a reply never does. The first queued id registers `ws_mail_triage_flush()` at shutdown: `pg_finish_request()`, then `ws_mail_triage_run()` for each id (at most 5). Ingest never waits on the model.
 - Skipped silently: switch off, no AI, `hold_until`, a channel where `ws_ai_channel_allowed()` is false or archived, no writer (`ws_assistant_writer()` with the AI owner, then the box's creator), a deleted card. A failed call, an unreadable answer or a refused post posts nothing and writes one Site Log line (`ws_ai_log()`; a refused post since #16924).
 - The call: `pg_ai_chat()` (temperature 0.2, 1,200 tokens), never `ws_ai_http()` directly. Since #7157 `pg_ai_chat()` refuses during a hold or without a model and keeps the hold and licence bookkeeping (`ws_ai_response_problem()`); the gateway counts the call.
 

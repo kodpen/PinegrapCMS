@@ -19,11 +19,11 @@ module: agent_guide, agent_guide_start
 
 ## What does GET /guide answer?
 - `guide.read` (`includes/api/resources/guide.php`): `topic` and `section` optional. Answer `version`, `digest` (16 hex of sha256 of `text`), `topic`, `section`, `topics` (the listed ids), `text` (Markdown; headings end `(#section)`). Without topic: the topic list.
-- Scope `''` but not public: any valid credentials, as `auth.me`. A topic not listed or a section it lacks: 404 not_found; a section without topic: 422 validation_failed. The ETag and 304 come from `api_send()` as on every GET.
+- Scope `''` but not public: any valid credentials, as `auth.me`. A topic not listed or a section it lacks: 404, naming what can be read (`agent-guide-not-found.md`); a section without topic: 422. The ETag and 304 come from `api_send()` as on every GET.
 
 ## How does MCP give it?
 - `'mcp' => true` on the route: `pg_mcp_route_is_offered()` offers a scope-less route only with it, so `guide_read` is listed to every caller; `auth.me` stays out.
-- Resources `pinegrap://guide` and the template `pinegrap://guide/{topic}` (topic `[a-z][a-z_]{0,31}`, or a sub-topic such as `designer/hero`) over the same route (`mcp-resources-prompts.md`).
+- Resources `pinegrap://guide` and the template `pinegrap://guide/{topic}` (a topic or `designer/hero`) over the same route (`mcp-resources-prompts.md`).
 - `pg_mcp_instructions_guide()`: two lines in the opening instructions, between the conventions and the rules.
 - `pg_mcp_tool_guidance()` ends a tool's description with "Guide: <topic>." when its route falls under a listed topic's prefixes (`pg_mcp_tool_guide_line()`); the form lines of `mcp-form-guidance.md` now sit in `pg_mcp_tool_guidance_own()`. MCP only: the OpenAPI document keeps the route text.
 

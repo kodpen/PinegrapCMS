@@ -435,8 +435,8 @@ function pg_backup_cloud_error($result)
 
     $reason = trim(preg_replace('/\s+/', ' ', $reason));
 
-    if (strlen($reason) > 300) {
-        $reason = substr($reason, 0, 300) . '...';
+    if (mb_strlen($reason, 'UTF-8') > 300) {
+        $reason = mb_substr($reason, 0, 300, 'UTF-8') . '...';
     }
 
     return lang(array('string' => 'The storage service answered HTTP {var:1}. {var:2}', 'vars' => array($status, $reason)));

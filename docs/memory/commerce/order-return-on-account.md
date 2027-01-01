@@ -21,4 +21,7 @@ module: returns
 ## And once the customer paid the rest?
 - A later return, and a cancellation, give back at most what was paid: the order's total less what its return invoices credited before the payment (`pg_order_credited_unpaid()`, `order-cancel-deposit-owed.md`). Before, the whole total was offered.
 
+## What of an affiliate's commission?
+- It stays as it is, as after a partial refund. All Commissions and Edit Commission mark the order "Order with a return invoice" (`order_returned` of `pg_commission_order_refund_sql()`, #24257), so whoever pays it sees that goods went back. Before, nothing was said: the badges read refunded money alone.
+
 Tests: `tests/order_cancel_deposit_test.php`, `tests/produce_wholesaler_test.php`, `tests/erp_refund_cover_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md

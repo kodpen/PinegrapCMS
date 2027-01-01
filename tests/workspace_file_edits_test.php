@@ -153,3 +153,40 @@ function test_ws_file_versions_line_under_the_file()
 	pg_assert_contains('display: flex;', $rule, 'a line of its own');
 	pg_assert_contains('width: fit-content;', $rule, 'no wider than its words, so only they are pressed');
 }
+
+// "\R" in a pattern without the u modifier splits at byte 0x85, the second
+// half of "х", "Å" and "ą": the line broke inside the word.
+function test_workspace_file_edits_headings_keep_whole_letters()
+{
+	$text = "хлеб и мех\nÅngström mają";
+
+	pg_assert_same("**хлеб**\n" . $text, ws_markdown_headings("# хлеб\r\n" . $text));
+	pg_assert_same(array(array('header' => array('хлеб', 'Å'), 'rows' => 1)), ws_conversation_timeline_tables("| хлеб | Å |\n|---|---|\n| мех | ą |"));
+	pg_assert_same('хлеб и мех', ws_note_title(array(), array('title' => '', 'body' => $text), array()));
+	pg_assert_same(array('хлеб', '2: 300'), ws_change_currency_walk('shipping_method', 'base_rates', array('lines'), "хлеб\n2: 300", function ($amount) { return $amount; }));
+}
+
+// No pattern of the software reads "\R", "\v" or "\h" byte by byte.
+function test_workspace_file_edits_line_patterns_read_letters()
+{
+	$found = array();
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/{fn,workspace,erp,api,mcp,translate}/*.php', GLOB_BRACE)) as $file) {
+		$code = (string) file_get_contents($file);
+
+		// The site's own template tags; certificates.
+		if (in_array(basename($file), array('generate_layout_content.php', 'update.php'), true)) {
+			continue;
+		}
+
+		if (preg_match_all('/preg_[a-z_]+\(\s*\'([\/~#])((?:[^\'\\\\]|\\\\.)*)\1([a-zA-Z]*)\'/', $code, $patterns, PREG_SET_ORDER)) {
+			foreach ($patterns as $pattern) {
+				if ((strpos($pattern[3], 'u') === false) && (preg_match('/(?<!\\\\)(?:\\\\\\\\)*\\\\[RvhVH]/', $pattern[2]) === 1)) {
+					$found[] = basename($file) . ': ' . $pattern[0];
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $found);
+}

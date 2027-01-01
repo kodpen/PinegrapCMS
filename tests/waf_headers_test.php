@@ -87,3 +87,28 @@ function test_waf_csp_report_order()
 
 	pg_assert_same(array('d', 'b', 'c', 'a'), array_column($entries, 'd'));
 }
+
+// LiteSpeed's cache obeys a header of its own before Cache-Control. Only the
+// software's page cache keeps pages, so every answer says so to that server.
+function test_waf_headers_litespeed_cache_keeps_no_answer()
+{
+	pg_assert_same('X-LiteSpeed-Cache-Control: no-cache', waf_server_cache_header(array('SERVER_SOFTWARE' => 'LiteSpeed')));
+	pg_assert_same('X-LiteSpeed-Cache-Control: no-cache', waf_server_cache_header(array('SERVER_SOFTWARE' => 'Apache/2.4', 'LSWS_EDITION' => 'Openlitespeed 1.9.6')), 'a server that hides its name');
+
+	foreach (array('nginx/1.24.0', 'Apache/2.4.58 (Ubuntu)', 'Microsoft-IIS/10.0', '') as $software) {
+		pg_assert_same('', waf_server_cache_header(array('SERVER_SOFTWARE' => $software)), $software);
+	}
+
+	pg_assert_same('', waf_server_cache_header(array()));
+
+	// Before the switch of the security headers, and on the installer's screen.
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
+	$body = substr($source, (int) strpos($source, "\nfunction waf_send_security_headers()"), 900);
+	$sent = strpos($body, 'waf_send_server_cache_header();');
+
+	pg_assert_true(($sent !== false) && ($sent < strpos($body, "waf_setting('security_headers'")), 'whatever the setting');
+
+	foreach (array('install/index.php', 'test_secure_mode.php') as $file) {
+		pg_assert_contains('waf_send_server_cache_header();', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

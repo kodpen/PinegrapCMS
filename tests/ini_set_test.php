@@ -211,3 +211,101 @@ function test_ini_set_helper_is_loaded_first()
 		pg_assert_true(($loaded !== false) && ($loaded < strpos($source, "pg_ini_set('")), $file);
 	}
 }
+
+// LiteSpeed's PHP has litespeed_finish_request(), PHP-FPM the other one: the
+// answer leaves first under both, and never on the command line.
+function test_ini_set_finish_request_under_every_server()
+{
+	$code = '
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+$called = array();
+%s
+echo json_encode(array(pg_finish_request_works("%s", %s), pg_finish_request("%s", %s), $called));
+';
+	$web = 'array("REQUEST_METHOD" => "GET", "REMOTE_ADDR" => "192.0.2.1")';
+	$line = 'array("argv" => array("job.php"), "SCRIPT_FILENAME" => "job.php")';
+	$run = function ($name, $sapi, $server) use ($code) {
+		$define = ($name === '') ? '' : 'function ' . $name . '() { $GLOBALS["called"][] = "' . $name . '"; return true; }';
+
+		return json_decode(ini_set_test_run(sprintf($code, $define, $sapi, $server, $sapi, $server), ''), true);
+	};
+
+	pg_assert_same(array(true, true, array('litespeed_finish_request')), $run('litespeed_finish_request', 'litespeed', $web), 'LiteSpeed');
+	pg_assert_same(array(true, true, array('fastcgi_finish_request')), $run('fastcgi_finish_request', 'fpm-fcgi', $web), 'PHP-FPM');
+	pg_assert_same(array(false, false, array()), $run('', 'cgi-fcgi', $web), 'a server that has neither');
+	pg_assert_same(array(false, false, array()), $run('litespeed_finish_request', 'litespeed', $line), 'lsphp in a crontab line');
+}
+
+// A place that names one server's function makes the visitors of the other wait.
+function test_ini_set_finish_request_only_through_the_helper()
+{
+	$found = array();
+
+	foreach (ini_set_test_own_files() as $path => $source) {
+		if (($path !== 'includes/fn/ini_set.php') && preg_match('/[\'"](fastcgi|litespeed)_finish_request[\'"]/', $source)) {
+			$found[] = $path;
+		}
+
+		if (($path !== 'includes/fn/ini_set.php') && ini_set_test_calls($source, array('fastcgi_finish_request', 'litespeed_finish_request'))) {
+			$found[] = $path;
+		}
+	}
+
+	pg_assert_same(array(), array_values(array_unique($found)), 'use pg_finish_request()');
+}
+
+// lsphp says "litespeed" in a crontab line as in a web request. Only a run
+// that has the script as its argument and nothing of a request is the command
+// line: a request can bring arguments of its own in its query.
+function test_ini_set_command_line_told_apart_under_litespeed()
+{
+	$line = array('SCRIPT_FILENAME' => '/home/site/pinegrap/job.php', 'argv' => array('/home/site/pinegrap/job.php', '--now'));
+	$web = array('SCRIPT_FILENAME' => '/home/site/pinegrap/job.php', 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/pinegrap/job.php', 'REMOTE_ADDR' => '192.0.2.1');
+
+	pg_assert_true(pg_command_line('litespeed', $line), 'lsphp job.php');
+	pg_assert_false(pg_command_line('litespeed', $web), 'a request');
+	pg_assert_false(pg_command_line('litespeed', array('argv' => $line['argv']) + $web), 'a request with arguments');
+
+	foreach (array('REQUEST_METHOD', 'REQUEST_URI', 'REMOTE_ADDR') as $one) {
+		pg_assert_false(pg_command_line('litespeed', $line + array($one => $web[$one])), 'anything of a request: ' . $one);
+	}
+
+	pg_assert_false(pg_command_line('litespeed', array()), 'nothing known');
+	pg_assert_false(pg_command_line('litespeed', array('argv' => array()) + $line), 'no script named');
+	pg_assert_true(pg_command_line('cli', $web), 'PHP\'s own command line');
+	pg_assert_false(pg_command_line('fpm-fcgi', $line), 'never another server');
+}
+
+// The installer's command line writes a method into $_SERVER on the way: the
+// run stays what it was.
+function test_ini_set_command_line_answer_holds_for_the_run()
+{
+	$code = '
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+unset($_SERVER["REQUEST_METHOD"], $_SERVER["REQUEST_URI"], $_SERVER["REMOTE_ADDR"]);
+$_SERVER["SCRIPT_FILENAME"] = $_SERVER["argv"][0];
+$answers = array(pg_command_line("litespeed"));
+$_SERVER["REQUEST_METHOD"] = "POST";
+$answers[] = pg_command_line("litespeed");
+$answers[] = pg_command_line("litespeed", $_SERVER);
+echo json_encode($answers);
+';
+
+	pg_assert_same(array(true, true, false), json_decode(ini_set_test_run($code, ''), true));
+}
+
+// The doors a crontab line comes in by ask the helper.
+function test_ini_set_scheduled_scripts_ask_for_the_command_line()
+{
+	foreach (array('job.php', 'seo_analyze_job.php', 'waf_unban.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$helper = strpos($source, "/includes/fn/ini_set.php');");
+		$asked = strpos($source, '!pg_command_line()');
+
+		pg_assert_true(($helper !== false) && ($asked !== false) && ($helper < $asked), $file);
+		pg_assert_false(strpos($source, 'PHP_SAPI !=='), $file . ' asks nothing else');
+	}
+
+	pg_assert_contains("return pg_command_line() || defined('PG_CRON_DISPATCH');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cron.php'));
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'if (pg_command_line() && (isset($argv[1]))'), 'the upgrade and the installation');
+}

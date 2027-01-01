@@ -64,3 +64,22 @@ function test_object_storage_health_move_failures()
 	pg_assert_same(array('failing' => 2, 'given_up' => 2, 'given_up_ids' => array(7, 12)), pg_os_health_move_failures($state, 3));
 	pg_assert_same(array('failing' => 0, 'given_up' => 0, 'given_up_ids' => array()), pg_os_health_move_failures(array('failures' => array()), 3));
 }
+
+// Every error text kept by a queue, a test or a target is cut between
+// letters: a split one is JSON no more, and the note was lost.
+function test_object_storage_health_kept_errors_are_cut_between_letters()
+{
+	$error = 'a' . str_repeat('ş', 600);
+
+	foreach (array(
+		pg_ad_conversion_after_attempt(array('attempts' => 0), array('status' => 500, 'error' => $error), 1700000000),
+		pg_accounting_sync_after_attempt(array('attempts' => 0), array('status' => 500, 'error' => $error), 1700000000),
+	) as $values) {
+		pg_assert_true(is_string(json_encode($values)), json_last_error_msg());
+		pg_assert_same(mb_substr($error, 0, 500), $values['last_error']);
+	}
+
+	foreach (array('api/outbound/webhooks.php', 'push.php', 'fn/notify_channels.php', 'fn/ad_conversions_ga4.php', 'fn/ad_conversions_meta.php', 'fn/ad_conversions_tiktok.php', 'fn/object_storage_health.php') as $file) {
+		pg_assert_same(0, preg_match('/(?<![\w])substr\([^;]*(?:error|reason|message|lines)[^;]*, (?:255|300|500)\)/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file)), $file);
+	}
+}

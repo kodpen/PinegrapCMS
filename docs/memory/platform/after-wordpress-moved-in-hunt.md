@@ -27,7 +27,7 @@ module: importers
 ## What was left?
 - Needs a decision: undo deletes a picture that something made since shows (#24215); an article imported after the 30 days belongs to nobody (#24216); links in a text to files of the old site go dead (#24217).
 - Figures and captions: `<figure>` goes and the caption stands as text behind the picture, as in every rich text field.
-- Not tried: an order paid to the end, returns, feeds and marketplaces, bulk price change, the second language, accounts switched on, deleted or merged, a data request of a comment's writer, a copy of the site on a new server.
+- What came later (orders, returns, feeds, prices, the second language, authors, data requests, another address): `imported-shop-following-months-hunt.md`.
 
 ## How is the old site played on a sandbox?
 - A public address on the loopback of the sandbox's network (`ip netns exec pinegrap-8000 ip addr add …/32 dev lo`), its name in `/etc/hosts`, a small HTTPS server with a certificate of your own, and in `data/config.php` `CURL_CA_BUNDLE` and the name in `no_proxy`. The import's address check then lets it through.
