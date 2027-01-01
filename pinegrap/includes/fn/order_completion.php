@@ -540,7 +540,7 @@ function pg_order_auto_register_none()
  * (an account has it but its address is not proven: the order stays a
  * guest order and no account is opened), 'blocked' (none has it and the
  * address is blocked: the order goes through, no account is opened), 'new'
- * (an account is opened) or '' (no address). Pure.
+ * (an account is opened) or '' (no address, or an erased person's). Pure.
  *
  * @param string   $email_address
  * @param int      $found_user_id the account whose e-mail it is, 0 for none
@@ -553,7 +553,7 @@ function pg_order_auto_register_none()
  */
 function pg_order_auto_register_action($email_address, $found_user_id, $blocked, $verified_at = null)
 {
-    if ((string) $email_address === '') {
+    if (((string) $email_address === '') || pg_privacy_is_person_token($email_address)) {
         return '';
     }
 
@@ -737,6 +737,11 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         if (($lines === array()) || ($charged['subtotal'] !== (int) $order['subtotal'])) {
             return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
         }
+
+        // The account, the contact or the person may be gone since the visitor
+        // left to pay.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+        $order = pg_order_buyer_now($order);
 
         // Read in the language the visitor checked out in: the subject of a
         // store without a checkout page is lang() text, and the receipt is
