@@ -134,6 +134,7 @@
 - api-file-drawings-on-a-thing.md: operations of POST /files/drawings: a price or a picture laid on a thing of the 3D drawing (on), checked and refused as on a channel's canvas; what a rehearsal says is laid where
 - api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture, a 3D draft or a colour; its words stay text layers
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
+- api-file-form-part-write.md: Form parts on the API: text that is not UTF-8 is 422 not_utf8 (was a 500), a name held on the disk, a send that breaks off, a group member without parent_id (#24228) [decision: here]
 - api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-folder-readers-ended-access.md: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #17968)
 - api-folders-hunt.md: Bug hunt of the external API folders resource (includes/api/resources/folders.php, PR #13615): what was read, the three faults fixed, what read clean
