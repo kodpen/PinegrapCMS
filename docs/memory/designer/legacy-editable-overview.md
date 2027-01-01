@@ -24,7 +24,7 @@ description: Start file for a classic page made editable in the visual designer 
 - Dynamic regions (PHP), Mobile Switch and PDF; the nine types with no widget (order receipt among them); a custom form page in a run (it converts from the Layout tab); every other page type in a run, until the designer converts the page in the editor.
 
 ## What are the last figures?
-- The run converts no page type in 2026.11.0. On the home-1 set 71 pages could have converted and 53 of them changed their look: `legacy-types-measured.md`, also for what was not measured.
+- The run converts no page type in 2026.11.0. On each starting site 76 pages could have converted and 10 of them looked the same: `legacy-types-measured.md`; why the others change: `legacy-types-causes.md`.
 - What the editor's Convert takes with nothing dropped, file pages over both starting sites, read by the tests and not compared by eye: order form 20, photo gallery 12, catalog 10, catalog detail 6, shopping cart 3, express order 5, billing and shipping steps 8, order preview 4, sign-in and profile pages 12, address book 2, search results 2: 84.
 - Form list view (52 pages): those with browse and search off and no header or footer, on the English site 437, 439, 508 and 1074; the rest stay (search or browse drops "Found N results", a header is held) (#11308).
 - Drop pieces, so the designer confirms in the editor: registration entrance 126 on both sites (the login form drops, #11730), my account 971 on both (14 pieces, #11748), custom form 26, order receipt 6. No starting page has a view order, form item view or membership entrance file.
