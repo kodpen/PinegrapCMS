@@ -931,6 +931,8 @@ function ws_status_action($viewer, $action, $request)
             $text = ws_status_ai_draft($viewer, $channel, ws_status_facts($viewer, $channel), $busy);
 
             if ($busy) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
+
                 return ws_action_error(pg_ai_busy_words());
             }
 
