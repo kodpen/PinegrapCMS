@@ -1,0 +1,100 @@
+101|Fediverse
+102|Sitenin Fediverse takipçileri ve onlara iletilenler.
+103|*Önyüz kataloğu*, *sepeti*, *ödemesi*, *müşterileri*
+104|`storefront:read`, `storefront:cart`, `storefront:checkout`, `storefront:customer`
+105|Kendi mağaza önyüzünüz için. Dördü de ayrı ayrı işaretlenir, hiçbiri ötekini getirmez. Bkz. {Mağaza önyüzü API'si}.
+106|Kanallar, mesajlar, departmanlar, kararlar, notlar, akışlar ve veri tabloları. Aşağıdaki öteki Çalışma Alanı satırları gibi yalnız Çalışma Alanı açıkken sunulur.
+107|Kanal komutları
+108|Kanallara {uygulamanın kendi komutlarını} eklemek.
+109|Çalışma Alanı posta kutularından kişinin adıyla e-posta göndermek.
+110|Görevler ve planlama panosu.
+111|Planlarım
+112|Kişinin Takvimim üzerindeki kendi planları, yalnız o kişinin kendi cihazları ve bağlantıları için.
+113|Açık ekranınız
+114|Kişinin açık olan panel ekranını okumak ve alanlarına değer önermek; yalnız *Ekranımı izle* açıkken ve yalnız o kişinin kendi bağlantıları için.
+115|*Belleği oku*, *Belleğe yaz*
+116|`memory:read`, `memory:write`
+117|Asistanların genel belleği ve uygulamanın ait olduğu kişinin kendi belleği. Kanalın belleği Çalışma Alanı ile gelir.
+118|Kapalı bir modül API'ye hiçbir şey katmaz: siz yeniden açana kadar uç noktaları, olayları ve izinleri kaybolur. Tek istisna mağazadır. İçinde hâlâ sipariş varken kapatılırsa Siparişler izni çalışmaya devam eder, böylece borçlu olduğunuz işleri bitirebilirsiniz.
+119|*Sipariş numarası.* Birçok kayıt bir siparişi anar: randevu, komisyon, etkinlik rezervasyonu, hediye kartı, abonelik, form gönderimi, kampanya, ERP faturası. Siparişin kimliği her zaman oradadır. Müşterinizin bildiği sipariş numarası ise yalnız `orders:read` izni de olan anahtara dolu gelir; öteki anahtarlar yerinde `null` okur. Entegrasyonunuz sipariş numarası basıyor ya da eşleştiriyorsa anahtarına bu izni de verin.
+120|Ürünler, Stok, Siparişler, Mağaza ayarları, Teklifler, Hediye Kartları, Anahtar Kodlar, Komisyonlar, dört Mağaza önyüzü satırı
+121|Müşteriler, Rehber Grupları
+122|Sahibi Menajer ya da üstü, ya da rehber yetkisi olan bir Kullanıcıdır. Kullanıcının uygulaması grup oluşturamaz ve yalnız o Kullanıcıya verilen gruplara ulaşır.
+123|Sahibinde yukarıdaki iki yetki de vardır.
+124|Sahibi Menajer ya da üstü, ya da ziyaretçi yetkisi olan bir Kullanıcıdır.
+125|Kampanyalar, SMS kampanyası gönderme
+126|Sahibi Menajer ya da üstü, ya da e-posta kampanyaları yetkisi olan bir Kullanıcıdır. Kullanıcının uygulaması yalnız o Kullanıcının oluşturduğu kampanyalara ulaşır.
+127|Formlar, Formlara yanıt
+128|Sahibi Menajer ya da üstü, ya da personel listesinde olan bir Kullanıcıdır. Kullanıcının uygulaması yalnız o kişinin randevularını görür.
+129|Sahibi Menajer ya da üstü, ya da bir yerin personel listesinde olan bir Kullanıcıdır. Kullanıcının uygulaması yalnız o yerlere ulaşır.
+130|Bütün panel hesapları. Kullanıcının uygulaması yalnız o Kullanıcının gözden geçirdiği sayfalara ve kayıtlara ulaşır.
+131|Sayfalar, Yorumlar, Dosyalar, SEO, Çeviriler, Site Günlüğü, Gizlilik, Fediverse
+132|Webhook, Sayfa tasarımı, Deneyler, Sistem, Kullanıcıları okuma
+133|Kullanıcıları yazma
+134|Sahibi Yöneticidir.
+135|Çalışma Alanı, Görevler ve öteki Çalışma Alanı satırları
+136|Listede bir uygulamaya tıklayın. Penceresinin üstünde ne tür olduğu ve kimin adına çalıştığı yazar. Gerekeni değiştirip *Kaydet* düğmesine tıklayın; kaydedilmemiş değişikliği olan sekmede bir nokta durur.
+137|*Genel*: durumu, son kullanımı, son 24 saatin hataları ve sahibi, adı, açıklaması ve anahtarı. Hiçbir şeyi silmeden her çağrıyı hemen reddetmek için *Aktif* seçeneğini kapatın (durum 403). İnsanların oturum açtığı uygulamalarda bu, oturum açmanın da anahtarıdır.
+138|*İzinler*: oluştururken gördüğünüz kaydırma çubukları. Bir uygulama, sahibi olan hesaptan fazlasını hiçbir zaman yapamaz.
+139|*Etkinlikler*, entegrasyonlar için: bu uygulamanın haber verilmesini istediği adresler, her aboneliğin durumu ve teslim sayılarıyla. Bunları uygulama API üzerinden kendi kaydeder. Burada birini durdurabilir, bekleyenleri yeniden gönderebilir ya da aboneliği kaldırabilirsiniz (bkz. {Webhook yönetimi}).
+140|*Bağla*: her giriş yolu için bir kılavuz; anahtar ve gizli anahtar, tek belirteç, oturum açmalı MCP, telefon, kanalda ajan ya da Claude Console gibi. Değerler bu sitenin adresleriyle doldurulmuştur, her birinin yanında *Kopyala* vardır. Bu tür uygulamaya uymayan yollar soluk görünür ve nedenini söyler.
+141|*Ajan*, Çalışma Alanı açıkken entegrasyonlar için: uygulamayı `@handle` sahibi bir ajana çevirir ve kanallara koyar. Yalnız Yönetici görür.
+142|*Cihazlar* ya da *Bağlantılar*, insanların oturum açtığı uygulamalar için: kim, hangi cihazda, ne zamandan beri ve hangi adresten oturum açmış; her birinin yanında *Çıkış yap* vardır.
+143|*Kayıtlar*: aşağıya bakın.
+144|Gelişmiş
+145|*Genel* sekmesinde *Gelişmiş* üç sınır barındırır:
+146|1 ile 6000 arası, varsayılan 120. Uygulama bir dakikada bundan fazlasını isterse o dakikanın kalanı reddedilir ve ne kadar bekleyeceği söylenir. Ekip cihazlarında ve bağlı uygulamalarda sınır her cihaz ya da bağlantı için ayrı sayılır.
+147|Kayıtlar
+148|Bu uygulamanın en son istekleri (en çok 15): saat, yöntem, yol, durum kodu, hata kodu ve süre. Yalnız başarısız olanları görmek için *Yalnız hatalılar* seçeneğini açın. 403, uygulamada olmayan bir iznin denendiğini söyler; 409 çoğu zaman aynı işlemin iki kez gönderildiğini ve yeniden uygulanmadığını gösterir. İstekler, *Site Ayarları › Entegrasyonlar* altındaki *Kayıt Saklama Süresi* boyunca tutulur.
+149|*Genel* sekmesinde, *Tehlike* altında, *Yeni gizli anahtar* yanındaki *Yenisini üret* düğmesine tıklayın. Yeni belirteç, yeni uygulamadaki pencerede bir kez gösterilir. Önceki gizli anahtar 24 saat daha çalışır, böylece entegrasyonu çağrılar başarısız olmadan taşırsınız. Sonrasında yalnız yeni gizli anahtar geçer. Anahtar aynı kalır.
+150|Kaldırmak için *Genel* sekmesindeki *Tehlike* altında *Sil* düğmesine basıp onaylayın. Bu anahtarı kullanan entegrasyonlar hemen durur. Uygulama üzerinden açılan cihazların ve bağlantıların oturumu kapanır, webhook abonelikleri ve sıradaki bütün bildirimleri silinir. Bu geri alınamaz.
+151|*Entegrasyonlar* belirteçlerini `Authorization: Bearer pgkt_…` başlığında gönderir ya da HTTP Basic kimlik doğrulaması kullanır: kullanıcı adı uygulama anahtarı, parola ise gizli anahtardır. İkisi de aynı anahtardır ve aynı denetimlerden geçer.
+152|`pgsk_`: uygulamanın gizli anahtarı. `pgkt_` ise anahtarla gizli anahtarın birleştirildiği tek belirteçtir.
+153|Her uygulamanın kendi sınırı vardır. Sınır, *Genel* sekmesinde *Gelişmiş* altındaki *Dakikada istek* alanında belirlenir (varsayılan 120) ve birer dakikalık pencerelerle sayılır. Her cevap istemciye nerede olduğunu söyler:
+154|Entegrasyonların çoğunun kullandığı uç noktalar, alanlara göre. Yollar temel adrese göredir. *Yetki* sütunu uç noktanın istediği kapsamı yazar (yazma kapsamı okumayı da kapsar); *Deneme çalıştırması* `X-Dry-Run` kabul eden yazmaları işaretler. {API Belgeleri} ekranı her uç noktanın parametrelerini ve cevap alanlarını listeler; API'nin çağrıları dağıttığı tablodan üretilir.
+155|{E-posta Kampanyaları} ekranındaki elle ve otomatik kampanyalar ve gönderimin nereye vardığı. Uygulama burada düz metin kampanya yazabilir; siz ya da uygulama serbest bırakana kadar taslak kalır. HTML kampanya yine kampanya ekranında bir sayfadan yapılır. Bu çağrıların hiçbiri kendisi posta göndermez: serbest bırakılan kampanya, zamanlanmış e-posta işi sırası gelince çıkar. Mevcut uygulamalar Kampanyalar iznini kendiliğinden almaz; uygulamanın izinlerinde işaretleyin.
+156|Düz metin kampanya yazar: `subject`, `body`, `purpose` (`commercial` ya da `transactional`), gideceği ve dışarıda bırakılacak rehber grupları, gerekirse bir adres daha. Ticari kampanya onay veren kişilere gider. Duraklatılmış olarak tutulur.
+157|Duraklatılmış kampanyayı `send_at` zamanı için, boş bırakırsanız işin bir sonraki çalışması için serbest bırakır. Önce deneme çalıştırmasındaki `unfilled_fields` alanına bakın: bu kampanyanın dolduramadığı, her okurun olduğu gibi göreceği alanları sayar.
+158|`POST /campaigns/{id}` (ya da `PATCH`)
+159|`GET /campaigns/sms`, `POST /campaigns/sms`, `POST /campaigns/sms/{id}`
+160|SMS kampanyaları: listeleyin, birini taslak olarak yazın, değiştirin, bekletin ya da iptal edin. Deneme çalıştırması kaç numaraya ulaşacağını, kaçının neden reddedildiğini ve mesajın kaç parça olduğunu söyler.
+161|SMS kampanyasını gönderime bırakır. Sağlayıcınız her mesajın her parçasını faturalar, bu yüzden önce deneme çalıştırması yapın.
+162|Kurallarla dolan bir grup `POST /contact-groups/{id}/refresh` ile güncellenir; `done` true olana kadar çağrıyı yineleyin. Grup adları büyük küçük harfe bakılmadan benzersizdir: başka grubun kullandığı ad 409 `name_taken` ile reddedilir ve o grup söylenir. Kişiler bir gruba girip çıktığında, API'den de olsa kontrol panelinin rehber ekranlarından da olsa, `contact_group.members_changed` webhook olayı gönderilir (bkz. {Olaylar}).
+163|Varyant özellikleri ve gruplarıyla tek ürün. include_texts=true dört uzun metnini (tam açıklama, ayrıntılar, meta açıklama ve arama sözcükleri) uzunluklarıyla birlikte bütün olarak ekler, böylece uygulama yeniden yazacağı şeyi önce okuyabilir.
+164|Mağazanın nasıl kurulduğu; entegrasyon nakliyeyi ve vergiyi ödeme adımındaki gibi hesaplayabilsin diye. Tutarlar küçük birimdedir. Okuma, Siparişler izniyle gelir. Yazma için *Mağaza ayarları* gerekir ve oradaki bir değişiklik o andan sonraki her ödemede geçerlidir.
+165|Her nakliye yöntemi, ne ücret aldığıyla (sipariş ara toplamına göre temel ücret, ağırlığa ve ürün başına ücretler, adresin bulunduğu bölgenin ücretleri ve açıksa kargo firmasının canlı fiyatı) ve ne zaman sunulduğuyla (tarihler, günler ve son saatler, adres türleri). Korumalı yöntem yalnız personele sunulur.
+166|Nakliye yöntemlerinin gönderim yaptığı alanlar, her birinin kapsadığı ülke ve illerle ve yöntemin kendi ücretine eklediği ücretlerle.
+167|Verginin alındığı alanlar, her biri oranıyla ve kapsadığı ülke ve illerle. Hiçbir vergi bölgesinde olmayan adresten vergi alınmaz.
+168|Fiyatların gösterilebildiği para birimleri, temel para birimi başta olmak üzere, kurlarıyla. Siparişler her zaman temel para biriminde tahsil edilir.
+169|Mağazanın pazarları: ortak bir para birimini ve kendi fiyatlarını paylaşan ülkeler. Panelde değiştirilir.
+170|`POST /store/shipping-methods`, `/store/zones`, `/store/tax-zones`, `/store/countries`, `/store/states`, `/store/currencies`
+171|Yenisini oluşturur. Adresin sonunda kaydın numarası varken (`/store/zones/{id}`) aynı çağrı onu değiştirir, `DELETE` kaldırır. Yeni bir nakliye yöntemi, `zone_ids` alanında bir bölge yazana kadar hiçbir yere gönderim yapmaz.
+172|Günün döviz kurlarını getirir, para birimleri ekranındaki düğme gibi. Sabit kurlu para birimlerine dokunulmaz.
+173|Varış tarihleri, gönderim tarihi ayarlamaları, doğrulanmış adresler ve referans kaynakları da `/store/` altında aynı biçimde adreslere sahiptir.
+174|Teklif, ödemede sepete uygulanan bir kampanya kuralıdır. API üzerinden bir teklif okunabilir, kurulabilir, kopyalanabilir, açılıp kapatılabilir, metni değiştirilebilir, başka tarihlere alınabilir ve kaldırılabilir. Var olan bir teklifin koşulları ve sonuçları panelde düzenlenir.
+175|Ortaklık programının satış ortaklarına borcu. Uygulama, {Komisyonlar} ekranı gibi komisyonları okuyabilir ve birini başka bir duruma geçirebilir. Ortağa ödeme sitenin dışında yapılır; ödedikten sonra komisyonu `paid` yapın.
+176|Listedeki alanlarla tek komisyon.
+177|`POST /commissions/{id}` (ya da `PATCH`)
+178|`status` alanını belirler: `pending`, `payable`, `ineligible` ya da `paid`. Başka bir şey değişmez. Aynı anda başka biri kaydediyorsa 409 `commission_changed` döner; yeniden okuyup tekrarlayın. `commission.status_changed` olayını duyurur.
+179|`GET /commissions/recurring-profiles`, `GET /commissions/recurring-profiles/{id}`
+180|Yinelenen komisyonların yazıldığı profiller: ne kadar, ne sıklıkla, ne kadar süreyle ve profil açık mı. Panelde açılıp kapatılırlar.
+181|Komisyonda `reference_code`, `status`, `kind`, küçük birimle `amount` (1250, 12.50 demektir), `affiliate_code`, `affiliate_name`, `affiliate_contact_id` (ortağın `GET /customers/{id}` altındaki kaydı) ve `order_id` bulunur. `order_number` ve sipariş bir değişim için açıldıysa `exchange_for_order_number` yalnız `orders:read` izni de olan anahtara dolu gelir. Yinelenen profillerde de kural aynıdır. `kind` değeri `affiliate` ya da müşterinin arkadaşının siparişinden kazandığı ödül için `referral` olur; bu ikincisi mağaza kredisi olarak verilir ve durumu siparişi izler, bu yüzden burada reddedilir.
+182|Yinelenen bir ürün için dönemde bir yazılan komisyonda `recurring` true olur; `recurring_profile_id`, `period` (`monthly` ya da `yearly`), `product_name` ve `product_description` de gelir. Liste son değişikliğe göre sıralandığı için ödeme aracı, önceki eşitlemesinin saatini `updated_since` olarak vererek güncel kalır: durumu pending iken payable olan komisyon yeniden gelir.
+183|Burada yalnız Sayfa Tasarım Stüdyosu ile yapılan sayfalar vardır. Düzen değişikliği bir <em>öneri</em> olarak tutulur; tasarımcı onu {Sayfa Tasarım Stüdyosu}'nda önizler ve uygular.
+184|Bir görsel ya da PDF yükler; base64 içerik olarak ya da sitenin indirdiği bir `source_url` ile. İçerik adla karşılaştırılır; SVG kabul edilmez. Dosyalar *Site Ayarları › Entegrasyonlar* altındaki *Yükleme klasörü* içine gider; kullanılan bir ad `[1]` eki alır. `image_profile=product` görseli ürün görseli gibi ölçekler.
+185|Kesilmiş faturalar, iade ve alış faturaları, satırları ve toplamlarıyla. `order_ids` faturanın karşıladığı bütün siparişleri sayar, `order_id` süzgeci de faturayı bunların herhangi biriyle bulur; birkaç siparişin faturasında kendi `order_id` değeri 0 olur. Taslaklar yalnız `status=draft` ile listelenir; tek bir taslak kimliğiyle okunur.
+186|`GET /translations/strings`, sayfaların en son okunduğu andaki metinlerini listeler. Bu okumayı Çeviriler ekranındaki *Yeni metinleri tara* ya da *Bekleyenleri çevir*, *Kaydedince çevir* ya da `POST /translations/refresh` yapar. API üzerinden çeviri yapan araç önce refresh çağrısını yapar, sonra bekleyen metinleri okur ve çevirilerini `POST /translations` ile geri yazar.
+187|Uygulama kendi komutlarını da getirebilir. `POST /workspace/commands` (`workspace:commands`, deneme çalıştırmalı) bir ad, bir açıklama ve aldığı değerlerle komut ekler; bir uygulama en çok yirmi komut ekleyebilir. Komut, kanalların `/` listesinde görünür. Biri yazdığında kanala bir şey gönderilmez: uygulama, yazılan sözcüklerle `workspace.app.command` olayını alır. Herkese sıradan bir kanal mesajıyla, yalnız yazana ise `POST /workspace/commands/answer` ile cevap verir. `DELETE /workspace/commands/{name}` komutu kaldırır. `/task` gibi sitenin zaten kullandığı adlar reddedilir.
+188|`GET /bookings`, `GET /bookings/{id}` ve `GET /bookings/slots` (`bookings:read`) randevuları ve bir hizmetin bir gündeki boş başlangıç saatlerini listeler. `POST /bookings`, `POST /bookings/{id}/status` ve `POST /bookings/{id}/cancel` (`bookings:write`, deneme çalıştırmalı) personel olarak randevu alır, onaylar ya da tamamlandı, gelmedi olarak işaretler ve bir nedenle iptal eder. `POST /bookings/{id}/move` randevuyu başka saate ya da personele taşır ve `notify` değerini false göndermezseniz müşteriye haber verir. slots çağrısının sunmadığı başlangıç reddedilir. Personelin anahtarı yalnız kendi randevularını görür.
+189|`GET /fediverse/followers` ve `GET /fediverse/deliveries` (`fediverse:read`) sitenin Fediverse takipçilerini ve onlara gönderilen etkinlikleri, sırada, gönderildi ya da başarısız süzgeciyle listeler. Takipçide adresi, adı, resmi, sunucusu ve takip ettiği gün; teslimatta türü ve sıradayken bir sonraki deneme bulunur. İkisi de en yeniden başlar, çağrı başına en çok 250 satır verir ve salt okunurdur: engelleme ve yeniden deneme Site Ayarları › Fediverse ekranında kalır.
+190|`GET /privacy/inventory`, `GET /privacy/requests` ve `GET /privacy/requests/{id}` (`privacy:read`) yurt dışı aktarımlarıyla veri envanterini ve adımlarıyla kişisel veri başvurularını okur. Cevaplamak, silmek ve reddetmek Gizlilik merkezinde kalır. Kanıt bağlantıları, dışa aktarma dosyaları ve IP adresleri hiçbir zaman dönmez. Yapay zekâ asistanı anahtarları ne bu kapsamı ne de sonrakini alır.
+191|`POST /privacy/requests` (`privacy:write`, deneme çalıştırmalı) bir kişinin verilerini silme başvurusu açar. `email` gönderin; elinizdeyse `name`, `message` ve kişinin başvurduğu gün olan `received_on` ekleyin. Çağrı hiçbir şeyi silmez, kimseye posta atmaz: başvuranı bir insan doğrular ve Gizlilik merkezinde karar verir, bunun için 30 günü vardır. Yeni başvuru 201 döner. O adres için zaten açık bir silme başvurusu varsa 200 ile o gelir ve hiçbir şey yazılmaz. `GET /privacy/requests/{id}` ile izleyin; kapandığında `result` değeri `erased`, `sent` ya da `refused` olur. Anahtarın sahibi menajer ya da üstü olmalıdır.
+192|Her alanıyla tam liste kendi sitenizin {API başvurusundadır}. Yukarıdaki tablolar şunları dışarıda bırakır:
+193|Siparişin parası: `POST /orders/{id}/payment` gelen ödemeyi kaydeder, `/orders/{id}/payment/undo` geri alır, `/orders/{id}/refund` siparişin parasını iade eder. {Tek faturayı} başkalarıyla paylaşan ödenmemiş sipariş 409 `shared_invoice` döner, çünkü ödemesi faturaya kaydedilir.
+194|Siparişin kolileri: kargo etiketleri, paket denetimi, toplama dalgaları, teslimat sorunları ve ürünleri yeniden gönderme.
+195|İadeler ve değişimler, cayma bildirimleri ve provalar.
+196|Geçmişleri ve transferleriyle stok konumları; bir ürünün fiyat geçmişi, yorumları ve pazaryeri ilanları.
+197|Müşterinin yolculuğu, puanı, onayları, istek listesi ve mağaza kredisi.
+198|Kampanya profilleri ve anket cevapları.
+199|Sayfa sürümleri, yayın paketleri, yayın saatleri ve prototip bağlantıları, deneyler, reklamlar, otomatik diyaloglar ve ortak bölgeler.
+200|Formun alanları, bir kaydın önceki sürümleri ve gönderimi yapana e-postayla cevap veren bir çağrı.

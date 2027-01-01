@@ -1,0 +1,100 @@
+1|Ziyaretçi Özetleri
+2|E-Ticaret Özeti
+3|E-posta Kampanyaları
+4|Mesajı düz metin olarak ya da kanalı bu mesajda açan bir bağlantı olarak kopyalar.
+5|Ziyaretçi kayıtlarının tutulacağı gün sayısı; eskileri genel görev azar azar siler. 0 her kaydı tutar, yoksa 7 ile 3650 arasında olur. Varsayılan 90. Bkz. {Ziyaretçi kayıtları ne kadar tutulur}.
+6|Bu ekran düzenleyebildiğiniz reklamları listeler. Ana menüde *Sayfa Tasarım Stüdyosu › Diğer › Reklamlar* ile açın ya da panel aramasına `ads` yazın. Bir reklam, atandığı reklam bölgesi üzerinden sitede gösterilir; bir reklam bölgesi istediğiniz kadar reklam alabilir.
+7|*Not:* *Reklamlar* menüde yalnız *Site Ayarları › Özellikler* altında *Reklamlar* açıkken görünür (bkz. {Site Ayarları}). Kapalıyken reklam bölgeleri sitede reklamla doldurulmaz.
+8|Sıralamak için sütun başlığına tıklayın; başta en son değiştirilen reklam durur. Tablonun üstündeki seçim listesiyle tek bir reklam bölgesinin reklamlarını gösterirsiniz; her bölgenin yanında reklam sayısı yazar, *[Tümü]* ise düzenleyebildiğiniz bütün reklamları getirir. Düzenlemek için reklama, yenisini eklemek için *Oluştur* düğmesine tıklayın. Birkaçını açmadan değiştirmek için listenin üstündeki *Hızlı düzenleme* düğmesine basın.
+9|Bu ekranda reklamın içeriği ve nerede gösterileceği durur. {Tüm Reklamlarım} ekranında *Oluştur* ile, oradaki bir reklama tıklayarak ya da bir sayfayı düzenlerken reklamın düzenle düğmesiyle açılır. Önce en az bir reklam bölgesi gerekir; yoksa ekran *Reklam Bölgesi Oluştur* düğmesini gösterir.
+10|Claude ve ChatGPT gibi yapay zekâ uygulamalarını insanlar sitenin {MCP sunucusuna} kendi panel hesaplarıyla, bir *Oturum açmalı yapay zekâ asistanı* uygulaması üzerinden bağlar.
+11|API'nin bütününü ilgilendiren anahtarlar *Site Ayarları › Entegrasyonlar* altında (bkz. {Site Ayarları}), *Uygulama API'si* ve *Yüklemeler ve kayıtlar* satırlarındadır:
+12|Üyelerin telefondaki ekip uygulamasında oturum açmasını sağlar; orada yalnız kendi hesaplarının yapabildiklerini yaparlar ({Ekip cihazları}).
+13|Aynı sayfadaki *İlgili ekranlar*, anahtarların ve izinlerin yönetildiği {Uygulama Erişimi} ekranına götürür.
+14|*Site Ayarları › Entegrasyonlar* altında *Uygulama API'sini etkinleştir* seçeneğinin açık olduğuna bakın. Dosya yüklenecekse bir *Yükleme klasörü* seçin.
+15|*Sistem Araçları › Bağlantılar › Uygulama Erişimi* ekranını açıp *Yeni Uygulama* düğmesine tıklayın. *Kendi entegrasyonum* seçeneğini seçin, *Devam Et* düğmesine basın, uygulamaya onu kullanacak sistemin adını verin ve yalnız gereken izinleri işaretleyin.
+16|*Oluştur* düğmesine tıklayın. Son adım, anahtarla gizli anahtarı tek değerde birleştiren *Tek belirteç* alanını gösterir. Kopyalayıp entegrasyonu yapacak kişiye güvenli bir yoldan iletin; yalnız bir kez gösterilir. İki ayrı değer isteyen sistemler bunları *Anahtar ve gizli anahtar ayrı ayrı gerekiyorsa* altında bulur.
+17|İlk çağrılar için uygulamanın *Kayıtlar* sekmesini izleyin, sonra *Genel* sekmesindeki *Gelişmiş* altında uygulamayı daraltın (izinli adresler, bitiş tarihi, istek sınırı).
+18|Bu ekranda dışarıdaki bir sisteme anahtar verir, neyi görebileceğini seçer ve neler istediğini izlersiniz. *Sistem Araçları › Bağlantılar › Uygulama Erişimi* ile ya da *Site Ayarları › Entegrasyonlar* içindeki *İlgili ekranlar* üzerinden açılır. Sitenizin kendisinin ulaştığı hizmetler yandaki {Bağlantılar} ekranındadır.
+19|*Uygulamalar* kartı bütün uygulamaları ada göre listeler. Her satırda şunlar görünür:
+20|*Ad*, altında anahtarın ilk harfleriyle. İnsanların oturum açarak kullandığı uygulamalarda bunun yerine kaç bağlantının ya da cihazın açık olduğu yazar.
+21|*İzinler*, her alan için bir tane olmak üzere yedi küçük kutucuk: Mağaza, Mağaza önyüzü, İçerik, Tasarım, Çalışma Alanı, Muhasebe ve Site. Gri hiçbir şey demek, açık mavi okur, dolu mavi yazar, kehribar nokta para hareket ettirebildiğini söyler. Ayrıntı için kutucukların üzerine gelin.
+22|*Durum*: *Aktif*, *Devre dışı* ya da bitiş tarihi geçmişse *Süresi doldu*.
+23|*Son kullanım*, çağrının geldiği adresle birlikte, ve *24 saat* rakamları: kaç istek yaptı, kaçı başarısız oldu.
+24|Listeyi süzmek için *Uygulama ara* kutusuna yazın; bir iznin adını yazarsanız o izni taşıyan uygulamalar gelir. Uygulamayı açmak için adına tıklayın. Araç çubuğunda ayrıca *API Belgeleri* ({başvuru ekranı}), *API Ayarları* ve *Yeni Uygulama* bulunur.
+25|Oturum açmalı bir uygulama varsa *Bağlı uygulamalar* kartı, insanların onun üzerinden bağladığı uygulamaları ve her birinin cevaplarını nereye gönderdiğini listeler; birini kapatmanıza ya da kaldırmanıza izin verir. Bkz. {Bağlantıları görme ve sonlandırma}.
+26|*Yeni Uygulama* üç adımlı bir pencere açar.
+27|*1. Ne bağlanıyor.* Bir başlangıç noktası seçin; oturum açma biçimi ve olağan izinler buna göre gelir.
+28|Başlangıç noktası
+29|Ne için
+30|Kimin adına
+31|Oturum açmalı yapay zekâ asistanı
+32|Claude, ChatGPT ya da başka bir MCP istemcisi. Kişi sitede oturum açar ve uygulamanın neler yapabileceğini onaylar ({Bağlı Uygulamalar ve MCP}). Böyle tek bir uygulama bütün siteye yeter.
+33|Oturum açan kişi
+34|Kanalda ajan
+35|Bir Çalışma Alanı kanalında `@handle` ile çağrıldığında kendi adıyla cevap veren yapay zekâ oturumu. Çalışma Alanı açıkken yöneticilere gösterilir.
+36|Uygulamanın kendisi
+37|Otomasyon platformu
+38|Akış kuran hazır araçlar ({Otomasyon platformları}).
+39|Kendi entegrasyonum
+40|Size ait bir sunucu ya da betik. Hiçbir şey işaretli gelmez, siz seçersiniz.
+41|Salt okunur raporlama
+42|Raporlama, yedekleme ve izleme araçları. Her şeyi okur, hiçbir şeyi değiştirmez.
+43|Mobil uygulama ve ekip cihazları
+44|Personel telefonunda kendi panel hesabıyla oturum açar ({Ekip cihazları}).
+45|*2. Ayrıntılar ve izinler.* Tanıyacağınız bir ad verin, isterseniz bir açıklama ekleyin. Sonra {izinleri} seçin. İzinli adresler listesi ve istek sınırı *Gelişmiş* altındadır. *Oluştur* düğmesine basana kadar hiçbir şey kaydedilmez.
+46|*3. Bağlayın.* Burada gördükleriniz başlangıç noktasına bağlıdır. Kendi adına çalışan uygulama *Tek belirteç* alır: tek belirteç isteyen her yer için anahtar ve gizli anahtar tek değerdedir. Kopyalayın, sonra *Belirteci kopyaladım* kutusunu işaretleyin. Pencere kapandıktan sonra bir daha gösterilmez, çünkü site yalnız bir doğrulama özeti saklar. İki değer isteyen programlar bunları *Anahtar ve gizli anahtar ayrı ayrı gerekiyorsa* altında bulur. Onun altında, sitenizin adresleri doldurulmuş olarak bağlanma adımları durur. Oturum açmalı uygulamaların gizli anahtarı yoktur; pencere onun yerine verilecek adresi gösterir.
+47|Yeni bir uygulama etkin başlar: dakikada 120 istek sınırı vardır, adres kısıtı yoktur. Gizli anahtar kaybolursa {yenisini üretin}.
+48|*Önemli:* Belirteci ve gizli anahtarı parola gibi saklayın. Bir URL'ye, e-postaya ya da paylaşılan dosyaya koymayın: web sunucuları ve vekil sunucular URL'leri günlüğe yazar, e-posta da birçok yerde saklanır.
+49|İzinler Mağaza, İçerik ya da Çalışma Alanı gibi alanlara göre gruplanır ve her alanın üç duraklı bir kaydırma çubuğu vardır: *Hiçbiri*, *Oku* ve *Yazma*. Alanın tamamını bir kerede ayarlayın ya da okuyla açıp satırları tek tek belirleyin; satırları farklı olan alanda *Özel* yazar. *Yazma, okumayı kapsar.* Para hareket ettirebilen satır bunu söyler ve *Hepsini yaz* bu satırları işaretlemeden önce sorar. *Bu uygulama neler yapabilir* seçiminizi cümlelerle özetler. Her izin API'de `orders:read` gibi bir kapsam adıyla görünür. Yazılım güncellemesiyle gelen izinler mevcut uygulamalara eklenmez: onları uygulamanın İzinler sekmesinde siz verirsiniz.
+50|Kataloğu ve ürün gruplarını okumak; ürünleri ve ürün gruplarını gruplarıyla, varyant özellikleriyle, görselleriyle ve barkoduyla eklemek, değiştirmek ve silmek, toplu fiyat vermek, ürünleri gruplara koymak ve çıkarmak. Ürün özellikleri (Beden, Renk) ve seçenekleri ile bir tedarikçi beslemesini çalıştırmak da buradadır.
+51|Bir miktarı belirlemek ve düzeltmek, tek ürün için ya da birçok ürün için birden, ve stoğu konumlar arasında taşımak. Yalnız yazma: stok, Ürünler üzerinden okunur.
+52|Siparişleri, satırlarını, iadeleri ve sepet tekliflerini, mağazanın nasıl kurulduğunu ve satış raporlarını okumak; durum ve not, ödeme ve geri ödeme, gönderi ve kargo etiketi, iade, sepet teklifi ve tezgâh satışı yazmak.
+53|Mağaza ayarları
+54|Ödeme adımının dayandığı her şey: nakliye yöntemleri ve bölgeleri, vergi bölgeleri, ülkeler ve iller, para birimleri ve kurları, varış tarihleri. Sonraki her ödemenin nakliyesini ve vergisini değiştirdiği için ayrı bir izindir. Okuması Siparişler ile gelir.
+55|Satın alan kişiler (rehber kayıtları): okumak, eklemek, değiştirmek ve silmek. Abonelikleri, onayları, ilgi puanları, anket cevapları ve gönüllülük saatleri ile bir satış ortağını onaylamak da buradadır.
+56|Müşteri adres defterleri
+57|Müşterinin kaydettiği adresler; bir aboneliğin teslimat adresi seçilirken istenir. Siz işaretleyene kadar hiçbir anahtarda yoktur.
+58|Sayfa başlığı ve meta alanları, site araması, yorum ve dizine ekleme ayarları, sayfa silme, sayfaların klasörleri, sitenin menüleri ve kısa bağlantıları. Sayfa içeriği bu izinle yazılmaz.
+59|Ziyaretçilerin sayfalara, form kayıtlarına, etkinliklere, ürün gruplarına ve ürünlere yazdıkları: okumak, yayınlamak ya da bekletmek, öne çıkarmak, kaldırmak ve bir ürün sorusunu cevaplamak.
+60|Sayfa Tasarım Stüdyosu ile yapılan sayfaların düzeni. Uygulama bir değişiklik önerir, tasarımcı uygular. Taslak olarak sayfa ekleyebilir, sayfanın siteye ne zaman çıkıp ne zaman ineceğini belirleyebilir, eski bir sürümü geri getirebilir, bir yayın paketini yayınlayabilir ve prototip bağlantısı paylaşabilir. Reklamlar, otomatik diyaloglar ve ortak bölgeler doğrudan yazılır ve sitede hemen görünür.
+61|Deneyler
+62|`experiments:read`, `experiments:write`
+63|A/B deneyleri ve sonuçları; yazma izni bir deneyi başlatır, duraklatır ya da bitirir. Deney kurmak ve kazananı seçmek panelde kalır.
+64|Randevular
+65|`bookings:read`, `bookings:write`
+66|Personel ajandasındaki randevular ve bir hizmetin boş saatleri; yazma izni randevu alır, taşır ve iptal eder, oda ve cihaz ekler.
+67|Sıra
+68|`queue:read`, `queue:write`
+69|{Randevusuz gelenlerin sırası}: yerleri ve numaralarını okumak; numara almak, sıradakini açık bir masaya çağırmak ve işini bitirmek.
+70|Teklif kurallarını okumak; koşulları ve sonuçlarıyla yeni teklif kurmak, bir teklifi yeni bir kodla kopyalamak, açıp kapatmak, mesajını ya da tarihlerini değiştirmek ve kaldırmak. Var olan bir teklifin koşulları panelde düzenlenir.
+71|Müşterinin teklifin kendi kodu yerine yazdığı anahtar kodlar: okumak, tek tek ya da toplu üretmek, değiştirmek ve silmek. Anahtar kod ödemede para ettiği için ayrı bir izindir.
+72|Hediye kartlarını kodlarıyla ve nerede harcandıklarıyla okumak; kart vermek, bakiyesini, son kullanma tarihini ya da notlarını değiştirmek ve silmek. Mağaza kredisi de burada okunur ve geçersiz kılınır.
+73|`commissions:read`, `commissions:write`
+74|Ortaklık programının satış ortaklarına borcu: her komisyon durumu, tutarı, ortağı ve siparişiyle. Yazma izni komisyonu başka bir duruma geçirir. Paranın kendisi sitenin dışında ödenir.
+75|Herkese açık dosyaların listesini okumak; API'nin yükleme klasörüne görsel ve PDF yüklemek, dosyanın açıklamasını (alternatif metnini) değiştirmek ve dosyaları geri dönüşüm kutusuna taşımak.
+76|Sitenin takvimleri ve etkinlikleri; yazma izni takvimleri ve tek seferlik etkinlikleri (metinleri, saatleri, takvimleri ve yayını) ekler ve değiştirir. Tekrarlar, rezervasyonlar ve odalar etkinlik ekranında kalır. Yalnız takvimler açıkken sunulur.
+77|Sitede hangi formlar var, alanları neler, ziyaretçiler neler göndermiş; yazma izni gönderim ekler, cevaplarını değiştirir, tamamlandı olarak işaretler ya da siler.
+78|Formlara yanıt
+79|Bir gönderimi yapan kişiye, bir insanın kendi adıyla e-posta yanıtı yazmak. Bunu yalnız bir kişinin oturum açtığı cihaz ya da bağlı uygulama kullanabilir; anahtar reddedilir.
+80|SEO çözümlemesinin sitede bulduğu her şey, sırayla ele alınacak bir liste olarak.
+81|İçerik gözden geçirme
+82|`content_review:read`, `content_review:write`
+83|Bir sayfayı ya da kaydı kimin, hangi güne kadar yeniden okuyacağı; yazma izni kişiyi ve günü belirler, okundu olarak işaretler.
+84|Gizlilik
+85|`privacy:read`, `privacy:write`
+86|Veri envanteri ve insanların kendi verileriyle ilgili gönderdiği başvurular. Yazma izni yalnız bir silme başvurusu açar; karar Gizlilik merkezinde bir insanındır.
+87|Olay bildirimleri için adres kaydetmek, değiştirmek, denemek ve kaldırmak, bekleyenleri yeniden göndermek ve imza anahtarını yenilemek. Bağlı bir uygulamaya hiçbir zaman verilmez.
+88|Kalıcı olarak sil
+89|records:delete_permanently
+90|Yalnız oturum açmalı yapay zekâ asistanına sunulur ve Hepsini yaz ile hiçbir zaman işaretlenmez. Bu izin yoksa uygulamanın sildikleri, daha fazlasını istese de Geri Dönüşüm Kutusu'na gider. Tek başına bir şey açmaz: kaydın yazma izni yine gerekir.
+91|Mağaza adı, para birimi, vergi ayarı, sipariş durumları, API sürümü, açık modüller ve yükleme sınırı.
+92|Sağlık puanı ve arkasındaki denetimler, Güvenlik Taraması'nın bulguları, denetim izi, site yayına girmeden önce eksik olanlar ve reddedilen API çağrıları.
+93|Ziyaretçi raporları: trafik, en çok görüntülenen içerik ve ziyaretlerin geldiği yerler, yalnız toplamlar olarak.
+94|E-posta ve SMS kampanyaları, kampanya profilleri ve kimlere gittikleri. Yazma izni düz metin e-posta kampanyası ya da SMS kampanyası taslağı hazırlar, bir e-posta kampanyasını zamanlanmış işin göndermesi için serbest bırakır, kampanyaları bekletir, düzeltir, iptal eder ya da siler.
+95|SMS kampanyası gönderme
+96|Bir SMS kampanyasını gönderime bırakmak. SMS sağlayıcınız her mesajı faturaladığı için ayrı durur.
+97|Kampanyaların gönderildiği rehber grupları ve içlerinde kimlerin olduğu. Yazma izni grup oluşturur, yeniden adlandırır ve siler, kişileri gruba koyar ya da çıkarır ve grubun e-postası için tercihlerini kaydeder.
+98|`users:read`, `users:write`
+99|Panelin hesapları, rolleri ve yetkileriyle; parola hiçbir zaman verilmez. Yazma izni, sahibinin kendi rolünün altındaki hesapları açar, değiştirir ve kapatır.
+100|Sitede neyin, kim tarafından ve hangi adresten yapıldığı, Site Günlüğü ekranındaki haliyle.

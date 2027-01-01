@@ -1,0 +1,100 @@
+501|Ne zaman gönderilir
+502|Kim alır
+503|Geride bırakılan sepeti müşteriye hatırlatır
+504|Sepetin bırakıldığı anlaşıldıktan bir gün sonra, o zamana kadar sipariş edilmediyse. Metindeki bağlantı aynı sepeti yeniden açar.
+505|Pazarlama e-postasını kabul eden müşteriler
+506|Siparişin kargoya verildiğini müşteriye bildirir
+507|Sipariş kargoya verildi olarak işaretlenir işaretlenmez, takip numaraları ve daha gelecek ürünlerle birlikte.
+508|Müşteri
+509|Her ürün için yorum ister
+510|Gönderimden yedi gün sonra, her ürünün bağlantısıyla.
+511|Sipariş edilen bir ürün hakkında yazar
+512|Siparişten bir gün sonra. Ürünü adındaki bir sözcükle belirtirsiniz.
+513|Mağaza kredisinin yakında biteceğini söyler
+514|Kredinin bitmesine iki hafta kala, harcanmadıysa.
+515|Satın alınan erişimin yakında biteceğini söyler
+516|Son günden yedi gün önce. Akışın başlangıç kutusunda bunu 1 ile 90 gün arasında değiştirebilirsiniz.
+517|Yeni abonelik fiyatını bildirir
+518|Yeni tutarın ilk tahsilatından önce.
+519|Değişen aboneliği bildirir
+520|Ürün, adet, tutar ya da sıradaki tahsilat değişir değişmez.
+521|Akış, e-postanın zamanı gelince yeniden bakar. O arada sipariş edilmiş sepetin ya da harcanmış kredinin hatırlatması gönderilmez, çalışma kaydı da nedenini söyler. Sepet hatırlatmasının geri kazandırdıkları {Kurtarılan sepetler} altında sayılır.
+522|Birini açmadan önce bilmeniz iyi olur:
+523|Aynı an için açık bir kampanya profili varsa o da yazar, müşteri iki e-posta alabilir. Birini bırakın.
+524|İki abonelik akışının içine bekleme ya da koşul koymayın. Pinegrap müşteriyi ancak akış her seferinde yazıyorsa haberdar edilmiş sayar.
+525|Sepet sayfanızın adresi, akışı oluşturduğunuz anda hatırlatmanın içine yazılır. O sayfanın adını sonradan değiştirirseniz metinde de değiştirin.
+526|Site eski bir sürümden güncellenince e-posta kampanyası profilleri kendiliğinden akışa çevrilir ve bu listede görünür. Bırakılan sepet, yorum isteği, sipariş edilen ürün, biten mağaza kredisi ya da erişim ve değişen abonelik ya da fiyat için olan profiller de buna girer. Yeni akış profilin konusunu, gönderenini, metnini ve gecikmesini korur. Hiçbir müşteri bu değişiklik yüzünden e-postayı iki kez almaz.
+527|Bazı profiller profil olarak kalır ve eskisi gibi göndermeyi sürdürür:
+528|*Abonelik Ödemesi Başarısız*, *Abonelik İptal Edildi* ve *Randevu Hatırlatması* profilleri. Hiçbir akış başlangıcı onların yazdığı anların hepsini karşılamaz.
+529|Konusunda ya da bir BCC adresine de giden metninde, sepetini açan bağlantı gibi tek bir müşteriye özel bağlantı olan profil. Akış o bağlantıyı koymazdı.
+530|E-postası sitenin başka bir diline çevrilen sipariş profili. Akış metnini tek dilde yazar.
+531|90 günden uzun bekleyen, bir saatte akışın gönderebileceğinden fazlasını gönderen ya da hiçbir akışın dolduramadığı bir alan kullanan profil.
+532|Bunlardan birinin bulunduğu zincirdeki bütün profiller, hiçbir takip mesajı kaybolmasın diye.
+533|Listenin üstündeki not, kalan profilleri sayar ve {Kampanya Profillerim} ekranına götürür. Her birinin nedenini yazan dönüşüm raporu 30 gün boyunca listenin üstünde, sonra da altında katlanmış bir satır olarak durur. Bir profilin gönderdiği e-postalar *Gönderimler* sekmesinde tek tek mesajlar olarak listelenir.
+534|*Anket ekle* anketin neyin ardından gideceğini sorar; sekiz başlangıç noktası vardır:
+535|*E-posta yazışmasından sonra*: bir posta kutusundaki görüşme kapatıldığında. Randevusuz gelenler için sıra kullanılıyorsa *Sıra ziyaretinden sonra*, personel masadaki numaranın işini bitirince sorar.
+536|Panelde yazışma
+537|Canlı sohbet iki tür konuşmayı kapsar ve ikisini tek anahtar açar:
+538|Kontrol panelinde çalışan kişiler arasındaki *Direkt mesajlar*.
+539|Ziyaretçilerin sitenizdeki sohbet balonundan başlattığı *site konuşmaları*. Ayarlarda seçilen kişiye gider ve panelden cevaplanır.
+540|*Not:* *Site Ayarları › İletişim* altında *Sohbet* seçeneğini açana kadar canlı sohbet kapalıdır. Sitedeki balonun orada kendi anahtarı vardır: *Sitede sohbet balonu* (bkz. {Sohbet Ayarları}).
+541|Ekipten iki kişi birbirine direkt mesaj yazar. Mesajları yalnız o ikisi okuyabilir: Yönetici okuyamaz, asistan okuyamaz, hiçbir webhook ya da akış da haber almaz.
+542|Yöneticiler, Tasarımcılar ve Menajerler ekip dışındaki hesaplara da yazabilir. Ekip dışındaki kullanıcılar Yöneticilere, Tasarımcılara ve Menajerlere yazabilir, birbirlerine yazamaz.
+543|Site konuşmaları *Ziyaretçileri kim yanıtlar* altında seçilen kişiye ulaşır. Yöneticiler bütün site konuşmalarını görür ve hepsine cevap verebilir; öteki personel yalnız kendisine gelenleri görür.
+544|Direkt mesajlaşma bütün olarak kapatılamaz ve silinemez; herkes kendi satırlarını düzenler ve siler. Başka her konuşmayı yüksek olan rol, roller eşitse iki taraf da kapatıp silebilir. Site konuşmalarında bunu cevaplayan kişi ve Yöneticiler yapabilir. Kullanıcılar yapamaz.
+545|Sohbetleriniz nerede
+546|*Çalışma Alanı açıkken* Çalışma Alanı listesinde: *Sohbetler* yazıştığınız kişileri tutar, cevap bekleyen bir ziyaretçi oldukça altında *Site ziyaretçileri* durur.
+547|*Çalışma Alanı kapalıyken* ana menüdeki *Sohbet* satırı aynı konuşmaları kanallar olmadan açar.
+548|*Ekip dışındaysanız* ana menüdeki *Sohbet* satırından açılan kendinize ait bir *Sohbet* sayfanız olur.
+549|Bir kişiden: menüsündeki *Direkt mesaj gönder*, aramadaki bir ad ya da Sayfa Tasarım Stüdyosu'nda aynı tasarım üzerinde çalışan meslektaşınızın resmi.
+550|Mesaj bildiriminden. O konuşmayı doğrudan açar.
+551|Menü satırındaki kırmızı sayı okumadıklarınızı sayar. Telefonda menü düğmesinin üzerinde bir noktadır.
+552|Konuşma ekranın ortasında, yanında konuşmalarınızın listesiyle açılır. Telefonda ikisinden biri ekranı kaplar, üstteki ok listeye döner.
+553|Direkt mesajlar
+554|*Sohbetler* yazıştığınız kişileri en yeni konuşma üstte olacak şekilde, resimleri, çevrimiçi noktaları ve okunmamış mesaj sayılarıyla listeler. Yirmi kişiden sonrasını *Tümünü göster* açar.
+555|Konuşmanın başlığı karşıdakinin *Çevrimiçi* olup olmadığını ya da en son ne zaman görüldüğünü gösterir. Oradan konuşmada arama yapabilir, sesli ya da görüntülü arama başlatabilir, *Bildirimler* altında her mesajdan haberdar olmayı ya da hiç olmamayı seçebilirsiniz.
+556|Satırlar {Çalışma Alanı kanalındaki} gibi çalışır: satıra tepki verin, *Yanıtla* deyin, *Metni kopyala*, kendinizinkini *Düzenle* ya da *Sil*. Gönderdiğiniz dosyalar yalnız ikinizin açabildiği bir klasöre gider. Sabitlemeler, görevler, etiketler ve asistanlar kanallarda kalır. Üç kişinin konuşması gerekiyorsa özel bir kanal açın.
+557|Karşıdaki ekipten ayrıldıysa konuşma yerinde kalır ve okunabilir.
+558|Konuşma başlatma
+559|*Sohbetler* yanındaki *+* düğmesine basıp *Yeni direkt mesaj* içinde bir kişi seçin. Aramak için yazın; çevrimiçi olanlar önce gelir. Yöneticiler, Tasarımcılar ve Menajerler *Diğer hesaplar* altında ekip dışındaki hesapları da bulur. Konuşma ilk mesajla oluşur; birini açıp yazmadan çıkmak geride bir şey bırakmaz.
+560|Çevrimiçi, son iki dakikada; uzakta, son yirmi dakikada etkin demektir. Sitenizin üyeleri personelinizden birinin çevrimiçi olup olmadığını görür ama en son ne zaman orada olduğunu hiçbir zaman görmez.
+561|Ziyaretçilerle ve öteki hesaplarla konuşmalar
+562|Bu konuşmaların kendilerine ait birkaç kuralı vardır:
+563|Mesaj kutusuna yazıp `Enter` tuşuna ya da gönder düğmesine basın; `Shift` + `Enter` yeni satır açar. Bir mesaj en çok 2.000 karakter düz metin olabilir. Dakikada 30'dan fazla mesaj göndermek bir süre reddedilir.
+564|Mesajınızın yanındaki tek tik ulaştığını, iki tik karşıdakinin gördüğünü anlatır. Karşı taraf yazarken bir satır bunu söyler.
+565|Yetkiniz varsa başlıktaki ad kişinin rehber kaydına ve kullanıcı hesabına götürür.
+566|*Destek talebi oluştur* konuşmayı ekibinizin izleyebileceği bir talebe dönüştürür.
+567|Yöneticiler, Tasarımcılar ve Menajerler istedikleri kadar ek gönderebilir. Kullanıcılar ziyaretçi sınırlarına uyar: konuşma başına bir dosya, görsellerde ve ayrıca sesli mesajlarda *Konuşma başına görsel* altındaki sayı kadar. Gerçek görsel olmayan resimler ve içinde betik ya da program olan dosyalar reddedilir. Her ek ayarlarda seçilen klasöre de konur, böylece Dosya Yöneticisi'nde bulunabilir (bkz. {Dosyalar}).
+568|*Kapat* konuşmayı bitirir: geçmişine <em>Konuşma kapatıldı.</em> satırı eklenir, mesaj kutusu iki tarafta da kaybolur ve konuşma artık okunmamış sayılmaz. Listede kalır, okunabilir. Yeniden konuşmak için yeni bir konuşma başlatın.
+569|*Konuşmayı Sil*, onay aldıktan sonra konuşmayı, bütün mesajlarını ve Dosya Yöneticisi'ndeki dosyalar da dahil bütün eklerini kalıcı olarak kaldırır. Sohbet eklerini site içeriğinde kullanmayın, konuşma silinince onlar da silinir.
+570|Botlu bir gecenin ardından altmış çöp konuşma mı var? Listenin üstündeki *Konuşma seçin* düğmesine basın. Satırlar işaret kutusuna dönüşür, *Görünenlerin tümünü seç* aramadan kalan her şeyi alır, *Kapat* ya da *Sil* hepsini tek seferde halleder. O anda içinde biri olan ya da görmediğiniz yeni bir mesajı bulunan konuşma dışarıda bırakılır ve sonuç onu adıyla söyler.
+571|*Önemli:* Konuşmalar biri silene kadar durur. Eski site konuşmaları kendiliğinden silinsin isterseniz {Gizlilik merkezi} içindeki *Site sohbetleri* kuralını açın: belirlediğiniz süreden eski site konuşmalarını mesajları ve ekleriyle kaldırır. Siz açana kadar kapalıdır. Meslektaşlar arasındaki konuşmalara hiçbir zaman dokunmaz.
+572|Menü satırındaki sayı dakikada bir, liste 15 saniyede bir, açık konuşma birkaç saniyede bir yenilenir.
+573|Direkt mesaj karşıdakine, kanaldaki bir bahsetme gibi bildirim zilinde ulaşır ve sessiz saatlerine uyar.
+574|Cihaz bildirimleri: anlık bildirimler kurulduysa (bkz. {Sistem}), yeni sohbet mesajını bir dakika içinde okumayan kişi telefonunda ya da masaüstünde, konuşmayı açan bir bildirim alır. *Cihaz bildirimleri* zamanlanmış işi açık olmalıdır. Sunucu yöneticisi bir dakikalık beklemeyi `config.php` içindeki `PUSH_CHAT_DELAY` sabitiyle (saniye) değiştirebilir.
+575|Ziyaretçi, cevaplayan kişi çevrimdışıyken site konuşması başlatırsa o kişiye zilde bir bildirim, açıksa bir de e-posta gider (bkz. {Çevrimdışı mesajlar}).
+576|Yeni {panoda} *Site sohbeti* kartı cevap bekleyen ziyaretçileri ve ne zamandır beklediklerini listeler.
+577|Ziyaretçiler yalnız *Görseller*, *Dosyalar* ve *Sesli mesajlar* anahtarlarıyla izin verdiğiniz türleri ekleyebilir; üçü de başta kapalıdır ve açılmadıkça ekleme ve mikrofon düğmeleri görünmez. Bir ziyaretçi konuşma başına bir dosya, *Konuşma başına görsel* altındaki sayı kadar görsel ve ayrıca sesli mesaj gönderebilir. Boyut, tür ve içerik denetimleri paneldekiyle aynıdır.
+578|Sitenizde oturum açmış ziyaretçi, tek kişiyle konuşulan balondan fazlasını alır: kendi konuşmalarının listesini, yazabileceği personeli (Yöneticiler, Tasarımcılar ve Menajerler) ve konuşma başına bir pencereyi. Konuşmalar aynı havuzdadır; panelde başlayan konuşma sitede, sitede başlayan panelde sürer. Üyeler için *Ziyaretçileri kim yanıtlar* altında birinin seçilmiş olması gerekmez, yukarıdaki kimin kime yazabileceği kuralları aynen geçerlidir. Balonun rozeti üyenin okunmamış bütün konuşmalarını sayar.
+579|Site konuşmaları, cevaplayan kişinin listesinde *Site ziyaretçileri* altında, ziyaretçinin verdiği adla ya da *Ziyaretçi* ve bir numarayla durur. Başlık biliniyorsa ziyaretçinin e-posta ve IP adresini gösterir; sohbetin hangi sayfadan başlatıldığını görmek için başlığın üzerine gelin. Başka bir konuşmada olduğu gibi cevap verin, bitince kapatın. Siteniz Cloudflare'in ya da güvenilen bir vekil sunucunun arkasında olsa da ziyaretçinin IP adresi gerçek adrestir.
+580|Canlı sohbet *Site Ayarları › İletişim › Sohbet* altında ayarlanır (bkz. {Site Ayarları}). Seçenekler *Sohbet* açılınca, balonunkiler de *Sitede sohbet balonu* açılınca belirir. Ekranın altındaki *Kaydet* onları uygular.
+581|Sohbet
+582|Ana anahtar. Ekiptekiler birbirine direkt mesaj yazar, balon açıksa ziyaretçiler de sitede sohbet eder. Kapalıyken (varsayılan) hiçbir yerde sohbet görünmez.
+583|Sitede sohbet balonu
+584|Ziyaretçileri kim yanıtlar
+585|Site konuşmalarını alan personel (Yönetici, Tasarımcı ya da Menajer). Oturum açmamış ziyaretçiler balonu yalnız burada biri seçiliyken görür. Yöneticiler seçime bakılmaksızın bütün site konuşmalarını görüp cevaplayabilir.
+586|Balonun görünüşü:
+587|Balon etiketi
+588|En çok 500 karakter; boş konuşmada ziyaretçilere ilk mesaj olarak gösterilir. İsteğe bağlıdır.
+589|Balonun ve pencerenin vurgu rengi.
+590|Oturum açmamış ziyaretçilerin gönderebilecekleri:
+591|Ziyaretçiler konuşma başına bir tane olmak üzere belge ve arşiv gönderebilir. Başta kapalıdır.
+592|Sesli mesajlar
+593|Ziyaretçiler sesli mesaj kaydedip ses dosyası gönderebilir. Başta kapalıdır; kapalıyken ziyaretçiler mikrofon düğmesini görmez.
+594|Konuşma başına görsel
+595|İlk mesajdan önce bulmaca sor
+596|Başta açıktır. Ziyaretçi ilk mesajdan ve ek göndermeden önce kaydırmalı bulmacayı çözer. Formların ve oturum açmanın kendi bulmaca ayarı vardır.
+597|Yapay zekâ ajanları için bu sayfanın Markdown hâli (yaklaşık 2,8k belirteç)
+598|*Sistem Araçları › Bağlantılar › Uygulama Erişimi* ekranını açıp *Yeni Uygulama* düğmesine tıklayın.
+599|*Oturum açmalı yapay zekâ asistanı* kartını seçin ve uygulamaya *Claude* gibi bir ad verin.
+600|*Sınır sizin yetkilerinizdir.* Claude hiçbir zaman hesabınızın yapabildiğinden ya da onay ekranında kabul ettiğiniz listeden fazlasını alamaz. Sildiği sayfa, ürün ya da kısa bağlantı Geri Dönüşüm Kutusu'na gider; onay ekranında size Kalıcı olarak sil sunulduysa ve onu kendiniz işaretlediyseniz bu değişir. Her çağrı oturum açma uygulamasının *Kayıtlar* sekmesine yazılır.

@@ -1,0 +1,100 @@
+301|Göreve not eklendi; üzerine süre yazıldı.
+302|`workspace.task.delegated`, `workspace.task.assistant_answered`
+303|Görev bir asistana devredildi; asistan çalışmasını bitirdi.
+304|Kanal panosunda bir sütun, etiket ya da görev alanı oluşturuldu, değiştirildi, taşındı ya da kaldırıldı.
+305|`workspace.message.created`, `workspace.message.transcribed`
+306|Herkese açık bir kanala mesaj yazıldı; oradaki bir sesli mesaj metne çevrildi.
+307|`workspace.poll.closed`, `workspace.approval.requested`, `workspace.approval.decided`
+308|Oylama kapandı; onay istendi; istek onaylandı, reddedildi ya da karar çıkmadan sona erdi.
+309|Bir kanala kanal şablonu uygulandı.
+310|`workspace.channel_group.created`, `workspace.channel_group.updated`, `workspace.channel_group.access_changed`, `workspace.channel_group.deleted`
+311|Kanal grubu oluşturuldu, yeniden adlandırıldı ya da taşındı; gruba erişim verildi ya da geri alındı; grup silindi.
+312|`workspace.flow.run.started`, `workspace.flow.run.waiting`, `workspace.flow.run.finished`, `workspace.flow.run.failed`, `workspace.flow.run.cancelled`, `workspace.flow.run.left`, `workspace.flow.changed`
+313|Bir {akışın} çalışması başladı, beklemeye geçti, bitti, başarısız oldu, iptal edildi ya da bir ayrılma kuralıyla sona erdi; akışın kendisi yayınlandı, duraklatıldı, sürdürüldü ya da silindi.
+314|`workspace.wtable.row.created`, `workspace.wtable.row.updated`, `workspace.wtable.row.deleted`, `workspace.wtable.row.restored`
+315|Herkese açık bir kanalda paylaşılan {veri tablosunun} bir satırı eklendi, değiştirildi, silindi ya da geri getirildi.
+316|`workspace.mail.received`, `workspace.mail.closed`
+317|Çalışma Alanı posta kutusuna ya da numarasına mesaj geldi; biri görüşmeyi kapattı. Olay yalnız kimlikleri taşır, adresi ya da metni hiçbir zaman taşımaz.
+318|`workspace.app.command`, `workspace.app.mentioned`
+319|`workspace:commands`, `workspace:read`
+320|Biri, uygulamanın kanallara eklediği bir komutu yazdı ya da uygulamadan bahsetti. Bunu yalnız o uygulama duyar.
+321|Bu ekran, başka pazaryerlerinde sattığınız ürünleri burada tuttuklarınızla aynı hizada tutar. Pazaryeri mağaza hesabınızı bağlar, ürünlerinizi pazaryerinin onları tanıdığı kodlarla eşleştirirsiniz. Bundan sonra burada yapılan stok ve fiyat değişiklikleri belirli aralıklarla oraya gönderilir, orada verilen siparişler de mağazanıza gelebilir. *Sistem Araçları › Bağlantılar › Pazaryerleri* ile açılır. Ekran yalnız e-ticaret açıkken görünür ve e-ticaret yetkisi ister.
+322|Bağlayıcılar isteğe bağlıdır ve her biri tek bir pazaryeri içindir: yazılımla birlikte *n11* ve {Trendyol} (Türkiye pazaryerleri), {eBay}, {Etsy}, {Amazon} ve {TikTok Shop} bağlayıcıları gelir. Desteklenen bir pazaryerinde satmıyorsanız bu ekrana ihtiyacınız yoktur; başka bir kanalı {harici API} ile bağlarsınız.
+323|*Pazaryeri Bağla* düğmesine tıklayıp pazaryerini seçin.
+324|*Adı* alanına mağazayı tanıyacağınız bir ad yazın ve pazaryerinin verdiği kimlik bilgilerini girin (n11 için *API anahtarı* ve *API gizli anahtarı*). Şifreli saklanırlar. eBay, Etsy, Amazon ve TikTok Shop ise {Bağlantılar} üzerinden oturum açar.
+325|*Stokla birlikte fiyat da gönder* açık kalsın, yalnız miktar göndermek istiyorsanız kapatın. Birçok mağaza, komisyon yüzünden pazaryerinde farklı fiyat uygular.
+326|*Bağla* düğmesine tıklayın. Hesap bilerek *Duraklatılmış* eklenir: henüz hiçbir şey gönderilmez, sipariş de gelmez.
+327|Pazaryeri sipariş gönderebiliyorsa pencere ardından *Bu pazaryerini açın* seçeneğini sunar. Önce etrafa bakmak isterseniz *Daha sonra* düğmesine basın, *Bağlantıyı dene* ile bağlantıyı sınayın, birkaç ürün eşleştirin ve hesabı kendi *Ayarlar* penceresinden açın.
+328|Bağlı her hesap durumunu (*Aktif* ya da *Duraklatılmış*), bağlantının en son ne zaman çalıştığını, kaç ürünün eşleştiğini, kaçının *Bekliyor*, *Pazaryerinde* (gönderildi, henüz sonuç yok) ve *Başarısız* olduğunu gösterir. Hesap duraklatılmışken yapılan değişiklikler sıraya alınmaz.
+329|Hesaptaki *Ayarlar* düğmesine tıklayın. İlk anahtar, herkesin aradığı anahtardır:
+330|Bu pazaryerini aç
+331|Kapalıyken pazaryerine hiçbir şey gönderilmez, oradan sipariş de gelmez.
+332|Orada verilen siparişleri mağazanıza aktarır. Pazaryeri açıkken siparişler beş dakikada bir okunur.
+333|n11: pazaryeri mağaza ayarlarınızdaki kargo anlaşmasının adı, harfi harfine. O olmadan yeni ilan reddedilir.
+334|Öteki pazaryerleri kendi nakliye alanlarını ister; bunlar aşağıda her pazaryerinin kendi bölümünde anlatılır. Ad ve kimlik bilgileri *Bağlantı* altında kapalı durur; saklanan değeri korumak için gizli alanı boş bırakın. Fiyat kurallarının kendi sekmesi vardır: *Fiyatlandırma*. *Pazaryerini kaldır* en alttadır.
+335|En az bir ürün, pazaryerinin onu tanıdığı kodla eşleşene kadar hiçbir şey gönderilmez. *Eşleşmiş ürünler* kartı bunları sayar ve eşleştirme ile ilan ekranlarına götürür: *Bu mağazadaki ürünler*, pazaryeri izin veriyorsa *Görsellerle toplu eşleştir*, *İlanlar* ve *Yeniden fiyatlama*. Hepsi {Pazaryeri Ürünleri} başlığında anlatılır.
+336|*Hepsini şimdi gönder*, eşleşmiş ve etkin bütün ürünleri gönderim sırasına koyar. Stoğu izlenmeyen ürün, tükenmiş gibi değil, miktarsız gönderilir.
+337|Yeni ilan açma
+338|*İlanlar*, ürün gruplarınızdan pazaryerinde yeni ilan açar. Bir model (varyantlı ürün grubu) bir kez ilan edilir, varyantları da seçenek olur.
+339|Yolundaki herhangi bir sözcükle kategori arayın, ona ait kartları işaretleyin ve *Kategori seç* düğmesine basın.
+340|Kategorinin sorduklarını cevaplayın. Varyantları ayıran özellikler (renk gibi) kendi ürün seçeneklerinizden okunur.
+341|*Pazaryerinde aç* düğmesine tıklayın. Her model önce denetlenir; eksiği olan neyin eksik olduğunu söyler. Kalanlar sıraya alınır ve iş tarafından gönderilir.
+342|Site Ayarları › E-Ticaret altındaki *Ürün akışları* satırı kataloğunuzu, alışveriş platformlarının ve alışverişe yardım eden yapay zekâ asistanlarının okuduğu dosyalar olarak yayınlar: ChatGPT'deki alışveriş cevapları için *OpenAI ürün akışı (JSON Lines)*, *OpenAI ürün akışı (CSV)*, *Google Merchant Center (TSV)* ve *Google ürün akışı (XML)*. Her akışın bir anahtarı ve kendine özel bir *Akış adresi* vardır; *Yeni adres* eskisini hemen kapatır.
+343|Başkasının sunucusunu bekleyen her şey zamanlanmış işlerden çalışır, hiçbir zaman ziyaretçinin ya da düzenleyenin isteği içinde değil. İşleri *Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler* altında açın (bkz. {Site Ayarları}): *İşleri genel işle birlikte çalıştır* açıkken orada seçtiğiniz işler genel görevle birlikte çalışır. Genel görev sunucuda kendine ait tek bir zamanlanmış görev ister (dakikada bir önerilir). O karttaki *Nasıl zamanlanır*, sunucunuz için tam komutları gösterir.
+344|Bir iş *İşleri genel işle birlikte çalıştır* altında seçiliyken kendi zamanlanmış görevini de tutmanın zararı yoktur: her iş en son ne zaman bittiğini kaydeder, böylece iki kez başlamaz. Tarayıcıda açıldığında bu iş adresleri yalnız oturum açmış Menajer ve üstü için çalışır. Komut satırından çalıştırıldığında kısa bir özet yazarlar (gönderilen ve hâlâ başarısız olan teslimler; iletilen değişiklikler, partiler, bitenler, başarısızlar, bekleyenler, aktarılan ve reddedilen siparişler).
+345|Kısa yol tek anahtardır: *Site Ayarları › Entegrasyonlar* altında *Ekip cihazları* seçeneğini açıp kaydedin. Pinegrap uygulamayı sizin için, ekip uygulamasının ihtiyaç duyduğu izinlerle oluşturur: Çalışma Alanı'na ve görevlerine yazmak; siparişleri, müşterileri, ürünleri, randevuları, dosyaları, yorumları ve komisyonları okumak. Anahtarı kapatmak bütün cihazları hemen durdurur, yeniden açtığınızda kullanılmak üzere oturumları saklar.
+346|İzinleri kendiniz seçmek isterseniz:
+347|{Uygulama Erişimi} ekranında *Yeni Uygulama* düğmesine tıklayıp *Mobil uygulama ve ekip cihazları* seçeneğini seçin.
+348|*Oluştur* düğmesine tıklayın. Son adım anahtarı ve oturum açma adresini gösterir. İkisi de gizli değildir.
+349|Uygulama oturum açarken anahtarı `client_key` olarak gönderir. Kendi türündeki tek uygulamayken göndermeyebilir; birkaç tane varsa en eski etkin olan kullanılır. Uygulamanın *Aktif* anahtarı cihazlardan oturum açmayı açıp kapatır; *Dakikada istek* sınırı her cihaz için ayrı uygulanır.
+350|{Uygulama Erişimi} ekranında *Yeni Uygulama* düğmesine tıklayın, *Oturum açmalı yapay zekâ asistanı* seçeneğini seçin ve <em>Yapay zekâ uygulamaları</em> gibi bir ad verin.
+351|İzinleri seçin. Bunlar bir bağlantının ulaşabileceği en geniş sınırdır: herkes bağlanırken daha da daraltabilir ve kendi panel hesabının yapabildiğinden fazlasını hiçbir zaman alamaz.
+352|*Oluştur* düğmesine tıklayın. Son adım MCP adresini ve her yapay zekâ uygulaması için adımları gösterir. Oradaki hiçbir şeyi gizli tutmanız gerekmez.
+353|Böyle bir uygulama var olup etkinleşene kadar site hiç OAuth sunmaz: keşif adresleri 404 döner ve MCP adresi verilen yapay zekâ uygulaması oturum açamadığını bildirir. Bir sitede bu türden tek uygulama olur ve dışarıdaki bütün uygulamalara hizmet eder.
+354|Nedir
+355|MCP adresi
+356|Yapay zekâ uygulamasına verdiğiniz adres, örneğin `https://www.example.com/mcp.php`. Ekranın gösterdiği budur.
+357|Kısa liste adresi
+358|`https://www.example.com/mcp_compact.php`: araçları beş aracın arkasında duran aynı sunucu; aynı anda az sayıda araç tutabilen uygulamalar içindir. Bkz. {Yapay zekâ ajanları için rehber}.
+359|Yazılım klasöründeki dosya
+360|`https://www.example.com/pinegrap/mcp.php` yine aynı sunucudur. Sitenin kendi sayfa adresleri çalışmıyorsa, örneğin web sunucusunda yeniden yazma kuralı yoksa bunu kullanın.
+361|Keşif adresi
+362|`/.well-known/oauth-authorization-server`; uygulamalar nasıl oturum açılacağını burada okur ve adresi kendileri bulur. `/shop/` gibi bir klasördeki sitede adres `/shop/.well-known/openid-configuration` olur.
+363|Bunlardan biriyle kurulan bağlantı ötekilerle de çalışır. İlk ikisini uygulamanın *Bağla* sekmesinde, *MCP, oturum açarak* altında da bulursunuz.
+364|MCP adresini yapay zekâ uygulamasına tam ekranın gösterdiği gibi ekleyin. Uygulama onu sitenin cevaplarında söylediği adresle karşılaştırır; alan adının `www` ile ya da onsuz başka bir yazılışı bağlanmaz.
+365|Uygulama sitenizin oturum açma sayfasını tarayıcıda açar. Kişi kendi panel hesabıyla, iki adımlı doğrulama da dahil, oturum açar. Yalnız kontrol panelini kullanabilen hesaplar bağlanabilir, üyeler bağlanamaz.
+366|Araçlar yapay zekâ uygulamasında belirir, bağlantı da *Bağlantılar* sekmesinde listelenir.
+367|Claude için bir kısayol var: *Bağla* sekmesindeki *Claude'a bağla*, Claude'u adres doldurulmuş olarak açar.
+368|Her uygulama kendi yoluyla kurulur. Aşağıdaki adımlar *Bağla* sekmesindeki *Uygulamaya göre adımlar* altında da vardır; orada her komutta kendi adresiniz yazar. Yapay zekâ uygulamaları menülerini sık değiştirir, bu yüzden ekranları buradakinden biraz farklı olabilir.
+369|Her planda çalışır; ücretsiz planda tek özel bağlayıcı olur. Claude'un bağlayıcılar sayfasında *+ Add*, sonra *Add custom connector* düğmesine basın. Adresi yapıştırın, *Devam Et* düğmesine basın, oturum açma yöntemi *OAuth* kalsın ve *Ekle* düğmesine basın. Team ve Enterprise planlarında önce bir sahip onu *Organization settings › Connectors* altında ekler, sonra her üye *Bağla* düğmesine basar.
+370|Business, Enterprise ve Edu, web üzerinde; Business planında bir yönetici ya da sahip ekler. *Plugins* bölümünü açın, artı düğmesine basın ve *Add custom MCP server* seçeneğini seçin. Adresi yapıştırın, *OAuth* seçin, risk uyarısını kabul edin ve *Create as a plugin* düğmesine basın. Kurduktan sonra yeni bir konuşmada `@` yazıp onu seçin.
+371|Terminalde `claude mcp add --transport http pinegrap https://www.example.com/mcp.php` çalıştırın, sonra Claude Code içinde `/mcp` yazıp oturum açmak için sunucuyu seçin.
+372|`codex mcp add pinegrap --url https://www.example.com/mcp.php`, ardından `codex mcp login pinegrap` çalıştırın; ikincisi oturum açma sayfasını tarayıcınızda açar.
+373|Gemini uygulaması
+374|Şimdilik yalnız ABD'de, İngilizce ve kişisel Google Hesabıyla. gemini.google.com üzerinde *Ayarlar › Connected Apps* bölümünü açın ve adresi *Custom apps* altına yapıştırın.
+375|Grok
+376|grok.com/connectors adresinde *New Connector* düğmesine basın, *Özel* seçin ve adresi yapıştırın. Business ve Enterprise planlarında önce bir ekip yöneticisi ekler.
+377|Mistral
+378|Bir yönetici *Connectors* bölümünü açar, *+ Add Connector* düğmesine basar, *Custom MCP Connector* sekmesini açar ve adresi yapıştırır. Adda boşluk olmaz.
+379|Perplexity
+380|*Plugins › Add custom › Add MCP connector* yolunu izleyin, *Uzaktan* seçin, adresi yapıştırın ve *Gelişmiş* altında *Kimlik Doğrulama* alanını OAuth yapın.
+381|Sunucu adresi isteyen uygulama MCP adresiyle çalışır. Yalnız bilgisayardaki bir programı başlatabilen uygulama sunucuya mcp-remote köprüsüyle ulaşır; köprü Node.js ister ve oturum açmayı tarayıcıda açar. Komut olarak `npx -y mcp-remote https://www.example.com/mcp.php` verin.
+382|Claude gibi MCP ile bağlanan yapay zekâ uygulamalarına, kişinin kendi ağzından konuşan eylemler sunulmaz: mesajı değiştirmek, silmek ya da gizlemek, mesaj zamanlamak, oylamayı değiştirmek ve mesaj sabitlemek. Bunları insanlar kendi ekip uygulamasından yapar.
+383|Bağlantı üzerinden silme
+384|Bağlı uygulamanın sildiği sayfa, ürün, ürün grubu ya da kısa bağlantı Geri Dönüşüm Kutusu'na gider; oradan geri getirebilirsiniz. Uygulama kalıcı silmek istemiş olsa bile cevap ona bunu söyler.
+385|Bir asistanın bir şeyleri tamamen temizlemesini gerçekten istiyorsanız bunun bir izni vardır: Kalıcı olarak sil. Yönetici onu oturum açma uygulamasında işaretler, sonra herkes bağlanırken bir kez daha işaretler. Onay ekranındaki hazır seçimlerin hiçbiri onu getirmez ve izinden önce kurulmuş bağlantılar, kişi yeniden bağlanana kadar eskisi gibi kalır.
+386|Uygulama anahtarlarından ve ekip cihazlarından bu izin istenmez. İstekte `permanent=true` varsa kalıcı silerler.
+387|*Konular*: `start`, `designer` (Sayfa Tasarım Stüdyosu), `content`, `forms`, `store`, `workspace`, `erp` ve `panel` (kişinin açabildiği kontrol paneli ekranları). `easy_to_miss` konusu bu sitenin yapabildiği ama insanların çoğu zaman yanından geçtiği şeyleri, her birinin tarifiyle birlikte sayar. Her konu en çok 4 KB'dır ve bölümlere ayrılmıştır.
+388|*Yönetim paneli*: *Yapay zekâ ajanı rehberi*, rehberi oturum açan kişi için Markdown olarak açar. Bağlantı hesap menüsünde Yardım ve Destek altında, her panel ekranının dibinde ve personelin site sayfasının köşesinde gördüğü düğme kutusunda robot simgesi olarak durur. Panel özel bir marka taşımıyorsa ekranın dibinde bu belgelerin ajanlar için adresi de yazar: `https://pinegrap.com/llms.txt`. Her panel sayfası rehbere `rel="help"` ile bağlanır, yazılım klasöründeki `llms.txt` konuları listeler; tarayıcıda çalışan bir ajan böylece onu bulur. Bu, Site Ayarları'nda SEO altında ayarlanan, sitenin herkese açık `/llms.txt` dosyası değildir.
+389|*Kısa liste adresi.* Tam araç listesi uzundur: her alan ve izinle birlikte yaklaşık 190.000 belirteç tutar, bazı uygulamaların kaldırabileceğinden fazla. Kısa liste adresi, `mcp.php` yanındaki `mcp_compact.php`, bunun yerine beş araç sunar: `guide_read`, `tools_find` (araçları sözcüklerle bulur), `tools_describe` (bir aracın açıklaması ve girdisi), `tools_read` (okuyan bir aracı çalıştırır) ve `tools_write` (yazan bir aracı, deneme çalıştırmasıyla birlikte, çalıştırır). Para hareket ettiren araçlar kendi adlarıyla kalır, böylece uygulama her birinden önce kişiye sorar. Bir adreste kurulan bağlantı ötekinde de çalışır. Uygulamanın *Bağla* sekmesi onu *Ya da yapay zekâ asistanları için kısa liste adresi* olarak gösterir.
+390|Uygulamanın *Bağlantılar* sekmesi kimin bağlandığını, her bağlantının en son ne zaman ve hangi adresten kullanıldığını listeler. *Çıkış yap* bağlantıyı hemen bitirir; uygulamanın yeniden bağlanması gerekir.
+391|Her çağrı uygulamanın *Kayıtlar* sekmesine yazılır; MCP sunucusu üzerinden yapılanların yolu `/mcp/` ile başlar.
+392|Tarayıcı açamayan bir komut satırı MCP istemcisi, MCP sunucusunu bir entegrasyonun tek belirteciyle (`Authorization: Bearer pgkt_…`) ya da anahtarı ve gizli anahtarıyla (HTTP Basic), o uygulamanın izinleriyle çağırabilir.
+393|*Adres 404 dönüyor ya da uygulama oturum açma bulamıyor:* etkin bir *Oturum açmalı yapay zekâ asistanı* uygulaması yoktur ya da adres yanlış yazılmıştır. MCP adresini tam ekranın gösterdiği gibi verin.
+394|*Sitede https yok:* yapay zekâ uygulamaları yalnız herkese açık bir https adresine bağlanır ve Site Ayarları › Entegrasyonlar altında *HTTPS zorunlu* açıkken oturum açma düz http'yi reddeder.
+395|*Dosya Yöneticisi*: bir resme (ya da MP4 veya WebM videosuna) sağ tıklayıp *Yapıt Tuvalinde Düzenle* seçin ya da dosya penceresindeki aynı düğmeye basın; tasarım dosyalarında da vardır. *Yeni › Yeni Görsel* {boş bir tuval} açar.
+396|Ürünün ya da kişinin resmi: resmin menüsündeki *Yapıt Tuvalinde Düzenle*. Asistanın cevabındaki görselde de aynı düğme vardır.
+397|*Sayfa Tasarım Stüdyosu*: resim alanının yanındaki tuval düğmesi ya da bir Görsel öğesine sağ tıklayıp *Yapıt Tuvalinde Düzenle*.
+398|Dosya Yöneticisi'nde resmin gideceği klasörü açıp *Yeni › Yeni Görsel* seçin. Çalışma Alanı'nda kanalın Ekle menüsündeki ya da notun araç çubuğundaki *Yeni tuval* düğmesini kullanın.
+399|*Fotoğraflar*: İçe Aktar, Openverse'ten *Ücretsiz fotoğraflar* ve sitede Unsplash anahtarı varsa *Unsplash'tan* seçeneklerini sunar. Fotoğrafçının adı fotoğrafla birlikte kalır.
+400|Birden çok dili olan sitede, sözleri metin katmanı olan ve Yapıt Tuvali'nde yapılmış bir resim siteyle birlikte çevrilir. Her dilin kendi resmi olur: bir resmin bütün metinleri çevrilince o dilin resmi kendiliğinden çizilir ve o dilde açılan sayfa asıl resim yerine onu gösterir. O ana kadar asıl resim görünür. Tuvalden kaydettiğiniz {animasyonların ve videoların} da kopyaları hazırlanır.

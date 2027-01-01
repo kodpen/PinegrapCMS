@@ -1,0 +1,100 @@
+201|Randevular için odalar, cihazlar ve hizmetler; {randevusuz gelenlerin sırası} için `GET /queue/places` ve `/queue/tickets`.
+202|Gönüllülük programları, vardiyaları ve saatleri ({Gönüllüler}), başvuru programları ve gelen başvurular ({Başvuru programları}).
+203|Tedarikçi beslemeleri ve çalışmaları, teslimat, müşteri ritmi ve satış takibi raporları ({Mağaza otomasyonu}).
+204|Tek istekte birkaç okumayı birden cevaplayan `POST /batch`.
+205|*Önemli:* Webhook'lar yalnız *Webhook gönderimi* işi çalışırken iletilir. İşi *Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler* altında açın (bkz. {Zamanlanmış görevler}).
+206|En az bir olay seçilmelidir ve uygulamada {her olayın istediği izin} bulunmalıdır. Her ad olay listesinde olmalıdır (listeyi `GET /webhooks` döner).
+207|Uygulama bir olaydan, yalnız aynı kaydı okumasına yetecek izni varken haberdar edilir. İzin olmadan abone olmak 403 `insufficient_scope` ile reddedilir ve cevap eksik izni söyler. İzni sonradan alırsanız o olaylar durur.
+208|`GET /webhooks` olay adlarını listeler. `GET /webhooks/events?event=order.created` bir olayın alanlarını örnek verisiyle birlikte verir.
+209|`order.created`, `order.status_changed`, `order.cancelled`
+210|Yeni sipariş verildi; sipariş başka bir duruma geçti ({sipariş ekranındaki} *Siparişi Geri Al* ile geri getirilen iptal edilmiş sipariş de buna girer); sipariş iptal edildi.
+211|`order.packed`, `order.pack_short`, `order.shipped`, `order.delivered`
+212|Koli Paketleme ekranında denetlendi ya da orada eksik parçayla kapatıldı; takip numarası kaydedildi; son ürünler bir adrese ulaştı.
+213|`order.return.requested`, `order.return.approved`, `order.return.received`, `order.return.refunded`
+214|İadenin adımları. Geri çekilen ya da reddedilen istek duyurulmaz.
+215|`order.withdrawal.received`, `order.withdrawal.handled`, `order.withdrawal.refused`
+216|Alıcı sözleşmeden cayma hakkını kullandı; bildirim cevaplandı ya da reddedildi.
+217|`order.proof.sent`, `order.proof.approved`, `order.proof.changes_requested`
+218|Prova alıcıya gitti, onaylandı ya da bir istekle geri döndü.
+219|`shipment.problem`, `shipment.problem_resolved`
+220|Saatlik denetim takılan, teslim edilmeyen, kargo firmasının sorun bildirdiği ya da geri dönen bir koli buldu; sonraki bir durum sorunu kapattı.
+221|`marketplace.order.imported`, `marketplace.order.cancelled`, `marketplace.order.shipped`
+222|Pazaryeri paketi siparişe dönüştü, pazaryeri tarafından iptal edildi ya da kendi kargo firmanızla gönderildiği pazaryerine bildirildi.
+223|`cart_quote.created`, `cart_quote.applied`, `cart_quote.ordered`, `cart_quote.cancelled`
+224|Sepet teklifi hazırlandı, bağlantısı bir sepeti doldurdu, sepet siparişe dönüştü, teklif iptal edildi.
+225|`shipping_method.created`, `zone.created`, `tax_zone.created`, `currency.created`
+226|Nakliye yöntemi, nakliye bölgesi, vergi bölgesi ya da para birimi oluşturuldu. Dördünün de `.updated` ve `.deleted` olayı vardır; değişen döviz kuru güncelleme sayılır.
+227|`calendar_event.reserved`, `calendar_event.reservation_moved`, `calendar_event.reservation_reduced`, `calendar_day.closed`, `ticket.checked_in`
+228|`calendars:read` ya da `orders:read`
+229|Verilen sipariş bir etkinlikte yer ayırttı; rezervasyon taşındı ya da küçültüldü; takvimde bir gün kapatıldı; kapıda bir biletin girişi yapıldı. Taşınan ve küçültülen rezervasyonlar ile biletler `orders:read` ister.
+230|Ürün eklendi, değiştirildi ya da silindi. Geri dönüşüm kutusuna taşınan ürün, `recycled: true` ile silindi olarak duyurulur.
+231|Ürün grubu API ya da Çalışma Alanı üzerinden eklendi, değiştirildi, API üzerinden silindi ya da geri dönüşüm kutusuna taşındı.
+232|Ürünün stok düzeyi değişti. `quantity` toplamdır; stok konumları varken olay konumu da söyler. Ürün içe aktarmaları, pazaryeri siparişi aktarmaları ve stok sayımları sessiz kalır: bu ürünleri `GET /products?updated_since=` ile listeleyin.
+233|Ürün düşük stok çizgisine ya da altına indi. Çizgi, ERP'deki kendi asgari miktarıdır; o yoksa *Stok azaldı sayılan adet* alanındaki sayıdır ({Site Ayarları › E-Ticaret › Mağaza}). İkisi de yoksa duyurulacak bir şey yoktur.
+234|Ziyaretçi bir ürüne yorum yazdı; yorum hemen yayınlansa da bekletilse de.
+235|`offer.created`, `offer.updated`, `offer.deleted`
+236|Teklif oluşturuldu ya da kopyalandı, değiştirildi, açılıp kapatıldı ya da silindi.
+237|`customer.updated`, `customer.deleted`
+238|Müşteri kaydı API üzerinden değiştirildi ya da silindi.
+239|Müşteri onay verdi ya da geri çekti, ya da personel veya bir uygulama onun adına ayarladı.
+240|`customer.hot`, `customer.returned`
+241|Kişinin {ilgi puanı} sıcak eşiğine ulaştı; sıcak bir kişi geri geldi (günde en çok bir kez).
+242|`customer.rhythm_stage_changed`, `customer.reorder_due`
+243|{Müşteri ritmi} müşteriyi başka bir aşamaya geçirdi; düzenli aldığı bir şeyin zamanı yine geldi.
+244|`subscription.renewed`, `subscription.failed`, `subscription.cancelled`, `subscription.paused`, `subscription.resumed`, `subscription.skipped`, `subscription.skip_taken_back`
+245|Abonelik tahsil edildi, ödemesi reddedildi ya da müşteriyi bekliyor; abonelik iptal edildi, duraklatıldı ya da sürdürüldü; sıradaki teslimatı atlandı ya da geri getirildi.
+246|`affiliate.applied`, `affiliate.approved`
+247|Biri ortaklık programına başvurdu ve bekliyor; bir kişi satış ortağı olarak onaylandı.
+248|Komisyon, Komisyonlar ekranında ya da API üzerinden başka bir duruma geçirildi.
+249|`credit.issued`, `credit.used`, `credit.expired`, `referral.rewarded`
+250|Mağaza kredisi verildi, harcandı ya da içinde para varken süresi doldu; bir arkadaşın tamamlanan siparişi öneren kişiye ödül kazandırdı.
+251|`mail.bounced`, `mail.complained`, `whatsapp.received`
+252|E-posta geri döndü ya da okuyan onu spam olarak işaretledi; bir müşteri sitenin WhatsApp numarasına yazdı.
+253|`feedback.received`, `feedback.detractor`
+254|Bir {anket} cevaplandı; cevabın düşük puan olduğu görüldü.
+255|Üye bir kursun son dersini bitirdi.
+256|`volunteer.applied`, `volunteer.approved`, `shift.signed_up`, `shift.unfilled`, `volunteer.checked_in`, `volunteer.hours_approved`
+257|Biri {gönüllü} olmak için başvurdu, onaylandı ve bir vardiyada yer aldı; hâlâ kişi eksiği olan vardiya için ilk çağrı yapıldı; gönüllünün girişi yapıldı; saatleri onaylandı.
+258|Kişiler API üzerinden ya da rehber ekranlarında bir rehber grubuna kondu ya da gruptan çıkarıldı. `data` grubun `id` ve `name` değerleriyle yer değiştiren kişilerin kimliklerini `added` ve `removed` altında taşır; her değişiklik için bir olay gelir. Formlar, ödeme adımı, e-posta tercihleri sayfası ve içe aktarmalar bu olayı göndermez.
+259|E-posta kampanyasının gönderimi bitti ya da SMS kampanyası sıraya verildi.
+260|`booking.created`, `booking.confirmed`, `booking.rescheduled`, `booking.cancelled`, `booking.completed`
+261|Randevu istendi ya da alındı, onaylandı, başka saate ya da kişiye taşındı, iptal edildi ya da tamamlandı olarak işaretlendi.
+262|`queue.joined`, `queue.called`, `queue.served`, `queue.no_show`
+263|Sıra numarası alındı, bir masaya çağrıldı, işi bitti ya da kimse gelmedi.
+264|`form.submitted`, `form.submission.deleted`, `form.paid`
+265|Ziyaretçi form gönderdi; gönderim silindi; ücreti ödendi.
+266|`application.scored`, `application.decided`
+267|Değerlendirici bir {programa} gelen başvuruya puan verdi; başvuru kabul edildi, reddedildi ya da yedek listeye alındı, ya da karar geri çekildi.
+268|`page.created`, `page.updated`
+269|Sayfa oluşturuldu (çoğaltılan ve içe aktarılan sayfalar sayılmaz); sayfa değiştirildi.
+270|`experiment.started`, `experiment.ended`
+271|Sayfa deneyi ilk kez başladı; bir kazananla ya da kazanan olmadan bitti.
+272|`prototype.approved`, `prototype.changes_requested`, `prototype.commented`
+273|Misafir, {prototip bağlantısındaki} bir sayfayı onayladı, değişiklik istedi ya da yorum yazdı.
+274|Bir sayfanın ya da kaydın {gözden geçirme günü} geçti.
+275|`user.created`, `user.updated`, `user.deleted`
+276|Panel hesabı API üzerinden oluşturuldu, değiştirildi ya da silindi.
+277|Çeviri güncellemesi sona erdi: tamamlandı, başarısız oldu ya da iptal edildi.
+278|Bunlar açıkken ERP'den gelir. `erp_cash:read` isteyen tahsilatlar dışında hepsi `erp:read` ister.
+279|ERP'de bir cari hesap açıldı.
+280|`erp.invoice.created`, `erp.invoice.paid`, `erp.invoice.cancelled`, `erp.invoice.overdue`, `erp.invoice.note_changed`, `erp.invoice.edoc_changed`
+281|Fatura ya da iade faturası kesildi, tamamı ödendi ya da iptal edildi; ilk kez gecikmiş olarak listelendi (yalnız gecikme hatırlatmaları açıkken); dahili notu değişti; e-belge durumu değişti.
+282|Gelen bir e-belge sağlayıcıdan ilk kez okundu.
+283|`erp.receipt.created`, `erp.receipt.cancelled`
+284|Tahsilat ya da ödeme kaydedildi ya da iptal edildi.
+285|`erp.waybill.created`, `erp.waybill.cancelled`
+286|İrsaliye kesildi ya da iptal edildi.
+287|`erp.expense.created`, `erp.expense.paid`, `erp.expense.cancelled`
+288|Gider kaydedildi, ödendi ya da iptal edildi.
+289|`erp.quote.created`, `erp.quote.changed`, `erp.quote.accepted`, `erp.quote.signed`, `erp.quote.change_requested`, `erp.quote.rejected`, `erp.quote.cancelled`, `erp.quote.reopened`, `erp.quote.invoiced`
+290|Fiyat teklifi yazıldı ya da değiştirildi; kabul edildi ya da ekranda imzalandı; müşteri değişiklik istedi ya da reddetti; teklif iptal edildi, yeniden açıldı ya da fatura taslağına çevrildi.
+291|`erp.quote_template.saved`, `erp.quote_template.deleted`
+292|Teklif şablonu kaydedildi ya da silindi.
+293|`erp.purchase_order.created`, `erp.purchase_order.changed`, `erp.purchase_order.sent`, `erp.purchase_order.received`, `erp.purchase_order.invoiced`, `erp.purchase_order.cancelled`, `erp.purchase_order.reopened`
+294|Satın alma siparişi yazıldı, değiştirildi, gönderildi, tamamı teslim alındı, alış faturası taslağına çevrildi, iptal edildi ya da yeniden açıldı.
+295|`erp.stock_count.applied`, `erp.make.created`, `erp.make.cancelled`
+296|Stok sayımı uygulandı; ürünlerden başka ürün üretildi ya da bir üretim geri alındı.
+297|Bunlar da açıkken Çalışma Alanı'ndan gelir. Özel bir kanalın mesajları, oylamaları, onayları ve tablo satırları hiçbir zaman duyurulmaz. Oradaki bir göreve yazılan not metni olmadan, akış çalışması da ad ve değer olmadan gelir.
+298|`workspace.task.created`, `workspace.task.updated`, `workspace.task.assigned`, `workspace.task.status_changed`, `workspace.task.column_changed`, `workspace.task.labels_changed`, `workspace.task.fields_changed`, `workspace.task.completed`, `workspace.task.deleted`, `workspace.task.restored`
+299|Görev oluşturuldu, değiştirildi, kişilere verildi, başka duruma ya da sütuna taşındı, etiketlendi, bitirildi, kutuya silindi ya da geri getirildi.
+300|`workspace.task.note_added`, `workspace.task.time_logged`

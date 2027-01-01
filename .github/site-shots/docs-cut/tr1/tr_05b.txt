@@ -1,0 +1,100 @@
+1101|*Sistem.* Webhook çağırma, web adresi denetleme, başka bir akış başlatma, bağlı bir MCP sunucusunun aracını çalıştırma.
+1102|*İş* kimin yapacağını ve ne yapılacağını söyler. *Hazır talimatlar* değiştirebileceğiniz bir metin doldurur. *Bakabileceği kaynaklar* altında en çok on web adresi yazar, okuma araçlarını kullanabileceği MCP sunucularını seçer ve Pinegrap AI'ın kendi başına *Web'de arama* yapmasına izin verirsiniz.
+1103|*İzinler* sitenin her alanı için bir düzey belirler: Kapalı, Okur, Önerir ya da Uygular. *Dokunulmayacaklar*, {sitenin kendi listesiyle} kilitli olarak başlar; altına bu kutu için başka kayıtlar ekleyebilirsiniz. Silmeler, fiyatlar ve sipariş durumu siz açmadıkça dışarıda kalır. İş dışarıdan bir şey okuduktan sonra ziyaretçiler için yazdığı metinler, bunu da açmadıysanız bir kişiyi bekler.
+1104|Asistana iş devreden kutu, çalışmaya bir *Çalıştırma kaydı* ekler. Asistanın neyi okuduğunu, atladığını, önerdiğini ve sorduğunu satır satır yazar ve rakamları verir: bakılan kayıtlar, uygulanan ve reddedilen değişiklikler, belirteçler, süre. Pinegrap AI danışmanına, yani daha güçlü bir modele sorduysa o belirteçler ayrı bir satırda durur. İşin sınırlarının hiçbirine sayılmazlar.
+1105|Dosya Yöneticisi klasörleri, sayfaları ve dosyaları masaüstündeki gibi tek ekranda birlikte gösterir. Ana menüde *Dosya Yöneticisi* seçin. Paneli bütün klasörleri kapsayan görünümlerle ve klasör ağacıyla açılır, yanındaki ekran seçtiğinizi listeler. Bütün dosyaları tek listede görmek için orada *Dosyalar* seçin (bkz. {Dosyalar}).
+1106|*Araç Çubuğu* (üstte): *Yeni* menüsü, *İçe / Dışa Aktar* menüsü, *Yukarı*, bulunduğunuz klasörün yolu (gitmek için herhangi bir parçasına tıklayın), *Ara* kutusu, *Filtreler*, *Izgara görünümü*, *Liste görünümü* ve *Daha fazla* (üç nokta). Kutuda bekleyen bir şey varken *Geri Dönüşüm Kutusu* düğmesi de görünür.
+1107|*Ana menü* (solda): bütün klasörleri kapsayan görünümler (*Dosyalar*, *Resimler*, *Yapıtlar*, *Sayfalar*, *Kısa Bağlantılar*), *Sabitlenmiş* ve *Son Gezilenler* klasörleriniz, *Klasörler* altında klasör ağacı ve *Paylaşılanlar* altında *Paylaşılan Klasörler* raporu ile *Yedeklemeler*. ERP modülü etkinse ERP yetkisi olanlar *ERP Dosyaları* bölümünü de görür.
+1108|*Durum çubuğu* (altta): kaç klasör, sayfa ve dosya listelendiği ve dosyaların ne kadar disk alanı kullandığı. Öğe seçtiğinizde seçim için işlem çubuğuna dönüşür; daha seyrek kullanılanlar üç noktanın arkasındadır.
+1109|*Önizleme paneli* seçeneğini *Daha fazla* altından açıp kapatın. Bu menü bütün görünümlere de ulaşır; ana menünün kapalı olduğu telefonda işe yarar. Oradaki *Turu İzle* ekranın kısa tanıtım turunu yeniden oynatır.
+1110|Klasör klasör gezmenin yanında ana menüde klasör yapısına bakmayan listeler vardır. Her satır o zaman içinde durduğu klasörü gösterir; sağ tık menüsündeki *Bulunduğu klasörü aç* sizi oraya götürür.
+1111|*Resimler*: bütün görsel dosyaları. Bkz. {Resimler}. Yanındaki *Yapıtlar*, Yapıt Tuvali'nde yapılanları listeler; bkz. {Yapıtlar}.
+1112|*Yeni Klasör*: adı yazılmaya hazır "Yeni Klasör" adlı bir klasör belirir. Siz değiştirene kadar erişim denetimini ve sayfa stillerini içinde bulunduğu klasörden alır; bkz. {Klasör Oluştur / Düzenle}.
+1113|*Yeni Dosya*: ad sorar, sonra yazmanız için boş metin dosyasını açar; bkz. {Dosya oluşturma}.
+1114|*Yeni Tablo* ve *Yeni Belge*: hemen doldurabileceğiniz bir Excel ya da Word dosyası; bkz. {Yeni tablo ve belgeler}.
+1115|*Yeni Görsel* ve *Yeni Sunum*: {Yapıt Tuvali} içinde boş bir tuval açar. Dosya orada kaydedince yazılır.
+1116|*Yeni Sayfa*: Sayfa Tasarım Stüdyosu'nda sayfa oluşturur. Tasarımcılar ve Yöneticiler klasik sayfa ekranı olan *Yeni Sayfa (eski)* seçeneğini de görür; sayfa oluşturabilen öteki kişiler onu yalnızca *Yeni Sayfa* adıyla bulur.
+1117|*Ağaçtaki klasör:* *Aç*, *Kenar çubuğuna sabitle*, *Yeni Klasör*, *Dosya veya Klasör Yükle* (o klasöre), *Yapıştır*, *Yeniden Adlandır*, *Klasör Ayarları*, *Erişim İzinleri*, *Çoğalt*, *Bul ve Değiştirerek Çoğalt* ve *Sil*. Sitenin en üst klasörü taşınamaz, çoğaltılamaz ve silinemez.
+1118|*İçerik alanındaki klasör:* aynıları, ayrıca *Hızlı bakış*, *Kes*, *Kopyala*, *Şuraya taşı…*, *Şuraya kopyala…* ve *Zip olarak sıkıştır*.
+1119|*Bir dosya:* *Yeni sekmede aç*, *Hızlı bakış*, *Düzenle*, *Nerede kullanılıyor?*, *İndir*, *Kanala gönder*, resim araçları (*Yapıt Tuvalinde Düzenle*, *Dışa aktarma ayarları…*, *Bu görseli optimize et*, *WebP hazırla*, bkz. {Görselleri hafifletme}), *Tasarım Dosyası Yap* (Tasarımcılar ve Yöneticiler), *Adresi kopyala*, *Kes*, *Kopyala*, *Şuraya taşı…*, *Şuraya kopyala…*, *Yeniden Adlandır*, *Çoğalt*, *Zip olarak sıkıştır*, *Buraya çıkart* (zip dosyası için) ve *Sil*. Bütün klasörleri kapsayan görünümlerde *Bulunduğu klasörü aç* sizi dosyanın durduğu yere götürür.
+1120|Birkaç öğe seçiliyken menüde *… öğeyi yeniden adlandır…*, *Dosyaları Toplu Düzenle* ve hepsi için resim araçları da vardır. Klavyeden Menü tuşu ya da `Shift` + `F10` o andaki öğenin menüsünü açar.
+1121|Sayfadaki *Düzenle* sayfa düzenleyiciyi açar. Klasörün düzenleme ekranı yoktur: adı yerinde, geri kalanı *Klasör Ayarları* ve *Erişim İzinleri* altında değiştirilir.
+1122|*Yeniden Adlandır* (<kbd>F2</kbd>) adı yerinde düzenler. Dosyada ad sitedeki adresidir; bu yüzden eski adrese gelenlerin yenisine gönderilip gönderilmeyeceği sorulur; bkz. {Dosyayı Düzenle}.
+1123|*Daha fazla › Klasik görünümler* altındaki *Sayfalar*, sayfa listesini sütunları, filtreleri ve hızlı düzenlemesiyle ayrı bir ekran olarak açar (bkz. {Sayfalar}). Eski dosya listesi artık yok; işini *Dosyalar* görünümü yapar.
+1124|Yeni tablo ve belgeler
+1125|Dosya Yöneticisi'nde klasörü açın.
+1126|*Yeni* menüsünü açıp *Yeni Tablo* ya da *Yeni Belge* seçin.
+1127|Bir ad yazın. Boş dosya hemen düzenlenmek üzere açılır; bkz. {Word ve Excel Dosyaları}.
+1128|Klasörde düzenleme yetkiniz olmalıdır; Geri Dönüşüm Kutusu'nda çalışmaz. Çalışma Alanı kanalında mesaj kutusunun ek menüsü de aynı iki dosya türünü yapar.
+1129|Dosyayı ekibinizle paylaşmak için sağ tıklayıp *Kanala gönder* seçin, sonra yazabildiğiniz bir Çalışma Alanı kanalını seçin, isterseniz bir satır da siz yazın. Bir kopyası gönderilir, aslı yerinde kalır. Çalışma Alanı klasörünün kendi dosyaları için bu seçenek sunulmaz; onların mesajını Çalışma Alanı'nda iletin.
+1130|Tek dosya ya da sayfa ve boş klasör doğrudan kutuya gider, ardından gelen mesajda *Geri al* olur. Birkaç dosya bir düğmeyle bir kez sorar. İçinde hâlâ içerik olan klasörü silerken klasörün adını yazmanız istenir; klasör, sayfa ya da kısa bağlantı içeren bir seçim `CONFIRM` yazmanızı ister.
+1131|30 gün sonra hâlâ kutuda olan öğeler kalıcı olarak silinir. Yönetici, *Site Ayarları › Ziyaretçiler ve Gizlilik › Verileri ne kadar saklıyoruz* altında 1 ile 365 gün arasında başka bir sayı verebilir.
+1132|Dosya Yöneticisi'nde yenisini koyacağınız klasöre gidip *Yeni › Yeni Klasör* seçin ya da ağaçtaki bir klasöre sağ tıklayıp *Yeni Klasör* deyin. Adını yazıp `Enter` tuşuna basın. Geri kalan her şey siz değiştirene kadar üst klasörden gelir ve ayrı bir ekrana gitmeden, durduğunuz yerde değiştirilir.
+1133|Neyi, nerede değiştirebilirsiniz
+1134|Değiştirmek için
+1135|Bunu yapın
+1136|Adı
+1137|Klasöre sağ tıklayıp *Yeniden Adlandır* seçin ya da `F2` tuşuna basın. Dosya Yöneticisi'nde ve klasör seçim listelerinde görünür, sayfaların ya da dosyaların adresinde görünmez.
+1138|Üst klasör
+1139|Klasörü başka bir klasörün üzerine sürükleyin ya da *Şuraya taşı…* ya da *Kes* ve *Yapıştır* kullanın. Yeni üst klasörde düzenleme yetkiniz olmalıdır; klasör kendi içine ya da alt klasörlerinden birine taşınamaz. En üst klasör yerinde kalır.
+1140|Kimler görebilir
+1141|*Erişim İzinleri*; bkz. {Erişim İzinleri} ve aşağıdaki türler.
+1142|Listedeki yeri, arşivleme, sayfa stilleri
+1143|*Klasör Ayarları*; bkz. {Klasör Ayarları}.
+1144|Kopyalama ve silme
+1145|*Çoğalt* klasörü içindeki her şeyle kopyalar. *Bul ve Değiştirerek Çoğalt* klasörü ve doğrudan içindeki sayfaları kopyalar ve kopyalardaki sözcükleri değiştirir; bkz. {Klasörü Çoğalt}.
+1146|*Sil* klasörü ve içindeki her şeyi {Geri Dönüşüm Kutusu} bölümüne gönderir. Form alanları yüklemelerini bu klasöre kaydediyorsa gitmeden önce kaç tane olduğu söylenir. Klasörde sayfa varsa Kullanıcının sayfa silme yetkisi olmalıdır; tasarım dosyalarını kutuya yalnız Tasarımcılar ve Yöneticiler gönderebilir.
+1147|*Kullanıcı hakları* (yalnız Yöneticiler, Tasarımcılar ve Menajerler): Kullanıcı rolünde olup bu klasörde yetkisi olan kişiler, her biri *Hiçbiri*, *Görüntüle* ya da *Düzenle* ile. Üstteki bir klasörden gelen yetki işaretlidir. Birini eklemek için *Kullanıcı ekle* alanına ad, kullanıcı adı ya da e-posta adresi yazın. *Görüntüle* yetkisinin *Erişim bitiş tarihi* altında bir bitiş tarihi olabilir; süresiz erişim için boş bırakın. Yetkiler bu klasörün içindeki bütün klasörlerde de geçerlidir.
+1148|*Görüntüle* yetkisi Kullanıcının özel klasördeki sayfaları ve dosyaları sitede görmesini sağlar. *Düzenle* yetkisi klasörün içeriğini kontrol panelinde değiştirmesine izin verir ve Dosya Yöneticisi'ni o Kullanıcının menüsüne getirir.
+1149|Klasöre sağ tıklayıp *Klasör Ayarları* seçin. Klasörde düzenleme yetkiniz olmalıdır.
+1150|Bu klasörün yanındaki klasörler arasındaki sırası; -9999 ile 9999 arasında bir tam sayı.
+1151|Artık kullanılmayan sayfalar ve dosyalar için. Doğrudan bu klasördeki sayfalar ziyaretçilere 410 (kaldırıldı) döner; sayfaları ve dosyaları Sayfalar, Dosyalar ve Resimler görünümlerinden, site aramasından ve düzenleyenlerin seçicilerinden çıkar. Alt klasörler arşivlenmez. Dosyalara, erişim denetiminin izin verdiği herkes kendi adreslerinden ulaşmaya devam eder.
+1152|Yöneticiler, Tasarımcılar ve Menajerler. Bu klasörde kendi stilini seçmeyen sayfaların kullandığı sayfa stili. *Varsayılan* üst klasörünkini alır ve adını yazar.
+1153|Aynısı, mobil cihazdaki ziyaretçiler için.
+1154|En üst klasörde panelde yalnız iki sayfa stili vardır: bütün sitenin varsayılan sayfa stilleridir. Uygulamak için *Kaydet* düğmesine tıklayın.
+1155|Klasöre sağ tıklayıp *Bul ve Değiştirerek Çoğalt* seçin. Bu ekran klasörü ve doğrudan içindeki sayfaları kopyalar, kopyalarda metin bulup değiştirmenize de izin verir. Alt klasörleri, alt klasörlerdeki sayfaları ve dosyaları kopyalamaz. Kopya aynı üst klasöre konur, aslının erişim denetimini, sayfa stillerini, sırasını ve arşiv ayarını korur ve boş bir ad alır (örneğin `Products[1]`).
+1156|*Çoğalt* düğmesine tıklayın. Bitince Dosya Yöneticisi'ne dönersiniz, bir mesaj yeni klasörü ve kopyalanan sayfaları adıyla yazar.
+1157|Ana menüde *Formlar* bölümünü açın. Panelinde *Tüm Formlar*, *Form Ekle* ve kullanıyorsanız {Başvuru programları} vardır. Ekran, sitedeki her formdan gelen, görebildiğiniz, düzenleyebildiğiniz ya da dışa aktarabildiğiniz bütün verileri listeler: özel form sayfaları ve Sayfa Tasarım Stüdyosu'nda yapılmış, kendi formu olan sayfalar. Bir formun toplayabileceği gönderim sayısında sınır yoktur.
+1158|Formlar bölümü yalnız *Site Ayarları › Özellikler* altında *Formlar* açıkken görünür (bkz. {Site Ayarları}). Kullanıcının *Formlarla gönderilen verilere erişebilir* yetkisi olmalıdır (bkz. {Kullanıcı Oluştur / Düzenle}); o zaman yalnız, sayfası düzenleme yetkisi olan bir klasörde duran formların gönderimlerini görür.
+1159|Sütuna göre sıralamak için başlığına tıklayın, birden çok sütun için *Sıralama* kullanın. Kaydırdıkça yeni satırlar gelir.
+1160|Ücretli formda, ödenip ödenmediği.
+1161|Gönderenin kullanıcı hesabı, oturum açmışsa.
+1162|Yalnız bu gönderimi düzenleyebilen kullanıcı (bkz. {Form Editörü}).
+1163|Gönderimi görüp düzenlemek için satırı açın; bkz. {Gönderilen Formu Düzenle}. Satırları seçmek için tıklayın, birkaçı için `Ctrl` ya da `Shift` kullanın ya da *Tümünü seç* deyin: listenin üstündeki çubuk hepsinin *Form Editörü* ya da *Durum* değerini ayarlar ya da onları siler. Aynı çubuktaki *Hızlı düzenleme* bu iki sütunu yerinde değiştirdiğiniz alanlara çevirir.
+1164|*Özel Form*: araç çubuğundaki seçim listesi *[Tümü]* ya da tek bir formu, her birini gönderim sayısıyla gösterir.
+1165|*Okunmadı*, *Yanıtlanmadı* ve *Ödenmedi*: yalnız onları görmek için birine basın, her şeyi görmek için yeniden basın. Gönderimin okunmamış olması yalnız size aittir; açınca meslektaşlarınız için değil sizin için okunmuş olur. *Yanıtlanmadı*, *Yanıt bekler* açık olan formlar içindir.
+1166|*Dönem*: liste başta son bir ay kadarını gösterir. *Bugün*, *Bu hafta*, *Bu ay* ya da *Bu yıl* için takvim düğmesine basın, geri ve ileri gitmek için okları kullanın. Geçerli tarihler yanında yazar. Dönem, gönderimin son değişikliğine göre ölçülür.
+1167|*Ara*: arama kutusu sözcüklerinizi form adında, referans kodunda, kişide, kullanıcıda ve cevapların kendisinde arar. Belli bir alanın içine bakmak için gelişmiş filtreleri kullanın.
+1168|Filtre panelini açmak için huni düğmesine (*Gelişmiş Filtreler Ekle*) tıklayın. Formları kendisi seçer, bu sırada araç çubuğundaki seçim listesi devre dışı kalır. Kapatmak için düğmeye yeniden tıklayın (*Gelişmiş Filtreleri Kaldır*).
+1169|*Özel Formlar*: bir ya da birkaç form seçin (*Hepsini seç* tamamını alır); her biri gönderim sayısını gösterir.
+1170|*Özel Form Alanları*: seçilen her formda alan başına bir kutu (bilgi ve dosya yükleme alanları dışında); yalnız cevabında yazdığınız geçen gönderimleri listeler.
+1171|Listeyi istediğiniz gönderimlere daraltın, sonra CSV dosyası (`forms.csv`) için *Dışa Aktar*, çalışma kitabı için *Excel'e aktar* düğmesine tıklayın. Dosyada geçerli filtrelere uyan her gönderim olur, henüz kaydırıp görmedikleriniz de.
+1172|Kaldırmak istediğiniz gönderimleri seçip listenin üstündeki çubukta *Seçilenleri Sil* düğmesine tıklayın. Form sayfasının kendisi silinmez.
+1173|*Site Ayarları › Hesaplar ve Giriş* altında *Bir filtreye uyan her şeyi sil* açıksa *Tüm Formları Sil* düğmesi de görünür. Kaydırıp görmüş olun olmayın, geçerli filtrelere uyan her gönderimi siler. Liste tam olarak neyin silineceğini göstersin diye önce filtrelerde *Güncelle* düğmesine tıklayın.
+1174|*Oluştur › Kayıt ekle* elle bir tane ekler; bkz. {Gönderim ekleme}. Yöneticiler ve Tasarımcılar için olan *Oluştur › Yeni form*, Sayfa Tasarım Stüdyosu'nda bir form başlatır.
+1175|*İçe Aktar* bir CSV dosyasından ya da çalışma kitabından gönderim yükler; bkz. {Gönderilen Formları İçe Aktar}.
+1176|Bir gönderimi kendiniz girmek için, örneğin kâğıtla ya da telefonla gelen bir başvuruyu, Formlar ekranında *Oluştur › Kayıt ekle* seçin. Menajerler ve Kullanıcılar onu tek bir düğme olarak görür. Formun sayfasının durduğu klasörde düzenleme yetkiniz olmalıdır.
+1177|Bir tablodan form verisi yüklemek için Formlar ekranında *İçe Aktar* düğmesine tıklayın. CSV dosyası da, `.xlsx`, `.ods` ya da `.xls` çalışma kitabı da olur; birden çok sayfası olan çalışma kitabı hangisinin içe aktarılacağını sorar. Formun sayfasının durduğu klasörde düzenleme yetkiniz olmalıdır.
+1178|Bilgisayarınızdaki, içe aktarılacak verinin bulunduğu dosya; en çok ekranda yazan boyutta.
+1179|Dosyayı hazırlama
+1180|İlk satırda sütun adları vardır. Her biri, seçilen formdaki bir alanın *Adı* ya da formda görünen etiketi olmalıdır. Hiçbir alana uymayan sütunlar dışarıda kalır. En az bir sütun eşleşmelidir.
+1181|CSV dosyasında değerleri virgül, noktalı virgül ya da sekme ayırır. Harfler bozuk çıkarsa *Karakter seti* altında dosyanın kaydedildiği seti seçin.
+1182|*Dışa Aktar* ile yazılan dosya olduğu gibi içe aktarılabilir. `status` sütunu her gönderimin tamamlanıp tamamlanmadığını söyler.
+1183|Ekran, eğik çizgiyle yazılmış tarihleri gün önce mi ay önce mi okuduğunu da söyler.
+1184|Dosyada *Tamamlanmamış* yazan bir `status` sütunu yoksa içe aktarılan gönderimler *Tamamlanmış* olur.
+1185|Dinamik PHP bölgelerine ve bölgelerle form kancalarına yazılan PHP koduna izin verir (yalnız yöneticiler).
+1186|Ürünler, Katalog Yöneticisi, siparişler, teklifler, hediye kartları, nakliye, vergi ve ödeme sağlayıcıları. {Site Ayarları › E-Ticaret} içindeki *Ticareti Etkinleştir* ile açılır. Ayrıca bkz. {Ticaret (devamı)}.
+1187|Kanalları, görevleri, planlama panosu, iş takvimi ve karar çizelgesi olan bir ekip alanı. Site Ayarları › Özellikler altında *Çalışma Alanı* açılınca görünür.
+1188|Bu belgeleri baştan sona okumanız gerekmez. Herhangi bir panel ekranında {asistanı} açıp sorun: "Vergi bölgesini nasıl eklerim?", "Bu ay hangi ürünler satmadı?", "Eksik sayfa açıklamalarını doldur." Kendi sitenizden cevap verir ve onaylamanız için değişiklik hazırlar. Tekrar eden işler için bir kez {akış} kurun ya da işi, siz yokken çalışan {Site bekçisine} verin.
+1189|Doğru bölümü aramanız gerekmez. Herhangi bir panel ekranında üst çubuktaki soru işaretine (*Bu ekran için yardım*) ya da `F1` tuşuna basın. Bu belgelerin, bulunduğunuz ekranı anlatan bölümü yeni bir tarayıcı penceresinde açılır.
+1190|*Not:* Kendi markanızı taşıyan kurulumda yardım bağlantıları gizlidir.
+1191|Ana menünün başındaki *Pano* sitenizi tek bakışta gösterir: bugün sizi bekleyenler, ziyaretçiler, siparişler ve sağlık. Herhangi bir panel ekranında sol üstteki Pinegrap logosuna tıklayınca da buraya gelirsiniz.
+1192|İki pano vardır. Yeni kurulumda herkes, önce anlatılan yenisiyle başlar. Eski bir sürümden güncellenen site, ekranın üstündeki *Yeni pano* anahtarını açana kadar herkes için {klasik panoyu} korur. Kapatınca geri dönersiniz. Seçim yalnız sizi etkiler.
+1193|Panoda neler var
+1194|*Karşılama kartı* son oturumunuzdan beri nelerin değiştiğini söyler ve yapmaya değer bir şeyi bağlantısıyla gösterir. Yanlış giden bir şey her zaman fırsattan önce gelir. *Başka bir şey söyle* başka bir cümle getirir. Kartta günün sıradaki toplantısı, {Çalışma Alanı} açıkken görevlerinizin ve sizden bahsedilen yerlerin şeridi, en çok altı kısayolunuz ve dört rakam kutusu da vardır. Yöneticiler {Site bekçisinin} durumunu da burada görür.
+1195|*Sistem Durumu kartı* sağlık puanını ve geçemeyen denetimleri gösterir (bkz. {Sistem Durumu}). Yalnız personel rolleri görür.
+1196|Geri kalanı *kartların dizildiği alandadır*. Kartları siz seçersiniz ve yalnız ulaşabildiğiniz bölümlerinkini görürsünüz. Özelliği {Site Ayarları} içinde kapalı olan kart sunulmaz.
+1197|Kartlar
+1198|*Sitenizi kurun*, *Asistan* (günlük özet, asistana yazmak için bir kutu ve bekleyen öneriler), *Hedeflerim*, *İş hattı* (ziyaretten sonuca, adım adım), *Sıradaki*, *Aktivite*, *Otomasyon akışları*, *Sabitlenmiş*, *Notlarım*, *Gelen e-posta*.
+1199|*İçerik ve tasarım*, *Yorum Moderasyonu*, *Dosya Yönetimi*, *SEO sağlığı*, *Form gönderimleri*.
+1200|*Ziyaretçi Özetleri*, *İçerik hareketleri*, *Ziyaretçi haritası*, *Çevrimiçi Etkileşim*, *Site araması*, *Bulunamadı (404)*, *Site sohbeti*, hesaplar bağlanınca *Google Arama* ve *Google Analytics*.
