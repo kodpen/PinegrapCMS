@@ -6757,6 +6757,7 @@ function pg_return_refund_plan($return)
     $second = ($given > 0) && !pg_return_exchange_freed($return);
 
     if ($second) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
         $rest = pg_return_rest_counted($rest, count($quantities), $step);
 

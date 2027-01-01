@@ -3715,7 +3715,7 @@
     "{var:1} was uploaded for this record: it is deleted, and cannot be put back.": "{var:1} a été envoyé pour cet enregistrement : il est supprimé et ne peut pas être remis.",
     "{var:1} weeks ago": "Il y a {var:1} semaines",
     "{var:1} went back to the buyer, but it was not taken out of {var:2} automatically.": "{var:1} sont revenus à l’acheteur, mais n’ont pas été sortis automatiquement de {var:2}.",
-    "{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.": "{var:1} ont été rendus avec ce retour. S'il faut rendre davantage, jusqu'à {var:2} peuvent être rendus ici.",
+    "{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.": "{var:1} ont été rendus avec ce retour. S’il faut rendre davantage, jusqu’à {var:2} peuvent être rendus ici.",
     "{var:1} went to order {var:2}": "{var:1} passée(s) à la commande {var:2}",
     "{var:1} went to the root folder because its folder is gone.": "{var:1} est allé dans le dossier racine, car son dossier a disparu.",
     "{var:1} went to the root folder because its folder is in the Recycle Bin.": "{var:1} est allé dans le dossier racine, car son dossier est dans la corbeille.",
