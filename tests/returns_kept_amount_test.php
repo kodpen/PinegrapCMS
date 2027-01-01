@@ -252,3 +252,26 @@ function test_returns_kept_amount_said_after_the_refund()
 	pg_assert_same(array(1 => 500, 2 => 400), pg_return_kept_after_refund(array(1 => 1000, 2 => 800), array(1 => array('kept_quantity' => 1), 2 => array('kept_quantity' => 1)), array(), 900), 'shared by the parts');
 	pg_assert_same(array(1 => 300, 2 => 0), pg_return_kept_after_refund(array(1 => 1100, 2 => 0), $said, array(), 300, 100), 'a currency without decimals');
 }
+
+// A set of 52.80 whose mug (17.60) the buyer kept paid an exchange order.
+function test_returns_kept_amount_follows_the_exchange_order()
+{
+	$natural = array(7 => array(1 => 1760, 2 => 0));
+	$nothing = array(7 => array(1 => 0, 2 => 0));
+
+	pg_assert_same($natural, pg_return_kept_anew($natural, $nothing, array(), 5280), 'cancelled: the mug is not given back with the set');
+	pg_assert_same($nothing, pg_return_kept_anew($natural, $natural, array(), 0), 'restored: the order took the mug\'s part too');
+	pg_assert_same(array(), pg_return_kept_anew($natural, $natural, array(), 1760), 'made when the mug was known to be kept: nothing moves');
+	pg_assert_same(array(), pg_return_kept_anew($natural, $nothing, array(7), 5280), 'the mug came back for nothing meanwhile: the set gives all');
+}
+
+function test_returns_kept_amount_of_two_sets_shares_what_is_left_out()
+{
+	$natural = array(7 => array(1 => 1000), 8 => array(1 => 1000, 2 => 500));
+	$stored = array(7 => array(1 => 0), 8 => array(1 => 0, 2 => 0));
+	$anew = pg_return_kept_anew($natural, $stored, array(), 1900);
+
+	pg_assert_same(array(1 => 1000), $anew[7]);
+	pg_assert_same(900, array_sum($anew[8]), 'never more than the order leaves');
+	pg_assert_same(array(8 => array(1 => 1000, 2 => 500)), pg_return_kept_anew($natural, array(7 => array(1 => 400)) + $stored, array(7), 2000), 'a settled line keeps its amounts and takes its part');
+}

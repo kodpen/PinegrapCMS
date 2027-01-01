@@ -30,14 +30,16 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, total INTEGER, refunded_amount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_order_id INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', order_date INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE order_returns (id INTEGER, exchange_order_id INTEGER)");
+$pdo->exec("CREATE TABLE order_returns (id INTEGER, exchange_order_id INTEGER, refund_amount INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE order_return_items (id INTEGER, return_id INTEGER)");
+$pdo->exec("CREATE TABLE order_return_item_parts (return_item_id INTEGER, kept_amount INTEGER)");
 $pdo->exec("CREATE TABLE commissions (order_id INTEGER, status TEXT)");
 $pdo->exec("CREATE TABLE products (id INTEGER, commissionable INTEGER, commission_rate_limit TEXT, selection_type TEXT)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, quantity INTEGER, price INTEGER, tax_total INTEGER)");
 $pdo->exec("INSERT INTO products VALUES (70, 1, '0', 'quantity'), (72, 1, '0', 'quantity')");
 $pdo->exec("INSERT INTO orders (id, status, total) VALUES (5, 'complete', 10825)");
 $pdo->exec("INSERT INTO orders VALUES (6, 'complete', 11908, 0, 1083, 10825, 5, 'exchange', 100)");
-$pdo->exec("INSERT INTO order_returns VALUES (1, 6)");
+$pdo->exec("INSERT INTO order_returns (id, exchange_order_id) VALUES (1, 6)");
 $pdo->exec("INSERT INTO order_items VALUES (50, 5, 70, 1, 10000, 825), (60, 6, 72, 1, 11000, 908)");
 $ready = true;
 function sqlite_sql($sql) { return str_replace(array('GREATEST(', 'LEAST(', ' AS SIGNED)'), array('MAX(', 'MIN(', ' AS INTEGER)'), $sql); }
@@ -46,7 +48,8 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
 function db($sql) { $GLOBALS['pdo']->exec(sqlite_sql($sql)); }
 function pg_schema_has($table, $column = '') { return $GLOBALS['ready']; }
-require $pg_dir . '/includes/fn/order_return_paid.php';
+// A test that needs the kept parts of a return brings its own stand-in.
+eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');", '', file_get_contents($pg_dir . '/includes/fn/order_return_paid.php')));
 $order = function ($id) { return db_item('SELECT * FROM orders WHERE id = ' . (int) $id); };
 PHP
 	. "\n" . $steps . "\necho json_encode(\$out);");
@@ -109,7 +112,7 @@ function test_order_return_paid_goods_exchanged_again_hold_the_first_return()
 	order_return_paid_test_check('
 		db("UPDATE orders SET gift_card_short = 0 WHERE id = 6");
 		db("INSERT INTO orders VALUES (7, \'complete\', 13000, 0, 1092, 11908, 6, \'exchange\', 200)");
-		db("INSERT INTO order_returns VALUES (2, 7)");
+		db("INSERT INTO order_returns (id, exchange_order_id) VALUES (2, 7)");
 		db("UPDATE orders SET status = \'cancelled\' WHERE id = 6");
 		$out = array(pg_order_return_paid_now(6), pg_order_exchanged_away($order(5)), pg_order_freed_return(6));
 		db("UPDATE orders SET return_paid = 5000 WHERE id = 7");
@@ -291,4 +294,25 @@ function test_return_exchange_order_undone_gives_up_its_own_commission_alone()
 	$plan = array('remaining' => 11908, 'gift_card_owed' => 0, 'payment_waiting' => false);
 	pg_assert_same(true, pg_return_refund_completes_order($plan, pg_return_refund_split('manual', 11908, 11908, 0)));
 	pg_assert_same(false, pg_return_refund_completes_order($plan, pg_return_refund_split('manual', 1083, 11908, 0)), 'the difference alone is not all of it');
+}
+
+/**
+ * A kept part of the returned set came back after the exchange order was
+ * cancelled and was refunded: restored, the order would take it once more.
+ */
+function test_order_return_paid_a_refunded_part_holds_the_cancelled_order_back()
+{
+	order_return_paid_test_check('
+		db("UPDATE orders SET status = \'cancelled\' WHERE id = 6");
+		db("INSERT INTO order_return_items VALUES (3, 1)");
+		db("INSERT INTO order_return_item_parts VALUES (3, 1760)");
+		function pg_return_kept_of_exchange($return_id) { return $GLOBALS["sets"]; }
+		$sets = array("changed" => array(), "worth" => 10825, "later" => 0);
+		$out = array(pg_order_return_paid_spent(6));
+		$sets["later"] = 1760;
+		$out[] = pg_order_return_paid_spent(6);
+		db("UPDATE orders SET return_paid = 9065 WHERE id = 6");
+		$out[] = pg_order_return_paid_spent(6);',
+		array(false, true, false),
+		'not when the order had left that part out from the start');
 }
