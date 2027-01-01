@@ -3464,6 +3464,8 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
     $returned = array();
     $bought = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
     foreach (is_array($lines) ? pg_subscription_folder_access_running_lines($lines) : array() as $line) {
         $id = (int) $line['order_id'];
 
@@ -3670,6 +3672,8 @@ function pg_order_folder_access_restored(array $order)
     if ($user_id <= 0) {
         return 0;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
         if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {

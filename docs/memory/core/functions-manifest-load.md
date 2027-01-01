@@ -5,11 +5,11 @@ description: What functions.php must load and what a caller loads itself: the te
 
 ## How is a module taken out of functions.php?
 - Remove its line in `functions.php` and add its name to `functions_manifest_load_test_out()` in `tests/functions_manifest_load_test.php`, the one place that names them.
-- Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it. Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, in the line's branch or above it; a screen loads it at its top.
-- In a function many requests run, only where it is needed: `pg_order_list_status_html()` loads `parasut.php` for an order with a Paraşüt invoice.
+- Run `php tools/test.php functions_manifest_load`: it lists every function that names the module without having it. Each gets `require_once(PG_FUNCTIONS_DIR . '/includes/fn/<module>.php');` before that line, in the line's branch or above it; a screen loads it at its top, a file the manifest loads only inside its function.
+- In a function many requests run, only where it is needed.
 - Then measure (`platform/request-memory-limit.md`); the ceilings: `platform/request-memory-ceilings.md`.
 - Taken out so far: `parasut.php` (0.7 MB in every load), the 15 office files (2.7 to 3 MB, `office-files-load.md`), the 14 picture files (2.8 to 3.1 MB, `picture-files-load.md`), thirty-two widget families (7.7 MB on 7.1, `widget-files-load.md`).
-- And one by one: the change of a subscription's goods (`subscription_change.php`, `subscription_change_account.php`: 0.16 MB); pick and pack (`pick_waves.php` loads `pick_pack.php`) and a record's fields in place (`record_edit.php`), 1.0 MB on 7.1; a variant set made whole (`variant_set_whole.php`, with the attribute writers it loads: 0.45 MB); the picker (`file_picker_search.php`, `picker.php` and theirs).
+- And one by one: five `subscription_*.php` files, `contact_account.php`, `print_paper.php`; pick and pack (`pick_waves.php` loads `pick_pack.php`) and a record's fields in place (`record_edit.php`); `variant_set_whole.php`; the picker (`file_picker_search.php`, `picker.php` and theirs).
 - What the menu asks a module on every screen moves out of it first: `pg_pick_waves_ready()` is in `shop_switch.php`.
 - A family that calls itself gets one loader function in a small module that stays in the list (`pg_office_load()`, `pg_picture_load()`; `pg_widget_load('<family>')` takes the family's name); the test follows it.
 
@@ -32,6 +32,7 @@ Measured 2026-12-26 on PHP 8.6 at CI's path, a row's lines removed from `functio
 | `system_status.php` | 0.6 | 55 | 41 |
 | `design_themes.php` | 0.5 | 62 | 26 |
 
+- `contact_number_since.php` stays (0.09 MB, 188 places): the job calls it with nothing due, and so does every Workspace screen.
 - The widget files that stay, with what each would free: `widget-families-left.md`.
 - `update.php` is left until 2026.11.0 is cut (`platform/request-memory-ceilings.md`); with `pg_curl_run()`, `pg_curl_tls_hint()` and `pg_ca_bundle_effective()` in a file of their own 25 places are left.
 - A module's own line in `measure_load.php` can mislead: `order_list.php` reads 2.7 MB there and saves 0.3, as a table of PHP grows while it loads. Remove the line and measure.

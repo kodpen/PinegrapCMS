@@ -46,6 +46,8 @@ function pg_user_shared_contact($user_id)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     return array(
         'username'   => (string) $row['user_username'],
         'email'      => (string) $row['user_email'],

@@ -23,6 +23,7 @@
 include('init.php');
 pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.

@@ -1024,6 +1024,8 @@ function pg_subscription_set_status($id, $to, $detail = '', $from = '')
     $event_id = pg_subscription_event_write((int) $row['id'], 'status_' . $to, 0, 0, '', $detail);
 
     if ((string) $to === 'ended') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
         pg_subscription_folder_access_end((int) $row['id']);
     }
 

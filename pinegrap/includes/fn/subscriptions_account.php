@@ -449,6 +449,8 @@ function pg_subscription_customer_rows($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -599,6 +601,8 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {

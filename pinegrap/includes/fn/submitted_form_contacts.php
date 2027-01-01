@@ -279,6 +279,8 @@ function pg_submitted_form_contacts_kept(array $contacts, array $form_ids, array
         }
 
         if (pg_schema_has('erp_accounts')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
             $keep(array_values(array_unique(pg_contact_account_held($ids))), 'erp');
         }
 
