@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
 
 /** Seconds a refund waits for a checkout that is spending one of its gift cards. */
 if (!defined('PG_ORDER_REFUND_CARD_WAIT')) {

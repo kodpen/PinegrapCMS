@@ -125,17 +125,6 @@ function pg_order_rights_given_sales(array $contact_ids)
 }
 
 /**
- * The account an order gave its reward points to, all of them at the sale.
- *
- * @param array $order id, and what pg_order_rights_user_id() reads
- * @return int 0 for nobody
- */
-function pg_order_given_user_id(array $order)
-{
-    return pg_order_rights_given($order['id'] ?? 0)['user_id'] ?? pg_order_rights_user_id($order);
-}
-
-/**
  * Whom a line gave its folder access to. Pure.
  *
  * @param array $line  order_item_id, access_from (NULL for a line that opened

@@ -128,6 +128,7 @@ function test_order_cancel_counter_sale_account_changed_since()
 {
 	order_cancel_merged_contact_same(array(
 		'given_other'   => array(array(500, 100, 60), array(50, 20), array(500, 100, 90), array(150, 50)),
+		'given_other_refund' => array(array(500, 100, 60), 20),
 		'given_deleted' => 0,
 	));
 }
@@ -200,4 +201,14 @@ function test_order_cancel_merged_contact_a_line_opened_after_the_merge()
 	pg_assert_same(false, pg_order_merged_line_opened_after(array('access_from' => '2027-01-01'), '2027-01-01'));
 	pg_assert_same(true, pg_order_merged_line_opened_after(array('access_from' => '2027-01-02'), '2027-01-01'));
 	pg_assert_same(false, pg_order_merged_line_opened_after(array('access_from' => PG_ACCESS_WAITS_PAYMENT), '2027-01-01'), 'still waiting');
+}
+
+// A process that loads each file as the order's screen does: a function named
+// in a call is looked for before its arguments run, which load its file.
+function test_order_rights_given_is_loaded_by_its_callers()
+{
+	foreach (array('order_refund_rights', 'contact_merged_orders') as $module) {
+		$code = "define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . "); require PG_FUNCTIONS_DIR . '/includes/fn/" . $module . ".php'; echo function_exists('pg_order_lines_by_account') ? 'yes' : 'no';";
+		pg_assert_same('yes', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1')), $module);
+	}
 }

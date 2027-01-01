@@ -537,10 +537,9 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
  */
 function pg_event_ticket_fewer_points(array $order, $order_item_id, $pieces)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
-    $user_id = pg_order_given_user_id($order);
+    $user_id = pg_credit_points_account($order);
 
-    if (!defined('ECOMMERCE_REWARD_PROGRAM') || (ECOMMERCE_REWARD_PROGRAM != true) || ($user_id <= 0) || pg_credit_points_merged($order['id'])) {
+    if (!defined('ECOMMERCE_REWARD_PROGRAM') || (ECOMMERCE_REWARD_PROGRAM != true) || ($user_id <= 0)) {
         return;
     }
 

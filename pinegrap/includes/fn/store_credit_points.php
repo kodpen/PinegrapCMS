@@ -882,19 +882,38 @@ function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $
 }
 
 /**
- * Whether an order is a counter sale to a contact without an account, which
- * gave nobody points: the sale's line of the trail says so
- * (pg_order_rights_given()), or it came to its customer with a contact merge.
+ * The account an order gave its reward points to: as the trail has it for a
+ * counter sale (pg_order_rights_given()), else the account its rights belong
+ * to now, and nobody for a counter sale that came with a contact merge.
+ *
+ * @param array $order id, user_id
+ * @return int 0 for nobody
+ */
+function pg_credit_points_account(array $order)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $given = pg_order_rights_given($order['id'])['user_id'];
+
+    if ($given !== null) {
+        return $given;
+    }
+
+    return !empty(pg_order_came_with_merge($order['id'])['local']) ? 0 : pg_order_rights_user_id($order);
+}
+
+/**
+ * Whether the account an order's rights belong to now is not the one it gave
+ * its points to (pg_credit_points_account()): a counter sale to a contact
+ * that had no account then, or another one.
  *
  * @param int $order_id
  * @return bool
  */
 function pg_credit_points_merged($order_id)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
-    $given = pg_order_rights_given($order_id)['user_id'];
+    $order = db_item("SELECT id, user_id FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    return ($given !== null) ? ($given === 0) : !empty(pg_order_came_with_merge($order_id)['local']);
+    return is_array($order) && (pg_credit_points_account($order) !== pg_order_rights_user_id($order));
 }
 
 /**
@@ -913,13 +932,11 @@ function pg_credit_points_order_cancelled(array $order)
 {
     $none = array('points' => 0, 'value' => 0, 'total' => 0, 'held' => 0);
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
-
     // The account the points went to: a counter sale's buyer of that day, not
-    // its operator (pg_order_given_user_id()).
-    $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_order_given_user_id($order) : 0;
+    // its operator.
+    $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_credit_points_account($order) : 0;
 
-    if (($user_id <= 0) || pg_credit_points_merged($order['id'])) {
+    if ($user_id <= 0) {
         return $none;
     }
 

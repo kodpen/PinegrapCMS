@@ -277,8 +277,8 @@ function test_local_order_rights_user()
 	pg_assert_contains('pg_order_folder_access_take_back(pg_order_folder_access_lines($order[\'id\']), pg_order_rights_user_id($order), $order[\'id\']);', $completion, 'cancelled access');
 	pg_assert_same(3, substr_count($completion, 'pg_order_rights_user_id($order)'), 'cancelled, restored and refunded access');
 	pg_assert_contains(' . pg_order_given_orders_sql($user_id) . ', $completion, 'another order holding the access');
-	pg_assert_contains('? pg_order_given_user_id($order) : 0;', $points, 'cancelled points: the account of the sale');
-	pg_assert_same(1, substr_count($points, 'pg_order_rights_user_id($order)'), 'refunded points');
+	pg_assert_contains('? pg_credit_points_account($order) : 0;', $points, 'cancelled points: the account of the sale');
+	pg_assert_same(3, substr_count($points, 'pg_order_rights_user_id($order)'), 'cancelled and refunded points');
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
 
