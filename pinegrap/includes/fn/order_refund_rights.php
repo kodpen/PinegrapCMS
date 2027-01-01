@@ -363,6 +363,53 @@ function pg_order_refund_cards_put_back(array $cards)
     foreach ($cards as $card) {
         db("UPDATE gift_cards SET expiration_date = '" . e($card['expiration_date']) . "' WHERE id = '" . (int) $card['id'] . "'");
     }
+
+    pg_order_refund_cards_of_cancelled($cards);
+}
+
+/**
+ * Stops cards whose order was cancelled while a refund of their lines held
+ * them: the cancellation found them expired and left them, so with their old
+ * dates back they could be spent. They end as the cancellation ends a card,
+ * with its note, which a restore of the order reads.
+ *
+ * @param array $cards rows with id and expiration_date, the date given back
+ * @return void
+ */
+function pg_order_refund_cards_of_cancelled(array $cards)
+{
+    foreach ($cards as $card) {
+        $order = db_item("SELECT orders.order_number, orders.cancelled_at FROM gift_cards INNER JOIN orders ON orders.id = gift_cards.order_id
+            WHERE (gift_cards.id = '" . (int) $card['id'] . "') AND (orders.status = 'cancelled')");
+
+        if (!is_array($order) || ((int) $order['cancelled_at'] <= 0)) {
+            continue;
+        }
+
+        $last_day = date('Y-m-d', strtotime('-1 day', (int) $order['cancelled_at']));
+
+        if (!pg_order_refund_card_valid($card, $last_day)) {
+            continue;
+        }
+
+        $note = ((string) $card['expiration_date'] === '0000-00-00')
+            ? pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
+                'vars'   => array($order['order_number'])))
+            : pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
+                'vars'   => array($order['order_number'], $card['expiration_date'])));
+
+        // Over the date given back alone: a cancellation that comes only now
+        // expires the card itself.
+        db("UPDATE gift_cards
+            SET expiration_date = '" . $last_day . "', notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($note) . "')
+            WHERE (id = '" . (int) $card['id'] . "') AND (expiration_date = '" . e($card['expiration_date']) . "')");
+
+        if ((mysqli_affected_rows(db::$con) === 1) && pg_schema_has('gift_cards', 'email_campaign_id')) {
+            db(pg_gift_card_campaign_stop_sql($card['id']));
+        }
+    }
 }
 
 /**

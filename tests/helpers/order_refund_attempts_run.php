@@ -331,6 +331,23 @@ $out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'
 shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
 $out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
 
+// The order is cancelled while the service is asked for a sold gift card's
+// money, which finds the cards expired; the money does not go out.
+function card_notes() { return db_values("SELECT notes FROM gift_cards ORDER BY id"); }
+
+foreach (array('refused' => array('success' => false, 'error' => 'No.'), 'unclear' => array('success' => false, 'unclear' => true, 'error' => 'No answer.')) as $name => $answer) {
+	shop();
+	db("UPDATE gift_cards SET balance = 4000 WHERE id = 1");
+	answered($answer);
+	db::$during = function () { db("UPDATE orders SET status = 'cancelled', cancelled_at = " . time()); };
+	$out['cards_of_cancelled'][$name] = send(array('quantities' => array(11 => 2))) + array('card_notes' => card_notes());
+}
+
+died(array('quantities' => array(11 => 2)));
+db("UPDATE orders SET status = 'cancelled', cancelled_at = " . time());
+older(301);
+$out['cards_of_cancelled']['died'] = settle(false) + array('card_notes' => card_notes());
+
 // The order is deleted, and one whose upgrade has not run.
 unclear_shop();
 pg_refund_attempts_delete_for_order(6);

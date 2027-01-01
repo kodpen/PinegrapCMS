@@ -456,10 +456,18 @@ function pg_refund_attempt_cards_back(array $attempt)
     }
 
     $last_day = date('Y-m-d', strtotime('-1 day', (int) $attempt['created_at']));
+    $back = array();
 
     foreach (pg_refund_attempt_details($attempt)['cards'] as $card_id => $date) {
         db("UPDATE gift_cards SET expiration_date = '" . e($date) . "' WHERE (id = '" . (int) $card_id . "') AND (expiration_date = '" . $last_day . "')");
+
+        if (mysqli_affected_rows(db::$con) === 1) {
+            $back[] = array('id' => (int) $card_id, 'expiration_date' => $date);
+        }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    pg_order_refund_cards_of_cancelled($back);
 }
 
 // The attempt ends and nothing is booked; a return goes back to where it was.
