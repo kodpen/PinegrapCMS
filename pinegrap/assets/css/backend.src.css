@@ -41668,7 +41668,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   :root .pg-start-mark {
     border: 1px solid CanvasText;
   }
-  .pg-start-mark > * {
+  .pg-start-mark > .bi {
     visibility: hidden;
   }
   .pg-start-choice .form-field-card:has(:checked) .pg-start-mark {
@@ -41677,7 +41677,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     background: Highlight;
     color: HighlightText;
   }
-  .pg-start-choice .form-field-card:has(:checked) .pg-start-mark > * {
+  .pg-start-choice .form-field-card:has(:checked) .pg-start-mark > .bi {
     visibility: visible;
   }
 
@@ -41764,7 +41764,6 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     .pg-seg-item[aria-pressed="true"],
     .pg-seg-item[aria-selected="true"],
     .pg-seg-item[aria-current="true"],
-    .pg-seg-item:has(> input:checked),
     .pg-campaign-kind[value="design"]:checked ~ .pg-campaign-grid label[for="body_kind_design"],
     .pg-campaign-kind[value="html"]:checked ~ .pg-campaign-grid label[for="body_kind_html"],
     .pg-campaign-kind[value="text"]:checked ~ .pg-campaign-grid label[for="body_kind_text"],
@@ -41781,6 +41780,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     .pg-title-section[aria-current="date"],
     .btn-check:checked + .pg-role-card
   ) *,
+  .pg-seg-item > input:checked ~ *,
   .ws-status-choice.btn-check > i {
     color: inherit;
     background-color: transparent;

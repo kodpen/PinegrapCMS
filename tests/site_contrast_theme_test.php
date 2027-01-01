@@ -77,3 +77,10 @@ function test_site_contrast_cookie_notice_draws_its_switches()
 	pg_assert_same(1, preg_match('/\.pg-cc \.pg-cc-switch::after \{\s*forced-color-adjust: none;\s*background: CanvasText;/', $css), 'the knob');
 	pg_assert_same(1, preg_match('/\.pg-cc \.pg-cc-switch:checked \{\s*forced-color-adjust: none;\s*background: Highlight;/', $css), 'switched on');
 }
+
+function test_site_contrast_accordion_keeps_its_chevron()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/themes/bridge.css');
+
+	pg_assert_same(1, preg_match('/@media \(forced-colors: active\) \{\s*\.accordion-button::after,[^{]*\{\s*forced-color-adjust: none;\s*background-color: ButtonText;/', $css));
+}

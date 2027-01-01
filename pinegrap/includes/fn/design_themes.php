@@ -567,8 +567,8 @@ function pg_design_print_link($theme_links)
 // colours (a Windows contrast theme, forced-colors: active): fills go there,
 // and with them every tick, chosen tab and pressed button that Bootstrap 5
 // draws by a fill alone. Ticked boxes and radios become the browser's own,
-// the rest takes the system's highlight; a cross, a chevron and the menu's
-// lines are pictures in one colour, so they are drawn as masks. Printed in
+// the rest takes the system's highlight; a cross and the menu's lines are
+// pictures in one colour, so they are drawn as masks. Printed in
 // the page, as no one stylesheet reaches every kind of design; the browser
 // reads it nowhere else. :root lifts each rule over Bootstrap's.
 function pg_design_contrast_style()
@@ -583,7 +583,6 @@ function pg_design_contrast_style()
         . ' :root .progress-bar { forced-color-adjust: none; color: HighlightText; background: Highlight; }'
         . ' :root .btn-close { forced-color-adjust: none; background: ButtonText; mask: var(--bs-btn-close-bg) center / 1em no-repeat; filter: none; }'
         . ' :root .navbar-toggler-icon { forced-color-adjust: none; background: ButtonText; mask: var(--bs-navbar-toggler-icon-bg) center / 100% no-repeat; filter: none; }'
-        . ' :root .accordion-button::after { forced-color-adjust: none; background: ButtonText; mask: var(--bs-accordion-btn-icon) center / var(--bs-accordion-btn-icon-width) no-repeat; }'
         . ' }</style>';
 }
 

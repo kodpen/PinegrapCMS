@@ -19,7 +19,7 @@ description: The panel in Windows High Contrast (forced colours): the one @media
 
 ## How do I add a new on state?
 - Add its screen selector to both `:is(…)` lists. `:is()` takes the specificity of its most specific entry (`#header .pg-um-themebtn.active`), so the list beats any screen rule it repeats. A state shown only by a shadow or a `::before` needs its own rule.
-- The block stands at line 41,600 and the look's parts after it: a rule for one of them outside the lists starts with `:root`, or the part's own rule of equal weight wins. In the dark contrast theme such a loss can look right by chance (a white knob), so look at the light one too.
+- The block stands at line 41,600 and the look's parts after it: a rule for one of them outside the lists starts with `:root`, or the part's own rule of equal weight wins. In the dark contrast theme such a loss can look right by chance (a white knob), so look at the light one too. No `:has(…)` before a `*` there (`css-has-whole-document-restyle.md`).
 - Page Design Studio (`style_designer.css`) and the image editor (`pg_image_editor.src.css`) end with a block of their own: one rule outlines every `.active` / `.is-on` / `.on` part. The image editor's board keeps the picture's colours.
 
 ## How was it checked?

@@ -10,7 +10,7 @@ module: design_themes, product_attribute_choice
 
 ## Where are the rules?
 - `pg_design_contrast_style()` (`includes/fn/design_themes.php`): a `<style id="pg-contrast">` of one `@media (forced-colors: active)` block that `get_page_content.php` prints beside the print stylesheet, on every page but an e-mail. Printed in the page because no stylesheet reaches every kind of design (`site-printed-pages.md`).
-- Boxes, radios and switches of `.form-check-input` become the browser's own (`appearance: auto`). Chosen tabs, buttons, list rows and page numbers take Highlight. Close, menu and accordion pictures are masks in ButtonText.
+- Boxes, radios and switches of `.form-check-input` become the browser's own (`appearance: auto`). Chosen tabs, buttons, list rows and page numbers take Highlight. Close and menu pictures are masks in ButtonText; the accordion's chevron is in `themes/bridge.css` (a panel PHP file naming its class fails `tests/bs6_switch_test.php`).
 - `pg_datetime_site.css`: chosen day Highlight, closed day struck through, today outlined. `pg_consent.css`: the cookie switches. `pg_product_attribute_option_styles()`: the line over a closed option.
 
 ## What is not reached?
