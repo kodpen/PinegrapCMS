@@ -404,7 +404,8 @@ function test_ws_api_mail_reading_fields()
 	pg_assert_true($mail['outside'], 'mail that came in is from outside');
 	pg_assert_false(ws_api_mail_present(array_merge($in, array('direction' => 'out')))['outside'], 'the team\'s answer is not');
 	pg_assert_same(null, $mail['bcc'], 'an incoming mail shows no Bcc');
-	pg_assert_same('hidden@shop.test', ws_api_mail_present(array_merge($in, array('direction' => 'out', 'user_id' => 5)))['bcc']);
+	pg_assert_same('hidden@shop.test', ws_api_mail_present(array_merge($in, array('direction' => 'out', 'user_id' => 5, 'reader_id' => 5)))['bcc'], 'its writer reads it');
+	pg_assert_same(null, ws_api_mail_present(array_merge($in, array('direction' => 'out', 'user_id' => 5, 'reader_id' => 6)))['bcc'], 'nobody else does');
 	pg_assert_same(4, $mail['conversation_id']);
 	pg_assert_true($mail['has_html']);
 	pg_assert_same(null, $mail['html'], 'HTML only on request');

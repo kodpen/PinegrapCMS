@@ -1,0 +1,158 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a skipped delivery leaves without access
+ * (includes/fn/subscription_skip_ends.php): the folder access and the
+ * membership a subscription gives by days that end before the later charge,
+ * what keeps them open another way, and the sentence in the question, beside
+ * the new date and for the shop.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+// null when PHP cannot be started again or has no SQLite.
+function subscription_skip_ends_test_run()
+{
+	static $result = null;
+
+	if (($result === null) && extension_loaded('pdo_sqlite')) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg(__DIR__ . '/helpers/subscription_skip_ends_run.php') . ' 2>&1');
+		$result = json_decode($output, true);
+
+		if (!is_array($result)) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+	}
+
+	return $result;
+}
+
+function subscription_skip_ends_test_check(array $stories)
+{
+	$run = subscription_skip_ends_test_run();
+
+	foreach (($run === null) ? array() : $stories as $story => $expected) {
+		pg_assert_same($expected, $run['stories'][$story], $story);
+	}
+
+	pg_assert_true(true);
+}
+
+function subscription_skip_ends_test_row(array $over = array())
+{
+	return array_merge(array(
+		'id' => '7', 'user_id' => '17', 'product_id' => '44', 'status' => 'active', 'period' => 'monthly', 'amount' => '1000', 'currency' => 'USD',
+		'next_charge_at' => (string) mktime(10, 0, 0, 3, 10, 2097), 'retry_count' => '0', 'created_at' => (string) mktime(10, 0, 0, 1, 10, 2097),
+		'skip_ship_to_id' => '5', 'recurring_start_date' => '', 'skip_last_kind' => 'renewed', 'skip_last_detail' => '', 'skip_charge_sent' => '0',
+		'told' => array(), 'skip_ends' => array(),
+	), $over);
+}
+
+function subscription_skip_ends_test_date($time)
+{
+	return date('j/n/Y', $time);
+}
+
+function test_subscription_skip_ends_names_what_ends_before_the_later_charge()
+{
+	subscription_skip_ends_test_check(array(
+		'folder'                 => array('access' => '2097-03-12'),
+		'membership'             => array('membership' => '2097-03-14'),
+		'both'                   => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
+		'day_before_the_charge'  => array('access' => '2097-04-09'),
+		'later_above_not_enough' => array('access' => '2097-03-20'),
+		'other_renews_too_late'  => array('access' => '2097-03-12'),
+		'other_paused'           => array('access' => '2097-03-12'),
+		'other_gives_membership' => array('access' => '2097-03-12'),
+	));
+}
+
+function test_subscription_skip_ends_says_nothing_without_a_gap()
+{
+	subscription_skip_ends_test_check(array_fill_keys(array('to_the_charge_day', 'gives_nothing', 'without_an_end', 'open_folder', 'no_right', 'closed_right', 'lifetime_member',
+		'bought_longer', 'longer_above', 'edit_right', 'staff', 'other_renews_in_time', 'other_above_renews_in_time', 'other_member_in_time', 'gateway_profile', 'not_skippable'), array()));
+}
+
+// While the skip stands, until the charge that opens them again.
+function test_subscription_skip_ends_stays_while_the_skip_stands()
+{
+	subscription_skip_ends_test_check(array(
+		'skipped'           => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
+		'skipped_past_due'  => array('access' => '2097-03-12'),
+		'skipped_held'      => array(),
+		'skipped_cancelled' => array(),
+	));
+}
+
+function test_subscription_skip_ends_of_two_skipped_together()
+{
+	$run = subscription_skip_ends_test_run();
+
+	if ($run !== null) {
+		$ends = array('access' => '2097-03-12');
+		pg_assert_same(array(array(), array(1 => $ends, 2000 => $ends)), $run['pair'], 'one of them, both of them');
+	}
+}
+
+function test_subscription_skip_ends_queries_do_not_grow()
+{
+	$run = subscription_skip_ends_test_run();
+
+	if ($run !== null) {
+		pg_assert_same(array('access' => '2097-03-12', 'membership' => '2097-03-14'), $run['alone']);
+		pg_assert_same(0, $run['asked']['none'], 'nothing to ask for a row that is not skipped');
+		pg_assert_same($run['asked']['one'], $run['asked']['all'], 'one row or all of them');
+	}
+}
+
+function test_subscription_skip_ends_in_the_question()
+{
+	$asked = function (array $ends) {
+		return pg_subscription_skip_question(subscription_skip_ends_test_row(array('skip_ends' => $ends)), 'subscription_skip_ends_test_date');
+	};
+	$access = lang(array('string' => 'The access that comes with this subscription ends on {var:1} and opens again with the next delivery.', 'vars' => array('12/3/2097')));
+	$member = lang(array('string' => 'The membership that comes with this subscription ends on {var:1} and starts again with the next delivery.', 'vars' => array('14/3/2097')));
+	$plain = $asked(array());
+
+	pg_assert_same($plain . ' ' . $access, $asked(array('access' => '2097-03-12')));
+	pg_assert_same($plain . ' ' . $member, $asked(array('membership' => '2097-03-14')));
+	pg_assert_same($plain . ' ' . $access . ' ' . $member, $asked(array('access' => '2097-03-12', 'membership' => '2097-03-14')));
+	pg_assert_contains(h($access), pg_subscription_customer_actions_html(subscription_skip_ends_test_row(array('skip_ends' => array('access' => '2097-03-12'))), '/s', '/account', 'tok'), 'My Account');
+}
+
+function test_subscription_skip_ends_tells_the_shop_to_tell_the_customer()
+{
+	$ask = function (array $ends) {
+		return pg_subscription_skip_shop_question(subscription_skip_ends_test_row(array('skip_ends' => $ends)), 'subscription_skip_ends_test_date');
+	};
+	$tell = lang('No e-mail tells the customer: please tell them yourself.');
+
+	pg_assert_contains(lang('The customer is not e-mailed.'), $ask(array()));
+	pg_assert_same(false, strpos($ask(array()), $tell));
+	pg_assert_contains($tell, $ask(array('membership' => '2097-03-14')));
+	pg_assert_contains('14/3/2097', $ask(array('membership' => '2097-03-14')));
+}
+
+function test_subscription_skip_ends_beside_the_new_date()
+{
+	$beside = function (array $over) {
+		return pg_subscription_skip_ends_beside(subscription_skip_ends_test_row(array_merge(array('skip_ends' => array('access' => '2097-03-12')), $over)), 'subscription_skip_ends_test_date');
+	};
+	$skipped = array('skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-03-10 customer', 'next_charge_at' => (string) mktime(10, 0, 0, 4, 10, 2097));
+
+	pg_assert_contains('12/3/2097', $beside($skipped));
+	pg_assert_same('', $beside(array()), 'nothing is skipped: only the question says it');
+	pg_assert_same('', $beside(array('skip_ends' => array()) + $skipped));
+	pg_assert_same(lang(array('string' => 'The access that comes with this subscription ended on {var:1} and opens again with the next delivery.', 'vars' => array('1/2/2026'))),
+		$beside(array('skip_ends' => array('access' => '2026-02-01')) + $skipped), 'once the day has gone by');
+}

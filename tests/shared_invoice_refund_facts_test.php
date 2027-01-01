@@ -39,9 +39,10 @@ function shared_invoice_refund_facts_test_run(array $invoices, array $lines, $sc
 define("PG_FUNCTIONS_DIR", $pg_dir);
 $db = new PDO("sqlite::memory:"); $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec("CREATE TABLE order_refunds (order_id INTEGER, refund_type TEXT)");
-$db->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT, doc_type TEXT, status TEXT, currency TEXT)");
+$db->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT, doc_type TEXT, status TEXT, currency TEXT, grand_total INTEGER DEFAULT 100, parent_invoice_id INTEGER DEFAULT 0)");
+$db->exec("CREATE TABLE orders (id INTEGER, erp_invoice_id INTEGER)");
 $db->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER)");
-foreach (' . var_export($invoices, true) . ' as $row) { $db->prepare("INSERT INTO erp_invoices VALUES (?, ?, 7, \'sales\', ?, ?, \'EUR\')")->execute($row); }
+foreach (' . var_export($invoices, true) . ' as $row) { $db->prepare("INSERT INTO erp_invoices (id, order_id, account_id, direction, doc_type, status, currency) VALUES (?, ?, 7, \'sales\', ?, ?, \'EUR\')")->execute($row); }
 foreach (' . var_export($lines, true) . ' as $row) { $db->prepare("INSERT INTO erp_invoice_items VALUES (?, ?)")->execute($row); }
 function db_values($sql) { return $GLOBALS["db"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $row = db_values($sql); return $row ? (string) $row[0] : ""; }

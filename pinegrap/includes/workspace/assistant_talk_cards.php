@@ -1421,8 +1421,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     $done = ws_handle_action($actions[$decision], array('change_id' => (int) $row['id']) + $given);
+    $refused = (($done['status'] ?? '') !== 'success');
 
-    if (($done['status'] ?? '') !== 'success') {
+    if ($refused && !ws_talk_decision_over($decision, (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $row['id'] . "'"))) {
         return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
     }
 
@@ -1441,7 +1442,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards), 'others' => $others['lines'])
         + (($linked || $others['here']) ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
-    if ($decision === 'open') {
+    if (($decision === 'open') && !$refused) {
         $out['flow_id'] = (int) ($done['data']['flow_id'] ?? 0);
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
         $out['notes'] = ws_talk_flow_notes($row);
@@ -1449,6 +1450,21 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     return $out;
+}
+
+/**
+ * Whether a refused press met a card that is over: decided at another door,
+ * by a press whose answer was lost, or closed by this one because its record
+ * changed. The card as it stands says so; one that still takes the decision
+ * keeps the refusal beside its buttons. Pure.
+ *
+ * @param string $decision a key of ws_talk_decide_actions()
+ * @param string $status   the proposal's, read after the press
+ * @return bool
+ */
+function ws_talk_decision_over($decision, $status)
+{
+    return ($status !== '') && ($decision !== 'step') && ($status !== (($decision === 'undo') ? 'applied' : 'pending'));
 }
 
 /**
@@ -2065,7 +2081,7 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
 
     $done = ws_handle_action($actions[$decision], array('draft_id' => (int) $row['id']));
 
-    if (($done['status'] ?? '') !== 'success') {
+    if ((($done['status'] ?? '') !== 'success') && !ws_talk_decision_over($decision, (string) db_value("SELECT status FROM ws_ai_drafts WHERE id = '" . (int) $row['id'] . "'"))) {
         return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
     }
 

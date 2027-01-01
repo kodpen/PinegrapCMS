@@ -107,3 +107,16 @@ function test_workspace_change_binned_press_leaves_the_card_waiting()
 	$refused = substr($refused, strpos($refused, '.catch('), 600);
 	pg_assert_contains('one.disabled = false;', $refused, 'its buttons work again');
 }
+
+// A press refused because the card was decided at another door draws it anew:
+// on a task no message tells the screen that its card changed.
+function test_workspace_change_refused_press_draws_the_card_anew()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	foreach (array("api('ws_ai_change_apply', { change_id: change.id", "api('ws_ai_change_dismiss', { change_id: change.id", "api('ws_flow_from_draft', { change_id: change.id", "api('ws_ai_draft_accept'", "api('ws_ai_draft_dismiss'") as $call) {
+		$refused = substr($script, (int) strpos($script, $call));
+		$refused = substr($refused, strpos($refused, '.catch('));
+		pg_assert_contains('self.sync();', substr($refused, strpos($refused, 'fail(error);'), 160), $call);
+	}
+}

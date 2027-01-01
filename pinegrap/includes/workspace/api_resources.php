@@ -8299,9 +8299,7 @@ function ws_api_changes_apply($params)
     ws_api_proposal_decision_gate($change);
 
     // The checks ws_change_apply() makes, made first so that a dry run meets
-    // the same refusals: a change to one record is laid against the record
-    // as it is now, a call of an MCP server's tool and a change to many
-    // records are checked as they run.
+    // the same refusals.
     $checked = ws_change_apply_check($viewer, (int) $change['id']);
 
     if (!$checked['ok']) {
@@ -8310,14 +8308,15 @@ function ws_api_changes_apply($params)
 
     $action = (string) ($checked['change']['action'] ?? 'update');
 
-    if (!$checked['mcp'] && ($action !== 'bulk')) {
-        // A job's change whose box names who decides is laid against the
-        // record by the function that decides it in the panel too, as the
-        // person the job runs for: here for a dry run, else as it is written.
+    // A dry run lays a change to one record against the record as it is now;
+    // a call of an MCP server's tool and a change to many records are checked
+    // as they run. The apply itself leaves it to ws_change_apply(), which
+    // also closes a change its record refuses, as a press on its card does.
+    if (api_dry_run_requested() && !$checked['mcp'] && ($action !== 'bulk')) {
+        // A job's change whose box names who decides is laid by the function
+        // that decides it, as the person the job runs for.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
-        $decided = ws_assist_decide_context($checked['change']) !== null;
-        $laid = !$decided ? ws_change_apply_record_check($viewer, $checked['change'])
-            : (api_dry_run_requested() ? ws_assist_decide_laid($viewer, $checked['change']) : array('ok' => true));
+        $laid = ws_assist_decide_laid($viewer, $checked['change']) ?? ws_change_apply_record_check($viewer, $checked['change']);
 
         if (!$laid['ok']) {
             ws_api_change_refused($laid, $change);

@@ -1329,7 +1329,10 @@ function ws_mail_resend($viewer, $item_id)
     $limits = ws_mail_send_limits($addresses, 'pg_mail_address_blocked', ws_mail_send_last_hour((int) $viewer['id'], time()));
 
     if (!$limits['ok']) {
-        return $refuse($limits['error'], $limits['detail']);
+        // Whoever sends it again is told of an address in Bcc when they wrote it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
+        return $refuse($limits['error'], ws_mail_missed_reason_shown(array('send_error' => $limits['detail'], 'reader_id' => (int) $viewer['id']) + $item));
     }
 
     // The previous row stays named until the new one is written, so an

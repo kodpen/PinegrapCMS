@@ -297,13 +297,43 @@ function ws_mail_missed_reason_shown($item)
         return $reason;
     }
 
-    $places = ws_mail_missed_places($item);
-    $open = array_filter($places, function ($place) {
-        return $place[0] !== 'b';
-    }, ARRAY_FILTER_USE_KEY);
+    // Every address in both its spellings: true for one in To or Cc.
+    $open = array();
 
-    foreach (array_diff($places, $open) as $address) {
-        $reason = str_ireplace($address, '…', $reason);
+    foreach (ws_mail_missed_places($item) as $place => $address) {
+        foreach (array($address, pg_email_one_spelling($address)) as $spelling) {
+            $key = strtolower($spelling);
+            $open[$key] = !empty($open[$key]) || ($place[0] !== 'b');
+        }
+    }
+
+    if (!$open) {
+        return $reason;
+    }
+
+    // One pass, the longest first: an address may end like another one.
+    $addresses = array_map('strval', array_keys($open));
+    usort($addresses, function ($a, $b) {
+        return strlen($b) - strlen($a);
+    });
+    $whole = (mb_strlen((string) $item['send_error'], 'UTF-8') < WS_MAIL_MISSED_MAX);
+    $reason = preg_replace_callback('/' . implode('|', array_map(function ($address) {
+        return preg_quote($address, '/');
+    }, $addresses)) . '/i', function ($match) use ($open) {
+        return $open[strtolower($match[0])] ? $match[0] : '…';
+    }, $reason);
+
+    if ($whole) {
+        return $reason;
+    }
+
+    // A reason cut to the column may end inside an address.
+    foreach ($addresses as $address) {
+        for ($length = strlen($address) - 1; !$open[$address] && ($length > 0); $length--) {
+            if (preg_match('/(?<![a-z0-9._%+-])' . preg_quote(substr($address, 0, $length), '/') . '$/iD', $reason)) {
+                return substr($reason, 0, -$length) . '…';
+            }
+        }
     }
 
     return $reason;

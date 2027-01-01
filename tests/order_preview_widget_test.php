@@ -233,6 +233,29 @@ function test_order_preview_widget_driver_and_on_account_rows()
 	pg_assert_same(array(), $bare['children'], 'no radio row to copy, nothing added');
 }
 
+// A classic layout draws the label around the radio; so does the tree its
+// conversion makes. The added row keeps a radio to choose.
+function test_order_preview_widget_method_row_with_the_radio_in_its_label()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+	$tree = pg_layout_convert('order preview', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/order_preview.php'), array())['tree'];
+	pg_op_add_method_rows($tree, pg_op_method_rows(array('number_of_payment_methods' => 3, 'payment_driver_methods' => array('PayTR' => 'PayTR')), null));
+
+	$found = array();
+	$walk = function ($node) use (&$walk, &$found) {
+		if ((($node['props']['tag'] ?? '') === 'label') && ((_pg_cf_node_attrs($node)['for'] ?? '') === 'op_pm_paytr')) {
+			$found[] = $node;
+		}
+		array_map($walk, $node['children'] ?? array());
+	};
+	$walk($tree);
+
+	pg_assert_same(1, count($found), 'one row');
+	$radio = _pg_cf_node_attrs($found[0]['children'][0] ?? array('props' => array()));
+	pg_assert_same(array('payment_method', 'PayTR'), array($radio['name'] ?? '', $radio['value'] ?? ''));
+	pg_assert_same(array('op_pm_paytr', ' PayTR', 2), array($radio['id'] ?? '', $found[0]['children'][1]['props']['text'] ?? '', count($found[0]['children'])));
+}
+
 function test_order_preview_widget_on_account_offer()
 {
 	$option = array('value' => 'On Account', 'label' => 'Put it on my account', 'note' => 'Available credit: 10');
