@@ -22,7 +22,7 @@ module: accounting_sync, accounting_sync_changes, accounting_sync_payout, accoun
 - Paraşüt and İşbaşı get invoices alone, no receipt or refund; a cancelled order gets none, a shared invoice goes as one document (read, and their unit tests).
 
 ## What was left as an issue?
-- #24041: a shop whose home currency is not the lira sends Paraşüt and İşbaşı the rate to its own currency (1) as the lira rate.
+- #24041 (the lira rate of a shop with another home currency): fixed in #24062, [[erp-edoc-lira-rate]].
 - #24042: ERP off, a refund or return that names lines is shared over the whole order's tax rates in Xero and QuickBooks, as decided 2026-12-27, while the Tax Report takes the lines' own.
 
 Related: docs/memory/commerce/accounting-sync-hunt.md, docs/memory/api/accounting-sync-rules.md
