@@ -259,7 +259,7 @@ function ws_agent_question_lines_map($viewer, $rows)
 
     // The line is written right after closed_at, so the index of a channel's
     // polls (channel_id, closed_at) reads only those answered in these times.
-    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id" . (ws_claude_sessions_ready() ? ', m.via_client_id' : '') . "
+    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id
         FROM ws_polls p
         INNER JOIN ws_messages m ON m.id = p.message_id AND m.deleted_at = 0
         WHERE " . ws_agent_question_channels_sql($channel_ids) . "
@@ -308,6 +308,12 @@ function ws_agent_question_lines_map($viewer, $rows)
     $pictures = $file_ids ? ws_poll_pictures_map($file_ids) : array();
     $refs = $tokens ? ws_refs_resolve($viewer, $tokens) : array();
     $out = array();
+    // Those asked through a person's OAuth connection: both are named.
+    $asked = array_column(array_filter($polls, function ($poll) {
+        return (string) $poll['sender_kind'] === 'user';
+    }), 'message_id');
+    $through = ($asked && ws_claude_sessions_ready()) ? array_column((array) db_items("SELECT id, sender_id, via_client_id FROM ws_messages
+        WHERE via_client_id > 0 AND id IN (" . implode(',', array_map('intval', $asked)) . ")"), null, 'id') : array();
 
     foreach ($polls as $poll) {
         $poll_options = $options[(int) $poll['id']] ?? array();
@@ -335,9 +341,8 @@ function ws_agent_question_lines_map($viewer, $rows)
             ),
         );
 
-        // Asked through a person's OAuth connection: both are named.
-        if (((string) $poll['sender_kind'] === 'user') && ((int) ($poll['via_client_id'] ?? 0) > 0)) {
-            $out[(int) $poll['result_message_id']]['card']['asker'] = array('name' => ws_message_person_writer($poll));
+        if (isset($through[(int) $poll['message_id']])) {
+            $out[(int) $poll['result_message_id']]['card']['asker'] = array('name' => ws_message_person_writer($through[(int) $poll['message_id']]));
         }
     }
 

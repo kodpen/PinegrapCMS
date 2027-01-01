@@ -1031,6 +1031,7 @@ function ws_inbox_describe($viewer, $row)
         case 'question_asked':
             $message = ((int) $row['message_id'] > 0) ? ws_message($row['message_id']) : null;
             $asker = ($message && ($message['sender_kind'] === 'app')) ? (string) (ws_app_sender((int) $message['sender_id'])['name'] ?? '') : $actor;
+
             // A person's question through their OAuth connection, or one of
             // the connections' application: the client is named.
             if ($message && ((int) ($message['via_client_id'] ?? 0) > 0)) {
