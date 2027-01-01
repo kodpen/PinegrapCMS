@@ -29,9 +29,10 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 - Address book: fields in another order. Folder view: a heading added, no indents. Change password: a paler hint.
 
 ## What does the move itself change, without the types?
-- Nothing on the English site, signed out. Seven pages on the Turkish one.
-- Six: page content that shows `<system>page-name</system>` as an example, written as a tag and not as `&lt;system&gt;`. Classic leaves it as text; the moved page draws that page's region there a second time, or loses the words (photo-gallery-widget, staff-directory-widget, slider-gallery-widget). This happens in every move today; the function was not traced.
-- One: lines a pixel further apart in a paragraph (members-access).
+- `coming-soon`, both sites: the content of a page region gets a `<div>` around it, so the theme's rule for a last paragraph takes the space before the form (24 px).
+- Turkish site, home-5, home-software, members-access and the forum lists: bare text beside an element becomes a `<span>`, and the theme's `i,span{vertical-align:middle}` makes each such line 1 px taller.
+- On a phone, home-1, home-software, home-product and home-agency: a picture's `srcset` file rounds to another height, about 1 px.
+- Six pages of the Turkish site: page content that shows `<system>page-name</system>` as an example, written as a tag and not as `&lt;system&gt;`. Classic leaves it as text; the moved page draws that page's region there a second time, or loses the words (photo-gallery-widget, staff-directory-widget, slider-gallery-widget). This happens in every move today; the function was not traced.
 - On both sites the move does not save the page `site-search`: "A region element of the page has no region chosen."
 
 Related: docs/memory/designer/legacy-types-measured.md, docs/memory/designer/layout-type-overview.md
