@@ -20,6 +20,6 @@ module: layout_convert
 - Of the shipped layouts with a pair of this shape: express order 256 is the widget's own section and shipping method 145 skips its protected row, so neither was affected; 881 belongs to a standard page, which is not converted.
 
 ## What still differs on a converted shop page?
-- Seen on the sandbox (2026-12-25), not the converter's reading of tags: the widget's breadcrumb stands behind the first row of photos (the theme's masonry places them over it), and the classic page's RSS icon under the list is not drawn.
+- The RSS icon under the list; the rest: [[converted-shop-pages]].
 
 Related: docs/memory/designer/layout-type-converter.md, docs/memory/designer/layout-type-converter-catalog.md

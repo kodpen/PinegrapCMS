@@ -458,6 +458,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_events_order(); // 11.0.470
 	upgrade_2026_11_0_ws_agents_deleted();      // 11.0.471
 	upgrade_2026_11_0_ws_note_via();            // 11.0.472
+	upgrade_2026_11_0_record_page_access();     // 11.0.473
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -17243,6 +17244,96 @@ function upgrade_2026_11_0_ws_note_via() {
 	install_add_column('ws_note_versions', 'via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Workspace: a note written by an application a person connected by signing in now names that application beside the person. Notes written before this update stay as they are.', 'work');
+
+}
+
+// 11.0.473 - The access setting of a classic form item view page goes over to
+// the record widget that draws the page (includes/fn/record_page_access.php).
+// Once a site: the config_text row record_page_access keeps the pages, also an
+// empty list, and a run that finds it changes nothing, so what a designer sets
+// afterwards stays. The widgets, the Site Log and the mark are written
+// together. No schema change.
+function upgrade_2026_11_0_record_page_access() {
+
+	foreach (array('form_item_view_pages', 'shared_components', 'search_items', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_access.php');
+
+	if (install_place(PG_RECORD_ACCESS_ROW) !== '') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ' . PG_RECORD_ACCESS_ROW)));
+
+		return;
+
+	}
+
+	$widgets = pg_record_access_find();
+
+	db('START TRANSACTION');
+
+	try {
+
+		$pages = pg_record_access_write($widgets);
+		$names = pg_record_access_names(array_keys($pages));
+
+		foreach (pg_record_access_log_lines($pages, $names) as $line) {
+
+			log_activity($line, 'SYSTEM');
+
+		}
+
+		install_place_keep(PG_RECORD_ACCESS_ROW, pg_record_access_mark($pages, time()));
+
+		db('COMMIT');
+
+	} catch (Throwable $stopped) {
+
+		db_q('ROLLBACK');
+
+		throw $stopped;
+
+	}
+
+	if (!$widgets) {
+
+		install_skipped(lang('Record pages: no record widget lacks the access setting of its classic page'));
+
+		return;
+
+	}
+
+	if (function_exists('pg_page_cache_bump')) {
+
+		pg_page_cache_bump();
+
+	}
+
+	if (function_exists('pg_system_status_forget')) {
+
+		pg_system_status_forget();
+
+	}
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'shared_components (' . count($widgets) . ')')));
+
+	if ($names) {
+
+		$more = count($names) - 5;
+
+		install_note(lang(array('string' => 'Record pages that now keep the access setting of their classic page: {var:1}. System Status lists them; each can be opened again in its widget.',
+			'vars' => array(count($names) . ' (' . implode(', ', array_slice($names, 0, 5)) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '') . ')'))));
+
+	}
 
 }
 

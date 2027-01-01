@@ -956,7 +956,7 @@
     // The one list of versions over both parts (canvas_card.php): All, Page
     // or Drawing; a page version shows its source, any older version is put
     // back as the newest one (ws_canvas_restore).
-    // listed: versions and can_restore, from the joined card or read by
+    // listed: versions and can_restore (by part), from the joined card or read by
     // openVersions().
     function showVersions(message, listed, h, opts, filter) {
         var drawer = h.offcanvas('ws-canvas-versions', h.t('page_versions'));
@@ -1036,7 +1036,7 @@
                 actions.appendChild(show);
             }
 
-            if (!row.current && listed.can_restore) {
+            if (!row.current && listed.can_restore && listed.can_restore[row.part]) {
                 var restore = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('canvas_restore'), 'bi-arrow-counterclockwise');
 
                 restore.addEventListener('click', function () {

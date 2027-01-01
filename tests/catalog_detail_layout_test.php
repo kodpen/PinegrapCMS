@@ -54,11 +54,13 @@ function test_civ_product_lines_and_choice()
 	pg_assert_same('<option value="3">A &amp; B</option><option value="4" selected>C</option>', pg_civ_product_choice_options(array(3 => 'A & B', 4 => 'C'), 4));
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+
 function _test_cdl_html($id, $flags)
 {
 	$r = pg_layout_convert('catalog detail', (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/' . $id . '.php'), array());
 	$tree = json_decode(json_encode($r['tree']), true);
-	_apply_catalog_item_view_bindings($tree, array('multi_recipient_active' => true, 'recipient_options' => array('Myself' => 'Myself'), 'min_quantity' => 1, 'default_quantity' => 1, 'max_quantity' => 0));
+	_apply_catalog_item_view_bindings($tree, array('classic_page' => true, 'multi_recipient_active' => true, 'recipient_options' => array('Myself' => 'Myself'), 'min_quantity' => 1, 'default_quantity' => 1, 'max_quantity' => 0));
 	_pg_sw_mark_visibility($tree, array_keys($flags));
 	return _pg_sw_resolve_visibility(trim(_render_tree_node($tree, 0, 0)), $flags);
 }
@@ -68,14 +70,14 @@ function _test_cdl_html($id, $flags)
 function test_catalog_detail_converted_plain_product()
 {
 	$html = _test_cdl_html(1002, pg_civ_layout_flags(true, 0, 1, true, ''));
-	pg_assert_contains('<strong>Item:</strong> ^^__product_line^^', $html, 'the product row');
+	pg_assert_false(strpos($html, 'Item:') !== false || strpos($html, '^^__product_line^^') !== false, 'no product row: one product is shown');
 	pg_assert_false(strpos($html, 'Items:') !== false || strpos($html, '^^__product_lines_html^^') !== false, 'not a group\'s lines');
 	pg_assert_false(strpos($html, 'name="product_id"') !== false, 'no pick list');
 	pg_assert_true((bool)preg_match('/<input[^>]*name="quantity"[^>]*min="1"/', $html), 'the quantity the widget fills');
 	pg_assert_true(strpos($html, 'name="ship_to"') !== false && strpos($html, 'name="add_name"') !== false, 'the recipient and the new name');
 	pg_assert_true(strpos($html, '^^__add_button_label^^') !== false && strpos($html, 'type="submit"') !== false, 'the add button');
 	pg_assert_false(strpos($html, '^^__back_url^^') !== false, 'no back link');
-	pg_assert_true(strpos($html, '^^__variant_picker^^') !== false, 'the variant picker\'s place');
+	pg_assert_same('', trim(pg_classic_page_option_rows(substr($html, strpos($html, '<!--pg-option-row-->'), strpos($html, '<!--/pg-option-row-->') + 22 - strpos($html, '<!--pg-option-row-->')), array(), array())), 'no option row without an attribute');
 	pg_assert_false(strpos($html, '<form') !== false || strpos($html, 'pg-vis') !== false, 'no form, no marker');
 }
 
@@ -83,11 +85,11 @@ function test_catalog_detail_converted_plain_product()
 // lines and the back link while none can.
 function test_catalog_detail_converted_group()
 {
-	$html = _test_cdl_html(1002, pg_civ_layout_flags(true, 0, 3, false, ''));
+	$html = _test_cdl_html(1002, pg_civ_layout_flags(true, 0, 3, false, '', true));
 	pg_assert_true((bool)preg_match('/<select id="product_id"[^>]* name="product_id">\s*\^\^__product_choice_options\^\^\s*<\/select>/', $html), 'the pick list');
 	pg_assert_false(strpos($html, '^^__product_line^^') !== false, 'not the one product\'s row');
 	pg_assert_false(strpos($html, 'name="ship_to"') !== false, 'one recipient');
-	$html = _test_cdl_html(1002, pg_civ_layout_flags(false, 0, 3, false, '/shop'));
+	$html = _test_cdl_html(1002, pg_civ_layout_flags(false, 0, 3, false, '/shop', true));
 	pg_assert_contains('<strong>Items:</strong>', $html);
 	pg_assert_contains('^^__product_lines_html^^', $html, 'the group\'s lines');
 	pg_assert_false(strpos($html, 'name="quantity"') !== false || strpos($html, '^^__add_button_label^^') !== false, 'nothing to add');
@@ -108,17 +110,17 @@ function test_catalog_detail_converted_sidebar()
 {
 	$r = pg_layout_convert('catalog detail', (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/986.php'), array());
 	$tree = json_decode(json_encode($r['tree']), true);
-	$ctx = array('min_quantity' => 1, 'default_quantity' => 1, 'max_quantity' => 0, 'search_form_id' => 'pg-civ-search-5', 'search_param' => 'query');
+	$ctx = array('classic_page' => true, 'min_quantity' => 1, 'default_quantity' => 1, 'max_quantity' => 0, 'search_form_id' => 'pg-civ-search-5', 'search_param' => 'query');
 	_apply_catalog_item_view_bindings($tree, $ctx);
 	$html = trim(_render_tree_node($tree, 0, 0));
 	pg_assert_false(strpos($html, '<form') !== false, 'no nested form');
 	pg_assert_true((bool)preg_match('/<div[^>]*role="search"/', $html), 'the search box\'s wrapper');
 	pg_assert_true((bool)preg_match('/<input[^>]*type="search"[^>]*name="query"[^>]*form="pg-civ-search-5"/', $html), 'the box posts the form after the widget');
 	pg_assert_true((bool)preg_match('/<button[^>]*form="pg-civ-search-5"/', $html), 'its button too');
-	pg_assert_true(strpos($html, '^^__group_tree_inner_html^^') !== false && strpos($html, '^^__keywords_html^^') !== false, 'the categories and keywords');
+	pg_assert_true(strpos($html, '^^__group_tree_inner_html^^') !== false && strpos($html, '<ul class="nav nav-stacked link-list">') !== false, 'the categories in the theme\'s list');
 	pg_assert_true(strpos($html, 'name="currency_id"') !== false, 'the currency select for the widget\'s picker');
 	pg_assert_true(strpos($html, 'Browse Catalog') !== false && strpos($html, 'Search Catalog') !== false, 'the theme\'s headings stay');
-	pg_assert_true(strpos($html, '^^__cross_sell_html^^') !== false, 'the cross-sell part\'s place');
+	pg_assert_true(strpos($html, '<div id="cross-sell"') !== false && strpos($html, 'Customers who bought') !== false, 'the cross-sell container');
 	// No catalog page to search: the search form is left out.
 	$tree = json_decode(json_encode($r['tree']), true);
 	_apply_catalog_item_view_bindings($tree, array('search_form_id' => '') + $ctx);

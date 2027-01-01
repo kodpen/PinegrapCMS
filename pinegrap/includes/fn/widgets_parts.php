@@ -292,8 +292,10 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     // check of its own decoded and encoded the whole tree again, on every
     // render of the widget.
     $tails = pg_sw_default_tail_parts();
-    $loop_tails = pg_sw_default_loop_tail_parts();
-    $leads = pg_sw_default_lead_parts();
+    // A widget built from a classic shop page draws what that page drew.
+    $own = !is_array($cfg) || empty($cfg['classic_page']);
+    $loop_tails = $own ? pg_sw_default_loop_tail_parts() : array();
+    $leads = $own ? pg_sw_default_lead_parts() : array();
     $plain = (isset($tails[$kind]) || isset($loop_tails[$kind]) || isset($leads[$kind])) ? pg_sw_cond_tree_json($tree_json) : '';
     $due = array();
     foreach (isset($tails[$kind]) ? $tails[$kind] : array() as $pair) {
@@ -322,7 +324,7 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     // of their own.
     if ($kind === 'order_view' || $kind === 'shopping_cart') pg_widget_load('part_forms');
     $changed = $found ? pg_sw_default_parts_tree($tree, $parts, $cfg) : false;
-    if (!pg_sw_tree_is_placeholder($tree)) {
+    if ($own && !pg_sw_tree_is_placeholder($tree)) {
         $changed = pg_sw_default_loop_tails($tree, $kind, $cfg) || $changed;
     }
     if ($lead_due && !pg_sw_tree_is_placeholder($tree)) {

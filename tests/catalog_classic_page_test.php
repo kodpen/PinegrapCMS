@@ -1,0 +1,123 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the catalog widgets built from a classic shop page (their
+ * setting classic_page, includes/fn/catalog_classic_page.php): they carry
+ * the classic page's blocks alone, from both layout sources, and a widget
+ * built from the starter keeps what it had.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+
+// The widget the move makes of a shop page: from its own file, or from the
+// stock layout without one.
+function _test_ccp_widget($type, $file, $comments = false)
+{
+	$kind = ($type === 'catalog') ? 'catalog_listing' : 'catalog_item_view';
+	$facts = array('type' => $type, 'cfg' => array(), 'tree' => array(), 'state' => array('comments' => $comments));
+	$starters = array($kind => pg_sw_starters($kind)[0]['tree'] ?? array('type' => 'root', 'props' => array(), 'children' => array()));
+	return $file
+		? pg_ltd_type_file_widget(array('kind' => $kind), $facts, (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/' . $file . '.php'), $starters)
+		: pg_ltd_type_widget(array('kind' => $kind), $facts, $starters);
+}
+
+// The blocks the site draws for a widget's stored tree.
+function _test_ccp_drawn($widget)
+{
+	return pg_sw_default_parts_apply(json_encode($widget['tree']), $widget['cfg']['regionType'], $widget['cfg']);
+}
+
+function test_ccp_converted_pages_carry_only_classic_blocks()
+{
+	foreach (array(array('catalog', 999), array('catalog', 985), array('catalog', 0), array('catalog detail', 986), array('catalog detail', 1002), array('catalog detail', 0)) as $case) {
+		$label = $case[0] . ' ' . $case[1];
+		$widget = _test_ccp_widget($case[0], $case[1]);
+		pg_assert_true(is_array($widget), $label . ': converts');
+		$drawn = _test_ccp_drawn($widget);
+		foreach (array('catalog.crumbs', 'product.related', 'Frequently bought together', '__variant_picker', 'no_variant_choice') as $added) {
+			pg_assert_false(strpos($drawn, $added) !== false, $label . ': no ' . $added);
+		}
+		pg_assert_false(strpos($drawn, 'comments_block') !== false, $label . ': comments off, no block');
+		$blocks = json_decode(_test_ccp_drawn(_test_ccp_widget($case[0], $case[1], true)), true)['children'];
+		pg_assert_same('comments_block', end($blocks)['props']['regionType'] ?? '', $label . ': comments on, its block last');
+	}
+}
+
+function test_ccp_other_widgets_keep_their_blocks()
+{
+	$list = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'p', 'cssClass' => '', 'text' => 'A'), 'children' => array())))));
+	pg_assert_contains('catalog.crumbs', pg_sw_default_parts_apply(json_encode($list), 'catalog_listing', array()));
+	pg_assert_contains('product.related', pg_sw_default_parts_apply(json_encode($list), 'catalog_item_view', array()));
+	pg_assert_same(null, pg_layout_type_stock_code('form list view'), 'another type is built from its starter');
+}
+
+function _test_ccp_attributes()
+{
+	return pg_classic_page_attributes(
+		array(4 => array('label' => 'Color:', 'options' => array(10 => 'Mocha', 11 => 'Green')), 7 => array('label' => 'Size', 'options' => array(20 => 'One')), 8 => array('label' => 'Arms & legs', 'options' => array(30 => 'With', 31 => 'None'))),
+		array(4 => array('default_option_id' => '11')), array(8 => array('id' => 31)));
+}
+
+// The option a page opens with: the group's default, the only one, none.
+function test_ccp_preselected_option()
+{
+	$attributes = _test_ccp_attributes();
+	pg_assert_same(array(4 => 11, 7 => 20), array_map('intval', pg_classic_page_picked($attributes)));
+	pg_assert_same(array(4 => 10, 7 => 20, 8 => 30), array_map('intval', pg_classic_page_picked($attributes, array(4 => 10, 8 => 30))), 'the product a refused add to cart named');
+	$attributes[0]['default_option_id'] = '99';
+	pg_assert_same(array(7 => 20), array_map('intval', pg_classic_page_picked($attributes)), 'a default no product has');
+	pg_assert_same(array('0', '1'), array_column($attributes[2]['options'], 'no_value'));
+}
+
+function test_ccp_option_rows()
+{
+	$row = '<i><!--pg-option-row--><div class="attribute_^^__choice_id^^">^^__choice_label^^<select>^^__choice_options_html^^</select></div><!--/pg-option-row--></i>';
+	$attributes = _test_ccp_attributes();
+	$html = pg_classic_page_option_rows($row, $attributes, pg_classic_page_picked($attributes));
+	pg_assert_contains('<div class="attribute_4">Color:<select><option value="10">Mocha</option><option value="11" selected>Green</option></select></div>', $html);
+	pg_assert_contains('<div class="attribute_8">Arms &amp; legs<select><option value=""></option><option value="30">With</option>', $html, 'nothing picked: an empty one first');
+	pg_assert_same('<i></i>', pg_classic_page_option_rows($row, array(), array()));
+}
+
+// The option script finds a value by its class: the binding gives it.
+function test_ccp_bound_elements_get_the_script_class()
+{
+	$node = pg_classic_page_node(array('type' => 'semantic', 'props' => array('tag' => 'h1', 'cssClass' => 'mine', '_bindings' => array('text' => '__short_description')), 'children' => array()));
+	pg_assert_same('mine short_description', $node[0]['props']['cssClass']);
+	$again = pg_classic_page_node($node[0]);
+	pg_assert_same('mine short_description', $again[0]['props']['cssClass'], 'once');
+	$row = pg_classic_page_node(array('type' => 'semantic', 'props' => array('tag' => 'div', '_bindings' => array('section' => 'variant_row')), 'children' => array()));
+	pg_assert_same(array(3, 'attribute_^^__choice_id^^ attribute_row'), array(count($row), $row[1]['props']['cssClass']));
+}
+
+function test_ccp_groups_are_one_flat_list()
+{
+	$html = pg_classic_page_groups_html(array(
+		array('id' => '37', 'name' => 'Shop', 'address_name' => 'shop', 'level' => 0),
+		array('id' => '27', 'name' => 'Gifts & more', 'address_name' => 'gifts', 'level' => 1),
+		array('id' => '28', 'name' => 'Office', 'address_name' => 'office', 'level' => 1),
+	), '/shop-page/', '?previous_url_id=2', array('28', '27'));
+	pg_assert_same('<li><a href="/shop-page/shop?previous_url_id=2"> Shop </a></li>'
+		. '<li class="active"><a href="/shop-page/gifts?previous_url_id=2" style="padding-left: 2em"> Gifts &amp; more </a></li>'
+		. '<li><a href="/shop-page/office?previous_url_id=2" style="padding-left: 2em"> Office </a></li>', $html, 'the first of the product\'s groups alone is marked');
+}
+
+function test_ccp_recipients_and_unbound()
+{
+	pg_assert_same('<option value="" selected></option><option value="myself">myself</option>', pg_classic_page_recipients(array('' => '', 'myself' => 'myself'), ''));
+	pg_assert_same('<div class="details mt32"></div>', pg_classic_page_unbound('<div class="details mt32" data-pg-bind="text:details"></div>'));
+}

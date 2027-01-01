@@ -25,11 +25,12 @@ module: legacy_to_designer_plan
 ## Why is no kind on the list?
 - The list names a kind, and a kind holds pages with their own layout file and pages on the stock layout. Login, forgot password, photo gallery and order preview were set to the stock layout and moved again: all changed, on both sites and widths.
 - Nearest, with their own file only: forgot password and photo gallery. Login looks the same but changes the sign-in address of other pages.
-- A listed kind would convert nothing yet: the starter check refuses all 24 starters (`legacy-types-step.md`).
 
 ## What counts as "the same"?
 - At most 3,000 pixels that differ by more than 24 of 255, a different height counted whole. Classic against itself gave up to 1,028 (the CAPTCHA question); a line one pixel lower gave 2,771 at most; the next value was 8,511. A sample of both verdicts was looked at.
-- Three copies of each site: classic, moved without the types, moved with them. The middle one tells the move's own changes from the types'. Clock and random numbers fixed, animation off, outside addresses blocked. Status, title, links, fields and pictures were compared too.
+- Three copies of each site: classic, moved without the types, moved with them. The middle one tells the move's own changes from the types'.
+- Random numbers fixed, animation off, outside addresses blocked except jQuery, jQuery UI and flexslider, served from local copies. The clock has to run and the shot to wait 3.5 s: card layouts and sliders are laid out by script, and an early shot differs from page to page by chance. A page that differs is shot again, classic twice.
+- Status, title, links, fields and pictures were compared too.
 
 ## Not measured?
 - A design on Bootstrap, the filled pages at 390 px, a catalog or cart on the stock layout. The Turkish site left the package (`platform/install-starter-turkish-old-name.md`): it was taken from the commit before.

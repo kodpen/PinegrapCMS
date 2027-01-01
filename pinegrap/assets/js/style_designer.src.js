@@ -1376,7 +1376,7 @@ const StyleDesigner = (function () {
                                 // the part; the site draws the same.
                                 if (mcfg) _sdDefaultParts(parsed, _swKindOf(mcfg), mcfg);
                                 // Never on a template's placeholder (below).
-                                if (mcfg && !_swIsTemplatePlaceholder(parsed)) {
+                                if (mcfg && !_swIsTemplatePlaceholder(parsed) && !mcfg.classic_page) {
                                     // A block the open page places as a part of
                                     // this widget counts as placed, as on the site.
                                     var mkind = _swKindOf(mcfg);
@@ -57152,6 +57152,8 @@ const StyleDesigner = (function () {
             out.push(['product_lines',     _sdT('The group\'s products as lines (a list)')]);
             out.push(['group_tree',        _sdT('Category Tree (nested list)')]);
             out.push(['keywords',          _sdT('The product\'s keywords (searches on the catalog page)')]);
+            out.push(['variant_row',       _sdT('Option row, once per attribute (widget built from a classic page)')]);
+            out.push(['cross_sell',        _sdT('Products bought together (widget built from a classic page)')]);
             out.push(['payment_methods',   _sdT('Payment methods (a table body: one row per method switched on in the store settings)')]);
         } else if (type === 'custom_form') {
             // Site-wide CAPTCHA (Settings → CAPTCHA). Absent for a signed-in
@@ -61841,6 +61843,7 @@ const StyleDesigner = (function () {
             ['has_products',         _sdT('The product, or one of its group\'s, can be ordered')],
             ['no_products',          _sdT('No product shown can be ordered')],
             ['no_variant_choice',    _sdT('No variant picker is drawn (no attributes)')],
+            ['has_product_row',      _sdT('A product group without attributes is shown')],
             ['has_product_choice',   _sdT('The group\'s products are picked from a list')],
             ['no_product_choice',    _sdT('No list to pick the group\'s products from')],
             ['one_product',          _sdT('One product is shown')],
@@ -62499,6 +62502,7 @@ const StyleDesigner = (function () {
                 vOpts.push(['recipient_name',   _sdT('New recipient name (add_name) — catalog_item_view')]);
                 vOpts.push(['recipient_select', _sdT('Recipient picker (ship_to) — catalog_item_view')]);
                 vOpts.push(['product_choice',   _sdT('The group\'s products to pick from (product_id) — catalog_item_view')]);
+                vOpts.push(['variant_choice',   _sdT('The options of an option row (widget built from a classic page)')]);
                 vOpts.push(['stock_notify_email', _sdT('E-mail for the back-in-stock notice (email_address) — catalog_item_view')]);
                 vOpts.push(['stock_notify_phone', _sdT('Mobile number for the back-in-stock text message (phone) — catalog_item_view')]);
             }

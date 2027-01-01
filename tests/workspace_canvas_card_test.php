@@ -82,19 +82,23 @@ function test_workspace_canvas_versions_offer()
 	$edited = array('version_no' => 3, 'pending' => false);
 	$first = array('version_no' => 1, 'pending' => false);
 
-	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, null, 'user', true, true), 'a person\'s drawing: its writer, who has Undo');
+	$both = array('can_restore' => array('drawing' => true, 'page' => true));
+	$none = array('can_restore' => array('drawing' => false, 'page' => false));
+
+	pg_assert_same($both, ws_canvas_versions_offer($edited, null, null, 'user', true, true), 'a person\'s drawing: its writer, who has Undo');
 	pg_assert_same(null, ws_canvas_versions_offer($edited, null, null, 'user', true, false), 'nobody else, as Undo');
-	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, null, 'app', true, false), 'an application\'s drawing: whoever may write');
+	pg_assert_same($both, ws_canvas_versions_offer($edited, null, null, 'app', true, false), 'an application\'s drawing: whoever may write');
 	pg_assert_same(null, ws_canvas_versions_offer($edited, null, null, 'app', false, false), 'a reader has nothing to do with a drawing\'s list');
 	pg_assert_same(null, ws_canvas_versions_offer($first, null, null, 'user', true, true), 'no earlier version, no entry');
 	pg_assert_same(null, ws_canvas_versions_offer(null, null, null, 'user', true, true), 'a photo is no canvas');
 
-	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', true, false), 'a page alone');
-	pg_assert_same(array('can_restore' => false), ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', false, false), 'a reader looks at a page\'s versions and puts none back');
+	pg_assert_same($both, ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', true, false), 'a page alone');
+	pg_assert_same($none, ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', false, false), 'a reader looks at a page\'s versions and puts none back');
+	pg_assert_same(array('can_restore' => array('drawing' => false, 'page' => true)), ws_canvas_versions_offer(null, array('versions' => 2), null, 'user', true, false), 'a page in a person\'s message: whoever may write');
 	pg_assert_same(null, ws_canvas_versions_offer(null, array('versions' => 1), null, 'app', true, false));
 
-	pg_assert_same(array('can_restore' => false), ws_canvas_versions_offer(null, null, array('can_restore' => false), 'app', false, false), 'two parts: as the card\'s own button');
-	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, array('can_restore' => true), 'user', true, false));
+	pg_assert_same($none, ws_canvas_versions_offer(null, null, $none, 'app', false, false), 'two parts: as the card\'s own button');
+	pg_assert_same($both, ws_canvas_versions_offer($edited, null, $both, 'user', true, false));
 }
 
 // The question of Undo names the entry by the labels the menu draws.

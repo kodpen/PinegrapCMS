@@ -50,7 +50,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
 - `designer-compare-*`: 12 files; start at `designer-compare-overview.md`.
-- `designer-content-*`: 7 files.
+- `designer-content-*`: 8 files.
 - `designer-first-*`: 6 files.
 - `designer-home-*`: 9 files.
 - `designer-interactions-*`: 10 files; start at `designer-interactions.md`.

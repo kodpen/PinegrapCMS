@@ -40,10 +40,10 @@ function test_catalog_row_flags()
 function test_catalog_listing_flags()
 {
 	$f = pg_catalog_listing_flags(0, false, array());
-	pg_assert_same(array(false, true, false, true, false, false, false, true), array_values($f), 'nothing, browsing, one currency');
-	pg_assert_same(array('has_items', 'no_items', 'has_query', 'no_query', 'many_results', 'one_result', 'has_currency_choice', 'no_currency_choice'), array_keys($f));
+	pg_assert_same(array(false, true, false, true, false, false, false, false, true), array_values($f), 'nothing, browsing, one currency');
+	pg_assert_same(array('has_items', 'no_items', 'has_query', 'no_query', 'many_results', 'one_result', 'has_back_button', 'has_currency_choice', 'no_currency_choice'), array_keys($f));
 	$f = pg_catalog_listing_flags(1, true, array(array('id' => 1), array('id' => 2)));
-	pg_assert_same(array(true, false, true, false, false, true, true, false), array_values($f), 'one found, two currencies');
+	pg_assert_same(array(true, false, true, false, false, true, false, true, false), array_values($f), 'one found, two currencies');
 	pg_assert_true(pg_catalog_listing_flags(2, true, array())['many_results']);
 }
 
