@@ -502,6 +502,8 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
             if (!empty($custom[$name]['wysiwyg'])) {
                 $prepare_for_html = false;
                 $data = pg_defuse_php_tags(pg_sanitize_rich_text($data, $custom[$name]['rich_profile'] ?? 'visitor'));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                $data = pg_rich_text_fit($data);
             }
         } else {
             // Not a field of this form. Left in place here and swept by the
@@ -1108,6 +1110,12 @@ function pg_sw_escape_token_values($values, $raw_extra = array())
     foreach ($values as $key => $value) {
         if (isset($raw[$key])) {
             $values[$key] = pg_defuse_php_tags($value);
+
+            // An operator's rich text stays as wide as its place.
+            if (in_array($key, array('__description', '__details', '__active_cat_description', '__event_description', '__event_notes'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                $values[$key] = pg_rich_text_fit($values[$key]);
+            }
             continue;
         }
         $values[$key] = h((string)$value);

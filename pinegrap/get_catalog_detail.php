@@ -452,6 +452,10 @@ function get_catalog_detail($properties) {
         $item['details'] = add_edit_button_for_images(str_replace(' ' , '_', $item['type']), $item['id'], $item['details'], 'details');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+    $item['full_description'] = pg_rich_text_fit($item['full_description']);
+    $item['details'] = pg_rich_text_fit($item['details']);
+
     if ($layout_type == 'system') {
     
         $output_full_description = '';

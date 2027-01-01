@@ -7156,6 +7156,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // A rich text marked where it is printed stays as wide as its place: the
+    // page gets the rules, also for a text the product chooser writes in later.
+    if ((strpos($content, 'data-pg-fit=') !== false) || (!$email && (strpos($content, 'default_full_description') !== false))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+        $content = pg_rich_text_fit_page($content, $email);
+    }
+
     // The regions are filled in: the cookie notice is drawn, and what waits
     // for an answer in any of them is held (pg_consent_inject() above).
     $content = pg_consent_finish($content);

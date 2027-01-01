@@ -755,6 +755,12 @@ function pg_panel_get_product($request, $action)
     foreach (array('full_description', 'details', 'code', 'out_of_stock_message', 'out_of_stock_notice') as $_pg_html_field) {
         if (isset($product[$_pg_html_field])) {
             $product[$_pg_html_field] = pg_version_html_answer($product[$_pg_html_field]);
+
+            // A rich text stays as wide as its place on a phone.
+            if (($_pg_html_field === 'full_description') || ($_pg_html_field === 'details')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                $product[$_pg_html_field] = pg_rich_text_fit($product[$_pg_html_field]);
+            }
         }
     }
 

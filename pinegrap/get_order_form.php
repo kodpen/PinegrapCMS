@@ -172,6 +172,9 @@ function get_order_form($properties) {
                     if ($editable == TRUE) {
                         $product['full_description'] = add_edit_button_for_images('product', $product['id'], $product['full_description']);
                     }
+
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                    $product['full_description'] = pg_rich_text_fit($product['full_description']);
                     
                     $output_price = '&nbsp;';
                     $output_order_field = '&nbsp;';
@@ -723,6 +726,8 @@ function get_order_form($properties) {
                 if ($editable == TRUE) {
                     $product['full_description'] = add_edit_button_for_images('product', $product['id'], $product['full_description']);
                 }
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                $product['full_description'] = pg_rich_text_fit($product['full_description']);
                 
                 // The price before the discount ('' when none):
                 // reference_label, reference_price (the amount as text) and

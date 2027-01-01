@@ -491,7 +491,9 @@ StyleDesigner.definePart('recordedit', function (K) {
         // The value the page drew stands as the page drew it: its format, a
         // cut with "…", its line breaks, the markup around it.
         if (s.drawn !== undefined && v === s.was) { s.el.innerHTML = s.drawn; return; }
-        if (s.control === 'rich' && !s.words) { s.el.innerHTML = v; return; }
+        // The stored text carries no marks for the site's width rules
+        // (rich_text_fit.php): the element says they hold for what is in it.
+        if (s.control === 'rich' && !s.words) { s.el.setAttribute('data-pg-fit', 'typed'); s.el.innerHTML = v; return; }
         if (s.control === 'rich') { s.el.textContent = plainOf(v); return; }
         if ((field(s.fid) || {}).multiline) { s.el.innerHTML = esc(v).replace(/\r\n|\r|\n/g, '<br>'); return; }
         s.el.textContent = s.control === 'date' ? dateText(v) : v;
@@ -562,7 +564,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         var rich = s.control === 'rich';
         try { s.el.contentEditable = rich ? 'true' : 'plaintext-only'; } catch (e) { s.el.contentEditable = 'true'; }
         if (!rich && s.el.contentEditable !== 'plaintext-only') s.el.contentEditable = 'true';
-        if (rich) { s.el.innerHTML = R.open.before; textBar(s); }
+        if (rich) { s.el.setAttribute('data-pg-fit', 'typed'); s.el.innerHTML = R.open.before; textBar(s); }
         else {
             // The line breaks of a plain text area show while it is edited.
             if ((field(s.fid) || {}).multiline) {

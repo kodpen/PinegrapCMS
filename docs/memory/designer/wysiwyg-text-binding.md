@@ -20,7 +20,7 @@ description: Rich text in widgets: a short block-wrapped field is reduced to inl
 - A product's long description (`__description`) keeps its paragraphs, lists and pictures, so it is bound to a `div`, never a `p`: the catalog detail starter writes a semantic `div` named "Description". A layout saved earlier keeps its `p` (the browser closes it before the first inner `<p>`, the classes miss the text) until the designer swaps the element.
 
 ## Why do classic-theme pictures stay in their column?
-- Rich text written for the classic theme scales pictures with `img-responsive`, which only the classic stylesheet defines; on a Bootstrap 5 page the picture kept its natural width and the page scrolled sideways. Every widget's finished output passes `pg_img_fluid_alias()` (before its srcset pass, not in an e-mail): an `<img>` with `img-responsive` gets `img-fluid` too. Stored text and the field hints are not changed; no CSS is added.
+- Rich text written for the classic theme scales pictures with `img-responsive`, which only the classic stylesheet defines; on a Bootstrap 5 page the picture kept its natural width and the page scrolled sideways. Every widget's finished output passes `pg_img_fluid_alias()` (before its srcset pass, not in an e-mail): an `<img>` with `img-responsive` gets `img-fluid` too. Stored text and the field hints are not changed. A picture without the class: [[rich-text-fits-its-place]].
 
 Related: docs/memory/designer/data-binding-to-content.md
 

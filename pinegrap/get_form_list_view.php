@@ -3286,7 +3286,8 @@ function get_form_list_view($properties) {
                                     $rich_text_profiles = pg_record_rich_text_profiles(array_column($forms, 'id'));
                                 }
 
-                                $data = pg_sanitize_rich_text($data, $rich_text_profiles[(int) $form['id']] ?? 'visitor');
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                                $data = pg_rich_text_fit(pg_sanitize_rich_text($data, $rich_text_profiles[(int) $form['id']] ?? 'visitor'));
                             }
 
                             break;
