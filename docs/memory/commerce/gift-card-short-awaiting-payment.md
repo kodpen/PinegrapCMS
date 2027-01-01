@@ -5,9 +5,9 @@ module: ecommerce, order_completion
 ---
 
 ## What happens when the gift cards give less than asked at completion?
-- Owner (2026-12-15): the order waits as awaiting payment ("Ödeme bekleniyor olarak beklesin", schema decision 69). It stays `complete`, and the "Gift card error" mail to the store stays.
-- `pg_order_complete_gift_cards()` computes the shortfall with `pg_order_gift_card_short_amount($required, $redeemed)` (pure, minor units, never below 0), writes it to `orders.gift_card_short` (2026.11.0, step 11.0.325, `INT UNSIGNED` default 0) and returns it. Cards, store credit and Givex alike; a base move's rounding does not wait (`base-currency-move-card-rounding.md`).
-- Architect (2026-12-15): `paid_at` is never set to 0 for it. Its money arrived; the cancel plan, refunds, callbacks and `job.php` read `paid_at` unchanged.
+- Owner (2026-12-15): the order waits as awaiting payment ("Ödeme bekleniyor olarak beklesin", schema decision 69). It stays `complete`; the store still gets the "Gift card error" mail.
+- `pg_order_complete_gift_cards()` computes the shortfall with `pg_order_gift_card_short_amount($required, $redeemed)` (pure), writes it to `orders.gift_card_short` (2026.11.0, step 11.0.325, `INT UNSIGNED` default 0) and returns it. Cards, credit and Givex alike; a base move's rounding does not wait (`base-currency-move-card-rounding.md`).
+- Architect (2026-12-15): `paid_at` is never set to 0 for it. The cancel plan, refunds, callbacks and `job.php` read `paid_at` unchanged.
 
 ## How is the wait read?
 - `pg_order_awaiting_payment()` = `pg_order_payment_not_arrived()` (bank transfer or a pending method with `paid_at` 0) or `pg_order_gift_card_short_waits()` (complete or exported; the goods not all back: `order-rest-goods-back.md`). `pg_order_payment_pending()` reads only the first, so a Stripe payment that arrived is not shown as pending on Stripe.
@@ -29,5 +29,6 @@ module: ecommerce, order_completion
 
 ## What does a cancellation do?
 - As every cancellation (`order-cancel-gift-cards.md`): the payment is voided or flagged by `paid_at`; what the cards gave is not put back by itself.
+- Known fault (#24342): a part paid afterwards is kept nowhere, so no cancel or return owes it.
 
 Test: `tests/gift_card_short_test.php`. Related: `redeem-partly-spent-card.md`, `gift-card-use-at-submit.md`.
