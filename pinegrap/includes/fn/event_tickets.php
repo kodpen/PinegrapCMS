@@ -1508,7 +1508,7 @@ function pg_event_tickets_return_refunded($order_id, array $quantities, $return 
 
 /**
  * The units each line of an order gave back: through refunded returns (a
- * return counts once its money went back, closed after it too) and through
+ * return counts once its refund is booked, closed after it too) and through
  * the order screen's refunds by lines, as their order_refunds notes name
  * them. A unit both name counts once (pg_event_tickets_units_counted()).
  *
@@ -1517,7 +1517,8 @@ function pg_event_tickets_return_refunded($order_id, array $quantities, $return 
  */
 function pg_event_tickets_refunded_units($order_id)
 {
-    $counts = pg_credit_points_lines_counted($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $counts = pg_order_rights_lines_counted($order_id);
 
     return $counts ? pg_event_tickets_units_counted(pg_credit_points_order_lines($order_id), $counts) : array();
 }

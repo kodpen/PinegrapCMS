@@ -15685,6 +15685,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // cancelled_at, so both must come from the same instant (a read on each
     // side of midnight would set the cards one day off).
     $now = time();
+    // A return's refund booked at this moment takes back what its lines gave
+    // before the status moves, or leaves it to this cancellation.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock($order_id);
     db(
         "UPDATE orders SET
             status              = 'cancelled',
@@ -15696,6 +15700,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
            AND status NOT IN ('cancelled', 'incomplete')" . ((!empty($ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? " AND paid_at = 0" : '')
     );
     if (mysqli_affected_rows(db::$con) < 1) {
+        $unlock_rights();
+
         if (!empty($ask['unpaid_only']) && ((string) db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'") !== 'cancelled')) {
             return array('status' => 'paid', 'message' => lang('This order is not awaiting payment.'), 'refund_status' => '', 'order_id' => $order_id);
         }
@@ -15795,6 +15801,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── Give the order's event places back ─────────────────────────────
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
+    $unlock_rights();
 
     // ── Free the order's one-use key code ──────────────────────────────
     // A restore uses it again.

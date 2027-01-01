@@ -83,6 +83,7 @@ function pg_returns_ready() { return true; }
 function pg_return_kept_shares($order_id, $return_id) { return array(); }
 function pg_return_later_steps($order_id, $return_id) { return array(); }
 function pg_credit_ready() { return false; }
+function pg_refund_attempt_open($order_id) { return null; }
 function pg_config_text($name) { return ''; }
 function pg_config_text_save($name, $value) { return true; }
 function pg_credit_points_settings() { return array('points' => 0, 'rate' => 0); }
@@ -111,6 +112,7 @@ foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move'
 	$code .= is_file($path) ? preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents($path))) . "\n" : '';
 }
 
+$code .= preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php')));
 $code = preg_replace('/^\s*require_once.*$/m', '', $code);
 // The stand-ins above, and what the merge does for personal data requests.
 foreach (array('pg_folder_right_write', 'pg_contact_left_behind', 'pg_audit_request_id', 'pg_credit_points_settings', 'pg_product_preorder_ready', 'pg_order_item_preorder_ready') as $name) {
