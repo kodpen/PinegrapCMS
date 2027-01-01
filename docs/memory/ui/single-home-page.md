@@ -24,6 +24,9 @@ All through `includes/fn/page_home.php`:
   Edit Page to show it.
 - `pg_designer_save_page()` (visual designer, API, importers): `$home_str`
   is `yes` or `no`; on `yes` the claim runs after the UPDATE/INSERT.
+- Several pages in one save of the visual designer:
+  `pg_page_home_one_of_save()` (`includes/fn/design_save_pages.php`) leaves the
+  flag to the page just set, whatever the order of the tabs.
 - The template apply in `designer.php` claims for the page marked home.
 - `add_page.php` writes the literal `no`; the recycle bin
   (`includes/explorer/recycle_names.php`) clears the flag with `'no'`.

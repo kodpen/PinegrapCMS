@@ -147,3 +147,32 @@ function test_designer_lazy_dirty_not_on_the_page()
 	pg_assert_same(true, $answer['same'], 'equal keys match');
 	pg_assert_same(false, $answer['none'], 'no kept answer never matches');
 }
+
+// A change written into a page that is not open (a Publish check "Fix" or
+// "Ignore", "Check for issues", the texts of a built sketch) is an edit: the
+// kept answer goes with it. Kept, the page read as saved, so its dot, the
+// leave question and the save all passed the change by.
+function test_designer_lazy_dirty_edit_of_a_page_not_open()
+{
+	$source = _test_blocks_js();
+	$from = strpos($source, '    function _sdPageEdit(key, fn) {');
+	$to = strpos($source, "\n    }\n", (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'the designer has _sdPageEdit()');
+
+	$answer = designer_lazy_dirty_run(
+		'var other = page("other", { t: "a" }, "About"), _collab = { mayEdit: true };'
+		. 'function _pgPageByKey() { return other; }'
+		. 'function _sdEditableInvalidate() { _sdEditEpoch++; }'
+		. substr($source, $from, $to - $from + 7)
+		. 'var before = _pgPageDirty(other);'
+		. 'var done = _sdPageEdit("other", function (t) { t.t = "fixed"; });'
+		. 'out({ before: before, done: done, after: _pgPageDirty(other), undo: other.undoStack.length });'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('before' => false, 'done' => true, 'after' => true, 'undo' => 1), $answer, 'the page is unsaved after the change');
+	pg_assert_contains('else { _sdEditableInvalidate(); _pgTabsRender(); }', $source, 'the texts of a sketch on a tab that is not open');
+}

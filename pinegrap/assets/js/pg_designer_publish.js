@@ -27,6 +27,8 @@
  *                          once the save is over: the server's reply, or
  *                          null when it did not run (it returns whether the
  *                          sheet showed the result, see outcome())
+ *   design()               optional, whether the design's styles or settings
+ *                          changed: every save writes them
  *   takeOff(keys)          keep these pages off the site (asks first)
  *   view(key, id)          optional, the address of a page now on the site
  *                          (its key before the save, the id the reply gave
@@ -152,6 +154,20 @@ var PgDesignerPublish = (function () {
         return !!r && ((r.state === 'live' && !!r.changed) || variantChanged(r));
     }
 
+    // Whether a save that writes the page changes the site though its box is
+    // not ticked: the above, and a changed draft whose publish time has
+    // come. Not ticked, such a page is held out of the save.
+    function goesLive(r) {
+        return written(r) || (!!r && r.state === 'draft' && !!r.due && !!r.changed);
+    }
+
+    // Whether an unticked page is held out of the save. One changed only by
+    // a shared component it shows has nothing to hold: the component is
+    // stored with every save, and its pages are written with it.
+    function holds(r) {
+        return goesLive(r) && r.shared !== 'only';
+    }
+
     // A row the sheet can check: not locked to this user, not held (an
     // experiment's variant, a bundle's draft, a draft waiting for approval)
     // unless it is a running variant that changed or an administrator chose
@@ -169,10 +185,11 @@ var PgDesignerPublish = (function () {
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
     //   compare, locked, home, active, running, override, replaces, unnamed, unplaced, switches };
+    //   `shared`: a shared component it shows changed, 'only' it or 'too';
     //   `switches`: those of a form turned on it ('translate', 'collection'); `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `running`: a variant whose
-    //   experiment runs; `override`: a held draft this
+    //   experiment runs; `due`: a draft whose publish time has come; `override`: a held draft this
     //   person may publish anyway with a reason; `replaces`, `replacesKey`: a version's live
     //   page name and its tab's key.
     function defaults(rows, check) {
@@ -209,7 +226,8 @@ var PgDesignerPublish = (function () {
     // running variants left out of the save, `versions` the new versions published by their
     // bundles after the save (saved as drafts in it), `save` whether there
     // is anything to do. An unchecked
-    // draft is saved as it is, off the site. A held draft checked with
+    // draft is saved as it is, off the site; one whose publish time has come
+    // (`due`) would go on it, so its changes are held too. A held draft checked with
     // "Publish anyway" is published with its reason (`reasons`); without
     // one, `missing` keeps the button off.
     // `check` is the Publish check's state: `pending` the ticked pages still
@@ -218,15 +236,17 @@ var PgDesignerPublish = (function () {
     // reason (`checks`: key => reason); left out, a page on the site or a
     // running variant that changed is held out of the save and a draft stays
     // a draft.
-    function plan(rows, keys, anyway, check) {
+    // `design`: the design's own styles or settings changed. Every save
+    // writes them, so there is something to do with no page ticked.
+    function plan(rows, keys, anyway, check, design) {
         var on = {};
         (keys || []).forEach(function (k) { on[k] = true; });
         var blocked = (check && check.blocked) || null;
         var pending = (check && check.pending) || null;
-        var out = { publish: [], hold: [], versions: [], save: false, reasons: {}, checks: {}, missing: false, waiting: false };
+        var out = { publish: [], hold: [], versions: [], save: !!design, reasons: {}, checks: {}, missing: false, waiting: false };
         (rows || []).forEach(function (r) {
             if (!selectable(r, anyway, blocked)) {
-                if (r && !r.locked && has(blocked, r.key) && written(r)) out.hold.push(r.key);
+                if (r && !r.locked && has(blocked, r.key) && holds(r)) out.hold.push(r.key);
                 return;
             }
             if (on[r.key] && has(pending, r.key)) out.waiting = true;
@@ -237,7 +257,7 @@ var PgDesignerPublish = (function () {
             }
             if (written(r)) {
                 if (on[r.key]) out.save = true;
-                else out.hold.push(r.key);
+                else if (holds(r)) out.hold.push(r.key);
             } else if (r.state === 'held') {
                 if (!on[r.key]) return;
                 out.publish.push(r.key);
@@ -245,6 +265,7 @@ var PgDesignerPublish = (function () {
                 out.save = true;
             } else if (r.state === 'draft' || r.state === 'scheduled') {
                 if (on[r.key]) { out.publish.push(r.key); out.save = true; }
+                else if (holds(r)) out.hold.push(r.key);
             } else if (r.state === 'version') {
                 if (on[r.key]) { out.versions.push(r.key); out.save = true; }
             } else if (on[r.key]) {
@@ -389,9 +410,10 @@ var PgDesignerPublish = (function () {
 
     // The head's counting line: its data-sdp-text key and the counts it
     // names, from the rows going on the site (`go`), the ticked ones (`n`)
-    // and those a blocking finding holds back (`held`).
-    function countLine(go, n, held) {
-        if (!go) return { text: 'count-none', n: 0, b: 0 };
+    // and those a blocking finding holds back (`held`). `design`: its
+    // styles or settings changed.
+    function countLine(go, n, held, design) {
+        if (!go) return { text: design ? 'count-design' : 'count-none', n: 0, b: 0 };
         if (held) return { text: n === 1 ? 'count-held-1' : 'count-held', n: n, b: held };
         if (go === 1) return { text: 'count-1', n: 1, b: 0 };
         return { text: n === 1 ? 'count-one' : 'count-n', n: n, b: 0 };
@@ -672,6 +694,8 @@ var PgDesignerPublish = (function () {
         (r.switches || []).forEach(function (name) {
             sub.appendChild(node('span', 'sd-publish-block-text', text('switch-' + name)));
         });
+        // Ticked or not: its box does not keep the component off the site.
+        if (r.shared && written(r)) sub.appendChild(node('span', 'sd-publish-block-text', text('shared-shows')));
         if (r.unnamed && has(naming, r.key)) {
             var need = node('span', 'sd-publish-bad');
             need.id = nameId(r.key) + '-need';
@@ -1019,7 +1043,7 @@ var PgDesignerPublish = (function () {
             var run = vrun;
             vrun = null;
             busy(false);
-            drawResult(outcome(run.rows, run.reply.pages, run.hold, run.done));
+            drawResult(outcome(run.rows, run.reply.pages, run.hold, run.done), run.design);
             view(true);
             return;
         }
@@ -1048,11 +1072,13 @@ var PgDesignerPublish = (function () {
         versionsNext();
     }
 
+    function designChanged() { return !!(bridge && typeof bridge.design === 'function' && bridge.design()); }
+
     function sync() {
         var root = el();
         if (!root || !bridge) return;
         var rows = current;
-        var p = plan(rows, Object.keys(checked), anyway, checkState());
+        var p = plan(rows, Object.keys(checked), anyway, checkState(), designChanged());
         var go = root.querySelector('[data-sdp-act="publish"]');
         var waits = setupWaits(setup);
         if (go) go.disabled = !p.save || p.missing || p.waiting || !!vrun || waits;
@@ -1075,7 +1101,7 @@ var PgDesignerPublish = (function () {
         } else if (cnt) {
             var goN = rows.filter(going).length;
             var heldN = rows.filter(function (r) { return going(r) && has(checkState().blocked, r.key) && !has(anyway, r.key); }).length;
-            var cl = countLine(goN, n, heldN);
+            var cl = countLine(goN, n, heldN, designChanged());
             cnt.textContent = text(cl.text).replace('{n}', String(cl.n)).replace('{b}', String(cl.b));
         }
         // The foot: how many pages are being checked, then how many could
@@ -1094,6 +1120,8 @@ var PgDesignerPublish = (function () {
         }
         var note = root.querySelector('[data-sdp-hold-note]');
         if (note) note.classList.toggle('d-none', !p.hold.length || sug);
+        var styled = root.querySelector('[data-sdp-design-note]');
+        if (styled) styled.classList.toggle('d-none', !designChanged() || sug);
         var active = null;
         rows.forEach(function (r) { if (r.active) active = r; });
         // The "More" menu's items sit in list items; the menu goes when
@@ -1446,8 +1474,7 @@ var PgDesignerPublish = (function () {
         var done = q('[data-sdp-act="done"]');
         if (done) done.classList.toggle('d-none', !result);
         if (result) {
-            var n = q('[data-sdp-hold-note]');
-            if (n) n.classList.add('d-none');
+            ['[data-sdp-hold-note]', '[data-sdp-design-note]'].forEach(function (sel) { var n = q(sel); if (n) n.classList.add('d-none'); });
             var w = q('[data-sdp-checking]');
             if (w) w.classList.add('d-none');
         }
@@ -1589,7 +1616,8 @@ var PgDesignerPublish = (function () {
         focusSoon(go || done);
     }
 
-    function drawResult(out) {
+    // `design`: the save wrote the design's changed styles or settings too.
+    function drawResult(out, design) {
         var root = el();
         var res = root ? root.querySelector('[data-sdp-result]') : null;
         if (!res) return;
@@ -1604,7 +1632,13 @@ var PgDesignerPublish = (function () {
             line.textContent = (one || !out.live.length) ? '' : (out.live.length === 1 ? text('live-1') : text('live-n').replace('{n}', String(out.live.length)));
             line.classList.toggle('d-none', !line.textContent);
         }
-        if (one) { drawOne(res, out.live[0], viewUrl(views[0])); return; }
+        var styled = design ? node('p', 'sd-publish-design', text('design-live')) : null;
+        if (one) {
+            drawOne(res, out.live[0], viewUrl(views[0]));
+            if (styled) res.appendChild(styled);
+            return;
+        }
+        if (styled) res.appendChild(styled);
         ['live', 'variant', 'draft', 'kept'].forEach(function (k) {
             if (!out[k].length) return;
             res.appendChild(node('div', 'sd-publish-sec sd-publish-result-' + k, text('result-' + k)));
@@ -1660,7 +1694,8 @@ var PgDesignerPublish = (function () {
                 ask(Object.keys(checked));
                 draw();
             } else if (act === 'publish') {
-                var p = plan(rows, Object.keys(checked), anyway, checkState());
+                var restyled = designChanged();
+                var p = plan(rows, Object.keys(checked), anyway, checkState(), restyled);
                 if (!p.save || p.missing || p.waiting || saving || setupWaits(setup)) return;
                 // A page without a name: nothing is saved, its field is shown.
                 var bare = nameless(current, p.hold).filter(function (k) { return has(naming, k); });
@@ -1690,13 +1725,13 @@ var PgDesignerPublish = (function () {
                         // The versions go after the save is over: the
                         // editor takes the reply in first (baselines).
                         var vs = saved(p.versions, reply.pages);
-                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: current };
+                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: current, design: restyled };
                         setTimeout(versionsNext, 0);
                         return !!(root && root.open);
                     }
                     busy(false);
                     if (!reply) { setupBack(); sync(); return false; }
-                    drawResult(outcome(current, reply.pages, p.hold));
+                    drawResult(outcome(current, reply.pages, p.hold), restyled);
                     view(true);
                     return !!(root && root.open);
                 };
