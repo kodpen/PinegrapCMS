@@ -15543,9 +15543,26 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
     }
 
+    // A customer may cancel only while nothing was handed over. Whoever marks
+    // the order shipped at this moment ends first, and the answer is read after.
+    $ship_locked = false;
+
     try {
+        if (!$is_admin) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+            $ship_locked = pg_order_ship_mark_lock($order_id);
+
+            if (!$ship_locked) {
+                return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
+            }
+        }
+
         return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking, $ask);
     } finally {
+        if ($ship_locked) {
+            pg_order_ship_mark_unlock($order_id);
+        }
+
         pg_order_cancel_unlock($order_id);
     }
 }
