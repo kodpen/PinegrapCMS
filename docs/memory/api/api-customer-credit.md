@@ -6,7 +6,7 @@ module: store_credit_events
 
 ## Which routes are there?
 - `includes/api/resources/customer_credit.php`: `GET /customers/{id}/credit` (`CustomerCredit`: customer_id, account_ids, balance, cards), `POST /customers/{id}/credit` (issue, 201) and `POST /customers/{id}/credit/{card_id}/void`, both with `dry_run`. MCP tools come from the same rows.
-- A card (`StoreCreditCard`) is read as My Account reads it (`pg_credit_account_cards()`: state, last day) plus account_id, issued_by, created_at; the code is never answered (a bound card pays only for its customer signed in). `GET /gift-cards/{id}` still shows the card with its redemptions.
+- A card (`StoreCreditCard`) is read as My Account reads it (`pg_credit_account_cards()`: state, last day) plus account_id, issued_by, created_at; the code is never answered (a bound card pays only for its customer signed in). `GET /gift-cards/{id}` shows the card with its redemptions and the last four digits of its code (`gift-card-code-shown.md`).
 - Cards listed: the last 50 of each linked account (`pg_credit_staff_cards()`), newest first; balance is `pg_credit_balance()` summed over the accounts.
 
 ## Why gift_cards:* and not customers:*?
@@ -24,7 +24,7 @@ module: store_credit_events
 - Writes it only over the balance it read (`api_gift_card_update_sql()`), as the screen's `balance_was` guard; a spend meanwhile is 409 `balance_changed`. A changed store credit balance gets the screen's `pg_audit('update', 'store_credit')` line (`api_gift_card_credit_audit()`). Test: `tests/api_gift_card_update_guard_test.php`.
 
 ## Which events?
-- `includes/fn/store_credit_events.php`: `pg_credit_announce()` reads the card and its account's contact and calls `pg_announce()` with `pg_credit_event_data()` (pure): id, account_id, customer_id, kind, reason, amount, balance, expires_at, never the code; unbound cards are never announced.
+- `includes/fn/store_credit_events.php`: `pg_credit_announce()` reads the card and its account's contact and calls `pg_announce()` with `pg_credit_event_data()` (pure): id, account_id, customer_id, kind, reason, amount, balance, expires_at, source, name, never the code; an application is sent `name` by `event-fields-second-permission.md`; unbound cards are never announced.
 - `credit.issued` from `pg_credit_issue()` (every kind: points, refund, staff, API); `credit.used` from `pg_order_complete_gift_cards()` per bound card redeemed (order_id, order_number, amount_used); `credit.expired` from `pg_credit_expire_card()` (expired_amount). A cancelled order giving credit back is not announced.
 
 ## What about personal data?

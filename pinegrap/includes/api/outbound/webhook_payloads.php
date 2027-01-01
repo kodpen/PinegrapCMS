@@ -236,7 +236,7 @@ function api_webhook_event_payloads() {
 		'balance'     => array('integer', 'What is left on the card, in minor units (cents).'),
 		'expires_at'  => array('string?', 'When the card ends (UTC), null for never.'),
 		'source'      => array('string', 'The name of the kind, in the site\'s language.'),
-		'name'        => array('string', 'The customer\'s name, empty when not known.')
+		'name'        => array('string', 'The customer\'s name, empty when not known or when the application lacks customers:read.')
 	);
 
 	$credit_sample = function ($balance) {
