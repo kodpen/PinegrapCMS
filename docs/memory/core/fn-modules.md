@@ -1166,6 +1166,7 @@ description: Generated from the module field of the memory files: each includes/
 - `returns_stock`: [[api-returns-goods]], [[order-returns-goods-into-stock]], [[order-returns-set-parts]], [[product-set-shown-whole]], [[return-fit-for-sale-boxes]], [[stock-random-steps-hunt]]
 - `returns_stock_form`: [[order-returns-goods-into-stock]], [[order-returns-set-parts]], [[product-set-shown-whole]], [[return-fit-for-sale-boxes]]
 - `reviews`: [[boat-trips-hunt]], [[comment-page-copy-columns]], [[product-review-locked]], [[product-review-photos]], [[product-review-purchase-stands]], [[product-review-request-left-out]], [[product-reviews-hunt]], [[product-reviews-verified]], [[review-request-preorder]], [[seasonal-shop-hunt]], [[winter-appeal-hunt]], [[workspace-flows-review-due-start]]
+- `rich_text_fit`: [[rich-text-fits-its-place]]
 - `rich_text_record`: [[rich-text-team-record]]
 - `sales_watch`: [[one-hour-sale-hunt]], [[sales-watch]], [[sales-watch-flow]], [[sales-watch-hunt]], [[sales-watch-price]], [[sales-watch-settings]], [[seasonal-shop-hunt]], [[winter-appeal-hunt]]
 - `sales_watch_returns`: [[sales-watch-returns]]
