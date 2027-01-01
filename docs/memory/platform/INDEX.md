@@ -564,6 +564,8 @@
 - one-bad-record-2-hunt.md: Second half of the hunt for lists one broken row stops (2026-12-29): shipping labels, ERP and customer figures, marketplace pulls, seo jobs, page bundles, Workspace imports, bulk actions
 - one-bad-record-hunt.md: Bug hunt of lists one broken row stopped (2026-12-29): an e-mail page that throws in a job, an order or a renewal; MailChimp's refused product; what read clean
 - one-bad-row-bulk-hunt.md: Bug hunt of bulk actions and note imports with one row among the good that cannot be done (PR #23490, 2026-12-29): what was mended, what read clean, what was left
+- open-screens-few-workers-hunt.md: Bug hunt of a team's open panel and Workspace screens beside a shop on five PHP workers and ten database connections (2027-01-01, #24263): what was fixed, what read clean, what was left
+- open-screens-few-workers-table.md: What each open panel and Workspace screen asks the server by itself, how often, how long it takes and its memory, measured on a filled site with PHP-FPM (2027-01-01, #24263)
 - openssl-key-generation.md: Why openssl_pkey_new()/openssl_pkey_export() fail without an OpenSSL config file; pg_openssl_key_new() retries with includes/openssl.cnf; DKIM keeps the old pair; Apple sign-in needs none.
 - ops-alerts-bell.md: Who sees an operations alert on the bell, the device banner and the API, where its bell row opens, how it names a webhook (pg_ops_alert_visible(), pg_ops_alert_bell_url(), pg_ops_alert_mask_url())
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open

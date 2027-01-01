@@ -449,6 +449,7 @@
 - assistant-work-list-true-rows.md: What a proposing call leaves on the work list of an assistant's answer: "Prepared a proposal" only where one was, "Proposal not made" for a refused one, no row for rules (#22588)
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
 - assistants-pane-hunt.md: Bug hunt of the assistants pane, the permission window with its four stops and the row Do not touch (2026-12-31): what was fixed, what read clean, what was left
+- assistants-waited-for-at-once.md: At most three web requests wait for Pinegrap AI, a model assistant or an MCP agent at a time (WS_RUN_SLOTS, run_lock.php), so a small host's five PHP workers are never all taken; what happens past it
 - automatic-emails-as-flows-hunt.md: Bug hunt of the seven automatic e-mails kept and edited as flows (2027-01-01): an SMS box added, two flows, a pause, the owner disabled, the survey beside the review; fixed, read clean, left
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line [decision: here]
@@ -1171,6 +1172,7 @@
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: decisions-made-product-451.md]
+- site-keeper-source-title.md: Site keeper: the title of a page that was read is words of that source for the last check, once the check for orders passed it [decision: here]
 - site-keeper-sources-heading.md: Site keeper: which heading over the sources of an article the site recognises ("Source", "Sources", Kaynak, Kaynaklar, Quelle ...), in which language, and why a good article was refused twice [decision: here]
 - site-keeper-sources-own-address.md: Site keeper: which address may stand under "Sources" of an article - a news item's own, not the feed or list it stood in; what the refusal gives the run, and what the check cannot tell [decision: here]
 - site-keeper-step-room.md: Site keeper: a step begins only where the tokens left cover the dearest of its kind, room stays for one article's check, new articles are checked one after another (site_keeper_step_room.php) [decision: here]
