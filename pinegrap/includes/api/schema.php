@@ -100,9 +100,10 @@ function api_schema() {
 			'returns' => array('version' => 'string', 'digest' => 'string', 'topic' => 'string?', 'section' => 'string?', 'topics' => 'string[]', 'text' => 'string'),
 			'summary' => 'Read the guide for AI agents',
 			'description' => 'How to work on this site, in Markdown: without topic the list of topics, with topic one topic, with section one of its sections. start is the opening topic; each area\'s topic covers the work in that area. topics lists the ids open to this caller; digest changes whenever text does.',
+			'details' => 'topic and section take at most 32 characters. A topic the guide does not have, or a section the topic does not have, is refused (404 not_found, 422 validation_failed for a longer one) with what this caller can ask for: a line each in error.message, the ids in error.topics or error.sections.',
 			'params'  => array(
-				array('name' => 'topic',   'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A topic id from topics, such as start, or a recipe of the topic list, such as designer/hero.'),
-				array('name' => 'section', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A section id of that topic, the part after # in its headings.')
+				array('name' => 'topic',   'in' => 'query', 'type' => 'string', 'description' => 'A topic id from topics, such as start, or a recipe of the topic list, such as designer/hero.'),
+				array('name' => 'section', 'in' => 'query', 'type' => 'string', 'description' => 'A section id of that topic, the part after # in its headings.')
 			)
 		),
 

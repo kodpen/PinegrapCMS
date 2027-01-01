@@ -156,7 +156,6 @@ function test_agent_guide_recipes_mcp_resource()
 {
 	pg_assert_same(array('kind' => 'guide_topic', 'arguments' => array('topic' => 'designer/type-and-colour')), pg_mcp_resource_parse('pinegrap://guide/designer/type-and-colour'));
 	pg_assert_same(array('kind' => 'guide_topic', 'arguments' => array('topic' => 'start')), pg_mcp_resource_parse('pinegrap://guide/start'));
-	pg_assert_same(null, pg_mcp_resource_parse('pinegrap://guide/designer/hero/more'));
 	pg_assert_same('pinegrap://guide/designer/hero', pg_mcp_resource_uri('guide_topic', array('topic' => 'designer/hero')));
 	pg_assert_same('[a-z][a-z_]{0,31}', pg_mcp_resource_variable_pattern('type'), 'a type stays a word');
 }

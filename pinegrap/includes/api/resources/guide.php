@@ -70,6 +70,30 @@ function api_guide_route_ids_for($schema, $scopes, $money, $mcp = false) {
 
 }
 
+// The longest topic or section id taken, in characters.
+function api_guide_id_max() {
+
+	return 32;
+
+}
+
+// Refuses a read with what this caller can ask for instead
+// (pg_agent_guide_choices()): as a list after $message, and as the ids in
+// error.topics or error.sections.
+function api_guide_refuse($status_code, $code, $message, $choices, $errors = array()) {
+
+	api_fail(
+		$status_code,
+		$code,
+		$message . ' ' . pg_agent_guide_choices_text($choices),
+		empty($errors) ? null : $errors[0]['field'],
+		$errors,
+		null,
+		array((($choices['kind'] === 'sections') ? 'sections' : 'topics') => array_map('strval', array_keys($choices['lines'])))
+	);
+
+}
+
 function api_guide_read($params) {
 
 	$registry = pg_agent_guide_registry();
@@ -80,19 +104,49 @@ function api_guide_read($params) {
 
 	$section = isset($params['section']) ? (string)$params['section'] : '';
 
+	$route_ids = api_guide_route_ids();
+
+	$listed = pg_agent_guide_listed($registry, $route_ids, $modules);
+
+	// Checked here and not by the route's declaration, whose refusal could
+	// not name the topics.
+	$errors = array();
+
+	foreach (array('topic' => $topic, 'section' => $section) as $name => $value) {
+
+		if (mb_strlen($value) > api_guide_id_max()) {
+
+			$errors[] = api_field_error($name, 'too_long', lang(array(
+				'string' => '{var:1} is longer than the {var:2} characters accepted.',
+				'vars'   => array($name, api_guide_id_max())
+			)));
+
+		}
+
+	}
+
+	if (!empty($errors)) {
+
+		api_guide_refuse(422, 'validation_failed', $errors[0]['message'], pg_agent_guide_choices($registry, $listed, $modules, $topic, $section, $route_ids), $errors);
+
+	}
+
 	if (($section !== '') && ($topic === '')) {
 
 		api_fail_validation(lang('A section is read within a topic: send topic as well.'), 'topic');
 
 	}
 
-	$route_ids = api_guide_route_ids();
-
-	$answer = pg_agent_guide_answer($registry, pg_agent_guide_listed($registry, $route_ids, $modules), $modules, $topic, $section, $route_ids, api_missing_caller());
+	$answer = pg_agent_guide_answer($registry, $listed, $modules, $topic, $section, $route_ids, api_missing_caller());
 
 	if ($answer['status'] === 404) {
 
-		api_fail_not_found(($answer['what'] === 'section') ? lang('Guide section') : lang('Guide topic'));
+		api_guide_refuse(
+			404,
+			'not_found',
+			lang(array('string' => '{var:1} not found.', 'vars' => ($answer['what'] === 'section') ? lang('Guide section') : lang('Guide topic'))),
+			pg_agent_guide_choices($registry, $listed, $modules, $topic, $section, $route_ids)
+		);
 
 	}
 
