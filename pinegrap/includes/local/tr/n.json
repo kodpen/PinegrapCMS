@@ -2426,6 +2426,7 @@
     "No logo is on the cover: this duty has no permission “Files: read”. To give it, press “Change” beside “Permission” on the Site keeper's page, write in the duty that it takes the logo from Files, and allow it again.": "Kapakta logo yok: bu görevin “Dosyalar: oku” yetkisi yok. Vermek için Site bekçisi sayfasında “Yetki” yanındaki “Değiştir”e basın, göreve logoyu Dosyalar'dan aldığını yazın ve yeniden izin verin.",
     "No longer a template.": "Artık şablon değil.",
     "No longer asked": "Artık sorulmuyor",
+    "No longer away: {var:1}": "Artık izinli olunmayan günler: {var:1}",
     "No longer fits the page": "Artık sayfaya uymuyor",
     "No longer fits the page; ask again.": "Artık sayfaya uymuyor; yeniden isteyin.",
     "No longer in the team": "Artık ekipte değil",

@@ -33,6 +33,7 @@ function test_person_leave_hunt_somebody_gone_is_never_the_writer()
 		function ws_event_contacts_ready() { return false; }
 		function ws_can_edit_event($viewer, $event) { return true; }
 		function ws_event_edit_right_of($viewer, $event) { return "full"; }
+		function ws_leave_covered_refusal($people, $start, $end, $current) { return ""; }
 		function db_item($sql) { return array("id" => 7, "kind" => "leave"); }
 		$code = "";
 		foreach (array("people" => array("ws_people_asked"), "schedule" => array("ws_event_save_check")) as $file => $names) {
@@ -79,6 +80,13 @@ function person_leave_hunt_test_inbox($steps)
 		function ws_meetings_ready() { return true; }
 		function ws_is_team_member($id) { return true; }
 		function ws_push_batch_done($queued) {}
+		// No other leave, and nobody in a department.
+		$others = array(); $may = true;
+		function ws_events_between($from, $to) { global $others; return $others; }
+		function ws_users_department_ids($ids) { return array_fill_keys($ids, array()); }
+		function ws_event_applies($event, $user_id, $departments) { return in_array($user_id, $event["people"], true); }
+		function ws_rights_for_id($id) { return array("id" => $id); }
+		function ws_can_assign_to($rights, $ids) { global $may; return $may; }
 		function pg_schema_has($table, $column) { return true; }
 		function who($where) { return preg_match("/user_id = \'(\d+)\'/", $where, $match) ? (int) $match[1] : 0; }
 		function ws_inbox_delete($where) { global $lines; unset($lines[who($where)]); }
@@ -136,6 +144,35 @@ function test_person_leave_hunt_was_names_days_the_reader_knew()
 	pg_assert_same(array('2027-01-11', '2027-01-15'), $out['lines'][1][1]['was'] ?? null, 'moved twice');
 	pg_assert_same(array('2027-01-11', '2027-01-15'), $out['lines'][2][1]['was'] ?? null, 'and its title changed after that');
 	pg_assert_same(array(array('2027-01-11', '2027-01-15'), false), array($out['lines'][3][1]['days'], isset($out['lines'][3][1]['was'])), 'back to the days the reader knew');
+}
+
+// Another leave of the person over some of the days: the line names the free
+// ones, counted from the days the reader knew, and is not written without any.
+function test_person_leave_hunt_line_names_only_days_that_became_free()
+{
+	$other = '$other = function ($start, $end) { return array("id" => 8, "kind" => "leave", "all_day" => 1, "people" => array(3), "starts_at" => strtotime($start . " 00:00:00"), "ends_at" => strtotime($end . " 23:59:59")); };
+		$first = $state(1, "2027-01-12", "2027-01-16"); $short = $state(1, "2027-01-12", "2027-01-13");';
+	$runs = array(
+		'removed, one more covers the end'      => array('$others = array($other("2027-01-15", "2027-01-20")); $tell(1, $first, null);', array(3 => array('leave_removed', array(array('2027-01-12', '2027-01-14'))))),
+		'removed, the same leave stands'        => array('$tell(1, null, $first); $others = array($other("2027-01-12", "2027-01-16")); $tell(1, $first, null);', array()),
+		'shortened unread, then removed'        => array('$tell(2, $first, $short); $others = array($other("2027-01-12", "2027-01-13")); $tell(2, $short, null);', array(3 => array('leave_removed', array(array('2027-01-14', '2027-01-16'))))),
+		'shortened, the rest is covered'        => array('$others = array($other("2027-01-14", "2027-01-16")); $tell(1, $first, $short);', array()),
+		'removed by the person, for its maker'  => array('$others = array($other("2027-01-15", "2027-01-16")); $tell(3, $first, null);', array(1 => array('leave_removed', array(array('2027-01-12', '2027-01-14'))))),
+		'a maker who may not plan for them now' => array('$may = false; $others = array($other("2027-01-15", "2027-01-16")); $tell(3, $first, null);', array(1 => array('leave_removed', null))),
+	);
+
+	foreach ($runs as $name => $run) {
+		$out = person_leave_hunt_test_inbox($other . $run[0]);
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_false(isset($out['error']), $name . ': ' . ($out['error'] ?? ''));
+		pg_assert_same($run[1], array_map(function ($line) {
+			return array($line[0], $line[1]['free'] ?? null);
+		}, $out['lines'] ?? array()), $name);
+	}
 }
 
 // The assistants read who may change a plan item: a leave too by the person

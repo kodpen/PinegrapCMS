@@ -101,6 +101,15 @@ if ($ws_calendar !== null) {
 
         if ($ws_sentence !== '') {
             $liveform->mark_error(ws_holidays_settings_field('holiday_add', 'department_id'), $ws_sentence);
+        } else {
+            // Days the person is away on already, asked once the days read.
+            $ws_days_asked = ws_holiday_input($ws_calendar[1]);
+            $ws_sentence = ($ws_days_asked['error'] === '')
+                ? ws_leave_covered_refusal(array($ws_calendar[1]['person_id']), $ws_days_asked['from'], $ws_days_asked['to'], null) : '';
+
+            if ($ws_sentence !== '') {
+                $liveform->mark_error(ws_holidays_settings_field('holiday_add', 'from'), h($ws_sentence));
+            }
         }
     }
 
