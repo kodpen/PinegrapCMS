@@ -25,7 +25,7 @@ description: Bug hunt of what was added since 15 December 2026 as staff with few
 - A flow shared with a Workspace member can be seen and not changed, so no box loses a value.
 
 ## What was left?
-- Issues: #24145 (the accountant after a refund), #24146 ("Open a Till" without the cash right).
+- Issue: #24146 ("Open a Till" without the cash right).
 - Not tried: an assistant asked by these people (no model on the sandbox), mail boxes, the booking agenda as a member of its staff, the Studio as a content editor, a payment service that answers.
 
 Related: docs/memory/core/limited-role-panel-hunt.md, docs/memory/core/role-gates-hunt.md, docs/memory/commerce/order-invoice-kept.md
