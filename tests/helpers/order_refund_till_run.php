@@ -204,7 +204,7 @@ foreach (array(
 		recurring_start_date TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\')',
 	'CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT DEFAULT \'\', created_at TEXT)',
 	'CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
-	'CREATE TABLE product_bundle_items (bundle_product_id INT, product_id INT, quantity INT)',
+	'CREATE TABLE product_bundle_items (bundle_id INT, product_id INT, quantity INT)',
 	'CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT \'\')',
 	'CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT)',
 	'CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, order_id INT, product_id INT, line_no INT)',
