@@ -326,6 +326,13 @@ function pg_subscription_change_shop_answers(array $fields, array $dealt, array 
         if ((count($list) > 1) && !$several[$field_id]) {
             $errors[] = lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => array($labels[$field_id])));
         }
+
+        // The form's own check reads a date in the site's order as well, so
+        // one in another order would be kept as another day.
+        if (in_array((string) $types[$field_id], array('date', 'date and time'), true) && (trim(end($list)) !== '')
+            && !preg_match('/^\d{4}-\d{1,2}-\d{1,2}(\s|T|$)/', trim(end($list)))) {
+            $errors[] = lang(array('string' => '{var:1} must be a day in YYYY-MM-DD form.', 'vars' => array($labels[$field_id])));
+        }
     }
 
     $post = array();

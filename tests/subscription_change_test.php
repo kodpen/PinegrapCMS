@@ -442,6 +442,32 @@ function test_subscription_change_shop_answers_refuse_what_is_no_answer()
 	pg_assert_same(array(array(), '', array('a', '5')), array($fine['errors'], $fine['post'][$name . '8'], $fine['post'][$name . '9']), 'null empties it, several choices are several');
 }
 
+// A day is written one way, whatever order the site shows dates in: 03.02.2027
+// was read as 2 March where the site writes the month first.
+function test_subscription_change_shop_answers_take_a_day_one_way()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$fields = array(
+		array('id' => 8, 'name' => 'until', 'label' => 'Until', 'type' => 'date', 'multiple' => 0),
+		array('id' => 9, 'name' => 'when', 'label' => 'When', 'type' => 'date and time', 'multiple' => 0),
+	);
+	$errors = function ($field_id, $value) use ($fields) {
+		return pg_subscription_change_shop_answers($fields, array(array('form_field_id' => 9, 'data' => '2027-02-03 14:30:00', 'quantity_number' => 1)), array(array('field_id' => $field_id, 'value' => $value)), 7, 1)['errors'];
+	};
+
+	foreach (array('2027-02-03', '', null) as $value) {
+		pg_assert_same(array(), $errors(8, $value), var_export($value, true));
+	}
+
+	pg_assert_same(array(), $errors(9, '2027-02-03 14:30'));
+
+	foreach (array('03.02.2027', '02/03/2027', '3 February 2027') as $value) {
+		pg_assert_same(array(lang(array('string' => '{var:1} must be a day in YYYY-MM-DD form.', 'vars' => array('Until')))), $errors(8, $value), $value);
+		pg_assert_same(1, count($errors(9, $value . ' 14:30')), $value . ' with a time');
+	}
+}
+
 
 // The row after a change written through the stand-ins, its events in told.
 function subscription_change_test_changed($row, $amount, $who = 'operator: ayse (#5)')
