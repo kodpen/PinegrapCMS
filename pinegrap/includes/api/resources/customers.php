@@ -1414,7 +1414,8 @@ function api_subscription_change_present($plan, $changed) {
 		'product_name'    => pg_product_store_name($plan['product']['short_description'], $plan['product']['name']),
 		'quantity'        => (int)$plan['quantity'],
 		'changed'         => (bool)$changed,
-		'next_charge_at'  => api_time($plan['row']['next_charge_at']),
+		// A paused one whose day has passed has none until it is resumed.
+		'next_charge_at'  => api_time(pg_subscription_operator_next_charge($plan['row'])),
 		'amount'          => (int)$effect['until'],
 		'currency'        => (string)$plan['row']['currency'],
 		'new_amount'      => ($effect['from'] > 0) ? (int)$effect['amount'] : null,
