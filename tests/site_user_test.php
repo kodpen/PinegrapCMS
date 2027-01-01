@@ -81,3 +81,44 @@ function test_site_user_is_taken_before_a_job_writes()
 
 	pg_assert_true(($taken !== false) && ($taken < strpos($wait, 'sleep($seconds)')), 'first thing');
 }
+
+// An installation or upgrade root runs from the command line gives the
+// configuration and the server rules away with the rest; a web root that is
+// root's own keeps its file.
+function test_site_user_installation_of_root_is_handed_over()
+{
+	pg_assert_contains("register_shutdown_function('pg_site_user_hand_over_site', dirname(dirname(__FILE__)));", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
+
+	if (!function_exists('posix_geteuid') || (posix_geteuid() !== 0) || !function_exists('lchown')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_site_user_' . getmypid();
+
+	foreach (array('theirs', 'roots') as $site) {
+		mkdir($base . '/' . $site . '/pinegrap/data/temp', 0755, true);
+		mkdir($base . '/' . $site . '/pinegrap/data/layouts', 0755, true);
+
+		foreach (array('.htaccess', 'pinegrap/data/config.php', 'pinegrap/data/layouts/1.php') as $file) {
+			file_put_contents($base . '/' . $site . '/' . $file, 'x');
+		}
+
+		foreach (array('pinegrap/data', 'pinegrap/data/temp', 'pinegrap/data/layouts') as $folder) {
+			chown($base . '/' . $site . '/' . $folder, 65534);
+		}
+	}
+
+	chown($base . '/theirs', 65534);
+	pg_site_user_hand_over_site($base . '/theirs/pinegrap');
+	pg_site_user_hand_over_site($base . '/roots/pinegrap');
+	clearstatcache();
+
+	pg_assert_same(0, posix_geteuid(), 'the installer stays root');
+	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/layouts/1.php'));
+	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/config.php'));
+	pg_assert_same(65534, fileowner($base . '/theirs/.htaccess'));
+	pg_assert_same(65534, fileowner($base . '/roots/pinegrap/data/layouts/1.php'));
+	pg_assert_same(0, fileowner($base . '/roots/.htaccess'), 'the web root is root\'s');
+
+	exec('rm -rf ' . escapeshellarg($base));
+}

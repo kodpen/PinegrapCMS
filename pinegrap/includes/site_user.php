@@ -5,10 +5,12 @@
  * The user the site's files belong to, for a run root started from the
  * command line. What root writes under data/ the web server can no longer
  * change: a scheduled job goes on as the web server's user
- * (pg_site_user_take()).
+ * (pg_site_user_take()), and an installation or upgrade, which may have to
+ * write where only root can, hands over what it made when it ends
+ * (pg_site_user_hand_over_site()).
  *
- * Loaded by includes/cron_start_wait.php before init.php, so it uses PHP and
- * nothing of the software.
+ * Loaded by includes/cron_start_wait.php and install/index.php before the
+ * software's functions, so it uses PHP and nothing of the software.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,6 +83,58 @@ function pg_site_user_hand_over($path, $owner, $group)
 }
 
 /**
+ * Hands over the folders of data/ that belong to the web server's user.
+ *
+ * @param string $data  The data folder.
+ * @param int    $owner The user.
+ * @param int    $group The group.
+ *
+ * @return void
+ */
+function pg_site_user_hand_over_data($data, $owner, $group)
+{
+    foreach ((array) @glob($data . '/*', GLOB_ONLYDIR) as $folder) {
+        if (!is_link($folder) && (@fileowner($folder) === $owner)) {
+            pg_site_user_hand_over($folder, $owner, $group);
+        }
+    }
+}
+
+/**
+ * At the end of an installation or upgrade root ran: what it wrote under
+ * data/, the configuration, and the server rules in the web root go to the
+ * web server's user, each where the folder it stands in is that user's.
+ *
+ * @param string $path The software directory.
+ *
+ * @return void
+ */
+function pg_site_user_hand_over_site($path)
+{
+    if (!function_exists('posix_geteuid') || !function_exists('lchown') || !function_exists('lchgrp')) {
+        return;
+    }
+
+    clearstatcache();
+    $data = $path . '/data';
+    $owner = pg_site_user_for(PHP_SAPI, posix_geteuid(), @fileowner($data . '/temp'));
+
+    if ($owner === null) {
+        return;
+    }
+
+    $group = (int) @filegroup($data . '/temp');
+    pg_site_user_hand_over_data($data, $owner, $group);
+
+    foreach (array($data . '/config.php', dirname($path) . '/.htaccess', dirname($path) . '/nginx.conf.sample', dirname($path) . '/web.config') as $file) {
+        if (is_file($file) && !is_link($file) && (@fileowner($file) === 0) && (@fileowner(dirname($file)) === $owner)) {
+            @lchgrp($file, $group);
+            @lchown($file, $owner);
+        }
+    }
+}
+
+/**
  * A job root started goes on as the web server's user (pg_site_user_for()),
  * before anything is written. What earlier runs of root left is handed over
  * first, or the job itself could no longer write its own state files; they
@@ -121,11 +175,7 @@ function pg_site_user_take($path)
     }
 
     if ($left) {
-        foreach ((array) @glob($data . '/*', GLOB_ONLYDIR) as $folder) {
-            if (!is_link($folder) && (@fileowner($folder) === $owner)) {
-                pg_site_user_hand_over($folder, $owner, $group);
-            }
-        }
+        pg_site_user_hand_over_data($data, $owner, $group);
     }
 
     $account = posix_getpwuid($owner);
