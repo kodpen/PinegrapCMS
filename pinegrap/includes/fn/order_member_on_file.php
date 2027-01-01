@@ -46,10 +46,32 @@ function pg_order_member_on_file_pick(array $contacts, $name, $contact_id, $memb
 }
 
 /**
+ * The address a membership's order is compared by: the one it was placed
+ * with, and for a counter sale, which keeps none, its customer's own. Pure.
+ *
+ * @param string|null $billing the order's billing address
+ * @param string|null $contact the address of the contact the membership went to
+ * @return string '' when there is none
+ */
+function pg_order_member_on_file_address($billing, $contact)
+{
+    foreach (array($billing, $contact) as $address) {
+        $address = trim((string) $address);
+
+        if (strpos($address, '@') !== false) {
+            return $address;
+        }
+    }
+
+    return '';
+}
+
+/**
  * The contacts on file an order's membership could have been meant for: the
  * order stands and holds membership days, the contact they went to still has
- * its number, and another contact has the order's billing address, its name
- * and a member number of its own. Only contacts the user may open.
+ * its number, and another contact has the order's address
+ * (pg_order_member_on_file_address()), its name and a member number of its
+ * own. Only contacts the user may open.
  *
  * @param int   $order_id
  * @param array $user
@@ -69,11 +91,12 @@ function pg_order_member_on_file($order_id, $user)
     }
 
     $order = (array) db_item("SELECT billing_email_address, billing_first_name, billing_last_name FROM orders WHERE id = '" . (int) $order_id . "'");
-    $address = trim((string) ($order['billing_email_address'] ?? ''));
     $contact_id = pg_contact_since_of('orders', (int) $order_id, (int) $sold['contact_id']);
-    $member_id = trim((string) db_value("SELECT member_id FROM contacts WHERE id = '" . (int) $contact_id . "'"));
+    $contact = (array) db_item("SELECT member_id, email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
+    $member_id = trim((string) ($contact['member_id'] ?? ''));
+    $address = pg_order_member_on_file_address($order['billing_email_address'] ?? '', $contact['email_address'] ?? '');
 
-    if ((strpos($address, '@') === false) || ($member_id === '')) {
+    if (($address === '') || ($member_id === '')) {
         return array();
     }
 

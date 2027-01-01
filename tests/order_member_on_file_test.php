@@ -52,6 +52,16 @@ function test_order_member_on_file_asks_who_may_open_the_contact()
 	pg_assert_contains('pg_can_open_contact($user, $contact[\'id\'], true)', $source, 'each contact as its own screen asks');
 }
 
+// A counter sale writes no address on the order: its customer's own is compared.
+function test_order_member_on_file_reads_the_address_of_a_counter_sale()
+{
+	pg_assert_same('info@firm.test', pg_order_member_on_file_address(' info@firm.test ', 'card@firm.test'), 'the address the order was placed with');
+	pg_assert_same('card@firm.test', pg_order_member_on_file_address(null, 'card@firm.test '), 'a counter sale');
+	pg_assert_same('card@firm.test', pg_order_member_on_file_address('', 'card@firm.test'));
+	pg_assert_same('', pg_order_member_on_file_address('no address', ''), 'nothing to compare');
+	pg_assert_contains('pg_order_member_on_file_address($order[\'billing_email_address\'] ?? \'\', $contact[\'email_address\'] ?? \'\')', pg_test_function_source('pg_order_member_on_file'), 'the notice asks it');
+}
+
 function test_contact_merge_member_id_outcome_is_what_the_merge_writes()
 {
 	$cases = array(
