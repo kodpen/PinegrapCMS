@@ -4,7 +4,7 @@ description: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose 
 ---
 
 ## Which rate do Paraşüt and İşbaşı get?
-- Liras for one unit of the document's currency. `erp_edoc_lira_rate($invoice)` (`includes/erp/edoc/lira_rate.php`) is the only place that gives it; no driver reads `exchange_rate` itself.
+- Liras for one unit of the document's currency. `erp_edoc_lira_rate($invoice)` (`includes/erp/edoc/lira_rate.php`) is the only place that gives it; no driver reads `exchange_rate` itself. The order screen's Create Invoice (`includes/fn/parasut.php`) asks it too, before the token, with the order's charged rate and day.
 - Home currency lira: the invoice's own rate, as before. A document in liras carries none (İşbaşı 1).
 - Any other home currency, a document in it: 1 / the lira's recorded rate. `currency_rates` counts home units for one lira (0.025 USD = 40 TRY a dollar), so it is a division, never a multiplication by the recorded figure.
 - A third currency: the invoice's own rate / the lira's recorded rate (1.10 USD a euro / 0.025 = 44). One `round()`, `ERP_RATE_DECIMALS` (8) places.

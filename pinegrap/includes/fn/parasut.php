@@ -3741,30 +3741,30 @@ function parasut_order_document_lower($order)
 
 /**
  * The currency and rate an order's invoice goes to Paraşüt in: those its ERP
- * invoice is written in (erp_order_invoice_currency()). Paraşüt's rate is in
- * liras, which the order's is only while the lira is the home currency; for
- * any other home currency, and a home order, none is sent. Pure but for lang().
+ * invoice is written in (erp_order_invoice_currency()). The rate is counted
+ * in the home currency; Paraşüt's liras are worked out from it
+ * (erp_edoc_lira_rate()). Pure but for lang().
  *
  * @param array  $order orders row: charged_currency, charged_rate
  * @param string $base  erp_base_currency()
- * @return array currency, exchange_rate (0 for none), error ('' for none)
+ * @return array currency, exchange_rate (1 for a home order), exchange_rate_date
+ *               ('' for the issue day), error ('' for none)
  */
 function parasut_order_invoice_money(array $order, $base)
 {
     $money = erp_order_invoice_currency($order, $base);
-    $abroad = ($money['source'] === 'order') && (parasut_currency_code($base) === 'TRL');
     $error = '';
 
     if (($money['source'] === 'order') && (parasut_currency_code($money['currency']) === '')) {
         $error = lang(array('string' => 'The order was charged in {var:1}, which Paraşüt does not take: it takes invoices in TRY, USD, EUR and GBP.', 'vars' => array($money['currency'])));
-    } elseif ($abroad && ($money['error'] !== '')) {
+    } elseif (($money['error'] !== '') && (parasut_currency_code($money['currency']) !== 'TRL')) {
         $error = lang(array(
             'string' => 'The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.',
             'vars' => array($money['currency']),
         ));
     }
 
-    return array('currency' => $money['currency'], 'exchange_rate' => $abroad ? $money['rate'] : 0, 'error' => $error);
+    return array('currency' => $money['currency'], 'exchange_rate' => $money['rate'], 'exchange_rate_date' => $money['rate_date'], 'error' => $error);
 }
 
 /**
@@ -5075,6 +5075,18 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         return ['success' => false, 'parasut_invoice_id' => null, 'error' => $money['error']];
     }
 
+    // orders.order_date is a UNIX timestamp; fall back to today when it is missing or zero.
+    $ts = (int) ($order['order_date'] ?? 0);
+    if ($ts <= 0) {
+        $ts = time();
+    }
+    $issue_date = date('Y-m-d', $ts);
+    $lira = erp_edoc_lira_rate(array('issue_date' => $issue_date) + $money);
+
+    if ($lira['error'] !== '') {
+        return ['success' => false, 'parasut_invoice_id' => null, 'error' => $lira['error']];
+    }
+
     $currency = $money['currency'];
     $refusal = parasut_order_invoice_refusal($built['lines'], $currency);
 
@@ -5125,12 +5137,6 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     $edoc_kind = $kind_result['kind'];
     $edoc_alias = $kind_result['alias'];
 
-    // orders.order_date is a UNIX timestamp; fall back to today when it is missing or zero.
-    $ts = (int) ($order['order_date'] ?? 0);
-    if ($ts <= 0) {
-        $ts = time();
-    }
-    $issue_date = date('Y-m-d', $ts);
     $order_number = trim((string) ($order['order_number'] ?? ''));
 
     // What the e-document says besides the lines, as the order's ERP invoice
@@ -5179,6 +5185,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
             'due_date' => $issue_date,
             'currency' => $money['currency'],
             'exchange_rate' => $money['exchange_rate'],
+            'exchange_rate_date' => $money['exchange_rate_date'],
             'notes' => '',
             'stock_taken' => parasut_order_stock_taken($order, $built['lines']),
         ), $built['lines'], $contact_id);
@@ -5313,6 +5320,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         }
 
         $attributes = (array) ($inv_result['body']['data']['attributes'] ?? array());
+        erp_edoc_lira_rate_log(lang('Order') . ' #' . $order_number, 'Paraşüt', $currency, (float) ($invoice_body['data']['attributes']['exchange_rate'] ?? 0), $lira['date']);
     }
 
     // What Paraşüt made of the lines against what the customer was charged.
