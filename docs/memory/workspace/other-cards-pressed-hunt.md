@@ -28,7 +28,6 @@ module: assistant_panel
 
 ## What was left?
 - A task's card names who is away, not who would be over their day or off work, which the task window asks about too.
-- A cancelled e-mail campaign is marked "Cannot be undone", yet it can be made ready again.
 - The card that takes a page off the site is headed "Publish a draft".
 - Not pressed: bookings, calendar days and events with places reserved, a product taken off sale with carts or listings, comments, users, files, SMS (no card), money received, an e-document, a make, a sent e-mail answer with a real mailbox, a flow inside a chain.
 

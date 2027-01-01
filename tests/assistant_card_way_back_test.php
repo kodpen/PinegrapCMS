@@ -41,6 +41,7 @@ function assistant_card_way_back_types()
 			'cart_quote' => $kind(array('create', 'update')),
 			'flow_state' => $kind(array('update')),
 			'mail_reply' => $kind(array('create')),
+			'calendar_day' => $kind(array('create')),
 			'order'      => $kind(array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv')),
 			'form'       => $kind(array('create', 'update', 'delete', 'reply', 'contact')),
 		);
@@ -74,6 +75,8 @@ function test_assistant_card_way_back_stands_for_new_records_and_fields()
 		array('cart_quote', 'create', array('lines' => '1 x 1')),
 		array('campaign', 'create', array('subject' => 'x')),
 		array('campaign', 'update', array('status' => 'paused')),
+		// Made ready again on Edit Campaign.
+		array('campaign', 'update', array('status' => 'cancelled')),
 		array('order', 'update', array('status' => 'complete')),
 		array('booking', 'update', array('staff_id' => 3, 'notify' => 0)),
 		array('mail_reply', 'create', array('text' => 'x')),
@@ -105,6 +108,7 @@ function test_assistant_card_way_back_is_none_for_what_leaves_the_site()
 		array('booking', 'update', array('start_at' => 'x')),
 		array('campaign', 'update', array('status' => 'ready')),
 		array('cart_quote', 'update', array('status' => 'cancelled')),
+		array('calendar_day', 'create', array('day' => '2027-02-03')),
 		array('flow_state', 'update', array('run' => 1)),
 		array('mail_reply', 'create', array('send' => true)),
 		array('product_attribute', 'update', array('remove_options' => array('S'))),
