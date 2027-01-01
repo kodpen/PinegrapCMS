@@ -453,7 +453,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
- * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
+ * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()),
+ * resume_ends what a resume does (pg_subscription_resume_ends()).
  * A check of the VAT id and a folder closed with a renewal are the shop's own
  * matter and no last event.
  * The number of queries does not grow with the rows.
@@ -495,6 +496,7 @@ function pg_subscription_customer_rows($user_id)
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);
     $ends = pg_subscription_skip_ends($rows);
+    $resumed = pg_subscription_resume_ends($rows);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -507,6 +509,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
         $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['skip_ends'] = $ends[$id] ?? array();
+        $rows[$index]['resume_ends'] = $resumed[$id] ?? array();
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -603,7 +606,7 @@ function pg_subscription_customer_event_label($kind)
 /**
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
- * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip leaves without access after it),
+ * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip or a resume leaves without access after it),
  * price (a price change told), card, event ("Last event: …"), address
  * ("Delivery address: …") and address_note (why it is not the one chosen),
  * both '' for a row that delivers nothing, confirm_url,
@@ -623,12 +626,17 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {
         return _pg_sw_short_date($time, $date_format);
     };
     $view = array();
+    // Read at once for every row that tells of an ended VAT id.
+    $idle = pg_subscription_vat_idle_read(array_column(array_filter((array) $rows, function ($row) {
+        return ($row['price_pending']['reason'] ?? '') === 'vat_ended';
+    }), 'id'));
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['id'];
@@ -673,7 +681,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             ));
 
             if (!empty($pending['reason'])) {
-                $line['price'] .= '. ' . pg_subscription_notice_reason_text($pending['reason'], $row['vat_id'] ?? '');
+                $line['price'] .= '. ' . pg_subscription_notice_reason_of(array('vat_profile_idle' => $idle[$id]['profile'] ?? false) + $row, $pending['reason']);
             }
         }
 
@@ -698,8 +706,9 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
 /**
  * A row's action forms (subscription_action.php, the form token): pause,
- * resume and update card as one button each, the others asked twice; the
- * section puts them in a row of buttons. '' when the row offers none.
+ * resume and update card as one button each, the others asked twice, and so a
+ * resume that leaves days without access; the section puts them in a row of
+ * buttons. '' when the row offers none.
  *
  * @param array  $row        a pg_subscription_customer_rows() row
  * @param string $action_url subscription_action.php
@@ -720,6 +729,16 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
         'resume'      => lang('Resume'),
         'update_card' => lang('Update card'),
     );
+    $date = function ($time) {
+        return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
+    };
+    $resume = '';
+
+    if (in_array('resume', $actions, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+        $resume = pg_subscription_resume_question($row, $date);
+    }
+
     $html = '';
 
     foreach ($actions as $action) {
@@ -741,9 +760,6 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
         } elseif (($action === 'skip') || ($action === 'unskip')) {
             // Opened first as well: it says which day is meant, and sends it.
             $skip = ($action === 'skip');
-            $date = function ($time) {
-                return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
-            };
             $html .= '<details class="pg-sw-subscription-' . $action . '"><summary class="btn btn-sm btn-outline-secondary">' . h($skip ? lang('Skip next delivery') : lang('Take back the skip')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
                 . '<input type="hidden" name="day" value="' . h(pg_subscription_skip_shown_day($row, $action)) . '">'
@@ -751,6 +767,12 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                     ? pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.')
                     : pg_subscription_skip_back_question($row, $date)) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-secondary">' . h($skip ? lang('Yes, skip it') : lang('Yes, take it back')) . '</button>'
+                . '</form></details>';
+        } elseif (($action === 'resume') && ($resume !== '')) {
+            $html .= '<details class="pg-sw-subscription-resume"><summary class="btn btn-sm btn-outline-secondary">' . h($button_labels[$action]) . '</summary>'
+                . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
+                . '<p class="small mb-2">' . h($resume) . '</p>'
+                . '<button type="submit" class="btn btn-sm btn-secondary">' . h(lang('Yes, resume it')) . '</button>'
                 . '</form></details>';
         } else {
             $html .= '<form method="post" action="' . h($action_url) . '">' . $fields

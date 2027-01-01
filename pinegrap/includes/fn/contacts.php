@@ -397,7 +397,8 @@ function pg_contact_merge_different_names(array $contacts)
  * The question of Merge Selected: the button's own, then each phone number
  * whose contacts become one, with those contacts, and each address whose
  * contacts have different first names, ten at most of either. A shared
- * number proves nothing, so its contacts are always named. Last, how many
+ * number proves nothing, so its contacts are always named. Where two member
+ * numbers meet, which one stays (pg_contact_merge_member_ids_text()). Last, how many
  * records stay where they are (pg_contact_merge_left_text()).
  *
  * @param array $contacts the ticked rows (pg_contact_merge_select())
@@ -423,6 +424,9 @@ function pg_contact_merge_question(array $contacts)
     if ($by_phone['left'] > 0) {
         $question[] = pg_contact_merge_phone_left_text($by_phone['left']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_member_id.php');
+    $question = array_merge($question, array_filter(array(pg_contact_merge_member_ids_text($contacts)), 'strlen'));
 
     $left = pg_contact_merge_left_text(pg_contact_merge_left_count($contacts, true));
 
@@ -892,6 +896,20 @@ function pg_contact_merge_ranked(array $keep, array $merged, array $columns, $ra
 }
 
 /**
+ * The membership a merge writes to the contact that stays: of all of them the
+ * one that runs longest, its member number with its own dates. The question of
+ * a merge names the number that stays by this too. Pure.
+ *
+ * @param array $keep
+ * @param array $merged  newest first
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_membership(array $keep, array $merged)
+{
+    return pg_contact_merge_ranked($keep, $merged, array('member_id', 'expiration_date', 'warning_expiration_date'), 'pg_contact_merge_membership_reach');
+}
+
+/**
  * Columns that describe one thing, such as an address: blanks are filled
  * only from a contact that says the same thing, that is, no column has a
  * value in both that differs. Filled one by one, a street of one address got
@@ -1025,7 +1043,6 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile, $country = ''
  */
 function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
 {
-    $membership = array('member_id', 'expiration_date', 'warning_expiration_date');
     $affiliate = array('affiliate_approved', 'affiliate_name', 'affiliate_code', 'affiliate_commission_rate');
     $picture = array('image', 'file_id');
     $sets = array('tax_office' => array('tax_number', 'tax_office'));
@@ -1034,12 +1051,12 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         $sets[$kind . '_country'] = array($kind . '_address_1', $kind . '_address_2', $kind . '_city', $kind . '_state', $kind . '_country', $kind . '_zip_code');
     }
 
-    $changed = pg_contact_merge_ranked($keep, $merged, $membership, 'pg_contact_merge_membership_reach')
+    $changed = pg_contact_merge_membership($keep, $merged)
         + pg_contact_merge_ranked($keep, $merged, $affiliate, 'pg_contact_merge_affiliate_standing')
         + pg_contact_merge_ranked($keep, $merged, $picture, function (array $row) {
             return (pg_contact_merge_value_blank($row['image'] ?? null) && pg_contact_merge_value_blank($row['file_id'] ?? null)) ? 0 : 1;
         });
-    $together = array_merge($membership, $affiliate, $picture);
+    $together = array_merge(array('member_id', 'expiration_date', 'warning_expiration_date'), $affiliate, $picture);
 
     foreach ($sets as $weak => $columns) {
         $changed += pg_contact_merge_set($keep, $merged, $columns, $weak);

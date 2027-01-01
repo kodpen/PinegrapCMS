@@ -61,6 +61,12 @@ function test_privacy_address_forms_follow_the_tick()
 	pg_assert_same(array(23), $got['his_name']['taken'], 'a name carried decides, as for any record');
 	pg_assert_same(array('taken' => array(25), 'left' => 0), $got['only_theirs'], 'an address only they have needs no tick');
 	pg_assert_same(array('taken' => array(), 'left' => 0), $got['nothing']);
+
+	// Sent or saved under the account of Nour, without a contact: 31 her own,
+	// 32 for Zoe, 33 without a name, 34 for somebody with a contact.
+	pg_assert_same(array(32), $got['another'], 'the one that names another person is not the account\'s own');
+	pg_assert_same(array('taken' => array(), 'left' => 1), $got['another_not_ticked'], 'left out and counted when the parent alone is meant');
+	pg_assert_same(array('taken' => array(32), 'left' => 0), $got['another_ticked'], 'theirs when they are meant');
 }
 
 // One list for both, so neither names a submission the other does not.

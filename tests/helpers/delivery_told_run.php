@@ -34,7 +34,7 @@ require __DIR__ . '/sqlite.php';
 
 $input = json_decode((string) file_get_contents($argv[2]), true);
 $pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => 'strtotime'));
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT DEFAULT '1003', type TEXT DEFAULT '', status TEXT DEFAULT 'complete', order_date INT DEFAULT 0, total INT DEFAULT 1000, refunded_amount INT DEFAULT 0, refund_status TEXT DEFAULT '', paid_at INT DEFAULT 1, payment_method TEXT DEFAULT '', transaction_id TEXT DEFAULT '', contact_id INT DEFAULT 5, billing_email_address TEXT DEFAULT 'buyer@example.test')");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT DEFAULT '1003', type TEXT DEFAULT '', status TEXT DEFAULT 'complete', order_date INT DEFAULT 0, total INT DEFAULT 1000, refunded_amount INT DEFAULT 0, refund_status TEXT DEFAULT '', paid_at INT DEFAULT 1, payment_method TEXT DEFAULT '', transaction_id TEXT DEFAULT '', contact_id INT DEFAULT 5, billing_email_address TEXT DEFAULT 'buyer@example.test', last_modified_timestamp INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_to_name TEXT DEFAULT '', salutation TEXT DEFAULT '', company TEXT DEFAULT '', country TEXT DEFAULT '', first_name TEXT DEFAULT '', last_name TEXT DEFAULT '', ship_date TEXT DEFAULT '0000-00-00', delivery_date TEXT DEFAULT '0000-00-00', shipping_method_id INT DEFAULT 0, shipping_method_code TEXT DEFAULT '', complete INT DEFAULT 0" . (empty($input['before_upgrade']) ? ', delivered_told_at INT NOT NULL DEFAULT 0' : '') . ")");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT DEFAULT 4, product_name TEXT DEFAULT '', stock_taken INT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, carrier TEXT DEFAULT '', tracking_url TEXT DEFAULT '', status TEXT DEFAULT 'in_transit', status_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0, created_at INT DEFAULT 0, source TEXT DEFAULT 'panel', format_warning INT DEFAULT 0)");
@@ -82,6 +82,7 @@ function db($sql)
 function delivery_told_run_affected() { return $GLOBALS['affected']; }
 
 function pg_shop_off_delivery_changed() {}
+function pg_order_touch_sql() { return 'last_modified_timestamp = last_modified_timestamp + 1'; }
 function pg_schema_has($table, $column = '')
 {
 	return !in_array($table, array('order_returns', 'order_packs', 'order_item_components'), true) && !(($column === 'delivered_told_at') && !empty($GLOBALS['input']['before_upgrade']));
@@ -240,6 +241,7 @@ foreach ($input['steps'] as $step) {
 	$out[] = array(
 		'answer' => $answer,
 		'said'   => $told,
+		'moved'  => array_map('intval', db_values('SELECT last_modified_timestamp FROM orders ORDER BY id')),
 		'told'   => empty($input['before_upgrade']) ? array_map('intval', db_values('SELECT delivered_told_at FROM ship_tos ORDER BY id')) : array(),
 	);
 }

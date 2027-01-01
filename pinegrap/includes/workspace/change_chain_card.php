@@ -233,7 +233,7 @@ function ws_change_chain_marks($row, $types)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
             $sends = pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'], ws_change_form_given($record, $values));
 
-            if ($sends['visitor']) {
+            if ($sends['visitor'] || ($sends['flow'] === 'sure')) {
                 $keys[] = 'mail';
             }
         }

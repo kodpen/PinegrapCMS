@@ -155,6 +155,7 @@
 - contact-merge-different-names.md: Contacts, All Duplicate Contacts: "Merge" leaves an address whose contacts have different first names (a family, an office); "Merge Selected" merges them and its question names them (#19096)
 - contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it [decision: here]
 - contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (a second member ID, phone or address)
+- contact-merge-member-id.md: The question of Merge Selected and of Merge (All Duplicate Contacts) says which member number stays and which go (#24118); read from the function that decides, its limits and cost
 - contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note()) [decision: decisions-made-product-325.md]
 - contact-merge-open-things-hunt.md: Bug hunt of what stays open when a customer's contact is merged, deleted or erased (2027-01-01, #24034): subscription, counter sale, shared invoice, restore, return, late payment, booking
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names, a shared phone), why, and the one notice of both merge screens
@@ -217,6 +218,7 @@
 - customer-address-changes-hunt.md: Bug hunt of a customer who changes their e-mail address, name and phone (2026-12-25, #20763): what the account has not finished takes the new details; what read clean, what was left
 - customer-file-life-hunt.md: Bug hunt of a file a customer sent (2026-12-25), from upload to deletion, at every door that takes one: export names it, a chat's file opens for its two sides; what read clean, what was left
 - customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks [decision: decisions-made-product-419.md]
+- customer-texts-four-languages-hunt.md: Bug hunt (2027-01-01, #24138) of the texts customers read that were added since 28 December, in Turkish, German, Spanish and French: what was read, fixed, reads clean and was left
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
@@ -709,6 +711,7 @@
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - vanilla-calendar-library.md: The vendored vanilla-calendar-pro (assets/lib/vanilla-calendar-pro/, 3.4.0, unmodified) behind the one date-and-time control: why, how it loads once, how to update it [decision: decisions-made-panel-2.md, decisions-made-panel.md]
+- visa-consultancy-hunt.md: Bug hunt of a visa consultancy (2027-01-01, #24140): one account that applies for six people, files and dates from abroad, a list of workers, the erasure; fixed, read clean, left
 - visitor-account-pages-hunt.md: Bug hunt of a site visitor's account pages (2026-12-21, #17264): sign in, sign out, password pages, E-mail Preferences, address book; four fixes, what read clean, what was left
 - visitor-form-list-fields.md: Visitor form handlers with a field posted as a list: member registration and activation, the reservation and watcher forms' session index, the built-in CAPTCHA answer (PR #11061)
 - visitor-long-date.md: The long date a visitor reads on the event page: _pg_sw_long_date(), the order from the page's language, "27 Aralık 2026 Pazar", what the booking widget writes (#18309)

@@ -430,7 +430,10 @@ function pg_contact_holders_move($merged_ids, $keep_id)
             }
         }
 
-        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ? WHERE " . $where, $values) or output_error(lang('Query failed.'));
+        // The order's answer in the API names the contact that stays now.
+        $stamp = ($table === 'orders') ? ', ' . pg_order_touch_placed_sql() : '';
+
+        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ?" . $stamp . " WHERE " . $where, $values) or output_error(lang('Query failed.'));
     }
 }
 

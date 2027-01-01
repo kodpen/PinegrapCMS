@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
 
 /** Seconds a refund waits for a checkout that is spending one of its gift cards. */
 if (!defined('PG_ORDER_REFUND_CARD_WAIT')) {
@@ -436,8 +437,8 @@ function pg_order_refund_gave($order_id)
         return false;
     }
 
-    if (pg_order_rights_user_id($order) > 0) {
-        foreach (pg_order_folder_access_lines($order_id) as $line) {
+    foreach (pg_order_lines_by_account(pg_order_folder_access_lines($order_id), pg_order_rights_user_id($order)) as $lines) {
+        foreach ($lines as $line) {
             if (((int) $line['quantity'] > 0) && ((int) $line['private_folder'] > 0)) {
                 return true;
             }

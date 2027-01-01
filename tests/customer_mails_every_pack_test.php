@@ -54,6 +54,13 @@ function customer_mails_every_pack_builders()
 		'includes/fn/referral.php'                 => array('pg_referral_issue_credit'),
 		'includes/workspace/flow_templates_ways.php' => array('ws_flow_ways_winback_words', 'ws_flow_ways_return_words', 'ws_flow_ways_application_words',
 			'ws_flow_ways_event_words', 'ws_flow_ways_credit_words', 'ws_flow_ways_course_words', 'ws_flow_ways_quote_words'),
+		'includes/fn/order_access_account.php'     => array('pg_order_access_receipt_texts'),
+		'includes/fn/order_receipt_notes.php'      => array('pg_order_receipt_member_ended_text'),
+		'includes/fn/booking_cancel_order.php'     => array('pg_booking_cancel_order_customer_text'),
+		'includes/fn/subscription_skip.php'        => array('pg_subscription_skip_refusal_text', 'pg_subscription_skip_amount_text', 'pg_subscription_skip_back_question', 'pg_subscription_skip_moved_text', 'pg_subscription_skip_question'),
+		'includes/fn/subscription_skip_ends.php'   => array('pg_subscription_change_ends_text'),
+		'includes/fn/subscription_change.php'      => array('pg_subscription_change_refusal_text', 'pg_subscription_change_quantity_text', 'pg_subscription_change_mail_fields'),
+		'includes/fn/subscription_change_account.php' => array('pg_subscription_change_form_refusal_text', 'pg_subscription_change_leaves_text', 'pg_subscription_change_words', 'pg_subscription_change_done_text', 'pg_subscription_change_account_html'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
 	);

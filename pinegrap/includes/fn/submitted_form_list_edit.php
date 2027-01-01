@@ -274,32 +274,97 @@ function pg_submitted_form_statements($page_id)
 }
 
 /**
+ * A flow's graph as one form sees it: null when it starts on another form's
+ * submission, else the graph with the form taken off its start, so that
+ * pg_event_flow_box_sure() does not count the form as a filter. Pure.
+ *
+ * @param array|null $graph   a flow's published graph
+ * @param int        $page_id the custom form
+ * @return array|null
+ */
+function pg_submitted_form_flow_graph($graph, $page_id)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $index => $node) {
+        if (((string) ($node['kind'] ?? '') !== 'event') || ((string) ($node['config']['event'] ?? '') !== 'form.submitted')) {
+            continue;
+        }
+
+        if (!in_array((int) ($node['config']['page_id'] ?? 0), array(0, (int) $page_id), true)) {
+            return null;
+        }
+
+        $graph['nodes'][$index]['config']['page_id'] = 0;
+    }
+
+    return $graph;
+}
+
+/**
+ * Whether a live flow mails the sender of a form's record when it is
+ * submitted (pg_event_flow_mails()).
+ *
+ * @param int $page_id the custom form
+ * @return string 'sure' at every run, 'maybe' when it may, '' for no flow
+ */
+function pg_submitted_form_flow_mails($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    $of_form = function ($graph) use ($page_id) {
+        return pg_submitted_form_flow_graph($graph, $page_id);
+    };
+
+    if (!pg_event_flow_mails('form.submitted', false, $of_form)) {
+        return '';
+    }
+
+    return pg_event_flow_mails('form.submitted', true, $of_form) ? 'sure' : 'maybe';
+}
+
+/**
  * What goes out when a record of a form is completed: the e-mail to its
  * sender, how many staff addresses the form's notification goes to, and
  * whether an automatic campaign starts. Read as
  * pg_submitted_form_completed_actions() sends them; counts alone, no
  * address. A campaign is of a record that is paid or has nothing to pay:
- * while the fee is owed it starts with the payment.
+ * while the fee is owed it starts with the payment. A flow starts when the
+ * record is completed, the fee owed or not, as form.submitted is announced
+ * then.
  *
  * @param int   $page_id
  * @param int   $id
  * @param int   $contact_id
  * @param array $given field id => the value being saved, over the stored one
- * @return array visitor (bool), staff (int), campaigns (bool)
+ * @return array visitor (bool), staff (int), campaigns (bool), flow ('sure'
+ *               when a live flow mails the sender at every run, 'maybe' when
+ *               one may, else '')
  */
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array())
 {
     $page_id = (int) $page_id;
-    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false);
+    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false, 'flow' => '');
     $form = db_item("SELECT enabled, save, submitter_email, administrator_email, administrator_email_to_email_address, administrator_email_bcc_email_address
         FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
 
-    if (!$form || !$form['enabled']) {
+    if (!$form || !$form['enabled'] || !$form['save']) {
         return $sends;
     }
 
-    // While a fee is owed all of it waits for the payment.
-    if (!$form['save'] || (pg_form_finish_staff_owed($page_id, $id, $given) !== null)) {
+    $flow = pg_submitted_form_flow_mails($page_id);
+    $addressed = false;
+
+    if ($form['submitter_email'] || ($flow !== '')) {
+        $addresses = $given ? db_values("SELECT id FROM form_fields WHERE (page_id = '" . $page_id . "') AND ((type = 'email address') OR (contact_field = 'email_address'))") : array();
+
+        $addressed = (get_submitter_email_address($id) !== '')
+            || (bool) array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen');
+    }
+
+    $sends['flow'] = $addressed ? $flow : '';
+
+    // While a fee is owed the form's own e-mails and campaigns wait for the
+    // payment.
+    if (pg_form_finish_staff_owed($page_id, $id, $given) !== null) {
         return $sends;
     }
 
@@ -328,12 +393,7 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
         $sends['staff'] = count(array_unique(array_filter(array_map('trim', explode(',', strtolower(implode(',', $lists)))), 'strlen')));
     }
 
-    if ($form['submitter_email']) {
-        $addresses = $given ? db_values("SELECT id FROM form_fields WHERE (page_id = '" . $page_id . "') AND ((type = 'email address') OR (contact_field = 'email_address'))") : array();
-
-        $sends['visitor'] = (get_submitter_email_address($id) !== '')
-            || (bool) array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen');
-    }
+    $sends['visitor'] = $form['submitter_email'] && $addressed;
 
     // A record that has its fee's order already may still wait for the money.
     $payment = pg_form_payment_record($id);

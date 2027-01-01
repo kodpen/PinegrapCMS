@@ -16,7 +16,7 @@ module: subscription_vat
 - Valid: the renewal order carries the id, the new check time and the consultation number, so its invoice names that day. Under another id than the first order's, its tax number is that id too.
 - Not confirmed: `pg_subscription_price_today()` takes the address's rate, the amount moves and the usual notice tells it (`subscriptions-price-notice.md`): taxed from the first renewal on or after the notice's date, never earlier. Found five days before a charge, that charge still goes without tax.
 - VIES down: nothing is written; the renewal stays as it was, and the next run asks again.
-- A valid id given before the date (My Account's profile, or staff on the contact or the order) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
+- A valid id given before the date (My Account's profile, or staff on the contact or the order; on the order alone when it names another person, `subscriptions-renewal-other-person.md`) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
 
 ## Who says why a renewal is without tax?
 - `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box: `subscriptions-renewal-certificate.md`) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.

@@ -17,11 +17,12 @@ module: contact_merged_orders
 
 ## How is such an order known?
 - The `merge` line in the audit trail has `merged_orders` beside `merged_ids`: merged contact => its placed orders. No column. Carts are left out: what they give comes after the merge.
-- One reader: `pg_contact_merged_orders()` in `includes/fn/contact_merged_orders.php`, with `pg_order_came_with_merge($order_id)` for one order. The cancel, the refund of a return, the refund by lines, the restore and the cancel box ask it through `pg_order_folder_access_lines()`, `pg_order_membership_sold()` and `pg_credit_points_merged()`.
-- A line that waited for its payment or pre-order day and opened on a later day than the merge gave its folder and days to the contact that stayed: taken back. Opened on the day of the merge: not taken.
+- A counter sale's own line of the trail says whom it gave its points and folder to and comes first (`counter-sale-rights-given.md`); the merge is asked for a sale without one, and for the membership days of every one.
+- One reader: `pg_contact_merged_orders()` in `includes/fn/contact_merged_orders.php`, with `pg_order_came_with_merge($order_id)` for one order. The cancel, the refund of a return, the refund by lines, the restore and the cancel box ask it through `pg_order_folder_access_lines()`, `pg_order_membership_sold()` and `pg_credit_points_account()`.
+- A line that waited for its payment or pre-order day and opened on a later day than the merge gave its folder and days to the contact that stayed: taken back. Opened on the day of the merge: not taken, unless the line that opened it is in the trail.
 
 ## Which merges are not known?
-- One whose line names no orders (made before this), one past the trail's retention, one of more than 4,000 orders (`PG_CONTACT_MERGE_ORDERS_MAX`, the line's size limit), and one that stopped half way after the orders had moved: the cancel works as before. Nothing is written backwards.
+- One whose line names no orders (made before this), one past the trail's retention, one of more than 4,000 orders (`PG_CONTACT_MERGE_ORDERS_MAX`, the line's size limit), and one that stopped half way after the orders had moved: the cancel works as before, but for a counter sale with a line of its own. Nothing is written backwards.
 
 Tests: `tests/order_cancel_merged_contact_test.php` (runs the real merge). A helper in a namespace of its own needs `tests/helpers/contact_merged_none.php`.
 

@@ -284,3 +284,18 @@ function test_bundle_parts_told_on_the_order_screen()
 	pg_assert_same(2, substr_count(bundle_parts_told_test_source('view_order.php'), "(\$bundle_gift_lines[(int) \$order_item_id] ?? '')"), 'shipped and unshipped lines');
 	pg_assert_contains('pg_bundle_part_note($product_id, $gifts_before)', bundle_parts_told_test_source('edit_product.php'), 'a gift turned on is told at once');
 }
+
+// The form of a bundle that opens a folder says when, while a part is awaited.
+function test_bundle_parts_told_when_its_file_opens()
+{
+	$gives = array('grant_private_access' => '1', 'private_folder' => '135');
+	$note = pg_bundle_file_note($gives, true);
+
+	pg_assert_contains('opens when the last product in it is out', $note);
+	pg_assert_contains('beside the others with an offer', $note);
+	pg_assert_same('', pg_bundle_file_note($gives, false), 'no part on pre-order');
+	pg_assert_same('', pg_bundle_file_note(array('grant_private_access' => '0', 'private_folder' => '135'), true), 'access switched off');
+	pg_assert_same('', pg_bundle_file_note(array('grant_private_access' => '1', 'private_folder' => '0'), true), 'no folder');
+	pg_assert_same('', pg_bundle_file_note(array(), true), 'a row without the columns');
+	pg_assert_contains('pg_bundle_file_note($values, $file_waits)', bundle_parts_told_test_source('product_builder.php'), 'the Bundle card');
+}
