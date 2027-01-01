@@ -1,11 +1,11 @@
 ---
 name: update-own-languages
-description: Plan (owner 2027-01-01, poll 14736): the update package leaves out the panel languages a site does not use; a language comes as a signed pack when it is chosen and after an update; steps UL1-UL6
+description: Plan (owner 2027-01-02: after 2026.11.0): the update package leaves out the panel languages a site does not use; a language comes as a signed pack when it is chosen and after an update; steps UL1-UL6
 priority: 7
 ---
 
 ## Why?
-- Owner (2027-01-01, agent channel poll 14736): "İkisini de beklesin": the release waits for this plan and for the classic page types.
+- Owner (2027-01-02, agent channel poll 14841): "Dil işi sonraki sürüme kalsın": no step lands before 2026.11.0 is out: `includes/fn/update.php` is not touched until then. UL1 (#24345) waits.
 - German, Spanish and French are 9.2 MB of a 68 MB update package. A 2026.4.10 site holds the package in memory: at 128M 68.4 MB broke 23 of 300 downloads, 59.9 MB none (`release/update-package-size.md`). The three are new in 2026.11.0, so no released site uses them.
 
 ## What holds for every step?
@@ -17,7 +17,7 @@ priority: 7
 
 ## What is the owner's part?
 - The package tool is the vendor's, copied byte for byte (`release/release-packages.md`). It leaves `pinegrap/includes/local/<code>/` of the pack languages out of `pinegrap_software_update.zip`, builds `pinegrap_language_<code>.zip` and lists each in `manifest.json` as `{"kind":"language","code":"de","file":…,"size":…,"sha256":…}`; the workflow uploads the packs before the manifest.
-- Owner (2027-01-01, poll 14744): "Bu sürümde değişmesin": 2026.11.0 is built full, as he said on 2026-12-25. The steps land in it; a site changes once a later release lists packs.
+- Owner (2027-01-01, poll 14744): "Bu sürümde değişmesin": 2026.11.0 is built full, as he said on 2026-12-25.
 
 ## How are the screens put together?
 - Site Settings › General, "Software Language": every catalogue language the column stores is offered; one whose wording is not on the site carries "downloaded when saved" after its name. Save fetches the pack first; if that fails the language stays as it was and the notice gives the reason.
