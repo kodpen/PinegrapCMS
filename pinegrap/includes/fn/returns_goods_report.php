@@ -70,7 +70,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
     // gone, a line whose cancel put its goods back, or one whose goods never
     // left the shop.
     $here = pg_schema_has('order_return_items', 'unsent_quantity') ? "((order_return_items.fit_quantity IS NULL) AND (COALESCE(order_return_items.unsent_quantity, 0) >= order_return_items.quantity))" : '';
-    $asked = "(" . $live . (($here !== '') ? " AND NOT " . $here : '') . (pg_stock_returned_ready('order_items') ? " AND NOT " . pg_return_stock_cancelled_sql('order_items', 'order_return_items.quantity') : '') . ")";
+    $asked = "(" . $live . (($here !== '') ? " AND NOT " . $here : '') . (pg_stock_returned_ready('order_items') ? " AND NOT " . pg_return_stock_cancelled_sql('order_items', 'order_return_items.quantity', pg_return_stock_settled_sql('order_items.id', 'order_returns.id')) : '') . ")";
     $unfit = "(order_return_items.quantity - LEAST(order_return_items.quantity, order_return_items.fit_quantity))";
     $no_rows = "NOT EXISTS (SELECT 1 FROM order_return_item_parts WHERE order_return_item_parts.return_item_id = order_return_items.id)";
     $plain = $came . "
@@ -93,7 +93,7 @@ function pg_return_goods_figures($from, $costs, $where = '', $to = 0)
         INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
         INNER JOIN products ON products.id = order_item_components.product_id" . $cost_join . "
         " . $open . " AND " . $live . (($here !== '') ? " AND NOT " . $here : '') . ($rows ? " AND " . $no_rows : '') . (pg_stock_returned_ready('order_item_components')
-            ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR NOT " . pg_return_stock_cancelled_sql('order_item_components', 'order_return_items.quantity * GREATEST(1, order_item_components.quantity)') . ")" : '') . "
+            ? " AND ((order_return_items.fit_quantity IS NOT NULL) OR NOT " . pg_return_stock_cancelled_sql('order_item_components', 'order_return_items.quantity * GREATEST(1, order_item_components.quantity)', pg_return_stock_settled_sql('order_items.id', 'order_returns.id') . ' * GREATEST(1, order_item_components.quantity)') . ")" : '') . "
         GROUP BY order_returns.id, order_returns.order_id, order_returns.received_at, order_items.id, order_item_components.product_id, order_return_items.quantity, order_return_items.fit_quantity");
 
     // A set with rows says it itself, also once its line lost its contents.

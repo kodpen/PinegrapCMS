@@ -124,10 +124,12 @@ function pg_return_stock_ref_read($ref)
  * Whether an order's cancel put back the units a return names: it gave some
  * of the row back and holds fewer than the return names. The cancel of an
  * order sent in part leaves the sent units out, and those come back by their
- * return. Pure.
+ * return. A restored order is asked the same: the units its restore could not
+ * take again are still in stock_returned. Pure.
  *
  * @param mixed $returned the row's stock_returned
- * @param mixed $taken    the row's stock_taken: what is still out
+ * @param mixed $taken    the row's stock_taken: what is still out, less the
+ *                        units other returns of the line settled
  * @param int   $units    units of the product the return names
  * @return bool
  */
@@ -141,11 +143,13 @@ function pg_return_stock_cancelled($returned, $taken, $units)
  *
  * @param string $row   order_items or order_item_components, as the query names it
  * @param string $units the units the return names, an SQL expression
+ * @param string $settled the units other returns of the line settled, an SQL
+ *                      expression (pg_return_stock_settled_sql())
  * @return string
  */
-function pg_return_stock_cancelled_sql($row, $units)
+function pg_return_stock_cancelled_sql($row, $units, $settled = '0')
 {
-    return "((COALESCE(" . $row . ".stock_returned, 0) > 0) AND (COALESCE(" . $row . ".stock_taken, 0) < (" . $units . ")))";
+    return "((COALESCE(" . $row . ".stock_returned, 0) > 0) AND (COALESCE(" . $row . ".stock_taken, 0) < (" . $units . " + " . $settled . ")))";
 }
 
 /**
@@ -169,15 +173,27 @@ function pg_return_stock_lines(array $return)
     $orders = array();
     $contents = array();
     $product_ids = array();
+    $settled = null;
 
-    foreach (db_items("SELECT id, product_id, product_name, " . (pg_stock_returned_ready('order_items') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_items WHERE id IN (" . $in . ")") as $row) {
-        $orders[(int) $row['id']] = $row;
+    // Units another return of the order settled are still counted as taken,
+    // and are out no more. Asked only of an order whose cancel gave some back.
+    $out = function ($row, $line_id, $order_id, $each) use ($return, &$settled) {
+        if ((int) $row['stock_returned'] > 0) {
+            $settled = ($settled === null) ? pg_return_stock_settled(array($order_id), (int) ($return['id'] ?? 0)) : $settled;
+            $row['stock_taken'] = max(0, (int) $row['stock_taken'] - max(1, (int) $each) * ($settled[(int) $line_id] ?? 0));
+        }
+
+        return $row;
+    };
+
+    foreach (db_items("SELECT id, order_id, product_id, product_name, " . (pg_stock_returned_ready('order_items') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_items WHERE id IN (" . $in . ")") as $row) {
+        $orders[(int) $row['id']] = $out($row, $row['id'], $row['order_id'], 1);
         $product_ids[] = (int) $row['product_id'];
     }
 
     if (pg_bundles_ready()) {
         foreach (db_items("SELECT order_item_id, product_id, quantity, " . (pg_order_part_title_ready() ? 'product_title' : "''") . " AS product_title, " . (pg_stock_returned_ready('order_item_components') ? 'stock_returned, stock_taken' : 'NULL AS stock_returned, NULL AS stock_taken') . " FROM order_item_components WHERE order_item_id IN (" . $in . ") ORDER BY id") as $row) {
-            $contents[(int) $row['order_item_id']][] = $row;
+            $contents[(int) $row['order_item_id']][] = $out($row, $row['order_item_id'], $orders[(int) $row['order_item_id']]['order_id'] ?? 0, $row['quantity']);
             $product_ids[] = (int) $row['product_id'];
         }
     }
@@ -235,7 +251,8 @@ function pg_return_stock_lines(array $return)
  * A line's state says whether its units can be asked for: 'ask'; 'none' (its
  * product tracks no stock); 'bundle' (a set sold before its contents were
  * kept: which parts it held is not guessed); 'cancelled' (the order's cancel
- * put its goods back already); 'final' (a set received before its parts were
+ * put its goods back already, all or some of them: 'out' has the units of
+ * each part it did not); 'final' (a set received before its parts were
  * kept, into a stock without locations: no row and no move says how many of
  * each); 'unsent' (its goods never left the shop, and the refund settled their
  * stock: return_refund_unsent.php). A set none of whose parts tracks stock is
@@ -266,7 +283,8 @@ function pg_return_stock_lines(array $return)
  *               reason, parts (product id => product_id, name, each, units,
  *               asks, why ('' | 'gone' | 'untracked' | 'recycled'), fit and
  *               unfit (location id => units), kept and fit_said (its row's
- *               figures, null without one))
+ *               figures, null without one)), and of a 'cancelled' line out
+ *               (product id => units, without the parts that have none)
  */
 function pg_return_stock_lines_of(array $items, array $orders, array $contents, array $products, array $moves, $default_id, $kept, $rows = null)
 {
@@ -295,13 +313,16 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
         }
 
         $parts = array();
+        $out = array();
         $cancelled = false;
         $asks = false;
 
         foreach ($sold as $part) {
             $product_id = (int) $part['product_id'];
             $product = isset($products[$product_id]) ? $products[$product_id] : null;
-            $cancelled = $cancelled || pg_return_stock_cancelled($part['stock_returned'], $part['stock_taken'] ?? null, max(1, (int) $part['quantity']) * $quantity);
+            $units = max(1, (int) $part['quantity']) * $quantity;
+            $cancelled = $cancelled || pg_return_stock_cancelled($part['stock_returned'], $part['stock_taken'] ?? null, $units);
+            $out[$product_id] = ($out[$product_id] ?? 0) + min($units, (int) ($part['stock_taken'] ?? $units));
 
             if (isset($parts[$product_id])) {
                 $parts[$product_id]['each'] += max(1, (int) $part['quantity']);
@@ -397,6 +418,7 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
             $line['state'] = 'unsent';
         } elseif (($line['state'] === 'ask') && ($said === null) && $cancelled) {
             $line['state'] = 'cancelled';
+            $line['out'] = array_filter(array_intersect_key($out, array_filter(array_column($line['parts'], 'asks', 'product_id'))));
         } elseif (($line['state'] === 'ask') && ($said !== null) && $set && !$own && !$kept) {
             $line['state'] = 'final';
         }
@@ -431,7 +453,15 @@ function pg_return_stock_state_text(array $line)
         case 'bundle':
             return lang('This is a set and the order does not say which products it held, so nothing is put into stock here. Add the parts on their own product screens.');
         case 'cancelled':
-            return lang('The order was cancelled and its goods are back in stock already.');
+            $out = array();
+
+            foreach ($line['out'] as $product_id => $units) {
+                $out[] = pg_format_number($units, 0) . ' × ' . $line['parts'][$product_id]['name'];
+            }
+
+            return $out
+                ? lang(array('string' => 'Some of these goods went back into stock when the order was cancelled. Only these did not: {var:1}. Add those by hand on the product\'s own screen.', 'vars' => array(implode(', ', $out))))
+                : lang('These goods went back into stock when the order was cancelled. If other goods came back, correct the stock by hand on the product\'s own screen.');
         case 'unsent':
             return lang('These goods had not left the shop when they were refunded, so there is nothing to put into stock here.');
         case 'final':
@@ -482,9 +512,10 @@ function pg_return_stock_seen(array $lines)
  * left the shop are not among them: they are here.
  *
  * @param int[] $order_ids
+ * @param int   $but       a return that is left out, 0 for none
  * @return array order line id => units of the line
  */
-function pg_return_stock_settled(array $order_ids)
+function pg_return_stock_settled(array $order_ids, $but = 0)
 {
     $ids = array_filter(array_map('intval', $order_ids));
     $settled = array();
@@ -493,20 +524,53 @@ function pg_return_stock_settled(array $order_ids)
         return $settled;
     }
 
-    $units = pg_schema_has('order_return_items', 'unsent_quantity')
-        ? "order_return_items.quantity - (CASE WHEN order_return_items.fit_quantity IS NULL THEN COALESCE(order_return_items.unsent_quantity, 0) ELSE 0 END)"
-        : "order_return_items.quantity";
-
-    foreach (db_items("SELECT order_return_items.order_item_id, SUM(" . $units . ") AS units
-        FROM order_return_items
-        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back')
-            AND ((order_return_items.fit_quantity IS NOT NULL) OR ((order_returns.refunded_at > 0) AND (order_returns.received_at = 0)))
-        GROUP BY order_return_items.order_item_id") as $row) {
+    foreach (db_items("SELECT settled_items.order_item_id, SUM(" . pg_return_stock_settled_units_sql() . ") AS units
+        " . pg_return_stock_settled_rows_sql() . "
+            AND (settled_returns.order_id IN (" . implode(',', $ids) . "))" . (((int) $but > 0) ? " AND (settled_returns.id <> '" . (int) $but . "')" : '') . "
+        GROUP BY settled_items.order_item_id") as $row) {
         $settled[(int) $row['order_item_id']] = (int) $row['units'];
     }
 
     return $settled;
+}
+
+/**
+ * The units of one row of pg_return_stock_settled_rows_sql().
+ *
+ * @return string
+ */
+function pg_return_stock_settled_units_sql()
+{
+    return pg_schema_has('order_return_items', 'unsent_quantity')
+        ? "settled_items.quantity - (CASE WHEN settled_items.fit_quantity IS NULL THEN COALESCE(settled_items.unsent_quantity, 0) ELSE 0 END)"
+        : "settled_items.quantity";
+}
+
+/**
+ * The FROM and WHERE of the return lines pg_return_stock_settled() counts.
+ * Pure.
+ *
+ * @return string
+ */
+function pg_return_stock_settled_rows_sql()
+{
+    return "FROM order_return_items AS settled_items
+        INNER JOIN order_returns AS settled_returns ON settled_returns.id = settled_items.return_id
+        WHERE (settled_returns.status != 'given_back')
+            AND ((settled_items.fit_quantity IS NOT NULL) OR ((settled_returns.refunded_at > 0) AND (settled_returns.received_at = 0)))";
+}
+
+/**
+ * pg_return_stock_settled() of one order line in SQL.
+ *
+ * @param string $line the order line's id, an SQL expression
+ * @param string $but  the id of the return that is left out, the same
+ * @return string
+ */
+function pg_return_stock_settled_sql($line, $but)
+{
+    return "(SELECT COALESCE(SUM(" . pg_return_stock_settled_units_sql() . "), 0) " . pg_return_stock_settled_rows_sql() . "
+            AND (settled_items.order_item_id = " . $line . ") AND (settled_returns.id <> " . $but . "))";
 }
 
 /* ---------------------------------------------------------------------------

@@ -223,11 +223,14 @@ function pg_order_restore_stock_line($order_log_number, $taken, $short, $closed 
  * Take again what a cancel put back, for a cancelled order that is
  * restored: every line and bundle component with stock_returned above 0
  * takes it at the order's location as far as the stock holds
- * (pg_stock_order_take()), raises stock_taken by what it got and clears
- * stock_returned. Units refunded before they were sent stay in the stock and
- * in stock_returned (pg_stock_take_again_units()). It works on the stored component rows, so a bundle edited
- * since the sale changes nothing. A product that stopped tracking stock, or became a bundle, takes nothing and
- * is not short (pg_stock_row_moves_stock()).
+ * (pg_stock_order_take()), raises stock_taken by what it got and lowers
+ * stock_returned by the same. What stays there is in the stock already, or
+ * was sold from it since: units it could not take again, which a return of
+ * the order may not put there a second time (pg_return_stock_cancelled()),
+ * and units refunded before they were sent (pg_stock_take_again_units()). It
+ * works on the stored component rows, so a bundle edited since the sale
+ * changes nothing. A product that stopped tracking stock, or became a bundle,
+ * takes nothing and is not short (pg_stock_row_moves_stock()).
  *
  * The order stands again by now, so goods that come in at this moment are
  * given to it as to any order that waits. Each row is read again under the
@@ -273,14 +276,12 @@ function pg_order_stock_take_again($order_id, $source)
         $product_id = (int) $row['product_id'];
         $take = array('taken' => 0, 'before' => 0, 'location' => null);
 
-        $kept = 0;
         $met = 0;
         $locked = $row['moves'] && pg_stock_waiting_lock($product_id);
 
         if ($row['moves']) {
-            $kept = (int) $row['returned'] - $row['again'];
-            $row['taken'] = (int) db_value("SELECT stock_taken FROM " . $table . " WHERE id = '" . (int) $row['id'] . "'");
-            $again = min($row['again'], pg_stock_take_again_units($row, $row['state'], $row['settled']));
+            $now = (array) db_item("SELECT stock_taken AS taken, stock_returned AS returned FROM " . $table . " WHERE id = '" . (int) $row['id'] . "'");
+            $again = min($row['again'], pg_stock_take_again_units($now + $row, $row['state'], $row['settled']));
             $take = ($again > 0) ? pg_stock_order_take($product_id, $again, $location_id, $reason, $ref) : $take;
             $met = $row['again'] - $again;
             $result['short'] += $again - $take['taken'];
@@ -289,9 +290,11 @@ function pg_order_stock_take_again($order_id, $source)
         $taken = $take['taken'];
         $had[$product_id] = ($had[$product_id] ?? 0) + $taken + $met;
 
-        db("UPDATE " . $table . "
-            SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = " . (($kept > 0) ? $kept : 'NULL') . "
-            WHERE id = '" . (int) $row['id'] . "'");
+        if ($taken > 0) {
+            db("UPDATE " . $table . "
+                SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", " . pg_stock_returned_taken_sql($taken) . "
+                WHERE id = '" . (int) $row['id'] . "'");
+        }
 
         if ($locked) {
             pg_stock_waiting_unlock($product_id);

@@ -319,7 +319,7 @@ function pg_stock_waiting_take($product_id, array $line, $units)
         return 0;
     }
 
-    db("UPDATE " . $table . " SET stock_taken = '" . ((int) $line['taken'] + $got) . "' WHERE id = '" . (int) $line['row_id'] . "'");
+    db("UPDATE " . $table . " SET stock_taken = '" . ((int) $line['taken'] + $got) . "'" . (pg_stock_returned_ready($table) ? ', ' . pg_stock_returned_taken_sql($got) : '') . " WHERE id = '" . (int) $line['row_id'] . "'");
     db("COMMIT");
 
     return $got;

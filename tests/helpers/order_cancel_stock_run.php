@@ -10,7 +10,9 @@
  *
  * Not a test file: tests/order_cancel_stock_test.php runs it as a process of
  * its own; tests/order_refund_stock_test.php for the stories with refunds,
- * tests/return_refund_unsent_test.php for those with returns.
+ * tests/return_refund_unsent_test.php for those with returns,
+ * tests/order_restore_missed_units_test.php for units a restore could not
+ * take again.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -101,7 +103,7 @@ function pg_stock_waiting_serve($product_id, $was_out)
 	foreach (pg_stock_waiting_lines(array($product_id)) as $line) {
 		$units = min((int) $line['owed'], (int) db_value("SELECT inventory_quantity FROM products WHERE id = " . $product_id));
 		db("UPDATE products SET inventory_quantity = inventory_quantity - " . $units . " WHERE id = " . $product_id);
-		db("UPDATE order_items SET stock_taken = stock_taken + " . $units . " WHERE id = " . $line['id']);
+		db("UPDATE order_items SET stock_taken = stock_taken + " . $units . ", " . pg_stock_returned_taken_sql($units) . " WHERE id = " . $line['id']);
 		$given += $units;
 	}
 
@@ -192,8 +194,11 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)), came
  * (lamps that came in while the order was cancelled), meanwhile (true: they
  * are given to the order while its restore runs), sold (lamps sold to
- * somebody else meanwhile). Answers the
- * offer, and the stock after each step.
+ * somebody else meanwhile), later (lamps that come in after the next cancel,
+ * before a second restore and a third cancel). Answers the
+ * offer, and the stock after each step; rows: what the lines and parts hold
+ * and what is still recorded as put back; asks (true): what returns of the
+ * first line are told after the restore (ask_returns()).
  */
 function play(array $case)
 {
@@ -277,9 +282,63 @@ function play(array $case)
 	$GLOBALS['meanwhile'] = !empty($case['meanwhile']);
 	$out['restored'] = pg_order_stock_take_again($order_id, 'panel');
 	$out['after restore'] = $stock();
+	$rows = function () use ($order_id) {
+		return array_map(function ($row) {
+			return array((int) $row['stock_taken'], (int) $row['stock_returned']);
+		}, db_items("SELECT stock_taken, stock_returned FROM order_items WHERE order_id = " . $order_id . " AND product_id <> 4
+			UNION ALL SELECT stock_taken, stock_returned FROM order_item_components WHERE order_id = " . $order_id));
+	};
+	$out['rows'] = array('restored' => $rows());
+
+	if (!empty($case['asks'])) {
+		$out['asks'] = ask_returns($order_id, $case['lines'][0][1]);
+	}
+
 	db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
 	$cancel();
 	$out['cancelled again'] = $stock();
+	$out['rows']['cancelled again'] = $rows();
+
+	if (isset($case['later'])) {
+		db("UPDATE products SET inventory_quantity = inventory_quantity + " . $case['later'] . " WHERE id = 1");
+		db("UPDATE orders SET status = 'complete' WHERE id = " . $order_id);
+		$out['restored again'] = pg_order_stock_take_again($order_id, 'panel');
+		$out['after second restore'] = $stock();
+		$out['rows']['restored again'] = $rows();
+		db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
+		$cancel();
+		$out['cancelled a third time'] = $stock();
+	}
+
+	return $out;
+}
+
+// What the returns of a standing order's first line are told: one of all its
+// units; then one of a single unit, whose goods go into stock when they may,
+// and another single one after it. The returns are gone afterwards.
+function ask_returns($order_id, $quantity)
+{
+	$line_id = $order_id * 100;
+	$said = function ($id, $units) use ($order_id, $line_id) {
+		db("INSERT INTO order_returns (id, order_id, status, received_at, refunded_at) VALUES (" . $id . ", " . $order_id . ", 'received', " . time() . ", 0)");
+		db("INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (" . $id . ", " . $line_id . ", " . $units . ")");
+		$line = pg_return_stock_lines(pg_return_load($id))[$line_id];
+		$here = db_value("SELECT COUNT(*) FROM order_return_items INNER JOIN order_returns ON order_returns.id = return_id INNER JOIN order_items ON order_items.id = order_item_id
+			WHERE return_id = " . $id . " AND " . pg_return_stock_cancelled_sql('order_items', 'order_return_items.quantity', pg_return_stock_settled_sql('order_items.id', 'order_returns.id')));
+
+		return array($line['state'], $line['out'] ?? null, (int) $here);
+	};
+	$out = array('all' => $said(9001, $quantity));
+	db("DELETE FROM order_return_items WHERE return_id = 9001");
+	$out['one'] = $said(9002, 1);
+
+	if ($out['one'][0] === 'ask') {
+		db("UPDATE order_return_items SET fit_quantity = 1 WHERE return_id = 9002");
+	}
+
+	$out['another'] = $said(9003, 1);
+	db("DELETE FROM order_return_items WHERE return_id IN (9002, 9003)");
+	db("DELETE FROM order_returns WHERE id IN (9001, 9002, 9003)");
 
 	return $out;
 }

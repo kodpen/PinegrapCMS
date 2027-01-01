@@ -252,6 +252,19 @@ function pg_stock_put_back_record($table, $id, $units, $held = 0)
 }
 
 /**
+ * The stock_returned assignment for an UPDATE of a row that takes units from
+ * the stock for a standing order: they make up for units a cancel put back,
+ * as far as there are any. NULL when none is left. Pure.
+ *
+ * @param int $units units the row takes
+ * @return string
+ */
+function pg_stock_returned_taken_sql($units)
+{
+    return "stock_returned = NULLIF(GREATEST(0, CAST(COALESCE(stock_returned, 0) AS SIGNED) - " . max(0, (int) $units) . "), 0)";
+}
+
+/**
  * Whether a cancelled or restored row moves its product's stock: the product
  * tracks stock and is not a bundle. A bundle's stock is a cache of its
  * components' (pg_bundle_refresh()): a line sold before the product was

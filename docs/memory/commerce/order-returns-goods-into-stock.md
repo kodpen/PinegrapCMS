@@ -23,7 +23,8 @@ module: returns_stock, returns_stock_form
 - The figure is added to the total. A plain line can be put right, and a set whose parts have rows. A set said before the rows cannot, as nothing says how many of each part came in: the screen says so (state `final`).
 
 ## Who is not asked?
-- A product that is not tracked, deleted or in the Recycle Bin. A set whose contents the order does not hold says so in one sentence. A line whose cancel put these units back (`pg_return_stock_cancelled()`: `stock_returned` above 0 and fewer still out than the return names); the sent units of an order cancelled in part are asked (#21063). A line whose units never left the shop: the refund settled them (`order-returns-unsent-units.md`).
+- A product that is not tracked, deleted or in the Recycle Bin. A set whose contents the order does not hold says so in one sentence.
+- A line whose cancel put these units back (`pg_return_stock_cancelled()`: `stock_returned` above 0 and fewer still out than the return names, less what other returns of the line settled), a restored order's too (`order-restore-missed-units.md`); the sent units of an order cancelled in part are asked (#21063). A line whose units never left the shop: the refund settled them (`order-returns-unsent-units.md`).
 
 ## Why are units never put back twice?
 - The status and the stock are written in one transaction under the order's return lock, then its cancel lock (`pg_return_stock_lock()`; never the other way round).

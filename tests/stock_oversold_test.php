@@ -122,19 +122,19 @@ function test_stock_oversold_order_screen_note()
 	$view = stock_oversold_test_source('view_order.php');
 
 	pg_assert_same(2, substr_count($view, 'pg_order_view_stock_taken_fact('), 'both line lists');
-	pg_assert_same(4, substr_count($view, '$stock_taken_column'), 'set in one place, read by both queries');
+	pg_assert_same(3, substr_count($view, '$stock_taken_column'), 'set in one place, read by both queries');
 
 	$fact = pg_order_view_stock_taken_fact(1, 3);
 	pg_assert_contains(lang('Taken from stock'), $fact, 'the caption');
 	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 3))), $fact, 'a of b');
 	pg_assert_same('', pg_order_view_stock_taken_fact(3, 3), 'all taken: no note');
 	pg_assert_same('', pg_order_view_stock_taken_fact(null, 3), 'not recorded: no note');
-	pg_assert_same('', pg_order_view_stock_taken_fact(1, 3, 1, 2), 'two refunded and put back: nothing missing');
-	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 2))), pg_order_view_stock_taken_fact(1, 3, 1, 1), 'one put back, one missing');
+	pg_assert_same('', pg_order_view_stock_taken_fact(1, 3, 1, 2), 'two refunded: nothing missing');
+	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 2))), pg_order_view_stock_taken_fact(1, 3, 1, 1), 'one refunded, one missing');
 	pg_assert_same('', pg_order_view_stock_taken_fact(0, 3, '0'), 'untracked product: no note');
 	pg_assert_true(pg_order_view_stock_taken_fact(0, 3, '1') !== '', 'tracked product with none taken: the note');
 	pg_assert_same(2, substr_count($view, 'AS stock_tracked'), 'both queries read the tracking');
-	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'], \$order_item['stock_returned'], \$order_units[(int) \$order_item_id]['refunded'] ?? 0)"), 'both line lists pass it, with the units refunded before sending');
+	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'], \$order_units[(int) \$order_item_id]['refunded'] ?? 0)"), 'both line lists pass it, with the units refunded before sending');
 	pg_assert_same(2, substr_count($view, "\$status != 'cancelled', \$order_units[(int) \$order_item_id]['refunded'] ?? 0)"), 'the contents of a set too');
 	pg_assert_same(1, substr_count($view, 'pg_orders_units_to_send('), 'the units are read once for the whole order');
 	pg_assert_true(strpos($view, '$order_units = pg_orders_units_to_send(') < strpos($view, 'if ($ship_to_exists == true) {'), 'also for lines without an address');
@@ -155,6 +155,7 @@ function test_stock_oversold_note_asks_for_the_units_still_needed()
 		'one refunded, none came in'                   => array(0, null, 1, array(0, 2)),
 		'nothing refunded, one missing'                => array(2, null, 0, array(2, 3)),
 		'everything refunded'                          => array(0, null, 3, ''),
+		'a restore could take one of three again'      => array(1, 2, 0, array(1, 3)),
 	);
 	$words = function (array $note) {
 		return lang(array('string' => '{var:1} of {var:2}', 'vars' => $note));
@@ -166,9 +167,9 @@ function test_stock_oversold_note_asks_for_the_units_still_needed()
 		$refunded = pg_units_to_send(array('type' => '', 'order_date' => $now - 86400), array($line), $now, 90)[7]['refunded'];
 		pg_assert_same($back, $refunded, $name . ': none was sent');
 
-		$fact = pg_order_view_stock_taken_fact((string) $taken, 3, '1', $returned, $refunded);
+		$fact = pg_order_view_stock_taken_fact((string) $taken, 3, '1', $refunded);
 		pg_assert_same(($note === '') ? '' : h(lang('Taken from stock')) . ': ' . h($words($note)), $fact, $name);
-		pg_assert_same('', pg_order_view_stock_taken_fact('0', 3, '0', $returned, $refunded), $name . ': no longer tracked');
+		pg_assert_same('', pg_order_view_stock_taken_fact('0', 3, '0', $refunded), $name . ': no longer tracked');
 
 		// The same units in sets, two in each; the second part has all.
 		$parts = array(

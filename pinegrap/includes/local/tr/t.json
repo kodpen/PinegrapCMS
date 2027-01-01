@@ -13301,6 +13301,7 @@
     "These go onto the cart": "Bunlar sepete eklenecek",
     "These goods count as kept by the shop, so they cannot be returned again.": "Bu ürünler mağazada kalmış sayılıyor, bu yüzden yeniden iade edilemez.",
     "These goods had not left the shop when they were refunded, so there is nothing to put into stock here.": "Bu ürünlerin parası iade edildiğinde ürünler mağazadan çıkmamıştı; bu yüzden burada stoğa eklenecek bir şey yok.",
+    "These goods went back into stock when the order was cancelled. If other goods came back, correct the stock by hand on the product's own screen.": "Bu ürünler sipariş iptal edildiğinde stoka döndü. Gelen ürünler başkaysa stoku ürünün kendi ekranında elle düzeltin.",
     "These hold rows on this site: {var:1}": "Bu sitede satır içerenler: {var:1}",
     "These hold whatever else is allowed. Turn one off only where this duty has to change it.": "Başka neye izin verilirse verilsin bunlar geçerlidir. Yalnızca bu görevin değiştirmesi gerekiyorsa birini kapatın.",
     "These image files can be embedded into any page or viewed in a slideshow using a photo gallery page.": "Bu görüntü dosyaları herhangi bir sayfaya gömülebilir veya bir fotoğraf galerisi sayfası kullanılarak bir slayt gösterisinde görüntülenebilir.",

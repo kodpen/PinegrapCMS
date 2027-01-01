@@ -334,7 +334,7 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
     $asks = false;
     $said = false;
     $tracked = false;
-    $settled = !array_diff(array_column($lines, 'state'), array('unsent', 'none'));
+    $settled = !array_diff(array_column($lines, 'state'), array('unsent', 'none', 'cancelled'));
 
     foreach ($lines as $line) {
         $asks = $asks || ($line['state'] === 'ask');

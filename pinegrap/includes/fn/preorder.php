@@ -883,18 +883,15 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
     $part_taken = ($taken === null) ? pg_schema_has('order_item_components', 'stock_taken') : $taken;
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
 
-    // Units a refund put back are not waited for; a cancel's put-back leaves
-    // nothing taken, and its lines wait again once the order is restored.
-    $has_all = function ($table, $asked) use ($taken) {
-        $has = "IFNULL(" . $table . ".stock_taken, 0)";
-
-        return (($taken === null) && pg_schema_has($table, 'stock_returned'))
-            ? "(" . $has . " >= " . $asked . " OR (" . $has . " > 0 AND " . $has . " + IFNULL(" . $table . ".stock_returned, 0) >= " . $asked . "))"
-            : $has . " >= " . $asked;
+    // stock_returned says nothing here: a restored order waits for the units
+    // its restore could not take again, and they stay in it.
+    $has_all = function ($table, $asked) {
+        return "IFNULL(" . $table . ".stock_taken, 0) >= " . $asked;
     };
 
-    // Nor are units refunded before they came: the line has its goods once the
-    // others are here. A caller that names $taken counts them itself.
+    // Units refunded before they were sent are not waited for, put back or
+    // never here: the line has its goods once the others are. A caller that
+    // names $taken counts them itself.
     $has_rest = function ($product, $table, $asked, $each) use ($taken) {
         $rest = ($taken === null) ? pg_order_line_has_rest_sql('order_items', $table . '.stock_taken', $asked, $each) : '';
 
