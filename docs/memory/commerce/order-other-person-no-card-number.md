@@ -16,7 +16,7 @@ module: order_tax_number
 - A number typed at the checkout or written by staff, whatever the names say; what stands on an order placed before. The card's number left standing in a billing page's box under another name was sent by the buyer, so it counts as typed.
 - The ERP account such an order opens is the customer's own, with the card's name and number. Its automatic invoice waits for the staff, also with "Only for buyers with a tax number" on (#24028).
 - A known limit: "Issue the Invoice" pressed by hand still writes the document to that account, the card's owner, with their number. The documents card shows the name on the order and the account it goes to.
-- A renewal copies the first order's empty number with the name, so it goes by none too. The VAT check of a reverse charge still asks about the card's id (`order-own-tax-number-papers.md`).
+- A renewal copies the first order's empty number with the name, so it goes by none too, and the VAT check of a reverse charge does not ask about the card's id (`subscriptions-renewal-other-person.md`).
 
 ## What when the card is renamed later?
 - An order without a number is compared with today's card, as it follows today's card for the number: a renamed card can take the number away from it, or give it. An order that keeps a number does not change.
