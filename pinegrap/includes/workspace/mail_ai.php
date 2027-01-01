@@ -284,7 +284,7 @@ function ws_mail_ai_list($asker, &$state, $args)
         $where .= ' AND ' . ws_mail_unread_sql((int) $asker['id'], ws_mail_read_floor((int) $asker['id']));
     }
 
-    $rows = (array) db_items("SELECT *, GREATEST(last_in_at, last_out_at) AS last_at FROM ws_mail_conversations WHERE " . $where . "
+    $rows = (array) db_items("SELECT *, " . ws_mail_last_at_sql() . " AS last_at FROM ws_mail_conversations WHERE " . $where . "
         ORDER BY last_at DESC, id DESC LIMIT " . $limit);
 
     $unread = array();
@@ -295,6 +295,7 @@ function ws_mail_ai_list($asker, &$state, $args)
 
     $boxes = array();
     $out = array();
+    $outs = ws_mail_answer_outs(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $box_id = (int) $row['box_id'];
@@ -304,7 +305,7 @@ function ws_mail_ai_list($asker, &$state, $args)
             $boxes[$box_id] = $box ? (string) $box['name'] : '';
         }
 
-        $out[] = ws_mail_ai_conversation_present($row, $boxes[$box_id], $unread[(int) $row['id']] ?? null);
+        $out[] = ws_mail_ai_conversation_present($row, $boxes[$box_id], $unread[(int) $row['id']] ?? null, $outs[(int) $row['id']] ?? array());
         ws_ai_seen_add($state, '<#channel:' . (int) $row['channel_id'] . '> ' . ws_mail_ai_card_tag($row));
         ws_ai_seen_record($state, 'mail_state', (int) $row['id']);
     }
@@ -322,11 +323,11 @@ function ws_mail_ai_list($asker, &$state, $args)
  * @param array     $row      ws_mail_conversations row (last_at optional)
  * @param string    $box_name
  * @param bool|null $unread   null before the read marks are kept
+ * @param array[]   $outs     the conversation's ws_mail_answer_outs()
  * @return array
  */
-function ws_mail_ai_conversation_present($row, $box_name, $unread = null)
+function ws_mail_ai_conversation_present($row, $box_name, $unread = null, $outs = array())
 {
-    $last = max((int) ($row['last_in_at'] ?? 0), (int) ($row['last_out_at'] ?? 0));
     $holder = (int) ($row['assignee_id'] ?? 0);
 
     return array(
@@ -340,9 +341,10 @@ function ws_mail_ai_conversation_present($row, $box_name, $unread = null)
         'holder'   => ($holder > 0) ? '<@user:' . $holder . '>' : '',
         'unread'   => ($unread === null) ? null : (bool) $unread,
         // As the card says it (ws_mail_card_answered_html()): one the
-        // customer wrote to again after an answer still waits for one.
-        'answered' => ((int) ($row['last_out_at'] ?? 0) > (int) ($row['last_in_at'] ?? 0)),
-        'last_at'  => ws_mail_ai_time($last),
+        // customer wrote to again after an answer still waits for one, and
+        // one whose answer did not leave has none.
+        'answered' => ((int) ($row['last_out_at'] ?? 0) > (int) ($row['last_in_at'] ?? 0)) && ws_mail_card_answer_left($outs, (int) ($row['last_in_at'] ?? 0)),
+        'last_at'  => ws_mail_ai_time(ws_mail_last_at($row)),
     );
 }
 
@@ -382,7 +384,8 @@ function ws_mail_ai_read($asker, &$state, $args)
     ws_ai_seen_add($state, '<#channel:' . (int) $conversation['channel_id'] . '> ' . ws_mail_ai_card_tag($conversation));
     ws_ai_seen_record($state, 'mail_state', (int) $conversation['id']);
 
-    $out = ws_mail_ai_conversation_present($conversation, $box ? (string) $box['name'] : '', $unread[(int) $conversation['id']] ?? null);
+    $out = ws_mail_ai_conversation_present($conversation, $box ? (string) $box['name'] : '', $unread[(int) $conversation['id']] ?? null,
+        ws_mail_answer_outs(array((int) $conversation['id']))[(int) $conversation['id']] ?? array());
     $out['mails'] = $fitted['mails'];
     $out['earlier_left_out'] = $fitted['left_out'] + max(0, (int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE conversation_id = '" . (int) $conversation['id'] . "' AND " . ws_mail_drafts_excluded_sql()) - count($items));

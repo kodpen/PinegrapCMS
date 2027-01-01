@@ -1265,6 +1265,9 @@ function ws_mail_phone_resend($viewer, $item)
 
     $item['send_state'] = 'queued';
 
+    // The customer is answered now, not when it was written.
+    ws_mail_answer_leaves($item, $now);
+
     return array('ok' => true, 'error' => '', 'detail' => '',
         'state' => ws_mail_phone_dispatch($item, $target['conversation'], (int) $item['outbox_id'], $now, $again['send']));
 }

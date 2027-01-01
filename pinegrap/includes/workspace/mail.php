@@ -1404,19 +1404,7 @@ function ws_mail_items_map($rows)
             }
         }
 
-        $outs = array();
-
-        if ($answered) {
-            $reads = ws_mail_send_ready();
-
-            foreach ((array) db_items("SELECT conversation_id, user_id, created_at" . ($reads ? ', send_state, sent_at' : '') . " FROM ws_mail_items
-                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out'
-                    AND " . ws_mail_drafts_excluded_sql() . "
-                ORDER BY id DESC") as $out) {
-                $outs[(int) $out['conversation_id']][] = $out;
-            }
-        }
-
+        $outs = ws_mail_answer_outs($answered);
         $left = array();
         $writers = array();
 
@@ -1425,7 +1413,7 @@ function ws_mail_items_map($rows)
 
             foreach ($mails as $mail) {
                 // A mail that did not leave answered nobody.
-                if (((int) $mail['user_id'] > 0) && ((string) ($mail['send_state'] ?? '') !== 'failed') && function_exists('ws_person_name')) {
+                if (((int) $mail['user_id'] > 0) && !ws_mail_refused($mail) && function_exists('ws_person_name')) {
                     $writers[$conversation_id] = ws_person_name((int) $mail['user_id']);
                     break;
                 }
@@ -1524,11 +1512,60 @@ function ws_mail_card_excerpt($text, $lines = 8, $chars = 600)
 }
 
 /**
+ * Whether a written mail or message did not leave. A WhatsApp or SMS answer
+ * whose outcome nobody knows is failed too, but keeps in sent_at when it may
+ * have left (pg_whatsapp_reply_outcome_change()); that is no refusal. Pure.
+ *
+ * @param array $item ws_mail_items row, no draft
+ * @return bool
+ */
+function ws_mail_refused($item)
+{
+    return ((string) ($item['send_state'] ?? '') === 'failed') && ((int) ($item['sent_at'] ?? 0) <= 0);
+}
+
+/**
+ * ws_mail_refused() of ws_mail_items in SQL. Pure.
+ *
+ * @return string
+ */
+function ws_mail_refused_sql()
+{
+    return "(send_state = 'failed' AND sent_at = 0)";
+}
+
+/**
+ * The outgoing mails of some conversations, newest first and without the
+ * drafts, for ws_mail_card_answer_left().
+ *
+ * @param int[] $conversation_ids
+ * @return array conversation id => rows (conversation_id, user_id, created_at, send_state, sent_at)
+ */
+function ws_mail_answer_outs($conversation_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $conversation_ids));
+    $outs = array();
+
+    if (!$ids) {
+        return $outs;
+    }
+
+    foreach ((array) db_items("SELECT conversation_id, user_id, created_at" . (ws_mail_send_ready() ? ', send_state, sent_at' : '') . " FROM ws_mail_items
+        WHERE conversation_id IN (" . implode(',', $ids) . ") AND direction = 'out'
+            AND " . ws_mail_drafts_excluded_sql() . "
+        ORDER BY id DESC") as $out) {
+        $outs[(int) $out['conversation_id']][] = $out;
+    }
+
+    return $outs;
+}
+
+/**
  * Whether anything reached the customer after their newest mail, for the
- * card's "Answered". A mail that opened its conversation and could not leave
- * keeps the conversation's last_out_at, so the times alone say nothing about
- * it. Only a mail known to have failed takes the mark away: rows no longer
- * kept do not. Pure.
+ * card's "Answered" and the assistant's answered. An older conversation may
+ * still hold the last_out_at of a mail that could not leave, so the times
+ * alone say nothing about it. Only a mail known to have failed takes the
+ * mark away: rows no longer kept do not. Pure.
  *
  * @param array[] $outs       the conversation's outgoing ws_mail_items rows, no drafts
  * @param int     $last_in_at the customer's newest mail, 0 for none
@@ -1539,15 +1576,13 @@ function ws_mail_card_answer_left($outs, $last_in_at)
     $failed = false;
 
     foreach ((array) $outs as $out) {
-        $state = (string) ($out['send_state'] ?? '');
-
         if (max((int) ($out['created_at'] ?? 0), (int) ($out['sent_at'] ?? 0)) <= (int) $last_in_at) {
             continue;
         }
 
-        if ($state === 'failed') {
+        if (ws_mail_refused($out)) {
             $failed = true;
-        } elseif (((int) ($out['user_id'] ?? 0) > 0) || ($state === 'external')) {
+        } elseif (((int) ($out['user_id'] ?? 0) > 0) || ((string) ($out['send_state'] ?? '') === 'external')) {
             return true;
         }
     }
