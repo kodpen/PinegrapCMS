@@ -823,6 +823,7 @@
     "In an old industrial quarter by the water": "In einem alten Industrieviertel am Wasser",
     "In analysis": "In Analyse",
     "In appeal": "Im Widerspruch",
+    "In bundles: {var:1}; each holds its place even when its goods are already here.": "In Bundles: {var:1}; jedes Stück behält seinen Platz, auch wenn die Ware schon da ist.",
     "In cash {var:1} is rounded to {var:2}; the difference is booked as cash rounding.": "Bar wird {var:1} auf {var:2} gerundet; die Differenz wird als Barrundung gebucht.",
     "In catalogue approval": "In Katalogfreigabe",
     "In centimetres, if you know it.": "In Zentimetern, falls bekannt.",

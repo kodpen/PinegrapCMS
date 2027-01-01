@@ -221,6 +221,44 @@ function test_preorder_limit_sold_keeps_what_was_not_handed_over()
 	pg_assert_same(1, $sold(16, array($waits + array('ship_to' => 5))), 'neither opened nor sent');
 }
 
+// A part of a set keeps its place whatever it took from the stock: goods that
+// came in early would else let more be sold than the limit says.
+function test_preorder_limit_sold_counts_every_part_of_a_set()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec('CREATE TABLE products (id INT, bundle INT)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT, stock_taken INT)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
+	$db->exec('INSERT INTO products VALUES (12, 0), (14, 1)');
+	$db->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete')");
+	// 30 sets with one shirt each, and 30 shirts alone.
+	$db->exec("INSERT INTO order_items VALUES (1, 1, 14, 30, 0, '2026-11-20', NULL), (2, 2, 12, 30, 0, '2026-11-20', 0)");
+	$db->exec('INSERT INTO order_item_components VALUES (1, 12, 1, NULL)');
+
+	$sold = function ($today) use ($db) {
+		return array_map(function ($query) use ($db) {
+			return (int) $db->query(str_replace('GREATEST(', 'MAX(', $query))->fetchColumn();
+		}, pg_preorder_sold_sql(12, $today, array('parts' => true)));
+	};
+
+	pg_assert_same(array(30, 30), $sold('2026-11-10'));
+
+	// 40 come in early: the older order takes 30 of them, the other 10.
+	$db->exec('UPDATE order_item_components SET stock_taken = 30');
+	$db->exec('UPDATE order_items SET stock_taken = 10 WHERE id = 2');
+	pg_assert_same(array(30, 30), $sold('2026-11-10'), 'the goods are here, the places are still taken');
+	pg_assert_same(40, pg_preorder_units_left(100, array_sum($sold('2026-11-10')), 0));
+
+	$db->exec('UPDATE order_items SET shipped_quantity = quantity WHERE id = 1');
+	pg_assert_same(array(30, 30), $sold('2026-11-10'), 'sent before its day: the same pre-order');
+	pg_assert_same(array(30, 0), $sold('2026-11-25'), 'sent, and its day has come: an earlier one');
+
+	$db->exec("UPDATE orders SET status = 'cancelled' WHERE id = 1");
+	pg_assert_same(array(30, 0), $sold('2026-11-10'), 'cancelled');
+}
+
 // How many of a product may be had: a bundle is stopped by its own limit and
 // by those of its products, whole bundles only.
 function test_preorder_limit_most()

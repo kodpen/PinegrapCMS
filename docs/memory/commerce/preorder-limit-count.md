@@ -9,7 +9,7 @@ module: preorder
 - A cancelled order, a returned unit and one refunded by lines before sending give their place back; a unit both returned and refunded counts once.
 - A line whose own day has passed AND that was sent (or whose access opened) belongs to an earlier pre-order: a date moved later keeps the unsent lines counted, and a second pre-order after everything was sent starts empty.
 - Goods that come in free no place, for a line sold alone as for a part of a set: a limit of 100, 30 sets and 30 alone, 40 pieces early, 40 are left (#24160). Symptom before: 70 were left, a run of 100 could sell 130.
-- Architect (2027-01-01): every part of a set sold ahead counts, `order_item_components.stock_taken` is not subtracted. Limit of it: nothing stored tells a part that came from the stock at the sale from goods that came in later, so a part taken from the stock holds a place of a pre-order started before its set is sent. The shop sells fewer, never too many.
+- Architect (2027-01-01): every part of a set sold ahead counts, `order_item_components.stock_taken` is not subtracted. Limit of it: nothing stored tells a part that came from the stock at the sale from goods that came in later, so a part taken from the stock holds a place of a pre-order of it started later, until its set was sent and its day has passed. The shop sells fewer, never too many.
 - Left as it is: a second pre-order started before the first one's day still counts the sent lines; a line sent after its old day, while the date was moved, stops counting.
 
 ## When does `order_items.access_from` say "handed over"?

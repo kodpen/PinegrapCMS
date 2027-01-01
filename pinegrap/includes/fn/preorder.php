@@ -1404,8 +1404,10 @@ function pg_preorder_line_opened_sql()
 /**
  * The queries that count the units of a product sold on pre-order, one
  * number each: the placed lines of the product that keep a pre-order date,
- * and the units of it inside the bundles sold that way, less what those took
- * from stock. A cancelled order, a returned unit and one refunded by lines
+ * and the units of it inside the bundles sold that way. Goods that came in for
+ * a bundle give no place back: stock_taken holds them and what came from the
+ * stock at the sale alike, so it is not subtracted, and fewer are sold rather
+ * than too many. A cancelled order, a returned unit and one refunded by lines
  * before it was sent give their place back; a unit named by a return and by a
  * refund counts once. A line whose day has come and that was sent, or whose access opened, belongs
  * to an earlier pre-order and is left out (pg_preorder_line_opened_sql()).
@@ -1457,7 +1459,7 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
     // Through the bundles' lines, which have an index on the product;
     // order_item_components has none.
     if (!empty($has['parts'])) {
-        $sql[] = "SELECT IFNULL(SUM(GREATEST(0, CAST(order_item_components.quantity AS SIGNED) * " . $units . " - CAST(IFNULL(order_item_components.stock_taken, 0) AS SIGNED))), 0)
+        $sql[] = "SELECT IFNULL(SUM(CAST(order_item_components.quantity AS SIGNED) * " . $units . "), 0)
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
@@ -1477,22 +1479,35 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
  */
 function pg_preorder_sold($product_id)
 {
+    return array_sum(pg_preorder_sold_counts($product_id));
+}
+
+/**
+ * pg_preorder_sold() in its two parts: the units sold alone and those inside
+ * bundles.
+ *
+ * @param  int $product_id
+ * @return array array(alone => int, bundles => int)
+ */
+function pg_preorder_sold_counts($product_id)
+{
+    $counts = array('alone' => 0, 'bundles' => 0);
+
     if (((int) $product_id <= 0) || !pg_preorder_limit_ready()) {
-        return 0;
+        return $counts;
     }
 
-    $sold = 0;
-
-    foreach (pg_preorder_sold_sql($product_id, pg_preorder_today(), array(
+    $queries = pg_preorder_sold_sql($product_id, pg_preorder_today(), array(
         'returns' => pg_returns_ready(),
         'refunds' => pg_schema_has('order_refunds', 'notes'),
-        'parts'   => pg_bundles_ready() && pg_schema_has('order_item_components', 'stock_taken'),
+        'parts'   => pg_bundles_ready(),
         'access'  => pg_preorder_access_ready(),
-    )) as $query) {
-        $sold += (int) db_value($query);
-    }
+    ));
 
-    return $sold;
+    $counts['alone'] = (int) db_value($queries[0]);
+    $counts['bundles'] = isset($queries[1]) ? (int) db_value($queries[1]) : 0;
+
+    return $counts;
 }
 
 /**
