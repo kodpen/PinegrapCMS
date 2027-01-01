@@ -97,4 +97,5 @@ function test_order_contact_gone_is_asked()
 	pg_assert_contains("\$order['contact_id'] = pg_order_contact_there((int) \$order['id'])", pg_test_function_source('pg_subscription_renewal_order_write'), 'a renewal');
 	pg_assert_contains("'contact_id'       => pg_order_contact_there((int) \$order['id'])", pg_test_function_source('pg_order_follow_columns'), 'an order that follows another');
 	pg_assert_contains("'contact_id'       => (int) \$written['contact_id']", pg_test_function_source('pg_order_follow_complete'), 'and its completion');
+	pg_assert_contains('pg_order_contact_there($order_id)', pg_test_function_source('pg_order_restore_cancelled_locked'), 'a cancelled order restored');
 }
