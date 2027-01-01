@@ -12,6 +12,9 @@
  *   parent, the byte offsets of its variation rows, found in one pass.
  * - A variation whose parent is not in the file is an item that fails with
  *   its reason; a grouped or external product one that is skipped.
+ * - A variation that leaves an attribute empty stands for any value of it:
+ *   it becomes one variant for each value its parent lists
+ *   (pg_import_woocommerce_variants()).
  * - Prices go through the product import's cell reader
  *   (pg_products_import_price_cents()): a sale price is the price and the
  *   regular price above it the compare-at price.
@@ -30,6 +33,12 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// The variants a product may come to by its rows with an empty attribute: as
+// many as POST /product-groups/variant-sets takes.
+if (!defined('PG_IMPORT_VARIANTS_MAX')) {
+    define('PG_IMPORT_VARIANTS_MAX', 250);
 }
 
 /**
@@ -1000,7 +1009,7 @@ function pg_import_woocommerce_stock_note($rows)
 
 /**
  * The option pairs of a variation: axis name => value, in the order of its
- * attribute columns. Pure.
+ * attribute columns, '' for any value; "\," is a comma in the value. Pure.
  *
  * @param array $row
  * @return array<string,string>
@@ -1013,11 +1022,297 @@ function pg_import_woocommerce_options($row)
         $axis = trim($row['attribute ' . $number . ' name']);
 
         if ($axis !== '') {
-            $options[$axis] = trim((string) ($row['attribute ' . $number . ' value(s)'] ?? ''));
+            $options[$axis] = trim(str_replace('\\,', ',', (string) ($row['attribute ' . $number . ' value(s)'] ?? '')));
         }
     }
 
     return $options;
+}
+
+/**
+ * The attributes of a parent's row with the values it lists: the name in
+ * lower case => array(name, lower-case value => value). Pure.
+ *
+ * @param array $row
+ * @return array<string,array{name:string,values:array<string,string>}>
+ */
+function pg_import_woocommerce_listed($row)
+{
+    $listed = array();
+
+    for ($number = 1; isset($row['attribute ' . $number . ' name']); $number++) {
+        $axis = trim($row['attribute ' . $number . ' name']);
+
+        if ($axis === '') {
+            continue;
+        }
+
+        $values = array();
+
+        foreach (pg_import_woocommerce_list($row['attribute ' . $number . ' value(s)'] ?? '') as $value) {
+            $values += array(mb_strtolower($value) => $value);
+        }
+
+        $listed += array(mb_strtolower($axis) => array('name' => $axis, 'values' => $values));
+    }
+
+    return $listed;
+}
+
+/**
+ * The options of every variation in the parent's spelling. An attribute one
+ * of them has and another has not is an empty one there. Pure.
+ *
+ * @param array[] $options pg_import_woocommerce_options() of each variation
+ * @param array   $listed  pg_import_woocommerce_listed()
+ * @return array[]
+ */
+function pg_import_woocommerce_spelled($options, $listed)
+{
+    $axes = array();
+
+    foreach ($options as $index => $pairs) {
+        $options[$index] = array();
+
+        foreach ($pairs as $axis => $value) {
+            $own = $listed[mb_strtolower($axis)] ?? array('name' => $axis, 'values' => array());
+            $axes += array(mb_strtolower($axis) => $own['name']);
+            $options[$index][$axes[mb_strtolower($axis)]] = (string) ($own['values'][mb_strtolower($value)] ?? $value);
+        }
+    }
+
+    foreach ($options as $index => $pairs) {
+        $options[$index] = $pairs + array_fill_keys(array_values($axes), '');
+    }
+
+    return $options;
+}
+
+/**
+ * Every combination a row stands for: its own options with each value the
+ * parent lists in the place of an empty one. Pure.
+ *
+ * @param array $options
+ * @param array $listed pg_import_woocommerce_listed()
+ * @return array[]
+ */
+function pg_import_woocommerce_combinations($options, $listed)
+{
+    $combinations = array($options);
+
+    foreach (array_keys($options, '', true) as $axis) {
+        $next = array();
+
+        foreach ($combinations as $combination) {
+            foreach ($listed[mb_strtolower($axis)]['values'] as $value) {
+                $combination[$axis] = $value;
+                $next[] = $combination;
+            }
+        }
+
+        $combinations = $next;
+    }
+
+    return $combinations;
+}
+
+/**
+ * The SKU of a variant opened from a row: the row's with the values the row
+ * left empty ("TEE-RED-Extra-Large"), so it is the same in every run. One
+ * that is taken in its product or longer than a SKU may be ends in six
+ * characters told from those values. Pure.
+ *
+ * @param string   $sku
+ * @param string[] $values
+ * @param array    $taken  lower-case SKU => anything
+ * @return string
+ */
+function pg_import_woocommerce_opened_sku($sku, $values, $taken = array())
+{
+    $code = $sku . '-' . preg_replace('/[\s,]+/u', '-', implode('-', $values));
+
+    if ((mb_strlen($code) > 100) || isset($taken[mb_strtolower($code)])) {
+        $code = mb_substr($code, 0, 93) . '-' . substr(md5(mb_strtolower(json_encode(array_values($values)))), 0, 6);
+    }
+
+    return $code;
+}
+
+/**
+ * The variants of a variable product. A row that leaves an attribute empty
+ * ("any size" in the old shop) becomes one for each value the parent lists,
+ * every combination when it leaves several. A combination belongs to the row
+ * that names the most values, then to the first in the file; one whose own
+ * row is left out for its price is not sold at another row's. Pure but for
+ * the price reader.
+ *
+ * @param array   $row      the parent's row
+ * @param array[] $children its variation rows
+ * @param array   $parent   the parent's item data
+ * @return array{variants:array[],rows:array[],notes:string[]} rows: those a
+ *               variant came of, without a stock that was not taken
+ */
+function pg_import_woocommerce_variants($row, $children, $parent)
+{
+    $listed = pg_import_woocommerce_listed($row);
+    $options = pg_import_woocommerce_spelled(array_map('pg_import_woocommerce_options', $children), $listed);
+    $variants = array();
+    $order = array();
+
+    foreach ($children as $index => $child) {
+        $variants[$index] = pg_import_woocommerce_variant($child, $parent, $options[$index]);
+        $order[$index] = array(count(array_keys($options[$index], '', true)), $index);
+    }
+
+    sort($order);
+
+    $made = array();
+    $notes = array();
+    $taken = array();
+    $skus = array();
+    $count = 0;
+    $opened = array(0, 0);
+    $shared = array('stock' => array(), 'barcode' => array());
+
+    foreach ($order as list($empty, $index)) {
+        $variant = $variants[$index];
+        $unlisted = array();
+        $total = 1;
+
+        foreach (array_keys($options[$index], '', true) as $axis) {
+            $values = count($listed[mb_strtolower($axis)]['values'] ?? array());
+            $total *= $values;
+
+            if ($values === 0) {
+                $unlisted[] = $axis;
+            }
+        }
+
+        if (($variant['error'] === '') && $unlisted) {
+            $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: it names no value for {var:2}, and its product lists none.', 'vars' => array($variant['name'], implode(', ', $unlisted))));
+        }
+
+        $free = array();
+
+        // Above the limit the combinations are not even written down.
+        if (($variant['error'] === '') ? (($empty === 0) || ($total <= PG_IMPORT_VARIANTS_MAX)) : ($empty === 0)) {
+            foreach (pg_import_woocommerce_combinations($options[$index], $listed) as $combination) {
+                $key = $combination;
+                ksort($key);
+                $key = mb_strtolower(json_encode($key, JSON_UNESCAPED_UNICODE));
+
+                if (!isset($taken[$key])) {
+                    $free[$key] = $combination;
+                }
+            }
+
+            if (($variant['error'] === '') && !$free) {
+                $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: other variations of the product stand for the same values.', 'vars' => array($variant['name'])));
+            }
+        }
+
+        if (($variant['error'] === '') && ($empty > 0) && (!$free || ($count + count($free) > PG_IMPORT_VARIANTS_MAX))) {
+            $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: it stands for any value of an attribute, and with all of them the product would have more than {var:2} variants.', 'vars' => array($variant['name'], PG_IMPORT_VARIANTS_MAX)));
+            $free = array();
+        }
+
+        $taken += $free;
+
+        if ($variant['error'] !== '') {
+            $notes[$index] = $variant['error'];
+            continue;
+        }
+
+        unset($variant['error']);
+        $count += count($free);
+
+        if ($empty === 0) {
+            $variant['opened_skus'] = pg_import_woocommerce_opened_skus($variant['sku'], $variant['options']);
+            $skus[mb_strtolower($variant['sku'])] = true;
+            $made[$index] = array($variant);
+            continue;
+        }
+
+        $opened[0]++;
+        $opened[1] += count($free);
+
+        // One count or barcode of several variants is none's own.
+        if (count($free) > 1) {
+            if ($variant['stock'] > 0) {
+                $shared['stock'][$index] = $variant['name'] . ': ' . $children[$index]['stock'];
+                $variant['stock'] = null;
+                $children[$index]['stock'] = '';
+            }
+
+            if ($variant['barcode'] !== '') {
+                $shared['barcode'][$index] = $variant['name'] . ': ' . $variant['barcode'];
+                $variant['barcode'] = '';
+            }
+        }
+
+        foreach ($free as $key => $combination) {
+            $sku = pg_import_woocommerce_opened_sku($variant['sku'], array_diff_key($combination, array_filter($options[$index], 'strlen')), $skus);
+            $skus[mb_strtolower($sku)] = true;
+            $made[$index][] = array_merge($variant, array(
+                'sku'        => $sku,
+                'source_key' => mb_substr($variant['source_key'], 0, 170) . ':' . substr(md5($key), 0, 12),
+                'name'       => $parent['name'] . ' - ' . implode(', ', $combination),
+                'options'    => $combination,
+            ));
+        }
+    }
+
+    ksort($made);
+    ksort($notes);
+
+    if ($opened[0] > 0) {
+        $notes[] = lang(array('string' => 'Variations for any value of an attribute: {var:1}. They became {var:2} variants, one for each value the product lists, each with its own SKU.', 'vars' => $opened));
+    }
+
+    if ($shared['stock']) {
+        ksort($shared['stock']);
+        $notes[] = lang(array('string' => 'One stock stood for several variants in the old shop ({var:1}): here each is counted by itself. Until you enter its count, a variant is not tracked and can be ordered without a limit.', 'vars' => array(implode('; ', $shared['stock']))));
+    }
+
+    if ($shared['barcode']) {
+        ksort($shared['barcode']);
+        $notes[] = lang(array('string' => 'One barcode stood for several variants in the old shop and was not kept ({var:1}): give each variant its own.', 'vars' => array(implode('; ', $shared['barcode']))));
+    }
+
+    return array(
+        'variants' => $made ? array_merge(...array_values($made)) : array(),
+        'rows'     => array_values(array_intersect_key($children, $made)),
+        'notes'    => array_values($notes),
+    );
+}
+
+/**
+ * The SKUs a variation that names every value was given if an earlier file
+ * left one or more of them empty: the writer finds that variant by them. None
+ * for more than four attributes. Pure.
+ *
+ * @param string $sku
+ * @param array  $options
+ * @return string[]
+ */
+function pg_import_woocommerce_opened_skus($sku, $options)
+{
+    $values = array_values($options);
+    $skus = array();
+
+    for ($mask = 1; (count($values) <= 4) && ($mask < (1 << count($values))); $mask++) {
+        $left = array();
+
+        foreach ($values as $place => $value) {
+            if ($mask & (1 << $place)) {
+                $left[] = $value;
+            }
+        }
+
+        $skus[] = pg_import_woocommerce_opened_sku($sku, $left);
+    }
+
+    return $skus;
 }
 
 /**
@@ -1144,24 +1439,11 @@ function pg_import_woocommerce_item($row, $children, $line)
     $counted = ($data['type'] === 'simple') ? array($row) : array();
 
     if ($data['type'] === 'variable') {
-        foreach ($children as $child) {
-            $variant = pg_import_woocommerce_variant($child, $data);
-
-            if ($variant['error'] !== '') {
-                $data['notes'][] = $variant['error'];
-                continue;
-            }
-
-            foreach (array_keys($variant['options']) as $axis) {
-                if (!in_array($axis, $data['axes'], true)) {
-                    $data['axes'][] = $axis;
-                }
-            }
-
-            unset($variant['error']);
-            $data['variants'][] = $variant;
-            $counted[] = $child;
-        }
+        $read = pg_import_woocommerce_variants($row, $children, $data);
+        $data['notes'] = array_merge($data['notes'], $read['notes']);
+        $data['variants'] = $read['variants'];
+        $data['axes'] = $read['variants'] ? array_keys($read['variants'][0]['options']) : array();
+        $counted = $read['rows'];
 
         if (!$data['variants'] && ($data['error'] === '')) {
             $data['error'] = lang('None of its variations can be imported.');
@@ -1183,10 +1465,11 @@ function pg_import_woocommerce_item($row, $children, $line)
  * pairs; 'error' says why it is left out. Pure but for the price reader.
  *
  * @param array $row
- * @param array $parent the parent's item data
+ * @param array $parent  the parent's item data
+ * @param array $options its options, '' for any value
  * @return array
  */
-function pg_import_woocommerce_variant($row, $parent)
+function pg_import_woocommerce_variant($row, $parent, $options)
 {
     $money = pg_import_woocommerce_money($row);
     $label = ($row['name'] !== '') ? $row['name'] : $row['sku'];
@@ -1200,7 +1483,7 @@ function pg_import_woocommerce_variant($row, $parent)
         'compare_at' => ($money['price'] !== null) ? $money['compare_at'] : $parent['compare_at'],
         'stock'      => pg_import_woocommerce_stock($row),
         'images'     => pg_import_woocommerce_list($row['images']),
-        'options'    => pg_import_woocommerce_options($row),
+        'options'    => $options,
         'error'      => '',
         'barcode'    => (string) ($row['gtin, upc, ean, or isbn'] ?? ''),
     ) + pg_import_woocommerce_measures($row) + pg_import_woocommerce_sale($row, $parent);
@@ -1209,8 +1492,7 @@ function pg_import_woocommerce_variant($row, $parent)
         $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: {var:2}', 'vars' => array($label, $money['refused'])));
     } elseif ($variant['price'] === null) {
         $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: it has no price.', 'vars' => array($label)));
-    } elseif (!$variant['options'] || in_array('', $variant['options'], true)) {
-        // "Any" value: one row stands for several, which a variant set has no row for.
+    } elseif (!$variant['options']) {
         $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: it does not name a value for every attribute.', 'vars' => array($label)));
     }
 

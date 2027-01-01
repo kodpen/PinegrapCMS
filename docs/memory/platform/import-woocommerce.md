@@ -20,7 +20,7 @@ module: importers
 - Categories (`A > B, C`, `\,` a comma in a name) → browse groups found by name (short description or name) under their parent, else made with `pg_catalog_group_create()`, starting at the mapped `product_group` (else the top). A simple product is filed in each category's last group (none: the mapped group). Without a price it comes in switched off and the report says so: the old shop shows such a product and does not sell it, here it would be ordered for 0.
 
 ## How is a variable product written?
-- Variations whose SKU another product holds are left out with a note, as is one with an empty ("any") value; one left becomes a simple product named as its parent.
+- Variations whose SKU another product holds are left out with a note; one left becomes a simple product named as its parent. One with an empty ("any") value becomes several variants: `import-woocommerce-any-value.md`.
 - Attributes and options found by name / label, made when missing; `pg_catalog_variant_set_create()` with own prices (`price_manual`), base the lowest, parent = one category's group (else the mapped one): `import-set-one-category.md`, `price_source` import. A variation that was not published is switched off after.
 - The framework lists the first product; the writer adds `import_items` rows for the others (their own keys).
 
