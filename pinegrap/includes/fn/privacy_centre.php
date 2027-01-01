@@ -734,7 +734,7 @@ function pg_privacy_centre_rules_card(array $card)
                     <form method="post" action="privacy_centre.php">' . get_token_field() . '
                         <input type="hidden" name="action" value="rules_save">
                         <div class="pg-set-fold">' . $rows . '</div>
-                        <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, and anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, an order that waits for its invoice, and anyone with an open order or return, a running subscription, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
                         <div class="pg-field-help">' . h(lang('Customer conversations: the period counts from the last message. The messages go with the customer\'s name and address or number, the files and unsent drafts. The card stays in its channel with one line saying so, and the team\'s notes under it stay.') . ' ' . lang('A task made from a message keeps the text it was made with, and an assistant\'s answer the team asked for may quote the customer.')) . '</div>
 ' . (isset($shown['amazon_orders']) ? '
                         <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>' : '')
