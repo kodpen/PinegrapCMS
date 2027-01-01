@@ -125,6 +125,7 @@
 - agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour [decision: decisions-made-workspace-23.md]
 - ai-advisor-tokens-of-a-job.md: The advisor's tokens of a job's calls (usage.advisor_tokens): where the job keeps them without a column, and where its record and the API show them [decision: here]
 - ai-answer-language.md: The language an assistant answers in: the person's last request, read by ai_request_language.php and named last to the model; the panel's language only for a job with no person's words
+- ai-buttons-share-the-places.md: A pressed AI button takes one of the site's three places for a request that waits for a model (pg_ai_press()) or is refused at once; flows and jobs wait for their next round (#24317)
 - ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one [decision: decisions-made-product-127.md]
 - ai-read-file.md: Pinegrap AI reads a message's file with read_file (text, Office, PDF as a file part), within the asker's rights and size limits; its answer is sent back once when the request's files were never read
 - ai-reads-hunt.md: Bug hunt of what Pinegrap AI reads (read_site, read_module, read_file, pictures, channel tools), 2026-12-22 (#17553): eight faults fixed, what read clean, what was left
@@ -450,7 +451,7 @@
 - assistant-work-list-true-rows.md: What a proposing call leaves on the work list of an assistant's answer: "Prepared a proposal" only where one was, "Proposal not made" for a refused one, no row for rules (#22588)
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
 - assistants-pane-hunt.md: Bug hunt of the assistants pane, the permission window with its four stops and the row Do not touch (2026-12-31): what was fixed, what read clean, what was left
-- assistants-waited-for-at-once.md: At most three web requests wait for Pinegrap AI, a model assistant or an MCP agent at a time (WS_RUN_SLOTS, run_lock.php), so a small host's five PHP workers are never all taken; what happens past it
+- assistants-waited-for-at-once.md: At most three web requests wait for Pinegrap AI, a model assistant, an MCP agent or a pressed AI button at a time (WS_RUN_SLOTS, run_lock.php), so a small host's five PHP workers are never all taken
 - automatic-emails-as-flows-hunt.md: Bug hunt of the seven automatic e-mails kept and edited as flows (2027-01-01): an SMS box added, two flows, a pause, the owner disabled, the survey beside the review; fixed, read clean, left
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line [decision: here]

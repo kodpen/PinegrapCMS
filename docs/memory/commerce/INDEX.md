@@ -565,6 +565,7 @@
 - geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address limit of 200 characters, what read clean against both public references, what was left [decision: decisions-made-product-258.md]
 - gift-card-balance-edit.md: Edit Gift Card writes the balance only over the one it opened with, the notes and date only over the notes it opened with; why, and what a stale save sees
 - gift-card-code-in-site-log.md: Site Log lines name a gift card by its last four characters (pg_gift_card_log_code()), never the full spendable code.
+- gift-card-delivery-date.md: A gift card's Delivery Date in the designed cart: a past or unreadable date is refused with the express order's sentence and stays in its box, today and blank send the card at once (#24328) [decision: here]
 - gift-card-email-variables.md: The product screen's Email Gift Card variable buttons (^^code^^, ^^amount^^ …): where the list lives, how it stays in step with the sender (#4449), what ^^amount^^ prints, the starter dumps' texts
 - gift-card-issued-value.md: The balance of a gift card an order issues is the line's price turned into base minor units at the order's rate (pg_order_gift_card_value()); a market order wrote the foreign price as base units
 - gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267 [decision: here]

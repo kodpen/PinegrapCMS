@@ -1370,6 +1370,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-500.md: What does the card show when no assistant works? (owner, 2027-01-01, message 14494)
 - decisions-made-product-500.md: Which drawing was approved? (owner, 2027-01-01, message 14564)
 - decisions-made-product-500.md: Which two things of the drawing does the software not do today? (owner, 2027-01-01, question 14517, his yes in message 14564)
+- decisions-made-product-501.md: Is the record of which author is which account kept after 30 days? (owner, 2027-01-01, poll 711, message 14670)
 - decisions-made-product-51.md: Is a Pinegrap plugin published in Claude's directory? (owner, 2026-11-14, in the architect's window)
 - decisions-made-product-52.md: What does deleting a user do with the account's open store credit? (owner, 2026-11-14, channel message 2638)
 - decisions-made-product-52.md: May a store credit card whose account is gone be voided on Edit Gift Card? (architect, 2026-11-14, the owner's #6688 applied)
@@ -2351,6 +2352,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out
 - commerce/flow-mails-the-customer.md: When a live flow counts as mailing the customer of an event (pg_event_flow_mails()), a box whose page was deleted (#21133), who asks, what a run does with a binned page
 - commerce/four-tax-countries-hunt.md: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits
+- commerce/gift-card-delivery-date.md: A gift card's Delivery Date in the designed cart: a past or unreadable date is refused with the express order's sentence and stays in its box, today and blank send the card at once (#24328)
 - commerce/gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
 - commerce/gift-card-product-tax.md: The Taxable box of a gift card product: off on a new card (Add Product, products sheet), kept when sent, saved or duplicated, the sentence beside it, the Site health hint Taxed Gift Cards
@@ -3267,6 +3269,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/get-file-error-page-language.md: get_file.php's Secure Mode loop guard 500 page speaks one language, chosen without the database (config file's language, else the browser's), title and "Error:" label included
 - platform/get-file-served-types.md: Which content type get_file.php sends a stored file with, inline or as a download; .docx, .xlsx, .pptx and .csv always download; .json and .webmanifest are shown in place since #13082
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
+- platform/import-author-row-kept.md: Content import: the import_items row that says which author is which account stays while the account stands, so a later import's articles have their owner; when it goes [decision]
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
 - platform/import-page-heading.md: Content import: a page whose text has no h1 gets its name as the first heading (write_page.php); what counts as an h1, entities in a name, the design's header, an empty body
 - platform/import-pictures-left.md: Content import: how large a fetched file may be (its own limit, not PHP's upload limit), a text with more pictures than one step holds, what the report says of pictures left at the old address

@@ -278,6 +278,7 @@
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
 - import-author-name.md: Content import: how an author's name of the old site stays on the articles - a contact without an address behind the disabled account, which name it takes, deletion and undo
+- import-author-row-kept.md: Content import: the import_items row that says which author is which account stays while the account stands, so a later import's articles have their owner; when it goes [decision] [decision: decisions-made-product-501.md]
 - import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Cannot be placed", how it knows a comment's post, and which refusals only the run can know
 - import-check-groups.md: Content import: the check's groups New, Already here and Cannot be placed, the reasons with names, and the one function per kind that the check and the run both ask
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
