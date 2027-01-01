@@ -56,11 +56,12 @@ function api_files_picture_types() {
 
 // What a file for a form's upload field may be (POST /files with form_id and
 // field): a collection's image field takes the picture types, as the screen's
-// image check does (pg_coll_check_field()); any other upload field what this
-// endpoint takes, whose content it can open and check. Pure.
+// image check does (pg_coll_check_field()); any other upload field pictures
+// and PDFs. Its own list, not api_files_allowed_types(): a type added for
+// pages does not open the upload fields of forms to it. Pure.
 function api_files_form_field_types($is_image) {
 
-	return $is_image ? api_files_picture_types() : api_files_allowed_types();
+	return $is_image ? api_files_picture_types() : array_merge(api_files_picture_types(), array('pdf'));
 
 }
 
