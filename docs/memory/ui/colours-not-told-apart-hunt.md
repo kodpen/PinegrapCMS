@@ -24,4 +24,4 @@ description: Bug hunt as somebody who cannot tell colours apart or uses a Window
 - Today is not marked in a site's month calendar in a contrast theme.
 - Not walked: calls, live canvas and block windows, a version comparison with changes, roadmap and timeline with many bars, click heat maps with data, returns and seat plans with data, a guest's conversation, the site chat window, maps, `prefers-contrast: more`, a real Windows machine, Firefox.
 
-Related: docs/memory/ui/secure-screens-forced-colours.md, docs/memory/ui/chart-canvas-text-equivalents.md
+Related: docs/memory/ui/secure-screens-forced-colours.md, docs/memory/ui/chart-text-equivalents.md

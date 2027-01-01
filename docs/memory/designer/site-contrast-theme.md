@@ -1,6 +1,6 @@
 ---
 name: site-contrast-theme
-description: A visitor's page in a Windows contrast theme (forced colours): pg_design_contrast_style() printed in every page, ticked boxes, chosen tabs, booking calendar days, cookie switches, closed product options
+description: A visitor's page in a Windows contrast theme (forced colours), pg_design_contrast_style(): ticked boxes, chosen tabs, booking calendar days, cookie switches, closed product options
 module: design_themes, product_attribute_choice
 ---
 
