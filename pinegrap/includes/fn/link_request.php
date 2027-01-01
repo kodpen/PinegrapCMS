@@ -352,7 +352,7 @@ function pg_link_request_password_rows($form, $optional)
 
     foreach (array('password' => lang('Password'), 'password_verify' => lang('Confirm Password')) as $name => $label) {
         $form->assign_field_value($name, '');
-        $rows .= pg_secure_field_row(h($label), $name, $form->field(array(
+        $rows .= pg_secure_field_row(h($label) . ($optional ? '' : pg_secure_required_mark()), $name, $form->field(array(
             'type'         => 'password',
             'id'           => $name,
             'name'         => $name,

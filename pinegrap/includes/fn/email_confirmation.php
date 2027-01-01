@@ -542,7 +542,7 @@ function pg_sign_up_fields_html(array $row, $form, $ask_username)
     }
 
     foreach ($fields as $name => $field) {
-        $html .= pg_secure_field_row(h($field[0]), $name, $form->field(array(
+        $html .= pg_secure_field_row(h($field[0]) . (($name === 'mobile_phone') ? '' : pg_secure_required_mark()), $name, $form->field(array(
             'type'         => $field[3],
             'id'           => $name,
             'name'         => $name,

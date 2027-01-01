@@ -6656,6 +6656,17 @@ function pg_secure_cards(array $cards, $messages = '')
 }
 
 /**
+ * The mark of a field the form is refused without, for the end of its
+ * label. Screen readers say it from the field's `required`.
+ *
+ * @return string HTML
+ */
+function pg_secure_required_mark()
+{
+    return '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span>';
+}
+
+/**
  * The form rows the default entrance and email preferences screens draw in
  * pg_secure_card() / pg_secure_cards(), on look A's field recipes. $field is
  * the input's HTML (liveform::field() keeps the posted value and marks an
@@ -6876,7 +6887,7 @@ function pg_registration_entrance_default_cards(array $args)
             continue;
         }
 
-        $register .= pg_secure_field_row(h($field[3]), $field[0], $register_form->field(array(
+        $register .= pg_secure_field_row(h($field[3]) . pg_secure_required_mark(), $field[0], $register_form->field(array(
             'type' => $field[2],
             'id' => $field[0],
             'name' => $field[1],
@@ -6983,7 +6994,7 @@ function pg_membership_entrance_default_cards(array $args)
         array('username', 'text', lang('Username'), 'username', 'true'),
         array('email_address', 'email', lang('Email'), 'email', 'true')) as $field) {
 
-        $register .= pg_secure_field_row(h($field[2]), $field[0], $form->field(array(
+        $register .= pg_secure_field_row(h($field[2]) . pg_secure_required_mark(), $field[0], $form->field(array(
             'type' => $field[1],
             'id' => $field[0],
             'name' => $field[0],
