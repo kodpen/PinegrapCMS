@@ -377,9 +377,6 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     pg_sa_address_labels($tree, 'billing_', $values['billing_country']);
     pg_address_phone_errors_tree_mark($tree, $lf);
     _pg_acct_fill_values($tree, $fill, $selects);
-    _pg_sa_state_controls($tree, $values['billing_state'],
-        isset($states[$values['billing_country']]) ? $states[$values['billing_country']] : array(), 'billing_state');
-    _pg_sa_zip_control($tree, in_array((string)$values['billing_country'], $zip, true), 'billing_zip_code');
     foreach (array('opt_in', 'opt_in_sms', 'tax_exempt', 'update_contact') as $name) {
         _pg_member_fill_control($tree, $name, '1', $values[$name] === '1');
     }
@@ -399,6 +396,14 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     }
     pg_cf_apply_section_bindings($tree, $sections);
     pg_cf_link_labels($tree);
+    // What billing_information.php refuses empty.
+    $asked = array('billing_phone_number', 'billing_email_address');
+    $labels = array();
+    foreach (array('custom_field_1', 'custom_field_2') as $name) {
+        if (!empty($settings[$name . '_required'])) $asked[] = $name;
+        $labels['__' . $name . '_label'] = (string)($settings[$name . '_label'] ?? '');
+    }
+    pg_sa_mark_required($tree, 'billing_', $values, $states, $zip, $asked, $labels);
     _pg_inject_messages_node($tree, 'billing_information');
 
     $split = _split_widget_tree($tree);

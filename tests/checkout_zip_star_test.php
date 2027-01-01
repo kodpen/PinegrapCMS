@@ -118,8 +118,13 @@ function test_checkout_zip_star_own_rows()
 // The other address forms draw the label by the same rule.
 function test_checkout_zip_star_every_form()
 {
-	foreach (array('widgets_shipping_address' => 1, 'widgets_billing_information' => 1, 'widgets_affiliate_sign_up' => 1, 'widgets_account' => 2, 'widgets_express_order' => 1) as $module => $calls) {
+	foreach (array('widgets_shipping_address' => 1, 'widgets_account' => 1, 'widgets_express_order' => 1) as $module => $calls) {
 		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 		pg_assert_same($calls, substr_count($src, '_pg_sa_zip_control($tree, '), $module);
+	}
+	// The address forms with required boxes go through pg_sa_mark_required().
+	foreach (array('widgets_shipping_address', 'widgets_billing_information', 'widgets_affiliate_sign_up', 'widgets_account') as $module) {
+		$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+		pg_assert_same(1, substr_count($src, 'pg_sa_mark_required($tree, '), $module);
 	}
 }

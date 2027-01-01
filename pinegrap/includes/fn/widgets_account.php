@@ -461,6 +461,8 @@ function _render_system_widget_change_password($tree_json, $widget_id, $cfg = ar
     pg_cf_apply_section_bindings($tree, array('password_rules' => $rules_html));
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url));
     pg_cf_link_labels($tree);
+    // What change_password.php refuses empty.
+    pg_member_mark_required($tree, array('email_address', 'current_password', 'new_password', 'new_password_verify'));
     _pg_inject_messages_node($tree, 'change_password');
 
     $split    = _split_widget_tree($tree);
@@ -598,6 +600,8 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     pg_cf_apply_section_bindings($tree, array('password_rules' => $rules_html));
     _pg_member_drop_empty_links($tree, array('__forgot_password_url' => $forgot_url));
     pg_cf_link_labels($tree);
+    // What set_password.php refuses empty.
+    pg_member_mark_required($tree, array('new_password'));
     _pg_inject_messages_node($tree, 'set_password');
 
     $split    = _split_widget_tree($tree);
@@ -714,6 +718,8 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     _eo_apply_visibility_bindings($tree, array('is_signed_in' => true, 'is_signed_out' => false));
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
+    // What pg_member_profile_check() refuses empty.
+    pg_member_mark_required($tree, array('first_name', 'last_name'));
     _pg_inject_messages_node($tree, 'my_account_profile');
 
     $split    = _split_widget_tree($tree);
@@ -1148,11 +1154,12 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         'salutation' => _pg_acct_pairs(get_salutation_options()),
         'country'    => _pg_acct_country_options(),
     ));
-    _pg_sa_state_controls($tree, $values['state'], isset($place['states'][$values['country']])
-        ? $place['states'][$values['country']] : array());
-    _pg_sa_zip_control($tree, in_array((string)$values['country'], $place['zip'], true));
-    if ($type_on) _pg_acct_check_value($tree, 'address_type', $type_value);
-    else          _pg_member_drop_control($tree, 'address_type');
+    if ($type_on) {
+        _pg_acct_check_value($tree, 'address_type', $type_value);
+        _pg_member_edit_control($tree, 'address_type', function (&$node) { _pg_member_set_attr($node, 'required', ''); });
+    } else {
+        _pg_member_drop_control($tree, 'address_type');
+    }
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
     $send_to     = _pg_member_query_path('send_to');
@@ -1174,6 +1181,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     foreach ($page_links as $token => $link) $drop_links[$token] = (string)$link['base'];
     _pg_member_drop_empty_links($tree, $drop_links);
     pg_cf_link_labels($tree);
+    // What pg_address_book_check() refuses empty.
+    pg_sa_mark_required($tree, '', $values, $place['states'], $place['zip'], array('ship_to_name'));
     _pg_inject_messages_node($tree, 'update_address_book');
 
     $split = _split_widget_tree($tree);
@@ -1444,6 +1453,8 @@ function _pg_sec_apply_action_bindings(&$node, $ctx, &$found)
         if (!isset($node['children']) || !is_array($node['children'])) $node['children'] = array();
         array_unshift($node['children'], array('type' => 'content',
             'props' => array('contentType' => 'custom_html', 'html' => $ctx['token_html']), 'children' => array()));
+        // The one form here with a box that may stay empty: the passkey's name.
+        pg_member_mark_required($node, array('current_password', 'code', 'email_code'));
     } elseif ($action === 'passkey_send_code') {
         // Sends the code for adding a passkey (pg_passkey_add_form_script()):
         // a plain button the script finds by its mark, never a submit.
