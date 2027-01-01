@@ -91,6 +91,8 @@ function api_subscriptions_where($params, $owner) {
 // comes round again at the end.
 function api_subscriptions_list($params) {
 
+	api_subscriptions_open_or_fail();
+
 	$where = api_subscriptions_where($params, api_current_app()['owner']);
 
 	// The oldest change first; sort=newest walks the same pair the other way.
@@ -140,6 +142,8 @@ function api_subscriptions_list($params) {
 }
 
 function api_subscriptions_get($params) {
+
+	api_subscriptions_open_or_fail();
 
 	$where = array("s.id = '" . (int)$params['id'] . "'");
 

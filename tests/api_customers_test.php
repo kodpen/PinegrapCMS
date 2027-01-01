@@ -114,7 +114,6 @@ function test_api_customers_every_route_applies_the_group_rule()
 				|| (strpos($source, 'api_customer_reachable_or_fail(') !== false)
 				|| (strpos($source, 'api_customer_create_group_or_fail(') !== false)
 				|| (strpos($source, 'api_customer_subscription_row_or_fail(') !== false)
-				|| (strpos($source, 'api_customer_subscription_to_change_or_fail(') !== false)
 				|| (strpos($source, 'api_customer_subscription_move_check(') !== false),
 			$route['id'] . ': ' . $route['handler'] . '() applies the group rule'
 		);
@@ -124,8 +123,7 @@ function test_api_customers_every_route_applies_the_group_rule()
 
 	pg_assert_contains('api_customer_owner_filter(', api_customers_test_function_source('api_customer_reachable_or_fail'), 'the record loader');
 	pg_assert_contains('api_customer_create_group(', api_customers_test_function_source('api_customer_create_group_or_fail'), 'the create\'s group');
-	pg_assert_contains('api_customer_subscription_to_change_or_fail(', api_customers_test_function_source('api_customer_subscription_move_check'), 'the subscription moves');
-	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customers_test_function_source('api_customer_subscription_to_change_or_fail'), 'the subscription a change names');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customers_test_function_source('api_customer_subscription_move_check'), 'the subscription moves');
 	pg_assert_contains('api_customer_reachable_or_fail(', api_customers_test_function_source('api_customer_subscription_row_or_fail'), 'the subscription a move names');
 }
 
