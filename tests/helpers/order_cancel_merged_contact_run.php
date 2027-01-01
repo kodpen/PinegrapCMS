@@ -356,11 +356,11 @@ db('INSERT INTO user VALUES (8, 31, 150)');
 db_q('INSERT INTO aclfolder VALUES (8, 20, 1, ?)', array(day(50)));
 $out['given_other'] = array(cancel(6), other(), restore(6), other());
 
-// A refund takes no points from the account the contact has now.
+// A refund takes them from the account of the sale too.
 sale(8);
 db('INSERT INTO user VALUES (8, 31, 150)');
 db_q('INSERT INTO aclfolder VALUES (8, 20, 1, ?)', array(day(50)));
-$out['given_other_refund'] = array(refund(6), other()[1]);
+$out['given_other_refund'] = array(refund(6), other());
 
 // That account is deleted before the restore.
 sale(8);

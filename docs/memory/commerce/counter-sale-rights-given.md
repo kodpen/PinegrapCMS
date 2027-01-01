@@ -23,9 +23,6 @@ module: order_rights_given
 - A sale made before this, one past the trail's years, and a line that opened later without its own line: the contact's account of today counts, as before. Nothing is written backwards.
 - The trail has no switch and no clearing button; its keep is 1 to 10 years, default 2, 0 for ever (`core/privacy-log-retention.md`). A line 364 days old stayed at 1 year and one of 367 days went; an erasure of a person leaves the line as it is. (confirmed 1, 2027-01-01)
 
-## What is left?
-- When the contact's account was replaced by another since the sale, a refund of lines or of a return takes the points from neither: `pg_credit_points_lines_refunded()` asks the account of now and `pg_credit_points_merged()` stops it. The cancel takes them from the right one.
-
 Tests: `tests/order_cancel_merged_contact_test.php`.
 
 Related: docs/memory/commerce/order-cancel-merged-contact.md, docs/memory/commerce/counter-sale-site-line-stages.md, docs/memory/commerce/order-access-contact.md

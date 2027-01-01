@@ -128,7 +128,7 @@ function test_order_cancel_counter_sale_account_changed_since()
 {
 	order_cancel_merged_contact_same(array(
 		'given_other'   => array(array(500, 100, 60), array(50, 20), array(500, 100, 90), array(150, 50)),
-		'given_other_refund' => array(array(500, 100, 60), 20),
+		'given_other_refund' => array(array(500, 100, 60), array(50, 20)),
 		'given_deleted' => 0,
 	));
 }

@@ -902,21 +902,6 @@ function pg_credit_points_account(array $order)
 }
 
 /**
- * Whether the account an order's rights belong to now is not the one it gave
- * its points to (pg_credit_points_account()): a counter sale to a contact
- * that had no account then, or another one.
- *
- * @param int $order_id
- * @return bool
- */
-function pg_credit_points_merged($order_id)
-{
-    $order = db_item("SELECT id, user_id FROM orders WHERE id = '" . (int) $order_id . "'");
-
-    return is_array($order) && (pg_credit_points_account($order) !== pg_order_rights_user_id($order));
-}
-
-/**
  * A cancellation takes back the reward points of the order's units no
  * refunded return and no refund by lines on the order screen counted yet
  * (pg_credit_points_of_cancel()), and records on the order what it took
@@ -1305,10 +1290,9 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
     }
 
     $order = db_item("SELECT id, user_id, status, order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
+    $user_id = is_array($order) ? pg_credit_points_account($order) : 0;
 
-    if (($user_id <= 0) || ((string) $order['status'] === 'incomplete') || (((string) $order['status'] === 'cancelled') && ($return === null))
-        || pg_credit_points_merged($order['id'])) {
+    if (($user_id <= 0) || ((string) $order['status'] === 'incomplete') || (((string) $order['status'] === 'cancelled') && ($return === null))) {
         return $none;
     }
 
