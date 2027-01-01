@@ -10,7 +10,7 @@ module: order_cancel_stock, stock_sales, order_view
 - `process_order_cancellation()`: the sixth parameter `$put_stock_back`: the units not sent (null / true back); `$ask['sent_stock_back']` true: the sent ones too, off by default.
 - One counter for every path: `pg_order_cancel_stock_offer()` (`here`, `sent`) and the write `pg_order_cancel_stock_back()` (`includes/fn/order_cancel_stock.php`), both by `pg_stock_put_back_parts()` for a line or a set's part (sets sent × pieces in a set). Units a return settled go back in neither.
 - It runs after the guarded status UPDATE (once per order), only what the sale took (`order-stock-taken.md`). The log: "Order #N: stock put back: N units."; the result carries `stock_put_back`. A location turned off is told: `stock-put-back-note.md`.
-- The orders that already wait take the freed units first (`pg_stock_put_back_units()`), the rest goes on sale.
+- The orders that already wait take the freed units first (`pg_stock_put_back_units()`), the rest goes on sale. A deleted order's too, its own lines left out.
 
 ## Who calls it with what?
 - `mp_order_cancel()` (a marketplace's own cancel): both true, always; source `marketplace`.

@@ -48,6 +48,8 @@ function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function pg_schema_has($table, $column = null) { return !in_array($table, array('order_item_components', 'product_bundle_items', 'event_tickets', 'order_return_items'), true); }
 function pg_bundles_ready() { return false; }
+// No line here had a unit refunded before it came (tests/preorder_address_left_test.php).
+function pg_order_line_has_rest_sql() { return ''; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }

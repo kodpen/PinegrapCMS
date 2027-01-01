@@ -1356,6 +1356,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-493.md: What is in the picture, in his words?
 - decisions-made-product-493.md: What is not decided?
 - decisions-made-product-494.md: Which door refunds a counter sale's unit that was never handed over? (architect, 2026-12-31, issue #23899)
+- decisions-made-product-495.md: How does a refund name its lines on a site with the ERP off? (architect, 2026-12-31, issue #23931)
+- decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2220,6 +2222,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 - api/oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used
 - api/translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it
+- api/webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers
 - commerce/access-ending-mails.md: "Access Ends Soon" campaign profile action (access_ending): the e-mail before the last day of folder access an order gave, who gets it, when, once per end date, its fields and link
 - commerce/account-cart-before-sign-in.md: An account's cart that the pg_cart cookie opens shows products, quantities and prices before the sign-in; recipients, addresses, form answers and billing wait for that account's sign-in
 - commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 when Address 1 is full; each provider's field
@@ -2400,6 +2403,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left
 - commerce/order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
+- commerce/order-restored-mail-missing.md: The e-mail "Your order stands" to the customer of a restored order names what could not be given back in place of "You do not need to order again"
 - commerce/order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
 - commerce/order-returns-after-a-repair.md: A return of an old order: a repaired piece sent back and returned again (Goods went back to the customer), the return period after a later parcel, the address its e-mails use, an issued gift card
 - commerce/order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing()
@@ -2439,6 +2443,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-key-refusal.md: Which Stripe error a visitor reads in Stripe's own words (card_error; in the browser validation_error too), which in the site's; a refused key (401, 403, other mode); the log keeps Stripe's words
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
+- commerce/payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
 - commerce/pick-pack-line-state.md: What packers read about a line that is not in the shop (pre-order, back order) or not paid (a trial box): the one rule, each screen, what stays as it was
@@ -2644,6 +2649,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more
 - core/mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else
 - core/mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a)
+- core/merged-contact-followed.md: A personal data request with the address of a contact that was merged away follows the merge to the contact that was kept; what is taken with the same name and with another, how long it lasts, speed
 - core/newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open
 - core/number-names-counted.md: "A record that carries another person's name is never taken by the phone number alone in a personal data export or erasure; what the tick, a retention rule and a WhatsApp profile name do"
 - core/opt-in-follows-confirmation.md: The upgrade step that brings the stored contacts to the double opt-in rule: which records it needs to act, what it writes, how it runs
@@ -3648,7 +3654,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
 - workflow/access-findings-off-github.md: A fault that lets somebody reach what is not theirs is never described on GitHub: no public issue with steps, a PR body and memory that state the rule only; what the owner had deleted on 2026-12-23
-- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch, not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor, the Site keeper's later shape
+- workflow/after-launch-roadmap.md: Work the owner put after the launch, not given out before it: the addons table with AH4 to AH8, GitHub acting from a channel, the own editor, the Site keeper's later shape, model assistants' trial
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off
 - workflow/agent-channel-post-repeat.md: tools/ws_post.php never writes a channel line twice: every post has an Idempotency-Key, a call without an answer is repeated once with it, exit 3 names the key the caller repeats with
@@ -4007,6 +4013,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/request-rights-each-step.md: An assistant's request asks its rights anew before each step (a model call, a tool round, its answer): the runners, the person's round behind the caches, what ends and what waits, the cost
 - workspace/request-steps-status-sharer.md: "Rules of a running request of an assistant: no opened inspection in it nor in a flow's run; a shared flow or table reads as on the asker's screen; a cancelled one runs no further tool"
 - workspace/sale-flags-ask-a-person.md: Putting a product on sale and switching an offer are asked of a person when an assistant does it, and can be undone for 7 days: the key asks, who reads it, the card, its Undo
+- workspace/scheduled-change-said-in-channel.md: What a change applied at its scheduled time, or by a flow's change box, had to say stands under its line in the channel, each reader by their own right; the bell gets a general line
 - workspace/share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check
 - workspace/share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
@@ -4139,6 +4146,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions
 - workspace/workspace-change-public-side.md: What a reader who may not open a record is told of a change on it when every visitor reads the record: a product on sale (name, price), an event on a public calendar
 - workspace/workspace-change-said-by-right.md: Each sentence an applied change says is read with the right of the record it names: the kind its writer gives, who reads it on the card and in the answer, what an application gets
+- workspace/workspace-change-warning-by-right.md: The warning a waiting change card shows before it is applied is written for its reader's own right: which sentence stands where the right to the other record is missing, Edit Booking's same sentence
 - workspace/workspace-channel-bar.md: The channel bar: tabs left, chips right (Shared outside, catch-up, pin, Waiting for you), one panel behind them; which chips, the phone's three, where each old row's action is
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column

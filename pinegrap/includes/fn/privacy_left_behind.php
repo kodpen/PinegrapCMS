@@ -189,11 +189,6 @@ function pg_privacy_numbers_alone(array $numbers)
             'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
             'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
         );
-        // A conversation whose contact had gone before does not speak for the
-        // number.
-        $rows = array_filter(pg_privacy_talks_quiet($rows, $live), function ($row) {
-            return !$row['quiet'];
-        });
         $sorted = pg_privacy_numbers_sort($rows, array('contact_ids' => array(), 'user_ids' => array(), 'names' => array()), $live, function (array $asked) {
             return $asked;
         });

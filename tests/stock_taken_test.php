@@ -84,10 +84,10 @@ function test_stock_taken_every_taker_records_and_every_cancel_reads()
 	pg_assert_contains('pg_bundle_take_stock(', stock_taken_test_function('includes/fn/order_completion.php', 'pg_order_complete_line_stock'), 'checkout and counter sale');
 	pg_assert_contains('pg_bundle_take_stock(', stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock'), 'marketplace');
 
-	foreach (array(array('includes/fn/bundles.php', 'pg_bundle_return_stock', 'order_item_components'), array('includes/fn/stock_sales.php', 'pg_order_stock_put_back', 'order_items')) as $reader) {
+	foreach (array(array('includes/fn/bundles.php', 'pg_bundle_return_stock', 'order_item_components', 'pg_stock_dropped_put_back('), array('includes/fn/stock_sales.php', 'pg_order_stock_put_back', 'order_items', 'pg_stock_taken_put_back(')) as $reader) {
 		$body = stock_taken_test_function($reader[0], $reader[1]);
 
-		pg_assert_contains('pg_stock_taken_put_back(', $body, $reader[1] . ' puts back only what was taken');
+		pg_assert_contains($reader[3], $body, $reader[1] . ' puts back only what was taken');
 		pg_assert_contains("pg_stock_put_back_units('" . $reader[2] . "'", $body, $reader[1] . ' records what it put back, so a second cancel gives nothing');
 		pg_assert_contains('if ($units === 0)', $body, $reader[1] . ': nothing taken, nothing written or announced');
 	}
@@ -352,4 +352,15 @@ function test_stock_taken_bundle_row_moves_no_stock()
 	pg_assert_same(0, pg_order_stock_put_back_preview(array(
 		array('inventory' => pg_stock_row_moves_stock('1', '1') ? '1' : '0', 'stock_taken' => 3, 'asked' => 3),
 	)), 'a bundle row previews nothing');
+}
+
+// A marketplace drops units of a line: the units the sale took are for those
+// that stay.
+function test_stock_taken_dropped_units_leave_the_others_theirs()
+{
+	pg_assert_same(1, pg_stock_dropped_put_back('3', 1, 2), 'all taken');
+	pg_assert_same(0, pg_stock_dropped_put_back('2', 1, 3), 'the rest was short');
+	pg_assert_same(1, pg_stock_dropped_put_back('3', 2, 2), 'one more than the rest needs');
+	pg_assert_same(2, pg_stock_dropped_put_back(null, 2, 1), 'nothing recorded: all of them, as before');
+	pg_assert_same(2, pg_stock_dropped_put_back('2', 2, 0), 'the whole line');
 }

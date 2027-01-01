@@ -53,8 +53,8 @@ function pg_order_membership_closed_end($today)
 /**
  * What taking days back does to a membership. The days come off its end in
  * calendar days, never below what the member's other orders give. An end in
- * the past closes it as an expiry does: it ended yesterday, the member id
- * stays. A membership with no end, whoever gave it, and one that has ended
+ * the past closes it as an expiry does: it ended yesterday, or on the last day
+ * the orders that stay gave, and the member id stays. A membership with no end, whoever gave it, and one that has ended
  * are left alone. Pure.
  *
  * @param mixed  $member_id the contact's member id
@@ -92,6 +92,11 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
         return array('action' => 'close', 'expiration_date' => pg_order_membership_closed_end($today));
     }
 
+    // The days that stay are over too: it closes with their last one.
+    if (($plan['action'] === 'update') && ($plan['expiration_date'] < (string) $today)) {
+        return array('action' => 'close', 'expiration_date' => $plan['expiration_date']);
+    }
+
     return ($plan['action'] === 'update') ? $plan : $none;
 }
 
@@ -99,7 +104,8 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
  * An order with the lines that sold membership days, each with the units its
  * refunded returns left, and the contact whose membership they renewed. An
  * order a marketplace sent gave no days (its import completes no lines), nor
- * did goods sent again or a line that waits for its payment.
+ * did goods sent again or a line that waits for its payment. A line whose
+ * recurring profile ended and expired the membership holds none any more.
  *
  * @param int $order_id
  * @return array|null null for no order or no days sold; else id, status,
@@ -119,7 +125,11 @@ function pg_order_membership_sold($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.membership_renewal > 0)" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
+            AND (products.membership_renewal > 0)
+            AND NOT ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_expire_membership = '1'))" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     if (!$lines) {

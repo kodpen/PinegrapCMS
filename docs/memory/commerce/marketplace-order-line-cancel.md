@@ -23,7 +23,7 @@ module: marketplace_line_cancel
 - The notes name a dropped line's amount with `mp_line_cancel_dropped_amount()` (`dropped_discount`, else the unit discount per unit). Before #15623 2 of 3 units at 10.00 less 1.00 read 19.00.
 - Other readers go through `mp_sync_package_from_row()` (auto-accept, shipment report, invoice push, labels, pack); a line with `quantity` 0 is left out of marketplace calls.
 - The claim: `UPDATE … SET lines_json = new WHERE lines_json = old`; only the pass that changes it writes. A webhook and the pull seeing the same line give the stock back once.
-- `mp_order_line_drop()`: the row the import wrote loses the units or is deleted (none found: `marketplace-line-cancel-row.md`); stock back is `pg_stock_taken_put_back()` (source `marketplace`); `stock_taken` lowered, `stock_returned` set back so a later Restore does not retake them.
+- `mp_order_line_drop()`: the row the import wrote loses the units or is deleted (none found: `marketplace-line-cancel-row.md`); stock back is `pg_stock_dropped_put_back()` (source `marketplace`), not what the rest needs; `stock_returned` is set back, so Restore does not retake them.
 - Total: the order's own figures less what the drops took off rows (`mp_order_totals_after_taken()`); shipping stays; audit line, `erp_order_profit_mark()`, a Site Log line.
 
 ## Where is it shown?
