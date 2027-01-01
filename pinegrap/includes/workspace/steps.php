@@ -2667,6 +2667,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'sms') {
         $done = ws_step_sms_do($action + array_intersect_key($sms_person, array('language' => true)), $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
+        // The e-mail in its place is a reminder too (scheduled.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+        $action['recovery'] = pg_cart_recovery_flow_mail(ws_flow_run_context($run), (int) $run['flow_id'], $config);
         $done = ws_step_whatsapp_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_whatsapp_reference($run['id'], $step['node_id'], $step['pass'] ?? 0), $whatsapp_person);
     } elseif ($kind === 'contact_group') {
         $done = ws_step_contact_group_do($owner, $action, $run);

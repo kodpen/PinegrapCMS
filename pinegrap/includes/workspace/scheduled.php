@@ -5276,6 +5276,8 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             // so Communication › Sends lists it with the flow as source.
             $flow_source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';
             $sender = is_array($action['sender'] ?? null) ? ws_flow_mail_sender_properties($action['sender']) : array();
+            // A reminder of a left cart is told when it left.
+            $sender += (array) ($action['recovery'] ?? array());
             $to = (array) $action['to'];
             $marketing = !empty($action['marketing']);
             $sent = ws_flow_mail_in_language($action, function () use ($to, $marketing, $subject, $body, $format, $flow_source, $sender) {
@@ -5372,7 +5374,8 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
  *                            unsubscribe link and List-Unsubscribe headers
  * @param string   $source    'flow:<id>' for a flow's box: queued under it
  * @param array    $sender    a flow box's own sender: email() from_name,
- *                            from_email_address, reply_to, bcc, only those set
+ *                            from_email_address, reply_to, bcc, only those set;
+ *                            and pg_cart_recovery_flow_mail()
  * @return int how many went out (or were queued)
  */
 function ws_scheduled_mail($to, $subject, $body, $format = 'plain_text', $marketing = false, $source = '', $sender = array())
@@ -5422,6 +5425,12 @@ function ws_scheduled_mail($to, $subject, $body, $format = 'plain_text', $market
 
         if ($ok !== false) {
             $sent++;
+
+            // Sent here and now, so the queue has nobody to tell.
+            if ((($properties['on_outcome'] ?? '') === 'cart_reminder') && !pg_mail_last_queued()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+                pg_cart_recovery_flow_mail_sent(0, 'sent', $properties['outcome_ref']);
+            }
         }
     }
 

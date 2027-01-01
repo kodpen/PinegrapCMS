@@ -80,6 +80,7 @@ function pg_order_cancellation_mails_customer($row) { return true; }
 function pg_email_one_spelling($text) { return $text; }
 function pg_person_name() { return 'Deniz Example'; }
 function pg_contact_of_address($email) { return 0; }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
 function pg_withdrawal_flow_url() { return ''; }
 function ws_step_record_get_read($owner, $kind, $id) { global $world; return ($world['readable'] && $world['order']) ? array('id' => $id) : null; }
 function ws_scheduled_fill($text, $context) { return $text; }
