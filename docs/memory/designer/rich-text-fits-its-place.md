@@ -28,5 +28,6 @@ module: rich_text_fit
 ## What is left?
 - A table whose columns cannot get narrower still runs over, and so does a picture in a cell wider than the column on a wide window.
 - Not marked: page and common regions, item descriptions in the cart, checkout and order screens, rich answers of order forms.
+- An imported page's body is design elements, not a text: its pictures are fitted when the import writes it ([[import-page-picture-fits]]).
 
 Related: [[picture-place-kept]], [[wysiwyg-text-binding]], [[custom-form-rich-text]]
