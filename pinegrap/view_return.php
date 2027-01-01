@@ -262,6 +262,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+            $erp['quantities'] = pg_return_refund_more_quantities(erp_order_refund_lines((int) $return['order_id']), $erp['quantities'], (int) $refunded['amount']);
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],
