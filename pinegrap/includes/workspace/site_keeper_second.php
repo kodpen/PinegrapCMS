@@ -125,7 +125,7 @@ function ws_keeper_second_save($viewer, $assistant)
  * @param array $change ws_ai_changes row, id 0 before it is one
  * @param array $types  ws_change_types()
  * @param int   $now
- * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | sources (its facts are not there) | apart (they contradict each other) | research (a run that searched the web itself wrote it) | second (held) | quiet
+ * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | refused, factless, sources (its facts are not there: ws_keeper_facts_lost()) | apart (they contradict each other) | research (a run that searched the web itself wrote it) | second (held) | quiet
  */
 function ws_keeper_held_why($job, $change, $types, $now)
 {
@@ -620,8 +620,8 @@ function ws_keeper_second_start($row, $job)
     $given = ws_keeper_facts_given($job, $rows);
 
     // Each fits alone and all together do not: never asked as if nothing had been read.
-    if (!$given['ask']) {
-        return array('ok' => false, 'error' => lang('The second check cannot be given the sources this was written from, so it waits for a person.'), 'state' => null);
+    if ($given['why'] !== '') {
+        return array('ok' => false, 'error' => ws_keeper_why_said($given['why']), 'state' => null);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_quotes.php');

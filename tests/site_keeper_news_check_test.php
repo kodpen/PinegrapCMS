@@ -329,13 +329,15 @@ $out['none'] = array($told, $config['read_addresses'] ?? null, $config['read_fac
 $config = array(); $told = $run(array(), $feed, $text, $all, function () { return false; });
 $out['no room'] = array($told, $calls, $config['news_given'][$feed] ?? null);
 function ws_keeper_held_act($change) { return $GLOBALS['draft'] ? '' : 'publish'; } $draft = false;
+function db_values($sql) { return array(implode("\n", array_map(function ($line) { return json_encode(array('kind' => $line[0], 'values' => $line[1])); }, $GLOBALS['logged']))); }
+function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, array_filter(explode("\n", $text))); }
 $behind = function () { $job = array('id' => 5, 'assistant' => 'ai', 'config' => json_encode($GLOBALS['config'])); $new = array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 5);
     $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array($new))); return array(($facts === null) ? null : array_column($facts, 'url'), ws_keeper_facts_why($job, $new)); };
 $drafted = function () use ($behind) { $GLOBALS['draft'] = true; $why = $behind()[1]; $GLOBALS['draft'] = false; return $why; };
 $config = array(); $run($w($all), $feed, $text, $all);
 $out['its only source refused'] = $behind(); $out['a draft'] = array($drafted());
 $config = array(); $run(array('The pier number 1 opens.' => 'u'), $feed, $text, array(1));
-$out['its only fact undecided'] = $behind();
+$out['its only fact undecided'] = $behind(); $out['a draft'][] = $drafted();
 $config = array(); $run(array(), 'https://other.example/7', 'The pier number 1 opens.', array(1)); $run($w($all), $feed, $text, $all);
 $out['one of two refused'] = $behind(); $out['a draft'][] = $drafted();
 echo json_encode($out);
@@ -365,9 +367,9 @@ PHP
 	pg_assert_same(array(array(), array(), true, 6), array((array) $read, (array) $facts, $given, $lines));
 	pg_assert_same(false, strpos((string) json_encode($told), 'pier'));
 
-	pg_assert_same(array(null, 'sources'), $ran['its only source refused'], 'no source known is not a run without sources: a person looks');
-	pg_assert_same(array(null, 'sources'), $ran['its only fact undecided']);
-	pg_assert_same(array('sources', ''), $ran['a draft'], 'a draft waits as its publication does, and one with a source left is asked about');
+	pg_assert_same(array(null, 'refused'), $ran['its only source refused'], 'no source known is not a run without sources: a person looks');
+	pg_assert_same(array(null, 'factless'), $ran['its only fact undecided'], 'nobody refused that source');
+	pg_assert_same(array('refused', 'factless', ''), $ran['a draft'], 'a draft waits as its publication does, and one with a source left is asked about');
 	pg_assert_same(array(array('https://other.example/7'), ''), $ran['one of two refused'], 'nothing of the refused one is evidence');
 
 	pg_assert_contains('waits for the next run', $ran['no room'][0]['note']);

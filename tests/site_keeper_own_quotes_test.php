@@ -34,6 +34,7 @@ function ws_keeper_site_texts($ids, $titles = false) { return array_intersect_ke
 function ws_keeper_own_rows($id) { return array('rows' => $GLOBALS['text'][$id] ?? 'text ' . $id); }
 function ws_keeper_page_rows($id) { return 'page'; }
 function ws_keeper_held_act($change) { return $change['act']; }
+function ws_assist_log_lines($text) { return array(); }
 function db_values($sql) { preg_match('/ IN \(([\d,]+)\)/', $sql, $of); return array_diff(explode(',', $of[1]), $GLOBALS['drafts'] ?? array()); }
 function db_items($sql) { preg_match('/c.record_id IN \(([\d,]+)\)/', $sql, $of); return array_merge(array(), ...array_map(function ($id) { return $GLOBALS['wrote'][$id] ?? array(); }, explode(',', $of[1]))); }
 require_once $pg_dir . '/includes/workspace/site_keeper_reading.php';
@@ -110,7 +111,7 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('a source without a fact' => 'sources', 'the facts of none' => array(), 'the same mark' => true), $ran);
+		pg_assert_same(array('a source without a fact' => 'factless', 'the facts of none' => array(), 'the same mark' => true), $ran);
 	}
 }
 

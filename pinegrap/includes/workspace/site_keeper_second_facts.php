@@ -515,19 +515,21 @@ function ws_keeper_facts_behind($jobs)
  *
  * @param array   $job
  * @param array[] $changes ws_ai_changes rows
- * @return array facts (array[], null for a run without them), ask (false: a publication, or a draft whose sources gave nothing, would be judged without quotes)
+ * @return array facts (array[], null for a run without them), why ('', or why it is not asked, as a publication or a draft whose sources gave nothing would be judged without quotes: ws_keeper_facts_lost())
  */
 function ws_keeper_facts_given($job, $changes)
 {
     $put = array_filter($changes, function ($change) {
         return ws_keeper_held_act($change) === 'publish';
     });
-    $facts = ws_keeper_facts_behind(ws_keeper_facts_jobs($job, $put));
+    $jobs = ws_keeper_facts_jobs($job, $put);
+    $facts = ws_keeper_facts_behind($jobs);
     $none = array_filter($changes, function ($change) use ($job) {
         return ws_keeper_facts_none($job, $change);
     });
+    $why = $none ? ws_keeper_facts_lost(ws_keeper_facts_jobs($job, array())) : '';
 
-    return array('facts' => $facts, 'ask' => !$none && (!$put || ($facts !== null)));
+    return array('facts' => $facts, 'why' => $why ?: (($put && ($facts === null)) ? ws_keeper_facts_lost($jobs) : ''));
 }
 
 /**
@@ -541,10 +543,50 @@ function ws_keeper_facts_given($job, $changes)
  */
 function ws_keeper_facts_none($job, $change)
 {
-    $config = json_decode((string) $job['config'], true);
+    return in_array((string) $change['record_type'], array('record_new', 'page_new'), true) && ws_keeper_facts_empty(json_decode((string) $job['config'], true));
+}
 
-    return in_array((string) $change['record_type'], array('record_new', 'page_new'), true) && empty($config['read_facts']) && empty($config['read_facts_long'])
+/**
+ * Did a run ask its sources, or research, and keep no fact? Pure.
+ *
+ * @param array|null $config the job's config
+ * @return bool
+ */
+function ws_keeper_facts_empty($config)
+{
+    return empty($config['read_facts']) && empty($config['read_facts_long'])
         && (!empty($config['read_apart']) || (isset($config['research']) && empty($config['research']['sheet'])));
+}
+
+/**
+ * Why the facts behind a change are not there. Only where none of its jobs
+ * has one is it said that none was left; what the site refused stands in the
+ * journal of the job (ws_keeper_research_dropped_log()).
+ *
+ * @param array[] $jobs ws_keeper_facts_jobs()
+ * @return string refused (a source, for an order in it, and nothing is left) | factless (the sources, or the research, gave none) | sources (any other reason)
+ */
+function ws_keeper_facts_lost($jobs)
+{
+    $empty = array();
+
+    foreach ($jobs as $id => $one) {
+        if (empty($one['config']['read_whole']) && ws_keeper_facts_empty($one['config'])) {
+            $empty[] = (int) $id;
+        } elseif (ws_keeper_facts_of(array($one['config'])) !== array()) {
+            return 'sources';
+        }
+    }
+
+    foreach ($empty ? (array) db_values('SELECT log FROM ws_assist_jobs WHERE id IN (' . implode(',', $empty) . ')') : array() as $log) {
+        foreach (ws_assist_log_lines($log) as $line) {
+            if (($line['kind'] === 'pass_read') && in_array($line['values']['refused'] ?? '', array('order', 'order_host'), true)) {
+                return 'refused';
+            }
+        }
+    }
+
+    return $empty ? 'factless' : 'sources';
 }
 
 /**
@@ -666,12 +708,12 @@ function ws_keeper_facts_unseen($assistant)
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | agent (one that wrote it works outside the site) | sources (the check cannot be given them) | apart (one source contradicts itself) | research (a run that searched the web itself wrote it)
+ * @return string '' | agent (one that wrote it works outside the site) | refused, factless, sources (the check cannot be given them: ws_keeper_facts_lost()) | apart (one source contradicts itself) | research (a run that searched the web itself wrote it)
  */
 function ws_keeper_facts_why($job, $change)
 {
     if (ws_keeper_held_act($change) !== 'publish') {
-        return ws_keeper_facts_none($job, $change) ? 'sources' : '';
+        return ws_keeper_facts_none($job, $change) ? ws_keeper_facts_lost(ws_keeper_facts_jobs($job, array())) : '';
     }
 
     $jobs = ws_keeper_facts_jobs($job, array($change));
@@ -686,7 +728,7 @@ function ws_keeper_facts_why($job, $change)
     $facts = ws_keeper_facts_behind($jobs);
 
     if ($facts === null) {
-        return 'sources';
+        return ws_keeper_facts_lost($jobs);
     }
 
     $read = true;

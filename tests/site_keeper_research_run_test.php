@@ -258,7 +258,7 @@ function ws_assist_job($id) { return array('id' => $id, 'mode' => 'one'); }
 function ws_keeper_job_duty($job) { return array('ready' => 'blog', 'web_search' => true, 'web' => $GLOBALS['web'], 'mcp' => array()); }
 function ws_ai_save($row, $state, $steps) { $GLOBALS['saved'] = array('state' => json_decode(json_encode($state), true), 'steps' => $steps); }
 function ws_ai_database_back() { }
-function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['log'][] = $kind . ':' . ($values['part'] ?? $values['name']) . (isset($values['facts']) ? ' ' . $values['facts'] : '') . (empty($values['refused']) ? '' : ' !'); }
+function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['lines'][] = json_encode(array('kind' => $kind, 'values' => $values)); $GLOBALS['log'][] = $kind . ':' . ($values['part'] ?? $values['name']) . (isset($values['facts']) ? ' ' . $values['facts'] : '') . (empty($values['refused']) ? '' : ' !'); }
 function ws_assist_outside_address_label($url) { return $url; }
 function h($text) { return $text; }
 function ws_request_step_ends($row) { return $GLOBALS['over']; }
@@ -395,12 +395,14 @@ function test_site_keeper_research_what_the_check_took_is_no_evidence()
 	$ran = site_keeper_research_run_steps(<<<'PHP'
 function ws_keeper_held_act($change) { return $GLOBALS['draft'] ? '' : 'publish'; }
 function db_value($sql) { return json_encode($GLOBALS['config']); }
+function db_values($sql) { return array(implode("\n", $GLOBALS['lines'])); }
+function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)); }
 function ws_ai_clean($text) { return $text; }
 function ws_assist_outside_address($address) { return $address; }
 function ws_assist_outside_data($kind, $url, $text, $cut) { return array('data' => $text, 'cut' => $cut); }
 foreach (array('fn/ai_prompts', 'fn/link_resolve', 'workspace/ai_answer_shapes', 'workspace/site_keeper_sentences', 'workspace/site_keeper_news_read', 'workspace/site_keeper_second_facts') as $file) { require_once $pg_dir . '/includes/' . $file . '.php'; }
 $go = function ($kept, $read) use (&$acts, &$checks, &$web, &$config, $facts, $fresh, $step, $end, $ok) {
-	$fresh(); $web = array('https://c.example/'); $acts = array($end(array_map(function ($fact) { return $fact + array('sentence' => '', 'before' => ''); }, $facts(5)))); $checks = array($ok($kept)); $step(); $step(); $step();
+	$fresh(); $GLOBALS['lines'] = array(); $web = array('https://c.example/'); $acts = array($end(array_map(function ($fact) { return $fact + array('sentence' => '', 'before' => ''); }, $facts(5)))); $checks = array($ok($kept)); $step(); $step(); $step();
 	$told = array_map(function ($n) { return ws_keeper_research_told(array('id' => 7), 'https://a.example/' . $n) !== null; }, $read);
 	$job = array('id' => 7, 'assistant' => 'ai', 'config' => json_encode($config)); $new = array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 7);
 	$why = function ($is) use ($job, $new) { $GLOBALS['draft'] = $is; return ws_keeper_facts_why($job, $new); };
@@ -408,6 +410,7 @@ $go = function ($kept, $read) use (&$acts, &$checks, &$web, &$config, $facts, $f
 	return array($told, ($known === null) ? null : array_column($known, 'url'), $why(false), $why(true));
 };
 $out['all refused'] = $go(array('dropped' => array('https://a.example/1' => 'order')), array(1, 2));
+$out['too few left'] = $go(array(0), array(1));
 $out['one refused'] = $go(array(0, 2, 3, 'dropped' => array('https://a.example/2' => 'order')), array(1, 2, 3));
 PHP
 	);
@@ -417,7 +420,8 @@ PHP
 	}
 
 	pg_assert_same(array(
-		'all refused' => array(array(false, false), null, 'sources', 'sources'),
+		'all refused' => array(array(false, false), null, 'refused', 'refused'),
+		'too few left' => array(array(false), null, 'factless', 'factless'),
 		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'research', ''),
 	), $ran, 'no source known is not a run without sources, and nothing of a refused page is evidence');
 }
