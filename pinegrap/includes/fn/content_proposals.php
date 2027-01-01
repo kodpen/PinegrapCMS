@@ -1338,7 +1338,12 @@ function _pg_cp_apply_locked($user, $id)
 
     // The gate stays the authority: what the stored operations make is taken
     // only as far as a content-level save may change the page.
-    $tree = pg_designer_merge_restricted_tree($page['tree'], $applied['tree']);
+    $tree = pg_designer_merge_restricted_tree($page['tree'], $applied['tree'], $refusal);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal);
+    }
+
     $before = pg_page_tree_json((int) $row['page_id']);
     $error = _pg_cp_write($user, $row, $page['style_id'], $applied['fields'], $tree);
 

@@ -304,7 +304,7 @@ function test_content_proposals_apply_puts_each_op()
 	pg_assert_same('New', $applied['fields']['page_title']);
 
 	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
-	pg_assert_contains('$tree = pg_designer_merge_restricted_tree($page[\'tree\'], $applied[\'tree\']);', $module, 'the gate stays the authority');
+	pg_assert_contains('$tree = pg_designer_merge_restricted_tree($page[\'tree\'], $applied[\'tree\'], $refusal);', $module, 'the gate stays the authority');
 	pg_assert_contains("if (!pg_collab_may_edit_page('', (int) \$row['page_id'])) {", $module, 'the page lock');
 	pg_assert_true(substr_count($module, '$saved = pg_designer_save_page(') === 1, 'one save: one revision');
 }
