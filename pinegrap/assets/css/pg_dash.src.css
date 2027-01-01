@@ -6362,11 +6362,26 @@
     outline-offset: 2px;
   }
 
-  /* Give Claude a job: a 40 px field and the gradient send button. */
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-job {
-    display: flex;
+  /* The one writing box: the field on top, under it the row of the switch,
+     the assistant picker and Send. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box {
+    display: grid;
     gap: .5rem;
-    margin-top: .25rem;
+    padding: .625rem;
+    border: 1px solid var(--pgd-line-2);
+    border-radius: 1rem;
+    background: var(--pgd-fill);
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box:focus-within {
+    border-color: var(--pgd-accent-line);
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
   }
 
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-input {
@@ -6382,6 +6397,20 @@
 
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-input::placeholder {
     color: var(--pgd-muted);
+  }
+
+  /* The field has no frame of its own: the box is the frame. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box > .pg-dash-ai-input {
+    width: 100%;
+    padding-inline: .375rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: .875rem;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box > .pg-dash-ai-input:focus {
+    outline: 0;
   }
 
   .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send {
@@ -6400,22 +6429,28 @@
     filter: brightness(1.08);
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-job + .pg-dash-ai-status {
-    margin-top: -.375rem;
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box-row > .pg-dash-ai-send {
+    margin-left: auto;
   }
 
-  /* The field "Ask the assistant" sits in .pg-dash-ai-talk, a plain block
-     with no gap to absorb the pull-up above, so its note gets the job
-     box's 8px space. */
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-talk .pg-dash-ai-ask + .pg-dash-ai-status {
-    margin-top: .5rem;
+  /* An assistant that cannot take the job stays in the list, quiet; under
+     the keys a line shows where they stand. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-assistant-pick-option[aria-disabled="true"] {
+    background: none;
+    color: var(--pgd-muted);
+    cursor: default;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-assistant-pick-list:focus-visible > .pg-assistant-pick-option[aria-disabled="true"].is-active {
+    outline: 1px solid var(--pgd-line-2);
+    outline-offset: -1px;
   }
 
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-status[data-tone="good"] { color: var(--pgd-good); }
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-status[data-tone="bad"] { color: var(--pgd-bad); }
 
-  /* Under the job box, a ruled section: the field, then the talk's newest
-     line and "Open the talk". */
+  /* A ruled section: the writing box, then the note on the job's channel, or
+     the talk's newest line and "Open the talk". */
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-talk {
     margin-top: .875rem;
     padding-top: .75rem;
@@ -6456,11 +6491,22 @@
 
   @media (max-width: 639.98px) {
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-open-talk { min-height: 2.5rem; }
+
+    /* The picker takes a line of its own above the switch. */
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box-row {
+      flex-wrap: wrap;
+    }
+
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box-row > .pg-assistant-who {
+      order: -1;
+      flex: 1 0 100%;
+    }
   }
 
   @media (forced-colors: active) {
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip,
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble,
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-box,
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option { border-color: CanvasText; }
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents { border: 1px solid CanvasText; }
     .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; box-shadow: none; }

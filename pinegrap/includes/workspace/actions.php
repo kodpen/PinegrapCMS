@@ -3190,6 +3190,20 @@ function ws_handle_action($action, $request)
 
             $body = (string) ($request['body'] ?? '');
 
+            // job_for: a job given to one assistant from the dashboard's card.
+            // Refused before it is written where that one cannot take it
+            // (job_send.php).
+            if (isset($request['job_for'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_send.php');
+                $refused = ws_job_refusal($viewer, $channel, $request['job_for']);
+
+                if ($refused !== '') {
+                    return ws_action_error($refused);
+                }
+
+                $body = ws_job_body($request['job_for'], $body);
+            }
+
             // as_text: the body is posted as written, never run as a / command
             // nor rewritten for /claude or /ai (a record shared from its drawer).
             $as_text = !empty($request['as_text']);

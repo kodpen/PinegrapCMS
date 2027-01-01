@@ -11425,6 +11425,7 @@
     "agent": "Agent",
     "agent is claude, ai, mcp, agent:<id> or model:<id>.": "agent ist claude, ai, mcp, agent:<id> oder model:<id>.",
     "agent mode": "Agentenmodus",
+    "agent · in #{var:1}": "Agent · in #{var:1}",
     "agent, realtor, team, languages": "Makler, Immobilienmakler, Team, Sprachen",
     "agents": "makler",
     "ago": "vor",

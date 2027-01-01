@@ -134,16 +134,15 @@ function test_assistant_right_dashboard_card()
 	$data = pg_dashboard_v2_ai_switched_off(array(
 		'ready'     => true,
 		'digest'    => array('state' => 'today', 'text' => 'Twelve orders', 'ask' => array('key' => 'ai')),
-		'job'       => array('channel_id' => 3),
-		'no_job'    => '',
+		'box'       => array('max' => 4000),
 		'talk'      => array('key' => 'ai'),
 	), 'Off.');
 
 	pg_assert_same('Twelve orders', $data['digest']['text'], 'the digest stays');
 	pg_assert_same(null, $data['digest']['ask'], 'no "Ask about it"');
-	pg_assert_same(null, $data['job'], 'no job box');
-	pg_assert_same('Off.', $data['no_job'], 'the note in its place');
-	pg_assert_false(isset($data['talk']), 'no talk field');
+	pg_assert_same(null, $data['box'], 'no writing box');
+	pg_assert_same('Off.', $data['no_box'], 'the note in its place');
+	pg_assert_false(isset($data['talk']), 'nor the talk\'s newest line');
 
 	$offline = pg_dashboard_v2_ai_switched_off(array('ready' => false, 'note' => 'They all stand there.'), 'Off.');
 	pg_assert_same(array('ready' => false, 'note' => 'They all stand there.'), $offline, 'the card without an assistant keeps its own lines');

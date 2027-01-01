@@ -11425,6 +11425,7 @@
     "agent": "ajan",
     "agent is claude, ai, mcp, agent:<id> or model:<id>.": "agent değeri claude, ai, mcp, agent:<id> ya da model:<id> olur.",
     "agent mode": "ajan kipi",
+    "agent · in #{var:1}": "ajan · #{var:1} kanalında",
     "agent, realtor, team, languages": "danışman, emlakçı, ekip, diller",
     "agents": "danismanlar",
     "ago": "önce",

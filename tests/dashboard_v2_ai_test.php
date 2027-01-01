@@ -6,8 +6,9 @@
  * (includes/dashboard/v2/cards/ai.php): chip texts and order, where a
  * proposal opens, a change's name, which assistant the head's chip names,
  * what waits for the person as one list, the four ways while no assistant
- * works, the field "Ask the assistant", the talk's newest line under it and
- * the job box.
+ * works, the one writing box (includes/dashboard/v2/ai_box.php): whom a job
+ * can be given, its channel, what is posted, and the talk's newest line; and
+ * what a job is refused for (includes/workspace/job_send.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,6 +34,7 @@ if (!defined('SOFTWARE_DIRECTORY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_send.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_dashboard_v2_ai_cut()
@@ -150,24 +152,35 @@ function dashboard_v2_ai_parts($overrides = array())
 {
 	return array_merge(array(
 		'chip'         => array('text' => 'Pinegrap AI · ready', 'tone' => 'good', 'avatar' => '/pg/ai.svg', 'avatar_kind' => ''),
-		'claude'       => true,
 		'chips'        => array(),
 		'questions'    => array(),
 		'talk'         => null,
 		'agent_active' => false,
 		'digest'       => null,
-		'job_channel'  => array('id' => 3, 'name' => 'general'),
-		'tag'          => '<@app:6>',
+		'box'          => dashboard_v2_ai_box(),
 	), $overrides);
 }
 
 /**
- * The field "Ask the assistant" asking Pinegrap AI, with the talk's newest
- * line or none.
+ * The writing box of a site with Pinegrap AI, a model assistant and an agent,
+ * Claude not connected; the model assistant in no channel.
+ */
+function dashboard_v2_ai_box($talk = true, $able = array('ai', 'model:7'))
+{
+	$ready = array('ai' => 'Pinegrap AI', 'model:7' => 'Atlas', 'agent:9' => 'Stock agent');
+	$channels = array('ai' => array('id' => 3, 'name' => 'general'), 'agent:9' => array('id' => 5, 'name' => 'stock'), 'claude' => array('id' => 3, 'name' => 'general'));
+	$rows = pg_dashboard_v2_ai_job_rows(pg_dashboard_v2_ai_job_ones($ready, $able), $channels, array('agent:9' => array('avatar' => '/pg/agent.svg', 'avatar_kind' => 'mark')));
+
+	return pg_dashboard_v2_ai_box_data($talk ? dashboard_v2_ai_talk_part() : null, $rows, 4000, 12);
+}
+
+/**
+ * The talk with Pinegrap AI, with its newest line or none.
  */
 function dashboard_v2_ai_talk_part($last = null)
 {
-	return pg_dashboard_v2_ai_talk_data(array('key' => 'ai', 'name' => 'Pinegrap AI'), $last, 4000);
+	return pg_dashboard_v2_ai_talk_data(array('key' => 'ai', 'name' => 'Pinegrap AI'), $last)
+		+ array('ones' => array(array('key' => 'ai', 'name' => 'Pinegrap AI', 'avatar' => '/pg/ai.svg', 'avatar_kind' => '')));
 }
 
 function dashboard_v2_ai_talk_line($html, $mine = false, $time = '15:24')
@@ -261,28 +274,161 @@ function test_dashboard_v2_ai_on()
 {
 	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())));
 
-	pg_assert_same(array('ready', 'chip', 'waiting', 'digest', 'job', 'no_job', 'talk'), array_keys($data), 'the data');
+	pg_assert_same(array('ready', 'chip', 'waiting', 'digest', 'box', 'talk'), array_keys($data), 'the data');
 	pg_assert_same(true, $data['ready'], 'an assistant works');
 	pg_assert_same('Pinegrap AI · ready', $data['chip']['text'], 'the chip');
 	pg_assert_same('Nothing is waiting for you.', $data['waiting']['none'], 'nothing waiting is said');
-	pg_assert_same(3, $data['job']['channel_id'], 'the job box');
-	pg_assert_same('<@app:6>', $data['job']['tag'], 'Claude\'s tag');
 
-	$none = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('job_channel' => null)));
-	pg_assert_same(null, $none['job'], 'no channel: no box');
-	pg_assert_true($none['no_job'] !== '', 'the line saying why');
+	$none = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts());
 	pg_assert_same('Workspace agents', $none['agent']['title'], 'no agent: the note');
 }
 
-function test_dashboard_v2_ai_on_without_claude()
+function test_dashboard_v2_ai_box_data()
 {
-	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30))));
-	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('claude' => false, 'job_channel' => null, 'digest' => $digest, 'talk' => dashboard_v2_ai_talk_part())));
+	$box = dashboard_v2_ai_box();
+	pg_assert_same(array('Just ask', 'Give a job'), array($box['ask']['label'], $box['job']['label']), 'the switch');
+	pg_assert_same(array('Ask the assistant', 'What should be done?'), array($box['ask']['placeholder'], $box['job']['placeholder']), 'the field');
+	pg_assert_same(false, $box['ask']['off'], 'somebody can be asked');
+	pg_assert_same(array('ai'), array_column($box['ask']['ones'], 'key'), 'whom the column lists');
+	pg_assert_same(4000, $box['max'], 'the message\'s own limit');
+	pg_assert_same('pg_dash_ai_job_12', $box['job']['keep'], 'the chosen one is kept for the person');
+	pg_assert_same(true, dashboard_v2_ai_box(false)['ask']['off'], 'only agents work: nobody is asked');
+}
 
-	pg_assert_same('today', $data['digest']['state'], 'the digest, whoever writes it');
-	pg_assert_same('ai', $data['talk']['assistant'], 'the field');
-	pg_assert_same(array(null, ''), array($data['job'], $data['no_job']), 'the job box is Claude\'s: neither it nor its line');
-	pg_assert_same(false, strpos(json_encode($data, JSON_UNESCAPED_UNICODE), 'Claude'), 'not a word about Claude');
+function test_dashboard_v2_ai_job_ones()
+{
+	$ready = array('ai' => 'Pinegrap AI', 'claude' => 'Claude', 'model:7' => 'Atlas', 'agent:9' => 'Stock agent');
+	$ones = pg_dashboard_v2_ai_job_ones($ready, array('ai', 'claude', 'model:7'));
+	pg_assert_same(array('ai', 'model:7', 'agent:9', 'claude'), array_column($ones, 'key'), 'the order');
+	pg_assert_same(array('ready', 'model assistant', 'agent', 'ready'), array_column($ones, 'line'), 'the line under each');
+	pg_assert_same(array(false, false, false, false), array_column($ones, 'off'), 'each can take one');
+
+	$apart = pg_dashboard_v2_ai_job_ones(array('agent:9' => 'Stock agent'), array());
+	pg_assert_same(array('agent:9', 'claude'), array_column($apart, 'key'), 'Claude is listed where it was never connected');
+	pg_assert_same(array('not connected', true), array($apart[1]['line'], $apart[1]['off']), 'and cannot be chosen');
+
+	$lacking = pg_dashboard_v2_ai_job_ones($ready, array());
+	pg_assert_same(array('not ready', 'not ready', 'agent', 'not connected'), array_column($lacking, 'line'), 'switched on but lacking something');
+	pg_assert_same(array(true, true, false, true), array_column($lacking, 'off'), 'an agent lacks nothing');
+}
+
+function test_dashboard_v2_ai_job_rows()
+{
+	$rows = array_column(dashboard_v2_ai_box()['job']['ones'], null, 'key');
+
+	pg_assert_same('Written to #general; the team reads it too. If it changes a record, it comes for your approval first.', $rows['ai']['note'], 'the note names the channel');
+	pg_assert_same('#general', $rows['ai']['mark'], 'which stands out in it');
+	pg_assert_same('Sent to #general. Pinegrap AI answers there.', $rows['ai']['sent'], 'sent');
+	pg_assert_same('agent · in #stock', $rows['agent:9']['line'], 'an agent\'s line names its channel');
+	pg_assert_same(array('ws_ai_kick', 'ws_ai_kick', '', 'ws_claude_kick'), array_column($rows, 'kick'), 'what starts each; an agent wakes by its mention');
+
+	pg_assert_same(array(0, ''), array($rows['model:7']['channel_id'], $rows['model:7']['sent']), 'no channel');
+	pg_assert_same('There is no channel where you may ask Atlas. Somebody who manages a channel can allow it from the channel menu.', $rows['model:7']['note'], 'and who can change that');
+	pg_assert_same(0, $rows['claude']['channel_id'], 'one that cannot take a job has no channel, whatever was found');
+	pg_assert_same('Claude cannot take a job yet.', $rows['claude']['note'], 'said by name');
+}
+
+/**
+ * Runs the real channel choice and the real refusal in a process of its own,
+ * with stand-ins for the module around them.
+ */
+function dashboard_v2_ai_job_run($script)
+{
+	$made = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/job_send.php');
+	$box = pg_test_function_source('pg_dashboard_v2_ai_job_channel');
+
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); ' . <<<'PHP'
+function lang($s) { if (is_array($s)) { foreach ((array) $s['vars'] as $i => $v) { $s['string'] = str_replace('{var:' . ($i + 1) . '}', $v, $s['string']); } return $s['string']; } return $s; }
+define('WS_CLAUDE_PER_PERSON', 5); define('WS_AI_PER_PERSON', 5);
+$may = true; $on = true; $waiting = 0; $row = array('allowed' => 1);
+function ws_user_may_use_assistants($u) { return $GLOBALS['may']; }
+function ws_assistants_off_note() { return 'OFF'; }
+function ws_ai_schema_ready() { return true; }
+function ws_claude_schema_ready() { return true; }
+function ws_ai_ready() { return $GLOBALS['on']; }
+function ws_claude_ready() { return $GLOBALS['on']; }
+function ws_ai_config() { return array('app_id' => 2); }
+function ws_claude_config() { return array('app_id' => 6); }
+function ws_ai_channel_allowed($c) { return ($c['ai'] ?? 1) === 1; }
+function ws_claude_channel_allowed($c) { return ($c['claude'] ?? 1) === 1; }
+function ws_model_channel_verdict($c, $r) { return is_array($r) && ((int) $r['allowed'] === 1) && (($c['ai'] ?? 1) === 1); }
+function ws_ai_agent_where($a) { return ''; }
+function db_value($q) { return $GLOBALS['waiting']; }
+function ws_agent($id) { return array(9 => array('kind' => 'app', 'status' => $GLOBALS['on'] ? 'active' : 'paused', 'app_id' => 19, 'name' => 'Stock agent'), 7 => array('kind' => 'model', 'status' => 'active', 'app_id' => 17, 'name' => 'Atlas'))[$id] ?? null; }
+function ws_channel_agent_row($c, $a) { return $GLOBALS['row']; }
+function ws_can_post_channel($v, $c) { return empty($c['shut']); }
+PHP
+		. preg_replace('/^<\?php/', '', $made) . $box . $script);
+}
+
+function test_dashboard_v2_ai_job_channel()
+{
+	$got = dashboard_v2_ai_job_run(<<<'PHP'
+$rooms = array(1 => array('id' => 1, 'kind' => 'public', 'name' => 'general', 'claude' => 0), 2 => array('id' => 2, 'kind' => 'private', 'name' => 'desk'), 4 => array('id' => 4, 'kind' => 'public', 'name' => 'stock'));
+$to = function ($key, $last, $rooms, $allowed = array()) { return pg_dashboard_v2_ai_job_channel(array('id' => 12), $key, $last, $rooms, $allowed)['name'] ?? null; };
+$shut = $rooms; $shut[2]['shut'] = true;
+$closed = $rooms; $closed[2]['ai'] = 0;
+echo json_encode(array(
+	$to('ai', 0, $rooms), $to('ai', 2, $rooms), $to('ai', 2, $shut), $to('ai', 2, $closed), $to('ai', 77, $rooms), $to('claude', 0, $rooms),
+	$to('agent:9', 0, $rooms, array(4 => array(9 => array('allowed' => 1)))), $to('agent:9', 0, $rooms, array(4 => array(9 => array('allowed' => 0)))), $to('agent:9', 2, $rooms, array(2 => array(9 => array('allowed' => 1)))),
+	$to('model:7', 0, $rooms, array(4 => array(7 => array('allowed' => 1)))), $to('model:7', 0, $rooms, array(4 => array(9 => array('allowed' => 1)))), $to('ai', 0, array()),
+));
+PHP
+	);
+
+	pg_assert_same(array(
+		'general', // the oldest public one
+		'desk',    // where the person last asked it
+		'general', // not where they may post no more
+		'general', // nor where it may be asked no more
+		'general', // nor one that is archived or gone
+		'stock',   // the oldest public one that lets Claude in
+		'stock', null, 'desk',
+		'stock', null, null,
+	), $got, 'the channel for each kind, and none');
+}
+
+function test_dashboard_v2_ai_job_refused()
+{
+	$got = dashboard_v2_ai_job_run(<<<'PHP'
+$room = array('id' => 1, 'kind' => 'public', 'name' => 'general');
+$why = function ($to, $c = array(), $set = array()) use ($room) { $was = array('may' => true, 'on' => true, 'waiting' => 0, 'row' => array('allowed' => 1)); foreach ($set + $was as $k => $v) { $GLOBALS[$k] = $v; } return ws_job_refusal(array('id' => 12), $c + $room, $to); };
+echo json_encode(array(
+	$why('ai'), $why('claude'), $why('agent:9'),
+	$why('agent:9', array(), array('may' => false)),
+	$why('agent:9', array(), array('on' => false)), $why('agent:9', array(), array('row' => null)), $why('agent:9', array(), array('row' => array('allowed' => 0))),
+	$why('ai', array('ai' => 0)), $why('claude', array('claude' => 0)), $why('claude', array(), array('on' => false)), $why('ai', array(), array('waiting' => 5)),
+	$why('agent:7'), $why('agent:99'), $why('mcp:3'), $why(array('ai')), $why('ai', array('kind' => 'assistant')), $why('ai', array('kind' => 'direct')),
+	ws_job_body('agent:9', ' /task count the cups '), ws_job_body('ai', 'x'), ws_job_body('claude', '   '),
+));
+PHP
+	);
+	$gone = 'This assistant is not available.';
+
+	pg_assert_same(array(
+		'', '', '',
+		'OFF',
+		'This assistant is not switched on.',
+		'Stock agent cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.',
+		'Stock agent cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.',
+		'Pinegrap AI cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.',
+		'Claude cannot be asked in this channel. Somebody who manages the channel can allow it from the channel menu.',
+		'Claude is not connected yet.',
+		'Pinegrap AI already has 5 requests of yours waiting. Please wait for those to be answered.',
+		$gone, $gone, $gone, $gone, $gone, $gone,
+		'<@app:19> /task count the cups', '<@app:2> x', '',
+	), $got, 'what a job is refused for before it is written, and how it is written');
+}
+
+function test_dashboard_v2_ai_job_checked_before_it_is_written()
+{
+	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$send = substr($actions, strpos($actions, "case 'ws_send':"), 4000);
+	$order = array(strpos($send, "ws_action_channel(\$viewer, \$request, 'post')"), strpos($send, 'ws_job_refusal($viewer, $channel, $request[\'job_for\'])'), strpos($send, 'ws_command_run('), strpos($send, 'ws_message_send('));
+	$sorted = $order;
+	sort($sorted);
+	pg_assert_true(!in_array(false, $order, true), 'each is there');
+	pg_assert_same($sorted, $order, 'the person\'s right to post, the assistant, and only then the message');
 }
 
 function test_dashboard_v2_ai_none()
@@ -361,6 +507,8 @@ function dashboard_v2_ai_render_node($data)
 	$script = <<<'JS'
 function Node(tag) { this.tag = tag; this.className = ''; this.textContent = ''; this.children = []; this.attrs = {}; this.hidden = false; }
 Node.prototype.appendChild = function (c) { this.children.push(c); return c; };
+Node.prototype.replaceChild = function (c, old) { this.children[this.children.indexOf(old)] = c; return old; };
+Node.prototype.querySelector = function () { return null; };
 Node.prototype.removeChild = function (c) { this.children.splice(this.children.indexOf(c), 1); };
 Node.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
 Node.prototype.addEventListener = function () {};
@@ -388,7 +536,7 @@ function dashboard_v2_ai_classes($drawn)
 
 function test_dashboard_v2_ai_rendered_waiting()
 {
-	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('claude' => false, 'job_channel' => null, 'talk' => dashboard_v2_ai_talk_part(),
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(),
 		'chips' => dashboard_v2_ai_some_chips('change', 7), 'questions' => dashboard_v2_ai_some_chips('question', 2)))));
 
 	if ($drawn === null) {
@@ -396,7 +544,7 @@ function test_dashboard_v2_ai_rendered_waiting()
 	}
 
 	$classes = dashboard_v2_ai_classes($drawn);
-	pg_assert_same(array('pg-dash-rows-title', 'pg-dash-ai-chips', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-card-note', 'pg-dash-ai-talk'), array_slice($classes, 0, 8), 'one title, one list, the count line, then the field: no job box');
+	pg_assert_same(array('pg-dash-rows-title', 'pg-dash-ai-chips', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-card-note', 'pg-dash-ai-talk'), array_slice($classes, 0, 8), 'one title, one list, the count line, then the box');
 	pg_assert_same('2 questions, 7 proposals · 5 more in the Workspace', $drawn[6][2], 'the count line');
 	pg_assert_true(array_search('pg-dash-ai-talk', $classes, true) < array_search('pg-dash-ai-agents', $classes, true), 'the agent note last');
 }
@@ -428,8 +576,8 @@ function test_dashboard_v2_ai_rendered_on()
 		return;
 	}
 
-	pg_assert_same(array('pg-dash-card-empty', 'pg-dash-ai-job', 'visually-hidden', 'pg-input pg-dash-ai-input', 'pg-icon-button pg-icon-button-fill pg-dash-ai-send', 'bi bi-arrow-right', 'pg-dash-card-note pg-dash-ai-status', 'pg-dash-ai-talk'),
-		array_slice(dashboard_v2_ai_classes($drawn), 0, 8), 'none waiting in one line without a heading, job box, the field');
+	pg_assert_same(array('pg-dash-card-empty', 'pg-dash-ai-talk', 'pg-dash-ai-box', 'visually-hidden', 'pg-input pg-dash-ai-input', 'pg-dash-ai-box-row', 'pg-seg', 'pg-seg-item', 'visually-hidden', 'pg-seg-item', 'visually-hidden', 'pg-assistant-who', 'pg-icon-button pg-icon-button-fill pg-dash-ai-send', 'bi bi-arrow-up', 'pg-dash-card-note pg-dash-ai-status'),
+		array_slice(dashboard_v2_ai_classes($drawn), 0, 15), 'none waiting in one line without a heading, then the box: field, switch, picker, Send');
 	pg_assert_true(!in_array('pg-dash-ai-agents', dashboard_v2_ai_classes($drawn), true), 'no note with an active agent');
 }
 
@@ -583,8 +731,6 @@ function test_dashboard_v2_ai_talk_data()
 {
 	$none = dashboard_v2_ai_talk_part();
 	pg_assert_same('ai', $none['assistant'], 'the assistant the panel opens on');
-	pg_assert_same('Ask the assistant', $none['label'], 'the field');
-	pg_assert_same(4000, $none['max'], 'the talk\'s line limit');
 	pg_assert_same(null, $none['last'], 'no talk yet: no line');
 	pg_assert_same('', $none['open'], 'and no Open the talk');
 
@@ -614,11 +760,11 @@ function test_dashboard_v2_ai_talk_gate()
 	$body = pg_test_function_source('pg_dashboard_v2_ai_talk');
 
 	pg_assert_contains('ws_talk_ready()', $body, 'not before the talk\'s schema step');
-	pg_assert_contains('ws_talk_open_refusal(true, $key, !empty($viewer[\'member\']), ws_user_may_use_assistants((int) $viewer[\'id\']), ws_talk_assistant_on($key))', $body, 'the talk\'s own gate: of the team, May use assistants, switched on');
+	pg_assert_contains('ws_talk_open_refusal(true, $one[\'key\'], !empty($viewer[\'member\']), ws_user_may_use_assistants((int) $viewer[\'id\']), ws_talk_assistant_on($one[\'key\']))', $body, 'the talk\'s own gate: of the team, May use assistants, switched on');
 	// The column opens on the assistant chosen in its picker this session
 	// (assistant_talk_open); the field asks that one, or its line lands in
 	// a talk the column does not show.
-	pg_assert_contains('pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), pg_assistant_panel_chosen())', $body, 'the assistant the column opens on');
+	pg_assert_contains('pg_assistant_panel_pick($ones, pg_assistant_panel_chosen())', $body, 'the assistant the column opens on');
 	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
 
 	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
@@ -636,26 +782,56 @@ function test_dashboard_v2_ai_talk_rendered()
 	}
 
 	$classes = dashboard_v2_ai_classes($drawn);
-	$from = array_search('pg-dash-ai-talk', $classes, true);
-	pg_assert_same(array('pg-dash-ai-talk', 'pg-dash-ai-job pg-dash-ai-ask', 'visually-hidden', 'pg-input pg-dash-ai-input', 'pg-icon-button pg-icon-button-fill pg-dash-ai-send', 'bi bi-arrow-up',
-		'pg-dash-ai-last', 'bi bi-chat-left-text', 'pg-dash-ai-last-text', 'pg-dash-ai-open-talk'), array_slice($classes, $from), 'the field, the newest line, Open the talk; the waiting note hidden');
-	pg_assert_same('Pinegrap AI · 15:24 · This week has 1,284 visits.', $drawn[$from + 8][2], 'the line');
-	pg_assert_same('Open the talk', $drawn[$from + 9][2], 'the link');
+	$from = array_search('pg-dash-ai-last-line', $classes, true);
+	pg_assert_same(array('pg-dash-ai-last-line', 'pg-dash-ai-last', 'bi bi-chat-left-text', 'pg-dash-ai-last-text', 'pg-dash-ai-open-talk'), array_slice($classes, $from), 'under the box the newest line and Open the talk');
+	pg_assert_same('Pinegrap AI · 15:24 · This week has 1,284 visits.', $drawn[$from + 3][2], 'the line');
+	pg_assert_same('Open the talk', $drawn[$from + 4][2], 'the link');
 
 	$empty = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())))));
-	pg_assert_true(in_array('pg-dash-ai-job pg-dash-ai-ask', $empty, true), 'no talk yet: the field');
+	pg_assert_true(in_array('pg-dash-ai-box', $empty, true), 'no talk yet: the box');
 	pg_assert_true(!in_array('pg-dash-ai-last', $empty, true) && !in_array('pg-dash-ai-open-talk', $empty, true), 'and neither line nor link');
 
-	$off = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true)))));
-	pg_assert_true(!in_array('pg-dash-ai-talk', $off, true), 'no field where the talk may not be opened');
+	$off = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_switched_off(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true))), 'Off.'));
+	pg_assert_same(array(array('p', 'pg-dash-card-empty', 'Nothing is waiting for you.'), array('p', 'pg-dash-card-note', 'Off.')), $off, 'switched off for the person: the note, no box');
+}
+
+function test_dashboard_v2_ai_box_script()
+{
+	$box = json_encode(dashboard_v2_ai_box());
+	$only = json_encode(dashboard_v2_ai_box(false));
+	$got = dashboard_v2_ai_talk_node('var b = window.pgDash.assistantBox, box = ' . $box . ', only = ' . $only . ', ones = box.job.ones;' . <<<'JS'
+
+var say = function (x) { return [x.placeholder, x.off, x.mark]; };
+process.stdout.write(JSON.stringify({
+	chosen: [b.chosen(ones, 'agent:9'), b.chosen(ones, 'agent:77'), b.chosen(ones, 'claude'), b.chosen(ones, ''), b.chosen([{key: 'claude', off: true}], ''), b.chosen([], '')],
+	ask: say(b.state(box, 'ask', 'ai')), job: say(b.state(box, 'job', 'agent:9')), none: say(b.state(box, 'job', 'model:7')), off: say(b.state(box, 'job', 'claude')), only: say(b.state(only, 'ask', '')),
+	posts: [b.request('ask', box.ask.ones[0], 'Hi'), b.request('job', ones[2], 'Count')]
+}));
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('agent:9', 'ai', 'ai', 'ai', 'claude', ''), $got['chosen'], 'the kept one; one that is gone or cannot take a job falls to the first that can');
+	pg_assert_same(array('Ask the assistant', false, ''), $got['ask'], 'asking');
+	pg_assert_same(array('What should be done?', false, '#stock'), $got['job'], 'giving a job');
+	pg_assert_same(array('What should be done?', true, ''), $got['none'], 'no channel: Send is off');
+	pg_assert_same(true, $got['off'][1], 'nor to one that cannot take it');
+	pg_assert_same(true, $got['only'][1], 'nobody can be asked');
+	pg_assert_same(array(
+		array('action' => 'assistant_talk_send', 'assistant' => 'ai', 'body' => 'Hi', 'place' => 'dashboard'),
+		array('action' => 'ws_send', 'channel_id' => 5, 'job_for' => 'agent:9', 'body' => 'Count'),
+	), $got['posts'], 'what Send posts');
 }
 
 function test_dashboard_v2_ai_talk_asks_into_the_talk()
 {
 	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
 
-	pg_assert_contains('{action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}', $card, 'Send writes into the talk with the place dashboard');
-	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'then opens the column on it, read again');
+	pg_assert_contains('{action: "assistant_talk_send", assistant: one.key, body: text, place: "dashboard"}', $card, 'Send writes into the talk with the place dashboard');
+	pg_assert_contains('openTalk(input, true, one.key);', $card, 'then opens the column on it, read again');
 	pg_assert_same(0, preg_match('/pgAskTalk|ws_sync|setTimeout|setInterval/', $card), 'the card draws no talk of its own and polls nothing');
 
 	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
@@ -688,8 +864,8 @@ function test_dashboard_v2_ai_talk_opens_the_asked_talk()
 	// The column opens on the talk the field wrote into, even when its
 	// picker chose the other assistant after the card was drawn.
 	pg_assert_contains('panel.open(from, fresh, assistant);', $card, 'the card names its assistant');
-	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
-	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
+	pg_assert_contains('openTalk(input, true, one.key);', $card, 'after Send');
+	pg_assert_contains('openTalk(open, false, talk.assistant);', $card, 'and Open the talk');
 	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
 	pg_assert_contains('var other = !!key && (key !== ((state === "loading") ? chosen : drawn));', $panel, 'another talk than the drawn one, or the one being read, is read afresh');
 }
