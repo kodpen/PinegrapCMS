@@ -147,7 +147,8 @@ function ws_assist_decide_actor_refusal($actor, $job, $change)
  * @param array $job
  * @param int[] $pending the changes that wait
  * @return string|null the names of the people the box chose, with "Everyone
- *                     approves" those who have not approved all of them yet;
+ *                     approves" those who have not approved all of them yet,
+ *                     with "One of them is enough" those who can still decide;
  *                     '' where anybody of the channel decides; null for the
  *                     person the flow runs for
  */
@@ -169,6 +170,16 @@ function ws_assist_decide_waits_for($job, $pending)
                 break;
             }
         }
+    }
+
+    // Where one of them is enough, who was disabled or left the channel is
+    // not waited for while another can decide.
+    if (($deciders['need'] !== 'all') && (count($left) > 1)) {
+        $channel = ws_channel((int) $job['channel_id']);
+        $able = array_filter(ws_ai_viewers(array_keys($left)), function ($viewer) use ($channel) {
+            return $viewer && $channel && ws_can_post_channel($viewer, $channel);
+        });
+        $left = $able ? array_intersect_key($left, $able) : $left;
     }
 
     return implode(', ', array_filter($left, 'strlen'));

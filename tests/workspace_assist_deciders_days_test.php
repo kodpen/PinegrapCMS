@@ -228,3 +228,17 @@ $out = array(); foreach (array("The record changed.", "Somebody has already deci
 		pg_assert_same(array(), $ran[1], 'decided by somebody else');
 	}
 }
+
+// "One of them is enough": a person who can no longer decide is not among
+// those the card waits for, while somebody else can.
+function test_workspace_assist_deciders_days_waits_for_who_can_decide()
+{
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_approvals_of', 'ws_assist_decide_waits_for'), '
+$who = function () { return ws_assist_decide_waits_for($GLOBALS["job"], array(11)); };
+$settings = settings("one"); $out = array($who()); $gone = array(7); $left = array(9); $out[] = $who(); $left = array(6, 9); $out[] = $who();
+$settings = settings("all"); $out[] = $who(); echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_same(array('Bo, Cem, Dana', 'Bo', 'Bo, Cem, Dana', 'Bo, Cem, Dana'), $ran, 'all; one disabled and one out of the channel; nobody left; everyone has to approve');
+	}
+}
