@@ -1145,7 +1145,7 @@ description: Generated from the module field of the memory files: each includes/
 - `return_payment`: [[return-payment-not-recorded]]
 - `return_period`: [[checkout-terms-return-period]], [[order-return-period-kept]], [[shop-return-period]], [[shop-return-shipping-payer]]
 - `return_pieces`: [[order-returns-pieces]], [[order-returns-set-kept-told]], [[order-returns-without-delivery]]
-- `return_refund_less`: [[erp-return-refund-hand-off]]
+- `return_refund_less`: [[erp-return-refund-hand-off]], [[last-day-left-roads-hunt]]
 - `return_refund_unsent`: [[order-returns-unsent-units]]
 - `return_sent`: [[order-returns-only-what-was-sent]]
 - `return_tickets`: [[dog-boarding-hunt]], [[invoice-several-orders-returns]], [[order-returns-without-delivery]], [[town-cinema-hunt]]
