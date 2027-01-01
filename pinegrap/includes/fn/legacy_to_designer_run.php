@@ -1635,7 +1635,7 @@ function pg_ltd_set_design_assets($style_ids)
         $id = (int)$id;
         $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code FROM style WHERE style_id = '$id' LIMIT 1");
         if (pg_classic_style_refusal($row) !== '') continue;
-        $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup());
+        $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup(), pg_classic_style_search_page());
         $files = pg_classic_style_frame_assets($frame);
         $pages = array_map('intval', db_values("SELECT page_id FROM page WHERE page_style = '$id'" . pg_designer_not_binned_sql('page_folder')));
         foreach (pg_classic_style_folder_pages($id) as $p) $pages[] = (int)$p['page_id'];

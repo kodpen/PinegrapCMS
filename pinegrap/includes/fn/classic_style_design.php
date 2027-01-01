@@ -77,11 +77,13 @@ function pg_classic_style_refusal($row, $tree_ready = true)
  * @param string        $style_code
  * @param callable|null $lookup  function ($name) for a <cregion> tag, as the
  *                               $lookup of pg_di_designer_region_tree()
+ * @param string        $search_page  the page a tag cloud without a name
+ *                               reads (pg_classic_style_search_page())
  * @return array  'frame' (root node of the component), 'root_props' (body
  *                attributes and title for each page's root), 'css', 'js',
  *                'fonts' (assets panel entries), 'warnings'
  */
-function pg_classic_style_frame($style_code, $lookup = null)
+function pg_classic_style_frame($style_code, $lookup = null, $search_page = '')
 {
     $ctx = new stdClass();
     $ctx->user_id        = 0;
@@ -104,7 +106,7 @@ function pg_classic_style_frame($style_code, $lookup = null)
     $tree = is_array($res['tree']) ? $res['tree'] : pg_di_root(array());
     $props = (isset($tree['props']) && is_array($tree['props'])) ? $tree['props'] : array();
 
-    $frame = pg_di_root(isset($tree['children']) ? $tree['children'] : array());
+    $frame = pg_classic_style_nameless_regions(pg_di_root(isset($tree['children']) ? $tree['children'] : array()), (string)$search_page);
     $seq = 0;
     pg_di_assign_ids($frame, $seq);
 
@@ -116,6 +118,50 @@ function pg_classic_style_frame($style_code, $lookup = null)
         'fonts'      => $res['fonts'],
         'warnings'   => array_values(array_unique(array_merge($res['warnings'], $ctx->warnings))),
     );
+}
+
+/**
+ * A style's region tags written without a name, as the site draws them: a
+ * tag cloud reads the site's search page, which it is named after here; any
+ * other region found by its name draws nothing and is left out, for a page
+ * holding one is refused (_vt_walk()).
+ *
+ * Pure: no query.
+ *
+ * @param array  $node         a tree
+ * @param string $search_page  '' when the site has none: the cloud draws nothing
+ * @return array  the tree
+ */
+function pg_classic_style_nameless_regions($node, $search_page)
+{
+    static $named = array('common', 'designer', 'dynamic', 'menu', 'menu_sequence', 'ad', 'login', 'tag_cloud');
+    if (empty($node['children']) || !is_array($node['children'])) return $node;
+    $children = array();
+    foreach ($node['children'] as $child) {
+        if (is_array($child) && ($child['type'] ?? '') === 'region' && trim((string)($child['props']['regionName'] ?? '')) === ''
+            && in_array((string)($child['props']['regionType'] ?? ''), $named, true)) {
+            if ($child['props']['regionType'] !== 'tag_cloud' || $search_page === '') continue;
+            $child['props']['regionName'] = $search_page;
+        }
+        $children[] = is_array($child) ? pg_classic_style_nameless_regions($child, $search_page) : $child;
+    }
+    $node['children'] = $children;
+    return $node;
+}
+
+/**
+ * The search results page a tag cloud without a name reads, the one
+ * get_page_content.php takes. '' when the site has none.
+ */
+function pg_classic_style_search_page()
+{
+    static $name = null;
+    if ($name === null) {
+        pg_widget_load('tag_cloud');
+        $name = (string)db_value("SELECT page_name FROM page WHERE page_type = 'search results'"
+            . pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids()) . " LIMIT 1");
+    }
+    return $name;
 }
 
 /**
@@ -446,7 +492,7 @@ function pg_classic_style_design_open($style_id, $user)
         return $out;
     }
 
-    $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup());
+    $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup(), pg_classic_style_search_page());
 
     // The style's own design files stay editable in the designer.
     $files = pg_classic_style_frame_assets($frame);
@@ -678,7 +724,7 @@ function pg_classic_style_convert_folder_pages($style_id, $user, $body_classes =
 
     $row = db_item("SELECT style_name, style_code FROM style WHERE style_id = '$style_id' LIMIT 1");
     if (!is_array($row) || trim((string)$row['style_code']) === '') return array();
-    $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup());
+    $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup(), pg_classic_style_search_page());
     $page_tree = pg_classic_style_frame_page_tree($style_id, (string)$row['style_name'], $frame, $user);
     if (!is_array($page_tree)) return array();
 

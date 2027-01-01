@@ -149,7 +149,8 @@ function pg_lrs_kind_tree($kind, $row = array())
                     pg_di_mk('loop_area', array(), array(
                         $el('a', '', array('text' => lang('Keyword'), 'href' => '#', 'customName' => lang('Keyword'),
                             'inlineStyle' => 'font-size: ^^__tag_size^^% !important', '_bindings' => array('href' => '__tag_url', 'text' => '__tag_name'))),
-                        $el('span', '', array('text' => " \u{00A0} ", 'customName' => lang('Spacer'))),
+                        // Not a <span>: a theme that styles every one would move the line.
+                        $el('bdi', '', array('text' => " \u{00A0} ", 'customName' => lang('Spacer'))),
                     )),
                 )),
             ));

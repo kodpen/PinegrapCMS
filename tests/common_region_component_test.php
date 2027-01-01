@@ -21,7 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
 
 function test_common_region_tree_one_editable_block()
 {
-	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>', null, array('php' => true));
+	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>', array('php' => true));
 	pg_assert_same('root', $r['tree']['type']);
 	pg_assert_same(1, count($r['tree']['children']), 'one block');
 
@@ -35,33 +35,34 @@ function test_common_region_tree_one_editable_block()
 
 function test_common_region_tree_empty_and_code()
 {
-	$empty = pg_di_common_region_tree('', null);
+	$empty = pg_di_common_region_tree('');
 	pg_assert_same(1, count($empty['tree']['children']), 'an empty region is still one block to write into');
 	pg_assert_same(array(), $empty['tree']['children'][0]['children']);
 
-	$r = pg_di_common_region_tree('<p>x</p><?php echo 1; ?>', null, array('php' => true));
+	$r = pg_di_common_region_tree('<p>x</p><?php echo 1; ?>', array('php' => true));
 	pg_assert_same('blocks', $r['php']);
 	$inner = $r['tree']['children'][0]['children'];
 	pg_assert_same('custom_php', $inner[1]['props']['contentType'], 'PHP is a code node inside the block');
 
-	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>', null, array('php' => false));
+	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>', array('php' => false));
 	pg_assert_same('text', $t['php'], 'PHP that does not run stays text');
 }
 
-function test_common_region_tree_placeholders_stay_regions()
+// A classic page puts a common region in after its other regions are filled
+// and before its page regions are.
+function test_common_region_tree_only_a_page_region_tag_is_a_region()
 {
-	$lookup = function ($name) { return array('regionType' => ($name === 'D') ? 'designer' : 'common'); };
-	$r = pg_di_common_region_tree('<div><cregion>D</cregion><cregion>C</cregion></div>', $lookup, array('php' => true));
+	$r = pg_di_common_region_tree('<div><cregion>D</cregion><system>S</system><menu>M</menu><pregion></pregion></div>', array('php' => true));
 	$types = array();
 	$walk = function ($nodes) use (&$walk, &$types) {
 		foreach ($nodes as $n) {
-			if ($n['type'] === 'region') $types[$n['props']['regionName']] = $n['props']['regionType'];
-			if ($n['type'] === 'shared_ref') $types['ref'] = true;
+			if ($n['type'] === 'region' || $n['type'] === 'shared_ref') $types[] = $n['props']['regionType'] ?? 'ref';
 			if (!empty($n['children'])) $walk($n['children']);
 		}
 	};
 	$walk($r['tree']['children']);
-	pg_assert_same(array('D' => 'designer', 'C' => 'common'), $types, 'no nested component is made');
+	pg_assert_same(array('page'), $types);
+	foreach (array('D', 'S', 'M') as $word) pg_assert_contains('"text":"' . $word . '"', json_encode($r['tree']), 'its words stay');
 }
 
 function test_common_region_component_category()
