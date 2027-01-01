@@ -9,7 +9,7 @@ module: seo
 - Measured on a sandbox (PHP 8.3, FPM and nginx, PR #17234): `session_state.php`, `toolbar.php` and `consent_answer.php` answer in 10-30 ms alone and in 2.7 s beside a page of the same browser holding the session for 3 s. Releasing the session inside the light request does not shorten its own wait: the wait is in its `session_start()`.
 
 ## Which request held the lock after it had answered?
-- Every measured request. `perf_monitor_shutdown()` (`includes/fn/seo.php`) called `fastcgi_finish_request()` and then wrote its `perf_stats` bucket (and 1 in 200 times swept), but PHP writes and unlocks the session only after all shutdown functions. The browser had the page, sent the next request, and that one waited for the monitor's insert.
+- Every measured request. `perf_monitor_shutdown()` (`includes/fn/seo.php`) finished the answer (`pg_finish_request()` now) and then wrote its `perf_stats` bucket (and 1 in 200 times swept), but PHP writes and unlocks the session only after all shutdown functions. The browser had the page, sent the next request, and that one waited for the monitor's insert.
 - On the sandbox, with `perf_stats` held by another connection for 3 s: the first request answered in 8 ms, the next in 2.69 s. After the fix (PR #17234): 10 ms and 10 ms.
 
 ## What does the monitor do now?

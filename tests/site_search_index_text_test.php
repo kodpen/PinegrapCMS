@@ -125,3 +125,12 @@ function test_site_search_index_text_no_consent_in_background_render()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_true((bool) preg_match('/if \(\$mode != \'edit\' && !pg_seo_rendering\(\)\s*&& !\(defined\(\'UPDATE_SEARCH_INDEX\'\) && UPDATE_SEARCH_INDEX === true\)\) \{\s*\$content = pg_consent_inject\(\$content\);/', $src), 'consent guard');
 }
+
+// "\v" in a pattern without the u modifier is byte 0x85 too, the second half
+// of "х", "Å" and "ą": those letters were taken out of the indexed words.
+function test_site_search_index_text_keeps_letters_that_hold_a_line_mark()
+{
+	$words = 'хлеб и мех, Ångström, mają, 中華';
+
+	pg_assert_same($words . ' ' . $words, pg_search_index_text('<body><p>' . $words . '</p><p>' . str_replace(' ', " \t\x0B\f ", $words) . '</p></body>'));
+}

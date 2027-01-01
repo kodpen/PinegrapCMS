@@ -17,11 +17,11 @@ module: importers
 - Prices through `pg_products_import_price_cents()`: a sale price is the price and a higher regular price the compare-at price on its days; a cell that is not an amount fails the product, or leaves that variation out with a note. A variation without its own price takes the parent's.
 - Tax, gift cards, shipping, brand, barcode, search texts: `import-product-kinds.md`.
 - Stock: a `Stock` figure tracks it (negative is 0); empty with `In stock?` 0 tracks 0; otherwise untracked.
-- Categories (`A > B, C`, `\,` a comma in a name) → browse groups found by name (short description or name) under their parent, else made with `pg_catalog_group_create()`, starting at the mapped `product_group` (else the top). A simple product is filed in each category's last group (none: the mapped group).
+- Categories (`A > B, C`, `\,` a comma in a name) → browse groups found by name (short description or name) under their parent, else made with `pg_catalog_group_create()`, starting at the mapped `product_group` (else the top). A simple product is filed in each category's last group (none: the mapped group). Without a price it comes in switched off and the report says so: the old shop shows such a product and does not sell it, here it would be ordered for 0.
 
 ## How is a variable product written?
 - Variations whose SKU another product holds are left out with a note, as is one with an empty ("any") value; one left becomes a simple product named as its parent.
-- Attributes and options found by name / label, made when missing; `pg_catalog_variant_set_create()` with own prices (`price_manual`), base the lowest, parent = the first category's group (else the mapped one), `price_source` import. A variation that was not published is switched off after.
+- Attributes and options found by name / label, made when missing; `pg_catalog_variant_set_create()` with own prices (`price_manual`), base the lowest, parent = one category's group (else the mapped one): `import-set-one-category.md`, `price_source` import. A variation that was not published is switched off after.
 - The framework lists the first product; the writer adds `import_items` rows for the others (their own keys).
 
 ## What does it not do?

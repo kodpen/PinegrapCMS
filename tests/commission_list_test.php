@@ -308,6 +308,22 @@ function test_commission_list_refunded_order_badge()
 	pg_assert_contains('pg_commission_order_refund_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_commission.php'), 'the screen reads it');
 }
 
+// Goods of an order that was never paid go back on a return invoice alone:
+// no money is refunded, and the list said nothing of it.
+function test_commission_list_order_with_a_return_invoice()
+{
+	$badge = function ($refunded, $returned, $status = 'complete') {
+		return pg_commission_list_refunded_badge(array('order_status' => $status, 'order_total' => '137996', 'order_refunded' => $refunded, 'order_returned' => $returned));
+	};
+
+	pg_assert_contains('>' . lang('Order with a return invoice') . '<', $badge('0', '21000'), 'a part credited');
+	pg_assert_contains(lang('Partly refunded order'), $badge('21000', '21000'), 'a refund is said as one');
+	pg_assert_same('', $badge('0', '0'), 'nothing went back');
+	pg_assert_same('', $badge('0', '21000', 'cancelled'), 'a cancelled order has its own badge');
+	pg_assert_contains(' AS order_returned', pg_commission_order_refund_sql(true, true), 'the lists and the screen read it');
+	pg_assert_false(strpos(pg_commission_order_refund_sql(true, false), 'order_returned'), 'not on a site without return invoices');
+}
+
 // View Order and its print showed the commission of a cancelled order as if
 // it were still owed; they now say where it stands.
 function test_commission_status_is_said_on_the_order()
