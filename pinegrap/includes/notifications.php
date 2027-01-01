@@ -2035,6 +2035,33 @@ function pg_notification_mark_read($notification_ids, $user_id)
 	}
 }
 
+// After "Mark all as read": the person's Workspace lines still unread are the
+// ones the bell does not show, about what went out of their reach. Nothing on
+// any screen leads to one, yet the Workspace list and the menu count it, so
+// it goes with the rest, as the Workspace inbox reads a line it hides
+// (ws_inbox_visible_rows()). $user is validate_user()'s row.
+function pg_notification_mark_rest_read($user)
+{
+	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_notification_targets_available()) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+
+	if (!ws_ready()) {
+		return;
+	}
+
+	$rows = (array) db_items("SELECT * FROM ws_inbox WHERE user_id = '" . (int) $user['id'] . "' AND read_at = 0");
+
+	if (empty($rows)) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	ws_inbox_visible_rows(ws_viewer($user), $rows);
+}
+
 // The runs a fold's head sends with it (the rows the bell drew under it):
 // whole positive ids, each once, never the head itself, at most 500 so one
 // request cannot ask about the whole table. Anything but a list is nothing.

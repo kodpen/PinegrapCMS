@@ -143,3 +143,31 @@ PHP
 	pg_assert_same(array(1), $run['unread'], 'not another person\'s line, nor one that only shares a number');
 	pg_assert_same(array('12'), array_map('strval', $run['reads']));
 }
+
+// "Mark all as read" in the bell: lines about what is out of reach went on
+// counting, and the answer named no Workspace count, so the menu kept its
+// number until a reload.
+function test_workspace_unread_mark_all_leaves_nothing_behind()
+{
+	$run = workspace_unread_steps_run(array('notifications.php' => array('pg_notification_mark_rest_read')), <<<'PHP'
+function pg_notification_targets_available() { return true; }
+function ws_viewer($user) { return array('id' => (int) $user['id'], 'member' => true); }
+function ws_inbox_visible_rows($viewer, $rows) { $GLOBALS['told'][] = array($viewer['id'], array_map('intval', array_column($rows, 'id'))); return array(); }
+pg_notification_mark_rest_read(array('id' => 2));
+db("INSERT INTO ws_inbox (id, user_id, kind, read_at) VALUES (1, 2, 'mention', 9), (2, 2, 'assigned', 0), (3, 3, 'mention', 0)");
+pg_notification_mark_rest_read(array('id' => 2));
+echo json_encode($told);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array(2, array(2))), $run, 'the person\'s own lines left, and nothing asked when none is');
+	}
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	$all = substr($source, (int) strpos($source, "if (\$do_action === 'mark_all_read')"));
+	$all = substr($all, 0, (int) strpos($all, "\n    }\n"));
+	pg_assert_true(strpos($all, 'pg_notification_mark_read(') < strpos($all, 'pg_notification_mark_rest_read($user)'), 'after the rows the bell shows');
+	pg_assert_contains("'notices' => pg_notification_notice_count(", $all);
+	pg_assert_contains("'menu_notices' => pg_notification_menu_count(", $all);
+}
