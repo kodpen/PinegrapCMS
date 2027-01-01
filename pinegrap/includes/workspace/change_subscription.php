@@ -251,7 +251,9 @@ function ws_subscription_warning($row, $values)
             return lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.');
 
         case 'resume':
-            return lang('The subscription is charged again from its next charge date.');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+            return pg_subscription_resume_shop_question($row, $date);
     }
 
     return pg_subscription_cancel_ends_now($row)

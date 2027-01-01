@@ -13,7 +13,7 @@ module: subscription_skip_ends
 ## Where does it stand?
 - The question: `pg_subscription_skip_question()` (My Account), `pg_subscription_skip_shop_question()` (Subscriptions screen, the card of an assistant's proposal). The API's dry run gives no text, so nothing there.
 - Beside the new date while the skip stands and the subscription is active or its payment is due: My Account's "Next charge" and the Subscriptions screen's (`pg_subscription_skip_ends_beside()`).
-- A change of the goods keeps the next charge, and no screen types a date. A resume after the access ended leaves a gap up to the next date of the series too; nothing says so yet (issue #24089).
+- A change of the goods keeps the next charge, and no screen types a date. A resume after the charge day passed leaves a gap up to the next date of the series too: `subscriptions-resume-says-gap.md`.
 
 ## When is nothing said?
 - The access or membership lasts to the day of the charge or longer: another purchase, a right without an end, an edit right, a right on a folder above, a lifetime membership. The rule is the one of the access mails, read for many rows at once through `pg_order_access_folder_given()`.

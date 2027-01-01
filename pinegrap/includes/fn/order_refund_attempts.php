@@ -525,13 +525,20 @@ function pg_refund_attempt_cards_back(array $attempt)
 // The attempt ends and nothing is booked; a return goes back to where it was.
 function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $how)
 {
+    // A cancellation at this moment reads the attempt and the return together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock = ($kind === 'return') ? pg_order_rights_lock((int) $attempt['order_id']) : function () {};
+
     if (!pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(false, $how), pg_refund_attempt_settled_fields($how))) {
+        $unlock();
+
         return false;
     }
 
     if ($kind === 'return') {
         $freed = pg_refund_attempt_details($attempt)['freed'];
         pg_return_refund_undone((int) $attempt['return_id'], $freed);
+        $unlock();
 
         if (!$freed && ((string) $order['status'] === 'cancelled')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
@@ -1022,7 +1029,16 @@ function pg_refund_attempt_cancel_whole(array $attempt)
 
     $order = ((int) $attempt['return_id'] > 0) ? null : db_item("SELECT * FROM orders WHERE id = '" . (int) $attempt['order_id'] . "'");
 
-    if (is_array($order) && $order && pg_order_refund_cancels($order, (int) $order['refunded_amount'])) {
+    if (!is_array($order) || !$order) {
+        return;
+    }
+
+    // The attempt forgot its lines once it was settled; its refund's row names
+    // them still.
+    $by_lines = pg_schema_has('order_refunds', 'notes')
+        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE (id = '" . (int) $attempt['order_refund_id'] . "') AND (notes LIKE '%lines:%')") > 0);
+
+    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'by_lines' => $by_lines ? array() : null), true)) {
         // Worded when it is written: in the buyer's language for their e-mail.
         process_order_cancellation((int) $order['id'], function () {
             return lang('The full amount was refunded.');

@@ -75,9 +75,12 @@ function pg_withdrawal_line_name($name, $event)
  * told apart by their code (pg_order_line_apart_codes()).
  *
  * @param int[] $ids
+ * @param bool  $typed also what the buyer typed, where one product stands on
+ *                     several lines (pg_order_line_apart_told()); never for a
+ *                     card or a log that is kept
  * @return array order line id => plain text; a line that is gone is left out
  */
-function pg_withdrawal_line_names(array $ids)
+function pg_withdrawal_line_names(array $ids, $typed = false)
 {
     $names = array();
     $ids = array_filter(array_map('intval', $ids));
@@ -87,7 +90,7 @@ function pg_withdrawal_line_names(array $ids)
         return array('id' => $id, 'event' => '');
     }, $ids)), 'event', 'id');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
-    $apart = pg_order_line_apart_codes($ids);
+    $apart = $typed ? pg_order_line_apart_told($ids) : pg_order_line_apart_codes($ids);
 
     foreach ($ids ? (array) db_items(
         "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS title
@@ -206,7 +209,7 @@ function pg_withdrawal_mail_html($title, $html, $from)
 function pg_withdrawal_receipt_messages(array $statement)
 {
     $messages = pg_withdrawal_buyer_messages($statement, function ($order, $from) use ($statement) {
-        $lines = pg_withdrawal_lines_text($statement['lines'], pg_withdrawal_line_names(array_keys($statement['lines'])));
+        $lines = pg_withdrawal_lines_text($statement['lines'], pg_withdrawal_line_names(array_keys($statement['lines']), true));
 
         return array(
             'subject' => lang(array('string' => 'We received your withdrawal from order #{var:1}', 'vars' => array($order['order_number']))),

@@ -2612,7 +2612,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
     }
 
     try {
-        $row = db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+        $row = db_item(pg_subscription_with_skip_facts_sql($id));
         $first = $row ? pg_subscription_renewal_first_order($row) : null;
 
         if (!$first) {
@@ -2867,8 +2867,10 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
 function pg_subscription_row_for_event($id, $order_id)
 {
     $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
+            s.created_at, s.period, " . pg_subscription_skip_facts_sql() . ",
             COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
         FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         LEFT JOIN user AS u ON u.user_id = s.user_id
         LEFT JOIN products AS p ON p.id = s.product_id
         WHERE s.id = '" . e((int) $id) . "'");
@@ -3815,14 +3817,16 @@ function pg_subscription_price_notices_run($now, array $io)
 
 /**
  * The mail-merge fields only the price change mail fills in, every one always
- * passed. Pure but for the site's number separators and the words.
+ * passed. Reads the database only for the reason of an ended VAT id.
  *
- * @param array      $row    the subscriptions row (currency), with vat_id
+ * @param array      $row    the subscriptions row (id, currency), with vat_id
  * @param array|null $notice the price_notice event (amount, detail)
  * @return array name, data, type
  */
 function pg_subscription_price_mail_fields($row, $notice)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+
     $amount = is_array($notice) ? (int) ($notice['amount'] ?? 0) : 0;
     $currency = (string) ($row['currency'] ?? '');
     $parts = pg_subscription_notice_parts(is_array($notice) ? ($notice['detail'] ?? '') : '');
@@ -3830,6 +3834,6 @@ function pg_subscription_price_mail_fields($row, $notice)
     return array(
         array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_new_date', 'data' => $parts['date'], 'type' => 'date'),
-        array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_text($parts['reason'], $row['vat_id'] ?? ''), 'type' => ''),
+        array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_of($row, $parts['reason']), 'type' => ''),
     );
 }

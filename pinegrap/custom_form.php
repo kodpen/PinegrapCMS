@@ -515,7 +515,12 @@ foreach ($fields as $field_key => $field) {
             && (isset($_FILES[$field['id']]) == true)
             && ($_FILES[$field['id']]['name'] != '')
         ) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_empty.php');
             $upload_refusal = pg_upload_file_refusal($_FILES[$field['id']], pg_upload_limits()['file_max']);
+
+            if ($upload_refusal === '') {
+                $upload_refusal = pg_form_upload_empty_refusal($_FILES[$field['id']]);
+            }
 
             if ($upload_refusal !== '') {
                 $liveform->mark_error($field['id'], htmlspecialchars($upload_refusal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));

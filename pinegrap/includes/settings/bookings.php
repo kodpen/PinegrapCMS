@@ -181,7 +181,7 @@ $booking_deposit_fields = function ($name, $id, $service) use ($booking_separato
 
     return '
                                 <div class="pg-f-xs">
-                                    <label for="' . $id . '_deposit" class="form-label">' . lang('Deposit') . '</label>
+                                    <label for="' . $id . '_deposit" class="form-label">' . (lang(array('string' => 'Deposit (of a booking)', 'if_known' => true)) ?? lang('Deposit')) . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
                                         <span class="form-adorn-text" aria-hidden="true">' . h($booking_currency) . '</span>
                                         <input type="text" name="' . $name . '[deposit]"' . $booking_joins . ' id="' . $id . '_deposit" class="form-ghost text-end" value="' . h(pg_booking_settings_price_text((int) ($service['deposit'] ?? 0), $booking_separators)) . '" maxlength="16" inputmode="decimal"' . $off . '/>

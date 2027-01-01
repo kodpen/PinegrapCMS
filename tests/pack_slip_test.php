@@ -130,3 +130,23 @@ function test_pack_slip_button()
 	pg_assert_contains('aria-label=', pg_pack_slip_button(12, 'Order 3 · Sam <b>'));
 	pg_assert_false(strpos(pg_pack_slip_button(12, 'Sam <b>'), '<b>') !== false, 'the name is escaped');
 }
+
+// Two sizes of one shirt have one name: "Missing: Work shirt × 1" did not say
+// which of them the customer is still to get.
+function test_pack_slip_missing_units_name_their_size()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
+	$lines = array(
+		array('product_id' => 77, 'name' => 'Work shirt', 'code' => 'SHIRT-M'),
+		array('product_id' => 78, 'name' => 'Work shirt', 'code' => 'SHIRT-L'),
+		array('product_id' => 81, 'name' => 'Tie', 'code' => 'TIE'),
+	);
+	$names = array(77 => 'Work shirt', 81 => 'Tie');
+
+	pg_assert_same(array(77 => 'Work shirt (SHIRT-M)', 81 => 'Tie'), pg_pack_names_apart($names, $lines), 'also when the other size is in the box');
+	pg_assert_same($names, pg_pack_names_apart($names, array($lines[0], $lines[2])), 'one of a name stays as it is');
+	pg_assert_same($names, pg_pack_names_apart($names, array()), 'no lines');
+	pg_assert_contains('pg_pack_names_apart($out, $lines)', pg_test_function_source('pg_pack_product_names'));
+	pg_assert_contains('pg_pack_names_apart($titles, $rows)', pg_test_function_source('pg_pick_wave_lines'), 'the pick list names what is not picked any more');
+}

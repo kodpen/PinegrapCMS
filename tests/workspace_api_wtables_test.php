@@ -391,6 +391,8 @@ function test_ws_api_wtables_refusal_message()
 	pg_assert_same(lang('Give it a name.') . ' (name_empty)', ws_api_wtable_message('name_empty'));
 	pg_assert_same(lang('Nothing was changed.') . ' (nothing_to_change)', ws_api_wtable_message('nothing_to_change'));
 	pg_assert_same(lang('Choose another type.') . ' (type_same)', ws_api_wtable_message('type_same'));
+	pg_assert_same(lang('This table has its card in the channel already.') . ' (card_exists)', ws_api_wtable_message('card_exists'));
+	pg_assert_same(lang('Only a channel\'s table has a card in the channel.') . ' (not_channel_table)', ws_api_wtable_message('not_channel_table'));
 	pg_assert_true(strpos(ws_api_wtable_message('too_many_rows'), '(too_many_rows)') !== false, 'a limit names its code');
 
 	// A code with no sentence is named alone, never the screen's catch-all.

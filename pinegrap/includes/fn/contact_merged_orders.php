@@ -11,7 +11,9 @@
  * The audit trail knows it: the merge line of the contact that stays names
  * the orders moved to it in merged_orders, by the contact they came from
  * (pg_contact_merge_audit()). A merge whose line names none, or whose line
- * the trail no longer keeps, is not known here.
+ * the trail no longer keeps, is not known here. A sale whose own line says
+ * whom it gave its points and folder to (includes/fn/order_rights_given.php)
+ * is read by that line; its membership days are read here all the same.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -24,6 +26,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_given.php');
 
 /** The most orders a merge line names: past the trail's limit it would keep field names alone. */
 if (!defined('PG_CONTACT_MERGE_ORDERS_MAX')) {
@@ -203,22 +207,27 @@ function pg_order_merged_lines_given(array $lines, $merged)
 }
 
 /**
- * The SQL condition on orders that leaves out the counter sales these
- * contacts got by a merge, which gave their accounts nothing, but for one
- * with a line that opened after it.
+ * The SQL condition on orders that leaves out the counter sales of these
+ * contacts that gave the account nothing: by the sale's own line of the trail
+ * (pg_order_rights_given_out_sql()), else those the contacts got by a merge,
+ * but for one with a line that opened after it.
  *
- * @param int[] $contact_ids
+ * @param int[]  $contact_ids
+ * @param string $account     the account in SQL: a quoted id or a column
  * @return string ' AND …', '' for none
  */
-function pg_order_merged_out_sql(array $contact_ids)
+function pg_order_merged_out_sql(array $contact_ids, $account)
 {
     $days = array();
+    $sales = pg_order_rights_given_sales($contact_ids);
 
     foreach (pg_schema_has('orders', 'type') ? pg_contact_merged_orders($contact_ids) : array() as $order_id => $merged) {
-        $days[$merged['day']][] = $order_id;
+        if (!isset($sales[$order_id]['user_id'])) {
+            $days[$merged['day']][] = $order_id;
+        }
     }
 
-    $sql = '';
+    $sql = pg_order_rights_given_out_sql($sales, $account);
 
     foreach ($days as $day => $order_ids) {
         $sql .= " AND NOT ((orders.type <=> 'local') AND (orders.id IN (" . implode(', ', $order_ids) . "))"

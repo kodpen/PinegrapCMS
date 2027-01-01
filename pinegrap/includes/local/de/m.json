@@ -1053,6 +1053,7 @@
     "Member number (membership activation; contact: member_id)": "Mitgliedsnummer (Aktivierung der Mitgliedschaft; Kontakt: member_id)",
     "Member number and where the membership is open (HTML)": "Mitgliedsnummer und wo die Mitgliedschaft freigeschaltet ist (HTML)",
     "Member number label (site setting)": "Bezeichnung der Mitgliedsnummer (Website-Einstellung)",
+    "Member numbers that go: {var:1}. A contact has one member number, and that of the membership that runs longest stays.": "Mitgliedsnummern, die entfallen: {var:1}. Ein Kontakt hat eine Mitgliedsnummer, und die der Mitgliedschaft, die am längsten läuft, bleibt.",
     "Member posting (forum)": "Beiträge von Mitgliedern (Forum)",
     "Member previews before each exhibition opens": "Vorbesichtigungen für Mitglieder vor jeder Ausstellungseröffnung",
     "Member previews the week before it opens": "Vorbesichtigung für Mitglieder in der Woche vor der Eröffnung",

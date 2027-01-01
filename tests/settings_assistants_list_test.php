@@ -204,6 +204,17 @@ function test_settings_assistants_list_row_has_one_pill_and_one_action()
 	pg_assert_false(strpos(ws_assistants_list_row_html($rows[0], true, false), ' id="') !== false, 'its copy has none');
 }
 
+function test_settings_assistants_list_finish_button_leaves_the_name_whole_on_a_phone()
+{
+	$row = settings_assistants_list_test_row(1);
+	$row['state'] = array('state' => 'setup') + $row['state'];
+	pg_assert_contains(' ws-agset-finish ws-agset-edit"', ws_assistants_list_row_html($row, true), 'the long button is marked');
+	pg_assert_false(strpos(ws_assistants_list_row_html($row, false), 'ws-agset-finish') !== false, 'Edit is not');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	pg_assert_same(1, preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-mcp-row > \.ws-agset-edit \{[^}]*\}\s*\.ws-agset-edit\.ws-agset-finish \{\s*grid-column: 1 \/ -1;\s*grid-row: auto;/', $css), 'its own line under the row');
+}
+
 function test_settings_assistants_list_five_rows_then_show_all()
 {
 	$rows = array();

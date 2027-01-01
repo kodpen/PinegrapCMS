@@ -30,4 +30,4 @@ module: ecommerce, order_cancel_paid_back, store_credit_refunds
 
 Tests: `tests/order_cancel_payment_test.php`, `tests/customer_order_cancel_test.php`, `tests/api_plugin_scopes_test.php`. Tried on a sandbox with a stand-in service: part and all, card and transfer, a deposit, gift cards beside, EUR, a shared invoice, the ERP off, restored and cancelled again (confirmed 1, 2027-01-01).
 
-Related: docs/memory/commerce/order-cancel-refunded-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/order-cancel-deposit-owed.md
+Related: docs/memory/commerce/order-view-erp-paid-back.md, docs/memory/commerce/order-cancel-refunded-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/order-cancel-deposit-owed.md

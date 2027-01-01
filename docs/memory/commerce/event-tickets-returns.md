@@ -8,7 +8,7 @@ module: event_tickets
 - Yes, by staff, with or without a delivery (`order-returns-without-delivery.md`); the customer's own form offers it only when it was sent to an address. A calendar event's reservation line and a "Gives tickets" product line are both ticket lines (a gift card line is never returnable). Architect (2026-11-20, agent channel message 10785): kept, and the refund voids the returned units' tickets, for #10756.
 
 ## When are a return's tickets voided?
-- Only when the return moves to refunded: `pg_return_refund()` calls `pg_event_tickets_return_refunded($order_id, $returned_quantities, $return)` (the return's id and amount) next to the folder access take-back, after the payment's outcome stands. A refused driver refund goes back to received and voids nothing; an unclear one stays refunded and voids.
+- Only when the return moves to refunded: `pg_return_refund()` calls `pg_event_tickets_return_refunded($order_id, $returned_quantities, $return)` (the return's id and amount) next to the folder access take-back, after the payment's outcome stands. A refused driver refund goes back to received and voids nothing; an unclear one voids when it is settled as paid, or with the order's cancel (`order-cancel-access-ends.md`).
 - Approved, shipped and received leave the tickets alone (`pg_event_tickets_return_voids()` is true only for `refunded`).
 - A return reopened after its refund gives no ticket back.
 - Tickets are voided whatever the "Tickets" switch says, as a cancel voids them.

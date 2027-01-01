@@ -152,6 +152,9 @@ function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value ===
 function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0) { return array_intersect_key(db::$ended, array_flip(array_column($lines, 'order_item_id'))); }
 function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0) { return $lines; }
 
+// The line of the trail has stories of its own (order_cancel_merged_contact_run.php).
+function pg_order_rights_given_record(array $order, $user_id, $items = null) { return false; }
+
 // The modules ask function_exists(), which names the global ones.
 eval('function pg_schema_has($table, $column = "") { return PgOrderAccessPaid\\pg_schema_has($table, $column); }
 	function erp_tx_depth() { return PgOrderAccessPaid\\erp_tx_depth(); }

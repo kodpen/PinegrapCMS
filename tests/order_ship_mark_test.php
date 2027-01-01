@@ -181,6 +181,8 @@ function test_event_flow_mails_reads_the_pages_once()
 			$there = ' . var_export($there, true) . ';
 			$asked = array();
 			function pg_flows_enabled() { return true; }
+			function pg_schema_has($table, $column = "") { return true; }
+			function pg_user_enabled_sql($alias) { return ""; }
 			function e($text) { return addslashes($text); }
 			function db_items($sql) { return $GLOBALS["rows"]; }
 			function db_values($sql) {
@@ -196,6 +198,30 @@ function test_event_flow_mails_reads_the_pages_once()
 	pg_assert_same(array(true, 1), $run(array(array('page_id' => 71), array('page_id' => 72), array('page_id' => 73)), array('73')), 'the last one can send');
 	pg_assert_same(array(true, 0), $run(array(array('page_id' => 71), array('body' => 'Moved.')), array()), 'a text needs no page');
 	pg_assert_same(array(false, 0), $run(array(), array()), 'no flow');
+}
+
+// A flow whose owner is disabled, left the team or is no member of the staff
+// any more mails nobody: its boxes do not run.
+function test_event_flow_mails_asks_who_owns_the_flow()
+{
+	$sql = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+		function pg_flows_enabled() { return true; }
+		function pg_schema_has($table, $column = "") { return true; }
+		function pg_user_enabled_sql($alias) { return " AND " . $alias . ".user_disabled_at = 0"; }
+		function e($text) { return addslashes($text); }
+		function db_items($sql) { $GLOBALS["asked"] = $sql; return array(); }
+		require $pg_dir . "/includes/fn/order_ship_mark.php";
+		pg_event_flow_mails("subscription.price_changed", true);
+		echo json_encode($asked);');
+
+	if ($sql === null) {
+		return;
+	}
+
+	pg_assert_contains('INNER JOIN user u ON u.user_id = f.owner_id', $sql);
+	pg_assert_contains('u.user_role < 3', $sql, 'a flow with an e-mail box is a staff member\'s');
+	pg_assert_contains('u.user_disabled_at = 0', $sql);
+	pg_assert_contains('COALESCE(p.excluded, 0) = 0', $sql, 'an owner taken out of the team');
 }
 
 // The line promises the e-mail only when it is sent, warns with "Set it up"

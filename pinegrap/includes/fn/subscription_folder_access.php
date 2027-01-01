@@ -170,13 +170,14 @@ function pg_subscription_folder_access_gave($row, array $order_ids)
         ORDER BY id ASC") as $order) {
         $user_id = pg_order_rights_user_id($order);
 
-        foreach (($user_id > 0) ? pg_order_folder_access_lines($order['id']) : array() as $line) {
+        foreach (pg_order_folder_access_lines($order['id']) as $line) {
             $folder = (int) $line['private_folder'];
+            $account = (int) ($line['given_user_id'] ?? $user_id);
 
             // Beside the subscription's line the first order may hold others.
-            if (((int) $line['quantity'] > 0) && ((int) $line['private_days'] <= 0) && ($folder > 0) && ($folder !== (int) ECOMMERCE_PRIVATE_FOLDER_ID)
+            if (($account > 0) && ((int) $line['quantity'] > 0) && ((int) $line['private_days'] <= 0) && ($folder > 0) && ($folder !== (int) ECOMMERCE_PRIVATE_FOLDER_ID)
                 && (((int) $order['id'] !== (int) $row['order_id']) || ((int) $line['order_item_id'] === (int) $row['order_item_id']))) {
-                $gave += array($user_id . '-' . $folder => array('user_id' => $user_id, 'folder' => $folder, 'order' => $order));
+                $gave += array($account . '-' . $folder => array('user_id' => $account, 'folder' => $folder, 'order' => $order));
             }
         }
     }

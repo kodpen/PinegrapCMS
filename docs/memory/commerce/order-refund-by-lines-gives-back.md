@@ -18,7 +18,7 @@ module: order_refund_rights
 
 ## What does the refund box say?
 - One line for each folder, the membership and each card the chosen lines take back, from the preview (`erp_refund_preview`, `data.back`); no line when nothing goes. A used card holds the button with the refusal.
-- An amount names no line and takes nothing back; the box says so when the order gave something. All of the money cancels the order, which takes everything back.
+- An amount names no line and takes nothing back; the box says so when the order gave something. Given as an amount, all of the money cancels the order, which takes everything back ([[order-refund-cancels]]).
 - An invoice whose lines do not match the order's: nothing can be told apart, nothing is taken, and the box says it.
 
 ## What does a return of the same pieces suggest?

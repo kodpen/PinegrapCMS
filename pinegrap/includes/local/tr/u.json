@@ -303,6 +303,7 @@
     "Until I sign out": "Oturum kapanana dek",
     "Until Now": "Şimdiye Kadar",
     "Until a date": "Bir tarihe kadar",
+    "Until a document is issued from the first order, a valid VAT id can also be entered there with \"{var:1}\".": "İlk siparişten belge kesilene kadar, oradaki \"{var:1}\" ile geçerli bir KDV numarası da girilebilir.",
     "Until erased": "Silinene kadar",
     "Until it is finished, visitors are told that the site is temporarily unavailable.": "Tamamlanana kadar ziyaretçilere sitenin geçici olarak kullanılamadığı söylenir.",
     "Until it is set up, Google cannot be asked for the account.": "Uygulama kurulana kadar hesap Google'dan istenemez.",

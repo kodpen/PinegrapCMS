@@ -1097,9 +1097,8 @@ function api_orders_refund_service($params) {
 
 		}
 
-		// All that was left cancels the order; what its gift cards paid is
-		// then still owed.
-		$cancels = ($plan['cents'] >= $plan['remaining']);
+		// What the gift cards of a cancelled order paid is then still owed.
+		$cancels = $plan['cancels'];
 
 		$gift_card = $cancels ? pg_order_gift_card_owed($id) : 0;
 
@@ -1154,7 +1153,7 @@ function api_orders_refund_service($params) {
 
 		$cancel_status = is_array($followed['cancelled']) ? $followed['cancelled']['status'] : null;
 
-		// The cancel of a refund of all that was left put the stock back.
+		// The cancel that followed the refund put the stock back.
 		$stock_put_back += is_array($followed['cancelled']) ? (int)($followed['cancelled']['stock_put_back'] ?? 0) : 0;
 
 		$notice = api_order_refund_service_notice($row, $mail['send'], $refusal, $cancel_status, pg_order_refund_cancel_mails());

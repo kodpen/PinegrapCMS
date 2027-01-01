@@ -36,6 +36,7 @@ function pay($set) { db("UPDATE money SET " . $set . " WHERE id = 7"); }
 function pg_refund_attempts_ready() { return $GLOBALS["ready"]; }
 function pg_order_money_asked($order) { return (int) $order["total"]; }
 function pg_order_exchanged_away($order) { return 0; }
+function pg_order_gift_card_owed($id) { return $GLOBALS["cards_owed"] ?? 0; }
 function pg_order_refund_remaining($order) { return $order["total"] - $order["refunded_amount"]; }
 function pg_order_refund_source($id, $user) { return $user["manage_erp"] ? $GLOBALS["lines"] : null; }
 function pg_order_refund_lines_needed($user) { return $user["manage_erp"]; }
@@ -71,7 +72,7 @@ function ws_order_money_load() { }
 function ws_order_refund_load() { }
 function pg_order_refund_plan($id, $ask) {
 	$order = db_item("SELECT * FROM orders WHERE id = " . (int) $id);
-	$plan = array("ok" => false, "code" => "", "error" => "", "order" => $order, "cents" => 0, "remaining" => $order["total"] - $order["refunded_amount"], "driver" => "", "source" => null);
+	$plan = array("ok" => false, "code" => "", "error" => "", "order" => $order, "cents" => 0, "remaining" => $order["total"] - $order["refunded_amount"], "driver" => "", "source" => null, "cancels" => false);
 	$no = function ($code, $error) use (&$plan) { return array("code" => $code, "error" => $error) + $plan; };
 	if ($order["status"] === "cancelled") { return $no("order_cancelled", "It is cancelled."); }
 	if ($GLOBALS["held"]) { return $no("refund_unclear", "A refund waits for its answer."); }
@@ -80,6 +81,7 @@ function pg_order_refund_plan($id, $ask) {
 	if ($plan["cents"] <= 0) { return $no("amount_refused", "More than 0."); }
 	if ($plan["cents"] > $plan["remaining"]) { return $no("amount_exceeds_remaining", "Too much."); }
 	$plan["driver"] = "stand_in";
+	$plan["cancels"] = empty($GLOBALS["goods_left"]) && ($order["refunded_amount"] + $plan["cents"] >= $order["total"]);
 	return ($GLOBALS["refuses"][0] !== "") ? $no($GLOBALS["refuses"][0], $GLOBALS["refuses"][1]) : array("ok" => true) + $plan;
 }
 function pg_order_refund_send($id, $ask) {

@@ -116,3 +116,18 @@ function test_privacy_own_forms_sender_is_tied_to_the_contact()
 	pg_assert_true(($from !== false) && ($tie !== false));
 	pg_assert_same(0, strpos(ltrim(substr($source, strpos($source, "\n", $from))), 'if ($contact_id) {'), 'not inside the contact fields\' part');
 }
+
+// A parent sends or saves a form for a child: the name answered tells whose
+// it is where the record has no contact of its own.
+function test_privacy_own_forms_sent_for_another()
+{
+	pg_assert_same(true, pg_privacy_form_names_another('Zoë', 'Nour'), 'a child under the parent\'s account');
+	pg_assert_same(false, pg_privacy_form_names_another('NOUR', 'Nour'), 'the person, as the passport writes it');
+	pg_assert_same(false, pg_privacy_form_names_another('Nour Lina', 'Nour'), 'a second name');
+	pg_assert_same(false, pg_privacy_form_names_another('', 'Nour'), 'no name answered');
+	pg_assert_same(false, pg_privacy_form_names_another('Zoë', null), 'an account without a name');
+
+	pg_assert_contains('pg_privacy_forms_for_another($found)', pg_test_function_source('_pg_privacy_form_rows'), 'the choice between people');
+	pg_assert_contains('pg_privacy_forms_for_another(', pg_test_function_source('pg_privacy_erase_scope'), 'the erasure');
+	pg_assert_contains("\$erase_scope['another_form_ids']", pg_test_function_source('pg_privacy_export_collect'), 'the export');
+}
