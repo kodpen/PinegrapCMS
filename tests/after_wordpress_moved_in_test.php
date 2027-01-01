@@ -84,6 +84,38 @@ function test_after_move_in_plain_field_names_the_lost_pictures()
     pg_assert_same(array(), $built(1)['notes'], 'a rich text area keeps them');
 }
 
+function test_after_move_in_an_address_alone_is_a_link()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
+
+    $video = 'https://video.example.com/watch?v=1&amp;t=2';
+    $link = '<a href="' . $video . '">' . $video . '</a>';
+
+    foreach (array(
+        "<div class=\"wp-block-embed__wrapper\">\n%s\n</div>",
+        '<div class="wp-block-embed__wrapper">%s</div>',
+        "Text before\n\n%s\n\nafter",
+        '<p class="x"> %s </p>',
+    ) as $shape) {
+        pg_assert_same(sprintf($shape, $link), pg_import_wp_shortcodes(sprintf($shape, $video)), $shape);
+    }
+
+    pg_assert_same($link, pg_import_wp_shortcodes('[embed]https://video.example.com/watch?v=1&t=2[/embed]'), 'a plain & is written as one');
+
+    foreach (array('See ' . $video . ' today', '<p>' . $link . '</p>', '<a href="' . $video . '">x</a>') as $kept) {
+        pg_assert_same($kept, pg_import_wp_shortcodes($kept), 'left as it is: ' . $kept);
+    }
+}
+
+function test_after_move_in_a_player_becomes_a_link()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+
+    pg_assert_same('<p>a</p><a href="https://v.example.com/embed/1?a=1&amp;b=2">My video</a><p>b</p>', pg_import_record_players('<p>a</p><iframe width="5" src="https://v.example.com/embed/1?a=1&#038;b=2" title="My video" allowfullscreen></iframe><p>b</p>'), 'its title');
+    pg_assert_same('<a href="https://v.example.com/2">https://v.example.com/2</a>', pg_import_record_players("<iframe data-src='x' src='//v.example.com/2'>old</iframe>"), 'its address');
+    pg_assert_same('', pg_import_record_players('<iframe src="javascript:alert(1)"></iframe>'), 'no web address');
+}
+
 function test_after_move_in_the_sites_own_addresses_are_kept_as_the_editor_keeps_them()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');

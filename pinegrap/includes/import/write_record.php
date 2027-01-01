@@ -76,6 +76,34 @@ function pg_import_record_plain_text($html)
 }
 
 /**
+ * The players of a text as links: a rich text field holds no <iframe>, and
+ * the cleaner takes it away with everything in it, so a video or a map would
+ * go without a trace. The link reads the player's title, else its address.
+ * Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_import_record_players($html)
+{
+    return (string) preg_replace_callback('#<iframe\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>(?:.*?</iframe\s*>)?#is', function ($match) {
+        $of = function ($name) use ($match) {
+            return preg_match('/(?:^|\s)' . $name . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i', $match[1], $found)
+                ? trim(html_entity_decode((string) end($found), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+                : '';
+        };
+        $url = preg_replace('#^//#', 'https://', $of('src'));
+        $title = $of('title');
+
+        if (preg_match('#^https?://#i', $url) !== 1) {
+            return '';
+        }
+
+        return '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(($title !== '') ? $title : $url, ENT_QUOTES, 'UTF-8') . '</a>';
+    }, (string) $html);
+}
+
+/**
  * A text as a rich text field of a record keeps it: what the panel's record
  * editor lets through, the site's own addresses behind {path}, as the editor
  * saves them.
@@ -85,7 +113,7 @@ function pg_import_record_plain_text($html)
  */
 function pg_import_record_html($html)
 {
-    return prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($html, 'editor'));
+    return prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text(pg_import_record_players($html), 'editor'));
 }
 
 /**
