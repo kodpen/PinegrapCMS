@@ -203,7 +203,7 @@ function ws_change_currency_walk($type, $name, $field, $value, $each)
     }
 
     if ($sort === 'lines') {
-        $lines = is_array($value) ? $value : preg_split('/\R/', (string) $value);
+        $lines = is_array($value) ? $value : preg_split('/\r\n|\r|\n/', (string) $value);
 
         return array_map(function ($line) use ($one) {
             return (is_scalar($line) && preg_match('/^\s*(\d+)\s*:\s*(\d+)\s*$/', (string) $line, $tier)) ? $one($tier[1]) . ': ' . $one($tier[2]) : $line;

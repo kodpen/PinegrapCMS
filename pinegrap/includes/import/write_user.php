@@ -88,6 +88,72 @@ function pg_import_user_username_base($author)
 }
 
 /**
+ * The name the old site showed on an author's articles, as a contact holds
+ * it: the first and the last name when they make it up, in either order, else
+ * the whole as the nickname, which a byline falls back to. WordPress shows
+ * the login of somebody who never chose a name: that is half of a sign-in, so
+ * the first and last name stand then, or none. Pure.
+ *
+ * @param array $author login, name, email, first, last
+ * @return array<string,string> first_name, last_name, nickname
+ */
+function pg_import_user_name($author)
+{
+    $part = function ($key) use ($author) {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) ($author[$key] ?? '')));
+    };
+
+    $name = $part('name');
+    $first = $part('first');
+    $last = $part('last');
+    $sign_in = ($name === '') || (strpos($name, '@') !== false) || (mb_strtolower($name) === mb_strtolower($part('login')));
+
+    if ($sign_in || in_array($name, array(trim($first . ' ' . $last), trim($last . ' ' . $first)), true)) {
+        return array('first_name' => mb_substr($first, 0, 50), 'last_name' => mb_substr($last, 0, 50), 'nickname' => '');
+    }
+
+    return array('first_name' => '', 'last_name' => '', 'nickname' => mb_substr($name, 0, 50));
+}
+
+/**
+ * The contact that carries an imported author's name: a byline reads it, as
+ * an account has a username alone. Nobody was asked for an opt-in, so it
+ * starts not subscribed. The address stays on the account alone: the export
+ * proves it to nobody, and a contact is found by its address.
+ *
+ * @param array $author
+ * @param int   $editor_id the importing person
+ * @return int 0 for an author without a name
+ */
+function pg_import_user_contact($author, $editor_id)
+{
+    $name = array_filter(pg_import_user_name($author), 'strlen');
+
+    if (!$name) {
+        return 0;
+    }
+
+    $sets = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
+
+    foreach ($name as $column => $value) {
+        $sets[] = $column . " = '" . e($value) . "'";
+    }
+
+    $contact_id = (int) pg_contact_insert(implode(', ', $sets) . ",
+        " . pg_contact_opt_in_sql(false, true, 0) . ",
+        user = '" . (int) $editor_id . "',
+        timestamp = UNIX_TIMESTAMP()");
+
+    if ($contact_id > 0) {
+        pg_audit_brought('contacts', array($contact_id));
+    }
+
+    return $contact_id;
+}
+
+/**
  * @param array $item
  * @param array $import
  * @return array{result:string,id:int,reason:string}
@@ -98,7 +164,7 @@ function pg_import_write_user($item, $import)
     $email = trim((string) ($author['email'] ?? ''));
 
     if (($import['mapping']['authors'] ?? '') !== 'users') {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('Authors are kept as names.'));
+        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('The authors are left out: their articles name no author.'));
     }
 
     if (!pg_user_has_disabled_at()) {
@@ -111,7 +177,9 @@ function pg_import_write_user($item, $import)
         return array('result' => 'skipped', 'id' => 0, 'reason' => $refusal);
     }
 
+    $contact_id = pg_import_user_contact($author, (int) ($import['user_id'] ?? 0));
     $user_id = create_member_user(array(
+        'contact_id'  => ($contact_id > 0) ? $contact_id : '',
         'email'       => $email,
         'username'    => get_unique_username(pg_import_user_username_base($author)),
         'role'        => '3',
@@ -197,6 +265,12 @@ function pg_import_unwrite_user($user_id)
     }
 
     db("DELETE FROM user WHERE user_id = '" . $user_id . "'");
+
+    // The contact with its name goes too, unless it is somebody's by now.
+    if ((int) ($row['user_contact'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
+        pg_import_unwrite_contact((int) $row['user_contact']);
+    }
 
     return true;
 }

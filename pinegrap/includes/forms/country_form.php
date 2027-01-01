@@ -391,6 +391,8 @@ function pg_country_form_layout($cards, $buttons)
  */
 function pg_country_form_delete_confirm($zones, $tax_zones, $emptied_zones, $emptied_tax_zones)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+
     return array_merge(
         array(array('string' => 'WARNING: This country and all states and verified shipping addresses in this country will be permanently deleted.')),
         pg_zone_form_member_delete_sentences($zones, $tax_zones, $emptied_zones, $emptied_tax_zones)

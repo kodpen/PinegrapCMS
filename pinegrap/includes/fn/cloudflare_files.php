@@ -497,12 +497,12 @@ function pg_cloudflare_files_shutdown($last = false)
         return;
     }
 
-    if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
+    if (pg_finish_request_works()) {
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
 
-        @fastcgi_finish_request();
+        pg_finish_request();
     }
 
     pg_cloudflare_files_settle();

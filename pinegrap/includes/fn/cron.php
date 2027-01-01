@@ -2421,7 +2421,7 @@ function pg_cron_dispatch_finished()
  */
 function pg_cron_is_background_run()
 {
-    return (PHP_SAPI === 'cli') || defined('PG_CRON_DISPATCH');
+    return pg_command_line() || defined('PG_CRON_DISPATCH');
 }
 
 /**

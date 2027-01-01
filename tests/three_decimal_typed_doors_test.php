@@ -329,6 +329,7 @@ function test_three_decimal_doors_supplier_feed_mark()
 function test_three_decimal_doors_supplier_feed()
 {
 	$shops = three_decimal_doors_shops(array('includes/fn/supplier_feed.php', 'includes/fn/supplier_feed_sync.php'), '
+function pg_trim_letters($text, $letters) { return trim($text, $letters); }
 $fields = array("supplier_key" => "sku", "buy_price" => "cost", "stock" => "qty", "name" => "title");
 $records = array();
 foreach (array("A" => "1.250", "B" => "1.255", "C" => "12.5") as $sku => $cost) { $records[] = array("sku" => $sku, "cost" => $cost, "qty" => "4", "title" => "Tea " . $sku); }

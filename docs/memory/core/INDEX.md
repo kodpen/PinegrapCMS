@@ -422,7 +422,7 @@
 - merged-contact-followed.md: A personal data request with the address of a contact that was merged away follows the merge to the contact that was kept; what is taken with the same name and with another, how long it lasts, speed [decision: here]
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
 - message-file-readers.md: Who opens a file sent with a message (comment) on a submitted form's record: whoever the page shows that message; the function that answers and what it asks
-- multibyte-trim.md: trim()/rtrim()/ltrim() read their character list byte by byte, so "–", "—", "·" or "“" in it breaks other characters; trim those with a /u regex (pg_ai_write_cut(), #744)
+- multibyte-trim.md: trim() with "–", "·" or "“" in its list, and \R, \v, \h in a pattern without u, take a byte of another letter; pg_trim_letters() and what to write instead
 - my-account-back-link.md: Every way back to My Account (saves, Cancel and Back links, account actions, the panel's My Account row) goes through pg_my_account_url(): the page, else my_account.php
 - my-reviews-hunt.md: Bug hunt of the application programmes' "My reviews" code (application_my_reviews.php, 2026-12-05): three faults fixed, what read clean
 - names-in-alphabet-order.md: Lists that order names in PHP or JavaScript in the panel or page language, so ç, ş, İ, ö, ü do not stand after z: which compare to use, numbers inside names, form list filter values
@@ -678,6 +678,7 @@
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - text-file-code-pages.md: Which encoding a text or CSV file that is not UTF-8 is read in: the Windows code page of the site's own language (pg_text_file_encoding()), where it is asked, what an undefined byte does
+- texts-cut-in-the-middle-hunt.md: Bug hunt of texts cut in the middle of a letter and the answers they empty (#24234, 2027-01-01): the five families fixed, how the cuts were looked for, what ran clean, what was not tried
 - tied-record-goes-by-owner.md: A personal data request or retention rule never takes a record tied to another living contact or account by an address or number alone, also when one contact has it [decision: here]
 - tied-record-is-a-sign.md: An address or a phone number counts as shared in a personal data request when a record of it is tied to another living contact or account with another name; what is no sign, where it is read [decision: here]
 - times-on-the-site-clock.md: Which function writes a time of day a person reads (pg_short_time_text(), pg_form_output_time(), PGWsDates.clock()), which fixed H:i patterns stay as values, and the test that stops a new one

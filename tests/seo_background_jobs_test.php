@@ -55,7 +55,7 @@ function test_seo_analyze_job_web_run_is_anonymous()
 	$work = strpos($source, 'pg_seo_analyze_batch($time_budget)');
 
 	pg_assert_true(($anonymous !== false) && ($anonymous < $init), 'anonymous before init.php');
-	pg_assert_contains("if ((PHP_SAPI !== 'cli') && !defined('PG_CRON_DISPATCH')) {", $source, 'only a web run');
+	pg_assert_contains("if (!pg_command_line() && !defined('PG_CRON_DISPATCH')) {", $source, 'only a web run');
 	pg_assert_true(($role !== false) && ($init < $role), 'role read from the session account');
 	pg_assert_true(($close !== false) && ($empty !== false) && ($role < $close) && ($close < $empty) && ($empty < $work), 'session closed and emptied before the work');
 	pg_assert_true(strpos($source, 'validate_user()') === false, 'no user signed in');

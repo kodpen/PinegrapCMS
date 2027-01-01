@@ -6827,12 +6827,21 @@ function pg_return_refund_plan($return)
     // before it is its counterpart.
     $service_left = $remaining;
     $paid_by_hand = $second ? $paid_back : null;
+    // Store credit gives no more than that whoever took the payment: no
+    // payment by hand can be its record.
+    $credit_left = $remaining;
+    $credit_by_hand = $paid_back;
 
-    if (!$second && ($driver !== '')) {
+    if (!$second) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
         $left = pg_order_refund_left($order, $remaining);
-        $service_left = $left['left'];
-        $paid_by_hand = $left['paid_back'];
+        $credit_left = $left['left'];
+        $credit_by_hand = $left['paid_back'];
+    }
+
+    if (!$second && ($driver !== '')) {
+        $service_left = $credit_left;
+        $paid_by_hand = $credit_by_hand;
     }
 
     // What the order it was exchanged into took of the return's worth, and
@@ -6887,6 +6896,10 @@ function pg_return_refund_plan($return)
         // no refund through a service asks it).
         'service_left'     => $service_left,
         'paid_by_hand'     => $paid_by_hand,
+        // The payment money store credit can give back, and what the order's
+        // ERP card paid back, of any order.
+        'credit_left'      => $credit_left,
+        'credit_by_hand'   => $credit_by_hand,
         // The form opens on the driver when there is one, which can give
         // back payment money alone, unless nothing is left for it to give.
         'suggested'        => min($rest, (($driver !== '') && ($service_left > 0)) ? $service_left : $remaining + $gift_card_owed),
@@ -7101,7 +7114,8 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  * type return_gift_card and adds nothing to the refunded amount, which is
  * payment money alone.
  * Through the payment service no more goes back than is left once the money
- * the order's ERP card paid back is taken off (pg_return_service_refusal()).
+ * the order's ERP card paid back is taken off (pg_return_service_refusal()),
+ * nor as store credit, beside the gift card part (pg_return_credit_refusal()).
  * The refund that gives back the last of the order's money also voids its
  * affiliate commissions, as a cancellation does
  * (pg_return_refund_completes_order(), pg_order_cancel_commissions()).

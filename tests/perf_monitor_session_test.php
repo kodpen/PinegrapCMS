@@ -40,7 +40,7 @@ function test_perf_monitor_shutdown_closes_session_before_database_work()
 	$body = substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 	$defer = strpos($body, 'pg_perf_shutdown_defer(');
 	$close = strpos($body, 'session_write_close()');
-	$finish = strpos($body, 'fastcgi_finish_request()');
+	$finish = strpos($body, 'pg_finish_request()');
 	$insert = strpos($body, 'INSERT INTO perf_stats');
 
 	pg_assert_true($defer !== false && $close !== false && $finish !== false, 'deferral, close and finish are all there');

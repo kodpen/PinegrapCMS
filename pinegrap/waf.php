@@ -4741,6 +4741,8 @@ function waf_send_security_headers()
         return;
     }
 
+    waf_send_server_cache_header();
+
     if ((int) waf_setting('security_headers', 1) !== 1) {
         return;
     }
@@ -4758,6 +4760,32 @@ function waf_send_security_headers()
 
     if ((int) waf_setting('security_frame_protection', 1) === 1) {
         header('X-Frame-Options: SAMEORIGIN');
+    }
+}
+
+/**
+ * What tells LiteSpeed's own cache (LSCache) to keep no answer of the
+ * software; '' under another server. A host may switch that cache on for all
+ * its sites, and only the page cache (includes/fn/page_cache.php) knows which
+ * answers are the same for everybody. LiteSpeed reads this header before
+ * Cache-Control. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return string
+ */
+function waf_server_cache_header(array $server)
+{
+    $software = isset($server['SERVER_SOFTWARE']) ? (string) $server['SERVER_SOFTWARE'] : '';
+
+    return ((stripos($software, 'litespeed') !== false) || isset($server['LSWS_EDITION'])) ? 'X-LiteSpeed-Cache-Control: no-cache' : '';
+}
+
+function waf_send_server_cache_header()
+{
+    $header = waf_server_cache_header($_SERVER);
+
+    if (($header !== '') && !headers_sent()) {
+        header($header);
     }
 }
 

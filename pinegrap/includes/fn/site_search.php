@@ -723,7 +723,7 @@ function pg_search_index_rebuild_soon()
  * - Without one, every <header>, <nav> and <footer> goes, except one inside
  *   an <article> or <section>, which belongs to that content.
  * - A link gives its text, never its address; an image gives nothing.
- * - Blocks are kept apart by a line break, spaces are folded and entities
+ * - Blocks are kept apart by a space, blanks are folded and entities
  *   read.
  * - A tag name ends at a space, / or >, not at a word boundary: a custom
  *   element such as <main-banner> or <nav-menu> is not <main> or <nav>
@@ -751,8 +751,8 @@ function pg_search_index_text($html)
     $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     $text = str_replace("\xC2\xA0", ' ', $text);
-    $text = _pg_search_index_replace('/[ \t\f\v\r]+/', ' ', $text);
-    $text = _pg_search_index_replace('/ ?\n[ \n]*/', "\n", $text);
+    // Not "\v": without the u modifier it is byte 0x85 too, half of "х" or "ą".
+    $text = _pg_search_index_replace('/\s+/', ' ', $text);
 
     return trim($text);
 }

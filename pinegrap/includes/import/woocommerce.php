@@ -58,7 +58,7 @@ function pg_import_woocommerce_mapping($file = '')
     }
 
     $rows = array(
-        'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
+        'product_group' => pg_import_product_group_row(),
         'file_folder'   => pg_import_folder_row('pictures'),
     );
 
@@ -660,16 +660,16 @@ function pg_import_woocommerce_text($cell)
 }
 
 /**
- * What a row says of tax, shipping and selling past its stock. An empty
- * "Tax status" is taxable, as WooCommerce takes it; "shipping" taxes the
- * delivery alone, so the goods are untaxed. A virtual product is not
- * shipped; the flag is one of the Type cell's parts. A variation whose tax
- * class is "parent" takes its product's. Null for what the file has no
- * column for. Pure.
+ * What a row says of tax, shipping, selling past its stock and selling one
+ * an order. An empty "Tax status" is taxable, as WooCommerce takes it;
+ * "shipping" taxes the delivery alone, so the goods are untaxed. A virtual
+ * product is not shipped; the flag is one of the Type cell's parts. A
+ * variation whose tax class is "parent" takes its product's. Null for what
+ * the file has no column for. Pure.
  *
  * @param array $row
  * @param array $parent the parent's item data, for a variation
- * @return array{taxable:bool|null,tax_class:string,shippable:bool,backorder:bool|null}
+ * @return array{taxable:bool|null,tax_class:string,shippable:bool,backorder:bool|null,one_per_order:bool}
  */
 function pg_import_woocommerce_sale($row, $parent = array())
 {
@@ -684,6 +684,8 @@ function pg_import_woocommerce_sale($row, $parent = array())
         'tax_class' => (mb_strtolower($class) === 'standard') ? '' : $class,
         'shippable' => !in_array('virtual', array_map('trim', explode(',', mb_strtolower($row['type'] ?? ''))), true),
         'backorder' => array_key_exists('backorders allowed?', $row) ? in_array(mb_strtolower($row['backorders allowed?']), array('1', 'notify', 'yes'), true) : null,
+        // Set on the product alone; it holds for each of its variations.
+        'one_per_order' => !empty($parent['one_per_order']) || (($row['sold individually?'] ?? '') === '1'),
     );
 }
 

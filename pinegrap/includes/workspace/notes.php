@@ -783,7 +783,7 @@ function ws_note_title($viewer, $row, $refs = null)
     }
 
     // The first line with words in it; a table is named by its header.
-    foreach (preg_split('/\R/', (string) $row['body']) as $line) {
+    foreach (preg_split('/\r\n|\r|\n/', (string) $row['body']) as $line) {
         if (preg_match('/^\s*```/', $line)) {
             continue;
         }
