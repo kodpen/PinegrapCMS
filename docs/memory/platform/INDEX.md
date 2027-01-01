@@ -319,6 +319,7 @@
 - import-woocommerce-stock.md: WooCommerce import: a stock count with a part of a unit is rounded down and a negative one is 0, each named in the product's report line
 - import-woocommerce-type-and-sale.md: WooCommerce import: the Type cell's virtual and downloadable flags, and a sale price counted only on its Date sale price starts/ends days (#13340)
 - import-woocommerce.md: WooCommerce products CSV import (2026.11.0, #6206): reader, item shape, variable products as variant sets, categories as groups, the product writer and its undo
+- import-wordpress-paragraphs.md: How a WordPress post's text gets its paragraphs in the import: one centred <p> beside bare paragraphs, blocks with blank lines inside, what stays as written; http and https export namespaces [decision: here]
 - import-wordpress.md: WordPress WXR reader of the import: streaming walk, what each item becomes, skipped internals, comment threads, dates, shortcodes, cursor, mapping rows [decision: decisions-made-schema-9.md]
 - imported-shop-following-months-hunt.md: Bug hunt of the months after a WooCommerce shop moved in - orders, returns, feeds, bulk prices, second language, authors, data requests, another address
 - indexnow-ping-result.md: The IndexNow ping in update_sitemap_and_ping() logs success only for HTTP 200/202; a refusal (400, 403, 422, 429) logs 'IndexNow ping failed: HTTP <code>'
