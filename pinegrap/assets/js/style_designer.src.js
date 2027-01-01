@@ -3551,7 +3551,7 @@ const StyleDesigner = (function () {
                 (rec.office_use_only
                     ? _cfHint(_sdT('Staff see and fill this on the submission in the panel; a visitor\'s submission is saved with the field\'s default value (Input → Value).')) +
                       (_cfRuleReadsStaff(w.tree, name)
-                          ? '<div class="sd-cf-office-read" style="font-size:.66rem;color:#b45309;margin-top:2px;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                          ? '<div class="sd-cf-cond-gone sd-cf-office-read mt-1"><span class="bi bi-exclamation-triangle me-1"></span>' +
                             esc(_sdT('A rule on something visitors see reads this field; that condition is not asked while only staff see it.')) + '</div>'
                           : '')
                     : '') +

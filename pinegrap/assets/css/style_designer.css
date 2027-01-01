@@ -8042,7 +8042,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-cf-chip-del { border: 0; background: transparent; color: inherit; padding: 0 0 0 .15rem; line-height: 1; cursor: pointer; }
 .sd-cf-chip-del:hover { color: #f85149; }
 .sd-cf-cond.is-gone { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.10); }
-.sd-cf-cond-gone { font-size: .7rem; color: #b45309; line-height: 1.45; }
+.sd-cf-cond-gone { font-size: .7rem; color: var(--bs-warning-fg, #b45309); line-height: 1.45; }
 .sd-cf-rule-add { align-self: flex-start; padding: 0; font-size: .72rem; text-decoration: none; }
 
 /* Overview tree: folded children (a <select>'s options are edited in the
