@@ -1,0 +1,31 @@
+{
+"slug": "ads",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"ads-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ads-list\">What is listed</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Column</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Column\"><span><strong>Name</strong></span></td><td data-cell=\"Description\">The ad's name. It is for your reference only and never shown on the site.</td></tr><tr><td data-cell=\"Column\"><span><strong>Ad Region</strong></span></td><td data-cell=\"Description\">The ad region the ad is assigned to.</td></tr><tr><td data-cell=\"Column\"><span><strong>Display Type</strong></span></td><td data-cell=\"Description\"><span><strong>Static</strong> or <strong>Dynamic</strong>, from the ad region.</span></td></tr><tr><td data-cell=\"Column\"><span><strong>Label</strong> and <strong>Sort Order</strong></span></td><td data-cell=\"Description\">Filled in only for ads in dynamic ad regions.</td></tr><tr><td data-cell=\"Column\"><span><strong>Created</strong> and <strong>Last Modified</strong></span></td><td data-cell=\"Description\">When, and by whom, the ad was created and last changed.</td></tr></tbody></table></div><p>Click a column heading to sort; the most recently modified ad is first by default. Use the pick list above the table to show the ads of one ad region; each region is listed with its number of ads, and <strong>[All]</strong> shows every ad you can edit. Click an ad to edit it, or <strong>Create</strong> to add one. To change several without opening them, press <strong>Quick edit</strong> above the list.</p>",
+"ids": [
+"ads-list"
+]
+},
+{
+"op": "text",
+"old": "Open it from the <strong>Ads</strong> item in the main menu.",
+"new": "Open it from <strong>Page Design Studio › Other › Ads</strong> in the main menu, or type <code>ads</code> into the panel search."
+},
+{
+"op": "text",
+"old": "The <strong>Ads</strong> menu item appears only when",
+"new": "The <strong>Ads</strong> entry appears only when"
+},
+{
+"op": "text",
+"old": "by clicking an ad there, or with an ad's edit button while editing a page.",
+"new": "by clicking an ad there, or with an ad's edit button while editing a page. You need at least one ad region first; without one the screen offers <strong>Create Ad Region</strong>."
+}
+]
+}

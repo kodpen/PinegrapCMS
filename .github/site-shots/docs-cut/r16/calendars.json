@@ -1,0 +1,149 @@
+{
+"slug": "calendars",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "This screen lists every calendar you can add events to. Open it from the <strong>Calendars</strong> item in the main menu.",
+"new": "This screen lists every calendar you can add events to. Open <strong>Calendars</strong> in the main menu and choose <strong>Calendars</strong> in its panel."
+},
+{
+"op": "part-replace",
+"arg": [
+"calendars-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"calendars-list\">What is listed</h3><p>Administrators, Designers and Managers see all calendars. A User sees only the calendars selected for them under <strong>Calendars</strong> on their user screen (see <a href=\"/users#create-edit-user\">Create / Edit User</a>). The table has these columns:</p><ul><li><span><strong>Name</strong>: the calendar's name. Click it to open the calendar on the <a href=\"/calendars#create-edit-calendar\">View Calendars</a> screen.</span></li><li><span><strong>Appears on these pages</strong>: the pages of your site that show this calendar, with their access control when they are not public.</span></li><li><span><strong>Created</strong> and <strong>Last Modified</strong>: when, and by whom, the calendar was created and last changed.</span></li></ul><p>Click a column heading to sort by it; by default the most recently modified calendar is first.</p>",
+"ids": [
+"calendars-list"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"calendars-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"calendars-menu\">The Calendars menu</h3><p><strong>Calendars</strong> in the main menu opens a panel with <strong>Calendars</strong>, <strong>All Calendars</strong> (all your events in one monthly view), <strong>Create Calendar</strong>, <strong>Event Locations</strong> and <strong>Create Calendar Event Location</strong>. The last three are there for Administrators, Designers and Managers. <strong>Visitors by kind</strong>, <strong>Bookings</strong> and <strong>Queue</strong> join them once you use tickets, bookings or the walk-in queue. The Dashboard also has a <strong>Calendars</strong> card (see <a href=\"/introduction#welcome\">Dashboard</a>).</p>",
+"ids": [
+"calendars-menu"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"calendars-close-day"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"calendars-close-day\">Closing a day</h3><p>A storm, a power cut, a guide with the flu. Open <a href=\"/calendars#create-edit-calendar\">View Calendars</a>, point at the day and open its <strong>…</strong> menu (on a phone it is always there), then choose <strong>Close this day</strong>. The window lists the dates that begin on that day, ticked, with their reserved places and the number of buyers who will hear from you. Edit the message, untick what still takes place, and click <strong>Close the day</strong>.</p><p>The ticked dates are taken off the calendar and every buyer gets one message, however many dates they had. Nothing is refunded. The orders are listed afterwards, together with the buyers who left neither an e-mail address nor a phone number, so you know whom to call. Bookings of services are not touched; the window counts the open ones and links to them. If the connection drops halfway, a line above the calendar names the day and <strong>Go on</strong> finishes it.</p>",
+"ids": [
+"calendars-close-day"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-calendar-events"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-calendar-events\">Reading the calendar</h3><ul><li>The month is drawn in whole weeks. An event that lasts several days stands on each of them, and its time is written on the first. Click the name to edit the event; for a repeating event, the date you clicked is the one you open.</li><li><span>Past four events a day shows the rest behind <strong>N more</strong>, which opens in place.</span></li><li><span>An asterisk (<code>*</code>) before the name marks an event that is not published. Unpublished events are hidden from all calendar pages on the site.</span></li><li>For published events that accept reservations, a dot before the name shows availability: green when spots are left, grey when the event is full, in the past, or its product is out of stock.</li><li>A date of a repeating event has a small button, seen when you point at it, that takes off only that one date, for example a class that is cancelled on a holiday. A removed date stays here struck through, and the same button brings it back; on the site it is hidden.</li><li>In the weekly view each event has its hours and its short description.</li></ul><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\">A User without the <strong>Publish events</strong> right can open and change only unpublished events, and can remove or bring back dates only of unpublished events. Published events are shown to them without a link.</p></div>",
+"ids": [
+"create-edit-calendar-events"
+]
+},
+{
+"op": "text",
+"old": "<strong>-All-</strong>, <strong>Published</strong> or *<strong>Not Published</strong>.",
+"new": "<strong>-All-</strong>, <strong>Published</strong> or <strong>Not published</strong>."
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-calendar-event-main"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-calendar-event-main\">Name and description</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Event Name</strong></span></td><td data-cell=\"Description\">Required. The title shown on calendar pages (up to 100 characters). Short words wrap better when the calendar is shown in a small area.</td></tr><tr><td data-cell=\"Field\"><span><strong>Short Description</strong></span></td><td data-cell=\"Description\">One line (up to 255 characters) shown under the event in the weekly listing and used in site search results.</td></tr><tr><td data-cell=\"Field\"><span><strong>Full Description</strong></span></td><td data-cell=\"Description\">Rich text shown on the event's detail page, for everything visitors need to know: agenda, directions, a map, pictures.</td></tr><tr><td data-cell=\"Field\"><span><strong>Notes shown on the event's page</strong></span></td><td data-cell=\"Description\"><span>Rich text notes, for staff as a rule, such as setup or catering instructions. They appear only on calendar event pages whose <strong>Show Notes</strong> property is on (see <a href=\"/pages#calendar-event-view\">Calendar Event View</a>). Place such a page in a private folder so that only authorized users can read the notes.</span></td></tr></tbody></table></div>",
+"ids": [
+"create-edit-calendar-event-main"
+]
+},
+{
+"op": "text",
+"old": "The edit screen also has a <strong>Duplicate</strong> button and, when the Workspace is enabled, a <strong>Workspace</strong> button",
+"new": "The edit screen also has a <strong>Duplicate</strong> button, <strong>Guests and check-in</strong> once tickets are on and, when the Workspace is enabled, a <strong>Workspace</strong> button"
+},
+{
+"op": "text",
+"old": "Required with reservations. Where the visitor goes after the product is added, usually your shopping cart page.",
+"new": "Required with reservations. Where the visitor goes after pressing the button, as a rule your shopping cart page."
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-calendar-event-reservations"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-calendar-event-kinds\">Ticket kinds</h3><p>A museum sells adult, child and family tickets for the same hour. Under <strong>Reservations</strong>, press <strong>Add kind</strong> and choose a product for each:</p><ul><li><span><strong>Product</strong>: the ticket is sold as this product, through the cart. For a free ticket choose a product priced 0.</span></li><li><span><strong>Places per piece</strong>: how many of the date's places one ticket takes. A family ticket may take 4. A kind with 0 places, for a child in arms say, is sold only together with another ticket.</span></li><li><span><strong>Most per date</strong>: the most tickets of this kind on one date. Leave it empty for no limit.</span></li></ul><p>All kinds share the places of the date. On the event's page the visitor sees a row for each kind, with its own quantity. Drag a kind to change the order.</p><p><strong>Bookings close</strong> ends the sale some minutes, hours or days before the start, a year at most. Leave it empty to sell until the event ends. After that the page says closed, not full.</p><p>Once places are sold, <strong>Manage Reservations Separately for each Repeating Instance</strong> can no longer be changed.</p>",
+"ids": [
+"create-edit-calendar-event-kinds"
+]
+},
+{
+"op": "text",
+"old": "<strong>Delete</strong> (edit screen) removes the event permanently, with all of its occurrences, removed-instance markers and reservation counts.",
+"new": "<strong>Delete</strong> (edit screen) removes the event permanently, with all of its dates and reservation counts."
+},
+{
+"op": "part-append",
+"arg": [
+"create-edit-calendar-event-save"
+],
+"html": "<p>When places are reserved on dates still to come, the screen says how many, and a switch appears: <strong>Notify the people who reserved</strong>. It is off until you turn it on. Then everybody who holds places gets one e-mail with the old and the new time and place, or with the news that the date will not take place. It goes out only when the time or the place has really changed. People who left no e-mail address get a text message where you have set that up; the others are listed for you to call. The same switch stands in the question before you delete the event or remove one of its dates. Nothing is refunded by it.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-calendar-event-instances"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-calendar-event-instances\">Removing a single occurrence</h3><p>To skip one date of a repeating event, point at it on the <a href=\"/calendars#create-edit-calendar\">View Calendars</a> screen and press its <strong>Remove</strong> button. The same button, now <strong>Unremove</strong>, brings the date back. Pinegrap then checks the event's locations again and refuses if another event uses the same location at that time.</p><p>To show events on your site, add a calendar page or the calendar widgets of the Page Design Studio (see <a href=\"/pages#calendar-view\">Calendar View</a>, <a href=\"/pages#calendar-event-view\">Calendar Event View</a> and <a href=\"/visual-page-editor\">Page Design Studio</a>).</p>",
+"ids": [
+"create-edit-calendar-event-instances"
+]
+},
+{
+"op": "text",
+"old": "The screen lists all locations with their <strong>Name</strong>, <strong>Created</strong> and <strong>Last Modified</strong> columns; click a heading to sort. Click the pencil button to edit a location, or <strong>Create</strong> to add one.",
+"new": "Open it from the <strong>Calendars</strong> panel of the main menu. The screen lists all locations with their <strong>Name</strong>, <strong>Created</strong> and <strong>Last Modified</strong> columns; click a heading to sort. Click a location to edit it, or <strong>Create</strong> to add one."
+},
+{
+"op": "part-replace",
+"arg": [
+"ticket-check-in-door"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"ticket-check-in-door\">Checking in at the door</h3><p>Open an event and press <strong>Guests and check-in</strong>, or open the panel address that ends in <code>event_check_in.php</code> and bookmark it on the door phone.</p><ul><li><span>Choose the date or the ticket product. The list holds only what you may check in; a date that is over comes last, marked <strong>Ended</strong>. A counter shows how many of the sold tickets are checked in, on every phone at the door.</span></li><li><span>Click <strong>Scan with camera</strong> and hold the QR code in front of it, or type the code into <strong>Ticket code</strong> and click <strong>Check</strong>. If the camera can't be used, the screen says why.</span></li><li><span>The guests of the date stand below, with <strong>All</strong>, <strong>Not checked in</strong> and <strong>Checked in</strong> and a search by name, phone or order number. Press <strong>Check in</strong> on a row for somebody who left the ticket at home. An order that is not paid yet is marked <strong>Awaiting Payment</strong>; the ticket works all the same.</span></li><li>A whole member number in the same search shows the member's name and whether the membership is still valid.</li></ul><p><strong>Today, all entries</strong> is the first choice when something begins today. It takes the tickets of every event of the day, so a museum with an entry each half hour does not change the date all day long. <strong>Entries of the day</strong> counts each of them, and the answer adds <strong>Early</strong> or <strong>Late</strong> when a guest comes at another hour than booked. Nobody is refused for that.</p><p>A repeating event whose dates share their places (<strong>Manage Reservations Separately for each Repeating Instance</strong> off) gives one ticket for the whole series, checked in once on each date: choose the date before scanning.</p>",
+"ids": [
+"ticket-check-in-door"
+]
+},
+{
+"op": "text",
+"old": "Once a service exists, open <strong>Bookings</strong> from the Calendars menu.",
+"new": "Once a service exists, open <strong>Bookings</strong> from the <strong>Calendars</strong> panel of the main menu."
+},
+{
+"op": "text",
+"old": "<strong>Customer card</strong> opens the matching contact. The time is not moved here: the customer moves it from their link, or you cancel and create a new one.",
+"new": "<strong>Customer card</strong> opens the matching contact."
+},
+{
+"op": "part-after",
+"arg": [
+"bookings-edit"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"bookings-move\">Move a booking or hand it over</h3><p>Somebody is ill, or the customer rings and asks for Thursday. Open the booking and press <strong>Move or hand over</strong>. Pick another staff member who gives the same service, another day and time, or both; only free times are offered. The booking keeps its number, its notes and its deposit.</p><p><strong>Tell the customer</strong> is ticked, and the line under it says what will go out: an e-mail, a text message, both, or nothing. Afterwards the screen says what was really sent. A member who sees only their own bookings can move them in time but not hand them to a colleague.</p>",
+"ids": [
+"bookings-move"
+]
+},
+{
+"op": "text",
+"old": "Mails go through <a href=\"/campaigns#create-edit-campaign-profile\">campaign profiles</a> with the actions <strong>Booking Confirmed</strong>, <strong>Booking Reminder</strong>, <strong>Booking Rescheduled</strong> and <strong>Booking Cancelled</strong>: no profile, no mail.",
+"new": "Mails go through <a href=\"/campaigns#create-edit-campaign-profile\">campaign profiles</a> with the actions <strong>Booking Confirmed</strong>, <strong>Booking Reminder</strong>, <strong>Booking Rescheduled</strong> and <strong>Booking Cancelled</strong>. The design templates with a booking page bring all four. On any other site the mails about a moved or cancelled booking are made by themselves the first time one is needed, and the reminder when you press <strong>Save and make the reminder e-mail</strong> under <strong>Site Settings › Bookings › Messages</strong>. You can change their words, switch one off or delete it."
+}
+]
+}
