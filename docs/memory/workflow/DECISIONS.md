@@ -3456,7 +3456,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-ops-ship-paid-only.md: The To ship lane leaves out an unpaid bank transfer (paid_at 0) until its payment is marked, but keeps unpaid orders by cash on delivery or on the ERP account; where the condition lives
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
 - ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's way "Just ask": which assistants its picker lists, the column it opens, the talk's newest line under it
-- ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card: the note on Workspace agents drawn last while no application agent is active, its lines and its button
+- ui/dashboard-v2-ai-card-box.md: The dashboard Assistant card's one writing box, "Just ask" or "Give a job": whom its picker lists, which channel a job goes to, what is said when it is sent or refused
+- ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card: the note on Workspace agents drawn above the foot while no application agent is active, its lines and its button
 - ui/dashboard-v2-ai-card-digest.md: The daily digest on the dashboard's Assistant card (DD3): its states in words, where a line opens, Ask about it and Open it, Pinegrap AI's picture, who sees what
 - ui/dashboard-v2-ai-card-drawing.md: The drawing of the dashboard Assistant card's redraw: one sheet of six boards in the product's own markup and stylesheets, what each board holds, how the pictures are made
 - ui/dashboard-v2-ai-card-states.md: The dashboard Assistant card's two states, an assistant ready or none: what decides it, the header chip, "Waiting for you" as one list, the four tiles and where their buttons open
