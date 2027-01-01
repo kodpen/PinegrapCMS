@@ -114,7 +114,7 @@ function ws_change_campaign_goes($campaign, $values, $waiting, $job_on, $now)
     $at = pg_messages_campaign_start_time($start);
     $suffix = ((int) $waiting === 1) ? '' : 's';
     $said = ($at > (int) $now)
-        ? lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} from {var:2} on.', 'vars' => array((int) $waiting, ws_change_show('campaign', 'send_at', date('Y-m-d H:i', $at))), 'suffix' => $suffix))
+        ? lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} from {var:2} on.', 'vars' => array((int) $waiting, pg_short_time_text($at)), 'suffix' => $suffix))
         : lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} right away.', 'vars' => array((int) $waiting), 'suffix' => $suffix));
 
     return $said . ' ' . lang('An e-mail that was sent is not taken back.');
@@ -227,20 +227,19 @@ function ws_change_task_away($viewer, $id, $values)
  */
 function ws_change_delete_takes($viewer, $type, $id)
 {
-    $forms = PG_FUNCTIONS_DIR . '/includes/forms/';
     $say = function ($sentences) {
         return implode(' ', array_map('lang', $sentences));
     };
 
     switch ($type) {
         case 'shipping_zone':
-            require_once($forms . 'zone_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
             $counts = pg_zone_form_delete_counts($id);
 
             return array_filter($counts) ? $say(pg_zone_form_delete_confirm(...$counts)) : '';
 
         case 'shipping_method':
-            require_once($forms . 'shipping_method_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
             $counts = pg_shipping_method_form_delete_counts($id);
 
@@ -248,14 +247,14 @@ function ws_change_delete_takes($viewer, $type, $id)
                 . ' ' . pg_zone_left_text(pg_zone_left_names(pg_zone_unserved(), pg_zone_unserved($id))));
 
         case 'country':
-            require_once($forms . 'country_form.php');
-            require_once($forms . 'zone_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/country_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
 
             return $say(pg_country_form_delete_confirm(...pg_zone_form_member_delete_counts('country', $id)));
 
         case 'state':
-            require_once($forms . 'state_form.php');
-            require_once($forms . 'zone_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/state_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
             $country = (int) db_value("SELECT country_id FROM states WHERE id = '" . (int) $id . "'");
             $addresses = (int) pg_state_form_delete_counts($id)[0];
             $sentences = pg_state_form_delete_confirm($addresses, pg_store_state_zone_effect($id, $country), pg_store_country_name($country));
@@ -263,7 +262,7 @@ function ws_change_delete_takes($viewer, $type, $id)
             return (($addresses > 0) || (count($sentences) > 1)) ? $say($sentences) : '';
 
         case 'product_attribute':
-            require_once($forms . 'product_attribute_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
             $counts = pg_product_attribute_form_delete_counts($id);
 
             return array_filter($counts) ? $say(pg_product_attribute_form_delete_confirm(...$counts)) : '';

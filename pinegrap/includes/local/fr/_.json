@@ -113,7 +113,7 @@
     "\"{var:1}\" was also changed by {var:2} while you had it open. Your change was saved.": "« {var:1} » a aussi été modifié par {var:2} pendant que vous l’aviez ouvert. Votre modification a été enregistrée.",
     "\"{var:1}\" was also changed in another window of yours while this one was open. The change made here was saved.": "« {var:1} » a aussi été modifié dans une autre de vos fenêtres pendant que celle-ci était ouverte. La modification faite ici a été enregistrée.",
     "\"{var:1}\" was published again after the copy was made.": "« {var:1} » a été publié de nouveau après la création de la copie.",
-    "\"{var:1}\" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.": "« {var:1} » sera retiré du site et gardé dans le dossier privé Brouillons. Les visiteurs ne pourront plus l’ouvrir ; les administrateurs, si.",
+    "\"{var:1}\" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.": "« {var:1} » sera retiré du site et gardé dans le dossier privé Brouillons. Les visiteurs ne pourront plus l’ouvrir ; les administrateurs, si.",
     "\"{var}\" added.": "« {var} » ajouté.",
     "\"{var}\" has no Account E-mail widget yet, so the e-mail cannot show the member's name or links. Add one to that page.": "« {var} » n’a pas encore de widget E-mail de compte : l’e-mail ne peut donc pas afficher le nom ni les liens du membre. Ajoutez-en un à cette page.",
     "\"{var}\" is a draft. A draft page is not sent: publish it.": "« {var} » est un brouillon. Une page en brouillon n’est pas envoyée : publiez-la.",
