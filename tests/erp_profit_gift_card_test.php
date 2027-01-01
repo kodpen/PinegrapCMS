@@ -371,3 +371,47 @@ function test_erp_gift_card_part_given_back_and_credited_counts_once()
 
 	pg_assert_same(10000, $figures['order'][1][0]);
 }
+
+// An order discount is taken off the goods and never off a donation, so the
+// donation's row holds what was given, as in Profit and loss.
+function test_erp_profitability_order_discount_leaves_a_donation_whole()
+{
+	$products = array(
+		array('id' => 1, 'name' => 'CHAIR'),
+		array('id' => 3, 'name' => 'DONATION', 'selection_type' => 'donation'),
+		array('id' => 4, 'name' => 'LAMP'),
+	);
+	$figures = erp_gift_card_test_shop(array(
+		'config_text' => array('order_discount_donation_since' => '1700000000'),
+		'products' => $products,
+		'orders' => array(erp_gift_card_test_order(1, array('subtotal' => 32000, 'discount' => 3000, 'tax' => 1800, 'total' => 30800))),
+		'order_items' => array(
+			erp_gift_card_test_item(11, 1, 1, array('tax_total' => 2000, 'tax_rate' => 20)),
+			erp_gift_card_test_item(12, 1, 3, array('price' => 2000, 'tax_rate' => 0)),
+			erp_gift_card_test_item(13, 1, 4, array('price' => 20000, 'tax_rate' => 0)),
+		),
+	));
+
+	if ($figures === null) {
+		return;
+	}
+
+	pg_assert_same(array('4' => 18000, '1' => 9000, '3' => 2000), $figures['all']['products'], 'profit and loss');
+	pg_assert_same(array('4' => 18000, '1' => 9000, '3' => 2000), array_map(function ($row) {
+		return $row[0];
+	}, $figures['profitability']), 'profitability');
+}
+
+// A marketplace names the line its discount is for: 20.00 off the lamp alone.
+function test_erp_profitability_discount_of_a_marketplace_line_is_its_own()
+{
+	$worth = array(
+		array('id' => 21, 'product_id' => 1, 'quantity' => 1.0, 'weight' => 10000),
+		array('id' => 22, 'product_id' => 4, 'quantity' => 2.0, 'weight' => 12000, 'worth' => 10000),
+	);
+
+	pg_assert_same(array($worth[0] + array('worth' => 10000), array_replace($worth[1], array('worth' => 8000))),
+		erp_profitability_lines_discounted($worth, array(21 => 10000, 22 => 10000), array(21 => 0, 22 => 2000)));
+	pg_assert_same(array($worth[0] + array('worth' => 0)),
+		erp_profitability_lines_discounted(array($worth[0]), array(21 => 0), array(21 => 0)), 'a line priced at nothing');
+}

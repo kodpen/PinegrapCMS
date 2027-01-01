@@ -934,6 +934,78 @@ function erp_profitability_lines($order_date, $items, $clearcommerce = null)
 }
 
 /**
+ * Lines worth what their own share of the order discount leaves of them. Pure.
+ *
+ * @param array $lines      erp_profitability_lines()
+ * @param int[] $amounts    order_item_id => the line as it was priced
+ * @param int[] $discounts  order_item_id => what came off it (pg_order_discount_shares())
+ * @return array  the lines, worth on each that has an amount
+ */
+function erp_profitability_lines_discounted($lines, $amounts, $discounts)
+{
+    foreach ($lines as $index => $line) {
+        $id = (int) $line['id'];
+
+        if (isset($amounts[$id])) {
+            $worth = (int) ($line['worth'] ?? $line['weight']);
+            $lines[$index]['worth'] = ($amounts[$id] > 0)
+                ? (int) round($worth * max(0, $amounts[$id] - (int) ($discounts[$id] ?? 0)) / $amounts[$id]) : 0;
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The orders' lines after the order discount, where it does not take the same
+ * part off each: a donation is left whole, and a marketplace says which line
+ * its discount is for. Shared as the order's invoice shares it
+ * (erp_order_lines()); any other order's lines stay as they are, since a part
+ * equal on all changes no share.
+ *
+ * @param array $lines  order_id => erp_profitability_lines()
+ * @return array
+ */
+function erp_profitability_orders_discounted($lines)
+{
+    $ids = array_filter(array_map('intval', array_keys((array) $lines)));
+    $discounts = empty($ids) ? array() : array_column((array) db_items("SELECT id, discount FROM orders
+        WHERE id IN (" . implode(',', $ids) . ") AND discount > 0"), 'discount', 'id');
+
+    if (!$discounts) {
+        return $lines;
+    }
+
+    $held = pg_order_line_discounts(array_keys($discounts));
+    $priced = array();
+    $uneven = $held;
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.price, order_items.quantity, products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id IN (" . implode(',', array_keys($discounts)) . ")
+        ORDER BY order_items.id ASC") as $item) {
+        $donation = ((string) $item['selection_type'] === 'donation');
+        $priced[(int) $item['order_id']][(int) $item['id']] = array('amount' => (int) $item['price'] * max(1, (int) $item['quantity']), 'donation' => $donation);
+
+        if ($donation) {
+            $uneven[(int) $item['order_id']] = true;
+        }
+    }
+
+    foreach (array_keys($uneven) as $order_id) {
+        // The lines charged with the order alone bear its discount.
+        $shared = pg_order_discount_order_lines(array_intersect_key($priced[$order_id] ?? array(), array_flip(array_column($lines[$order_id], 'id'))),
+            $order_id, $held[$order_id] ?? array());
+        $lines[$order_id] = erp_profitability_lines_discounted($lines[$order_id], array_map(function ($line) {
+            return $line['amount'];
+        }, $shared), pg_order_discount_shares((int) $discounts[$order_id], $shared));
+    }
+
+    return $lines;
+}
+
+/**
  * What each line's goods cost on an order whose product cost is its invoice's:
  * the invoice's cost by product goes to the lines of that product, by their
  * pieces when it stands on several. A line without goods is left out, and so
@@ -1022,7 +1094,8 @@ function erp_profitability_sold_lines($lines, $unsent)
 }
 
 /**
- * erp_profitability_sold_lines() of stored orders.
+ * erp_profitability_sold_lines() of stored orders, each line after its share
+ * of the order discount (erp_profitability_orders_discounted()).
  *
  * @param array $lines  order_id => erp_profitability_lines()
  * @return array  the same, without the units that were no sale
@@ -1035,6 +1108,7 @@ function erp_profitability_orders_sold_lines($lines)
         return $lines;
     }
 
+    $lines = erp_profitability_orders_discounted($lines);
     $orders = erp_order_profit_with_returns(erp_order_profit_with_unsent(db_items("SELECT id, " . erp_profit_given_back_sql() . " AS refunded_amount, erp_invoice_id"
         . (pg_schema_has('orders', 'follows_kind') ? ', follows_kind' : '') . pg_order_card_rate_select_sql() . " FROM orders
         WHERE id IN (" . implode(',', $ids) . ") AND (" . erp_profit_given_back_sql() . " > 0 OR erp_invoice_id > 0 OR " . erp_order_sent_again_sql('orders') . ")")));
