@@ -1,0 +1,135 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A retention rule leaves alone what still runs, and takes it once it has
+ * ended (includes/fn/privacy_still_running.php). The queries run over SQLite
+ * (helpers/privacy_still_running_run.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+
+/**
+ * @param array $in tables, ask (name => array(function, arguments)) and what
+ *                  the stand-ins answer
+ * @return array name => answer
+ */
+function _privacy_still_running(array $in)
+{
+	$file = tempnam(sys_get_temp_dir(), 'pg_runs_');
+	file_put_contents($file, json_encode($in));
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/privacy_still_running_run.php') . ' < ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($out), 'the run answers: ' . substr(implode("\n", $lines), 0, 600));
+
+	return (array) $out;
+}
+
+/**
+ * A question for each order: what of it still runs, by order id.
+ *
+ * @param int[] $ids
+ * @param int   $now
+ * @return array
+ */
+function _privacy_still_running_orders(array $ids, $now)
+{
+	$ask = array();
+
+	foreach ($ids as $id) {
+		$ask['o' . $id] = array('pg_privacy_running_orders', array(array($id), $now));
+	}
+
+	return $ask;
+}
+
+function test_privacy_running_order_of_an_event_ahead()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$orders = array();
+	$lines = array();
+
+	// An event ahead with a ticket, without one, with a void one, given back,
+	// of a cancelled order; an event that is over; a series under way; a
+	// deleted event; a line saved for later.
+	foreach (array(1 => array(5), 2 => array(5), 3 => array(5), 4 => array(5, array('given_back' => 1)), 5 => array(5), 6 => array(6), 7 => array(7), 8 => array(99), 9 => array(5, array('saved_for_later' => 1))) as $id => $of) {
+		$orders[] = array('id' => $id, 'status' => ($id === 5) ? 'cancelled' : 'complete', 'type' => '', 'order_date' => $now - 400 * 86400);
+		$lines[] = array('id' => $id * 10, 'order_id' => $id, 'calendar_event_id' => $of[0]) + ($of[1] ?? array());
+	}
+
+	$out = _privacy_still_running(array(
+		'tables' => array('orders' => $orders, 'order_items' => $lines, 'event_tickets' => array(array('id' => 1, 'order_item_id' => 10, 'state' => 'valid'), array('id' => 2, 'order_item_id' => 30, 'state' => 'void'))),
+		'events' => array(5 => array('2027-03-10 22:00:00'), 6 => array('2026-03-10 22:00:00'), 7 => array('2026-03-10 22:00:00', '2026-04-10 22:00:00', '2027-02-10 22:00:00')),
+		'series' => array(7 => array(0, 1, 2)),
+		'ask'    => _privacy_still_running_orders(range(1, 9), $now),
+	));
+	$held = array_keys(array_filter(array_map(function ($one) { return $one['event']; }, $out)));
+	pg_assert_same(array('o1', 'o2', 'o7'), $held, 'the orders of an event still to come, and of a series until its last date');
+}
+
+function test_privacy_running_order_of_goods_to_come()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$order = function ($id) use ($now) {
+		return array('id' => $id, 'status' => 'complete', 'type' => '', 'order_date' => $now - 400 * 86400);
+	};
+	$unknown = array('ordered' => 1, 'refunded' => 0, 'sent' => 0, 'to_send' => 0, 'known' => false);
+	$out = _privacy_still_running(array(
+		'tables' => array(
+			'orders'      => array_map($order, range(1, 8)),
+			'products'    => array(array('id' => 1, 'preorder_date' => '2027-06-01'), array('id' => 2, 'preorder_date' => '2026-02-01')),
+			'order_items' => array(
+				array('id' => 20, 'order_id' => 2, 'ship_to_id' => 2, 'product_id' => 1, 'preorder_date' => '2026-11-01'),
+				array('id' => 30, 'order_id' => 3, 'ship_to_id' => 3, 'product_id' => 1, 'preorder_date' => '2026-11-01'),
+				array('id' => 40, 'order_id' => 4, 'ship_to_id' => 4, 'product_id' => 2, 'preorder_date' => '2026-02-01'),
+				array('id' => 50, 'order_id' => 5, 'ship_to_id' => 0, 'product_id' => 1, 'preorder_date' => '2027-06-01'),
+				array('id' => 60, 'order_id' => 6, 'ship_to_id' => 0, 'product_id' => 1, 'preorder_date' => '2027-06-01', 'access_from' => '2026-12-01'),
+			),
+			'order_item_proofs' => array(array('id' => 1, 'order_id' => 7, 'updated_at' => $now - 20 * 86400), array('id' => 2, 'order_id' => 8, 'updated_at' => $now - 300 * 86400)),
+		),
+		'waiting_orders' => array(1),
+		'units'          => array(2 => array(20 => $unknown), 3 => array(30 => array('sent' => 1, 'known' => true) + $unknown), 4 => array(40 => $unknown)),
+		'ask'            => _privacy_still_running_orders(range(1, 8), $now),
+	));
+	$held = array_keys(array_filter(array_map(function ($one) { return $one['to_send']; }, $out)));
+	pg_assert_same(array('o1', 'o2', 'o5', 'o7'), $held, 'goods still to send, a pre-order older than a year whose product is not out, access that has not opened, a proof being agreed');
+}
+
+function test_privacy_running_order_in_its_return_period()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$orders = array();
+
+	foreach (array(1 => 366, 2 => 365, 3 => 366, 4 => null) as $id => $days) {
+		$orders[] = array('id' => $id, 'status' => 'complete', 'type' => '', 'order_date' => $now - (($id === 3) ? 900 : 370) * 86400, 'return_period_days' => $days);
+	}
+
+	$out = _privacy_still_running(array(
+		'tables'     => array('orders' => $orders, 'ship_tos' => array_map(function ($id) { return array('id' => $id * 10, 'order_id' => $id); }, range(1, 4))),
+		'returnable' => array(10, 30, 40),
+		'ask'        => _privacy_still_running_orders(range(1, 4), $now),
+	));
+	pg_assert_same(array('o1' => 1, 'o2' => 0, 'o3' => 0, 'o4' => 0), array_map(function ($one) { return $one['return_period']; }, $out), 'the period the order was sold under is asked, of an order young enough for it');
+}
+
+function test_privacy_running_orders_hold_both_rules()
+{
+	foreach (array('event' => 'Event still to come', 'to_send' => 'Goods or access still to come', 'return_period' => 'Return period still open') as $reason => $words) {
+		pg_assert_same($reason, pg_privacy_rule_skip_reason(array($reason => 1)), $reason . ' holds the rule back');
+		pg_assert_same(lang($words), pg_privacy_rules_labels()['skips'][$reason] ?? null, 'under its own words');
+	}
+
+	$one = pg_test_function_source('pg_privacy_rule_one');
+	$asks = strpos($one, "pg_privacy_running_orders((\$key === 'orders') ? array(\$id) : \$asked['order_ids'], \$now)");
+	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of the order, or of all orders of a passive contact, before the rule decides');
+}

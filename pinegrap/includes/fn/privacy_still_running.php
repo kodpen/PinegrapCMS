@@ -1,0 +1,228 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What of an order, a person or a submitted form still runs, for the
+ * retention rules (includes/fn/privacy_retention.php): a rule looks at how
+ * old a record is, and much lives longer than its shortest period. Each
+ * function answers the skip reasons of pg_privacy_rule_skip_reasons() with
+ * how many things hold the record; the next pass asks again, so a record is
+ * taken once what held it has ended. A new kind of thing with an end of its
+ * own is added here.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * What orders are still needed for with their buyer and address: an event
+ * still to come, goods or access that were not handed over, a return period
+ * that is open.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return array  event, to_send, return_period (counts)
+ */
+function pg_privacy_running_orders(array $order_ids, $now)
+{
+    $order_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+    $running = array('event' => 0, 'to_send' => 0, 'return_period' => 0);
+
+    foreach (array_chunk($order_ids, 500) as $ids) {
+        $running['event'] += pg_privacy_running_events($ids, $now);
+        $running['to_send'] += pg_privacy_running_goods($ids, $now) + pg_privacy_running_proofs($ids, $now);
+        $running['return_period'] += pg_privacy_running_return_periods($ids, $now);
+    }
+
+    return $running;
+}
+
+/**
+ * The lines of orders that reserved an event not over yet, with a ticket or
+ * without one: the list of visitors, the tickets page and a changed date
+ * read the order's buyer. Not a line whose tickets are void, nor one given
+ * back whole.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return int
+ */
+function pg_privacy_running_events(array $order_ids, $now)
+{
+    if (!$order_ids || !pg_schema_has('order_items', 'calendar_event_id')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    $tickets = pg_schema_has('event_tickets', 'state')
+        ? " AND (NOT EXISTS (SELECT 1 FROM event_tickets AS t WHERE t.order_item_id = order_items.id) OR EXISTS (SELECT 1 FROM event_tickets AS t WHERE (t.order_item_id = order_items.id) AND (t.state <> 'void')))"
+        : '';
+    $count = 0;
+
+    foreach ((array) db_items("SELECT order_items.calendar_event_id, order_items.recurrence_number, COUNT(*) AS places
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.order_id IN (" . implode(', ', $order_ids) . ")) AND (order_items.calendar_event_id > 0)
+            AND (orders.status IN ('complete', 'exported'))" . pg_order_item_active_sql() . "
+            AND NOT " . pg_order_proof_line_given_back_sql('order_items') . $tickets . "
+        GROUP BY order_items.calendar_event_id, order_items.recurrence_number") as $row) {
+        $count += pg_privacy_event_ahead($row, $now) ? (int) $row['places'] : 0;
+    }
+
+    return $count;
+}
+
+/**
+ * Whether the event a row names is still to come or running: a series until
+ * its last date. One that was deleted is over.
+ *
+ * @param array $row  calendar_event_id, recurrence_number
+ * @param int   $now
+ * @return bool
+ */
+function pg_privacy_event_ahead(array $row, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+
+    $event_id = (int) $row['calendar_event_id'];
+    $dates = pg_check_in_ticket_for_dates($row, pg_event_ticket_row_is_series($row) ? pg_event_ticket_series($event_id) : null);
+    $last = get_calendar_event($event_id, end($dates));
+
+    return is_array($last) && $last && !pg_event_ticket_event_over($last, $now);
+}
+
+/**
+ * The orders with goods still to be sent or handed over, or with access that
+ * opens on a day to come. What was sold on pre-order counts while its
+ * product is not out, and PG_PICK_WAITING_DAYS after it, however old the
+ * order is: pg_units_to_send() knows nothing of such a line once the order is
+ * older than PG_PREORDER_ORDER_DAYS.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return int
+ */
+function pg_privacy_running_goods(array $order_ids, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+    $open = count(pg_privacy_coming_orders(array('order_ids' => $order_ids), $now));
+
+    if ($open || !$order_ids || !pg_order_item_preorder_ready()) {
+        return $open;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    $since = date('Y-m-d', (int) $now - PG_PICK_WAITING_DAYS * 86400);
+    $closed = pg_preorder_access_ready() ? '(order_items.access_from IS NULL)' : '(1 = 0)';
+    $lines = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.ship_to_id,
+            (" . pg_preorder_line_waits_sql(date('Y-m-d', (int) $now)) . " AND " . $closed . ") AS access_waits
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id IN (" . implode(', ', $order_ids) . ")) AND (orders.status IN ('complete', 'exported')) AND (orders.type <> 'local')
+            AND ((order_items.preorder_date >= '" . e($since) . "') OR " . pg_preorder_line_moved_sql($since) . ")" . pg_order_item_active_sql() . "
+            AND NOT " . pg_order_proof_line_given_back_sql('order_items'));
+    $units = $lines ? pg_orders_units_to_send(array_column($lines, 'order_id'), $now) : array();
+
+    return count(pg_privacy_running_preorders($lines, $units));
+}
+
+/**
+ * The orders whose pre-order lines still wait: a line to be sent until its
+ * units are known to have left, any other until its access opens. Pure.
+ *
+ * @param array[] $lines  id, order_id, ship_to_id, access_waits
+ * @param array   $units  pg_orders_units_to_send()
+ * @return int[] order ids
+ */
+function pg_privacy_running_preorders(array $lines, array $units)
+{
+    $orders = array();
+
+    foreach ($lines as $line) {
+        $one = $units[(int) $line['order_id']][(int) $line['id']] ?? array();
+        $waits = ((int) $line['ship_to_id'] > 0)
+            ? ((int) ($one['to_send'] ?? 0) > 0) || (empty($one['known']) && ((int) ($one['ordered'] ?? 0) > (int) ($one['refunded'] ?? 0)))
+            : !empty($line['access_waits']);
+
+        if ($waits) {
+            $orders[(int) $line['order_id']] = (int) $line['order_id'];
+        }
+    }
+
+    return array_values($orders);
+}
+
+/**
+ * The orders with a proof somebody sent, answered or asked about in the last
+ * PG_PICK_WAITING_DAYS: what is printed on the goods is being agreed, and
+ * the order may be older than the days its goods are known to wait.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return int
+ */
+function pg_privacy_running_proofs(array $order_ids, $now)
+{
+    if (!$order_ids || !pg_schema_has('order_item_proofs', 'order_id')) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(DISTINCT order_item_proofs.order_id)
+        FROM order_item_proofs
+        INNER JOIN orders ON orders.id = order_item_proofs.order_id
+        WHERE (order_item_proofs.order_id IN (" . implode(', ', $order_ids) . ")) AND (orders.status IN ('complete', 'exported'))
+            AND (order_item_proofs.updated_at >= " . ((int) $now - PG_PICK_WAITING_DAYS * 86400) . ")");
+}
+
+/**
+ * The orders whose buyer may still send goods back. Only an order young
+ * enough for the shop's period, or the longer one it was sold under, is
+ * looked at more closely.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return int
+ */
+function pg_privacy_running_return_periods(array $order_ids, $now)
+{
+    if (!$order_ids || !pg_returns_ready()) {
+        return 0;
+    }
+
+    $kept = pg_return_period_keep_ready() ? 'GREATEST(' . (int) pg_return_period()['days'] . ', IFNULL(orders.return_period_days, 0))' : (string) (int) pg_return_period()['days'];
+    $open = array();
+
+    // The days run from the delivery, which an order may wait for.
+    foreach ((array) db_items("SELECT ship_tos.id, ship_tos.order_id
+        FROM ship_tos
+        INNER JOIN orders ON orders.id = ship_tos.order_id
+        WHERE (ship_tos.order_id IN (" . implode(', ', $order_ids) . ")) AND (orders.status IN ('complete', 'exported'))
+            AND (orders.order_date + (" . $kept . " + " . PG_PICK_WAITING_DAYS . ") * 86400 >= " . (int) $now . ")") as $row) {
+        if (isset($open[(int) $row['order_id']])) {
+            continue;
+        }
+
+        $state = pg_return_delivery_state($row['order_id'], $row['id'], date('Y-m-d', (int) $now));
+
+        if (!empty($state['window']['open'])) {
+            $open[(int) $row['order_id']] = true;
+        }
+    }
+
+    return count($open);
+}

@@ -1740,6 +1740,7 @@
     "Event places: {var:1} asked, {var:2} free now.": "Places d’événement : {var:1} demandées, {var:2} libres maintenant.",
     "Event sign-up not found": "Inscription à l’événement introuvable",
     "Event start": "Événement",
+    "Event still to come": "Événement à venir",
     "Event summary": "Résumé de l’événement",
     "Event tickets": "Billets d’événement",
     "Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.": "Les billets d’événement déjà remis sont toujours acceptés à l’entrée, mais leur page n’affiche plus le code à scanner. Les nouvelles commandes reçoivent des billets comme avant.",
