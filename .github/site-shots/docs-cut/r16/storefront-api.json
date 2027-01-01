@@ -1,0 +1,16 @@
+{
+"slug": "storefront-api",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "1. Open <strong>Application Access</strong> and create a <a href=\"/api#api-keys-create\">server application</a>.",
+"new": "1. Open <strong>Application Access</strong>, press <strong>New Application</strong> and choose <a href=\"/api#api-keys-create\">Own integration</a>."
+},
+{
+"op": "text",
+"old": "3. If you take cards, write the host of your front end under <strong>Return addresses after a payment</strong>. Shoppers come back only to hosts on this list, over <code>https</code>.",
+"new": "3. If you take cards, write the host of your front end under <strong>Return addresses after a payment</strong>, a field that appears once <strong>Storefront checkout</strong> is chosen. Shoppers come back only to hosts on this list, over <code>https</code>."
+}
+]
+}

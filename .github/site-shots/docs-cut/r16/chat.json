@@ -1,0 +1,41 @@
+{
+"slug": "chat",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Visitors can attach only the types you allow with <strong>Allow image attachments</strong>, <strong>Allow file attachments</strong> and <strong>Allow voice messages and audio files</strong>;",
+"new": "Visitors can attach only the types you allow with the <strong>Images</strong>, <strong>Files</strong> and <strong>Voice messages</strong> switches;"
+},
+{
+"op": "text",
+"old": "up to the <strong>Visitor Image Limit</strong> of images",
+"new": "up to the number under <strong>Images per conversation</strong> of images"
+},
+{
+"op": "text",
+"old": "The options appear once <strong>Chat</strong> is on, and the options of the bubble once <strong>Chat bubble on the site</strong> is on. Click <strong>Save</strong> at the bottom of the settings screen to apply them.",
+"new": "The options open once <strong>Chat</strong> is on, and those of the bubble once <strong>Chat bubble on the site</strong> is on. <strong>Save</strong> at the bottom of the screen applies them."
+},
+{
+"op": "part-replace",
+"arg": [
+"chat-settings-general"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"chat-settings-general\">Live chat</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Chat</strong></span></td><td data-cell=\"Description\">The main switch. Team members write each other direct messages, and visitors chat on the site when the bubble is on. When it is off (the default), no chat shows anywhere.</td></tr><tr><td data-cell=\"Field\"><span><strong>Folder for chat attachments</strong></span></td><td data-cell=\"Description\">The File Manager folder where everything sent in the chat is filed. When none is chosen, or the chosen folder was deleted, the top folder is used.</td></tr><tr><td data-cell=\"Field\"><span><strong>Chat bubble on the site</strong></span></td><td data-cell=\"Description\">Shows the chat bubble on the pages of your site, for visitors and for signed-in members.</td></tr><tr><td data-cell=\"Field\"><span><strong>Who answers visitors</strong></span></td><td data-cell=\"Description\">The staff member (Administrator, Designer or Manager) who receives site conversations. Visitors who are not signed in see the bubble only while someone is chosen here. Administrators can see and answer all site conversations regardless.</td></tr><tr><td data-cell=\"Field\"><span><strong>Email the operator when a message arrives while offline</strong></span></td><td data-cell=\"Description\">On by default. Sends the operator an e-mail when a visitor starts a conversation while the operator is offline.</td></tr></tbody></table></div>",
+"ids": [
+"chat-settings-general"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"chat-settings-bubble"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"chat-settings-bubble\">Site chat bubble</h3><p>How the bubble looks:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Bubble label</strong></span></td><td data-cell=\"Description\"><span>Up to 100 characters, for example <code>Technical Support</code> or <code>Sales</code>. Shown in the window header next to the operator's status, and used as the header title when the site has no title. Leave it blank for <code>Live Support</code>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Welcome message</strong></span></td><td data-cell=\"Description\">Up to 500 characters, shown to visitors as the first message in an empty conversation. Optional.</td></tr><tr><td data-cell=\"Field\"><span><strong>Theme</strong></span></td><td data-cell=\"Description\"><span><strong>Auto</strong> (follows the visitor's light or dark system setting, the default), <strong>Light</strong> or <strong>Dark</strong>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Colour</strong></span></td><td data-cell=\"Description\">The accent colour of the bubble and the window.</td></tr><tr><td data-cell=\"Field\"><span><strong>Icon</strong></span></td><td data-cell=\"Description\"><span>The icon on the bubble: <strong>Chat Bubble</strong> (default), <strong>Headset</strong> or <strong>Question Mark</strong>.</span></td></tr></tbody></table></div><p>What visitors who are not signed in may send:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Images</strong></span></td><td data-cell=\"Description\">Lets visitors send images. Off by default.</td></tr><tr><td data-cell=\"Field\"><span><strong>Files</strong></span></td><td data-cell=\"Description\">Lets visitors send documents and archives, one per conversation. Off by default.</td></tr><tr><td data-cell=\"Field\"><span><strong>Voice messages</strong></span></td><td data-cell=\"Description\">Lets visitors record voice messages and send audio files. Off by default; while it is off, visitors see no microphone button.</td></tr><tr><td data-cell=\"Field\"><span><strong>Images per conversation</strong></span></td><td data-cell=\"Description\">1 to 20 (5 by default). How many images, and separately how many voice messages, a visitor or a User can send in one conversation.</td></tr><tr><td data-cell=\"Field\"><span><strong>Ask a puzzle before the first message</strong></span></td><td data-cell=\"Description\">On by default. A visitor solves the slider puzzle before the first message and before sending attachments. Forms and sign-in have a puzzle setting of their own.</td></tr></tbody></table></div>",
+"ids": [
+"chat-settings-bubble"
+]
+}
+]
+}
