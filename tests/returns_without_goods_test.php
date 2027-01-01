@@ -199,6 +199,18 @@ function test_return_refund_books_what_the_service_gave()
 	pg_assert_same(2500, $run['freed'], 'beside what went back before');
 }
 
+// Money paid back by hand before the first refund.
+function test_returns_without_goods_first_refund_beside_a_payment_by_hand()
+{
+	$run = returns_without_goods_test_run()['paid_by_hand'];
+
+	pg_assert_same(array(false, 'amount_exceeds', 'received', array(), 0), array($run['driver 3501']['ok'], $run['driver 3501']['code'], $run['driver 3501']['status'], $run['driver 3501']['refunds'], $run['driver 3501']['attempts']), 'the service is not asked');
+	pg_assert_contains('15.00 of this order was paid back by hand', $run['driver 3501']['error']);
+	pg_assert_same(array(true, array(array(3500, 'return'))), array($run['driver 3500']['ok'], $run['driver 3500']['refunds']));
+	pg_assert_true(in_array('commissions', $run['driver 3500']['followed'], true), 'the last of the order\'s money');
+	pg_assert_same(array(true, array(array(5000, 'return_manual'))), array($run['manual 5000']['ok'], $run['manual 5000']['refunds']), 'only recorded: as ever');
+}
+
 // A refund that gave less than the goods are worth is followed by one for the
 // rest: the money is booked again and nothing else, never more than the rest.
 function test_return_refund_gives_the_rest()

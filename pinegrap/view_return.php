@@ -886,7 +886,10 @@ if ($refund_plan !== null) {
         return h(pg_return_money_text((int) $cents, $refund_plan['order']));
     };
 
-    $by_driver = ($refund_plan['driver'] !== '');
+    // Money paid back by hand may leave the payment service nothing to give.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $by_driver = ($refund_plan['driver'] !== '') && ($refund_plan['service_left'] > 0);
+    $service_warning = pg_return_service_warning($refund_plan, $refund_plan['service_left'] < min($refund_plan['rest'], $refund_plan['remaining']));
     $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
     // Nothing to give back through the payment service: every part was kept,
     // or its money went back from the order screen; recording 0 closes the refund.
@@ -927,7 +930,7 @@ if ($refund_plan !== null) {
                         <input type="hidden" name="refund_method" value="manual">';
 
     // Said only where there is payment money to give back another way.
-    if (!$by_driver && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
+    if (!$by_driver && ($service_warning === '') && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
         $output_methods .= '
                         <p class="small fg-secondary">' . h(!empty($state['counter'])
                             ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
@@ -998,8 +1001,9 @@ if ($refund_plan !== null) {
                     <div class="row small mb-5">
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . $output_second . (((int) $refund_plan['went'] > 0) && !$second ? '
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['service_left']) . '</div>
+                    </div>' . $output_second . (($service_warning !== '') ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h($service_warning) . '</div>' : '') . (((int) $refund_plan['went'] > 0) && !$second ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
@@ -1024,7 +1028,7 @@ if ($refund_plan !== null) {
                         ' . $output_notify . '
                         ' . pg_return_not_to_buyer_html($can_mail, $liveform->field_in_session('not_to_buyer_asked')
                             ? ((string) $liveform->get_field_value('not_to_buyer') !== '')
-                            : ($goods_went_to !== '')) . pg_return_refund_button_html(array_merge($by_driver ? array('driver') : array(), array('manual'), $by_credit ? array('credit') : array()), $method) . '
+                            : ($goods_went_to !== '')) . pg_return_refund_button_html(array_merge($by_driver ? array('driver') : array(), array('manual'), $by_credit ? array('credit') : array()), $method, $service_warning) . '
                     </form>
                 </div>
             </div>';

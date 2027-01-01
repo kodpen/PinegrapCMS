@@ -11,8 +11,8 @@
  * (pg_order_refund_left()) is money of its own: that refund counted it as
  * given already and gave only what was left beside it. One recorded after a
  * refund that no payment shows yet is that refund's record. A first refund of
- * a return asks no such ceiling, so a payment recorded before it may be its
- * record written first and is read as that.
+ * a return that was only recorded asks no such ceiling, so a payment recorded
+ * before it may be its counterpart written first and is read as that.
  *
  * Loaded where it is needed (require_once), not by includes/erp/bootstrap.php.
  *
@@ -33,8 +33,8 @@ if (!defined('PG_ERP_ENTRY')) {
  *                      currency), oldest first. Kinds: auto (a payment
  *                      written by itself), person (one a person recorded),
  *                      refund (its ceiling took the payments before it off),
- *                      first (a return's first refund, whose ceiling did
- *                      not), booked (payments out themselves, added to the
+ *                      first (a return's first refund recorded by hand, which
+ *                      asked none), booked (payments out themselves, added to the
  *                      refunded amount)
  * @param int   $before what the order counts as refunded and no row names
  * @return array apart (of the payments by people, money no refund of the
@@ -126,7 +126,8 @@ function erp_paid_back_refunds(array $rows, array $attempts)
             continue;
         }
 
-        $kind = (($type === 'refund') || $second) ? 'refund' : 'first';
+        // Money sent through the payment service asked what was left.
+        $kind = (($type !== 'return_manual') || $second) ? 'refund' : 'first';
         $moves[] = array(
             'kind'   => (($type === 'refund') && ((string) $row['notes'] === 'Paid back from a till')) ? 'booked' : $kind,
             'amount' => $amount,

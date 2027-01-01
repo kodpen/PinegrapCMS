@@ -206,11 +206,12 @@ function pg_return_rest_counted($rest, $lines, $step = 1)
  * order, or went back with it already, is not given twice. The one check of
  * the return's screen, the API and an assistant's card. Pure.
  *
- * @param array $plan   pg_return_refund_plan()
- * @param int   $amount minor units
+ * @param array  $plan   pg_return_refund_plan()
+ * @param int    $amount minor units
+ * @param string $method driver, credit or manual
  * @return string plain text, '' when it can be given
  */
-function pg_return_rest_refusal(array $plan, $amount)
+function pg_return_rest_refusal(array $plan, $amount, $method = 'manual')
 {
     if (!empty($plan['second']) && ((int) $amount <= 0)) {
         return lang('The refund amount must be greater than 0.');
@@ -219,12 +220,80 @@ function pg_return_rest_refusal(array $plan, $amount)
     $most = !empty($plan['second']) ? pg_return_refund_less_worth($plan) : (int) ($plan['rest'] ?? 0);
 
     if ((((int) ($plan['exchanged'] ?? 0) <= 0) && ((int) ($plan['given'] ?? 0) <= 0)) || ((int) $amount <= $most)) {
-        return '';
+        return pg_return_service_refusal($plan, $amount, $method);
     }
 
     return trim(pg_return_rest_paid_back_text($plan) . ' ' . lang(array(
         'string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.',
         'vars'   => array(pg_return_money_text($most, $plan['order'])))));
+}
+
+/**
+ * Why an amount cannot go out through the payment service with a return's
+ * first refund: the order's ERP card paid money back by hand, and less than
+ * that is left. Nothing on the order says whether such a payment is this
+ * refund's own record, so the sentence names both ways on. Pure.
+ *
+ * @param array  $plan   pg_return_refund_plan()
+ * @param int    $amount minor units
+ * @param string $method driver, credit or manual
+ * @return string plain text, '' when it can be given, or is refused elsewhere
+ */
+function pg_return_service_refusal(array $plan, $amount, $method)
+{
+    if (($method !== 'driver') || !empty($plan['second']) || ((int) ($plan['paid_by_hand'] ?? 0) <= 0) || ((int) $amount <= (int) $plan['service_left'])) {
+        return '';
+    }
+
+    return pg_return_service_warning($plan, true) . ' ' . lang('If it was recorded by mistake, cancel that payment first.');
+}
+
+/**
+ * What a person reads before a refund through the payment service on an order
+ * whose ERP card paid money back by hand: the sum, and that the refund would
+ * go out twice if that payment is its record. The sum alone, as the till, the
+ * account and the document are the ERP's. Pure.
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @param bool  $most name what the service can still give too
+ * @return string plain text, '' where nothing was paid back by hand, or the
+ *                refund cannot go through a service
+ */
+function pg_return_service_warning(array $plan, $most = false)
+{
+    if (((string) ($plan['driver'] ?? '') === '') || ((int) ($plan['paid_by_hand'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    $vars = array(pg_return_money_text((int) $plan['paid_by_hand'], $plan['order']), pg_return_money_text((int) $plan['service_left'], $plan['order']));
+
+    if ((int) $plan['service_left'] <= 0) {
+        $text = lang(array('string' => '{var:1} of this order was paid back by hand, so nothing is left to give back through the payment service.', 'vars' => $vars));
+    } elseif ($most) {
+        $text = lang(array('string' => '{var:1} of this order was paid back by hand, so the payment service can give back at most {var:2}.', 'vars' => $vars));
+    } else {
+        $text = lang(array('string' => '{var:1} of this order was paid back by hand.', 'vars' => $vars));
+    }
+
+    return $text . ' ' . lang('If that payment is the record of this refund, do not refund through the payment service: record the refund as made another way.');
+}
+
+/**
+ * A return's plan as one way to give the money back reads it: for the payment
+ * service, what is left is what it can still give (service_left). Pure.
+ *
+ * @param array  $plan   pg_return_refund_plan()
+ * @param string $method driver, credit or manual
+ * @return array the plan
+ */
+function pg_return_refund_plan_for(array $plan, $method)
+{
+    if (($method === 'driver') && isset($plan['service_left'])) {
+        $plan['remaining'] = (int) $plan['service_left'];
+        $plan['credit_remaining'] = $plan['remaining'] + (int) ($plan['gift_card_owed'] ?? 0);
+    }
+
+    return $plan;
 }
 
 /**

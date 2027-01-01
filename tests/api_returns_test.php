@@ -385,6 +385,21 @@ function test_api_returns_refund_puts_unsent_units_back_in_stock()
 // An order partly paid with a gift card: the payment service gives back the
 // payment money alone, and the refusal says so and how much that is, as the
 // screen's does.
+function test_api_returns_first_refund_asks_what_is_left_beside_a_payment_by_hand()
+{
+	$row = api_returns_test_row('received');
+	$plan = array('order' => array('status' => 'complete', 'charged_currency' => ''), 'driver' => 'stripe', 'remaining' => 9330, 'gift_card_owed' => 0, 'service_left' => 2830, 'paid_by_hand' => 6500, 'rest' => 4330);
+	$ask = function ($amount, $method) use ($row, $plan) { return api_return_action_check($row, array('action' => 'refund', 'amount' => $amount, 'method' => $method), array('plan' => $plan)); };
+
+	pg_assert_true($ask(2830, 'driver')['ok']);
+	$more = $ask(2831, 'driver');
+	pg_assert_same(array(422, 'validation_failed', 'amount'), array($more['http'], $more['code'], $more['field']));
+	pg_assert_contains('was paid back by hand, so the payment service can give back at most', $more['message'], 'the sentence of the screen');
+	pg_assert_true($ask(4330, 'manual')['ok'], 'a refund only recorded sends nothing');
+	pg_assert_contains("'paid_back_by_hand' => ", api_returns_test_body('includes/api/resources/returns.php', 'api_return_with_suggestion'));
+	pg_assert_contains("'paid_back_by_hand' => ", api_returns_test_body('includes/api/resources/returns.php', 'api_returns_update'));
+}
+
 function test_api_returns_driver_refund_names_what_the_service_can_give_back()
 {
 	$plan = array('driver' => 'iyzico', 'remaining' => 5000, 'gift_card_owed' => 3000);

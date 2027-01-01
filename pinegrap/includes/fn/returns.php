@@ -6776,6 +6776,19 @@ function pg_return_refund_plan($return)
         $definition = ($driver !== '') ? $definition : null;
     }
 
+    // A first refund through the payment service gives no more than that
+    // either. One recorded here sends nothing: a payment by hand written
+    // before it is its counterpart.
+    $service_left = $remaining;
+    $paid_by_hand = $second ? $paid_back : null;
+
+    if (!$second && ($driver !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+        $left = pg_order_refund_left($order, $remaining);
+        $service_left = $left['left'];
+        $paid_by_hand = $left['paid_back'];
+    }
+
     // What the order it was exchanged into took of the return's worth, and
     // what an earlier refund of it gave already.
     $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
@@ -6823,9 +6836,14 @@ function pg_return_refund_plan($return)
         'rest'             => $rest,
         'second'           => $second,
         'paid_back'        => $paid_back,
+        // The most the payment service can give back, and what the order's
+        // ERP card paid back beyond the refunds the order counts (null where
+        // no refund through a service asks it).
+        'service_left'     => $service_left,
+        'paid_by_hand'     => $paid_by_hand,
         // The form opens on the driver when there is one, which can give
-        // back payment money alone.
-        'suggested'        => min($rest, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
+        // back payment money alone, unless nothing is left for it to give.
+        'suggested'        => min($rest, (($driver !== '') && ($service_left > 0)) ? $service_left : $remaining + $gift_card_owed),
         'part'             => $part,
         'erp'          => $erp,
     );
@@ -6903,14 +6921,20 @@ function pg_return_refund_words($method)
  *
  * @param array  $methods the ways the card offers
  * @param string $picked  the way drawn as chosen
+ * @param string $warning what the question of a refund through the payment
+ *                        service says first (pg_return_service_warning())
  * @return string HTML
  */
-function pg_return_refund_button_html(array $methods, $picked)
+function pg_return_refund_button_html(array $methods, $picked, $warning = '')
 {
     $words = array();
 
     foreach ($methods as $method) {
         $words[$method] = pg_return_refund_words($method);
+
+        if (($method === 'driver') && ((string) $warning !== '')) {
+            $words[$method]['question'] = $warning . ' ' . $words[$method]['question'];
+        }
     }
 
     $several = (count($words) > 1);
@@ -7030,6 +7054,8 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  * (pg_return_refund_split()): that part is a second order_refunds row of
  * type return_gift_card and adds nothing to the refunded amount, which is
  * payment money alone.
+ * Through the payment service no more goes back than is left once the money
+ * the order's ERP card paid back is taken off (pg_return_service_refusal()).
  * The refund that gives back the last of the order's money also voids its
  * affiliate commissions, as a cancellation does
  * (pg_return_refund_completes_order(), pg_order_cancel_commissions()).
@@ -7214,13 +7240,15 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     // What paid the exchange order, or went back already, is not given twice.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
-    $refusal = pg_return_rest_refusal($plan, $amount);
+    $refusal = pg_return_rest_refusal($plan, $amount, $method);
 
     if ($refusal !== '') {
         $release();
 
         return $fail($refusal, 'amount_exceeds');
     }
+
+    $plan = pg_return_refund_plan_for($plan, $method);
 
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
 

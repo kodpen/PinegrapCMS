@@ -129,9 +129,9 @@ function pg_return_refund_plan($return)
 	$second = ($given > 0) && !pg_return_exchange_freed($return);
 	$left = 5000 - (int) db_value("SELECT refunded_amount FROM orders WHERE id = 5");
 
-	return ($second ? array('second' => true, 'paid_back' => db::$paid_back, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
+	return ($second ? array('second' => true, 'paid_back' => db::$paid_back, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left, 'service_left' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
 		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
-		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
+		'given' => 0, 'exchanged' => 0, 'rest' => 5000, 'service_left' => 5000 - db::$paid_back, 'paid_by_hand' => db::$paid_back);
 }
 // So none settled its return, and the buyer is told of none.
 function pg_return_exchange_settled($return)
@@ -409,6 +409,20 @@ shop(array('status' => 'refunded', 'received_at' => 350, 'refunded_at' => 400, '
 db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array(), 'amount' => 1500);
 pg_return_refund(1, array('amount' => 2259, 'method' => 'driver'), 3);
 $out['given']['freed'] = (int) db_value("SELECT refund_amount FROM order_returns");
+
+// 15.00 of 50.00 paid back by hand before the first refund: the service is
+// asked for 35.00 at most, a recorded refund is not held to it.
+db::$paid_back = 1500;
+db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
+
+foreach (array('driver 3501', 'driver 3500', 'manual 5000') as $said) {
+	list($method, $sum) = explode(' ', $said);
+	shop(array('status' => 'received', 'received_at' => 350));
+	db::$followed = array();
+	$out['paid_by_hand'][$said] = told(pg_return_refund(1, array('amount' => (int) $sum, 'method' => $method), 3)) + array('followed' => array_keys(db::$followed), 'attempts' => (int) db_value("SELECT COUNT(*) FROM order_refund_attempts"));
+}
+
+db::$paid_back = 0;
 
 // A return the service gave less for gives the rest: 20.00 of 50.00, then
 // more than the rest, nothing, and the rest.
