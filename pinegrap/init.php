@@ -1183,6 +1183,7 @@ define('BASE_CURRENCY_EXCHANGE_RATE', 1);
 
 $visitor_currency = array();
 $visitor_market = array();
+$posted_order = null;
 
 // The visitor is back from a payment service with a payment started before this
 // install had a session of its own. Before the order in the session is checked
@@ -1219,10 +1220,8 @@ if (ECOMMERCE == true) {
 
             unset($_SESSION['ecommerce']['order_id']);
 
-        // A form may write the customer or the billing details: an order under a payment takes
-        // them from the visit that started the payment alone.
         } elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-            pg_order_under_payment_visit($order, $_GET);
+            $posted_order = $order;
         }
     }
 
@@ -1297,6 +1296,16 @@ if (isset($visitor_currency['id']) && $visitor_currency['id'] != '') {
 // The market the visitor's prices are converted and rounded by; 0 none.
 define('VISITOR_MARKET_ID', isset($visitor_market['id']) ? (int) $visitor_market['id'] : 0);
 define('VISITOR_MARKET_ROUNDING', isset($visitor_market['rounding']) ? $visitor_market['rounding'] : 'none');
+
+// A form may write the customer or the billing details: an order under a
+// payment takes them from the visit that started the payment alone. A payment
+// found taken completes the order here, so the constants its receipt is
+// printed with come first.
+if ($posted_order !== null) {
+    pg_order_under_payment_visit($posted_order, $_GET);
+}
+
+unset($posted_order);
 
 
 
