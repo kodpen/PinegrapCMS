@@ -1,0 +1,230 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The orders a contact got by a merge, and what they gave. A counter sale to
+ * a contact without an account gives nobody its reward points and its folder,
+ * and a merge gives them to nobody either; its membership days went to the
+ * merged contact and are there after the merge only when that contact's
+ * membership stayed. A cancellation, a refund and a restore read it here.
+ *
+ * The audit trail knows it: the merge line of the contact that stays names
+ * the orders moved to it in merged_orders, by the contact they came from
+ * (pg_contact_merge_audit()). A merge whose line names none, or whose line
+ * the trail no longer keeps, is not known here.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most orders a merge line names: past the trail's limit it would keep field names alone. */
+if (!defined('PG_CONTACT_MERGE_ORDERS_MAX')) {
+    define('PG_CONTACT_MERGE_ORDERS_MAX', 4000);
+}
+
+/**
+ * The placed orders a merge is about to move, for its line of the trail. A
+ * cart gave nothing yet and is left out: what it gives comes after the merge.
+ * Asked before anything is moved.
+ *
+ * @param int[] $merged_ids the contacts merged away
+ * @return array contact id => order ids; empty for none, or for more than a
+ *               line holds
+ */
+function pg_contact_merge_orders(array $merged_ids)
+{
+    $merged_ids = array_filter(array_map('intval', $merged_ids));
+
+    if (!$merged_ids || !pg_audit_ready()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
+    $left = pg_contact_holder_left('orders', pg_contact_holders()['orders'], pg_contact_since_list($merged_ids));
+    $rows = db_items("SELECT id, contact_id FROM orders
+        WHERE (contact_id IN (" . implode(', ', $merged_ids) . ")) AND (status <> 'incomplete')" . ($left ? " AND (id NOT IN (" . implode(', ', $left) . "))" : '') . "
+        ORDER BY id LIMIT " . (PG_CONTACT_MERGE_ORDERS_MAX + 1));
+    $orders = array();
+
+    if (!is_array($rows) || (count($rows) > PG_CONTACT_MERGE_ORDERS_MAX)) {
+        return array();
+    }
+
+    foreach ($rows as $row) {
+        $orders[(int) $row['contact_id']][] = (int) $row['id'];
+    }
+
+    return $orders;
+}
+
+/**
+ * Whether the membership a merged contact had is the one that stayed. The
+ * merge line holds what changed on the contact that stays, so a membership
+ * it does not name is that contact's own. Of several merged contacts the one
+ * whose card had that membership is meant. Pure.
+ *
+ * @param array      $after the merge line's after side
+ * @param array|null $card  the merged contact's card as it was; null when it
+ *                          was the only one merged
+ * @return bool false also when it cannot be told
+ */
+function pg_contact_merged_membership_stayed(array $after, $card)
+{
+    $taken = array_intersect_key($after, array('member_id' => 1, 'expiration_date' => 1));
+
+    if ($card === null) {
+        return (bool) $taken;
+    }
+
+    foreach ($taken as $column => $value) {
+        if (!array_key_exists($column, $card) || ((string) $card[$column] !== (string) $value)) {
+            return false;
+        }
+    }
+
+    return (bool) $taken;
+}
+
+/**
+ * The orders these contacts got by a merge: the one answer to whether an
+ * order came with a merge. An order moved by several merges keeps its
+ * membership days only when each of them kept the membership.
+ *
+ * @param int[] $contact_ids
+ * @param int   $before only merge lines before this one, 0 for all of them
+ * @param int   $steps  merges followed so far
+ * @return array order id => day (Y-m-d of the merge), membership (whether the
+ *               days it sold are in the contact's membership)
+ */
+function pg_contact_merged_orders(array $contact_ids, $before = 0, $steps = 0)
+{
+    $ids = implode(', ', array_unique(array_filter(array_map('intval', $contact_ids))));
+    $orders = array();
+
+    if (($ids === '') || ($steps >= 10) || !pg_audit_ready()) {
+        return $orders;
+    }
+
+    $lines = db_items("SELECT id, entity_id, created_at, request_id, after_json FROM audit_log
+        WHERE (entity_type = 'contact') AND (entity_id IN (" . $ids . ")) AND (action = 'merge')" . (($before > 0) ? " AND (id < '" . (int) $before . "')" : '') . "
+            AND (after_json LIKE '%\"merged_orders\"%')
+        ORDER BY id");
+
+    foreach (is_array($lines) ? $lines : array() as $line) {
+        $after = json_decode((string) $line['after_json'], true);
+
+        // A line of whoever had the contact's number before is not its own.
+        if (!is_array($after) || !is_array($after['merged_orders'] ?? null) || (($steps === 0) && !pg_contact_since_holds($line['entity_id'], $line['created_at']))) {
+            continue;
+        }
+
+        $several = strpos((string) ($after['merged_ids'] ?? ''), ',') !== false;
+        $cards = array();
+
+        if ($several) {
+            foreach ((array) db_items("SELECT entity_id, before_json FROM audit_log WHERE (request_id = '" . e($line['request_id']) . "') AND (request_id <> '') AND (entity_type = 'contact') AND (action = 'delete')") as $row) {
+                $cards[(int) $row['entity_id']] = (array) json_decode((string) $row['before_json'], true);
+            }
+        }
+
+        $earlier = pg_contact_merged_orders(array_keys($after['merged_orders']), (int) $line['id'], $steps + 1);
+
+        foreach ($after['merged_orders'] as $contact_id => $order_ids) {
+            $stayed = pg_contact_merged_membership_stayed($after, $several ? ($cards[(int) $contact_id] ?? array()) : null);
+
+            foreach ((array) $order_ids as $order_id) {
+                $orders[(int) $order_id] = array(
+                    'day'        => date('Y-m-d', (int) $line['created_at']),
+                    'membership' => $stayed && ($earlier[(int) $order_id]['membership'] ?? true),
+                );
+            }
+        }
+    }
+
+    return $orders;
+}
+
+/**
+ * How an order came to its contact by a merge.
+ *
+ * @param int $order_id
+ * @return array|null null for an order that did not; else
+ *                    pg_contact_merged_orders()'s, and local: a counter sale,
+ *                    whose points and folder went to nobody. A site order's
+ *                    went to its account, which no merge changes.
+ */
+function pg_order_came_with_merge($order_id)
+{
+    $order = db_item("SELECT contact_id, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $merged = is_array($order) ? (pg_contact_merged_orders(array($order['contact_id']))[(int) $order_id] ?? null) : null;
+
+    return ($merged === null) ? null : $merged + array('local' => ((string) $order['type'] === 'local'));
+}
+
+/**
+ * Whether a line of an order that came with a merge opened after it: a line
+ * that waited for its payment or its pre-order day gave what it sold to the
+ * contact that stayed. One opened on the day of the merge cannot be told and
+ * counts as opened before. Pure.
+ *
+ * @param array  $line access_from, NULL for a line that opened with its order
+ * @param string $day  Y-m-d of the merge
+ * @return bool
+ */
+function pg_order_merged_line_opened_after(array $line, $day)
+{
+    $from = (string) ($line['access_from'] ?? '');
+
+    return ($from > (string) $day) && ($from < PG_ACCESS_WAITS_PERSON);
+}
+
+/**
+ * The lines of an order that gave the contact it is at now what they sold.
+ * Pure.
+ *
+ * @param array      $lines  rows with access_from
+ * @param array|null $merged pg_order_came_with_merge(), null for an order
+ *                           that gave it all
+ * @return array
+ */
+function pg_order_merged_lines_given(array $lines, $merged)
+{
+    return ($merged === null) ? $lines : array_values(array_filter($lines, function ($line) use ($merged) {
+        return pg_order_merged_line_opened_after($line, $merged['day']);
+    }));
+}
+
+/**
+ * The SQL condition on orders that leaves out the counter sales these
+ * contacts got by a merge, which gave their accounts nothing, but for one
+ * with a line that opened after it.
+ *
+ * @param int[] $contact_ids
+ * @return string ' AND …', '' for none
+ */
+function pg_order_merged_out_sql(array $contact_ids)
+{
+    $days = array();
+
+    foreach (pg_schema_has('orders', 'type') ? pg_contact_merged_orders($contact_ids) : array() as $order_id => $merged) {
+        $days[$merged['day']][] = $order_id;
+    }
+
+    $sql = '';
+
+    foreach ($days as $day => $order_ids) {
+        $sql .= " AND NOT ((orders.type <=> 'local') AND (orders.id IN (" . implode(', ', $order_ids) . "))"
+            . (pg_schema_has('order_items', 'access_from') ? " AND NOT EXISTS (SELECT 1 FROM order_items AS opened_later
+                WHERE (opened_later.order_id = orders.id) AND (opened_later.access_from > '" . e($day) . "') AND (opened_later.access_from < '" . PG_ACCESS_WAITS_PERSON . "'))" : '') . ")";
+    }
+
+    return $sql;
+}

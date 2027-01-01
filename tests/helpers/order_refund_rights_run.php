@@ -36,6 +36,7 @@ function strtotime($text, $from = null) { return \strtotime($text, ($from === nu
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 require_once(__DIR__ . '/contact_since_none.php');
+require_once(__DIR__ . '/contact_merged_none.php');
 define('BASE_CURRENCY_CODE', 'USD');
 define('ERP_ENABLED', true);
 define('ECOMMERCE_REWARD_PROGRAM', false);
