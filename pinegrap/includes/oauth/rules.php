@@ -434,10 +434,12 @@ function pg_oauth_scope_requested($scope, $known, $available) {
 // $all the scopes "All" ticks (api_assistant_scopes() without the reads it
 // leaves out). Every preset ticks writing in the Workspace and the Tasks, so
 // the application can always propose a record change as a card
-// (workspace.changes.propose); no preset ticks any other write, which the
-// person ticks by hand. A group the site lacks (a module switched off) adds
+// (workspace.changes.propose). "Change records too" alone ticks other writes:
+// what "All" ticks and pg_oauth_consent_record_writes() without $never, what
+// sign-in gives nobody (api_missing_never()); under the others the person
+// ticks a write by hand. A group the site lacks (a module switched off) adds
 // nothing.
-function pg_oauth_consent_presets(array $groups, array $all) {
+function pg_oauth_consent_presets(array $groups, array $all, array $never = array()) {
 
 	$scopes = function (array $keys, array $halves) use ($groups) {
 
@@ -469,14 +471,94 @@ function pg_oauth_consent_presets(array $groups, array $all) {
 
 	};
 
+	$all = array_values(array_unique(array_merge($base, $all)));
+
+	$writes = array_diff(pg_oauth_consent_record_writes($groups, $all), $never);
+
 	return array(
 		'workspace'  => array('label' => 'Workspace', 'scopes' => $base),
 		'design'     => array('label' => 'Design', 'scopes' => array_merge($base, $reads(pg_oauth_consent_design_groups()))),
 		'content'    => array('label' => 'Content', 'scopes' => array_merge($base, $reads(pg_oauth_consent_content_groups()))),
 		'store'      => array('label' => 'Store', 'scopes' => array_merge($base, $reads(pg_oauth_consent_store_groups()))),
 		'accounting' => array('label' => 'Accounting', 'scopes' => array_merge($base, $reads(array('erp', 'erp_cash')))),
-		'all'        => array('label' => 'All', 'scopes' => array_values(array_unique(array_merge($base, $all))))
+		'all'        => array('label' => 'All', 'scopes' => $all),
+		'writes'     => array('label' => 'Change records too', 'scopes' => array_values(array_unique(array_merge($all, $writes))))
 	);
+
+}
+
+// The writes of the site's permission list a preset may tick beside the
+// Workspace's and the Tasks': every one, so a permission added to the list
+// enters by itself, but for a row that says a person ticks it ('no_preset'
+// with its reason, or 'by_hand', api_scope_groups()) and for a write that
+// brings a read which is not among $all, the scopes "All" ticks.
+function pg_oauth_consent_record_writes(array $groups, array $all) {
+
+	$writes = array();
+
+	foreach (array_diff_key($groups, array_flip(pg_oauth_consent_base_groups())) as $group) {
+
+		$read = isset($group['brings']) ? (string)$group['brings'] : (string)$group['read'];
+
+		if (((string)$group['write'] !== '') && empty($group['by_hand']) && empty($group['no_preset'])
+			&& (($read === '') || in_array($read, $all, true))) {
+
+			$writes[] = (string)$group['write'];
+
+		}
+
+	}
+
+	return $writes;
+
+}
+
+// The boxes on the screen ($asked) the preset that ticks the writes left
+// unticked ($ticked), for naming them: scope => the reason on its row, '' for
+// a read or a row without one. One a group, its write before its read; a read whose
+// write is ticked comes with it and is left out.
+function pg_oauth_consent_left_out(array $groups, array $asked, array $ticked) {
+
+	$left = array();
+
+	foreach ($groups as $group) {
+
+		foreach (array('write', 'read') as $half) {
+
+			$scope = (string)$group[$half];
+
+			if (($scope === '') || !in_array($scope, $asked, true)) {
+
+				continue;
+
+			}
+
+			if (!in_array($scope, $ticked, true)) {
+
+				$reason = isset($group['no_preset']) ? $group['no_preset'] : (isset($group['read_note']) ? $group['read_note'] : '');
+
+				$left[$scope] = ($half === 'write') ? (string)$reason : '';
+
+			}
+
+			break;
+
+		}
+
+	}
+
+	return $left;
+
+}
+
+// Whether the chosen preset is the one that ticks record writes and one is
+// among the boxes ticked ($ticked): the application or the site may leave
+// none to tick, and then nothing is changed without a card.
+function pg_oauth_consent_writes_records($preset, array $ticked, array $groups) {
+
+	$writes = array_column(array_diff_key($groups, array_flip(pg_oauth_consent_base_groups())), 'write');
+
+	return ($preset === 'writes') && (count(array_intersect($ticked, array_filter($writes))) > 0);
 
 }
 

@@ -38,6 +38,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 // permissions of one kind of application asks for, and api_scopes_for_kind()
 // keeps such a permission off every other row. 'by_hand' means no choice made
 // for many permissions at once (All write, an area's rail) gives it.
+// 'no_preset' keeps a write out of the consent screen's preset that ticks the
+// writes; its value is the reason, one sentence the screen shows beside the
+// permission's name (English, lang() at the screen). A write without it is
+// ticked by that preset, but for one that brings a read the preset "All"
+// leaves out: the group's own, or the one 'brings' names when the read is a
+// row of its own. 'read_note' is the sentence shown then.
 function api_scope_groups($kind = null) {
 
 	$groups = array(
@@ -59,7 +65,7 @@ function api_scope_groups($kind = null) {
 		// that lists them asks for this. It reads, but stands as a write so
 		// that no list of reads (an assistant's key, the plugin, a bulk
 		// choice) brings it along: no key holds it until its owner ticks it.
-		'customers_addresses' => array('label' => 'Customer address books', 'read' => '', 'write' => 'customers:addresses'),
+		'customers_addresses' => array('label' => 'Customer address books', 'read' => '', 'write' => 'customers:addresses', 'no_preset' => 'Reads the addresses customers saved in their address books.'),
 
 		'pages'     => array('label' => 'Pages',      'read' => 'pages:read',     'write' => 'pages:write'),
 
@@ -100,13 +106,13 @@ function api_scope_groups($kind = null) {
 		// minting one is handing out a discount, and reading them is holding
 		// codes a shopper could redeem: neither rides on offers. Writing makes
 		// codes for an existing offer, changes or removes one.
-		'key_codes' => array('label' => 'Key Codes',  'read' => 'key_codes:read', 'write' => 'key_codes:write'),
+		'key_codes' => array('label' => 'Key Codes',  'read' => 'key_codes:read', 'write' => 'key_codes:write', 'read_note' => 'Also reads the discount codes a shopper can redeem.'),
 
 		// A gift card's code is spendable money, so it is not read under
 		// orders: an integration reporting sales has no business holding the
 		// codes. Writing issues a card, changes its balance or expiry, or
 		// removes it.
-		'gift_cards' => array('label' => 'Gift Cards', 'read' => 'gift_cards:read', 'write' => 'gift_cards:write'),
+		'gift_cards' => array('label' => 'Gift Cards', 'read' => 'gift_cards:read', 'write' => 'gift_cards:write', 'read_note' => 'Also reads the gift card codes, which are spent like money.'),
 
 		// What the affiliate program owes its affiliates. Writing moves a
 		// commission's status as the commissions screen does (pending,
@@ -132,7 +138,7 @@ function api_scope_groups($kind = null) {
 		// name: a row of its own, never part of forms:write, so no
 		// connection sends until the person ticks it on the consent screen.
 		// Only a person's connection sends (api_form_submission_reply()).
-		'forms_reply' => array('label' => 'Reply to forms', 'read' => '', 'write' => 'forms:reply'),
+		'forms_reply' => array('label' => 'Reply to forms', 'read' => '', 'write' => 'forms:reply', 'no_preset' => 'Sends e-mail in your name to people who filled in a form.'),
 
 		// Read only: a finding is produced by the analyser, and the way to clear
 		// one is to fix what it is about through the record's own endpoint. The
@@ -150,7 +156,7 @@ function api_scope_groups($kind = null) {
 		// and the requests people sent about their data. The write opens an
 		// erasure request; answering, erasing and refusing stay in the panel,
 		// where a person confirms them.
-		'privacy'   => array('label' => 'Privacy',    'read' => 'privacy:read',   'write' => 'privacy:write'),
+		'privacy'   => array('label' => 'Privacy',    'read' => 'privacy:read',   'write' => 'privacy:write', 'no_preset' => 'Opens requests to erase a person\'s data.'),
 
 		'webhooks'  => array('label' => 'Webhooks',   'read' => '',               'write' => 'webhooks:manage'),
 
@@ -175,7 +181,7 @@ function api_scope_groups($kind = null) {
 		// is a row of its own, never part of campaigns:write, and no key
 		// sends until its owner ticks it. Drafts, changes and cancelling stay
 		// under campaigns:write.
-		'campaigns_sms' => array('label' => 'Send SMS campaigns', 'read' => '', 'write' => 'campaigns:sms'),
+		'campaigns_sms' => array('label' => 'Send SMS campaigns', 'read' => '', 'write' => 'campaigns:sms', 'no_preset' => 'Sends text messages, and each one costs money.'),
 
 		// The lists campaigns go to and who is on them. Writing makes, changes
 		// and removes a group (an empty one only), puts contacts in or takes
@@ -185,7 +191,7 @@ function api_scope_groups($kind = null) {
 		// The panel's accounts: role, rights, last online and second factor,
 		// never a password or a key. Opening, changing and closing accounts
 		// is a right of its own, held by an administrator only.
-		'users'     => array('label' => 'Users',      'read' => 'users:read',     'write' => 'users:write'),
+		'users'     => array('label' => 'Users',      'read' => 'users:read',     'write' => 'users:write', 'no_preset' => 'Opens and changes panel accounts and their rights.'),
 
 		// Who did what on the site, from which address. Read only.
 		'site_log'  => array('label' => 'Site Log',   'read' => 'site_log:read',  'write' => ''),
@@ -198,7 +204,7 @@ function api_scope_groups($kind = null) {
 		// in on and its push registration. A device signed in by a person always
 		// holds it; an application only when the operator gives it, because an
 		// integration syncing stock has no business reading its owner's bell.
-		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write'),
+		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write', 'read_note' => 'Also reads your notifications and the devices you are signed in on.'),
 
 		// The storefront API: a headless shop or an agent platform that sells
 		// on the site's behalf, for a shopper it signs in itself
@@ -215,7 +221,7 @@ function api_scope_groups($kind = null) {
 		// by sign-in (permanent_delete.php). It opens no endpoint: it goes with
 		// the write permission of the record. A key and a team devices session
 		// delete for good without it, so they are never shown it.
-		'delete_permanently' => array('label' => 'Delete for good', 'read' => '', 'write' => 'records:delete_permanently', 'kind' => 'oauth', 'by_hand' => true)
+		'delete_permanently' => array('label' => 'Delete for good', 'read' => '', 'write' => 'records:delete_permanently', 'kind' => 'oauth', 'by_hand' => true, 'no_preset' => 'Deletes records beyond recovery.')
 
 	);
 
@@ -832,9 +838,9 @@ function api_assistant_scopes_left_out() {
 // store credit, cash, commissions, customers with their subscriptions, the
 // release of an SMS campaign): tests/api_plugin_scopes_test.php fails when a
 // route marked 'moves_money' sits under one of these scopes. The consent
-// screen still ticks no write;
-// the person ticks the ones they want. $groups is api_scope_groups(); a
-// group the site lacks adds nothing.
+// screen ticks a record write under one preset alone; under the others the
+// person ticks the ones they want. $groups is api_scope_groups(); a group the
+// site lacks adds nothing.
 function api_plugin_scopes(array $groups) {
 
 	$writes = api_plugin_writes();

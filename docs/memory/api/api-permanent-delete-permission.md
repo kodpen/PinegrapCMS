@@ -22,7 +22,7 @@ description: An application connected by sign-in deletes for good only with the 
 - Application Access has one picker for every kind: the row carries `data-only-kind`, and `pgAppAccess.setKind()` shows, counts and posts it for that kind alone. The assistants' permission window draws `api_scope_groups('server')`.
 
 ## Who gets it, and when?
-- Nobody by itself. After the update the deletions of existing connections go to the bin. An administrator gives it to the site's sign-in application; then the person connects again and ticks it. No preset ticks it, "All" neither, and no write permission brings it. `'by_hand' => true` on its group keeps it out of "All write" and of an area's rail in Application Access, which still stand at Write without it.
+- Nobody by itself. After the update the deletions of existing connections go to the bin. An administrator gives it to the site's sign-in application; then the person connects again and ticks it. No preset ticks it, "All" and "Change records too" neither, and no write permission brings it. `'by_hand' => true` on its group keeps it out of "All write" and of an area's rail in Application Access, which still stand at Write without it.
 - Stored in the same JSON lists as every permission: no column.
 
 ## Where is it tested?

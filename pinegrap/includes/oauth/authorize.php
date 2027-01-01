@@ -390,9 +390,83 @@ function pg_oauth_authorize_preset_sentence($preset) {
 
 			return lang('Messages, notes, tasks and plans are written at once; a change to an account or a quote arrives as a card for you to apply.');
 
+		case 'writes':
+
+			return lang('Messages, notes, tasks and plans are written at once, and so is a change to a product, a page or another record ticked below; no card comes for them.');
+
 	}
 
 	return lang('Messages, notes, tasks and plans are written at once; a change to a product, a page or another record arrives as a card for you to apply.');
+
+}
+
+// The list of the boxes the preset that ticks the writes did not tick, each
+// with why, or '' for none. $left is pg_oauth_consent_left_out(); a name leads
+// to its box, and names with the same reason share a line.
+function pg_oauth_authorize_left_out_html(array $groups, array $left) {
+
+	$lines = array();
+
+	foreach ($left as $scope => $reason) {
+
+		if ($reason !== '') {
+
+			$reason = lang($reason);
+
+		} elseif (substr($scope, -5) === ':read') {
+
+			$reason = lang('Reads data outside everyday work, such as logs, codes or system details.');
+
+		} else {
+
+			$reason = lang('Also reads data that "All" leaves out.');
+
+		}
+
+		$label = api_missing_label($groups, $scope);
+
+		$lines[$reason][] = '<a href="#' . h(pg_oauth_authorize_grant_id($scope)) . '">' . h($label['group']) . '</a>';
+
+	}
+
+	if (empty($lines)) {
+
+		return '';
+
+	}
+
+	$items = '';
+
+	foreach ($lines as $reason => $names) {
+
+		$items .= '<li>' . implode(', ', $names) . ': <span class="fg-secondary">' . h($reason) . '</span></li>';
+
+	}
+
+	return '<div class="small mb-5"><p class="mb-1">' . h(lang('These were left unticked. Tick the ones you want to give by hand:')) . '</p><ul class="mb-0 ps-5">' . $items . '</ul></div>';
+
+}
+
+// The id of a permission's box.
+function pg_oauth_authorize_grant_id($scope) {
+
+	return 'grant_' . preg_replace('/[^a-z0-9]+/', '_', $scope);
+
+}
+
+// What stands before the Allow button about the writes: a warning while the
+// chosen preset ticked record writes ($writes, pg_oauth_consent_writes_records()),
+// else when to tick one by hand.
+function pg_oauth_authorize_writes_note($writes) {
+
+	if ($writes) {
+
+		return '<div class="alert theme-warning small mb-5" role="alert"><i class="bi bi-exclamation-triangle-fill me-3" aria-hidden="true"></i>'
+			. h(lang('The application will change records itself, without showing you an approval card. Untick above what it should not change.')) . '</div>';
+
+	}
+
+	return '<p class="small fg-secondary mb-5">' . h(lang('Tick a write permission only if the application should change those records itself, without a card.')) . '</p>';
 
 }
 
@@ -512,15 +586,20 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 	// The presets tick a set of what the application asked for: writing in
 	// the Workspace and the Tasks, so it can propose a record change as a
-	// card, and reads; a record write is ticked only by hand. Each preset is
-	// a link to this page, so it works without a script.
+	// card, and reads; a record write is ticked by hand or by the one preset
+	// made for it. Each preset is a link to this page, so it works without a
+	// script.
 	$groups = api_scope_groups();
 
-	$presets = pg_oauth_consent_presets($groups, api_assistant_scopes($groups, api_assistant_scopes_left_out()));
+	$presets = pg_oauth_consent_presets($groups, api_assistant_scopes($groups, api_assistant_scopes_left_out()), api_missing_never('oauth'));
 
 	$preset = pg_oauth_consent_preset_key($preset, $presets);
 
 	$ticked = pg_oauth_consent_ticked($asked, $presets[$preset]['scopes']);
+
+	$writes = pg_oauth_consent_writes_records($preset, $ticked, $groups);
+
+	$left_out = ($preset === 'writes') ? pg_oauth_authorize_left_out_html($groups, pg_oauth_consent_left_out($groups, $asked, $ticked)) : '';
 
 	$preset_links = '';
 
@@ -548,7 +627,7 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 	if (($preset_note === '') && pg_oauth_consent_base_on($groups)) {
 
-		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence($preset)) . '</p>';
+		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence((($preset === 'writes') && !$writes) ? 'all' : $preset)) . '</p>';
 
 	}
 
@@ -593,7 +672,7 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 			}
 
-			$id = 'grant_' . preg_replace('/[^a-z0-9]+/', '_', $scope);
+			$id = pg_oauth_authorize_grant_id($scope);
 
 			$note = pg_oauth_authorize_grant_note($scope);
 
@@ -669,7 +748,7 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 						<div class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Permission presets')) . '">' . $preset_links . '</div>
 						' . $preset_note . '
 						<div class="border rounded-4 p-5 mb-3">' . $rows . '</div>
-						<p class="small fg-secondary mb-5">' . h(lang('Tick a write permission only if the application should change those records itself, without a card.')) . '</p>
+						' . $left_out . pg_oauth_authorize_writes_note($writes) . '
 						<p class="small fg-secondary">' . h(lang('It never gets more than your own account may do. You can end the connection at any time on the Connected applications screen, in your account menu on the panel.')) . '</p>
 						<button type="submit" name="pg_oauth_action" value="allow" class="pg-button pg-button-fill w-100">' . h(lang('Allow')) . '</button>
 						<button type="submit" name="pg_oauth_action" value="deny" class="pg-button pg-button-quiet w-100 mt-3">' . h(lang('Cancel')) . '</button>

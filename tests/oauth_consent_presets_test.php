@@ -4,8 +4,8 @@
  *
  * Tests for the consent screen's presets (pg_oauth_consent_presets() and
  * its helpers in includes/oauth/rules.php): every preset lets the
- * application propose a record change, none ticks a record write, and the
- * boxes ticked never go beyond what the application asked for.
+ * application propose a record change, one alone ticks the record writes,
+ * and the boxes ticked never go beyond what the application asked for.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,10 +77,10 @@ function oauth_consent_presets_test_site($groups = null)
 	return pg_oauth_consent_presets($groups, api_assistant_scopes($groups, api_assistant_scopes_left_out()));
 }
 
-// Six presets, in the order the screen shows them.
+// Seven presets, in the order the screen shows them.
 function test_oauth_consent_presets_keys_and_order()
 {
-	pg_assert_same(array('workspace', 'design', 'content', 'store', 'accounting', 'all'), array_keys(oauth_consent_presets_test_site()), 'presets');
+	pg_assert_same(array('workspace', 'design', 'content', 'store', 'accounting', 'all', 'writes'), array_keys(oauth_consent_presets_test_site()), 'presets');
 }
 
 // The propose route needs workspace:write; every preset ticks it, and the
@@ -93,10 +93,10 @@ function test_oauth_consent_presets_always_let_the_application_propose()
 	}
 }
 
-// No preset ticks a record write: those are ticked by hand.
+// No preset but the one made for it ticks a record write.
 function test_oauth_consent_presets_tick_no_record_write()
 {
-	foreach (oauth_consent_presets_test_site() as $key => $preset) {
+	foreach (array_diff_key(oauth_consent_presets_test_site(), array('writes' => 1)) as $key => $preset) {
 		foreach ($preset['scopes'] as $scope) {
 			if (substr($scope, -5) !== ':read') {
 				pg_assert_true(in_array($scope, array('workspace:write', 'tasks:write'), true), $key . ': ' . $scope . ' is a record write');
@@ -174,6 +174,80 @@ function test_oauth_consent_presets_contents()
 	pg_assert_contains('orders:read', $presets['all']['scopes'], 'all reads orders');
 }
 
+// "Change records too" on the site's own permission list, the modules' rows
+// with it: all that "All" ticks and every write, but for the rows that say a
+// person ticks them and what sign-in gives nobody. A write added to the list
+// later is in it without a word here.
+function test_oauth_consent_writes_preset_holds_every_write()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+
+	$groups = api_scope_groups() + ws_scope_groups() + translate_scope_groups() + erp_scope_groups();
+	$groups['later'] = array('label' => 'Later', 'read' => 'later:read', 'write' => 'later:write');
+
+	$never = api_missing_never('oauth');
+	$presets = pg_oauth_consent_presets($groups, api_assistant_scopes($groups, api_assistant_scopes_left_out()), $never);
+	$ticked = $presets['writes']['scopes'];
+
+	// The mark keeps a write out and says why; so does a read it brings that
+	// All leaves out. Nothing else does.
+	foreach ($groups as $group) {
+		$read = isset($group['brings']) ? $group['brings'] : $group['read'];
+		$tied = ($read !== '') && !in_array($read, $presets['all']['scopes'], true);
+
+		if (!in_array($group['write'], array_merge(array(''), $never), true)) {
+			pg_assert_same(!isset($group['no_preset']) && !$tied, in_array($group['write'], $ticked, true), $group['write']);
+		}
+
+		if (($read !== '') && in_array($group['write'], $ticked, true)) {
+			pg_assert_contains($read, $presets['all']['scopes'], $group['write'] . ' brings a read of All');
+		}
+
+		if (($group['write'] !== '') && $tied) {
+			pg_assert_true(!empty($group['no_preset']) || !empty($group['read_note']), $group['write'] . ' says why it is left out');
+		}
+
+		if (isset($group['no_preset']) || !empty($group['by_hand'])) {
+			pg_assert_same(1, substr_count((string) $group['no_preset'], '.'), $group['write'] . ' has its reason, one sentence');
+		}
+	}
+
+	$left_out = array('account:write', 'customers:addresses', 'campaigns:sms', 'forms:reply', 'gift_cards:write', 'key_codes:write', 'memory:write', 'privacy:write', 'records:delete_permanently', 'users:write', 'webhooks:manage', 'workspace:mail_send', 'workspace:screen');
+	$missing = array();
+
+	foreach ($groups as $group) {
+		if (($group['write'] !== '') && !in_array($group['write'], $ticked, true)) {
+			$missing[] = $group['write'];
+		}
+	}
+
+	sort($left_out);
+	sort($missing);
+	pg_assert_same($left_out, $missing, 'the writes it leaves to the person');
+	pg_assert_contains('later:write', $ticked, 'a write added later');
+	pg_assert_same(array(), array_values(array_diff($presets['all']['scopes'], $ticked)), 'all that All ticks');
+	pg_assert_same(count($ticked), count(array_unique($ticked)), 'each once');
+
+	// The tie follows All's list: with a read added to it the write enters.
+	$wider = pg_oauth_consent_presets($groups, array_merge($presets['all']['scopes'], array('gift_cards:read', 'memory:read')), $never);
+	pg_assert_contains('gift_cards:write', $wider['writes']['scopes'], 'All reads the gift cards');
+	pg_assert_contains('memory:write', $wider['writes']['scopes'], 'All reads the memory');
+	pg_assert_false(in_array('key_codes:write', $wider['writes']['scopes'], true), 'All still leaves out the key codes');
+
+	// It brings no read All leaves out.
+	$reads = function ($scopes) {
+		return array_values(array_filter($scopes, function ($scope) { return substr($scope, -5) === ':read'; }));
+	};
+
+	pg_assert_same($reads($presets['all']['scopes']), $reads($ticked), 'the reads are the ones of All');
+
+	// Only what the application asked for and the site can give is ticked.
+	pg_assert_same(array('pages:read', 'pages:write'), pg_oauth_consent_ticked(array('pages:read', 'pages:write', 'records:delete_permanently'), $ticked), 'a smaller request');
+}
+
 // A preset the request does not name, or names wrongly, opens as "all".
 function test_oauth_consent_preset_key()
 {
@@ -182,6 +256,7 @@ function test_oauth_consent_preset_key()
 	pg_assert_same('all', pg_oauth_consent_preset_key('', $presets), 'none');
 	pg_assert_same('all', pg_oauth_consent_preset_key('everything', $presets), 'unknown');
 	pg_assert_same('all', pg_oauth_consent_preset_key(array('store'), $presets), 'not a string');
+	pg_assert_same('writes', pg_oauth_consent_preset_key('writes', $presets), 'writes');
 	pg_assert_same('store', pg_oauth_consent_preset_key('store', $presets), 'store');
 	pg_assert_same('design', pg_oauth_consent_preset_key('design', $presets), 'design');
 	pg_assert_same('content', pg_oauth_consent_preset_key('content', $presets), 'content');
@@ -366,6 +441,55 @@ function test_oauth_consent_preset_sentences()
 
 	pg_assert_same(count($sentences), count(array_unique($sentences)), 'one sentence a preset');
 	pg_assert_contains('no card comes', $sentences['workspace']);
+	pg_assert_contains('no card comes', $sentences['writes']);
+}
+
+// What the preset left unticked is named with its reason, only while its box
+// is on the screen; a read that comes with a ticked write is not.
+function test_oauth_consent_left_out_names_the_unticked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
+
+	$groups = api_scope_groups();
+	$asked = array('gift_cards:read', 'gift_cards:write', 'orders:write', 'records:delete_permanently', 'site_log:read', 'system:read', 'users:read', 'users:write');
+	$left = pg_oauth_consent_left_out($groups, $asked, array('gift_cards:write', 'orders:write'));
+
+	pg_assert_same(array('system:read', 'users:write', 'site_log:read', 'records:delete_permanently'), array_keys($left), 'the unticked boxes, one a group');
+	pg_assert_same($groups['users']['no_preset'], $left['users:write'], 'the reason of its row');
+	pg_assert_same(array('gift_cards:write' => $groups['gift_cards']['read_note']), pg_oauth_consent_left_out($groups, array('gift_cards:read', 'gift_cards:write'), array()), 'the read it brings');
+	pg_assert_same(array('users:read' => ''), pg_oauth_consent_left_out($groups, array('users:read'), array()), 'the write cannot be given');
+	pg_assert_same(array(), pg_oauth_consent_left_out($groups, array('orders:write'), array('orders:write')), 'nothing left out');
+
+	$html = pg_oauth_authorize_left_out_html($groups, $left);
+	pg_assert_same(3, substr_count($html, '<li>'), 'the reads share a line');
+	pg_assert_contains('href="#grant_users_write"', $html);
+	pg_assert_same('', pg_oauth_authorize_left_out_html($groups, array()), 'no list');
+}
+
+// Only the preset that ticks record writes, and only while one is ticked,
+// has the warning before the button; the others keep their line.
+function test_oauth_consent_writes_warning()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
+
+	$groups = oauth_consent_presets_test_groups();
+	$reads = array('workspace:read', 'workspace:write', 'tasks:write', 'orders:read');
+	$writes = array_merge($reads, array('orders:write'));
+
+	pg_assert_true(pg_oauth_consent_writes_records('writes', $writes, $groups), 'a record write is ticked');
+	pg_assert_false(pg_oauth_consent_writes_records('writes', $reads, $groups), 'the site can give no record write');
+
+	foreach (array('workspace', 'design', 'content', 'store', 'accounting', 'all') as $key) {
+		pg_assert_false(pg_oauth_consent_writes_records($key, $writes, $groups), $key);
+	}
+
+	pg_assert_contains('theme-warning', pg_oauth_authorize_writes_note(true));
+	pg_assert_contains('approval card', pg_oauth_authorize_writes_note(true));
+	pg_assert_false(strpos(pg_oauth_authorize_writes_note(false), 'theme-warning'), 'no warning');
+	pg_assert_contains('Tick a write permission only if', pg_oauth_authorize_writes_note(false));
+
+	$source = pg_test_function_source('pg_oauth_authorize_consent');
+	pg_assert_true(strpos($source, 'pg_oauth_authorize_writes_note($writes)') < strpos($source, 'value="allow"'), 'it stands before the button');
 }
 
 // Deleting for good is a permission no preset ticks, "All" neither, and its

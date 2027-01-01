@@ -117,6 +117,7 @@ function ws_scope_groups()
             'icon'        => 'bi-envelope-arrow-up',
             'read'        => '',
             'write'       => 'workspace:mail_send',
+            'no_preset'   => lang('Sends e-mail in your name.'),
         ),
         'tasks' => array(
             'label'       => lang('Tasks'),
@@ -135,14 +136,15 @@ function ws_scope_groups()
             'write'       => 'workspace:personal_plans',
         ),
         // The panel screen a person has open: their own connection alone
-        // reaches it (api_screen.php). With no read half no preset ticks it
-        // and no assistant key holds it.
+        // reaches it (api_screen.php). No preset ticks it and, with no read
+        // half, no assistant key holds it.
         'screen' => array(
             'label'       => lang('Your open screen'),
             'description' => lang('Reads the panel screen you have open and offers values for its fields, only while "Watch my screen" is on; for your own connections only'),
             'icon'        => 'bi-window',
             'read'        => '',
             'write'       => 'workspace:screen',
+            'no_preset'   => lang('Reads the panel screen you have open and offers values for its fields.'),
         ),
         // The general memory and a person's own (api_memory.php), each half a
         // row of its own. The channels' memory stays under Workspace.
@@ -159,6 +161,8 @@ function ws_scope_groups()
             'icon'        => 'bi-journal-plus',
             'read'        => '',
             'write'       => 'memory:write',
+            'brings'      => 'memory:read',
+            'read_note'   => lang('Also reads the general memory and your own.'),
         ),
     );
 }

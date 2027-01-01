@@ -9,7 +9,7 @@ description: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisi
 
 ## Which decisions bind it?
 - One guide, built from code, in English; no public address; nothing written for agents the person cannot see; hints in English, `message` stays translated.
-- Tools stay the API's routes; no tool groups per connection: the consent presets are the profiles (`api-oauth-consent-presets.md`), ticking no record write (owner, 2026-10-24).
+- Tools stay the API's routes; no tool groups per connection: the consent presets are the profiles (`api-oauth-consent-presets.md`), only "Change records too" ticks record writes.
 - The full tool list is unchanged; the compact list is a second address the person picks. A tool that moves money is always called by its own name.
 - Limits (tested): topic list 1,536 bytes, a topic 4,096, the opening instructions 3,072, a tool's description 600 characters, a whole tool 4,096 bytes. No table and no column.
 - The canvas guide stays as it is (`workspace/agent-canvas-guide.md`); the Claude plugin's skills call `guide_read` and copy no topic (`plans/claude-plugin-bundle-steps.md`, CB3).
