@@ -3800,6 +3800,7 @@ if (!$_POST) {
         }
 
         $refund_told_warning = (($refund_told !== null) && !$refund_told['mailed']) ? pg_order_refund_told_failure($refund_told) : '';
+        $refund_short_text = pg_order_refund_short_text($refund_done);
         $refund_done_text = $refund_from_till
             ? pg_order_refund_till_done_text($refund_done) . (($refund_mail['send'] && ($refund_done['cents'] <= 0)) ? ' ' . lang('No e-mail was sent to the buyer.') : '')
             : lang('The refund has been processed.');
@@ -3811,6 +3812,9 @@ if (!$_POST) {
             $liveform_return->add_notice($refund_from_till
                 ? h($refund_done_text . ' ' . lang('Issue the return invoice for the same lines to finish.'))
                 : lang(array('string' => 'The card refund of {var:1} has been processed. Issue the return invoice for the same lines to finish.', 'vars' => h(pg_order_money($order_row, $refund_done['cents'])))));
+            if ($refund_short_text !== '') {
+                $liveform_return->add_warning(h($refund_short_text));
+            }
             if ($refund_told_warning !== '') {
                 $liveform_return->add_warning(h($refund_told_warning));
             } elseif ($refund_told !== null) {
@@ -3828,6 +3832,9 @@ if (!$_POST) {
         $liveform->add_notice(h($refund_done_text) . (($refund_told !== null) && $refund_told['mailed'] ? ' ' . lang('The buyer was told by e-mail.') : ''));
         if ($refund_told_warning !== '') {
             $liveform->add_warning(h($refund_told_warning));
+        }
+        if ($refund_short_text !== '') {
+            $liveform->add_warning(h($refund_short_text));
         }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 

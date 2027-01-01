@@ -8836,6 +8836,7 @@
     "The payment service does not have the saved card of this subscription any more, so nothing was charged. Your card was not refused. Please save your card again and your subscription goes on.": "Ödeme hizmetinde bu aboneliğin kayıtlı kartı artık yok, bu yüzden ücret alınmadı. Kartınız reddedilmedi. Lütfen kartınızı yeniden kaydedin, aboneliğiniz devam eder.",
     "The payment service does not say that payment {var:1} was paid. Nothing was written.": "Ödeme hizmeti {var:1} numaralı ödemenin alındığını söylemiyor. Hiçbir şey kaydedilmedi.",
     "The payment service gave an answer that cannot be read. Check the payment on the service's own screen before trying again.": "Ödeme sağlayıcısının cevabı okunamadı. Yeniden denemeden önce ödemeyi sağlayıcının kendi ekranında kontrol edin.",
+    "The payment service gave back {var:1} of the {var:2} asked for. The rest is still on the order and can be refunded again.": "Ödeme servisi istenen {var:2} tutarın {var:1} kadarını geri verdi. Kalanı siparişte duruyor ve yeniden iade edilebilir.",
     "The payment service gave no answer.": "Ödeme sağlayıcısı cevap vermedi.",
     "The payment service gave no clear answer. Look at the payment on its own screen, then say here what you saw.": "Ödeme hizmeti açık bir yanıt vermedi. Ödemeye hizmetin kendi ekranında bakın, sonra gördüğünüzü burada belirtin.",
     "The payment service has no payment with the number {var:1}. Nothing was written.": "Ödeme hizmetinde {var:1} numaralı bir ödeme yok. Hiçbir şey kaydedilmedi.",
