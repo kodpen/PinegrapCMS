@@ -357,6 +357,10 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
     $output_marketplace_banner .= pg_order_group_left_html($id, $user, $_GET['send_to'] ?? '');
 
+    // The member already on file whose membership this order did not renew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_member_on_file.php');
+    $output_marketplace_banner .= pg_order_member_on_file_html($id, $user);
+
     // The Delete button's question, with the "Put the stock back" switch while
     // the order still holds units; a hidden field tells that it was drawn.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
@@ -807,7 +811,7 @@ if (!$_POST) {
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
         . pg_order_view_kv(lang('User'), $output_sale_account)
-        . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
+        . pg_order_view_kv(pg_member_id_label(MEMBER_ID_LABEL), h($member_id))
         // Nobody is asked at the counter, and the address is the till's.
         . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));
 
