@@ -18,8 +18,8 @@ description: A job (the Site keeper's too) makes a post with its cover in one ch
 - A required upload field does not hold the record back.
 
 ## What if the post itself is refused?
-- The job's sentence begins with "A new record could not be made.", whatever its assistant wrote: `record_refused` in the config, of the last proposal, `ws_assist_rn_refused_said()`. So does one dropped as too many wait.
-- Where a new record of the job waits, is made or was undone (`ws_assist_rn_made()`) it reads "One more proposal for a new record was not accepted."; before, a run that published its article denied it.
+- The job's sentence begins with "A new record could not be made.", whatever its assistant wrote: `record_refused`, of the last proposal, `ws_assist_rn_refused_said()`. So does one dropped as too many wait.
+- Where a new record of the job waits, is made or was undone (`ws_assist_rn_made()`) it reads "One more proposal for a new record was not accepted."; before, a run that published its article denied it (#24267).
 
 ## Two posts in one run?
 - A second `propose_record` whose answers share none with the first is sent back: `another` true keeps both, false puts it in the first one's place. Before, it silently took the first one's place.
