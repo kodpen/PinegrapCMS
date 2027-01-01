@@ -1,6 +1,6 @@
 ---
 name: order-view-erp-paid-back
-description: View Order's Payment card names what the order's ERP card paid back ("Refund of the money"), which moves no refunded_amount; when it stays silent, and what a reader without the ERP right gets
+description: View Order's Payment card names what the order's ERP card paid back ("Refund of the money"), which moves no refunded_amount; when it stays silent, and who reads it
 module: order_erp_paid_back
 ---
 
@@ -19,8 +19,9 @@ module: order_erp_paid_back
 - The Refund Pending banner names the sum itself, or the refund reads "Refunded": one sum is not said twice.
 - The ERP switched off: what it recorded stays paid back, so it is said.
 
-## And without the ERP right?
-- "Money of this order was already paid back to the customer.", without the sum. The right is the one that shows the order's ERP card: roles 0 to 2, or `manage_erp`.
+## Who reads the sum?
+- Everybody with the orders right. Architect (2027-01-01, channel message 14357): it is the order's own money and is shown with the order; who does not know it pays twice. The Refund Pending banner, the cancel box and the restore question name it by the same rule.
+- Only the sum and that it was paid back. The till, the account, the document's number and a link to the ERP need the ERP right.
 
 Tests: `tests/order_erp_paid_back_test.php`.
 

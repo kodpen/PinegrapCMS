@@ -1726,7 +1726,6 @@
     "Money moving between your own accounts. No customer or supplier is involved.": "De l’argent déplacé entre vos propres comptes. Aucun client ni fournisseur n’est concerné.",
     "Money of order (#{var:1}) went back to the buyer, but it could not be taken out of the till automatically: {var:2}": "L’argent de la commande (n° {var:1}) est revenu à l’acheteur, mais n’a pas pu être sorti automatiquement de la caisse : {var:2}",
     "Money of order (#{var:1}) went back to the buyer: {var:2} was taken out of {var:3} automatically, payment #{var:4}.": "L’argent de la commande (n° {var:1}) est revenu à l’acheteur : {var:2} sortis automatiquement de {var:3}, paiement n° {var:4}.",
-    "Money of this order was already paid back to the customer.": "De l’argent de cette commande a déjà été rendu au client.",
     "Money of {var:1} was refunded on Claude's proposal.": "L’argent de {var:1} a été remboursé sur proposition de Claude.",
     "Money on the account or what you owe it covers what is overdue.": "L’argent du compte ou ce que vous lui devez couvre le montant en retard.",
     "Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.": "L’argent du compte rattaché à aucune facture a réduit ces frais de {var:1}, dans sa propre devise et à partir du jour de son arrivée.",

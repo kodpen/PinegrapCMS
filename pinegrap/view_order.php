@@ -3321,7 +3321,7 @@ if (!$_POST) {
         && (($output_refund_banner === '') || ($refund_credit_owed['sent'] <= 0) || !in_array($refund_state, array('manual_required', 'failed', 'pending'), true))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
         $erp_paid_back = pg_order_erp_paid_back(array('id' => (int) $id) + $head_order);
-        $erp_paid_back_text = pg_order_erp_paid_back_text($erp_paid_back, $order_cents($erp_paid_back), ((int) $user['role'] < 3) || !empty($user['manage_erp']));
+        $erp_paid_back_text = pg_order_erp_paid_back_text($erp_paid_back, $order_cents($erp_paid_back));
         $output_erp_paid_back = ($erp_paid_back_text !== '') ? '<p class="pg-text-meta mt-5 mb-0">' . $erp_paid_back_text . '</p>' : '';
     }
     $output_payment_card =

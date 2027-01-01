@@ -65,9 +65,8 @@ function test_order_erp_paid_back_is_in_the_orders_currency()
 		array('charged_currency' => 'EUR')), 'paid back from a till in another currency');
 }
 
-function test_order_erp_paid_back_names_the_sum_to_the_erp_right_alone()
+function test_order_erp_paid_back_names_the_sum()
 {
-	pg_assert_same('', pg_order_erp_paid_back_text(0, '$0.00', true));
-	pg_assert_same('$39.95 of this order\'s money was already paid back to the customer from the ERP.', pg_order_erp_paid_back_text(3995, '$39.95', true));
-	pg_assert_same('Money of this order was already paid back to the customer.', pg_order_erp_paid_back_text(3995, '$39.95', false));
+	pg_assert_same('', pg_order_erp_paid_back_text(0, '$0.00'));
+	pg_assert_same('$39.95 of this order\'s money was already paid back to the customer from the ERP.', pg_order_erp_paid_back_text(3995, '$39.95'));
 }

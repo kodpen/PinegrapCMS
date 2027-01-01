@@ -59,21 +59,15 @@ function pg_order_erp_paid_back(array $order)
 }
 
 /**
- * The sentence under the payment. Pure but for lang().
+ * The sentence under the payment: the sum alone, as the till, the account and
+ * the document are the ERP's. Pure but for lang().
  *
- * @param int    $amount   pg_order_erp_paid_back()
- * @param string $money    the amount as it is printed on the order
- * @param bool   $may_read whether the reader holds the ERP right; the sum is
- *                         named to nobody else
+ * @param int    $amount pg_order_erp_paid_back()
+ * @param string $money  the amount as it is printed on the order
  * @return string '' when nothing was paid back
  */
-function pg_order_erp_paid_back_text($amount, $money, $may_read)
+function pg_order_erp_paid_back_text($amount, $money)
 {
-    if ((int) $amount <= 0) {
-        return '';
-    }
-
-    return $may_read
-        ? lang(array('string' => '{var:1} of this order\'s money was already paid back to the customer from the ERP.', 'vars' => array($money)))
-        : lang('Money of this order was already paid back to the customer.');
+    return ((int) $amount <= 0) ? ''
+        : lang(array('string' => '{var:1} of this order\'s money was already paid back to the customer from the ERP.', 'vars' => array($money)));
 }
