@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_KEEPER_NEWS_ALONE_TIME', 300);
 define('WS_KEEPER_NEWS_ALONE_CLAIM', 600);
 
+/** Seconds until a change is asked about again that found every place for a waiting request taken. */
+define('WS_KEEPER_NEWS_ALONE_AGAIN', 60);
+
 /** What read_alone holds where the facts of the entries were too long to keep. */
 define('WS_KEEPER_NEWS_ALONE_LOST', 'lost');
 
@@ -551,7 +554,7 @@ function ws_keeper_news_alone_refused($job, $change, $one, $item)
  * @param array         $change ws_ai_changes row
  * @param int           $item   its record's item
  * @param callable[]|null $with ask and may; null for ws_keeper_news_alone_asker()
- * @return string '' where the answers can be looked at again | alone_waits (somebody else asks) | unasked (it could not be asked)
+ * @return string '' where the answers can be looked at again | alone_waits (somebody else asks, or no request may wait for a model now) | unasked (it could not be asked)
  */
 function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
 {
@@ -567,6 +570,15 @@ function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
             return 'unasked';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
+
+        // Every place for a waiting request is taken: a tick asks later.
+        if (!pg_ai_place_take()) {
+            ws_keeper_hold((int) $change['id'], $now + WS_KEEPER_NEWS_ALONE_AGAIN);
+
+            return 'alone_waits';
+        }
+
         ws_keeper_hold((int) $change['id'], $now + WS_KEEPER_NEWS_ALONE_CLAIM);
         $mine = ws_keeper_news_alone_claim($behind, $now);
         $out = '';
@@ -579,6 +591,8 @@ function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
             // Nothing is paid for once the change waits for a person.
             $ends = $ends || ($letters === null) || (strpos($letters, 'w') !== false);
         }
+
+        pg_ai_place_leave();
 
         db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
         $job = ws_assist_job((int) $job['id']) ?: $job;

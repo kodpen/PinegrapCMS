@@ -10,7 +10,7 @@ module: document_sort
 
 ## What is sent, and what comes back?
 - One press posts `sort` and `sections` to `designer_document.php`: the rows kept, each `{id, kind, fits, heading, text, unsure}` (`sortSections()`, `sectionText()`), and `pg_document_sort_request()` makes one `pg_ai_chat()` call (PR #11704).
-- Limits of "Write with AI": its daily allowance (`pg_ai_write_usage_take()`), 6 presses a minute a person; 60 sections, 12,000 characters a section, 60,000 together. A passage cut by those gets no shorter text.
+- Limits of "Write with AI": its daily allowance (`pg_ai_press()`), 6 presses a minute a person; 60 sections, 12,000 characters a section, 60,000 together. A passage cut by those gets no shorter text.
 - Kept from the answer (`pg_document_sort_proposals()`): a kind only from the section's fits and not its own; a shorter text only for a text or intro over 300 words sent whole, at most four fifths of its words. An answer without `proposals` is "Pinegrap AI did not answer"; `off: true` (Pinegrap AI not set up any more) takes the button away.
 - The prompt (`pg_document_sort_messages()`) ends with the shared writer rules and the answer's shape; the sections go as a `pg_ai_data_block()`.
 

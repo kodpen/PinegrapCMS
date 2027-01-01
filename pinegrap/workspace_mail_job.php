@@ -39,6 +39,11 @@ if (ws_ready() && ws_mail_on()) {
     $result = ws_mail_fetch_run(40);
 }
 
+// Suggestions on new conversations that found every place for a waiting
+// request taken (includes/workspace/ai_later.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_later.php');
+ws_ai_later_round();
+
 pg_cron_ran('workspace_mail_job');
 
 if ((php_sapi_name() === 'cli') && !defined('PG_CRON_DISPATCH')) {

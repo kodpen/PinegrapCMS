@@ -286,10 +286,13 @@ function ws_status_ai_tasks($tasks)
  * @param array $viewer
  * @param array $channel
  * @param array $facts ws_status_facts()
+ * @param bool  $busy  out: nothing was asked, every place for a waiting request was taken
  * @return string
  */
-function ws_status_ai_draft($viewer, $channel, $facts)
+function ws_status_ai_draft($viewer, $channel, $facts, &$busy = false)
 {
+    $busy = false;
+
     if (!ws_status_ai_allowed($channel)) {
         return '';
     }
@@ -328,6 +331,8 @@ function ws_status_ai_draft($viewer, $channel, $facts)
     ));
 
     if (!$reply['ok']) {
+        $busy = !empty($reply['busy']);
+
         return '';
     }
 
@@ -923,7 +928,11 @@ function ws_status_action($viewer, $action, $request)
                 pg_time_limit(ws_ai_call_timeout() + 15);
             }
 
-            $text = ws_status_ai_draft($viewer, $channel, ws_status_facts($viewer, $channel));
+            $text = ws_status_ai_draft($viewer, $channel, ws_status_facts($viewer, $channel), $busy);
+
+            if ($busy) {
+                return ws_action_error(pg_ai_busy_words());
+            }
 
             return ($text !== '') ? ws_action_ok(array('text' => $text)) : ws_action_error(lang('Pinegrap AI could not write a draft just now. Write it yourself or try again.'));
 

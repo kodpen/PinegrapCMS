@@ -73,6 +73,11 @@ if (ws_enabled() && function_exists('ws_ai_job')) {
     ws_ai_job();
 }
 
+// What found every place for a waiting request taken: suggestions on new
+// e-mail conversations and a job's rule (includes/workspace/ai_later.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_later.php');
+ws_ai_later_round();
+
 // Voice messages waiting to be written out that no upload carried on
 // (includes/workspace/voice.php).
 if (ws_enabled() && function_exists('ws_voice_job')) {

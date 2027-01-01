@@ -1486,7 +1486,18 @@ function ws_bulk_step($change_id)
     $generated = array();
 
     if (($spec['operation'] === 'generate') && !empty($slice)) {
+        // Every place for a request that waits for a model is taken: the
+        // slice is left to the next step, and no try is counted.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+        if (!ws_run_slot_take()) {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+            return array('status' => 'busy', 'progress' => ws_bulk_present($change)['progress']);
+        }
+
         $generated = ws_bulk_generate($viewer, $spec, $slice);
+        ws_run_slot_leave();
 
         // The model did not answer: the slice is tried again on the next
         // step, three times at most.

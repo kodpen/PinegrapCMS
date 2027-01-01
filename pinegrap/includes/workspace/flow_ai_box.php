@@ -58,6 +58,9 @@ define('WS_STEP_AI_TRY_CHARS', 200);
 /** The calls without an answer after which a refusal's own shorter wait is no longer followed: from then on by the hour. */
 define('WS_STEP_AI_SOON_MAX', 5);
 
+/** Seconds until a box that found no place for its call looks for one again. */
+define('WS_STEP_AI_PLACE_AGAIN', 60);
+
 /** The bytes of the step's result left free for the sentence and the tries. */
 define('WS_STEP_AI_RESULT_SPARE', 10240);
 
@@ -872,8 +875,44 @@ function ws_step_ai_flush()
             pg_time_limit((function_exists('ws_ai_call_timeout') ? ws_ai_call_timeout() : 500) + 30);
         }
 
-        ws_step_ai_call($id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
+
+        if (!pg_ai_place_take()) {
+            ws_step_ai_put_off($id);
+            continue;
+        }
+
+        try {
+            ws_step_ai_call($id);
+        } finally {
+            pg_ai_place_leave();
+        }
     }
+}
+
+/**
+ * A box whose call found every place for a waiting request taken: nothing was
+ * asked, so no try is counted and no call is said to be out; its next look
+ * comes soon, never later than the one it has. Written only while the box
+ * still waits for its call.
+ *
+ * @param int $step_id
+ */
+function ws_step_ai_put_off($step_id)
+{
+    $key = ws_step_ai_key($step_id);
+    $step = db_item("SELECT * FROM ws_flow_run_steps WHERE id = '" . (int) $step_id . "' AND status = 'waiting' AND effect = '" . e($key) . "'");
+
+    if (!is_array($step)) {
+        return;
+    }
+
+    // No call is out, and the sentence below is no call's (ws_step_ai_look_data()).
+    $kept = array('asked' => 0) + ws_step_ai_stored($step['result'] ?? '');
+    $said = lang('Several AI answers are being written on this site at the moment. The box asks again in a moment.');
+
+    db("UPDATE ws_flow_run_steps SET wake_at = '" . min((int) $step['wake_at'], time() + WS_STEP_AI_PLACE_AGAIN) . "', result = '" . e(ws_flow_result_pack($said, $kept)) . "'
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND effect = '" . e($key) . "'" . ws_flow_step_same_wait($step, 'waiting'));
 }
 
 /**

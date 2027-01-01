@@ -23,11 +23,13 @@
  *
  * Each of these runs keeps a worker of the web server waiting for somebody
  * else's machine, up to minutes. A small host gives a site five workers: one
- * run each for Pinegrap AI and a few model assistants, or a few people's
- * questions to MCP agents, would take them all, and no visitor's page opened
- * until one was answered. So at most WS_RUN_SLOTS of them wait in web
- * requests at a time, whoever they wait for; the next one is told "busy", as
- * when another screen holds the lock, and its screen asks again.
+ * run each for Pinegrap AI and a few model assistants, a few people's
+ * questions to MCP agents, or a few pressed AI buttons would take them all,
+ * and no visitor's page opened until one was answered. So at most
+ * WS_RUN_SLOTS of them wait in web requests at a time, whoever they wait for;
+ * the next one is told "busy", as when another screen holds the lock, and its
+ * screen asks again. A pressed button is refused with a sentence
+ * (pg_ai_place_take(), includes/translate/engine_ai.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -50,16 +52,17 @@ define('WS_RUN_SLOTS', 3);
  * asks, and gives it back as often (ws_run_slot_leave()); one that dies gives
  * it back with itself. Where the folder cannot be written or its disk knows no
  * locks nobody is held back. The command line has a process of its own, not
- * one of the web server's: a job there needs no place.
+ * one of the web server's: a job there needs no place, under LiteSpeed's own
+ * binary too (pg_command_line()).
  *
- * @param bool $web false for the command line
+ * @param bool|null $web false for the command line, null to ask
  * @return bool false while every place is taken
  */
-function ws_run_slot_take($web = (PHP_SAPI !== 'cli'))
+function ws_run_slot_take($web = null)
 {
     $slot = ws_run_slot();
 
-    if (!$web) {
+    if (!(($web === null) ? !pg_command_line() : $web)) {
         return true;
     }
 

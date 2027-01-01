@@ -2619,9 +2619,7 @@ function pg_ai_write_log_name($field, $form_name = null)
  * Asks Pinegrap AI for a draft of one field. Nothing is saved: the draft
  * goes back to the screen, which offers it to the person.
  *
- * The session is closed before the model is called: an answer takes from a
- * few seconds to a minute, and the person's other screens must not wait for
- * it.
+ * The place, the day's allowance and the session are pg_ai_press()'s.
  *
  * @param array $user validate_user()
  * @param array $args target, record (product | page | form), record_id,
@@ -2671,26 +2669,9 @@ function pg_ai_write($user, $args)
         return $fail(lang('You are asking for drafts too quickly. Please wait a moment.'));
     }
 
-    $cap = pg_ai_write_daily_cap();
-    $usage = pg_ai_write_usage_take($cap);
-
-    if (!$usage['taken']) {
-        return $fail(lang(array('string' => 'This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.', 'vars' => $cap)));
-    }
-
     $record_name = pg_ai_write_log_name($field, $prepared['form_name']);
     $username = isset($_SESSION['sessionusername']) ? (string) $_SESSION['sessionusername'] : '';
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-
-    // A host's 30-second limit would end the request before a slow answer.
-    if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        pg_time_limit(ws_ai_call_timeout() + 30);
-    }
-
-    $reply = pg_ai_chat($prepared['messages'], array('temperature' => 0.7, 'max_tokens' => $field['tokens']));
+    $reply = pg_ai_press($prepared['messages'], array('temperature' => 0.7, 'max_tokens' => $field['tokens']));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);
@@ -2713,7 +2694,7 @@ function pg_ai_write($user, $args)
         'text'      => $text,
         'html'      => ($field['format'] === 'html') ? pg_ai_write_html($text) : '',
         'format'    => $field['format'],
-        'remaining' => max(0, $cap - $usage['count']),
+        'remaining' => max(0, pg_ai_write_daily_cap() - $reply['count']),
     );
 }
 

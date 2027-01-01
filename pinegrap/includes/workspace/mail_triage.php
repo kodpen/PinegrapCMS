@@ -162,14 +162,18 @@ function ws_mail_triage_flush()
         pg_ignore_user_abort(true);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_later.php');
+
     foreach ($ids as $id) {
         if (function_exists('set_time_limit')) {
             pg_time_limit(ws_ai_call_timeout() + 30);
         }
 
         // The request may be the customer's own answer on their page.
-        pg_staff_lang(function () use ($id) {
-            return ws_mail_triage_run($id);
+        ws_ai_later_do('mail', $id, function () use ($id) {
+            pg_staff_lang(function () use ($id) {
+                return ws_mail_triage_run($id);
+            });
         });
     }
 }
