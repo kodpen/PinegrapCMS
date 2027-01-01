@@ -2024,6 +2024,7 @@
     "A linked booking will be cancelled too.": "También se cancelará una reserva vinculada.",
     "A linked card is not put aside; undo the link first.": "Una tarjeta vinculada no se aparta; deshaga antes el vínculo.",
     "A linked repository writes its CI results, pull requests and labels into a channel. The site adds the webhook itself; nothing is set up in the repository.": "Un repositorio vinculado escribe en un canal sus resultados de CI, sus pull requests y sus etiquetas. El propio sitio añade el webhook; no hay que configurar nada en el repositorio.",
+    "A linked subscription is cancelled too.": "También se cancela una suscripción vinculada.",
     "A linked value or a picture in the cell. Change it in a spreadsheet program.": "Un valor vinculado o una imagen en la celda. Cámbielo en un programa de hojas de cálculo.",
     "A list bound to a collection": "Una lista vinculada a una colección",
     "A list can hold at most {var:1} lines; this one has {var:2}.": "Una lista puede tener como máximo {var:1} líneas; esta tiene {var:2}.",

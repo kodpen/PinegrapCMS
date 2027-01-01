@@ -133,3 +133,30 @@ function test_order_state_warning_stands_only_while_the_card_waits()
 	pg_assert_contains('ws_order_cancel_warning($viewer, (int) $row[\'record_id\'], $values, (int) ($row[\'chain_id\'] ?? 0) > 0)', $card);
 	pg_assert_contains('ws_order_cancel_mails($order)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php'), 'the mark of a step asks the same');
 }
+
+/* ---- The subscriptions that end with the order ---- */
+
+function test_order_state_warning_of_a_cancel_names_the_subscription()
+{
+	$out = _test_order_state_warning('
+$f["subs"] = array(array("id" => 5, "product_name" => "Coffee box"));
+$out = array($cancel()); $f["names"] = array(); $out[] = $cancel(); echo json_encode($out);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_contains('The subscription to Coffee box is cancelled too: its card is not charged again.', $out[0] ?? json_encode($out));
+	pg_assert_contains('A linked subscription is cancelled too.', $out[1]);
+	pg_assert_false(strpos($out[1], 'Coffee'), 'not named to who may not read it');
+}
+
+function test_order_state_warning_cancel_says_afterwards_what_became_of_the_subscription()
+{
+	$write = pg_test_function_source('ws_change_write_order');
+	$told = strpos($write, "pg_order_subscriptions_cancel_texts(\$outcome['subscriptions'] ?? array())");
+
+	pg_assert_true($told !== false, 'also one whose card is charged again');
+	pg_assert_true($told > strpos($write, 'process_order_cancellation('));
+	pg_assert_contains("array('subscription' => \$subscription_said['id'])", $write, 'read by the right to it');
+}

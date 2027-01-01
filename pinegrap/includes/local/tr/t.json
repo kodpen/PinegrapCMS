@@ -11470,6 +11470,7 @@
     "The subscription starts when the order is paid and renews by itself each period.": "Abonelik sipariş ödendiğinde başlar ve her dönem kendiliğinden yenilenir.",
     "The subscription this order started is not started again.": "Bu siparişin başlattığı abonelik yeniden başlatılmaz.",
     "The subscription to {var:1} could not be cancelled and its card is charged again. Cancel it on its own screen.": "{var:1} aboneliği iptal edilemedi ve kartından yeniden tahsilat yapılır. Aboneliği kendi ekranından iptal edin.",
+    "The subscription to {var:1} is cancelled too: its card is not charged again.": "{var:1} aboneliği de iptal edilir: kartından bir daha tahsilat yapılmaz.",
     "The subscription to {var:1} keeps running.": "{var:1} aboneliği sürüyor.",
     "The subscription to {var:1} was cancelled too. Its card is not charged again.": "{var:1} aboneliği de iptal edildi. Kartından bir daha tahsilat yapılmaz.",
     "The subscription to {var:1} was removed.": "{var:1} aboneliği kaldırıldı.",

@@ -217,6 +217,25 @@ $GLOBALS["booking"] = array("asks" => true, "facts" => array()); propose(array($
 	pg_assert_same(true, $out[3]['cancel_booking'] ?? null);
 }
 
+// The order is cancelled with the refund, and the subscription it started
+// ends with it.
+function test_workspace_change_order_refund_says_what_ends_with_the_order()
+{
+	$ran = pg_test_order_refund_scene('$who = $me + $GLOBALS["holds"]; $GLOBALS["cards_owed"] = 5000; $GLOBALS["subs"] = array(array("id" => 3, "product_name" => "Coffee box"));
+$GLOBALS["cancels"] = array("status" => "success", "message" => "", "subscriptions" => array(array("id" => 3, "text" => "The subscription to Coffee box was cancelled too.")));
+$out = array(ws_order_documents_warning($who, "refund", 7, array()), ws_order_documents_warning($who, "refund", 7, array("amount" => 2000))); propose(array($here, $refund));
+$out[] = implode(" ", ws_order_refund_write($who, 7, card())["told"]); return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$out = $ran['out'];
+	pg_assert_contains('subscription', $out[0] ?? json_encode($ran));
+	pg_assert_false(strpos($out[1], 'subscription'), 'a part ends nothing');
+	pg_assert_contains('The subscription to Coffee box was cancelled too.', $out[2]);
+}
+
 // Two people, each with a card of their own, at the same moment.
 function test_workspace_change_order_refund_two_people_send_it_once()
 {

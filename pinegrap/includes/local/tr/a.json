@@ -2031,6 +2031,7 @@
     "A linked order was cancelled too.": "Bağlı bir sipariş de iptal edildi.",
     "A linked order will be cancelled too.": "Bağlı bir sipariş de iptal edilecek.",
     "A linked repository writes its CI results, pull requests and labels into a channel. The site adds the webhook itself; nothing is set up in the repository.": "Bağlı bir depo CI sonuçlarını, çekme isteklerini ve etiketlerini bir kanala yazar. Webhook'u site kendisi ekler; depoda hiçbir şey kurulmaz.",
+    "A linked subscription is cancelled too.": "Bağlı bir abonelik de iptal edilir.",
     "A linked value or a picture in the cell. Change it in a spreadsheet program.": "Bağlantılı bir değer ya da hücre içi resim. Bir tablo programında değiştirin.",
     "A list bound to a collection": "Koleksiyona bağlı bir liste",
     "A list can hold at most {var:1} lines; this one has {var:2}.": "Bir liste en çok {var:1} satır olabilir; bu listede {var:2} satır var.",

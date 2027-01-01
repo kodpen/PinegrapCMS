@@ -9157,6 +9157,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $say(pg_order_group_left_text($group_note['group_name']), array('contact_group' => 0));
         }
 
+        // The subscriptions it started, and one that still runs.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+        foreach (pg_order_subscriptions_cancel_texts($outcome['subscriptions'] ?? array()) as $subscription_said) {
+            $say($subscription_said['text'], array('subscription' => $subscription_said['id']));
+        }
+
         // A booking that could not be cancelled with it is not left unsaid.
         foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
             $say($booking_notice['text'], array('booking' => (int) $outcome['booking']['facts']['id']));

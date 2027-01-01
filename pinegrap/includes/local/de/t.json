@@ -11432,6 +11432,7 @@
     "The subscription starts when the order is paid and renews by itself each period.": "Das Abonnement beginnt mit der Bezahlung der Bestellung und verlängert sich jeden Zeitraum von selbst.",
     "The subscription this order started is not started again.": "Das mit dieser Bestellung begonnene Abonnement wird nicht wieder gestartet.",
     "The subscription to {var:1} could not be cancelled and its card is charged again. Cancel it on its own screen.": "Das Abonnement für {var:1} konnte nicht gekündigt werden, und seine Karte wird erneut belastet. Kündigen Sie es in seiner eigenen Ansicht.",
+    "The subscription to {var:1} is cancelled too: its card is not charged again.": "Auch das Abonnement für {var:1} wird gekündigt: Seine Karte wird nicht mehr belastet.",
     "The subscription to {var:1} keeps running.": "Das Abonnement für {var:1} läuft weiter.",
     "The subscription to {var:1} was cancelled too. Its card is not charged again.": "Auch das Abonnement für {var:1} wurde gekündigt. Seine Karte wird nicht mehr belastet.",
     "The subscription to {var:1} was removed.": "Das Abonnement für {var:1} wurde entfernt.",
