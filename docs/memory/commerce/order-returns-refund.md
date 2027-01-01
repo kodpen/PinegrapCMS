@@ -11,9 +11,9 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - Amount: `pg_return_amount_cents()` (`order-returns-refund-amount-box.md`), more than 0 for a driver; its cap by method: `gift-card-part-owed.md`.
 
 ## What does the card suggest?
-- ERP off: `pg_return_refund_estimate()` from order_items (unit price, the line tax's share, the order discount spread by line value, none on a donation, with the tax taken on what is left), never below 0. ERP on: `erp_order_refund_amount()` on `erp_order_refund_lines()`, the return invoice's own figure. Shipping is never included; staff add it for a whole return. A set's kept part comes off: [[order-returns-set-kept-amount]].
+- The figure the order screen's refund has for the same lines (`erp_order_refund_rest()` on `pg_order_refund_lines()`), never below 0: the order's own lines with the ERP off or without an invoice, else the return invoice's ([[order-refund-lines-without-erp]]). Shipping is never included; staff add it for a whole return. A set's kept part comes off: [[order-returns-set-kept-amount]].
 - Several returns: `clothing-shop-exchanges-hunt.md`.
-- Invoice lines are matched to order lines by position and product (`pg_return_erp_line_map()`; `erp_order_lines()` writes goods first, in order line order). No match → ERP amount and hand-off skipped, estimate kept.
+- Invoice lines are matched to order lines by position and product (`pg_return_erp_line_map()`; `erp_order_lines()` writes goods first, in order line order). No match → no hand-off, and `pg_return_refund_estimate()` from order_items.
 - Lines the order did not charge (a subscription starting later, `erp_order_charged_items()`) come in the source's `left_out` and get no map entry: always skipped on the order's lines, on an invoice only when the line at that position is not their product.
 
 ## How is a double payment prevented?
