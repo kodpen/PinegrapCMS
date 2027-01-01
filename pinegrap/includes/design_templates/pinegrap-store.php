@@ -668,10 +668,12 @@ $input = function ($id, $type, $name, $autocomplete = '', $required = true, $ext
     if ($cf) $props['_cf'] = $cf;
     return $el('input', 'form-control', '', array(), $props);
 };
-$textarea = function ($id, $name, $rows, $required = true) use ($el, $attr) {
+$textarea = function ($id, $name, $rows, $required = true, $cf = array()) use ($el, $attr) {
     $attrs = array($attr('name', $name), $attr('rows', (string)$rows));
     if ($required) $attrs[] = $attr('required', '');
-    return $el('textarea', 'form-control', '', array(), array('id' => $id, '_attrs' => $attrs));
+    $props = array('id' => $id, '_attrs' => $attrs);
+    if ($cf) $props['_cf'] = $cf;
+    return $el('textarea', 'form-control', '', array(), $props);
 };
 $submit = function ($text, $name, $class = 'btn btn-primary px-4') use ($el, $attr) {
     return $el('button', $class, $name, array(), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
@@ -2396,7 +2398,7 @@ $widgets = array(
                                 'https://picsum.photos/seed/pinegrap-store-post/1200/675', lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                         ), $show_when('record_found')),
                     ), '', '8'),
                 ), '', 'center'),
@@ -2446,7 +2448,7 @@ $widgets = array(
             $field('ps-post-title', lang('Title'), pg_cf_with_role($input('ps-post-title', 'text', 'title', 'off', true, array($attr('maxlength', '150'))), 'title')),
             $field('ps-post-summary', lang('Summary'), pg_cf_with_role($textarea('ps-post-summary', 'summary', 3), 'description')),
             $field('ps-post-cover', lang('Cover Image'), pg_cf_with_role($file('ps-post-cover', 'cover_image', 'public'), 'media')),
-            $field('ps-post-content', lang('Content'), $textarea('ps-post-content', 'content', 14)),
+            $field('ps-post-content', lang('Content'), $textarea('ps-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish'), lang('Send')),
             $loop(array()),
         )),
@@ -3324,7 +3326,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.11',
+    'version'     => '1.6.12',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

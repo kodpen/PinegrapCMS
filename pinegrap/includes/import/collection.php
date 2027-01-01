@@ -126,7 +126,44 @@ function pg_import_collection_mapping($file, $service)
         );
     }
 
-    return $rows + pg_import_collection_column_rows(pg_import_collection_header($file)['header'], $service);
+    $columns = pg_import_collection_column_rows(pg_import_collection_header($file)['header'], $service);
+
+    foreach (pg_import_collection_formatted($file, $service) as $name) {
+        if (isset($columns[$name])) {
+            $columns[$name]['formatted'] = true;
+        }
+    }
+
+    return $rows + $columns;
+}
+
+/**
+ * The columns of a collection file that hold formatted text (HTML), told
+ * from its first rows: neither service names a column's kind in the file.
+ *
+ * @param string $file
+ * @param string $service webflow or wix
+ * @return string[] column row names (col_<n>)
+ */
+function pg_import_collection_formatted($file, $service)
+{
+    $found = array();
+
+    if (!pg_import_writer_load('record')) {
+        return $found;
+    }
+
+    $cursor = pg_import_collection_open($file, $service);
+
+    for ($i = 0; ($i < 50) && (($item = pg_import_collection_next($cursor)) !== null); $i++) {
+        foreach ((array) ($item['data']['columns'] ?? array()) as $name => $cell) {
+            if (!isset($found[$name]) && pg_import_record_cell_is_html($cell)) {
+                $found[$name] = true;
+            }
+        }
+    }
+
+    return array_keys($found);
 }
 
 /**

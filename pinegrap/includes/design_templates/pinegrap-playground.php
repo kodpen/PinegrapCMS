@@ -383,10 +383,12 @@ $input = function ($id, $type, $name, $autocomplete = '', $required = true, $ext
     if ($cf) $props['_cf'] = $cf;
     return $el('input', $control_class, lang('Input'), array(), $props);
 };
-$textarea = function ($id, $name, $rows, $required = true, $extra_attrs = array()) use ($el, $attr, $control_class) {
+$textarea = function ($id, $name, $rows, $required = true, $extra_attrs = array(), $cf = array()) use ($el, $attr, $control_class) {
     $attrs = array($attr('name', $name), $attr('rows', (string)$rows));
     if ($required) $attrs[] = $attr('required', '');
-    return $el('textarea', $control_class, lang('Text Area'), array(), array('id' => $id, '_attrs' => array_merge($attrs, $extra_attrs)));
+    $props = array('id' => $id, '_attrs' => array_merge($attrs, $extra_attrs));
+    if ($cf) $props['_cf'] = $cf;
+    return $el('textarea', $control_class, lang('Text Area'), array(), $props);
 };
 // A file field; what is sent is kept in the template folder named. It
 // takes pictures only, so it is a collection's image kind.
@@ -2357,7 +2359,7 @@ $widgets = array(
                                 $photo('post', 1200, 675), lang('Cover Image')),
                             $para(lang('A short summary of the post. Two friendly sentences are enough to make someone curious.'), 'lead fw-semibold mb-4', $bind('summary')),
                             $el('div', 'fs-5 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the private page for new posts; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the private page for new posts; headings, links, tables and pictures are kept.')), $bind('content'))),
                         ), $show_when('record_found')),
                     ), '', '8'),
                 ), '', 'center'),
@@ -2408,7 +2410,7 @@ $widgets = array(
             $field('pl-post-title', lang('Title'), pg_cf_with_role($input('pl-post-title', 'text', 'title', 'off', true, array($attr('maxlength', '150'))), 'title')),
             $field('pl-post-summary', lang('Summary'), pg_cf_with_role($textarea('pl-post-summary', 'summary', 3), 'description')),
             $field('pl-post-cover', lang('Cover Image'), pg_cf_with_role($file('pl-post-cover', 'cover_image', 'public'), 'media')),
-            $field('pl-post-content', lang('Content'), $textarea('pl-post-content', 'content', 14)),
+            $field('pl-post-content', lang('Content'), $textarea('pl-post-content', 'content', 14, true, array(), array('wysiwyg' => true))),
             $submit(lang('Publish'), 'bi-rocket-takeoff'),
             $loop(array()),
         )),
@@ -2698,7 +2700,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Playground'),
-    'version'     => '1.2.10',
+    'version'     => '1.2.11',
     'framework'   => 'bootstrap5',
     'order'       => 15,
     'icon'        => 'bi-emoji-smile',

@@ -1002,6 +1002,7 @@ function pg_import_wordpress_plan($item)
  * which of its fields takes each part of a post, and the folders pages and
  * files go to. A field row's field_types are the field types its part is
  * written into (includes/import/write_record.php); only those are offered.
+ * A formatted row's text has headings, links and pictures a plain field loses.
  *
  * @return array
  */
@@ -1016,7 +1017,7 @@ function pg_import_wordpress_mapping()
     return array(
         'form'        => array('label' => lang('Form the posts become records of'), 'type' => 'form', 'required' => true),
         'title'       => $field(lang('Title'), $text) + array('required' => true),
-        'body'        => $field(lang('Body'), $text),
+        'body'        => $field(lang('Body'), $text) + array('formatted' => true),
         'excerpt'     => $field(lang('Summary'), $text),
         'date'        => $field(lang('Date'), array('date', 'date and time', 'text box')),
         'picture'     => $field(lang('Featured image'), array('file upload')),

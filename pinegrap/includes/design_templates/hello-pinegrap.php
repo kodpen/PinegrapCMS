@@ -385,13 +385,15 @@ $input = function ($id, $type, $name, $autocomplete = '', $required = true, $ext
     if ($cf) $props['_cf'] = $cf;
     return $el('input', 'form-control', '', array(), $props);
 };
-$textarea = function ($id, $name, $rows, $required = true) use ($el) {
+$textarea = function ($id, $name, $rows, $required = true, $cf = array()) use ($el) {
     $attrs = array(
         array('name' => 'name', 'value' => $name),
         array('name' => 'rows', 'value' => (string)$rows),
     );
     if ($required) $attrs[] = array('name' => 'required', 'value' => '');
-    return $el('textarea', 'form-control', '', array(), array('id' => $id, '_attrs' => $attrs));
+    $props = array('id' => $id, '_attrs' => $attrs);
+    if ($cf) $props['_cf'] = $cf;
+    return $el('textarea', 'form-control', '', array(), $props);
 };
 // A file field; what is sent is kept in the template folder named. One
 // that takes only pictures is a collection's image kind.
@@ -2087,7 +2089,7 @@ $widgets = array(
                                 'https://picsum.photos/seed/pinegrap-post/1200/675', lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                         ), $show_when('record_found')),
                     ), '', '8'),
                 ), '', 'center'),
@@ -2143,7 +2145,7 @@ $widgets = array(
             ), array('id' => 'hp-post-category', '_attrs' => array(array('name' => 'name', 'value' => 'category')),
                      '_cf' => array('kind' => 'reference', 'ref' => '{{tab:blog_category_new}}'))), 'category')),
             $field('hp-post-cover', lang('Cover Image'), pg_cf_with_role($file('hp-post-cover', 'cover_image', 'public'), 'media')),
-            $field('hp-post-content', lang('Content'), $textarea('hp-post-content', 'content', 14)),
+            $field('hp-post-content', lang('Content'), $textarea('hp-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish'), lang('Send')),
             $loop(array()),
         )),
@@ -2985,7 +2987,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.11',
+    'version'     => '2.8.12',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',

@@ -180,8 +180,8 @@ $import_choices = function ($type) {
             }
         }
     } elseif ($type === 'form_field') {
-        foreach ((array) db_items("SELECT id, page_id, label, name, type" . (pg_coll_ready() ? ', collection_kind' : '') . " FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
-            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type'], 'kind' => (string) ($row['collection_kind'] ?? ''));
+        foreach ((array) db_items("SELECT id, page_id, label, name, type, wysiwyg" . (pg_coll_ready() ? ', collection_kind' : '') . " FROM form_fields WHERE page_id > 0 ORDER BY page_id, sort_order, id") as $row) {
+            $choices[(string) (int) $row['id']] = array('label' => ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'], 'form' => (int) $row['page_id'], 'type' => (string) $row['type'], 'plain' => pg_import_field_plain($row['type'], $row['wysiwyg']), 'kind' => (string) ($row['collection_kind'] ?? ''));
         }
     } elseif ($type === 'folder') {
         $rows = array();
@@ -612,7 +612,7 @@ if ($import === null) {
 
                 foreach ($row['choices'] as $value => $choice) {
                     if (isset($forms[(string) (int) $choice['form']])) {
-                        $field_list[(string) (int) $choice['form']][(string) $value] = array((string) $value, (string) $choice['label'], (string) $choice['type']);
+                        $field_list[(string) (int) $choice['form']][(string) $value] = array((string) $value, (string) $choice['label'], (string) $choice['type'], !empty($choice['plain']));
                     }
                 }
 
@@ -628,11 +628,21 @@ if ($import === null) {
             }
 
             $help = (string) ($row['help'] ?? '');
+
+            // What a formatted text loses in a plain field is said at the
+            // field, as soon as one is chosen (the screen's script).
+            $plain_note = '';
+
+            if (($row['type'] === 'form_field') && !empty($row['formatted'])) {
+                $for .= ' data-pg-import-plain="map_' . h($name) . '_plain"';
+                $plain_note = '<div id="map_' . h($name) . '_plain" role="status" data-pg-import-text="' . h(lang('This field holds plain text: the headings, links, tables and pictures of the text will be lost. To keep them, turn on the rich-text editor of this field in its form, or choose another field.')) . '"></div>';
+            }
+
             $mapping .= '
                 <div class="col-12 md:col-6 my-3">
                     <label for="map_' . h($name) . '" class="form-label">' . h((string) ($row['label'] ?? $name)) . '</label>
                     <select id="map_' . h($name) . '" name="map[' . h($name) . ']" class="form-control"' . $for . ($help !== '' ? ' aria-describedby="map_' . h($name) . '_help"' : '') . (!empty($row['required']) ? ' required' : '') . '>' . $options . '</select>
-                    ' . ($help !== '' ? '<div id="map_' . h($name) . '_help" class="form-text">' . h($help) . '</div>' : '') . '
+                    ' . ($help !== '' ? '<div id="map_' . h($name) . '_help" class="form-text">' . h($help) . '</div>' : '') . $plain_note . '
                 </div>';
         }
 
@@ -888,6 +898,7 @@ pg_page_shell(
             (fields[form.value] || []).forEach(function (field) {
                 if (types.length && types.indexOf(field[2]) === -1) { return; }
                 var option = new Option(field[1], field[0]);
+                if (field[3]) { option.setAttribute("data-pg-import-plain-field", "1"); }
                 select.add(option);
             });
             select.value = kept;
@@ -902,6 +913,20 @@ pg_page_shell(
         form.addEventListener("change", sync);
         sync();
     });
+
+    // A formatted text sent to a plain field: what it loses, under the field.
+    var warn = function () {
+        document.querySelectorAll("[data-pg-import-plain]").forEach(function (select) {
+            var note = document.getElementById(select.getAttribute("data-pg-import-plain"));
+            var chosen = select.options[select.selectedIndex];
+            var plain = !!chosen && chosen.hasAttribute("data-pg-import-plain-field");
+            note.className = plain ? "form-text fg-warning" : "";
+            note.textContent = plain ? note.getAttribute("data-pg-import-text") : "";
+            if (plain) { select.setAttribute("aria-describedby", note.id); } else { select.removeAttribute("aria-describedby"); }
+        });
+    };
+    document.addEventListener("change", warn);
+    window.addEventListener("pageshow", warn);
 
     // A kind that a row makes or leaves out: its counts and notes follow it,
     // also when the browser brings the page back with a choice made before.

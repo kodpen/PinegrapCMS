@@ -847,11 +847,13 @@ $input = function ($id, $type, $name, $autocomplete = '', $required = true, $cf 
 // The rule of a date a visitor picks for a booking or an event: not before
 // today on the site (form_fields.rules, checked by custom_form.php).
 $not_before_today = array('rules' => array('min_date' => 'today'));
-$textarea = function ($id, $name, $rows, $required = true, $placeholder = '') use ($el, $attr) {
+$textarea = function ($id, $name, $rows, $required = true, $placeholder = '', $cf = array()) use ($el, $attr) {
     $attrs = array($attr('name', $name), $attr('rows', (string)$rows));
     if ($required) $attrs[] = $attr('required', '');
     if ($placeholder !== '') $attrs[] = $attr('placeholder', $placeholder);
-    return $el('textarea', 'form-control', lang('Field'), array(), array('id' => $id, '_attrs' => $attrs));
+    $props = array('id' => $id, '_attrs' => $attrs);
+    if ($cf) $props['_cf'] = $cf;
+    return $el('textarea', 'form-control', lang('Field'), array(), $props);
 };
 // A pick list: the first, empty option is the prompt, not an answer. Each
 // answer's value is its own words, so the e-mails and the subject line read
@@ -4236,7 +4238,7 @@ $widgets = array(
                                 $photo('post', 1200, 675), lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 p-4 rounded-4 bg-body-tertiary mt-5', lang('Post Call to Action'), array(
                                 $para(lang('Read it with a coffee? Our cafés are open every day.'), 'fw-semibold mb-0'),
                                 $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-sm btn-primary'),
@@ -4290,7 +4292,7 @@ $widgets = array(
             $field('cf-post-title', lang('Title'), pg_cf_with_role($input('cf-post-title', 'text', 'title', 'off'), 'title')),
             $field('cf-post-summary', lang('Summary'), pg_cf_with_role($textarea('cf-post-summary', 'summary', 3), 'description')),
             $field('cf-post-cover', lang('Cover Image'), pg_cf_with_role($file('cf-post-cover', 'cover_image', 'public'), 'media')),
-            $field('cf-post-content', lang('Content'), $textarea('cf-post-content', 'content', 14)),
+            $field('cf-post-content', lang('Content'), $textarea('cf-post-content', 'content', 14, true, '', array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),
@@ -5022,7 +5024,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.13',
+    'version'     => '1.5.14',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.
