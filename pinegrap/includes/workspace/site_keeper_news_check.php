@@ -31,7 +31,7 @@ define('WS_KEEPER_NEWS_CHECK_ENTRIES', 10);
 define('WS_KEEPER_NEWS_CHECK_TEXT', 3800);
 
 /** What a question is counted with in the estimate, asked and answered together (site-keeper-check-whole-page.md): one of several entries, which seldom holds more than their facts do. */
-define('WS_KEEPER_NEWS_CHECK_COST', 5500);
+define('WS_KEEPER_NEWS_CHECK_COST', 7500);
 
 /**
  * How many questions an address is counted with in the duty's estimate: its
@@ -137,11 +137,13 @@ function ws_keeper_news_check_stricter($own, $first)
  * @param array[]  $sheet ws_keeper_news_check_sheet()
  * @param callable $ask   given messages, answers as pg_ai_chat()
  * @param callable $may   may one more question be asked?
+ * @param array    $short out: the keys of the entries there was no room to ask about to their end
  * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave, and together for an entry only that one judged; empty for an entry it did not judge
  */
-function ws_keeper_news_check_judged($sheet, $ask, $may)
+function ws_keeper_news_check_judged($sheet, $ask, $may, &$short = array())
 {
     $judged = array();
+    $short = array();
     $asked = function ($pages) use ($ask) {
         $messages = ws_keeper_research_check_asked($pages);
         $reply = $messages ? $ask($messages) : array('ok' => false);
@@ -168,7 +170,8 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
 
             $own = ws_keeper_check_alone($pages[$at], function ($part) use ($asked) {
                 return $asked(array($part))[0];
-            }, $may);
+            }, $may, $cut);
+            $short = $cut ? array_merge($short, array($key)) : $short;
             $judged[$key] = $own ? ws_keeper_news_check_stricter($own['to'], $first) + $own : array();
         }
     }
@@ -188,7 +191,7 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
  * @param callable $ask   ws_keeper_news_check_judged()
  * @param callable $may   the same
  * @param array[]  $together out: the entries a question of several alone judged, by their number: url, facts (all it was asked about with), joint (ws_keeper_news_alone_keep())
- * @return array items, dropped (address => order | unjudged), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
+ * @return array items, dropped (address => order | unjudged | no_room), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
  */
 function ws_keeper_news_checked($items, $texts, $own, $ask, $may, &$together = array())
 {
@@ -205,7 +208,7 @@ function ws_keeper_news_checked($items, $texts, $own, $ask, $may, &$together = a
         $urls['#' . $item['part']] = $item['url'];
     }
 
-    $judged = ws_keeper_news_check_judged($sheet, $ask, $may);
+    $judged = ws_keeper_news_check_judged($sheet, $ask, $may, $short);
 
     foreach ($items as $item) {
         $key = '#' . $item['part'];
@@ -224,7 +227,7 @@ function ws_keeper_news_checked($items, $texts, $own, $ask, $may, &$together = a
     $out = array('items' => array(), 'dropped' => array(), 'left' => array(), 'orders' => $orders);
 
     foreach ($kept['dropped'] as $key => $why) {
-        $out['dropped'] += array($urls[$key] => $why);
+        $out['dropped'] += array($urls[$key] => (($why === 'unjudged') && in_array($key, $short, true)) ? 'no_room' : $why);
     }
 
     foreach ($kept['left'] as $one) {

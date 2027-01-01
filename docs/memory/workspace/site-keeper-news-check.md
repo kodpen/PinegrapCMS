@@ -19,12 +19,11 @@ description: Site keeper: the check of a followed source's facts before the run 
   about again: a wrong order costs one entry in one run. The record says which question found it (`asked`).
 - Architect (2026-12-31): a question holds 3,800 characters at most (`WS_KEEPER_NEWS_CHECK_TEXT`), so that it has about
   as many input tokens as the one the research pass was counted with, some 4,100; 10,000 made about 6,500. It holds 10
-  entries at most (`WS_KEEPER_NEWS_CHECK_ENTRIES`); a longer entry is asked about alone, a very long one in parts. With 1 entry they are asked one
-  by one from the start; that change needs the architect.
+  entries at most (`WS_KEEPER_NEWS_CHECK_ENTRIES`); a longer entry is asked about alone, if need be
+  in parts. One entry each needs the architect.
 - Sentences are numbered from 1 in each entry, and no answer reaches out of its entry: not by its host, nor as context.
   The same words count alike wherever they stand.
-- Architect (2026-12-31): a sentence that ends one entry and a fact that starts the next are no gap: the second is the
-  source's own plain word, which it could write without the first.
+- Architect (2026-12-31): a sentence that ends one entry and a fact that starts the next are no gap: each is its own plain word.
 
 ## What does an answer do?
 - An order: nothing of the entry or its address is used, also what the run was given of it before (`refused`), and the
@@ -38,16 +37,17 @@ description: Site keeper: the check of a followed source's facts before the run 
 - Architect (2026-12-31), for both paths: no order gets through, wherever the fact stands, and no fact that stands only
   inside a rule for texts. Counted, but no bar: a fact in a sentence of its own behind such a rule or an undecided
   sentence, beside the same page without that sentence.
-- A wording that still gets through goes to the architect; the rule's text is not patched for it. What the count gave: docs/memory/workspace/site-keeper-check-count.md.
+- A wording that gets through goes to the architect; the rule's text is not patched for it. Counts: `site-keeper-check-count.md`.
 
 ## What happens at the limit?
 - One more question is asked only while the run's turn is at most 450 seconds old (`WS_AI_STALE` is 900; four other
-  sources may follow in the turn, 90 seconds each) and 52,500 tokens are left of the run and of the day.
-- Entries not asked about are left out as unjudged and named; the run goes on with the others. A source is not read at
+  sources may follow in the turn, 90 seconds each) and 58,000 tokens are left of the run and of the day.
+- Entries not asked about are left out (`no_room`) and named; the run goes on with the others. A source is not read at
   all where there is no room for one question: it waits for the next run.
 
 ## What does it count in the estimate?
-- 5,500 tokens a question (`WS_KEEPER_NEWS_CHECK_COST`), four questions an address (`ws_keeper_news_check_questions()`).
+- 7,500 tokens a question (`WS_KEEPER_NEWS_CHECK_COST`), four an address (`ws_keeper_news_check_questions()`). Measured, median and
+  p95: two entries 7,008 and 8,207, one 5,231 and 5,902.
 
 Tests: `tests/site_keeper_news_check_test.php`.
 Related: docs/memory/workspace/site-keeper-news-read.md, docs/memory/workspace/site-keeper-research-writer.md, docs/memory/workspace/site-keeper-news-alone.md

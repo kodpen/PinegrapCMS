@@ -3614,7 +3614,7 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
-    ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
+    ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome) + (empty($held['no_room']) ? array() : array('no_room' => count($held['no_room']))));
 
     if (pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');

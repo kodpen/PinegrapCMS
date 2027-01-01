@@ -409,13 +409,13 @@ function ws_keeper_news_alone_request($job, $now)
  */
 function ws_keeper_news_alone_asker($job)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_check.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');
     $model_id = ws_model_agent_id_of((string) $job['assistant']);
     $model = ($model_id > 0) ? ws_model_agent_row($model_id) : null;
 
-    if (ws_keeper_agent_is($job['assistant']) || (($model_id > 0) && !$model) || (ws_keeper_run_left($job, time()) < WS_KEEPER_RESEARCH_CHECK_COST)) {
+    if (ws_keeper_agent_is($job['assistant']) || (($model_id > 0) && !$model) || (ws_keeper_run_left($job, time()) < WS_KEEPER_NEWS_CHECK_COST)) {
         return null;
     }
 
@@ -442,7 +442,7 @@ function ws_keeper_news_alone_asker($job)
         }
     };
     $may = function () use ($job, $began) {
-        return (time() - $began + WS_KEEPER_SOURCE_TIME <= WS_KEEPER_NEWS_ALONE_TIME) && (ws_keeper_run_left($job, time()) >= WS_KEEPER_RESEARCH_CHECK_COST);
+        return (time() - $began + WS_KEEPER_SOURCE_TIME <= WS_KEEPER_NEWS_ALONE_TIME) && (ws_keeper_run_left($job, time()) >= WS_KEEPER_NEWS_CHECK_COST);
     };
 
     return array('ask' => $ask, 'may' => $may);

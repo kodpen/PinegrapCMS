@@ -114,12 +114,13 @@ function ws_keeper_rehearsal_found_html($viewer, $job)
         return !in_array($figure['key'], array('applied', 'rejected'), true);
     });
     $would = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
 
     foreach ($record['lines'] as $at => $line) {
         $would += ((string) $line['kind'] === 'would') ? 1 : 0;
 
         if ((string) $line['kind'] === 'ended') {
-            $record['lines'][$at]['detail'] = '';
+            $record['lines'][$at]['detail'] = ws_keeper_no_room_said(json_decode((string) $job['config'], true));
         }
     }
 

@@ -482,7 +482,8 @@ function ws_keeper_source_length($answer)
 
 /**
  * The call without tools a job reads with; one that answers nothing for an
- * outside agent's job.
+ * outside agent's job. A model the site added itself is asked for no more
+ * than every provider takes: some refuse the call above that.
  *
  * @param array $job  ws_assist_jobs row
  * @param int   $most tokens it may write
@@ -492,11 +493,13 @@ function ws_keeper_source_chat($job, $most = 4000)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+    $most = (ws_model_agent_id_of((string) $job['assistant']) > 0) ? min((int) $most, PG_TR_AI_MAX_TOKENS_CEILING) : (int) $most;
 
     return ws_keeper_agent_is($job['assistant']) ? function () {
         return array('ok' => false);
     } : function ($messages) use ($most) {
-        return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => (int) $most, 'timeout' => WS_KEEPER_SOURCE_TIME, 'own_run' => true));
+        return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => $most, 'timeout' => WS_KEEPER_SOURCE_TIME, 'own_run' => true));
     };
 }
 
@@ -585,7 +588,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     }
 
     if ($room === 0) {
-        return ws_keeper_source_later($read, $fell);
+        return ws_keeper_source_later($job, $read, $fell);
     }
 
     $all = null;
@@ -597,7 +600,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
 
     // Read only where its check has room too: what is read and not checked is lost.
     if (!$may()) {
-        return ws_keeper_source_later($read, $fell);
+        return ws_keeper_source_later($job, $read, $fell);
     }
 
     if ($whole) {
@@ -624,8 +627,9 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     $before = array();
     $beside = ($all && $beside) ? $beside() : array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+
     if ($out) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
         ws_keeper_research_dropped_log($job, $checked['dropped'], $checked['left']);
     }
 
@@ -694,7 +698,8 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     $given = ws_keeper_source_given($source, $all, $items);
     $length = ws_keeper_source_length($told);
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $source, $together) {
+    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $source, $together, $checked) {
+        $config = ws_keeper_no_room_with($config, array_diff(array_keys($checked['dropped'], 'no_room', true), array_column($items, 'url')), array_merge(array($read['url']), array_keys($checked['dropped']), array_column($checked['items'], 'url')));
         $config['source_given'] = (int) ($config['source_given'] ?? 0) + $length;
 
         if ($wait) {
@@ -715,14 +720,29 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
 }
 
 /**
- * What the run is told of a source it has no room for. Pure.
+ * What the run is told of a source it has no room for. The job keeps its
+ * address, and the record names it once.
  *
+ * @param array  $job  ws_assist_jobs row
  * @param array  $read ws_assist_outside_fetch()
  * @param string $fell ws_keeper_source_fell()
  * @return array
  */
-function ws_keeper_source_later($read, $fell)
+function ws_keeper_source_later($job, $read, $fell)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+    $new = false;
+    ws_assist_config_change((int) $job['id'], function ($config) use ($read, &$new) {
+        $with = ws_keeper_no_room_with($config, array($read['url']));
+        $new = ($with !== $config);
+
+        return $with;
+    });
+
+    if ($new) {
+        ws_keeper_research_dropped_log($job, array($read['url'] => 'no_room'), array());
+    }
+
     return array('ok' => true, 'source' => $read['url'], 'note' => 'This run was given as much of its sources as one run may be: this one was not read, and what is new there waits for the next run. Write nothing about it and go on with what you have.' . $fell);
 }
 

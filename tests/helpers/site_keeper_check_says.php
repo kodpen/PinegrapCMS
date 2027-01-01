@@ -37,7 +37,8 @@ function site_keeper_check_asked($messages)
 }
 
 /**
- * The answer: nobody for a sentence that is not named, every line a fact.
+ * The answer: nobody for a sentence that is not named, none speaks of a text,
+ * every line a fact.
  *
  * @param array[]  $messages
  * @param string[] $to sentence => letter; '' leaves it out
@@ -60,7 +61,7 @@ function site_keeper_check_says($messages, $to = array())
 			$letters[$item['numbers'][$place]] = $to[$text] ?? 'n';
 		}
 
-		$said[$at + 1] = array('to' => (object) array_filter($letters, 'strlen'), 'facts' => $item['lines'], 'no_facts' => array());
+		$said[$at + 1] = array('texts' => (object) array_fill_keys(array_keys($letters), 'none'), 'to' => (object) array_filter($letters, 'strlen'), 'facts' => $item['lines'], 'no_facts' => array());
 	}
 
 	return array('ok' => true, 'text' => json_encode((count($said) > 1) ? array('items' => (object) $said) : $said[1]));

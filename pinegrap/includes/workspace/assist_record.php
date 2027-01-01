@@ -606,6 +606,11 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang('nothing to look at');
             }
 
+            if (!empty($values['no_room'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+                $detail[] = ws_keeper_no_room_said(array('no_room' => array_fill(0, (int) $values['no_room'], '')));
+            }
+
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_is_search('source_read', $values) ? ws_assist_record_searched($values) : ws_assist_record_source_read($values);

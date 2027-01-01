@@ -126,6 +126,17 @@ function test_site_keeper_allow_after_the_web_names_the_pages_its_search_finds()
 	unset($GLOBALS['site_keeper_allow_test_offered']);
 }
 
+// What the check of the sources cannot promise stands where the right is given, and there alone.
+function test_site_keeper_allow_after_the_web_says_what_its_check_may_miss()
+{
+	$limit = h(lang('A statement that stands in one source alone can go on the site even where it is wrong or steered: I stop the steering I recognise, and I do not recognise all of it.'));
+	$at = function ($duty) use ($limit) {
+		return substr_count(ws_keeper_allow_changes_html(site_keeper_allow_test_duty($duty)), $limit);
+	};
+
+	pg_assert_same(array(1, 0), array($at(array('after_web' => true, 'publish' => true)), $at(array('publish' => true))));
+}
+
 // What it does after words from outside too stands under that switch, each
 // entry with its values and a switch that takes it away.
 function test_site_keeper_allow_shows_each_single_change_with_a_switch()
@@ -278,6 +289,29 @@ function test_site_keeper_allow_says_what_following_the_news_costs()
 	pg_assert_contains($line, $says(array('ready' => WS_KEEPER_NEWS)));
 	pg_assert_same(false, strpos($says(array('ready' => 'blog')), $line), 'every other duty spends at each wake');
 	pg_assert_contains(h(lang('Its share of the day, in percent')), $says(array('fits' => false)), 'the setting that raises the day is named as it stands there');
+}
+
+// A duty whose run may take the whole share says what becomes of the
+// addresses it does not reach, under the site's own share and a lower one.
+function test_site_keeper_allow_says_what_the_whole_share_means()
+{
+	$said = function ($duty, $day, $most = 300000) {
+		return ws_keeper_allow_tokens_said($duty + site_keeper_allow_test_duty(array()), ($day === null) ? array() : array('day' => $day, 'run_tokens' => $most));
+	};
+	$news = array('web' => array('https://example.com/a'), 'tokens_run' => 300000, 'fits' => true);
+	$whole = lang('This duty asks for the whole of the keeper\'s share of the day, so it begins only on a day when nothing of it is used yet.');
+	$rest = lang('Where the tokens do not reach, the last addresses are not checked that day, and nothing of them is published.');
+	$over = lang('One run of this duty needs more tokens than the keeper\'s whole share of the day, so it does not begin by itself. “Its share of the day, in percent” on the Site keeper\'s page raises that.');
+
+	pg_assert_same($whole . ' ' . $rest, $said($news, 300000));
+	pg_assert_same($over, $said($news, 100000), 'a share a person made lower');
+	pg_assert_same($over, $said(array('fits' => false) + $news, 100000), 'one sentence, not two that disagree');
+	pg_assert_same($rest, $said($news, 900000), 'a day with more in it: the run\'s own most still ends it');
+	pg_assert_same($whole, $said(array('web' => array()) + $news, 300000), 'a duty that reads no address');
+	pg_assert_same('', $said(array('tokens_run' => 57000) + $news, 300000));
+	pg_assert_same('', $said($news, null), 'nothing is known of the day');
+	pg_assert_contains('not run every time', $said(array('tokens_run' => 57000, 'fits' => false) + $news, 100000));
+	pg_assert_contains(h($whole . ' ' . $rest), ws_keeper_allow_duty_html(array('id' => 1), $news + site_keeper_allow_test_duty(array()), 'W', null, false, array(), array('day' => 300000, 'run_tokens' => 300000)));
 }
 
 // While the keeper does nothing by itself no line of the card promises that

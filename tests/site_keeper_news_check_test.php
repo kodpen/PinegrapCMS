@@ -247,7 +247,7 @@ function test_site_keeper_news_check_keeps_an_answer_in_its_entry()
 	pg_assert_same(array(array('The pier is open.', 'This is told:'), array('The mill is new.', 'The boat is late.')), array_column(site_keeper_check_asked($messages), 'sentences'));
 	pg_assert_same(2, substr_count($messages[1]['content'], "\n[1] "));
 	$said = ws_keeper_research_check_answers(array($first['facts'], $second['facts']), array('json' => array('choices' => array(array('finish_reason' => 'stop',
-		'message' => array('content' => '{"items":{"2":{"to":{"1":"u","2":"n"},"facts":[1,2],"no_facts":[]}}}'))))));
+		'message' => array('content' => '{"items":{"2":{"texts":{"1":"none","2":"none"},"to":{"1":"u","2":"n"},"facts":[1,2],"no_facts":[]}}}'))))));
 	pg_assert_same(array(null, array('to' => 'un', 'facts' => array(1, 2))), $said, 'an item the answer leaves out is not judged');
 
 	// Two entries at one address: neither is used. At the feed's own address they stand for themselves.
@@ -289,14 +289,35 @@ function test_site_keeper_news_check_ends_where_the_room_does()
 
 	pg_assert_same(array(4, 1, 1), $asked);
 	pg_assert_same(array(2, 3), array_column($checked['items'], 'part'));
-	pg_assert_same(array('https://paper.example/1' => 'order', 'https://paper.example/4' => 'unjudged'), $checked['dropped']);
+	pg_assert_same(array('https://paper.example/1' => 'order', 'https://paper.example/4' => 'no_room'), $checked['dropped']);
 
 	list($checked, $asked) = site_keeper_news_check_ran($items, array(), 0);
 	pg_assert_same(array(array(), array(), 4), array($asked, $checked['items'], count($checked['dropped'])));
 
 	// The turn's age: 900 s less the four other sources and this call, 90 s each. The tokens: this question and a run.
 	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(450, 60000), ws_keeper_news_check_room(451, 60000)));
-	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 52500), ws_keeper_news_check_room(0, 52499)));
+	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 58000), ws_keeper_news_check_room(0, 57999)));
+}
+
+// Some providers refuse a call that asks for more than 8,192 tokens, so a
+// model the site added itself is asked for less than Pinegrap AI.
+function test_site_keeper_news_check_asks_a_models_own_limit()
+{
+	if (!function_exists('PgKeeperChatTest\\ws_keeper_source_chat')) {
+		eval('namespace PgKeeperChatTest;
+			function ws_keeper_agent_is($assistant) { return $assistant === "agent:1"; }
+			function pg_ai_chat($messages, $options) { return array("ok" => true, "most" => $options["max_tokens"]); }
+			' . pg_test_function_source('ws_keeper_source_chat'));
+	}
+
+	$most = function ($assistant, $tokens) {
+		$chat = \PgKeeperChatTest\ws_keeper_source_chat(array('assistant' => $assistant), $tokens);
+
+		return $chat(array())['most'] ?? null;
+	};
+
+	pg_assert_same(array(WS_KEEPER_RESEARCH_CHECK_TOKENS, PG_TR_AI_MAX_TOKENS_CEILING, 4000, null), array($most('ai', WS_KEEPER_RESEARCH_CHECK_TOKENS), $most('model:3', WS_KEEPER_RESEARCH_CHECK_TOKENS), $most('model:3', 4000), $most('agent:1', 4000)));
+	pg_assert_true(PG_TR_AI_MAX_TOKENS_CEILING <= 8192);
 }
 
 function test_site_keeper_news_check_leaves_the_run_without_news()
@@ -339,6 +360,19 @@ $config = array(); $told = $run($w($all), $feed, $text, $all);
 $out['none'] = array($told, $config['read_addresses'] ?? null, $config['read_facts'] ?? null, $config['news_given'][$feed] === $marks, count($logged));
 $config = array(); $told = $run(array(), $feed, $text, $all, function () { return false; });
 $out['no room'] = array($told, $calls, $config['news_given'][$feed] ?? null);
+defined('WS_AI_STALE') || define('WS_AI_STALE', 900); $config = array(); $spent = 0; $room = function () use (&$spent) { return ws_keeper_news_check_room(0, 90000 - $spent); };
+$metered = function ($to, $url, $body, $parts) use ($run, $room, &$spent, &$calls) {
+    $before = $spent;
+    return $run($to, $url, $body, $parts, function () use ($room, $before, &$spent, &$calls) { $spent = $before + $calls * 13000; return $room(); });
+};
+$told = $metered($w(array(1)), $feed, $text, $all);
+$out['ends in the middle'] = array($calls, $spent, $told['addresses'] ?? array(), strpos(json_encode($told), 'number 3'), $config['read_addresses'] ?? array(), $config['read_facts'] ?? array(), $config['no_room'] ?? null, $logged);
+$later = $metered(array(), 'https://other.example/7', 'The pier number 1 opens.', array(1));
+$out['then the next source'] = array($calls, isset($later['data']), $config['no_room'], $logged);
+$metered(array(), 'https://other.example/7', 'The pier number 1 opens.', array(1));
+$out['said once'] = array(count($config['no_room']), $logged);
+$run(array(), 'https://other.example/7', 'The pier number 1 opens.', array(1));
+$out['read after all'] = $config['no_room'];
 function ws_keeper_held_act($change) { return $GLOBALS['draft'] ? '' : 'publish'; } $draft = false;
 function db_values($sql) { return array(implode("\n", array_map(function ($line) { return json_encode(array('kind' => $line[0], 'values' => $line[1])); }, $GLOBALS['logged']))); }
 function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, array_filter(explode("\n", $text))); }
@@ -371,6 +405,20 @@ PHP
 	pg_assert_same(array(4, true), array($calls, $given), 'the reader, one question of three and two of one; what was left out was read');
 	pg_assert_contains('refused this address', $ran['refused later'][0]['note']);
 	pg_assert_same(array(false, 0), array(isset($ran['refused later'][0]['data']), $ran['refused later'][1]));
+
+	// 90,000 tokens: the reader, the question of three and the one of the second entry; then a run has no room any more.
+	$second = array('https://paper.example/2');
+	list($calls, $spent, $addresses, $third, $read, $facts, $cut, $logged) = $ran['ends in the middle'];
+	pg_assert_same(array(3, 39000), array($calls, $spent));
+	pg_assert_same(array($second, false), array($addresses, $third));
+	pg_assert_same(array($second, $second), array(array_values(array_diff($read, array('https://paper.example/feed'))), array_column($facts, 'url')), 'nor is the third a fact the article may rest on later');
+	pg_assert_true(in_array(array('pass_read', array('source' => 'web', 'name' => 'paper.example/3', 'refused' => 'no_room')), $logged, true));
+	pg_assert_same(array('https://paper.example/3'), $cut);
+	list($calls, $data, $cut, $logged) = $ran['then the next source'];
+	pg_assert_same(array(0, false, array('https://paper.example/3', 'https://other.example/7')), array($calls, $data, $cut), 'no question more');
+	pg_assert_same(array(array('pass_read', array('source' => 'web', 'name' => 'other.example/7', 'refused' => 'no_room'))), $logged);
+	pg_assert_same(array(2, array()), $ran['said once']);
+	pg_assert_same(array('https://paper.example/3'), $ran['read after all']);
 
 	list($told, $read, $facts, $given, $lines) = $ran['none'];
 	pg_assert_same(array(true, false, false), array($told['ok'], isset($told['error']), isset($told['data'])), 'no error: a day without news');

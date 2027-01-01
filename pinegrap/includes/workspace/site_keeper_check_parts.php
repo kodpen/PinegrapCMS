@@ -25,10 +25,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php')
 /**
  * What one part of a page holds at most: characters of its sentences, and
  * sentences. A page whose facts are used mostly fits in one. A sentence longer
- * than that stands in a part of its own and is not shortened.
+ * than that stands in a part of its own and is not shortened. The answer says
+ * two things of every sentence, so their number is what fills it.
  */
 define('WS_KEEPER_CHECK_PART_TEXT', 8000);
-define('WS_KEEPER_CHECK_PART_SENTENCES', 150);
+define('WS_KEEPER_CHECK_PART_SENTENCES', 80);
 
 /**
  * The sentences of a text as the check is asked about them, in their order:
@@ -179,16 +180,22 @@ function ws_keeper_check_joined($parts, $said)
  * @param array[]  $facts ws_keeper_research_check_page()
  * @param callable $ask   given a part, answers as ws_keeper_research_check_answer()
  * @param callable $may   may one more question be asked?
+ * @param bool     $short out: true where a question was due and there was no room for it
  * @return array|null ws_keeper_check_joined()
  */
-function ws_keeper_check_alone($facts, $ask, $may)
+function ws_keeper_check_alone($facts, $ask, $may, &$short = false)
 {
+    $short = false;
     $parts = ws_keeper_check_parts($facts);
     $said = array();
 
     foreach ($parts as $at => $part) {
-        $own = $may() ? $ask($part) : null;
-        $said[$at] = (($own === null) && $may()) ? $ask($part) : $own;
+        $said[$at] = null;
+
+        for ($try = 0; ($try < 2) && ($said[$at] === null) && !$short; $try++) {
+            $short = !$may();
+            $said[$at] = $short ? null : $ask($part);
+        }
 
         if (strpos($said[$at]['to'] ?? '', 'w') !== false) {
             break;
