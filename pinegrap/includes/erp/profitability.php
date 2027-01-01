@@ -1041,7 +1041,9 @@ function erp_profitability_orders_sold_lines($lines)
  * What the goods of each order line cost, in the base currency: the line's
  * own cost row (item:<order_item_id>), or on an invoiced order, whose product
  * cost is one row (invoice:<id>), the stock moves of the invoice's lines. The
- * moves of a bundle are its parts', so the invoice line says what was sold.
+ * moves of a bundle are its parts', so the invoice line says what was sold, and
+ * of an invoice of several orders whose it was: one that names no order is its
+ * only order's.
  *
  * @param array $orders  order_id => the row its rate is read from (pg_order_card_rate_select_sql())
  * @param array $lines   order_id => erp_profitability_lines()
@@ -1067,7 +1069,7 @@ function erp_profitability_item_costs($orders, $lines)
         list($of, $id) = explode(':', (string) $cost['source_ref'], 2);
 
         if ($of === 'invoice') {
-            $invoices[(int) $id] = $order_id;
+            $invoices[$order_id] = (int) $id;
         } elseif (($of === 'unsent') || ($of === 'returned')) {
             $unsent[$order_id][(int) $id] = ($unsent[$order_id][(int) $id] ?? 0) + pg_order_base_amount((int) $cost['amount'], $orders[$order_id]);
         } else {
@@ -1075,7 +1077,7 @@ function erp_profitability_item_costs($orders, $lines)
         }
     }
 
-    foreach (array_diff_key($unsent, array_flip($invoices)) as $order_id => $costs) {
+    foreach (array_diff_key($unsent, $invoices) as $order_id => $costs) {
         $item_costs[$order_id] = erp_profitability_unsent_costs($item_costs[$order_id] ?? array(), $costs);
     }
 
@@ -1084,18 +1086,25 @@ function erp_profitability_item_costs($orders, $lines)
     }
 
     $goods = array();
+    $line_order = erp_invoice_line_orders_ready() ? 'erp_invoice_items.order_id' : '0';
 
-    foreach ((array) db_items("SELECT erp_stock_moves.invoice_id, erp_invoice_items.product_id, SUM(erp_stock_moves.cost_total) AS cost
+    foreach ((array) db_items("SELECT erp_stock_moves.invoice_id, " . $line_order . " AS line_order, erp_invoice_items.product_id, SUM(erp_stock_moves.cost_total) AS cost
         FROM erp_stock_moves
         INNER JOIN erp_invoice_items ON erp_invoice_items.id = erp_stock_moves.line_id
-        WHERE erp_stock_moves.invoice_id IN (" . implode(',', array_keys($invoices)) . ") AND erp_stock_moves.kind = 'sale'
-        GROUP BY erp_stock_moves.invoice_id, erp_invoice_items.product_id") as $row) {
-        $goods[(int) $row['invoice_id']][(int) $row['product_id']] = (int) $row['cost'];
+        WHERE erp_stock_moves.invoice_id IN (" . implode(',', array_unique($invoices)) . ") AND erp_stock_moves.kind = 'sale'
+        GROUP BY erp_stock_moves.invoice_id, line_order, erp_invoice_items.product_id") as $row) {
+        $goods[(int) $row['invoice_id']][(int) $row['line_order']][(int) $row['product_id']] = (int) $row['cost'];
     }
 
-    foreach ($invoices as $invoice_id => $order_id) {
+    foreach ($invoices as $order_id => $invoice_id) {
+        $sold = $goods[$invoice_id][$order_id] ?? array();
+
+        foreach ($goods[$invoice_id][0] ?? array() as $product_id => $cost) {
+            $sold[$product_id] = ($sold[$product_id] ?? 0) + $cost;
+        }
+
         $item_costs[$order_id] = erp_profitability_unsent_costs(($item_costs[$order_id] ?? array())
-            + erp_profitability_invoice_costs($lines[$order_id] ?? array(), $goods[$invoice_id] ?? array()), $unsent[$order_id] ?? array());
+            + erp_profitability_invoice_costs($lines[$order_id] ?? array(), $sold), $unsent[$order_id] ?? array());
     }
 
     return $item_costs;
