@@ -6,17 +6,17 @@ module: order_proofs
 
 ## What is stored?
 - `order_item_proofs`, one row a version of one line's proof; `products.proof_required`, the switch; `order_items.proof_required`, the mark the line was sold with (step `upgrade_2026_11_0_order_item_proofs()`; `workflow/decisions-made-schema-109.md`).
-- Owner (2026-12-25): the mark is kept on the order line, so a switch turned later touches new orders only. Older lines stay 0 and never wait.
-- `pg_order_proof_mark_lines()` writes it at the start of `pg_order_complete_lines()`: checkout, a payment message, the counter, the API, a renewal. The marketplace import writes its orders complete: `mp_order_write()` inserts each line with its mark (`pg_order_proof_line_mark_sql()`), if the package was not sent yet; a later sync never writes it. A copy of an order is a cart and gets the product's mark of its own day.
+- Owner (2026-12-25): the mark is kept on the order line, so a switch turned later touches new orders only. Older lines never wait.
+- `pg_order_proof_mark_lines()` writes it at the start of `pg_order_complete_lines()`: checkout, a payment message, the counter, the API, a renewal. The marketplace import writes its orders complete: `mp_order_write()` inserts each line with its mark (`pg_order_proof_line_mark_sql()`), if the package was not sent yet; a later sync never writes it.
 - An order sent again (`follows_kind` `resend_*`) gets no mark (#22702): its goods had left once, and it was held for a second proof. An exchange gets it.
-- `answered_by` 0 is the buyer, signed in or not; another id is the staff member who approved for them. Times are Unix seconds, 0 for not yet.
+- `answered_by` 0 is the buyer, signed in or not; another id is the staff member who approved for them. Times are Unix seconds (0: not yet).
 
 ## How do I ask whether an order waits?
 - `pg_order_proofs_of_orders($ids)`: each order's `waits` and its lines with `state`, `waits`, `marked`, `proofs` (newest first).
 - A list's filter puts `pg_order_proof_waits_sql()` in its WHERE: the same rule in SQL; `tests/order_proofs_test.php` holds the two together over SQLite.
 - States of a line: `to_send` (marked, nothing sent), `sent`, `changes`, `approved`, '' (no proof asked). The first three wait, while something of the line is left to send (`order-line-proofs-panel.md`).
 - A cart and a cancelled order never wait; a line saved for later is no line. A line without the mark waits too once a proof was sent for it. The product's switch is never read here.
-- `pg_order_proof_state_shown()` is a state's words on a screen: "Closed" for `to_send` and `sent` of a cancelled order or a closed line, and to the buyer for goods that left without a proof (`order-line-proofs-refunded-line.md`, `order-line-proofs-booking-over.md`).
+- `pg_order_proof_state_shown()` is a state's words on a screen: "Closed" for `to_send` and `sent` of a cancelled order or a closed line, and to the buyer for goods sent without a proof (`order-line-proofs-refunded-line.md`, `order-line-proofs-booking-over.md`).
 - A booking's deposit order waits only while the booking is ahead (`order-line-proofs-booking-over.md`).
 - A set (bundle) goes by its own mark, not by its parts'.
 
