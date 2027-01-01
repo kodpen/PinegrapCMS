@@ -11394,3 +11394,27 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 }
 #sd-properties .btn-outline.theme-secondary:hover { background: color-mix(in srgb, var(--sd-text) 8%, var(--sd-raised-bg-2)); }
 #sd-properties .form-text { color: var(--sd-text-muted); font-size: 11.5px; line-height: 1.45; }
+
+/* ── Forced colours ──
+   The browser drops every fill and shadow, which is all a chosen tab, tool
+   or row of the editor's own chrome has: each gets a line inside its edge,
+   and the keyboard's ring keeps its own. A sample of a colour keeps it. */
+@media (forced-colors: active) {
+    [class*="sd-"]:is(.active, .is-active, .is-on, .selected):not(:focus-visible),
+    .sd-tree-list li.active:not(:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+    .sd-tab-color,
+    .sd-tab-color-dot,
+    .sd-theme-row-color,
+    .sd-theme-row-swatch,
+    .sd-color-preview,
+    .sd-color-half,
+    .sd-dv-swatch,
+    .sd-dv-swatch i,
+    .sd-vars-swatch,
+    .sd-cu-swatch {
+        forced-color-adjust: none;
+    }
+}
