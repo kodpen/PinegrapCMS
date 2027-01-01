@@ -10431,6 +10431,7 @@
     "At most {var:1} addresses at a time.": "Bir seferde en çok {var:1} adres.",
     "At most {var:1} addresses can be entered here.": "Buraya en çok {var:1} adres girilebilir.",
     "At most {var:1} agents can be asked to approve.": "En çok {var:1} ajandan onay istenebilir.",
+    "At most {var:1} can be given as store credit.": "Mağaza kredisi olarak en fazla {var:1} verilebilir.",
     "At most {var:1} can still be refunded.": "En fazla {var:1} daha iade edilebilir.",
     "At most {var:1} changes at once, each step of a chain counted.": "Bir seferde en çok {var:1} değişiklik; zincirin her adımı sayılır.",
     "At most {var:1} channels for customers are opened an hour, so none was opened for this one.": "Saatte en çok {var:1} müşteri kanalı açılır; bu müşteri için kanal açılmadı.",

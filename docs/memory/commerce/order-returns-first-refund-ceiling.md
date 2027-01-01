@@ -6,8 +6,8 @@ module: returns, return_refund_less
 
 ## How much can a return's first refund through the payment service give?
 - At most what is left on the order by `pg_order_refund_left()`, the measure of every other refund: of 93.30 with 65.00 paid back by hand, 28.30. Architect (2027-01-01, channel messages 14457 and 14458).
-- Only through the service. A refund recorded as made another way is as before: no money goes out, and a payment by hand written first is its counterpart. Store credit is not held to it either.
-- `pg_return_refund_plan()` carries `service_left` and `paid_by_hand` (null where the order's payment cannot go back through a service); `remaining` stays the figure of the other ways. `pg_return_refund_plan_for($plan, 'driver')` puts `service_left` in its place for the split and for "was it the last of the money".
+- Only through the service. A refund recorded as made another way is as before: no money goes out, and a payment by hand written first is its counterpart. Store credit has the same ceiling ([[order-returns-credit-ceiling]]).
+- `pg_return_refund_plan()` carries `service_left` and `paid_by_hand` (null where the order's payment cannot go back through a service); `remaining` stays the figure of a recorded refund. `pg_return_refund_plan_for($plan, 'driver')` puts `service_left` in its place for the split and for "was it the last of the money".
 
 ## Which symptom did it fix?
 - 93.30 paid, all of it paid back from the ERP card, then a return of 43.30: the service gave 43.30 more. With 21.65 by hand the order then read 50.00 left, not 28.35 (left open by #24179).
@@ -32,7 +32,6 @@ module: returns, return_refund_less
 - Without the mark (tried on a sandbox): 43.30 written by hand as the record, then 43.30 by the service, and the till's catch-up wrote a second payment out of 43.30 and moved the account.
 
 ## What is left?
-- Store credit for a return asks no ceiling: with everything paid back by hand it can still be given (seen on a sandbox, 2027-01-01).
 - "Total after refund" on View Order and on the customer's page takes off the order's own refunds alone; View Order names the payment by hand beside it.
 
 Tests: `tests/return_refund_less_test.php`, `tests/returns_without_goods_test.php`, `tests/order_refund_paid_back_test.php`, `tests/api_returns_test.php`. Tried on a sandbox over a stand-in of Stripe (confirmed 1, 2027-01-01).

@@ -10415,6 +10415,7 @@
     "At most {var:1} addresses at a time.": "Au plus {var:1} adresses à la fois.",
     "At most {var:1} addresses can be entered here.": "Au plus {var:1} adresses peuvent être saisies ici.",
     "At most {var:1} agents can be asked to approve.": "L’approbation peut être demandée à au plus {var:1} agents.",
+    "At most {var:1} can be given as store credit.": "Il est possible de donner {var:1} au maximum sous forme d’avoir.",
     "At most {var:1} can still be refunded.": "Il est encore possible de rembourser {var:1} au maximum.",
     "At most {var:1} changes at once, each step of a chain counted.": "Au plus {var:1} modifications à la fois, chaque étape d’une chaîne comptée.",
     "At most {var:1} channels for customers are opened an hour, so none was opened for this one.": "Au plus {var:1} canaux pour clients sont ouverts par heure, aucun n’a donc été ouvert pour celui-ci.",
