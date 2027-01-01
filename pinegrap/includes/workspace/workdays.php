@@ -1626,7 +1626,7 @@ function ws_holidays_settings_post($viewer, $action, $liveform, $input, $after_s
             ));
 
             if (!$added['ok']) {
-                $liveform->$refuse($added['error']);
+                $liveform->$refuse(h($added['error']));
                 return;
             }
 

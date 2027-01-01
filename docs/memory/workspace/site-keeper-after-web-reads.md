@@ -10,7 +10,7 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 ## Which reads leave it open?
 - A listed source read by the call without tools, and the list of the sources (`ws_keeper_after_web_reads()`). One that names an MCP server's tools closes it.
 - `find_post_homes`, without the titles beside a subject (`about`).
-- `search_records` of type form, `all` or none, and `read_posts` of a home the permission names: the site answers itself with title, address and day (`ws_keeper_after_web_articles()`), as marked data. For `all` or none it says that only these were searched; before, it closed the right unsaid. The run record keeps each kind searched.
+- `search_records` of type form, `all` or none, and `read_posts` of a home the permission names: the site answers itself with number (`<#form:N>`), title, address and day (`ws_keeper_after_web_articles()`), as marked data. A change needs the number. For `all` or none it says so. The run record keeps each kind searched.
 - `read_site` `site_content`, narrowed to titles and addresses (`ws_keeper_site_titles()`).
 - `find_photos`: a number, the size and the licence (`site-keeper-photo.md`).
 

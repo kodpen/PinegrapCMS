@@ -1517,6 +1517,16 @@ function ws_event_save_check($viewer, $data)
         }
     }
 
+    // A leave that makes nobody away on one day more would stand beside the
+    // first, and removing one would say the leave is gone.
+    if (($kind === 'leave') && ($scope === 'people')) {
+        $covered = ws_leave_covered_refusal(array_intersect($people, $team), $start_day, $end_day, $current);
+
+        if ($covered !== '') {
+            return $fail($covered, 'start');
+        }
+    }
+
     // The customer of a visit (2026.11.0, 11.0.118): only a contact the
     // person may open; one they may not is refused as one that is not there.
     $contact_id = 0;
