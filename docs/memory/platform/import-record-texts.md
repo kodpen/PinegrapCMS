@@ -14,7 +14,7 @@ module: importers
 
 ## What does a plain text field take?
 - `pg_import_record_plain_text()`: paragraphs apart by a blank line, a table's cells by a tab and its rows by a line. Before #24209 the words of two cells, or of a list in a list, ran together.
-- It holds no picture: the report names how many of the post are not in it. The blog form of the Store template has a plain text area for the article's text: turn on its rich text editor before the import to keep pictures, links and tables.
+- It holds no picture: the report names how many of the post are not in it. The mapping step says so at the field before the start (`import-plain-field.md`). Which templates have a rich text field for a post's text: `designer/design-template-blog-post-rich-text.md`.
 
 ## What if the featured image comes after its post?
 - The record gets an `import_items` row, kind `record`, key `picture-wait:<attachment key>#<record id>` (`pg_import_record_wait_key()`). Once the file is fetched, `write_file.php` calls `pg_import_record_attach_picture()`: every record that waits for it and has the picture field still empty gets the file, and the rows go.

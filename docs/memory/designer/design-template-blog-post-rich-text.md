@@ -10,6 +10,12 @@ module: designer
 - Only the post's own text: the summary, comments, reviews and every field a visitor fills stay plain.
 - Architect (2027-01-01): before the release, in newly installed templates only, no schema change.
 
+## Which templates still have a plain field?
+- Found 2027-01-01: the other 47 with a `blog_new` form, in their `account.php` (Law, Bakery, Hotel, Gym and so on). Their post page already binds the text to a `div`, so the `_cf` setting and the sentence on the canvas are what is missing.
+
+## Does a wide picture or table stay in its column?
+- No (sandbox, 2027-01-01): a 1,600 px picture makes the page scroll sideways at 1280 and 390 px, and a six-column table is wider than the column at 390 px. It is a fault of the place that prints rich text, not of a template; News contains it with rules of its own (`.pn-body`).
+
 ## How are the sample posts written?
 - As before, paragraphs with a blank line between them: `pg_cf_seed_rich_value()` makes each a `<p>` when Publish writes the records ([[custom-form-rich-text]]), in every language.
 
