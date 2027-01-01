@@ -3333,7 +3333,8 @@ if (!$_POST) {
     $billing_address = pg_order_view_billing_address($head_order);
     $billing_address_lines = pg_order_view_address_lines($billing_address);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
-    $output_billing_rows = pg_order_tax_view_rows($head_order, array('tax_number' => $contact_tax_number, 'tax_office' => $contact_tax_office))
+    $output_billing_rows = pg_order_tax_view_rows($head_order, array('tax_number' => $contact_tax_number, 'tax_office' => $contact_tax_office,
+        'first_name' => $contact_first_name, 'last_name' => $contact_last_name))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
         . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt . pg_order_certificates_html($order_certificates)) : '')
         . pg_order_view_kv(lang('Tax'), h($order_outside_note))

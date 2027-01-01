@@ -596,7 +596,7 @@ function _parasut_shipment_identity_refusal($field, $order, $order_tax_number)
         return '';
     }
 
-    return lang('The order has no VKN/TCKN and neither does its contact. Add a tax number to the order before creating a document.');
+    return lang('The order goes by no VKN/TCKN. Add a tax number to the order before creating a document.');
 }
 
 /**

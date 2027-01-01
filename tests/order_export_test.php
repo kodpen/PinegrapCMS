@@ -77,7 +77,7 @@ function order_export_test_answer($sql, $key = '')
 		} elseif ($table === 'shipping_tracking_numbers') {
 			$row['order_number'] = $numbers[$row['order_id']];
 		} elseif ($table === 'orders') {
-			$row += $GLOBALS['order_export_test_tax'][$row['id']] ?? array();
+			$row = ($GLOBALS['order_export_test_tax'][$row['id']] ?? array()) + $row;
 			$row = ($GLOBALS['order_export_test_cards'][$row['id']] ?? array()) + $row;
 		}
 
