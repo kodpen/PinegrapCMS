@@ -764,7 +764,8 @@ function pg_explorer_handle_rename($type, $request, $user)
 
             log_activity(lang(array('string' => 'file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername']);
 
-            respond(array('status' => 'success', 'request' => $type, 'name' => $name, 'notes' => $links_said['notes'], 'warnings' => $links_said['warnings']));
+            respond(array('status' => 'success', 'request' => $type, 'name' => $name, 'notes' => $links_said['notes'],
+                'warnings' => array_merge($links_said['warnings'], pg_explorer_address_refused_messages(array($name)))));
             break;
     }
 

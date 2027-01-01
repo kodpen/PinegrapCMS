@@ -1313,6 +1313,7 @@
     "A file answers now": "Ahora responde un archivo",
     "A file cannot be sent later. Send it now, or take it out of the message first.": "Un archivo no se puede enviar más tarde. Envíelo ahora o quítelo primero del mensaje.",
     "A file did not load: {var:1}": "Un archivo no se cargó: {var:1}",
+    "A file ending in {var:1} cannot be opened or downloaded at its own address. To share it, upload it as .zip or .txt.": "Un archivo terminado en {var:1} no se puede abrir ni descargar en su propia dirección. Para compartirlo, súbalo como .zip o .txt.",
     "A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.": "Un archivo exportado desde esta pantalla, con su columna de traducción rellenada. Las filas se emparejan por la columna hash; se omite una fila cuyo texto de origen haya cambiado desde entonces.",
     "A file from this computer": "Un archivo de esta computadora",
     "A file goes to the Recycle Bin by being deleted, not moved.": "Un archivo va a la papelera al eliminarlo, no al moverlo.",

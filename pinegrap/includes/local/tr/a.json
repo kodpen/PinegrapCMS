@@ -1314,6 +1314,7 @@
     "A file answers now": "Artık bir dosya açılıyor",
     "A file cannot be sent later. Send it now, or take it out of the message first.": "Dosya daha sonra gönderilemez. Şimdi gönderin ya da önce mesajdan çıkarın.",
     "A file did not load: {var:1}": "Bir dosya yüklenmedi: {var:1}",
+    "A file ending in {var:1} cannot be opened or downloaded at its own address. To share it, upload it as .zip or .txt.": "Sonu {var:1} olan bir dosya kendi adresinden açılamaz ve indirilemez. Paylaşmak için .zip ya da .txt olarak yükleyin.",
     "A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.": "Bu ekrandan dışa aktarılmış, çeviri sütunu doldurulmuş bir dosya. Satırlar hash sütunuyla eşleştirilir; kaynak metni o zamandan beri değişmiş satır atlanır.",
     "A file from this computer": "Bu bilgisayardan bir dosya",
     "A file goes to the Recycle Bin by being deleted, not moved.": "Dosya Geri Dönüşüm Kutusu'na taşınarak değil silinerek gider.",
