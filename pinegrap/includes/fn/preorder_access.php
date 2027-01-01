@@ -273,7 +273,8 @@ function pg_preorder_access_none_sql()
 /**
  * Lines sold on pre-order of a product that is out and gives no access are
  * done: a folder the shop adds to the product later is for the buyers from
- * then on. Without a product, those that came out in the last week.
+ * then on. Without a product, those that came out in the last week, and the
+ * sets that hold one of them: a set has no day of its own.
  *
  * @param  int    $product_id
  * @param  string $today
@@ -281,18 +282,32 @@ function pg_preorder_access_none_sql()
  */
 function pg_preorder_access_none_close($product_id, $today)
 {
-    $products = ((int) $product_id > 0)
-        ? "(products.id = '" . (int) $product_id . "')"
-        : "(products.preorder_date >= '" . e(date('Y-m-d', strtotime('-7 day', strtotime($today)))) . "')";
+    if ((int) $product_id > 0) {
+        $products = array("(products.id = '" . (int) $product_id . "')");
+    } else {
+        $since = e(date('Y-m-d', strtotime('-7 day', strtotime($today))));
+        $products = array("(products.preorder_date >= '" . $since . "')");
+        $sets = pg_bundles_ready() ? db_values(
+            "SELECT DISTINCT product_bundle_items.bundle_id
+            FROM product_bundle_items
+            INNER JOIN products AS part ON part.id = product_bundle_items.product_id
+            WHERE part.preorder_date >= '" . $since . "'") : array();
 
-    db("UPDATE products
-        STRAIGHT_JOIN order_items ON order_items.product_id = products.id
-        SET order_items.access_from = '" . e($today) . "'
-        WHERE " . $products . "
-            AND " . pg_preorder_access_none_sql() . "
-            AND (order_items.access_from IS NULL)
-            AND NOT " . pg_preorder_line_waits_sql($today) . "
-            AND (order_items.preorder_date IS NOT NULL)");
+        if (is_array($sets) && ($sets !== array())) {
+            $products[] = '(products.id IN (' . implode(', ', array_map('intval', $sets)) . '))';
+        }
+    }
+
+    foreach ($products as $which) {
+        db("UPDATE products
+            STRAIGHT_JOIN order_items ON order_items.product_id = products.id
+            SET order_items.access_from = '" . e($today) . "'
+            WHERE " . $which . "
+                AND " . pg_preorder_access_none_sql() . "
+                AND (order_items.access_from IS NULL)
+                AND NOT " . pg_preorder_line_waits_sql($today) . "
+                AND (order_items.preorder_date IS NOT NULL)");
+    }
 }
 
 /**
@@ -560,9 +575,11 @@ function pg_preorder_open_mail_body(array $data)
 
 /**
  * When a waiting access opens, in words: the day the product's running
- * pre-order names, which follows a day that was moved. Plain text.
+ * pre-order names, which follows a day that was moved; for a set, the day of
+ * the products inside it. Plain text.
  *
- * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  array  $product inventory, inventory_quantity and the columns of
+ *                         pg_preorder_select_sql()
  * @param  string $today
  * @return string
  */
@@ -605,10 +622,8 @@ function pg_preorder_receipt_messages($order_id)
             order_items.preorder_date AS sold_date,
             order_items.access_from,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -624,7 +639,7 @@ function pg_preorder_receipt_messages($order_id)
     $texts = array();
 
     foreach (pg_order_folder_access_held($lines, $returned) as $line) {
-        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && pg_preorder_active($line, $today));
+        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && (pg_preorder_active_date($line, $today) !== ''));
 
         // Returned before its day: neither the sentence nor the product's own.
         if ($sold && ((int) $line['quantity'] <= 0)) {
@@ -640,11 +655,11 @@ function pg_preorder_receipt_messages($order_id)
 /**
  * The account page's rows of what an account bought on pre-order and cannot
  * open yet, in the shape of pg_order_access_bought_rows() with the sentence
- * in 'opens'.
+ * in 'opens' and the folder it opens.
  *
  * @param  int    $user_id
  * @param  string $today
- * @return array rows: name, until, ended, opens
+ * @return array rows: name, until, ended, opens, folder
  */
 function pg_preorder_bought_rows($user_id, $today)
 {
@@ -658,11 +673,10 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
+            products.private_folder,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -690,7 +704,7 @@ function pg_preorder_bought_rows($user_id, $today)
             continue;
         }
 
-        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today));
+        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today), 'folder' => (int) $row['private_folder']);
     }
 
     return array_values($list);

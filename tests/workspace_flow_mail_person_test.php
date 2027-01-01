@@ -100,19 +100,31 @@ function test_workspace_flow_mail_person_iys_refusal_is_reached()
 function test_workspace_flow_mail_person_booking_cancelled()
 {
 	$read = function ($id, $status) {
-		return json_encode(array('text' => 'read', 'data' => array('record_id' => $id, 'found' => 1, 'status' => $status)));
+		return json_encode(array('text' => 'read', 'data' => array('record_id' => $id, 'found' => 1, 'status' => $status, 'service' => 'Cut')));
 	};
 
-	pg_assert_true(ws_flow_booking_over('booking.confirmed', 7, 'cancelled', array()), 'nothing more about a visit that was cancelled');
-	pg_assert_true(ws_flow_booking_over('booking.created', '7', 'cancelled', array($read(7, 'confirmed'), $read(8, 'cancelled'), '')), 'read before the cancel, or another booking');
-	pg_assert_true(ws_flow_booking_over('booking.rescheduled', 7, 'cancelled', array()), 'a moved one as well');
-	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'cancelled', array($read('7', 'cancelled'))), 'a flow that read it as cancelled has its own words for it');
-	pg_assert_false(ws_flow_booking_over('booking.cancelled', 7, 'cancelled', array()), 'the flow for a cancelled booking writes');
-	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'confirmed', array()), 'one that stands');
-	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'no_show', array()), 'one whose person did not come');
+	pg_assert_true(ws_flow_cancelled_since('booking.confirmed', 7, 'cancelled', array()), 'nothing more about a visit that was cancelled');
+	pg_assert_true(ws_flow_cancelled_since('booking.created', '7', 'cancelled', array($read(7, 'confirmed'), $read(8, 'cancelled'), '')), 'read before the cancel, or another booking');
+	pg_assert_true(ws_flow_cancelled_since('booking.rescheduled', 7, 'cancelled', array()), 'a moved one as well');
+	pg_assert_false(ws_flow_cancelled_since('booking.confirmed', 7, 'cancelled', array($read('7', 'cancelled'))), 'a flow that read it as cancelled has its own words for it');
+	pg_assert_false(ws_flow_cancelled_since('booking.cancelled', 7, 'cancelled', array()), 'the flow for a cancelled booking writes');
+	pg_assert_false(ws_flow_cancelled_since('booking.confirmed', 7, 'confirmed', array()), 'one that stands');
+	pg_assert_false(ws_flow_cancelled_since('booking.confirmed', 7, 'no_show', array()), 'one whose person did not come');
+
+	$order = json_encode(array('data' => array('record_id' => 7, 'found' => 1, 'status' => 'cancelled', 'order_number' => '1007')));
+	pg_assert_true(ws_flow_cancelled_since('booking.confirmed', 7, 'cancelled', array($order)), 'an order of the same number is not the booking');
+
+	foreach (array('order.created', 'order.product_ordered') as $event) {
+		pg_assert_true(ws_flow_cancelled_since($event, 7, 'cancelled', array()), $event . ': a cancelled order');
+		pg_assert_true(ws_flow_cancelled_since($event, 7, 'cancelled', array(str_replace('"cancelled"', '"complete"', $order), $read(7, 'cancelled'))), $event . ': read before the cancel, or a booking of the same number');
+		pg_assert_false(ws_flow_cancelled_since($event, 7, 'cancelled', array($order)), $event . ': read as cancelled');
+		pg_assert_false(ws_flow_cancelled_since($event, 7, 'complete', array()), $event . ': one that stands, or was restored');
+	}
+
+	pg_assert_false(ws_flow_cancelled_since('order.cancelled', 7, 'cancelled', array()), 'the flow for a cancelled order writes');
 
 	foreach (array('ws_flow_mail_person', 'ws_step_sms_person') as $function) {
-		pg_assert_contains("ws_flow_reservation_over_line(ws_flow_run_context(\$run), (int) (\$run['id'] ?? 0))", pg_test_function_source($function), $function . ' asks with its run');
+		pg_assert_contains("ws_flow_reservation_over_line(ws_flow_run_context(\$run), \$run)", pg_test_function_source($function), $function . ' asks with its run');
 	}
 }
 
@@ -138,7 +150,7 @@ $source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/works
 preg_match('/^function ws_events_record_of\(.*?^\}/ms', $source, $match);
 eval($match[0]);
 require $pg_dir . '/includes/workspace/flow_mail_person.php';
-echo json_encode(ws_flow_mail_person(array('id' => 1, 'ecommerce' => $world['ecommerce']), array('event' => $event, 'event_payload' => $payload)));
+echo json_encode(ws_flow_mail_person(array('id' => 1, 'ecommerce' => $world['ecommerce']), array('event' => $event, 'event_payload' => $payload) + ($world['run'] ?? array())));
 PHP
 	);
 }
@@ -160,6 +172,65 @@ function test_workspace_flow_mail_person_of_an_order_mail()
 	$gone = workspace_flow_mail_person_test_of('order.product_ordered', array('id' => 7, 'product_id' => 3), array('status' => 'cancelled'));
 	pg_assert_same(array('', 'The order was cancelled, so nothing was sent.'), array($gone['email'], $gone['error']));
 	pg_assert_same('', workspace_flow_mail_person_test_of('order.review_due', array('id' => 7), array('status' => 'cancelled'))['error'], 'the review box says it itself');
+
+	$placed = workspace_flow_mail_person_test_of('order.created', array('id' => 7), array('status' => 'cancelled'));
+	pg_assert_same(array('', 'The order was cancelled, so nothing was sent.'), array($placed['email'], $placed['error']), 'a placed order cancelled since');
+	$tried = workspace_flow_mail_person_test_of('order.created', array('id' => 7), array('status' => 'cancelled', 'run' => array('tried_reads' => array('{"data":{"record_id":7,"status":"cancelled","order_number":"1007"}}'))));
+	pg_assert_same('billing@example.com', $tried['email'], 'a trial of the whole flow whose box read it as cancelled');
+	pg_assert_same('billing@example.com', workspace_flow_mail_person_test_of('order.cancelled', array('id' => 7), array('status' => 'cancelled'))['email'], 'the flow for a cancelled order writes');
+}
+
+// The failure that ended a subscription: "update your card" went out beside
+// "your subscription has ended".
+function test_workspace_flow_mail_person_of_the_failure_that_ended_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
+
+	$line = function ($event, $status, $asked = false) {
+		return ws_flow_reservation_over_line(array('event' => $event, 'event_payload' => array('id' => 4, 'status' => $status)), array('id' => 9, 'status_asked' => $asked));
+	};
+
+	pg_assert_contains('The failed charge ended the subscription, so nothing was sent.', $line('subscription.failed', 'ended'));
+	pg_assert_same('', $line('subscription.failed', 'ended', true), 'a flow that asked about the status has words for it');
+	pg_assert_same('', $line('subscription.failed', 'past_due', true));
+	pg_assert_same('', $line('subscription.failed', 'past_due'), 'tried again');
+	pg_assert_same('', $line('subscription.renewed', 'ended'), 'the last of a fixed number of payments');
+	pg_assert_same('', $line('subscription.cancelled', 'cancelled'), 'the flow for the end writes');
+}
+
+// The Condition counts on the way to the box alone, whichever arm it is.
+function test_workspace_flow_mail_person_status_asked_on_the_way()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
+
+	$graph = function ($ref) {
+		$node = function ($id, $kind, $config = array()) {
+			return array('id' => $id, 'kind' => $kind, 'config' => $config);
+		};
+		$edge = function ($from, $to, $on) {
+			return array('from' => $from, 'to' => $to, 'on' => $on);
+		};
+
+		return array(
+			'nodes' => array($node('start', 'event'), $node('asked', 'condition', array('rule' => array('type' => 'value', 'ref' => $ref, 'op' => 'eq', 'value' => 'ended'))),
+				$node('wait', 'delay'), $node('yes', 'email'), $node('no', 'email'), $node('beside', 'email')),
+			'edges' => array($edge('start', 'asked', 'next'), $edge('asked', 'wait', 'yes'), $edge('wait', 'yes', 'done'), $edge('asked', 'no', 'no'), $edge('start', 'beside', 'next')),
+		);
+	};
+
+	foreach (array('{{trigger.status}}', '{{trigger.status_text}}', '{{trigger.status|none}}') as $ref) {
+		pg_assert_true(ws_flow_status_asked($graph($ref), 'yes'), $ref . ': with a box between');
+		pg_assert_true(ws_flow_status_asked($graph($ref), 'no'), $ref . ': the other arm');
+		pg_assert_false(ws_flow_status_asked($graph($ref), 'beside'), $ref . ': another branch');
+	}
+
+	pg_assert_true(ws_flow_status_asked($graph('{{trigger.status}}'), 'yes', array('start' => 1, 'asked' => 1)));
+	pg_assert_false(ws_flow_status_asked($graph('{{trigger.status}}'), 'yes', array('start' => 1)), 'a run that did not come by it');
+
+	foreach (array('{{trigger.previous_status}}', '{{trigger.retry_count}}', '{{node.read.status}}') as $ref) {
+		pg_assert_false(ws_flow_status_asked($graph($ref), 'yes'), $ref . ' is not the status of the start');
+	}
 }
 
 // Store credit belongs to an account, which may have no contact.

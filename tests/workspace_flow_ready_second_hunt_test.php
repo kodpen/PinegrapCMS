@@ -94,6 +94,27 @@ function test_flow_ready_second_a_second_win_back_is_noted()
 	pg_assert_same(array(), $notes('paused', $setup), 'a paused flow writes to nobody');
 }
 
+// The recipes of the shop's automatic e-mails were offered without a word
+// beside a live flow that sends the same one, as a campaign profile turned
+// into a flow does, and the customer got both.
+function test_flow_ready_second_a_second_automatic_mail_is_noted()
+{
+	$recipes = ws_flow_quick_test_catalogue()['recipes'];
+	$notes = function ($status, $key) use ($recipes) {
+		return array_filter(array_column(ws_flow_quick_overlaps($recipes, array(array('id' => 4, 'name' => 'Old one', 'status' => $status)), array(4 => flow_quick_review_test_graph($key))), 'note', 'key'));
+	};
+
+	foreach (array('cart_left', 'credit_ending_mail', 'access_ending', 'subscription_price', 'subscription_changed', 'order_shipped_mail') as $key) {
+		pg_assert_same(array($key), array_keys($notes('live', $key)), $key);
+		pg_assert_contains('“Old one” already sends the customer', $notes('live', $key)[$key]);
+		pg_assert_same(array(), $notes('paused', $key), $key . ', paused');
+	}
+
+	pg_assert_same(array('ask_review', 'review_due'), (function ($found) { sort($found); return $found; })(array_keys($notes('live', 'review_due'))), 'both ask for a review');
+	pg_assert_same(array('ask_review', 'review_due'), (function ($found) { sort($found); return $found; })(array_keys($notes('live', 'ask_review'))));
+	pg_assert_same(array(), $notes('live', 'product_ordered'), 'a flow for each product is how that recipe is meant');
+}
+
 // The product's title is its short description; its name is the code, which
 // nobody writes when asked for the name.
 function test_flow_ready_second_a_product_is_found_by_its_title()

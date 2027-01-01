@@ -306,7 +306,7 @@ function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stan
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 
-	pg_assert_same('', ws_flow_reservation_over_line(array('event' => 'order.created', 'event_payload' => array('id' => 1))), 'a run of another start is not asked');
+	pg_assert_same('', ws_flow_reservation_over_line(array('event' => 'order.shipped', 'event_payload' => array('id' => 1))), 'a run of another start is not asked');
 
 	foreach (array('flow_mail_person.php' => 'ws_flow_mail_person', 'flow_sms_box.php' => 'ws_step_sms_person') as $file => $function) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);

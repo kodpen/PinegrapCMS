@@ -26,8 +26,7 @@ module: order_currency
 - A changed subscription (another currency than the store's changes its quantity alone, in whole units), counter sales (always in the base currency), the API's `currency` of an order, payments out to Xero and QuickBooks, the credit limit's paid orders.
 
 ## What was left?
-- An order whose whole payment came in yen for an invoice in euros: a part return's share is not rounded to whole yen (`erp_order_flow_money_count()`).
 - Store credit after a payment back from another till: in won the last few won a cent cannot name stay as a rest.
-- Not tried: returns in parts, My Account, webhooks, a real payment service.
+- Not tried: My Account, webhooks, a real payment service. Returns in parts: `shop-new-year-untried-hunt.md`.
 
 Related: [[order-charged-currency]], [[order-currency-screens]], [[erp-store-credit-other-currency]]

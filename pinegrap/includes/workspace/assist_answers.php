@@ -299,6 +299,22 @@ function ws_assist_followup_of($row)
 }
 
 /**
+ * A further request as its proposals are kept: as the person the flow runs
+ * for, in whose name they are checked and written once they are approved, and
+ * not as who answered or replied, who may be another of the deciders. Any
+ * other request as it is.
+ *
+ * @param array $row ws_ai_requests
+ * @return array
+ */
+function ws_assist_followup_owned($row)
+{
+    $job = (((int) ($row['assist_job_id'] ?? 0) > 0) && ((int) ($row['message_id'] ?? 0) > 0)) ? ws_assist_job((int) $row['assist_job_id']) : null;
+
+    return $job ? array('requested_by' => (int) $job['actor_id']) + $row : $row;
+}
+
+/**
  * Writes a further request of a waiting job, asked by the person who
  * answered or replied, and opens the job again for it.
  *
@@ -396,10 +412,18 @@ function ws_assist_answer($viewer, $job_id, $item_id, $answer, $leave)
     $item = $checked['item'];
     $input = $checked['input'];
 
+    // The job works again before its question is taken: between the two nobody
+    // finds it with nothing in hand (ws_assist_decide_in_hand()).
+    if (!$input['leave']) {
+        db("UPDATE ws_assist_jobs SET status = 'running', updated_at = '" . time() . "' WHERE id = '" . (int) $job['id'] . "' AND status = 'waiting'");
+    }
+
     db_q("UPDATE ws_assist_items SET answer = ?, status = ? WHERE id = ? AND status = 'question'",
         array($input['answer'], $input['leave'] ? 'nothing' : 'answered', (int) $item['id']));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        ws_assist_job_settle((int) $job['id']);
+
         return array('ok' => false, 'error' => lang('This question is no longer open.'));
     }
 

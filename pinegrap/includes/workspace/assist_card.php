@@ -553,6 +553,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $asked = 0;
         $designs = 0;
         $stuck = 0;
+        $own = 0;
 
         foreach ((array) $changes as $change) {
             $designs += (((string) $change['record_type'] === 'page_design') && ((string) $change['status'] === 'pending')) ? 1 : 0;
@@ -566,6 +567,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
+                // Approved by everybody asked, held for the job's own question or work.
+                $own += !empty($entry['waits_job']) ? 1 : 0;
                 // Another person's yes would not write it either.
                 $stuck += (!$asks && (!empty($entry['record_gone']) || ((string) ($entry['held'] ?? '') !== ''))) ? 1 : 0;
             }
@@ -578,7 +581,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         // What the reader may not decide waits for the people the box names,
         // else for the person the flow runs for, and says so; a page's design
         // for whoever may change the page.
-        $pending = (int) $counts['pending'] - $designs;
+        $pending = (int) $counts['pending'] - $designs - $own;
 
         $whom = (string) ($reader['waits_for'] ?? ($reader['actor'] ?? ''));
 
@@ -654,6 +657,13 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     $card['foot']['stats'] = implode(' · ', $stats);
+
+    // A stopped job's proposals can be decided until their time ends.
+    if (((string) ($job['status'] ?? '') === 'stopped') && ((int) $counts['pending'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+        $card['foot']['time_left'] = ws_assist_card_time_left(ws_assist_stopped_until($job), $now);
+    }
+
     $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
     $card['foot']['undo_run'] = ws_assist_undo_run_count($changes, $entries) + (int) ($reader['design_undo'] ?? 0);
 
@@ -1825,7 +1835,10 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
         return array_map('ws_assist_decided_as', array_column((array) db_items("SELECT id, status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ')'), null, 'id'));
     } : null);
 
-    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting'], $asked, $counts));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    $waits = ($counts['waiting'] > 0) ? ws_assist_decide_waits(ws_assist_job($job_id)) : '';
+
+    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting'], $asked, $counts, $waits));
 }
 
 /**
@@ -1946,9 +1959,10 @@ function ws_assist_decided_as($row)
  * @param int  $asked   answered on their own rows
  * @param array $bulk   nothing, writing, refused: bulk changes that changed
  *                      no record, are still written, could change none
+ * @param string $waits ws_assist_decide_waits(): what the approved wait for
  * @return string
  */
-function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, $asked = 0, $bulk = array())
+function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, $asked = 0, $bulk = array(), $waits = '')
 {
     $parts = array();
     $nothing = (int) ($bulk['nothing'] ?? 0);
@@ -1975,7 +1989,8 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
     }
 
     if ($waiting > 0) {
-        $parts[] = lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => (int) $waiting));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+        $parts[] = ws_assist_decide_waiting_said((int) $waiting, $waits);
     }
 
     if ($failed > 0) {

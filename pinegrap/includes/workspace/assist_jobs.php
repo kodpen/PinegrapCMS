@@ -730,7 +730,7 @@ function ws_assist_tools($types, $changes = null)
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
-            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.' . $money),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers, field answers, as a JSON object of field name => answer.' . $money),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
@@ -3055,6 +3055,13 @@ function ws_assist_answered($row, $text, $logged = 0)
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job || ((string) $job['status'] !== 'running')) {
+        // Stopped while it worked: what it brought after a refusal goes with
+        // it all the same.
+        if ($job && ((string) $job['status'] === 'stopped')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+            ws_assist_decide_refused_aside($job);
+        }
+
         return;
     }
 
@@ -3495,6 +3502,10 @@ function ws_assist_job_settle($job_id)
         $job = ws_assist_job($job_id);
     }
 
+    // "Apply none": a proposal made after a refusal falls with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    ws_assist_decide_refused_aside($job);
+
     // The job's own request decides whether it failed; an answer or a reply
     // on the card (a message of its own) does not.
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0'
@@ -3545,6 +3556,11 @@ function ws_assist_job_settle($job_id)
             if ($chosen && $began) {
                 ws_assist_deciders_tell(ws_assist_job((int) $job['id']));
             }
+        }
+
+        // What "Apply none" held for a question or the work is written now.
+        if (ws_assist_decide_release((int) $job['id'])) {
+            return in_array((string) (ws_assist_job((int) $job['id'])['status'] ?? ''), array('done', 'failed'), true);
         }
 
         return false;

@@ -85,6 +85,30 @@ function erp_order_returned_invoice($order_id)
 }
 
 /**
+ * The invoice an order shares with other orders, when returns took all of its
+ * part back. Such an invoice is not let go of: it counts the order again once
+ * the return invoice is cancelled.
+ *
+ * @param int $order_id
+ * @return array|null invoice (its number), returns (rows of id and full_number)
+ */
+function erp_order_returned_share($order_id)
+{
+    $invoice_id = erp_invoice_for_order((int) $order_id);
+    $invoice = ($invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1") : null;
+    $share = is_array($invoice) ? erp_invoice_order_share($invoice, (int) $order_id) : null;
+
+    if ($share === null) {
+        return null;
+    }
+
+    $returns = erp_order_flow_own_returns(erp_invoice_returns($invoice_id), (int) $order_id);
+
+    return erp_order_flow_returned_in_full($share['total'], $share['returned'], count($returns))
+        ? array('invoice' => (string) $invoice['full_number'], 'returns' => $returns) : null;
+}
+
+/**
  * The order lets go of an invoice returned in full: erp_invoice_of_order()
  * finds none then, and the order can be invoiced again.
  *

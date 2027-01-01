@@ -324,7 +324,7 @@ function ws_assistants_list_row_html($row, $admin, $anchor = true)
                     ' . (($row['warning'] !== '') ? '<div class="pg-text-meta' . (($state['state'] === 'failed') ? ' fg-danger' : '') . '">' . h($row['warning']) . '</div>' : '') . '
                 </div>
                 <span class="pg-pill ws-agset-state ' . $state['tone'] . '">' . h($state['words']) . '</span>
-                <button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-bs-toggle="drawer" data-bs-target="#' . h($drawer) . '" aria-controls="' . h($drawer) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($label, '@' . $row['handle'])))) . '"><i class="bi ' . ($finish ? 'bi-list-ol' : 'bi-pencil') . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
+                <button type="button" class="pg-button pg-button-quiet pg-button-sm' . ($finish ? ' ws-agset-finish' : '') . ' ws-agset-edit" data-bs-toggle="drawer" data-bs-target="#' . h($drawer) . '" aria-controls="' . h($drawer) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($label, '@' . $row['handle'])))) . '"><i class="bi ' . ($finish ? 'bi-list-ol' : 'bi-pencil') . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
             </div>';
 }
 

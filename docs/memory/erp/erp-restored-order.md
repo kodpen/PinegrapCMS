@@ -13,7 +13,7 @@ module: order_restore_erp
 - It goes the way of a cancelled invoice: the restore sets `orders.erp_invoice_id` to 0 (`erp_order_returned_invoice_free()`), the question says that a new invoice is needed, the card shows the return invoice and offers "Issue the Invoice" again. Before, the card read done with the returned invoice and no new one could be made.
 - `erp_invoice_of_order()` leaves out an invoice returned in full that the order names no more. That holds for every reader of an order's invoice; an order that still names it (refunded, never restored) keeps it.
 - Nothing is issued by itself: the last invoice's status keeps the automatic one away (`erp_auto_invoice_decision()`), and no e-document is sent.
-- An invoice that stands for several orders stays as it is.
+- An invoice that stands for several orders stays as it is. The restore says so (#24099): the order's part was returned in full, cancel the return invoice and the invoice counts the order again. Before, nothing was said: the card read done, the order could not be invoiced and its money was asked for nowhere (`erp_order_returned_share()`).
 
 ## What happens to the money and the stock?
 - When the new invoice is issued, `erp_order_let_go_money_move()` takes the receipts off the returned one and ties them to it, and takes back what a gift card posted there (the new one posts it again). The account ends at 0. What cannot be moved is a Site Log line.

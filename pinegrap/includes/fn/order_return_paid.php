@@ -430,6 +430,26 @@ function pg_order_return_paid_freed($order_id, $refunded_at)
 }
 
 /**
+ * What a return that is open again was worth beside what it gave back: the
+ * part of its money a cancelled exchange order had. Every other refund of the
+ * order counted its units as paid from the exchange on, so that part is the
+ * return's own, whatever was given back of other units since.
+ *
+ * @param array $return a row of order_returns
+ * @return int|null minor units; null for a return no cancelled exchange freed
+ */
+function pg_order_return_freed_worth(array $return)
+{
+    if (!pg_order_return_paid_ready() || !pg_return_exchange_freed($return)) {
+        return null;
+    }
+
+    $paid = db_value("SELECT return_paid FROM orders WHERE (id = '" . (int) $return['exchange_order_id'] . "') AND (status = 'cancelled')");
+
+    return ((int) $paid > 0) ? (int) $paid : null;
+}
+
+/**
  * What an order is short of beside its total: the part its gift cards left.
  * The part the buyer of an exchange still owes is inside the total.
  *

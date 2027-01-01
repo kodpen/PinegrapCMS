@@ -31,6 +31,16 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_web.php');
 
+// The orders of an account with a contact are asked from the day the contact's
+// number is its own (pg_contact_since_sql()), which reads these three.
+foreach (array('audit' => 'pg_audit_ready', 'privacy' => 'pg_privacy_normalize_email', 'contact_number_since' => 'pg_contact_since_sql') as $pg_module => $pg_function) {
+    if (!function_exists($pg_function)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $pg_module . '.php');
+    }
+}
+
+unset($pg_module, $pg_function);
+
 if (!function_exists('h')) {
     function h($content)
     {

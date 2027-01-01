@@ -90,6 +90,22 @@ function test_order_return_paid_first_order_gave_it_away_until_the_cancel()
 		'a cancelled exchange order and one half written hold nothing');
 }
 
+// The 108.25 the exchange order had are the return's again, and no other
+// refund of the order takes them off its suggestion.
+function test_order_return_paid_freed_return_keeps_its_worth()
+{
+	order_return_paid_test_check('
+		function pg_return_exchange_freed($return) { return pg_order_return_paid_freed((int) $return["exchange_order_id"], (int) $return["refunded_at"]); }
+		$return = array("id" => 1, "exchange_order_id" => 6, "refunded_at" => 100);
+		$out = array(pg_order_return_freed_worth($return));
+		db("UPDATE orders SET status = \'cancelled\' WHERE id = 6");
+		$out[] = pg_order_return_freed_worth($return);
+		db("UPDATE orders SET status = \'complete\', order_date = 200 WHERE id = 6");
+		$out[] = pg_order_return_freed_worth($return);',
+		array(null, 10825, null),
+		'nothing while the exchange order stands, or one made in its place does');
+}
+
 function test_order_return_paid_what_was_given_back_of_it_stays_taken()
 {
 	// The difference was paid; 20.00 went back before the cancel: 10.83 of

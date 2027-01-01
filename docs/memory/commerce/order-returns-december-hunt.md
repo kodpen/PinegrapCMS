@@ -27,7 +27,7 @@ module: returns_kept, return_exchange
 - Exchange, the exchange's own return and a third order; its difference paid and not paid.
 
 ## What was left?
-- Not tried: a refund through a real payment service, issued ERP invoices (ERP on was tried without one).
+- Not tried: a refund through a real payment service. Issued ERP invoices: `shop-new-year-untried-hunt.md`.
 
 Tests: `tests/returns_kept_amount_test.php`, `tests/order_return_paid_test.php`, `tests/return_exchange_test.php`.
 

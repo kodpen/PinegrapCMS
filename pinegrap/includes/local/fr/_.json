@@ -1110,6 +1110,8 @@
     "{var:1} approved it.": "{var:1} l’a approuvé.",
     "{var:1} approved the prototype of {var:2}.": "{var:1} a approuvé le prototype de {var:2}.",
     "{var:1} approved version {var:2} of the proof of {var:3}, order #{var:4}.": "{var:1} a approuvé la version {var:2} de l’épreuve de {var:3}, commande n° {var:4}.",
+    "{var:1} approved, waiting for the assistant to finish.": "{var:1} approuvés, en attente que l’assistant ait terminé.",
+    "{var:1} approved, waiting for the job's open question.": "{var:1} approuvés, en attente de la question ouverte de la tâche.",
     "{var:1} approved, waiting for the other deciders.": "{var:1} a approuvé, en attente des autres décideurs.",
     "{var:1} archived this channel": "{var:1} a archivé ce canal",
     "{var:1} are closed.": "{var:1} : fermé.",

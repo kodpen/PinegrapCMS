@@ -133,27 +133,37 @@ function ws_flow_marketplace_buyer_line()
 }
 
 /**
- * Whether a run a booking started writes to its person no more: the visit
- * it was started for was cancelled while the run waited. A run that read the
- * booking as cancelled (its "Read a record" box) knows, and writes what its
- * flow has for that case. Pure.
+ * Whether the booking or the order a run was started for was cancelled while
+ * the run waited, so that it writes to its person no more. A run that read
+ * the record as cancelled (its "Read a record" box) knows, and writes what
+ * its flow has for that case. Pure.
  *
  * @param string   $event  the event that started the run
- * @param int      $id     the booking
- * @param string   $status bookings.status now
+ * @param int      $id     the booking or the order
+ * @param string   $status its status now
  * @param string[] $reads  results (JSON) of the run's boxes that are done
  * @return bool
  */
-function ws_flow_booking_over($event, $id, $status, array $reads)
+function ws_flow_cancelled_since($event, $id, $status, array $reads)
 {
-    if (!in_array((string) $event, array('booking.created', 'booking.confirmed', 'booking.rescheduled'), true) || ((string) $status !== 'cancelled')) {
+    // The field that tells what a box read: a booking and an order may share
+    // a number.
+    $fields = array(
+        'booking.created'       => 'service',
+        'booking.confirmed'     => 'service',
+        'booking.rescheduled'   => 'service',
+        'order.created'         => 'order_number',
+        'order.product_ordered' => 'order_number',
+    );
+
+    if (!isset($fields[(string) $event]) || ((string) $status !== 'cancelled')) {
         return false;
     }
 
     foreach ($reads as $read) {
         $data = json_decode((string) $read, true)['data'] ?? null;
 
-        if (is_array($data) && ((int) ($data['record_id'] ?? 0) === (int) $id) && (($data['status'] ?? '') === 'cancelled')) {
+        if (is_array($data) && isset($data[$fields[(string) $event]]) && ((int) ($data['record_id'] ?? 0) === (int) $id) && (($data['status'] ?? '') === 'cancelled')) {
             return false;
         }
     }
@@ -162,24 +172,77 @@ function ws_flow_booking_over($event, $id, $status, array $reads)
 }
 
 /**
- * Why a run a calendar reservation, a booking or an ordered product started
- * writes to its person no more, as the e-mail, SMS and WhatsApp boxes say it: a reminder waits for
- * days, and the date or the place may be gone by then.
+ * Whether a flow asked about the status its start tells on the way to a box:
+ * a Condition on it stands before the box, whichever way it answered. Pure.
+ *
+ * @param array      $graph
+ * @param string     $node_id the box
+ * @param array|null $passed  node id => anything, the boxes the run came by;
+ *                            null to go by the drawing alone
+ * @return bool
+ */
+function ws_flow_status_asked($graph, $node_id, $passed = null)
+{
+    $into = array();
+
+    foreach ((array) ($graph['edges'] ?? array()) as $edge) {
+        $into[(string) $edge['to']][] = (string) $edge['from'];
+    }
+
+    $before = ws_flow_boxes_before($into, (string) $node_id);
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $id = (string) ($node['id'] ?? '');
+
+        if (((string) ($node['kind'] ?? '') === 'condition') && isset($before[$id]) && (($passed === null) || isset($passed[$id]))
+            && (preg_match('/\{\{trigger\.status(?:_text)?[|}]/', (string) ($node['config']['rule']['ref'] ?? '')) === 1)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Why a run a calendar reservation, a booking, an order, an ordered product
+ * or a failed renewal started writes to its person no more, as the e-mail,
+ * SMS and WhatsApp boxes say it: a reminder waits for days, and the date,
+ * the place or the order may be gone by then.
  *
  * @param array $context ws_flow_run_context()
- * @param int   $run_id  the run, 0 for a try
+ * @param array $run     ws_flow_runs row, with status_asked
+ *                       (ws_flow_status_asked()) from a box; a trial of the
+ *                       whole flow has id 0 and tried_reads, the results
+ *                       (JSON) of the boxes before (ws_flow_box_try())
  * @return string '' when it may write, or for a run of another start
  */
-function ws_flow_reservation_over_line($context, $run_id = 0)
+function ws_flow_reservation_over_line($context, $run = array())
 {
-    if (strpos((string) ($context['event'] ?? ''), 'booking.') === 0) {
-        $booking_id = (int) ($context['event_payload']['id'] ?? 0);
-        $status = (string) db_value("SELECT status FROM bookings WHERE id = '" . $booking_id . "'");
-        $reads = (($status === 'cancelled') && ((int) $run_id > 0))
-            ? (array) db_values("SELECT result FROM ws_flow_run_steps WHERE run_id = '" . (int) $run_id . "' AND status = 'done'") : array();
+    $event = (string) ($context['event'] ?? '');
+    $run_id = (int) ($run['id'] ?? 0);
+    $booking = (strpos($event, 'booking.') === 0);
 
-        return ws_flow_booking_over($context['event'], $booking_id, $status, $reads)
-            ? lang('The booking was cancelled, so nothing was sent.') : '';
+    // A product's follow-up too, as a campaign profile's is withdrawn with
+    // its order (pg_order_state_mails_withdraw()).
+    if ($booking || in_array($event, array('order.created', 'order.product_ordered'), true)) {
+        $id = (int) ($context['event_payload']['id'] ?? 0);
+        $status = (string) db_value("SELECT status FROM " . ($booking ? 'bookings' : 'orders') . " WHERE id = '" . $id . "'");
+        $reads = (($status === 'cancelled') && ($run_id > 0))
+            ? (array) db_values("SELECT result FROM ws_flow_run_steps WHERE run_id = '" . $run_id . "' AND status = 'done'") : (array) ($run['tried_reads'] ?? array());
+
+        if (!ws_flow_cancelled_since($event, $id, $status, $reads)) {
+            return '';
+        }
+
+        return $booking ? lang('The booking was cancelled, so nothing was sent.') : lang('The order was cancelled, so nothing was sent.');
+    }
+
+    // The failure that ended the subscription: its customer is told of the
+    // end alone, as by a campaign profile (pg_subscription_mail_action()). A
+    // flow that asked about the status before the box has words for it.
+    if ($event === 'subscription.failed') {
+        return (((string) ($context['event_payload']['status'] ?? '') === 'ended') && empty($run['status_asked']))
+            ? lang('The failed charge ended the subscription, so nothing was sent. To write about the end as well, put a Condition on the Status of the start before this box.') : '';
     }
 
     // A record an order made: its order cancelled or its ticket given back
@@ -190,13 +253,6 @@ function ws_flow_reservation_over_line($context, $run_id = 0)
 
         return in_array(pg_order_made_states(array($form_id))[$form_id]['state'] ?? '', array('order_cancelled', 'given_back'), true)
             ? lang('The order was cancelled or its ticket given back, so nothing was sent.') : '';
-    }
-
-    // A product's follow-up, as a campaign profile's is withdrawn with its
-    // order (pg_order_state_mails_withdraw()).
-    if ((string) ($context['event'] ?? '') === 'order.product_ordered') {
-        return ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) ($context['event_payload']['id'] ?? 0) . "'") === 'cancelled')
-            ? lang('The order was cancelled, so nothing was sent.') : '';
     }
 
     if ((string) ($context['event'] ?? '') !== 'calendar_event.reserved') {
@@ -351,7 +407,7 @@ function ws_flow_mail_person($owner, $run, $marketing = false)
         return $none;
     }
 
-    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), (int) ($run['id'] ?? 0));
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), $run);
     $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {

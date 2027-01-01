@@ -23,6 +23,6 @@ module: returns_kept_later
 
 ## What is left?
 - A part refunded by hand on the order's screen, tied to no return, is not recognised: known before ([[order-returns-set-kept-part-later]]).
-- Not tried: a refund through a real payment service, an exchange order.
+- Not tried: a refund through a real payment service. An exchange order: `shop-new-year-untried-hunt.md`.
 
 Related: [[order-returns-hunt]], [[toy-shop-returns-hunt]]

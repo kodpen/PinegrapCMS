@@ -115,6 +115,21 @@ function ws_flow_mail_family($action, $owner, $run, $person, $now)
 }
 
 /**
+ * Why the person of a run's record is not written to now, by any message:
+ * what the e-mail box of its family asks before the customer's mail goes
+ * (not_due of ws_flow_mail_family()), for the SMS and WhatsApp boxes, which
+ * have no fields of their own.
+ *
+ * @param array $owner the flow's owner
+ * @param array $run   ws_flow_runs row
+ * @return string '' while they may be written to, and for a run of no family
+ */
+function ws_flow_record_not_due($owner, $run)
+{
+    return (string) ws_flow_mail_family(array(), $owner, $run, array('email' => '-'), time())['not_due'];
+}
+
+/**
  * The fields as a mail's subject takes them: a link empty, so a [[...||...]]
  * block takes its else part and no link reaches the run's kept result. Pure.
  *

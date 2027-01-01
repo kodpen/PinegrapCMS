@@ -5,8 +5,8 @@ module: order_restore_said, order_restore_stock, stock_sales
 ---
 
 ## Which sentences does a restore say, and who builds them?
-- One function gives them for the question and for the answer: `pg_order_restore_sentences()` (`includes/fn/order_restore_said.php`, PR #23945). In order: stock, event places, booking, subscription, pre-order limit; after the restore also the key code, the withdrawal and the e-mail that could not be sent.
-- Each row has its `kind`, whether it is a `warning`, `text` (plain) and `html`. Only the subscription's is a notice. A screen that restores reads this list and builds none of its own.
+- One function gives them for the question and for the answer: `pg_order_restore_sentences()` (`includes/fn/order_restore_said.php`, PR #23945). In order: stock, event places, booking, subscription, the access and the gift cards of an order cancelled before the update (`order-cancelled-before-update.md`), pre-order limit; after the restore also the key code, the withdrawal and the e-mail that could not be sent.
+- Each row has its `kind`, whether it is a `warning`, `text` (plain) and `html`. Only the subscription's and the access's are notices. A screen that restores reads this list and builds none of its own.
 - Before, nothing on View Order said that units were missing (only the Site Log and the line's "Taken from stock") or that the booking stays cancelled, while the customer was mailed "You do not need to order again" (#23933).
 
 ## Where do the figures come from?
