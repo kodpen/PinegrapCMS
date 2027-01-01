@@ -35,6 +35,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function ws_api_canvas_versions_test_route($id)
 {
@@ -84,6 +85,66 @@ function test_workspace_api_canvas_versions_undo_is_the_persons()
 	pg_assert_true(strpos($source, 'ws_api_person_only(') < strpos($source, 'ws_api_viewer('), 'an application key is refused before anything is read');
 	pg_assert_true(strpos($source, '$run(true)') < strpos($source, 'api_dry_run_stop('), 'the dry run makes the panel writer\'s checks first');
 	pg_assert_true(strpos($source, 'api_dry_run_stop(') < strpos($source, '$run(false)'), 'and stops before the write');
+}
+
+// An application connected by sign-in undoes an edit of a page where it may
+// write one; a person on their own device as in the panel.
+function test_workspace_api_canvas_versions_undo_of_a_page_by_a_connection()
+{
+	$sources = implode("\n", array_map('pg_test_function_source', array(
+		'ws_api_canvases_undo', 'ws_api_canvas_undo_problem', 'ws_api_canvas_restorer', 'ws_canvas_restore_may',
+		'ws_file_can_replace', 'ws_api_device_writes_as_person',
+	)));
+
+	$ran = pg_test_php_run($sources . "\n" . <<<'PHP'
+class stopped extends Exception {}
+function lang($text) { return $text; }
+function ws_api_person_only($refusal) {}
+function ws_api_viewer() { return $GLOBALS['viewer']; }
+function ws_api_canvas_one_or_404($viewer, $id) { return array('message' => $GLOBALS['message']); }
+function ws_channel($id) { return array('id' => $id); }
+function ws_can_post_channel($viewer, $channel) { return true; }
+function api_current_device() { return $GLOBALS['device']; }
+function ws_api_reaching_agent($channel) { return $GLOBALS['agent']; }
+function ws_canvas_tables_ready() { return true; }
+function ws_api_message_or_404($viewer, $id) {}
+function ws_canvas_binding_line_refs($ids) { return array(9 => array('canvas' => 1)); }
+function ws_canvas_part_message($message, $part) { return $message; }
+function ws_page_undo() { return array('ok' => true); }
+function ws_canvas_undo() { return array('ok' => true); }
+function ws_canvas_binding_undo() { return array('ok' => true); }
+function api_fail($status, $code, $error) { throw new stopped($status . ' ' . $code); }
+function api_dry_run_stop($would, $type, $with) { throw new stopped('ok'); }
+
+$out = array();
+foreach (array('user' => 10, 'app' => 7) as $kind => $sender) {
+	$message = array('id' => 1, 'channel_id' => 1, 'sender_kind' => $kind, 'sender_id' => $sender);
+	foreach (array('drawing', 'page', 'binding') as $part) {
+		foreach (array('device of writer' => array(10, 0), 'device of member' => array(11, 0), 'connection of writer' => array(10, 5), 'connection of member' => array(11, 5), 'connection as agent' => array(11, 5, true)) as $name => $caller) {
+			$viewer = array('id' => $caller[0]);
+			$device = array('oauth_client_id' => $caller[1]);
+			$agent = empty($caller[2]) ? null : array('id' => 7, 'kind' => 'app', 'handle' => 'helper');
+			try {
+				ws_api_canvases_undo(array('id' => 1, 'part' => $part, 'version' => 2, 'line_id' => 9));
+			} catch (stopped $e) {
+				$out[$kind . ' ' . $part][$name] = $e->getMessage();
+			}
+		}
+	}
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$all = array_fill_keys(array('device of writer', 'device of member', 'connection of writer', 'connection of member', 'connection as agent'), 'ok');
+
+	foreach (array('user drawing', 'user page', 'user binding', 'app drawing', 'app page', 'app binding') as $case) {
+		pg_assert_same(($case === 'user page') ? array_merge($all, array('connection of member' => '403 forbidden')) : $all, $ran[$case] ?? $ran, $case);
+	}
 }
 
 function test_workspace_api_canvas_versions_restore_checks_as_the_panel()
