@@ -429,7 +429,9 @@ if (!$_POST) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_places.php');
         $spots_before = pg_calendar_event_spots_settings($liveform->get_field_value('id'));
+        $places_left_before = pg_calendar_event_places_left($liveform->get_field_value('id'));
         $places_reserved = pg_calendar_event_places_reserved($liveform->get_field_value('id'));
         $when_and_where = pg_calendar_event_when_and_where($liveform->get_field_value('id'));
         $notify_reserved = ($liveform->get_field_value('notify_reserved') == 1);
@@ -612,14 +614,24 @@ if (!$_POST) {
             $spots_before,
             ($spots_decision === 'write') ? (int) $liveform->get_field_value('recurrence_number') : null);
 
+        // Which orders have a place now: a smaller event leaves some without
+        // one, and a limit switched on again counts each date anew.
+        $spots_gained = array_unique(array_merge($spots_gained, pg_calendar_event_places_settle(
+            $liveform->get_field_value('id'),
+            $spots_before,
+            $places_left_before,
+            ($spots_decision === 'write') ? (int) $liveform->get_field_value('recurrence_number') : null)));
+
         if ($spots_gained) {
             pg_stock_notify_event_freed(array_map(function ($date) use ($liveform) {
                 return array((int) $liveform->get_field_value('id'), $date);
             }, $spots_gained));
         }
 
-        // A changed kind or closing time can open a date others wait for.
-        if (pg_calendar_event_form_kinds_stored($liveform->get_field_value('id')) !== $kinds_before) {
+        // A changed kind or closing time, or a limit switched off, can open a
+        // date others wait for.
+        if ((pg_calendar_event_form_kinds_stored($liveform->get_field_value('id')) !== $kinds_before)
+            || pg_calendar_event_places_unlimited($spots_before, pg_calendar_event_spots_settings($liveform->get_field_value('id')))) {
             pg_event_ticket_kinds_told($liveform->get_field_value('id'));
         }
 
