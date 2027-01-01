@@ -1358,6 +1358,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-494.md: Which door refunds a counter sale's unit that was never handed over? (architect, 2026-12-31, issue #23899)
 - decisions-made-product-495.md: How does a refund name its lines on a site with the ERP off? (architect, 2026-12-31, issue #23931)
 - decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
+- decisions-made-product-497.md: When does the earlier product's folder close once a subscription is changed to another product? (owner, 2027-01-01, agent channel poll, message 14076)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2160,6 +2161,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-connected-accounts-renewal-refused.md: Connected accounts, "Renewal refused" (TikTok Shop, #19426): a refusal with the provider's own number once the access token's time is over; the row stays active, how it is kept, shown and cleared
 - api/api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent
 - api/api-content-review.md: GET /content-review and POST /content-review/{kind}/{id} (CH4): the screen's filters, the keyset over its branches, the fields, partial writes, the dry run, the scope and a user-role caller's rows
+- api/api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/cancel moves with dry_run
 - api/api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left
 - api/api-design-bundles.md: The release bundle API (/design/bundles): read, add and remove pages, publish with the dry run's page list, take back; its 409 codes, design:read/write, and release_bundle_held on the page delete
 - api/api-device-sessions.md: The three external API callers (application key, team devices session, OAuth connection): who the owner is, which scopes each holds, public token routes, account scopes, owner rights, revocation
@@ -2182,6 +2184,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-shipping-state.md: shipping_state on GET /orders, GET /orders/{id} and each shipment: the panel's Shipping pill as a fixed value, its values, null, and what it costs on a page of 250 orders
 - api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
+- api/api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
 - api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline, by a card at Stripe or with nothing due; what it asks and in which order, what refuses it, two calls at once
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
 - api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
@@ -2373,6 +2376,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-cancel-deposit-owed.md: An order cancelled with a deposit on it owes the deposit back in full, marked paid or not: which receipts count, who reads the figure, what the cancel box says (#20688)
 - commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
 - commerce/order-cancel-key-code.md: A cancelled order frees its one-use key code, a restore uses it again (#20753): orders.key_code, a code staff switched off stays off, the notice when another order has it
+- commerce/order-cancel-merged-contact.md: What a cancel, a refund or a restore does to the points, folder and membership days of an order that came with a contact merge (#24044), and how such an order is known
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: the units not sent by default, the sent ones when asked, the callers, the box's two switches, the list's confirms, Restore, the API, Paraşüt
 - commerce/order-completion-account.md: pg_order_auto_register() (A3b, #3035): an order's auto-registration shared by the checkout and the payment message; the receipt names the account its completion hands it, not the session's
 - commerce/order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: the take, the hold released with the take, the out_of_stock flag, what is announced
@@ -2395,7 +2399,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 - commerce/order-opt-in-nobody-asked.md: What orders.opt_in (Opt-In on View Order) holds where the buyer was not asked: exchange, resend, renewal, counter sale, form fee, marketplace, a site without a billing page; step 11.0.466
-- commerce/order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
+- commerce/order-other-person-no-card-number.md: An order that names another person than its contact card, without a company, goes by no tax number: where the rule stands, what stays, a card renamed later (#24009)
+- commerce/order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, which order takes none, how the orders placed before were filled
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
 - commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
@@ -2549,6 +2554,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/supplier-ships-direct-hunt.md: Bug hunt (#20731) of a shop whose suppliers send straight to the buyer: supplier stock in the stock value, cost of units refunded before sending, what read clean, what is missing
 - commerce/tax-automatic-rules.md: Automatic tax as built (2026.11.0): which files hold each part, the rules every part keeps, what was settled and what was left out (scheduled TEDB read, rate confirmation, gross prices, US sales tax)
 - commerce/tax-eu-standard-rate.md: Rates by the buyer's country (Site Settings › Commerce, beside Tax): an EU buyer in no tax zone pays their state's standard VAT rate; the dated list, its source, who follows
+- commerce/tax-report-orders.md: The Tax Report (Commerce, tax_report.php): tax charged and given back over the orders by country, tax name and rate, for GST and QST returns; which orders, which day a refund stands on, CSV, speed
+- commerce/tax-report-refunds.md: Which refunds the Tax Report takes off and on which day: a refund by lines or by money, a refund of 0 on an unpaid order, a payment voided or marked refunded, why a return invoice is not read
 - commerce/three-decimal-currencies.md: The seven currencies counted in thousandths (BHD, IQD, JOD, KWD, LYD, OMR, TND) keep amounts to two decimals, print three (1.250) and refuse a typed third decimal other than 0
 - commerce/tiktok-shop-package-change.md: A TikTok Shop package whose id changes after import (a package given later, a split) comes back from the pull cancelled and its order is cancelled; a combine is a known gap (#13096)
 - commerce/tiktok-shop-privacy-rule.md: Privacy centre rule "TikTok Shop orders" (tiktok_shop_orders, off, 30 days at most) built on Amazon's; a revoked authorization starts nothing
@@ -2651,6 +2658,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/mail-queue-list-hunt.md: First bug hunt of includes/fn/mail_queue_list.php (2026-12-19): the unknown-outcome delete question fixed, what read clean, which parts no screen draws any more
 - core/mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else
 - core/mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a)
+- core/merged-contact-bookings.md: A booking made with the address of a contact that was merged away belongs to the contact that stays: whose it is, the limits, who asks, the personal data request, speed (#24045)
 - core/merged-contact-followed.md: A personal data request with the address of a contact that was merged away follows the merge to the contact that was kept; what is taken with the same name and with another, how long it lasts, speed
 - core/newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open
 - core/number-names-counted.md: "A record that carries another person's name is never taken by the phone number alone in a personal data export or erasure; what the tick, a retention rule and a WhatsApp profile name do"
@@ -2709,6 +2717,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/submission-file-translation-texts.md: The texts of a picture that belongs to a submission (translation store, owner type file) are read by whoever may read the file, and leave the store when the file is deleted
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
 - core/tied-record-goes-by-owner.md: A personal data request or retention rule never takes a record tied to another living contact or account by an address or number alone, also when one contact has it
+- core/tied-record-is-a-sign.md: An address or a phone number counts as shared in a personal data request when a record of it is tied to another living contact or account with another name; what is no sign, where it is read
 - core/translation-record-earlier-wordings.md: What the translation store keeps of a form record's answer that is edited several times or emptied: the present wording and the one before it; which function drops the rest, and what it costs
 - core/translation-record-texts.md: When a form record's texts and their translations leave the translation store (record delete, field or widget switched out, field delete, privacy erase), the one function that does it, and what stays
 - core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
@@ -3061,6 +3070,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-credit-owed.md: What an ERP account owes as its credit limit weighs it, erp_credit_owed(): the balance without the deposits to be given back; every place that asks, the two figures on Edit Account (#20387)
 - erp/erp-credit-paid-orders.md: A paid order and the ERP credit limit: its open invoice without a receipt does not weigh (#23287), nor a paid order without an invoice (#23047); how money on the account is not counted twice
 - erp/erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask
+- erp/erp-edoc-lira-rate.md: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose home currency is not the lira: where it comes from, its day, when the document is refused, what the record of the sending says
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-exchange-receipt-follows.md: An exchange order follows the buyer's receipts on its ERP invoice: a part lowers what is asked, the difference paid is recorded, a cancelled receipt asks again; bank line match
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
@@ -3079,6 +3089,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
 - erp/erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it
 - erp/erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left
+- erp/erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
 - erp/erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it
 - erp/erp-named-tax-parts.md: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows
 - erp/erp-next-number-typed.md: "The Next invoice number box in Site Settings › Accounting › Documents: a firm moving in mid-year keeps its own invoice numbers; when it locks, what it refuses, a first invoice at the same moment"
@@ -3089,6 +3100,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-opening-lines-day.md: The day an account's opening balance in lines is booked on is corrected for all lines at once (Opening balances, "In lines", "Opening day"; API opening_date): refusals, the rate, the log, reminders
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-line-event-date.md: The invoice made from an order names the event and its date in the line's description (#22818): in which words and language, what gives way when it is too long, what each accounting service receives
+- erp/erp-order-other-person.md: An order that names another person than its customer's card, without a company: the automatic invoice waits, the documents card says why and shows both names, bell and log no name (#24009, #24028)
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
 - erp/erp-order-paid-invoice-open.md: What My Invoices, the overdue figures, the late fee and the invoice's payment method say of an order that is paid while its invoice waits for the receipt, and of an order paid at the door
 - erp/erp-order-profit-break-even-bell.md: Break-even price per product and channel and the "Sold at a loss" bell (#10736): the formula, the 90 and 30 days, once per product and channel, the state in config_text, where each is shown
@@ -3148,6 +3160,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/erp-zero-price-asked.md: Issuing an ERP invoice with a line that comes to 0.00 is refused until the person says yes: which lines, form, repeat, API (confirm_zero_price), what is not asked
+- erp/invoice-several-orders-service-money.md: Which receipt on an invoice of several orders is the money a payment service took for one of them: one measure for the order's ERP card and for all that asks the customer; known limits
 - erp/invoice-several-orders.md: Which orders an invoice stands for (includes/erp/invoice_orders.php): on its header or on its lines (erp_invoice_items.order_id), when it is typed, how an order on a shared invoice is paid
 - erp/invoice-several-overview.md: One invoice for several orders, start file: what it is, the decisions that bind it, its parts by their screens, which file holds what, what was left out, how a new reader is added
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
@@ -3536,6 +3549,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it
 - ui/panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the 34px avatar itself, no quick note below 576px, Ask the assistant from 360px, why, the test
 - ui/panel-zoom-and-landmarks.md: The panel can be pinch zoomed except the Page Design Studio: what each surface with a gesture of its own does about it, and the names of the panel shell's landmarks
+- ui/pg-chips.md: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208): the box drawn after the hidden input, silent fill, change back into the input, the translated Remove label, init timing
 - ui/phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens
 - ui/picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
@@ -3585,6 +3599,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-maintenance-scan-ways.md: Maintenance scan Problems line ways out: "Open the setting" in the dialog, "Open Software Update", Backups, Database Engine; the list under a line; visitor records trimmed in place; dashboard links
 - ui/settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids
 - ui/settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the rows in order, each row's line and pill, the Sales watch card of its own, what stayed (ids, names, the save)
+- ui/settings-modal-autofill-restore.md: Settings defence against password-manager fills, dialog and page screens: hold/sweep restore, the gesture rule pgSettingsFill.owns(), patrol polling, the notice naming fields (#13020).
 - ui/settings-modal-layout.md: Settings modal layout and CSS pitfalls: three sizes, min-height 0 scroll chain, dialog margin height, dvh, phone fullscreen width, drawer visibility.
 - ui/settings-modal-save-place.md: After a save the Site Settings dialog keeps the form's scroll and each tab's open row, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751)
 - ui/settings-pane-later-parts.md: Assistants and agents pane made light: an agent drawer's Requests read when it opens (settings_pane.php?part=), provider keys read once; figures before and after, what is left
@@ -3651,7 +3666,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-inflight-request-cap.md: waf_inflight_* concurrent request cap on sensitive scripts: limit, 429 rule concurrent (no offence), file slots under data/temp, 120 s dead slot, fail-open, monitor mode.
 - waf/waf-kill-switch-and-monitor-mode.md: waf_enabled=0 stops everything (absolute kill switch), monitor mode guarantee in waf_deny(), hand-written bans apply in every mode, automatic bans not in Monitor mode.
 - waf/waf-log-request-url-masking.md: Firewall log request_url keeps path and names, credential values become * (waf_mask_request_url(), waf_credential_params(), per-script short names) (#11778)
-- waf/waf-path-exemption-and-robots.md: An excluded path skips the inspections, never the IP lists; waf_is_excluded() matches the resolved script path only; robots.txt, .well-known/ and health.php skip the bot policy.
+- waf/waf-path-exemption-and-robots.md: Firewall "Excluded paths": what an entry is matched against (the running script; a page address from the site's root), what it skips; robots.txt, .well-known/, health.php skip the bot policy.
 - waf/waf-scan-spares-staff.md: Whom the firewall's content scan and global limit spare - staff (waf_user_is_staff()), not every signed-in person; what the question costs and who is not staff for it.
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
@@ -4091,8 +4106,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list
+- workspace/site-keeper-sources-own-address.md: Site keeper: which address may stand under "Sources" of an article - a news item's own, not the feed or list it stood in; what the refusal gives the run, and what the check cannot tell
 - workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run
+- workspace/site-keeper-twins.md: No second article of the Site keeper beside its own draft, proposal or page, nor from the same news addresses; a draft of somebody else stops nothing; which titles a run is told
 - workspace/site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos
 - workspace/site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose
 - workspace/site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go
@@ -4217,6 +4234,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
 - workspace/workspace-flows-assist-area-keys.md: The fourteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
 - workspace/workspace-flows-assist-deciders-api.md: A change of an assistant's job approved over the site API is decided as in the panel: one function for both doors, in whose name the record is checked, what a refusal says, can_apply and can_dismiss
+- workspace/workspace-flows-assist-deciders-told.md: The "Chosen people" of a flow's assistant box are told that a job waits for them: one bell line a job (inbox kind assist_decide), and the Assistant card and my-day count it
 - workspace/workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first
 - workspace/workspace-flows-assist-form-new.md: Creating forms area of the assistant box: kind form_new (a draft page holding one Custom Form block), tool propose_form, its checks, who applies, undo while no record, the new form's drawer
 - workspace/workspace-flows-assist-job-read.md: GET /workspace/assist-jobs/{id}, an assistant box's job read (state, progress, log, questions, tokens); assist on a run step; job_id on WorkspaceChange and its list filter

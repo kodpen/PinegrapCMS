@@ -10,6 +10,7 @@ description: The order card's "Refund of the money" step counts what is owed in 
 
 ## And money in another currency than the invoice's?
 - A payment back from a till in another currency counts at the rate of its own day (`erp_fx_rate_for()`), the invoice's rate where none is recorded. What the rounding of a home cent hides in a small currency (JPY) is not owed.
+- It counts in whole units of a currency without decimals (`erp_fx_units_of_home()`, #24033): $7.77 is ¥1,166. Before, the step asked for ¥12,234.50, which no bank sends.
 - All of the money came in one other currency (112.00 USD for an invoice of 100.00 EUR, an old allocation or a receipt tied to the order): it is asked for in that one, and a part return gives back the same share of it.
 - The guess from the account's credit is the credit in the invoice's currency; without one the home currency credit, as before.
 - A refund given as store credit reads the money with the same functions: `erp-store-credit-other-currency.md`.

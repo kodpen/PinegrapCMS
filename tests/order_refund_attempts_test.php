@@ -341,6 +341,79 @@ function test_refund_attempt_and_the_services_message()
 	pg_assert_same($outcome, pg_payment_notify_open_attempt($outcome, null), 'nothing is said of it without one');
 }
 
+function test_refund_attempt_given_back_in_part()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 180, 180, array(180), '180'), array($run['short']['ok'], $run['short']['cents'], $run['short']['refunded'], $run['short']['amounts'], $run['short']['row']['amount']), 'what the service gave back is booked, not what was asked');
+	pg_assert_contains('lines:11=1,12=1,13=1', $run['short']['notes'][0], 'for the lines chosen');
+	pg_assert_contains('can be refunded again', $run['short']['text']);
+	pg_assert_same('', $run['not_short']);
+	pg_assert_same(array(0, 180), array($run['short_came_back'], $run['short_again']['refunded']), 'and it comes back and goes again as that sum');
+}
+
+function test_order_refund_given_sum()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+	$given = function ($said, $step = 1) { return pg_order_refund_given(4330, $said, $step); };
+	pg_assert_same(array(2165, 4329, 4330, 4330), array_map($given, array(2165, 4329, 4330, 9999)));
+	pg_assert_same(array(4330, 4330, 4330), array_map($given, array(null, 0, -5)), 'a service that names no sum gave what was asked');
+	pg_assert_same(array(4330, 4200), array($given(4300, 100), $given(4200, 100)), 'the part of a yen no service counts is no difference');
+}
+
+function test_refund_attempt_whose_order_is_cancelled_meanwhile_leaves_no_gift_card()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('refused', 'unclear', 'died') as $how) {
+		pg_assert_same(array(), array_values(array_filter($run['meanwhile'][$how]['cards'], function ($days) { return ($days === '') || ($days >= 0); })), $how . ': no card of a cancelled order can be spent');
+	}
+
+	pg_assert_contains('because order #1005 was cancelled. Its expiration date was', implode('', $run['meanwhile']['refused']['card_notes']), 'a restore reads the day it had');
+}
+
+function test_refund_whose_order_is_cancelled_before_the_service_answers()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	$whole = $run['meanwhile']['whole'];
+	pg_assert_same(array(9000, 'refunded', array()), array($whole['refunded'], $whole['refund_status'], $whole['cancels']), 'all of it is back: the cancelled order asks for no refund');
+	pg_assert_same(array(null, 1), array($whole['followed']['cancelled'], count($whole['mails'])), 'and the buyer hears of the money, which the cancellation\'s e-mail could not tell');
+
+	$part = $run['meanwhile']['part'];
+	pg_assert_same(array(300, 'manual_required', 1), array($part['refunded'], $part['refund_status'], count($part['mails'])), 'the rest of a part is still owed');
+	pg_assert_same(array(false, false), array(strpos((string) $part['notes'][0], 'Reward points'), strpos((string) $whole['notes'][0], 'Reward points')), 'the cancellation took the rest back already');
+}
+
+function test_refund_sent_again_that_gives_the_last_money_back_cancels_the_order()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('again_last', 'again_last_settled') as $how) {
+		pg_assert_same(array(9000, 'cancelled', 1), array($run[$how]['refunded'], $run[$how]['status'], count($run[$how]['cancels'])), $how . ': as every refund of all that is left');
+	}
+
+	pg_assert_same(array(7000, 'complete'), array($run['again_last_short']['refunded'], $run['again_last_short']['status']), 'money is left');
+	pg_assert_same(array(), $run['again']['cancels'], 'a part sent again cancels nothing');
+}
+
 function test_refund_of_a_void_leaves_the_part_gift_cards_paid_owed()
 {
 	$run = order_refund_attempts_test_run();
@@ -411,7 +484,7 @@ function test_refund_of_all_that_was_owed_ends_the_wait_of_an_order_cancelled_me
 	$run = order_refund_attempts_test_run();
 
 	if ($run !== null) {
-		pg_assert_same(array(9000, 'refunded', 're'), $run['cancelled_while_sent']['all'], 'nothing is owed any more');
+		pg_assert_same(array(9000, 'refunded', 're'), $run['cancelled_while_sent']['all'], 'nothing is owed any more, also where the cancellation writes its wait last');
 		pg_assert_same(array(100, 'manual_required', ''), $run['cancelled_while_sent']['part'], 'the rest still is');
 	}
 

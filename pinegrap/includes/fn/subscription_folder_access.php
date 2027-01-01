@@ -47,7 +47,7 @@ function pg_subscription_folder_access_over($row)
 function pg_subscription_folder_access_sql($where)
 {
     return "SELECT s.id, s.order_id, s.order_item_id, s.status, s.created_at,
-            oi.recurring_number_of_payments, oi.recurring_start_date,
+            oi.product_id AS first_product_id, oi.recurring_number_of_payments, oi.recurring_start_date,
             (SELECT COUNT(*) FROM subscription_events AS e WHERE (e.subscription_id = s.id) AND (e.kind = 'renewed')) AS renewed_count
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
@@ -57,7 +57,8 @@ function pg_subscription_folder_access_sql($where)
 /**
  * The order lines whose access ended with their subscription: lines without
  * days, of the first order or of a renewal, whose subscription is over
- * (pg_subscription_folder_access_over()).
+ * (pg_subscription_folder_access_over()) or was charged with another product
+ * since (pg_subscription_folder_access_left()).
  *
  * @param array $lines    rows: order_item_id, private_days, order_id
  * @param int   $order_id the order of lines that do not name theirs
@@ -87,19 +88,29 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
         $renewals[(int) $event['subscription_id']][] = (int) $event['order_id'];
     }
 
-    $rows = (array) db_items(pg_subscription_folder_access_sql("(s.status = 'ended') AND ((s.order_item_id IN (" . implode(', ', $items) . "))"
-        . ($renewals ? " OR (s.id IN (" . implode(', ', array_keys($renewals)) . "))" : '') . ')'));
+    $rows = (array) db_items(pg_subscription_folder_access_sql("(s.order_item_id IN (" . implode(', ', $items) . "))"
+        . ($renewals ? " OR (s.id IN (" . implode(', ', array_keys($renewals)) . "))" : '')));
     $ended = array();
 
+    if ($rows === array()) {
+        return $ended;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
+    $charged = pg_subscription_folder_access_charged(array_column($rows, 'id'));
+
     foreach ($rows as $row) {
-        if (!pg_subscription_folder_access_over($row)) {
-            continue;
+        $over = pg_subscription_folder_access_over($row);
+        $left = pg_subscription_folder_access_left($row, $charged[(int) $row['id']] ?? array());
+
+        if ($over || isset($left[(int) $row['order_id']])) {
+            $ended[(int) $row['order_item_id']] = true;
         }
 
-        $ended[(int) $row['order_item_id']] = true;
-
         foreach ($renewals[(int) $row['id']] ?? array() as $renewal_id) {
-            $ended += array_fill_keys($orders[$renewal_id], true);
+            if ($over || isset($left[$renewal_id])) {
+                $ended += array_fill_keys($orders[$renewal_id], true);
+            }
         }
     }
 
@@ -124,8 +135,7 @@ function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0
 
 /**
  * Closes the folders a subscription that just ended gave its buyer, called
- * once by the write that ended it. What a cancelled or refunded order no
- * longer gave, and the store's private folder every order opens, are left.
+ * once by the write that ended it (pg_subscription_folder_access_close()).
  *
  * @param int $id the subscription, written as ended already
  * @return int the folders closed or shortened
@@ -138,41 +148,63 @@ function pg_subscription_folder_access_end($id)
         return 0;
     }
 
-    $orders = db_items("SELECT id, user_id, order_number FROM orders
-        WHERE (status NOT IN ('incomplete', 'cancelled'))
-            AND ((id = '" . (int) $row['order_id'] . "')
-                OR (id IN (SELECT order_id FROM subscription_events WHERE (subscription_id = '" . (int) $id . "') AND (kind = 'renewed'))))
-        ORDER BY id ASC");
-    $done = array();
-    $changed = 0;
+    return count(pg_subscription_folder_access_close($row, array_merge(array((int) $row['order_id']),
+        array_map('intval', array_column((array) db_items("SELECT order_id FROM subscription_events WHERE (subscription_id = '" . (int) $id . "') AND (kind = 'renewed')"), 'order_id')))));
+}
 
-    foreach (is_array($orders) ? $orders : array() as $order) {
+/**
+ * The folders a subscription's line gave with these orders, each once. What a
+ * cancelled or refunded order no longer gave, and the store's private folder
+ * every order opens, are left out.
+ *
+ * @param array $row       order_id and order_item_id, the first order's line
+ * @param int[] $order_ids the first order or renewal orders
+ * @return array[] user_id, folder and order (id, user_id, order_number)
+ */
+function pg_subscription_folder_access_gave($row, array $order_ids)
+{
+    $gave = array();
+
+    foreach ((array) db_items("SELECT id, user_id, order_number FROM orders
+        WHERE (status NOT IN ('incomplete', 'cancelled')) AND (id IN (" . implode(', ', $order_ids) . "))
+        ORDER BY id ASC") as $order) {
         $user_id = pg_order_rights_user_id($order);
 
-        if ($user_id <= 0) {
-            continue;
-        }
-
-        foreach (pg_order_folder_access_lines($order['id']) as $line) {
+        foreach (($user_id > 0) ? pg_order_folder_access_lines($order['id']) : array() as $line) {
             $folder = (int) $line['private_folder'];
 
             // Beside the subscription's line the first order may hold others.
-            if (((int) $line['quantity'] <= 0) || ((int) $line['private_days'] > 0) || ($folder <= 0) || ($folder === (int) ECOMMERCE_PRIVATE_FOLDER_ID)
-                || isset($done[$user_id][$folder])
-                || (((int) $order['id'] === (int) $row['order_id']) && ((int) $line['order_item_id'] !== (int) $row['order_item_id']))) {
-                continue;
-            }
-
-            $done[$user_id][$folder] = true;
-
-            if (pg_order_folder_access_profile_ended($user_id, $folder, $order['id'])) {
-                $changed++;
-                log_activity(pg_log_lang(array(
-                    'string' => 'Private folder access granted by order #{var:1} taken back.',
-                    'vars'   => array(pg_order_log_number($order)))));
+            if (((int) $line['quantity'] > 0) && ((int) $line['private_days'] <= 0) && ($folder > 0) && ($folder !== (int) ECOMMERCE_PRIVATE_FOLDER_ID)
+                && (((int) $order['id'] !== (int) $row['order_id']) || ((int) $line['order_item_id'] === (int) $row['order_item_id']))) {
+                $gave += array($user_id . '-' . $folder => array('user_id' => $user_id, 'folder' => $folder, 'order' => $order));
             }
         }
     }
 
-    return $changed;
+    return array_values($gave);
+}
+
+/**
+ * Closes the folders a subscription's line gave with these orders. The lines
+ * count for nothing any more when it is called
+ * (pg_subscription_folder_access_ended_lines()).
+ *
+ * @param array $row       order_id and order_item_id, the first order's line
+ * @param int[] $order_ids the first order or renewal orders
+ * @return int[] the folders closed or shortened
+ */
+function pg_subscription_folder_access_close($row, array $order_ids)
+{
+    $closed = array();
+
+    foreach (pg_subscription_folder_access_gave($row, $order_ids) as $given) {
+        if (pg_order_folder_access_profile_ended($given['user_id'], $given['folder'], $given['order']['id'])) {
+            $closed[] = $given['folder'];
+            log_activity(pg_log_lang(array(
+                'string' => 'Private folder access granted by order #{var:1} taken back.',
+                'vars'   => array(pg_order_log_number($given['order'])))));
+        }
+    }
+
+    return $closed;
 }

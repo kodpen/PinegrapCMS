@@ -100,6 +100,34 @@ function test_order_refund_lines_their_sum_may_be_lowered()
 	pg_assert_same(array('', 0, 2, 'complete'), array($run['free_sale']['code'], $run['free_sale']['cents'], $run['free_sale']['waits'], $run['free_sale']['status']), 'a unit of a sale of 0 comes off with 0');
 }
 
+function test_order_refund_lines_are_counted_in_whole_units()
+{
+	if (!($run = order_refund_lines_test_run())) {
+		return;
+	}
+
+	foreach (array('service', 'till') as $way) {
+		$story = $run[$way];
+
+		pg_assert_same(array('lines_refused', 0, array(), 0), array($story['half_a_unit']['code'], $story['half_a_unit']['refunded'], $story['half_a_unit']['rows'], $story['half_a_unit']['asked']), $way . ': the money of half a unit would leave the whole unit waiting');
+		pg_assert_same(array('', 500), array($story['half_the_shipping']['code'], $story['half_the_shipping']['refunded']), $way . ': half the shipping may go back');
+	}
+}
+
+function test_order_refund_lines_one_by_one_come_to_the_whole()
+{
+	if (!($run = order_refund_lines_test_run())) {
+		return;
+	}
+
+	foreach (array('service', 'till') as $way) {
+		$steps = $run[$way]['to_the_cent'];
+
+		pg_assert_same(22298, array_sum(array_column($steps, 'cents')), $way . ': no cent is left behind');
+		pg_assert_same(array('complete', 'complete', 'cancelled'), array_column($steps, 'status'), $way . ': and the last unit closes the sale');
+	}
+}
+
 function test_order_refund_lines_who_and_which_order()
 {
 	if (!($run = order_refund_lines_test_run())) {

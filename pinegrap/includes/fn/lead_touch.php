@@ -182,6 +182,8 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $account_ids = pg_schema_has('erp_accounts', 'contact_id') ? pg_contact_account_all($contact_id) : array();
 
     return $account_ids
@@ -439,6 +441,8 @@ function pg_lead_repair_rows(array $contact_ids)
     }
 
     if (pg_schema_has('erp_accounts', 'contact_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
         $accounts = array();
 
         foreach (pg_contact_accounts_all($contact_ids) as $number => $ids) {
@@ -541,6 +545,8 @@ function pg_lead_became_invoice($invoice_id)
     if (!function_exists('pg_lead_ready') || !pg_lead_ready() || !pg_schema_has('erp_accounts', 'contact_id')) {
         return 'not_ready';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $contact_id = pg_contact_of_account((int) db_value("SELECT account_id FROM erp_invoices
         WHERE id = '" . (int) $invoice_id . "' AND direction = 'sales' AND doc_type = 'invoice'"));
@@ -752,6 +758,23 @@ function pg_lead_customer_orders(array $rows)
 }
 
 /**
+ * pg_customer_value_order_counts() of the orders table in SQL, on the amount
+ * pg_lead_customer_orders() reads: an order credited in full on its return
+ * invoices counts as little as one refunded in full.
+ *
+ * @param bool|null $has_returned as pg_customer_value_order_back_sql() takes it
+ * @return string
+ */
+function pg_lead_order_counts_sql($has_returned = null)
+{
+    $back = pg_customer_value_order_back_sql('orders', pg_schema_has('orders', 'refunded_amount'), $has_returned);
+
+    return "orders.status IN ('complete', 'exported')"
+        . (pg_schema_has('orders', 'cancelled_at') ? " AND COALESCE(orders.cancelled_at, 0) = 0" : '')
+        . ' AND (' . $back . ' <= 0 OR ' . $back . ' < orders.total)';
+}
+
+/**
  * The lead and customer rows of a period with the touch's visit, each
  * contact's earliest row of a kind only (a merge moves both contacts' rows
  * to the one kept, and a contact becomes a lead or a customer once): its
@@ -788,9 +811,8 @@ function pg_lead_sources_read($from, $to, $touch)
     $another = $given ? " AND NOT ((" . pg_contact_since_older('e.contact_id', 'e.at', $given) . ") AND NOT (" . pg_contact_since_older('j.contact_id', 'j.at', $given) . "))" : '';
 
     if ($commerce) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
-        $counted = pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount'));
+        $counted = pg_lead_order_counts_sql();
         $earlier = " OR (j.kind = " . $customer . " AND j.detail = 'order' AND j.at < '" . $from . "'
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = j.ref_id AND NOT (" . $counted . "))
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . pg_order_own_sale_sql() . "

@@ -299,7 +299,8 @@ function ws_flow_mail_group_refusal($run)
  * sender, the ^^fields^^ to fill, those of the record that started the run
  * among them (ws_flow_mail_family(), before a start value of the same name),
  * the record for a page's PHP, the address to withdraw from the order at
- * (pg_withdrawal_flow_url()). Each is given to ws_scheduled_do() in the
+ * (pg_withdrawal_flow_url()), the touch a reminder of a left cart leaves
+ * (pg_cart_recovery_flow_mail()). Each is given to ws_scheduled_do() in the
  * action; not_due says why the box sends nothing.
  *
  * @param array  $action  the filled action
@@ -314,6 +315,7 @@ function ws_flow_mail_group_refusal($run)
 function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $person)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
 
     $email = (string) ($person['email'] ?? '');
     $contact = ($email !== '') ? ws_flow_mail_contact((int) ($person['contact_id'] ?? 0), $email) : null;
@@ -322,6 +324,7 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action['fields'] = ws_flow_mail_fields(is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array(), $contact);
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
     $action['withdrawal_url'] = pg_withdrawal_flow_url((array) $run, $run ? ws_flow_run_context($run) : array(), $email, (string) ($action['sender']['bcc'] ?? '') !== '', time());
+    $action['recovery'] = $run ? pg_cart_recovery_flow_mail(ws_flow_run_context($run), (int) ($run['flow_id'] ?? 0), (array) $config) : array();
     $action += array_intersect_key((array) $person, array('language' => true));
 
     $family = ws_flow_mail_family($action, $owner, $run, (array) $person, time());

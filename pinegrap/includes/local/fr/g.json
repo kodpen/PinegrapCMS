@@ -812,6 +812,7 @@
     "Goods": "Biens",
     "Goods and toys": "Produits et jouets",
     "Goods came back with no refund, and no return invoice takes them off the customer's account yet. The return form comes up with them.": "Des marchandises sont revenues sans remboursement, et aucune facture de retour ne les retire encore du compte du client. Le formulaire de retour s’ouvre avec elles.",
+    "Goods credited by a return invoice alone, with no refund recorded on the order, are not taken off here; the VAT report in Accounting takes them off.": "La marchandise créditée par une seule facture de retour, sans remboursement enregistré sur la commande, n’est pas déduite ici ; le Rapport de TVA de la Comptabilité la déduit.",
     "Goods delivered in the country of the seller are charged VAT.": "Les biens livrés dans le pays du vendeur sont soumis à la TVA.",
     "Goods exchanged for others count as refunded on the day the exchange order was made. A cancelled exchange counts nowhere, not in a period you filed either.": "La marchandise échangée compte comme remboursée le jour où la commande d’échange a été créée. Un échange annulé ne compte nulle part, pas non plus dans une période que vous avez déclarée.",
     "Goods for an address": "Marchandise pour une adresse",

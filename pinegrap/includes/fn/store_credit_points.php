@@ -882,11 +882,26 @@ function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $
 }
 
 /**
+ * Whether an order is a counter sale that came to its customer with a contact
+ * merge: it was made to a contact without an account and gave nobody points.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_credit_points_merged($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+
+    return !empty(pg_order_came_with_merge($order_id)['local']);
+}
+
+/**
  * A cancellation takes back the reward points of the order's units no
  * refunded return and no refund by lines on the order screen counted yet
  * (pg_credit_points_of_cancel()), and records on the order what it took
  * (pg_credit_points_record_note()). While that record is open nothing is
- * taken again. A cart (never completed) and a guest order gave none.
+ * taken again. A cart (never completed) and a guest order gave none, nor did
+ * a counter sale that came with a contact merge.
  *
  * @param array $order  id, user_id, status (before the cancellation),
  *                      order_number
@@ -900,7 +915,7 @@ function pg_credit_points_order_cancelled(array $order)
     // operator (pg_order_rights_user_id()).
     $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_order_rights_user_id($order) : 0;
 
-    if ($user_id <= 0) {
+    if (($user_id <= 0) || pg_credit_points_merged($order['id'])) {
         return $none;
     }
 
@@ -1271,7 +1286,8 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
     $order = db_item("SELECT id, user_id, status, order_number FROM orders WHERE id = '" . (int) $order_id . "'");
     $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
 
-    if (($user_id <= 0) || ((string) $order['status'] === 'incomplete') || (((string) $order['status'] === 'cancelled') && ($return === null))) {
+    if (($user_id <= 0) || ((string) $order['status'] === 'incomplete') || (((string) $order['status'] === 'cancelled') && ($return === null))
+        || pg_credit_points_merged($order['id'])) {
         return $none;
     }
 

@@ -435,7 +435,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
  * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
- * A check of the VAT id is the shop's own matter and no last event.
+ * A check of the VAT id and a folder closed with a renewal are the shop's own
+ * matter and no last event.
  * The number of queries does not grow with the rows.
  *
  * @param int $user_id
@@ -449,6 +450,8 @@ function pg_subscription_customer_rows($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -468,7 +471,7 @@ function pg_subscription_customer_rows($user_id)
     }
 
     $ids = array_column($rows, 'id');
-    $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
+    $last = pg_subscription_last_events($ids, "kind NOT IN ('vat_check', 'folder_closed')");
     $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);
@@ -599,6 +602,8 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {

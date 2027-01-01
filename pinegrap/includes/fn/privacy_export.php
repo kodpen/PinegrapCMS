@@ -965,6 +965,14 @@ function pg_privacy_export_find(array $input)
     // holds: whoever had the address before may have left it.
     $names = pg_privacy_merged_names(pg_privacy_address_names($found['person']['emails']), $merges['merged']);
     $named = array_values($contacts);
+    // And a record of the address tied to somebody with another address now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+    $signs = pg_privacy_address_signs($found['person']['emails'], array('contact_ids' => array_map('intval', array_keys($contacts)), 'user_ids' => array_map('intval', array_keys($users)))
+        + pg_privacy_whose(array('contacts' => $contacts) + array_diff_key($found, array('meant' => 1))));
+
+    foreach ($signs as $name => $sign) {
+        $names[$name] = array('name' => $names[$name]['name'] ?? $sign['name'], 'emails' => array_values(array_unique(array_merge($names[$name]['emails'] ?? array(), $sign['emails']))), 'counts' => true, 'tied' => true);
+    }
 
     foreach ($names as $one) {
         $named[] = array('first_name' => $one['counts'] ? $one['name'] : '');
@@ -972,7 +980,7 @@ function pg_privacy_export_find(array $input)
 
     $kept = pg_privacy_merged_kept(pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails'])), $merges['merged']);
 
-    if (($kept === null) && !pg_privacy_people_shared($named)) {
+    if (($kept === null) && !$signs && !pg_privacy_people_shared($named)) {
         return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
     }
 
@@ -984,6 +992,7 @@ function pg_privacy_export_find(array $input)
     $seed = pg_privacy_export_seed($input);
     $led = array('merged_found' => $found['merged_found']);
     $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts, 'merged' => $merges['merged']), $seed, $input, $kept, $names) + $led;
+    $found = pg_privacy_merged_emails($found, $merges['merged_emails']);
     $found = pg_privacy_merged_rows(pg_privacy_old_add($found, $lines, $held), $merges['merged'], $held);
 
     return pg_privacy_people_with_numbers($found, $input, $names);

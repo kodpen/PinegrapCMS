@@ -327,4 +327,24 @@ site($records + array('contacts' => array($bora), 'audit_log' => array()));
 $out['no_line'] = take($of_ada);
 $out['no_line_bora'] = take($of_bora);
 
+// Records that carry only the address the merged contact had, asked from the
+// kept one of the same name; then somebody else has that address, and then
+// the kept one's own address is shared.
+$alone = array(
+	'orders' => array(order(31, 0, '', 'ada@example.com'), order(32, 0, 'Ada', 'ada@example.com'), order(33, 0, '', 'ada.new@example.com'), order(34, 9, '', 'eda@example.com')),
+	'waiting_tickets' => array(array('id' => 81, 'name' => '', 'email' => 'ada@example.com', 'contact_id' => 0, 'joined_at' => 500)),
+);
+$deniz_new = contact(7, 'Deniz', 'Er', 'ada.new@example.com');
+site($alone + array('contacts' => array($same, $other), 'audit_log' => $merged));
+$out['old_address'] = take(array('contact_id' => 2));
+$out['old_address_typed'] = take(array('email' => 'ada.new@example.com'));
+site($alone + array('contacts' => array($same, $other, $deniz), 'audit_log' => $merged));
+$out['old_address_given'] = take(array('contact_id' => 2));
+$out['old_address_given_ada'] = take(array('contact_id' => 2, 'people' => tick('Ada Ak')));
+site($alone + array('contacts' => array($same, $other, $deniz_new), 'audit_log' => $merged));
+$out['old_address_shared'] = take(array('contact_id' => 2, 'people' => tick('Ada Ak')));
+$out['old_address_deniz'] = take(array('contact_id' => 7, 'people' => tick('Deniz Er')));
+site($alone + array('contacts' => array($same, $other, contact(6, 'Ada', 'Ak', 'ada@example.com')), 'audit_log' => $merged));
+$out['old_address_twice'] = take(array('contact_id' => 2));
+
 echo json_encode($out);

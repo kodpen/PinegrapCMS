@@ -201,6 +201,17 @@ function pg_order_refund_plan($order_id, array $ask)
             return $refuse('lines_refused', $plan['by_lines']['error'], 'lines');
         }
 
+        $part = pg_order_refund_lines_part_refusal($plan['source'], (array) $plan['by_lines']['quantities']);
+
+        if ($part !== '') {
+            return $refuse('lines_refused', $part, 'lines');
+        }
+
+        // With the ERP on the sum is the return invoice's.
+        if ($lines_free) {
+            $plan['by_lines'] = pg_order_refund_lines_worth($plan['source'], $plan['by_lines']);
+        }
+
         // The gift cards these lines sold stop with the refund; one that
         // was used keeps its line from being refunded.
         $plan['units'] = pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']);
@@ -319,7 +330,9 @@ function pg_order_refund_remaining(array $order)
  *               service gave no clear answer: it may have sent the money, and
  *               nothing is booked until the attempt is settled), attempt (the
  *               row the refund was written down as), reference (the service's),
- *               refunded_total (after this refund) and stock_put_back (units;
+ *               asked (minor units sent to the service, above cents where
+ *               it gave back less), refunded_total (after this refund) and
+ *               stock_put_back (units;
  *               those of a refund that cancels the order are in the
  *               cancellation's answer); a refusal by the
  *               service has the code 'refused' or 'unclear'
@@ -409,6 +422,15 @@ function pg_order_refund_send_locked(array $plan, array $ask, $log_user)
         return array('ok' => false, 'code' => $answer['unclear'] ? 'unclear' : 'refused', 'unclear' => (bool) $answer['unclear'], 'error' => (string) $answer['error']) + $plan;
     }
 
+    // The money that went back is what is booked and told; the rest of what
+    // was asked for stays refundable, as with lines whose sum was lowered.
+    $plan['asked'] = (int) $plan['cents'];
+    $plan['cents'] = pg_order_refund_given($plan['asked'], $answer['amount'] ?? null, pg_order_money_step($order_id));
+
+    if (is_array($plan['attempt'])) {
+        $plan['attempt'] = pg_refund_attempt_given($plan['attempt'], $plan['cents']);
+    }
+
     return pg_order_refund_book($plan, (string) $answer['refund_reference'], array('by' => '', 'user_id' => 0, 'message' => ''), $log_user);
 }
 
@@ -432,6 +454,8 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     $order_id = (int) $plan['order']['id'];
     $plan['reference'] = (string) $reference;
     $plan['settled'] = (string) $how['by'];
+    // Somebody may have cancelled the order while the service was asked.
+    $plan['order']['status'] = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
     // A cancelled order gave everything back already: its money alone is
     // booked, with the lines noted.
     $stays = ((string) $plan['order']['status'] !== 'cancelled');
@@ -616,6 +640,12 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
                 ? 'Recorded {var:1} {var:2} as refunded for order #{var:3}: that refund had got no clear answer and the payment service said later that the money went out. Nothing was sent again.'
                 : 'Refunded {var:1} {var:2} for order #{var:3}.'),
         'vars' => array(pg_format_number($done['cents'] / 100, pg_money_decimals($done['cents'] / 100, $currency)), $currency, pg_order_log_number($order)))), $log_user);
+    $short = pg_order_refund_short_text($done);
+
+    if ($short !== '') {
+        log_activity('#' . pg_order_log_number($order) . ': ' . $short, $log_user);
+    }
+
     pg_refund_elsewhere_log(pg_order_log_number($order), $done['elsewhere'], $log_user);
 
     $cancelled = null;
@@ -627,8 +657,9 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
         }, true, (int) $user_id, false, $done['put_stock_back'] ?? null, null, null, $cancel_booking);
     }
 
-    // Somebody cancelled the order while this refund was on its way.
-    if (is_array($cancelled) && ($cancelled['status'] === 'already')) {
+    // Somebody cancelled the order while this refund was on its way: that
+    // cancellation may write its refund status only now.
+    if (((string) $order['status'] === 'cancelled') || (is_array($cancelled) && ($cancelled['status'] === 'already'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
         pg_order_cancelled_paid_back($order_id, (string) ($done['reference'] ?? ''));
     }

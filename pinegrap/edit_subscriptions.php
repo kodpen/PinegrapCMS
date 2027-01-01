@@ -54,6 +54,7 @@ pg_shop_part_refuse('subscriptions');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
 if (!pg_subscriptions_ready() || !pg_subscription_line_ready()) {
     output_error(lang('Record not found.'), 404);
@@ -382,6 +383,12 @@ if ($run) {
                 pg_subscription_bulk_mail_text(pg_subscription_change_mails(), pg_subscription_price_mail_on()),
                 lang('One whose address, quantity, stock or form does not allow the new product is left as it is and named in the list.'),
             );
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+            $ending = pg_subscription_change_ends_all_text($product_id, $shown['target']);
+
+            if ($ending !== '') {
+                array_splice($words, 1, 0, array($ending));
+            }
         } else {
             $words = array($shown['targets'] ? lang('Choose the new product to see what happens.')
                 : lang('No other product can take its place: one has to be on sale in the same product group, with the same period and number of payments.'));

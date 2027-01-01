@@ -8,7 +8,9 @@
  * A checkout writes what was typed for the order; an order placed without
  * one takes the contact card's as it is placed, so a card changed later
  * leaves the order as it was. pg_order_tax() is the one answer to "which
- * number does this order go by": the order's own, else the card's.
+ * number does this order go by": the order's own, else the card's. An order
+ * that names another person than the card, with no company written on it,
+ * takes nothing from the card (pg_order_tax_names_other()).
  * orders.vat_id is another thing, the VAT id VIES confirmed.
  *
  * @author      Erdal Güral (Kodpen)
@@ -20,6 +22,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
 
 /**
  * Whether the orders table has the two columns: false between new files and
@@ -81,6 +85,46 @@ function pg_order_tax_pair($order, $card)
 }
 
 /**
+ * Whether an order without a company names another person than a contact
+ * card. Who is another person is the billing step's rule
+ * (pg_order_billing_from_contact()): such an order takes no company from the
+ * card, so one is held out to it. Pure.
+ *
+ * @param mixed $order an orders row (billing_first_name, billing_last_name, billing_company)
+ * @param mixed $card  a contacts row (first_name, last_name), null for none
+ * @return bool
+ */
+function pg_order_tax_names_other($order, $card)
+{
+    if (!is_array($order) || !is_array($card) || (trim((string) ($order['billing_company'] ?? '')) !== '')) {
+        return false;
+    }
+
+    $takes = pg_order_billing_from_contact(
+        array('billing_first_name' => $order['billing_first_name'] ?? '', 'billing_last_name' => $order['billing_last_name'] ?? ''),
+        array('first_name' => $card['first_name'] ?? '', 'last_name' => $card['last_name'] ?? '', 'company' => 'x')
+    );
+
+    return !isset($takes['billing_company']);
+}
+
+/**
+ * pg_order_tax_pair() for an order and the card of its customer, both with
+ * their names: an order without a number of its own takes the card's only
+ * when it does not name another person. Pure.
+ *
+ * @param mixed $order an orders row (tax_number, tax_office, billing_first_name, billing_last_name, billing_company)
+ * @param mixed $card  a contacts row (tax_number, tax_office, first_name, last_name), null for none
+ * @return array tax_number, tax_office
+ */
+function pg_order_tax_of($order, $card)
+{
+    $own = pg_order_tax_pair($order, null);
+
+    return pg_order_tax_pair($own, (($own['tax_number'] === '') && pg_order_tax_names_other($order, $card)) ? null : $card);
+}
+
+/**
  * What an order's own two columns hold. A row read without them is
  * completed by its id.
  *
@@ -102,9 +146,49 @@ function pg_order_tax_own($order)
 }
 
 /**
+ * The contact card of an order: the numbers and the name on it. An order of
+ * an earlier holder of the contact's number has none.
+ *
+ * @param int $order_id   0 for a sale that is no order yet: it is to the contact just picked
+ * @param int $contact_id
+ * @return array|null tax_number, tax_office, first_name, last_name
+ */
+function pg_order_tax_card($order_id, $contact_id)
+{
+    if ((int) $order_id > 0) {
+        $contact_id = pg_contact_since_of('orders', (int) $order_id, (int) $contact_id);
+    }
+
+    $card = ((int) $contact_id > 0)
+        ? db_item("SELECT tax_number, tax_office, first_name, last_name FROM contacts WHERE id = '" . (int) $contact_id . "' LIMIT 1")
+        : null;
+
+    return is_array($card) ? $card : null;
+}
+
+/**
+ * An orders row with everything pg_order_tax_of() reads; what a row was read
+ * without is completed by its id.
+ *
+ * @param mixed $order an orders row or an order id
+ * @return array
+ */
+function pg_order_tax_row($order)
+{
+    $row = is_array($order) ? $order : array('id' => (int) $order);
+    $names = array('billing_first_name', 'billing_last_name', 'billing_company');
+
+    if (array_diff_key(array_flip($names), $row) && ((int) ($row['id'] ?? 0) > 0)) {
+        $row += (array) db_item("SELECT " . implode(', ', $names) . " FROM orders WHERE id = '" . (int) $row['id'] . "' LIMIT 1");
+    }
+
+    return pg_order_tax_own($order) + $row;
+}
+
+/**
  * The tax number and tax office an order goes by: its own, else its
- * contact card's. The one reader of the two. An order of an earlier holder
- * of the contact's number takes nothing from the card.
+ * contact card's (pg_order_tax_of()). The one reader of the two. An order of
+ * an earlier holder of the contact's number takes nothing from the card.
  *
  * @param mixed    $order      an orders row (id, contact_id) or an order id
  * @param int|null $contact_id the contact whose card answers; null for the order's
@@ -122,17 +206,7 @@ function pg_order_tax($order, $contact_id = null)
         }
     }
 
-    // A sale that is no order yet is to the contact just picked.
-    if ($order_id > 0) {
-        $contact_id = pg_contact_since_of('orders', $order_id, $contact_id);
-    }
-
-    $own = pg_order_tax_own($order);
-    $card = ((int) $contact_id > 0)
-        ? db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . (int) $contact_id . "' LIMIT 1")
-        : null;
-
-    return pg_order_tax_pair($own, $card);
+    return pg_order_tax_of(pg_order_tax_row($order), pg_order_tax_card($order_id, (int) $contact_id));
 }
 
 /**
@@ -148,6 +222,8 @@ function pg_order_tax_columns_sql($ready = null)
     $ready = ($ready === null) ? pg_order_tax_ready() : $ready;
 
     return ($ready ? 'orders.tax_number, orders.tax_office, ' : '')
+        . 'orders.billing_first_name, orders.billing_last_name, orders.billing_company, '
+        . 'contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, '
         . 'contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office';
 }
 
@@ -159,7 +235,9 @@ function pg_order_tax_columns_sql($ready = null)
  */
 function pg_order_tax_joined(array $row)
 {
-    return pg_order_tax_pair($row, array(
+    return pg_order_tax_of($row, array(
+        'first_name' => $row['contact_first_name'] ?? '',
+        'last_name' => $row['contact_last_name'] ?? '',
         'tax_number' => $row['contact_tax_number'] ?? '',
         'tax_office' => $row['contact_tax_office'] ?? '',
     ));
@@ -250,7 +328,8 @@ function pg_order_tax_save_typed($order_id, $form)
 
 /**
  * Settles the number of an order as it is placed: one without its own takes
- * the contact card's, so a card changed later leaves the order alone.
+ * the contact card's, so a card changed later leaves the order alone. One that
+ * names another person than the card takes none (pg_order_tax_of()).
  *
  * @param int $order_id
  * @return void

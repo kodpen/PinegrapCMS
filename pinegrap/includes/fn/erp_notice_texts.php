@@ -260,6 +260,10 @@ function erp_notice_sentence($key, $vars = array())
         case 'tax_number_differs':
             return lang('The tax number of the order is not the one on the account the invoice would be written to. Check them, then issue the invoice from the order\'s Invoice and delivery documents card.');
 
+        // Names nobody, for the same reason.
+        case 'other_person':
+            return lang('The order names another person than its customer\'s contact card. Check who the invoice is for, then issue it from the order\'s Invoice and delivery documents card.');
+
         // Values: the two totals as written.
         case 'total_mismatch':
             return lang(array('string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.', 'vars' => array($first, $second)));

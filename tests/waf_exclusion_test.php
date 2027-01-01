@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the path an operator's excluded path is matched against
- * (waf_exclusion_path(), waf_path_to_script(), waf.php) and for the script a
+ * (waf_exclusion_path(), waf_path_to_script(), waf.php), for how an entry is
+ * matched with it (waf_excluded_path_covers()) and for the script a
  * request names for the API exemptions (waf_names_script_in()): both follow
  * the script the server resolved, so PATH_INFO, a percent-encoded script
  * segment or a dot segment written by the caller cannot claim an exemption.
@@ -142,4 +143,99 @@ function test_waf_run_asks_the_gate_before_the_inspections()
 		$at = strpos($body, $call);
 		pg_assert_true($at !== false && $gate < $at, $call . ' comes after the gate');
 	}
+}
+
+// Is the request excluded by this entry, on a site in this folder?
+function waf_exclusion_test_covers($request_uri, $pattern, $folder = '/', $script_name = null)
+{
+	if ($script_name === null) {
+		$script_name = $folder . 'pinegrap/router.php';
+	}
+
+	return waf_excluded_path_covers($script_name, $request_uri, $folder, $pattern);
+}
+
+// On an address the router serves, an entry that begins with "/" is matched
+// from the start of the path; what begins with it is covered.
+function test_waf_excluded_path_is_matched_from_the_root()
+{
+	pg_assert_true(waf_exclusion_test_covers('/odeme/donus', '/odeme/donus'), 'the address itself');
+	pg_assert_true(waf_exclusion_test_covers('/odeme/donus/12', '/odeme/donus'), 'an address under it');
+	pg_assert_true(waf_exclusion_test_covers('/odeme/donus?a=1', '/odeme/donus'), 'a query after it');
+	pg_assert_true(waf_exclusion_test_covers('/Odeme/Donus', '/odeme/donus'), 'letter case');
+	pg_assert_true(waf_exclusion_test_covers('/%6Fdeme%2Fdonus', '/odeme/donus'), 'an encoded address is read decoded');
+	pg_assert_true(waf_exclusion_test_covers('/shopping', '/shop'), 'a longer name that begins with the entry');
+	pg_assert_false(waf_exclusion_test_covers('/shopping', '/shop/'), 'a closing slash ends the name');
+	pg_assert_true(waf_exclusion_test_covers('/', '/'), 'the root covers the home page');
+	pg_assert_true(waf_exclusion_test_covers('/hakkimizda', '/'), 'the root covers every address');
+}
+
+// The entry anywhere else in the address covers nothing.
+function test_waf_excluded_path_added_at_the_end_covers_nothing()
+{
+	$addresses = array(
+		'/hesabim/odeme/donus'       => 'at the end',
+		'/hesabim%2Fodeme%2Fdonus'   => 'at the end, encoded slashes',
+		'/hesabim%5Codeme%5Cdonus'   => 'at the end, encoded backslashes',
+		'/hesabim//odeme/donus'      => 'after a doubled slash',
+		'//odeme/donus'              => 'a doubled slash in front',
+		'/%2Fodeme/donus'            => 'a doubled slash in front, encoded',
+		'/odeme/donus/../../hesabim' => 'dot segments',
+		'/odeme/donus/%2e%2e/x'      => 'encoded dot segment',
+		'/hesabim?x=/odeme/donus'    => 'in the query',
+		'/hesabim'                   => 'another page',
+	);
+
+	foreach ($addresses as $request_uri => $label) {
+		pg_assert_false(waf_exclusion_test_covers($request_uri, '/odeme/donus'), $label);
+	}
+}
+
+// A site in a subfolder: the folder is taken off the address first, and the
+// entry may be typed with the whole folder or without it.
+function test_waf_excluded_path_in_a_subfolder()
+{
+	pg_assert_true(waf_exclusion_test_covers('/magaza/odeme/donus', '/odeme/donus', '/magaza/'), 'typed without the folder');
+	pg_assert_true(waf_exclusion_test_covers('/magaza/odeme/donus', '/magaza/odeme/donus', '/magaza/'), 'typed with the folder');
+	pg_assert_true(waf_exclusion_test_covers('/Magaza/odeme/donus', '/odeme/donus', '/magaza/'), 'the folder in another case');
+	pg_assert_true(waf_exclusion_test_covers('/a/b/odeme', '/odeme', '/a/b/'), 'two folders deep');
+	pg_assert_false(waf_exclusion_test_covers('/magaza/hesabim/odeme/donus', '/odeme/donus', '/magaza/'), 'at the end');
+	pg_assert_false(waf_exclusion_test_covers('/magaza/hesabim/magaza/odeme/donus', '/magaza/odeme/donus', '/magaza/'), 'at the end, with the folder');
+	pg_assert_false(waf_exclusion_test_covers('/magaza/hesabim', '/magaza', '/magaza/'), 'the folder name without its slash is a page');
+	pg_assert_true(waf_exclusion_test_covers('/magaza/magaza', '/magaza', '/magaza/'), 'a page named as the folder');
+	pg_assert_false(waf_exclusion_test_covers('/magaza//odeme/donus', '/odeme/donus', '/magaza/'), 'a doubled slash after the folder');
+}
+
+// A script the server resolved is matched anywhere in its own path, with a
+// leading slash or without.
+function test_waf_excluded_path_keeps_the_script_match()
+{
+	$script = '/magaza/pinegrap/iyzipay_callback.php';
+
+	foreach (array('iyzipay_callback.php', '/iyzipay_callback.php', '/pinegrap/iyzipay_callback.php', '/magaza/pinegrap/', 'iyzipay') as $pattern) {
+		pg_assert_true(waf_exclusion_test_covers($script . '?token=1', $pattern, '/magaza/', $script), $pattern);
+	}
+
+	pg_assert_false(waf_exclusion_test_covers('/magaza/pinegrap/index.php/iyzipay_callback.php', '/iyzipay_callback.php', '/magaza/', '/magaza/pinegrap/index.php'), 'the name after another script');
+}
+
+// An entry without a leading slash is matched as it always was.
+function test_waf_excluded_path_without_a_slash_stays()
+{
+	pg_assert_true(waf_exclusion_test_covers('/odeme/iyzico_callback', 'iyzico_callback'), 'inside the address');
+	pg_assert_true(waf_exclusion_test_covers('/pinegrap/integration.php/products/138', 'integration.php'), 'the IIS rewrite of an API address');
+	pg_assert_true(waf_exclusion_test_covers('/magaza/odeme/donus', 'odeme/donus', '/magaza/'), 'in a subfolder');
+	pg_assert_false(waf_exclusion_test_covers('/odeme?x=iyzico_callback', 'iyzico_callback'), 'never the query');
+	pg_assert_false(waf_exclusion_test_covers('/odeme', ''), 'an empty entry');
+}
+
+// waf_is_excluded() itself asks the rule above.
+function test_waf_is_excluded_asks_the_rule()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
+	$start = strpos($source, "\nfunction waf_is_excluded(");
+	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
+
+	pg_assert_true(strpos($body, 'waf_excluded_path_covers(') !== false, 'the rule is asked');
+	pg_assert_false(strpos($body, 'stripos(') !== false, 'no match of its own');
 }

@@ -83,10 +83,10 @@ function db_value($sql)
 }
 
 
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . "/includes/erp/document.php";
 require PG_FUNCTIONS_DIR . '/includes/erp/accounts.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php';
-require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/waybills.php';
 $out = null;
 PHP;

@@ -206,3 +206,13 @@ function test_booking_days_off_calendar_is_not_cut()
 	pg_assert_contains(".pg-embedded-table.pg-booking-hours > tbody > tr > td:has(> .pg-date-inline:not([hidden])) {\n    grid-column: 1 / -1;", $css, 'a phone gives the open calendar the row');
 	pg_assert_true((bool) preg_match('/\.pg-booking-hours > tbody > tr > td > \.pg-date-inline \{[^}]*width: max-content;[^}]*max-width: none;/', $css), 'a wider screen lets it over the empty columns');
 }
+
+// The same on a phone in the drawers a leave is given and corrected in: Team
+// and working hours' "Add a holiday or a leave" and the plan item form.
+function test_leave_drawers_calendar_is_not_cut()
+{
+	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+
+	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{\n  \.ws-plan-pair > \.ws-plan-field:has\(> \.pg-date-inline:not\(\[hidden\]\)\) \{\n    grid-column: 1 \/ -1;/', $css), 'the plan item form');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{\n  :is\(\.pg-set-drawer, \.pg-sm-drawer\) \.row > \.col-6:has\(> \.pg-date-inline:not\(\[hidden\]\)\) \{\n    flex: 0 0 100%;/', $css), 'a settings drawer');
+}

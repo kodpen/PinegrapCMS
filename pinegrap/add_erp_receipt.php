@@ -168,7 +168,8 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input($preset_open, $preset_currency));
+            // One order's own payment on an invoice of several comes with its amount.
+            $liveform->assign_field_value('amount', erp_money_input(($preset_amount > 0) ? min($preset_amount, $preset_open) : $preset_open, $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],
@@ -777,6 +778,7 @@ if ($preset_refusal !== '') {
         $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
             'currency' => $currency,
             'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_home_value($refund_paid, $exchange_rate),
+            'doc_date' => $doc_date_sql,
         ));
 
         if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {

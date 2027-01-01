@@ -335,6 +335,8 @@ function pg_subscription_operator_action($user, $id, $action, $io = null, $shown
  */
 function pg_subscription_product_name_sql($own = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $name = "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
 
     return ($own && pg_subscription_line_ready())
@@ -350,6 +352,8 @@ function pg_subscription_product_name_sql($own = true)
  */
 function pg_subscription_product_code_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $code = "COALESCE(NULLIF(oi.product_name, ''), p.name, '')";
 
     return pg_subscription_line_ready()
@@ -402,6 +406,8 @@ function pg_subscription_operator_customer_text($row)
  */
 function pg_subscription_operator_select_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
@@ -541,6 +547,8 @@ function pg_subscription_operator_deleted_accounts()
  */
 function pg_subscription_operator_product_html($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $name = (string) ($row['product_name'] ?? '');
     $code = (string) ($row['product_code'] ?? '');
 
@@ -646,6 +654,7 @@ function pg_subscription_operator_event_label($kind, $detail = '')
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
         'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
+        'folder_closed'   => lang('Folder access of the earlier product ended'),
         'staff_check'         => lang('Payment service asked by the staff'),
         'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
         'staff_paid'          => lang('Recorded by the staff: the money arrived'),
@@ -661,7 +670,8 @@ function pg_subscription_operator_event_label($kind, $detail = '')
 
 /**
  * An event's stored detail as the history shows it: the operator's
- * "operator: <name> (#<id>)" as "Staff: <name>", the customer's "customer"
+ * "operator: <name> (#<id>)" as "Staff: <name>", an application's
+ * "api: <name> (#<id>)" as "Application: <name>", the customer's "customer"
  * as "Customer", a price notice's Y-m-d date in the panel's date format with
  * its reason, a VAT id check in words, and a skip's date before who made it;
  * any other text as stored. The stored value stays what it is.
@@ -704,6 +714,11 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
     if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
         return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
             . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
+    }
+
+    // A long name may be cut before its number in a change.
+    if (preg_match('/^api: (.*?)(?: \(#\d+\))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Application: {var:1}', 'vars' => array($match[1])));
     }
 
     $move = pg_subscription_card_move_detail($kind, $detail);

@@ -61,3 +61,15 @@ function test_shared_component_twice_own_style_keeps_the_id()
 	$part = '<style>#carA{color:red}</style><div id="carA"><button data-bs-target="#carA">N</button></div>';
 	pg_assert_same($part . $part, shared_component_twice_draw('<!--pg-shared-ref:7--><!--pg-shared-ref:7-->', $part));
 }
+
+// A label names its control by id: of a form placed twice the second one's
+// "Support" would choose in the first.
+function test_shared_component_twice_a_label_chooses_in_its_own_copy()
+{
+	$part = '<input id="topic1" type="radio" name="351"><label for="topic1">Support</label><input id="town" list="towns"><datalist id="towns"></datalist>';
+	pg_assert_same($part . str_replace(array('"topic1"', '"towns"'), array('"topic1_2"', '"towns_2"'), $part),
+		shared_component_twice_draw('<!--pg-shared-ref:7--><!--pg-shared-ref:7-->', $part));
+
+	$expand = pg_test_function_source('_expand_system_widgets');
+	pg_assert_contains("if (\$kind === 'custom_form') {\n                \$out = pg_shared_fresh_ids(\$out, \$form_ids);", $expand, 'a form widget is drawn past the shared components');
+}

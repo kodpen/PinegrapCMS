@@ -19,12 +19,11 @@ The three rules are in `invoice-several-orders.md`; this file says how the code 
 
 ## What happens when a service reports one of them paid?
 - `erp_auto_receipt_for_order()` skips it as an order on account. `erp_auto_receipt_shared_note()` is the notice on the order's ERP card; `erp_auto_receipt_shared_waits()` ends it when the invoice has a receipt of the order's own amount, or one of the sum of its paid orders.
-- `erp_overdue_shared_reductions()` and `erp_credit_paid_parts()` take the paid orders' totals off. Those totals and the receipts booked are the same money, so the larger is taken off, never both. Goods that go back are off from the return's day, their order from its own.
-- So do a bank line and the e-mail.
+- As long as that notice stands, the order's total is off beside the receipts for all that asks the customer; then the receipts alone: `invoice-several-orders-service-money.md`. Goods that go back are off from the return's day, their order from its own.
 - The aging list and the invoice keep the whole open sum: the books have no receipt.
 
 ## What does the customer read in My Invoices?
-- One row, open by what the reminders ask: the unpaid orders' totals, never more than is open (`erp_storefront_documents()` over `erp_overdue_unpaid_documents()`); an invoice dated after today too.
+- One row, open by what the reminders ask: the unpaid orders, less what came in of them (`erp_storefront_documents()` over `erp_overdue_unpaid_documents()`); an invoice dated after today too.
 
 ## Whose is store credit given on such an invoice?
 - One order's: the caller of `erp_store_credit_given()` names `order_id`; without it, or with one not on the invoice, nothing is given. The entry is `doc_type` `store_credit_order` and `doc_id` the order.

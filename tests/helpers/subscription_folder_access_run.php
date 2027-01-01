@@ -44,6 +44,7 @@ function log_activity($text) { db::$log[] = $text; }
 function pg_schema_has($table, $column = '') { return true; }
 // A module the product requires asks the global one.
 eval('function pg_schema_has($table, $column = "") { return true; }');
+require_once(__DIR__ . '/contact_merged_none.php');
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_preorder_access_ready() { return true; }
@@ -84,6 +85,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
+	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_charged', 'pg_subscription_folder_access_left'),
 	'includes/fn/order_access_account.php' => array('pg_order_access_over_folders'),
 ), __NAMESPACE__);
 

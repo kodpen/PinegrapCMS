@@ -540,7 +540,7 @@ function pg_order_auto_register_none()
  * (an account has it but its address is not proven: the order stays a
  * guest order and no account is opened), 'blocked' (none has it and the
  * address is blocked: the order goes through, no account is opened), 'new'
- * (an account is opened) or '' (no address). Pure.
+ * (an account is opened) or '' (no address, or an erased person's). Pure.
  *
  * @param string   $email_address
  * @param int      $found_user_id the account whose e-mail it is, 0 for none
@@ -553,7 +553,7 @@ function pg_order_auto_register_none()
  */
 function pg_order_auto_register_action($email_address, $found_user_id, $blocked, $verified_at = null)
 {
-    if ((string) $email_address === '') {
+    if (((string) $email_address === '') || pg_privacy_is_person_token($email_address)) {
         return '';
     }
 
@@ -737,6 +737,11 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         if (($lines === array()) || ($charged['subtotal'] !== (int) $order['subtotal'])) {
             return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
         }
+
+        // The account, the contact or the person may be gone since the visitor
+        // left to pay.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+        $order = pg_order_buyer_now($order);
 
         // Read in the language the visitor checked out in: the subject of a
         // store without a checkout page is lang() text, and the receipt is
@@ -3306,7 +3311,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  * holds: the line's quantity less what refunded returns gave back. Lines
  * saved for later are left out, and so are those sold on pre-order that have
  * not opened yet (pg_preorder_files_open()): they gave nothing so far. Goods
- * sent again gave nothing either.
+ * sent again gave nothing either, nor did a counter sale that came to its
+ * customer with a contact merge (pg_order_came_with_merge()).
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -3326,6 +3332,7 @@ function pg_order_folder_access_lines($order_id)
             products.private_folder,
             products.private_days,
             products.send_to_page,
+            " . (pg_preorder_access_ready() ? 'order_items.access_from' : 'NULL') . " AS access_from,
             ((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')
@@ -3338,9 +3345,15 @@ function pg_order_folder_access_lines($order_id)
             AND (products.grant_private_access = '1')" . pg_order_gave_sql() . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
-    $returned = pg_credit_points_order_refunded($order_id)['returned'];
+    if (!is_array($lines) || !$lines) {
+        return array();
+    }
 
-    return pg_order_folder_access_held(is_array($lines) ? $lines : array(), $returned);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $merged = pg_order_came_with_merge($order_id);
+    $lines = pg_order_merged_lines_given($lines, !empty($merged['local']) ? $merged : null);
+
+    return pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned']);
 }
 
 /**
@@ -3462,13 +3475,22 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
                 AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
+    $merged = array();
     $bought = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
     foreach (is_array($lines) ? pg_subscription_folder_access_running_lines($lines) : array() as $line) {
         $id = (int) $line['order_id'];
 
         if (!isset($returned[$id])) {
             $returned[$id] = pg_credit_points_order_refunded($id)['returned'];
+            $merged[$id] = pg_order_came_with_merge($id);
+        }
+
+        // Of a sale that came with a merge only what opened after it.
+        if (!empty($merged[$id]['local']) && !pg_order_merged_lines_given(array($line), $merged[$id])) {
+            continue;
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
@@ -3670,6 +3692,8 @@ function pg_order_folder_access_restored(array $order)
     if ($user_id <= 0) {
         return 0;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
         if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
@@ -5644,7 +5668,8 @@ function pg_order_rights_orders_sql($user_id)
  * orders and every counter sale of its contact, also one whose rights another
  * account of the contact holds, but no goods sent again, which gave nothing.
  * It dates a course and holds up the end of a folder access the account has;
- * it shows no order (pg_order_rights_orders_sql()).
+ * it shows no order (pg_order_rights_orders_sql()). Nor a counter sale that
+ * came with a contact merge (pg_order_merged_out_sql()).
  *
  * @param int $user_id
  * @return string
@@ -5653,9 +5678,11 @@ function pg_order_given_orders_sql($user_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
-    return '(' . pg_order_account_orders_sql($user_id, pg_schema_has('orders', 'type')
-        ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1")
-        : 0) . pg_order_gave_sql() . ')';
+    $contact_id = pg_schema_has('orders', 'type') ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "' LIMIT 1") : 0;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+
+    return '(' . pg_order_account_orders_sql($user_id, $contact_id) . pg_order_gave_sql() . pg_order_merged_out_sql(array($contact_id)) . ')';
 }
 
 /**

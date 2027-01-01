@@ -26,6 +26,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
 $user = validate_user();
 validate_ecommerce_access($user);

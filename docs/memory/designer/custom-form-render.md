@@ -7,6 +7,8 @@ description: custom_form visitor-facing behaviour: hide-from-visitor (office_use
 - Legacy meaning: `custom_form.php` reads the field from POST only if the form has the `office_use_only=true` hidden field **and** the submitter opened the page with edit authority; otherwise it writes the default value.
 - Render (`_render_system_widget_custom_form($…, $mode)`): with `$mode === 'edit'` + `check_edit_access()` the control is kept and the hidden field printed; for a visitor the control, its `for` label, its help text (`pg_cf_drop_field_hints()`: named in `aria-describedby`, id `<control id>-help`, or a `form-text` left alone in the wrapper, #20442) and the emptied wrapper are dropped (`pg_cf_drop_control_nodes()`, which a template's preview uses too, [[design-preview-forms]]).
 
+- A page built in the visual editor has no edit mode (`get_page.php`), so on it nobody fills such a field: staff do it on the submission in the panel, and the Studio's hint says so.
+
 ## What does `pg_cf_apply_field_bindings` do at render?
 - A control maps to its row by `name` (`pg_cf_field_map` has lowercase keys); `name` is written to the row id (`[]` for multiple); `id` is untouched (`<label for>` points at it; if missing one is made up).
 - Attributes stay as drawn (the save already derived from them). Only: `title` = `validation_message`; `<select>` options are printed from the field (so a list changed on the legacy screen arrives without touching markup); initial value order: liveform -> `?value_<id>` -> `_cf.url_param` -> contact record -> folder name -> default (`custom-form-url-prefill.md`).

@@ -37,6 +37,7 @@ function test_points_of_a_return_without_an_answer_go_back_with_a_cancelled_orde
 	pg_assert_same(array(120, array()), $run['stands'], 'an order that stands keeps them');
 	pg_assert_same(0, $run['screen'], 'a refund by lines of a cancelled order takes nothing more');
 	pg_assert_same(array(0, array(sprintf($record, 90)), 90), $run['short'], 'only what the customer gave is recorded');
+	pg_assert_same(array('paid' => array(120, array()), 'not_paid' => array(120, array())), $run['merged'], 'a sale that came with a merge gave none');
 }
 
 function test_points_of_a_return_undone_are_asked_for_at_both_doors()

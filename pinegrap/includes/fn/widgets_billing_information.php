@@ -58,7 +58,7 @@ function pg_bi_address_fields()
 /**
  * The form's values when the page opens, as the classic page starts them:
  * the order's value, else the contact's; the referral source from the
- * order's code; tax number and office as pg_order_tax_pair() answers; the
+ * order's code; tax number and office as pg_order_tax_of() answers; the
  * opt-in and the tax exemption from the order; "update my contact" on unless the visitor
  * turned it off before.
  *
@@ -77,7 +77,7 @@ function pg_bi_start_values($order, $contact, $update_contact_off, $tax_card = n
     // order's contact: drawn empty, the next submit would write the empty box
     // over it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
-    $tax_from = pg_order_tax_pair($order, $contact ? $contact : $tax_card);
+    $tax_from = pg_order_tax_of($order, $contact ? $contact : $tax_card);
     $values = array();
     foreach (pg_bi_address_fields() as $name => $contact_col) {
         $order_col = ($name === 'referral_source') ? 'referral_source_code' : $name;

@@ -935,6 +935,70 @@
         };
     }
 
+    // Whether the change Chips announces is a person's: a trusted key, press,
+    // paste or typed letter is still being handled in the box. A phone
+    // keyboard may send no key, only beforeinput and input. A script's
+    // focus() and blur() raise trusted events too, so leaving the box counts
+    // only when the text in it is the one a person typed, which a trusted
+    // beforeinput announces and a password manager's fill does not.
+    //
+    // A paste of several lines is taken here, a chip a line: Chips splits at
+    // the separator alone and a one-line box glues the lines together.
+    function watchPerson(box, ghost, chips, sep) {
+        var act = null, typing = false, typed = null;
+        var heard = function (event) {
+            var inGhost = (event.target === ghost);
+            if (!event.isTrusted) {
+                return;
+            }
+            if (event.type === 'beforeinput') {
+                typing = typing || inGhost;
+                return;
+            }
+            if (event.type === 'input') {
+                if (!inGhost || !typing) {
+                    return;
+                }
+                typing = false;
+                typed = ghost.value;
+            }
+            if (event.type === 'blur' && (!inGhost || ghost.value !== typed)) {
+                return;
+            }
+            act = event;
+        };
+        // Chips has taken the finished entries out of the text: what is left
+        // in the box is still the person's.
+        var left = function (event) {
+            if (event === act) {
+                typed = ghost.value;
+            }
+        };
+        var lines = function (event) {
+            var data = event.clipboardData, text = data ? String(data.getData('text')).trim() : '';
+            if (event.target !== ghost || !/[\r\n]/.test(text)) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            text.split(/[\r\n]+/).join(sep).split(sep).forEach(function (part) {
+                chips.add(part.trim());
+            });
+        };
+        var names = ['keydown', 'click', 'paste', 'beforeinput', 'input', 'blur'];
+        names.forEach(function (name) { box.addEventListener(name, heard, true); });
+        box.addEventListener('paste', lines, true);
+        box.addEventListener('input', left);
+        return {
+            acts: function () { return !!act && act.eventPhase !== 0; },
+            off: function () {
+                names.forEach(function (name) { box.removeEventListener(name, heard, true); });
+                box.removeEventListener('paste', lines, true);
+                box.removeEventListener('input', left);
+            }
+        };
+    }
+
     // A .chip-input box after the hidden input, holding a chip per stored
     // value and a ghost input to type in. The chips are in the markup before
     // Chips is created, so drawing a stored value announces nothing and
@@ -986,14 +1050,21 @@
         var chips = window.pgUI.chips.get(box, { separator: sep });
         labelDismissButtons(box);
         var offFocus = selectFocusedChip(box, chips);
+        var person = watchPerson(box, ghost, chips, sep);
         var offChange = window.pgUI.chips.on(box, 'change', function () {
             dressChips(box);
             labelDismissButtons(box);
             el.value = chips.getValues().join(sep);
             fireChange(el);
+            // As the date box does: the Site Settings guard against password
+            // managers puts this write back unless it is told whose it is.
+            if (person.acts() && typeof window.pgSettingsAdopt === 'function') {
+                window.pgSettingsAdopt([el]);
+            }
         });
         el.pgChipsOff = function () {
             offFocus();
+            person.off();
             offChange();
         };
     }

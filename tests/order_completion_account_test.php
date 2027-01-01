@@ -40,6 +40,7 @@ function order_completion_account_test_function_text($path, $name)
 // opens one.
 function test_order_auto_register_action()
 {
+	pg_assert_same('', pg_order_auto_register_action(str_repeat('a1', 32), 0, false), 'what an erasure left of the address');
 	pg_assert_same('existing', pg_order_auto_register_action('c@example.com', 17, false), 'existing account');
 	pg_assert_same('existing', pg_order_auto_register_action('c@example.com', 17, true), 'existing account, address blocked since');
 	pg_assert_same('new', pg_order_auto_register_action('c@example.com', 0, false), 'no account');

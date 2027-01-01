@@ -1005,6 +1005,8 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
 
     $outcome = pg_subscription_renewal_outcome($answer);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
     // The site's account at the service does not have the saved card: the row
     // waits for a new one, which the customer is asked for.
     if (($outcome === 'unsent') && pg_subscription_card_other_account($answer)) {
@@ -1144,7 +1146,16 @@ function pg_subscription_renewal_io()
             log_activity($message, 'UNKNOWN');
         },
         'event' => function ($id, $kind, $order_id, $amount, $detail, $remote_event_id = '') {
-            return pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+            $event_id = pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+
+            // The last write of every road a charge is paid on. Only now do
+            // the orders tell which product was left.
+            if (($kind === 'renewed') && ($event_id > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
+                pg_subscription_folder_access_changed($id, $order_id);
+            }
+
+            return $event_id;
         },
         'mail' => 'pg_subscription_mail_send',
         'paid_count' => function ($id) {
@@ -1220,6 +1231,8 @@ function pg_subscription_renewal_first_order($row, $day = null)
     if ($item['today'] !== null) {
         $item['today']['last'] = pg_subscription_renewal_last_line($row);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $item = pg_subscription_line_own_item($row, $item);
     $vat = pg_subscription_vat_state($order, pg_subscription_vat_last((int) $row['id'])) ?? ($item['today']['exemption'] ?? null);
@@ -1299,6 +1312,8 @@ function pg_subscription_renewal_save($row, $plan)
     // The last payment ends a subscription paid in full; its order is not
     // written yet, so the payments made cannot tell it here.
     if (($plan['status'] === 'ended') && (($plan['event'] ?? '') !== 'renewed')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
         pg_subscription_folder_access_end((int) $row['id']);
     }
 
@@ -1568,6 +1583,10 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         return 0;
     }
 
+    // The first order's contact may have been deleted since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+    $order['contact_id'] = pg_order_contact_there((int) $order['id']);
+
     // Without tax only while the buyer's VAT id or exemption holds for this amount.
     $order = pg_subscription_renewal_tax_order($order, $first['vat'] ?? null, $item['today']['rate'] ?? null, pg_subscription_renewal_line_rate($item, $figures));
 
@@ -1670,6 +1689,8 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     db_q(pg_subscription_renewal_answers_sql(pg_schema_has('form_data', 'part_product_id')), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     if (isset($item['answers'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
         pg_subscription_line_answers_write($item['answers'], $order_id, $line_id) or output_error('Query failed.');
     }
 
@@ -2650,6 +2671,8 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
                 return array_merge(pg_subscription_mail_fields($shown, $context), pg_subscription_change_mail_fields($row, $moved));
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
             return array_merge(
                 pg_subscription_mail_fields($shown, $context),
                 ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array(),
@@ -3002,6 +3025,8 @@ function pg_subscription_rate_day($row, $charge_day = null, $today = null)
  */
 function pg_subscription_price_today($row, $charge_day = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $tried = pg_subscription_line_tried()[(int) ($row['id'] ?? 0)] ?? null;
     $sale = db_item("SELECT o.id AS order_id, o.billing_country, o.billing_state, o.tax_exempt" . (pg_schema_has('orders', 'prices_include_tax') ? ', o.prices_include_tax' : '') . (pg_vat_order_ready() ? ', o.vat_id, o.vat_checked_at, o.vat_request_id' : '') . ",
             " . pg_subscription_line_columns_sql() . "oi.ship_to_id, oi.product_id, oi.recurring_start_date, oi.price AS line_price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate AS line_rate, ' : '') . "st.id AS recipient_id, st.country, st.state,
@@ -3622,6 +3647,8 @@ function pg_subscription_price_pending_of($row, array $notices, $today)
  */
 function pg_subscription_price_pending_sql(array $ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return "SELECT s.id, e.amount, e.detail, s.created_at, s.period, s.next_charge_at,
             oi.recurring_start_date, oi.recurring_number_of_payments,
             (SELECT COUNT(*) FROM subscription_events AS r
@@ -3649,6 +3676,8 @@ function pg_subscription_price_notices($id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return (array) db_items("SELECT amount, detail FROM subscription_events
         WHERE (subscription_id = '" . e((int) $id) . "') AND " . pg_subscription_price_told_sql() . "
             AND NOT EXISTS (SELECT 1 FROM subscriptions AS s
@@ -3670,6 +3699,8 @@ function pg_subscription_price_notices($id)
  */
 function pg_subscription_price_notice_sql($one = false, $stopped = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref, s.driver,
             " . pg_subscription_line_columns_sql() . "oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '')
             . (pg_schema_has('orders', 'prices_include_tax') ? '(SELECT o.prices_include_tax FROM orders AS o WHERE o.id = s.order_id) AS include_tax, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
@@ -3704,6 +3735,8 @@ function pg_subscription_price_notice_run_row($found, $now, array $io)
     if ($id <= 0) {
         return 'nothing';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     // The customer's price and the tax rate of today, which the scan's query
     // cannot say.

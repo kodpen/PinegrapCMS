@@ -36,6 +36,7 @@ function strtotime($text, $from = null) { return \strtotime($text, ($from === nu
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 require_once(__DIR__ . '/contact_since_none.php');
+require_once(__DIR__ . '/contact_merged_none.php');
 define('BASE_CURRENCY_CODE', 'USD');
 define('ERP_ENABLED', true);
 define('ECOMMERCE_REWARD_PROGRAM', false);
@@ -153,6 +154,8 @@ function process_order_cancellation($order_id, $reason, $admin, $user, $void, $a
 
 	return array('status' => $already ? 'already' : 'success');
 }
+function pg_order_money_step($order_id) { return 1; }
+function pg_order_refund_lines_part_refusal($source, $quantities) { return ''; }
 function pg_order_refund_erp_on() { return true; }
 function pg_order_refund_lines_load() {}
 function pg_order_refund_lines($order_id) { return pg_order_refund_source($order_id, array()); }

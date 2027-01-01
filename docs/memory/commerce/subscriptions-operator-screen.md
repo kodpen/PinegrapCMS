@@ -19,9 +19,9 @@ module: subscriptions_operator
 ## Which moves may staff make?
 - Pause (active), skip the next delivery (`subscriptions-skip.md`), resume (paused), cancel at period end (active, past_due, paused): `pg_subscription_operator_actions()` = the customer's actions without `update_card` (the customer's own). No cancel now, end, refund, price or period edit.
 - The first move is the toolbar's primary slot, the others its secondary (a phone's head row holds one action, #14144). POST with the form token to the row page; `pg_subscription_operator_action($user, $id, $action)` checks with `pg_subscription_operator_refusal()` (the words of a refused move: past_due cannot pause, already paused, only a paused row resumes, cancelled/ended rows cannot change, other actions are not possible) and then `pg_subscription_store_move()`.
-- `pg_subscription_store_move()` (`subscriptions_account.php`), shared by both paths: `pg_subscription_set_status()` (conditional on the status read, event `status_<to>`, the cancel mail), and on cancel the stored card forgotten unless another running line of the order uses it. A move lost to a concurrent one is refused with "changed meanwhile".
+- `pg_subscription_store_move()` (`subscriptions_account.php`), shared by both paths: `pg_subscription_set_status()` (conditional on the status read, event `status_<to>`, the cancel mail), and on cancel the stored card forgotten unless another running line of the order uses it. One lost to a concurrent move says "changed meanwhile".
 - The event's `detail` names the operator: `operator: <username or e-mail> (#<user id>)`, cut to 255 (`pg_subscription_operator_detail()`); the customer's own moves write `customer`.
-- The history shows the detail through `pg_subscription_operator_event_detail()`: the operator line as "Staff: <name>", `customer` as "Customer", a `price_notice`'s `Y-m-d` in the panel's date format, other text as stored. Stored values never change.
+- The history shows the detail through `pg_subscription_operator_event_detail()`: the operator line as "Staff: <name>", an application's `api: <name> (#<id>)` as "Application: <name>", `customer` as "Customer", a `price_notice`'s `Y-m-d` in the panel's date format, other text as stored.
 
 ## Tested?
 - `tests/subscriptions_operator_test.php`.

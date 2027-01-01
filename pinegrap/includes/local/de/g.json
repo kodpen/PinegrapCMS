@@ -812,6 +812,7 @@
     "Goods": "Waren",
     "Goods and toys": "Waren und Spielzeug",
     "Goods came back with no refund, and no return invoice takes them off the customer's account yet. The return form comes up with them.": "Ware kam ohne Erstattung zurück, und noch nimmt keine Retourenrechnung sie vom Kundenkonto. Das Rücksendeformular öffnet sich mit ihr.",
+    "Goods credited by a return invoice alone, with no refund recorded on the order, are not taken off here; the VAT report in Accounting takes them off.": "Ware, die nur mit einer Retourenrechnung gutgeschrieben wurde und für die in der Bestellung keine Erstattung erfasst ist, wird hier nicht abgezogen; das tut der MwSt.-Bericht in der Buchhaltung.",
     "Goods delivered in the country of the seller are charged VAT.": "Auf Waren, die im Land des Verkäufers geliefert werden, wird Umsatzsteuer erhoben.",
     "Goods exchanged for others count as refunded on the day the exchange order was made. A cancelled exchange counts nowhere, not in a period you filed either.": "Gegen andere umgetauschte Ware zählt als erstattet an dem Tag, an dem die Umtauschbestellung erstellt wurde. Ein stornierter Umtausch zählt nirgends, auch nicht in einem von Ihnen eingereichten Zeitraum.",
     "Goods for an address": "Ware für eine Adresse",

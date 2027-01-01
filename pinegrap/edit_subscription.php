@@ -107,7 +107,7 @@ if ($form['refusal'] !== '') {
 } else {
     $effect = $form['effect'];
     $words = pg_subscription_change_shop_words($form['row'], $effect, $form['quantity'] . ' × ' . $form['products'][$form['product']]);
-    $output_effect = '<p class="fw-semibold text-break mb-2">' . h($words[0]) . '</p><p class="mb-2">' . h($words[1]) . '</p>' . (($form['leaves'] !== '') ? '<p class="mb-2">' . h($form['leaves']) . '</p>' : '') . '
+    $output_effect = '<p class="fw-semibold text-break mb-2">' . h($words[0]) . '</p><p class="mb-2">' . h($words[1]) . '</p>' . (($form['ends'] !== '') ? '<p class="mb-2">' . h($form['ends']) . '</p>' : '') . (($form['leaves'] !== '') ? '<p class="mb-2">' . h($form['leaves']) . '</p>' : '') . '
                         <p class="fg-secondary mb-0">' . h(pg_subscription_change_shop_mail_text($effect['from'] > 0)) . '</p>';
 }
 

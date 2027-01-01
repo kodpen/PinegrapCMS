@@ -10,6 +10,7 @@ module: privacy_tied_records
 - Still taken by the address: a record that names nobody, one tied to a contact that is gone or was merged away, and one an earlier holder of the number left (`contact-number-since.md`). One without a day stays with whoever has the number.
 - A tie of the person's own decides first: a record with their contact and another's account is theirs.
 - A booking or a request that carries the person's name is theirs, whoever's account made it.
+- Such a record says that the address or number had another holder: `tied-record-is-a-sign.md`.
 
 ## Which lookups follow it?
 - `pg_privacy_whose($found)` says whom a lookup asks for: the people ticked, or the one person (`one`). `pg_privacy_address_where()` takes it, and for one person gives the plain condition without the tied records (`includes/fn/privacy_tied_records.php`). A new lookup passes it, never null.

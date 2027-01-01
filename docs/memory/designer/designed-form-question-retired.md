@@ -23,7 +23,7 @@ module: form_answers, custom_form
 - Flows, list views, scores and `^^name^^` keep finding the row; new submissions have no answer there.
 
 ## How does it come back, how does it go for good?
-- Put back under its name (or by undo, with its row id) it takes its row and its answers. Another question given its name keeps its own row, and the one taken off is called `<name>_2` (`pg_form_answers_yield_names()`). With another type the row is retyped, as any changed type (`designed-form-answers-kept.md`).
+- Put back under its name (or by undo, with its row id) it takes its row and its answers. Another question given its name keeps its own row, and the one taken off is called `<name>_2` (`pg_form_answers_yield_names()`). Its line is in the automatic e-mail lists again; until 2027-01-01 the list without it counted as somebody's own text and named no later question either. With another type the row is retyped, as any changed type (`designed-form-answers-kept.md`).
 - View Fields marks it "No longer asked"; its Form Field screen has "Delete the question and its answers", for whoever may change the design (`pg_designer_is_full()`). Every other field of a designed form is still refused there.
 - When its last answer is gone (retention, deleted submissions) the page's next save deletes the row without a question.
 

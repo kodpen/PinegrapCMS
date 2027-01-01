@@ -7,7 +7,7 @@ module: accounting_sync, accounting_sync_payout
 ## How does a refund's payout reach Xero or QuickBooks with the ERP on?
 - Architect (2026-12-28): as the payment of the credit note, found through the order the payout names (`erp_cash_transactions.order_id`). Only the sync reads it so: nothing in our own books is matched or written (`erp_receipt_invoice_refusal()` still refuses money against a return invoice).
 - Until #23152 only money naming an invoice wrote a row: the credit note stayed open in the service and the clearing account read too high.
-- Code: `includes/fn/accounting_sync_payout.php`, tests `accounting_sync_payout_test.php`. A row is written when the order's sales invoice of the same account has a sale row in the service.
+- Code: `includes/fn/accounting_sync_payout.php`, tests `accounting_sync_payout_test.php`. A row is written when the order's sales invoice of the same account stands and has a sale row in the service.
 
 ## Which credit note does a payout pay?
 - The order's return invoices of the same account and currency, not draft or cancelled. Open = total less the ERP's allocations and the other standing payouts of the orders on it already given to it.

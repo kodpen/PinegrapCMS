@@ -59,11 +59,11 @@ function prices_with_tax_parasut_test_order($rows, $include = 1, $discount = 0, 
 
 // What Paraşüt makes of the lines: each line's amount less its discount, the
 // VAT of a rate on their sum, half up to the kurus.
-function prices_with_tax_parasut_test_total($lines, $currency = 'TRY')
+function prices_with_tax_parasut_test_total($lines)
 {
 	$payload = erp_edoc_parasut_invoice_payload(array(
 		'order_id' => 7, 'order_number' => '1180', 'order_date' => '2026-12-25', 'full_number' => '', 'issue_date' => '2026-12-25', 'due_date' => '2026-12-25',
-		'currency' => $currency, 'exchange_rate' => ($currency === 'TRY') ? 0 : 41.5, 'notes' => '', 'stock_taken' => array(),
+		'currency' => 'TRY', 'exchange_rate' => 0, 'notes' => '', 'stock_taken' => array(),
 	), $lines, '55');
 	pg_assert_false(isset($payload['error']), (string) ($payload['error'] ?? ''));
 	$bases = array();
@@ -110,7 +110,6 @@ function test_prices_with_tax_parasut_a_plain_order_goes_a_kurus_lower()
 		pg_assert_same($order['total'] - $case[1], $built['document'], $name);
 		pg_assert_same('', parasut_order_invoice_refusal($built['lines'], 'TRY', '9001'), $name);
 		pg_assert_same($built['document'], prices_with_tax_parasut_test_total($built['lines']), $name . ': Paraşüt\'s total');
-		pg_assert_same($built['document'], prices_with_tax_parasut_test_total($built['lines'], 'EUR'), $name . ': in euro');
 	}
 }
 

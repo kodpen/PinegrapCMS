@@ -340,6 +340,8 @@ function pg_preorder_order_open($order_id, $today)
     // What a return gave back before the day is not opened, nor what ended
     // with its subscription.
     $lines = pg_order_folder_access_held(is_array($lines) ? $lines : array(), pg_credit_points_order_refunded($order_id)['returned']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
     $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
     $user_id = pg_order_rights_user_id($order);
     $opened = array();

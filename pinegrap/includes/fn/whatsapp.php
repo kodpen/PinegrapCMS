@@ -1591,6 +1591,12 @@ function pg_whatsapp_queue_run($limit = 10, $seconds = 15)
                 pg_cart_recovery_whatsapp_key_sent(0, $touch['contact_id'], $touch['template_id'], $touch['sent_at']);
             }
 
+            // So is an automation flow's reminder of one.
+            if (strpos((string) $row['reference'], 'flow:') === 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+                pg_cart_recovery_flow_queue_sent((string) $row['reference'], 'whatsapp', (int) $outcome['sent_at']);
+            }
+
             continue;
         }
 

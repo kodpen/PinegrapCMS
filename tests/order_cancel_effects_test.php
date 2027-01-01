@@ -399,7 +399,8 @@ function test_order_cancel_box_leaves_the_other_payments()
 	}
 
 	$void = pg_order_cancel_payment_plan(3995, 0, 'Credit/Debit Card', 'pi_1', 'stripe', true, 1700000000);
-	pg_assert_same($void, pg_order_cancel_box_payment($void, array('payment' => 2995, 'sent' => 1000) + $owed, false), 'a void gives the whole payment back, whatever the till paid');
+	pg_assert_same(array('action' => 'manual', 'remaining' => 2995, 'refunded' => 1000), pg_order_cancel_box_payment($void, array('payment' => 2995, 'sent' => 1000) + $owed, false), 'no void over money a till paid back: the rest by hand');
+	pg_assert_same('none', pg_order_cancel_box_payment($void, array('payment' => 0, 'sent' => 3995) + $owed, false)['action'], 'all of it went back');
 
 	$unpaid = pg_order_cancel_payment_plan(3995, 0, 'Offline Payment', '', '', true, 0);
 	pg_assert_same($unpaid, pg_order_cancel_box_payment($unpaid, array('payment' => 0, 'total' => 0) + $owed, false), 'an unpaid transfer names no money');

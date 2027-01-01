@@ -1024,11 +1024,12 @@ function pg_mail_queue_senders_changed($before, $after)
 
 // A stored message with its From and Reply-To at the new address, or null
 // when it is not one of the site's own: a mailbox's mail (its own server,
-// account or outcome handler) and a campaign keep the sender they name. The
-// text is never touched. Pure.
+// account or outcome handler) and a campaign keep the sender they name. A
+// flow's reminder of a left cart is the site's own, though it names a
+// handler. The text is never touched. Pure.
 function pg_mail_queue_sender_moved($properties, $moved)
 {
-    if (!empty($properties['smtp']) || !empty($properties['connection']) || !empty($properties['on_outcome']) || (($properties['type'] ?? 'system') === 'campaign')) {
+    if (!empty($properties['smtp']) || !empty($properties['connection']) || !in_array($properties['on_outcome'] ?? '', array('', 'cart_reminder'), true) || (($properties['type'] ?? 'system') === 'campaign')) {
         return null;
     }
 
@@ -1133,6 +1134,8 @@ function pg_mail_outcome_handlers()
         'workspace_mail_missed' => array('function' => 'ws_mail_send_missed', 'file' => 'includes/workspace/mail_missed.php'),
         // The receipt of an online withdrawal: the statement holds when it left.
         'withdrawal_receipt' => array('function' => 'pg_withdrawal_receipt_sent', 'file' => 'includes/fn/withdrawal_receipt.php'),
+        // An automation flow's reminder of a left cart: a touch when it left.
+        'cart_reminder' => array('function' => 'pg_cart_recovery_flow_mail_sent', 'file' => 'includes/fn/cart_recovery_flow.php'),
     );
 }
 

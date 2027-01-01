@@ -108,6 +108,26 @@ function pg_tax_report_orders_sql()
 }
 
 /**
+ * The refunds the report reads, as a condition on order_refunds: those that
+ * gave money back, and those of 0 whose units were taken off an order nobody
+ * had paid for them (pg_order_refund_till_money()). Left out are the record
+ * of the reward points a cancellation took, and a refund that failed at the
+ * payment service after it was accepted (pg_refund_attempt_came_back()): the
+ * amount it gets back, or the refund given in its place, counts instead.
+ *
+ * @return string SQL
+ */
+function pg_tax_report_refunds_sql()
+{
+    if (!pg_schema_has('order_refunds', 'notes')) {
+        return 'order_refunds.amount_cents > 0';
+    }
+
+    return "(order_refunds.amount_cents > 0 OR (order_refunds.amount_cents = 0 AND order_refunds.refund_type = 'refund' AND order_refunds.notes LIKE '%lines:%'"
+        . (pg_schema_has('order_refund_attempts') ? " AND NOT EXISTS (SELECT 1 FROM order_refund_attempts WHERE order_refund_attempts.order_id = order_refunds.order_id AND order_refund_attempts.order_refund_id = order_refunds.id)" : '') . "))";
+}
+
+/**
  * Amounts of an order in the base currency, adding up to their sum in it. Pure.
  *
  * @param int[]  $amounts  key => minor units of the order's currency
@@ -247,14 +267,18 @@ function pg_tax_report_line_rate(array $line, $include, $day)
  * page) takes the tax of those pieces, by the part of their price that came
  * back; money above their price is taken from the charges. A refund that
  * names none takes the tax by money back / paid, as
- * pg_order_tax_parts_back() does. No entry gives back more than it holds,
- * and the pieces of an order add up to what it charged. Pure.
+ * pg_order_tax_parts_back() does. Lines taken off before they were paid
+ * (unpaid) came off what was owed: they count with their whole price, and only
+ * the rest of the order can still be paid and given back. No entry gives back
+ * more than it holds, and the pieces of an order add up to what it charged.
+ * Pure.
  *
  * @param array  $sale     pg_tax_report_sale()
  * @param array  $refunds  all the order's refunds, oldest first: amount (base, minor units), created_at,
  *                         lines (order_items id => quantity; empty when it names none), group (rows with
  *                         one group are one refund paid in parts), parts (order_items id => what kept parts
- *                         of its returned sets, back later, are worth)
+ *                         of its returned sets, back later, are worth), unpaid (bool: a refund of 0
+ *                         whose lines nobody had paid for)
  * @param string $from     Y-m-d H:i:s; what an earlier refund gave back is taken off but not returned
  * @return array  entry key => int
  */
@@ -286,6 +310,7 @@ function pg_tax_report_back(array $sale, array $refunds, $from)
                 }
             }
 
+            $amount = !empty($refund['unpaid']) ? $groups[$group]['price'] : $amount;
             $groups[$group]['money'] += $amount;
             $goods = $groups[$group]['price'];
             $part = ($goods > 0) ? min(1, $groups[$group]['money'] / $goods) : 0;
@@ -541,7 +566,7 @@ function pg_tax_report_read($from, $to)
         // created_at is NOW() of a connection kept in the site's time zone.
         $refunded = array_flip(array_map('intval', (array) db_values(
             "SELECT DISTINCT order_id FROM order_refunds
-             WHERE amount_cents > 0 AND created_at >= '" . e($from) . " 00:00:00' AND created_at <= '" . e($to) . " 23:59:59'")));
+             WHERE " . pg_tax_report_refunds_sql() . " AND created_at >= '" . e($from) . " 00:00:00' AND created_at <= '" . e($to) . " 23:59:59'")));
     }
 
     if (pg_schema_has('orders', 'refunded_at')) {
@@ -737,7 +762,7 @@ function pg_tax_report_refunds(array $ids)
 
     foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, " . (pg_schema_has('order_refunds', 'notes') ? "notes" : "'' AS notes") . ", created_at
         FROM order_refunds
-        WHERE order_id IN (" . $in . ") AND amount_cents > 0
+        WHERE order_id IN (" . $in . ") AND " . pg_tax_report_refunds_sql() . "
         ORDER BY created_at, id") as $row) {
         $id = (int) $row['order_id'];
         $refund = array('amount' => (int) $row['amount_cents'], 'created_at' => (string) $row['created_at'], 'lines' => array());
@@ -749,7 +774,10 @@ function pg_tax_report_refunds(array $ids)
             $refund['lines'] = pg_credit_points_screen_noted(array($row['notes']));
         }
 
-        if (isset($refunds[$id])) {
+        $refund += ($refund['amount'] === 0) ? array('unpaid' => true) : array();
+
+        // One of 0 that names no goods took nothing off.
+        if (isset($refunds[$id]) && (($refund['amount'] > 0) || $refund['lines'])) {
             $refunds[$id]['rows'][] = $refund;
         }
     }

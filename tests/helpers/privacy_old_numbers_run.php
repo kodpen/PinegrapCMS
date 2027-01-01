@@ -36,6 +36,7 @@ function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user', 'forms', 'email_recipients', 'audit_log', 'ws_channels'), true) && ($column !== 'type'); }
+function pg_privacy_value_places(array $keys) { return array(); }
 function pg_audit_ready() { return true; }
 function db_value($sql) { $values = db_values($sql); return $values ? $values[0] : false; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
@@ -109,7 +110,7 @@ function site(array $rows)
 		'user' => 'user_id INT, user_username TEXT, user_email TEXT, user_contact INT',
 		'orders' => 'id INT, contact_id INT, order_date INT, billing_email_address TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT',
 		'forms' => 'id INT, contact_id INT, submitted_timestamp INT, user_id INT, form_editor_user_id INT',
-		'form_data' => 'form_id INT, data TEXT',
+		'form_data' => 'form_id INT, form_field_id INT, data TEXT',
 		'email_recipients' => 'id INT, contact_id INT, email_address TEXT',
 		'ws_channels' => 'id INT, contact_id INT, created_at INT',
 		'ws_messages' => 'id INTEGER PRIMARY KEY, channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT',

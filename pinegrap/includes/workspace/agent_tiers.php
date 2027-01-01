@@ -739,8 +739,9 @@ function ws_agent_undo_always()
 }
 
 /**
- * Whether the person in the change's contact or ERP account was erased: it says who, when and which
- * fields, and holds no value any more (_pg_privacy_erase_apply_ws_ai_changes()).
+ * Whether the person in the change's record was erased (the kinds of
+ * pg_privacy_ws_records()): it says who, when and which fields, and holds no
+ * value any more (_pg_privacy_erase_apply_ws_ai_changes()).
  * Pure.
  *
  * @param array $row ws_ai_changes
@@ -748,7 +749,7 @@ function ws_agent_undo_always()
  */
 function ws_change_erased($row)
 {
-    return in_array((string) ($row['record_type'] ?? ''), array('contact', 'erp_account'), true) && ((string) ($row['snapshot'] ?? '') === '{"erased":true}');
+    return in_array((string) ($row['record_type'] ?? ''), array('contact', 'erp_account', 'form', 'record_new', 'order', 'return', 'booking', 'user'), true) && ((string) ($row['snapshot'] ?? '') === '{"erased":true}');
 }
 
 /**
@@ -766,6 +767,7 @@ function ws_change_erased($row)
 function ws_change_erased_entry($viewer, $row, $kind, $people, $proposer, $refs)
 {
     $type = (string) $row['record_type'];
+    $tag = (string) ($kind['tag'] ?? '');
     $action = (string) ($row['action'] ?? 'update');
     $bulk = ($action === 'bulk');
     $kept = json_decode((string) $row['fields'], true);
@@ -794,11 +796,12 @@ function ws_change_erased_entry($viewer, $row, $kind, $people, $proposer, $refs)
         'icon'         => '',
         'note'         => ($type === 'erp_account')
             ? lang('The person was erased from this account. The values of this change are no longer kept.')
-            : lang('The contact was erased. The values of this change are no longer kept.'),
+            : (($type === 'contact') ? lang('The contact was erased. The values of this change are no longer kept.')
+                : lang('The person in this record was erased. The values of this change are no longer kept.')),
         'alone'        => false,
         'action'       => $action,
         'action_label' => $labels[$action] ?? '',
-        'record_html'  => ($sees && !$bulk && ((int) $row['record_id'] > 0)) ? ws_render_inline('<#' . $type . ':' . (int) $row['record_id'] . '>', $refs) : '',
+        'record_html'  => ($sees && !$bulk && ($tag !== '') && ((int) $row['record_id'] > 0)) ? ws_render_inline('<#' . $tag . ':' . (int) $row['record_id'] . '>', $refs) : '',
         'record_label' => '',
         'fields'       => $items,
         'count'        => count($names),

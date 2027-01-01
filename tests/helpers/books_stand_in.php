@@ -173,7 +173,7 @@ class books_stand_in
 				: array('error' => '') + $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
 		}
 
-		if (in_array($path[0], array('creditmemo', 'payment', 'purchase'), true)) {
+		if (in_array($path[0], array('creditmemo', 'payment', 'purchase', 'invoice', 'salesreceipt'), true)) {
 			$record = $this->records[$path[1]];
 			$entity = $record['type'];
 
@@ -283,8 +283,41 @@ class books_stand_in
 		return $this->answer(array($path[0] => array(array((($path[0] === 'Invoices') ? 'InvoiceID' : 'CreditNoteID') => $this->keep($record)))));
 	}
 
+	/** A QuickBooks Payment of invoices: no more of one than is open on it. */
+	private function received(array $body)
+	{
+		$pays = array();
+
+		foreach ($body['Line'] as $line) {
+			$pays[$line['LinkedTxn'][0]['TxnId']] = (int) round($line['Amount'] * 100);
+		}
+
+		foreach ($pays as $id => $amount) {
+			if (!$this->records[$id]['live'] || ($amount > $this->records[$id]['total'] - $this->received_of($id))) {
+				return $this->answer(array('Fault' => array('Error' => array(array('Message' => 'cannot be paid', 'code' => '6000')))), 400);
+			}
+		}
+
+		return $this->answer(array('Payment' => array('Id' => (string) $this->numbered(array('type' => 'Payment', 'side' => 1, 'total' => (int) round($body['TotalAmt'] * 100),
+			'account' => $body['DepositToAccountRef']['value'], 'pays' => $pays)), 'SyncToken' => '0')));
+	}
+
+	/** What the live payments hold of an invoice. */
+	public function received_of($id)
+	{
+		return array_sum(array_map(function ($other) use ($id) {
+			return $other['live'] ? (isset($other['pays']) ? ($other['pays'][$id] ?? 0) : (($other['of'] === (string) $id) ? $other['total'] : 0)) : 0;
+		}, $this->records));
+	}
+
 	private function quickbooks($entity, array $body, array $query)
 	{
+		if (($entity === 'invoice') && (($query['operation'] ?? '') === 'void')) {
+			$this->records[$body['Id']]['live'] = false;
+
+			return $this->answer(array('Invoice' => array('Id' => $body['Id'], 'SyncToken' => '4')));
+		}
+
 		if (($query['include'] ?? '') === 'void') {
 			$this->records[$body['Id']]['live'] = false;
 
@@ -300,6 +333,11 @@ class books_stand_in
 
 		if (($entity === 'payment') && !isset($query['operation'])) {
 			$this->sent[] = $body;
+
+			if (isset($body['DepositToAccountRef'])) {
+				return $this->received($body);
+			}
+
 			$linked = array('CreditMemo' => 0, 'Expense' => 0);
 			$of = '';
 

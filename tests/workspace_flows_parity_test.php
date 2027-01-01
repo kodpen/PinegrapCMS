@@ -2420,6 +2420,7 @@ function workspace_flows_parity_table()
 			array(array('email.page_id'), 3, 'email box: a site page as HTML (get_page_content()), its title the subject when empty'),
 			array(array('email.marketing'), 3, 'email box to the record\'s person with purpose marketing (flow_mail_person.php): consent checked, unsubscribe link and headers'),
 			array(array('email.sender', 'email.fields', 'email.data'), 3, 'email box as a campaign (flow_mail_campaign.php): its own From, Reply-to and BCC, ^^fields^^ from the start values and the contact, the run\'s record for a page\'s PHP'),
+			array(array('email.recovery'), 3, 'email box to the left cart\'s customer (cart_recovery_flow.php): its sending is a touch in "Recovered carts"'),
 			array(array('email.withdrawal_url'), 3, 'email box to an order\'s buyer after a shipment or a delivery (withdrawal_links.php): the link to withdraw from the order online, at the end of the text'),
 			array(array('email.unless_named'), 3, 'email box in a run a subscription\'s failed charge started (flow_mail_fields_subscription.php): the fields put at the end of a text that leaves them out'),
 			array(array('email.language'), 3, 'email box to a sales quote\'s customer (flow_quote_person.php): the language the software\'s own words around the text are in'),

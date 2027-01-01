@@ -23,7 +23,7 @@ description: Bug hunt of an invoice of several orders as the rest of the site re
 - A part receipt pays no order of a shared invoice, while with an invoice each the oldest is paid (`invoice-several-orders.md`, rule 3).
 
 ## What was left?
-- One order paid through a service and the customer pays the rest: they are asked for the first one again until its receipt is written, as only the larger of the two sums is taken off (issue #24016, needs a decision).
+- One order paid through a service and the customer paid the rest: they were asked for the first one again until its receipt was written. Fixed since: `invoice-several-orders-service-money.md`.
 - Not tried: a real e-document or accounting service.
 
 Related: docs/memory/erp/one-invoice-several-orders-hunt.md, docs/memory/erp/invoice-several-orders-money.md, docs/memory/erp/erp-overdue-cancelled-order.md

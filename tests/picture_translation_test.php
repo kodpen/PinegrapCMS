@@ -435,7 +435,7 @@ function test_picture_translation_queue_sql()
 
 	pg_assert_contains('ft.state IN (0, 2)', $sql, 'waiting and out of date rows');
 	pg_assert_contains("ft.language IN ('de', 'fr')", $sql, 'only the languages drawn');
-	pg_assert_contains("t.id IS NULL OR t.text = ''", $sql, 'a row with an untranslated text is left out');
+	pg_assert_contains("NOT EXISTS (SELECT 1 FROM translations t WHERE t.string_id = u.string_id AND t.language = ft.language AND t.text <> '')", $sql, 'a row with an untranslated text is left out');
 	pg_assert_contains('EXISTS (SELECT 1 FROM translation_uses', $sql, 'a picture with texts');
 	pg_assert_contains('LIMIT 200', $sql, 'bounded');
 	pg_assert_same('', pg_picture_tr_queue_sql(array(), 200), 'no language, no query');
