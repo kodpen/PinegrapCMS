@@ -20,10 +20,11 @@ module: preorder_access
 - Each line is claimed by an UPDATE before its access is given, one transaction per order, so two runs never open or mail twice.
 - What was returned before the day is not opened; a cancelled order opens nothing, a restored one at the next job.
 - The read starts at the products that give access and takes the lines by the `product_id` index. Started at `order_items` it would read the whole table every hour.
-- A product that came out and gives no access closes its lines (`pg_preorder_access_none_close()`): a folder added to it later opens nothing for old orders. An access column that is not set counts as no access (`pg_preorder_access_none_sql()`, #23446).
+- A product that came out and gives no access closes its lines (`pg_preorder_access_none_close()`), and so do the sets that hold it (#24111): a folder added later opens nothing for old orders. An access column that is not set counts as no access (`pg_preorder_access_none_sql()`, #23446).
 
 ## What does the buyer read?
-- Before: "Opens on <date>" in the shop's date form, "Opens when it is released" without a date, in place of the product's own receipt message with its download link: receipt page, receipt e-mail, order page, Purchased Access on My Account.
+- Before: "Opens on <date>", "Opens when it is released" without a date, in place of the product's own message with its download link: receipt page and e-mail, order page, Purchased Access. A set names its products' day; before #24111 its receipt e-mail said "Download now".
+- On the closed page itself: [[order-access-sale]].
 - On the day: one mail per order ("Your pre-order is out") in the order's language, with each file, its last day and the link to the order.
 - An order without an account: the staff get the notice that access waits, when it opens and not before; no mail.
 
@@ -31,7 +32,6 @@ module: preorder_access
 - `items[].access_from` of an order: the first day of the access, null for a line that gives none, waits, or belongs to a cancelled order.
 
 ## What stays as it is?
-- A product's own "e-mail a page" goes out with the order.
-- A shop that ends a pre-order by mistake opens the files and sends the mails; nothing closes them again.
+- A shop that ends a pre-order by mistake opens the files and sends the mails; nothing closes them again. The file of a set opens with its last product: #24117.
 
 Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/order-access-after-sale.md, docs/memory/commerce/order-cancel-folder-access.md, docs/memory/commerce/course-enrolment-day.md

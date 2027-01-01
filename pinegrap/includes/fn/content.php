@@ -4136,7 +4136,7 @@ function get_catalog_item_from_url($forget = false)
             $item_inventory = $row['inventory'];
             $item_inventory_quantity = $row['inventory_quantity'];
             $item_backorder = $row['backorder'];
-            $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
+            $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0, 'preorder_limit' => 0, 'preorder_product_id' => 0));
         }
     }
     // What only pages closed to the visitor list is not there. A background

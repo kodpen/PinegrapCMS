@@ -112,14 +112,66 @@ function pg_order_access_sales_html(array $sales)
 }
 
 /**
+ * What an account ordered that opens a private folder and is not open yet: a
+ * pre-order before its day, or an order whose payment has not arrived. Its
+ * buyer is not sent to buy it again. A file's refusal does not ask: the
+ * shop's modules this needs are not loaded there.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return array rows: name, opens (plain text), one for each product
+ */
+function pg_order_access_ordered($folder_id, $user_id)
+{
+    $folders = pg_order_access_folder_and_above($folder_id);
+
+    if (((int) $user_id <= 0) || ($folders === array()) || !defined('ECOMMERCE') || !ECOMMERCE) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
+    $rows = array_merge(pg_order_paid_access_bought_rows($user_id), pg_preorder_bought_rows($user_id, pg_preorder_today()));
+
+    return array_values(array_filter($rows, function ($row) use ($folders) {
+        return in_array((int) $row['folder'], array_map('intval', $folders), true);
+    }));
+}
+
+/**
+ * That sentence for the private page or file the account came for. Pure but
+ * for lang().
+ *
+ * @param array $ordered pg_order_access_ordered()
+ * @return string HTML, '' for none
+ */
+function pg_order_access_ordered_html(array $ordered)
+{
+    if ($ordered === array()) {
+        return '';
+    }
+
+    $names = array_map(function ($row) {
+        return h((string) pg_tr_data_text((string) $row['name'])) . ': ' . h((string) $row['opens']);
+    }, $ordered);
+
+    return h(lang('You have ordered this already, and it is not open yet.')) . ' ' . implode(', ', $names) . '.';
+}
+
+/**
  * What a signed-in visitor without access reads on a private page. Pure but
  * for lang().
  *
- * @param array $sales pg_order_access_sales()
+ * @param array $sales   pg_order_access_sales()
+ * @param array $ordered pg_order_access_ordered()
  * @return string HTML
  */
-function pg_order_access_refused_html(array $sales)
+function pg_order_access_refused_html(array $sales, array $ordered = array())
 {
+    if ($ordered !== array()) {
+        return pg_order_access_ordered_html($ordered);
+    }
+
     return ($sales !== array())
         ? h(lang('You need access to open this page.')) . ' ' . pg_order_access_sales_html($sales)
         : lang('You do not have access to view this page.');
@@ -143,11 +195,16 @@ function pg_order_access_sign_in_html(array $sales)
  * What the account page says to somebody who signed in from a private page
  * they have no access to. Pure but for lang().
  *
- * @param array $sales pg_order_access_sales()
+ * @param array $sales   pg_order_access_sales()
+ * @param array $ordered pg_order_access_ordered()
  * @return string HTML
  */
-function pg_order_access_came_for_html(array $sales)
+function pg_order_access_came_for_html(array $sales, array $ordered = array())
 {
+    if ($ordered !== array()) {
+        return pg_order_access_ordered_html($ordered);
+    }
+
     return h(lang('The page you came for needs access.')) . ' ' . pg_order_access_sales_html($sales);
 }
 
