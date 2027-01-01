@@ -2171,7 +2171,7 @@ function pg_privacy_fediverse_ids(array $actors)
  * @return array  user_ids, of which member_ids cannot have entered a record in
  *                the panel (pg_privacy_member_accounts()),
  *                contact_ids, emails, tokens, phones, order_ids,
- *                form_ids, of which gone_form_ids are deleted and
+ *                another_form_ids (pg_privacy_forms_for_another()), form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), shared_row_ids (rows another
  *                record keeps, pg_privacy_erase_form_scope()), of which
@@ -2266,8 +2266,11 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // that person's contact. One that carries only the address is theirs too
     // (pg_privacy_address_only_forms()). The export takes this list.
     $where = pg_privacy_export_forms_where($scope['user_ids'], pg_privacy_scope_plain_contacts($scope), array(), '', $scope['member_ids']);
-    $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
-    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], $found['former']['rows']['forms'] ?? array(), pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
+    $own = ($where !== '') ? (array) db_items("SELECT id, user_id, contact_id FROM forms WHERE " . $where) : array();
+    // Not one their account sent or saved for somebody else without a contact.
+    $scope['another_form_ids'] = pg_privacy_forms_for_another($own);
+    $own = array_diff(_pg_privacy_export_column($own, 'id'), $scope['another_form_ids']);
+    $scope['form_ids'] = _pg_privacy_export_ids(array_merge($own, $scope['old_forms_ids'], $found['former']['rows']['forms'] ?? array(), pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
     $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], pg_privacy_scope_plain_contacts($scope), $scope['old_forms_ids']);

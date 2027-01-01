@@ -1361,6 +1361,9 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
+    // What the account sent for somebody else is given only when they are meant.
+    $another = _pg_privacy_export_in('f.id', array_values(array_diff($erase_scope['another_form_ids'], $form_ids)));
+    $form_where .= (($form_where !== '') && ($another !== '')) ? ' AND NOT (' . $another . ')' : '';
     $sections['unsure_forms'] = pg_privacy_unsure_forms($erase_scope);
 
     $sections['form_submissions'] = _pg_privacy_export_select(
