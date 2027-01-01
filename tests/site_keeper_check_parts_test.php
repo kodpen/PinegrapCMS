@@ -104,6 +104,36 @@ function test_site_keeper_check_parts_several_entries_keep_their_own_sentences()
 	pg_assert_same(array(array(1, 3), array('https://paper.example/2' => 'order')), array(array_column($checked['items'], 'part'), $checked['dropped']));
 }
 
+function test_site_keeper_check_parts_a_feed_is_asked_about_entry_by_entry()
+{
+	$lines = site_keeper_parts_lines(12);
+	$feed = '<?xml version="1.0"?><rss version="2.0"><channel><title>Paper</title>';
+
+	foreach (array_chunk($lines, 4) as $at => $own) {
+		$feed .= '<item><title>Entry ' . ($at + 1) . '</title><link>https://paper.example/' . ($at + 1) . '</link><description>' . implode(' ', $own) . '</description></item>';
+	}
+
+	$source = ws_keeper_source_parts($feed . '</channel></rss>', 'https://paper.example/feed', array(), false);
+	$texts = array_map(function ($part) {
+		return $part['text'];
+	}, $source['parts']);
+	pg_assert_same(3, count($texts));
+	list($one, , $three) = array_keys($texts);
+	// Nothing was taken of the second; the facts of the others come from their ends.
+	list($checked, $asked) = site_keeper_parts_ran(array(site_keeper_parts_item($one, $lines[3], $lines[2]), site_keeper_parts_item($three, $lines[11], $lines[10])), $texts);
+	$expected = array();
+
+	foreach (array($one, $three) as $at) {
+		$own = ws_keeper_check_shown(array($texts[$at]));
+		$expected[] = array_combine(range(1, count($own)), $own);
+	}
+
+	pg_assert_same(array($expected), $asked);
+	pg_assert_same(array_slice($lines, 0, 4), array_slice(array_values($asked[0][0]), -4));
+	pg_assert_same(array_slice($lines, 8), array_slice(array_values($asked[0][1]), -4));
+	pg_assert_same(2, count($checked['items']));
+}
+
 function test_site_keeper_check_parts_a_long_page_is_asked_about_to_its_end()
 {
 	$lines = site_keeper_parts_lines(400);
