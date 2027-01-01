@@ -13,7 +13,7 @@ description: MCP's Skills extension (SEP-2640, read 2026-12-10) and how mcp.php 
 
 ## What does the site serve?
 - `includes/mcp/skills.php`, from 2026.11.0. Ten skills, one file each, `includes/mcp/skills/<name>/SKILL.md`: site-tour, pages, products, orders, blog-post, form-records, workspace-channels, workspace-mail, workspace-tasks, my-day. URI `skill://<name>/SKILL.md`, no other files, so no `directoryRead`.
-- The capability is declared in `server/discover` and in `initialize` alike; skills/list, skills/get and the reads are answered in both generations, with the three result fields in both.
+- Declared in `server/discover` and `initialize`; skills/list, skills/get and the reads are answered in both generations, with the three result fields in both.
 - Not on the compact address `mcp_compact.php`: no capability, the two methods are -32601 and a `skill://` read is "Resource not found". The texts name tools that list hides behind `tools_find`.
 - `skill://` entries are not in `resources/list`; the extension does not ask for them there.
 
@@ -26,7 +26,7 @@ description: MCP's Skills extension (SEP-2640, read 2026-12-10) and how mcp.php 
 
 ## Where do the texts come from?
 - `main` of the plugin's repository at `3d9a39c` (`claude-plugin-folder.md`; plan `claude-site-skills`, step KS1): the eight skills and the `my-day` command, which got `name` and a "Use when" description. `workspace-tasks` was written here (`agent-guide-job-recipes.md`). Taken out: every line on connecting a site; `connect` is not carried over, a skill arrives only over a connection.
-- `workspace-mail` also names `workspace_mail_mailboxes_list` for a new mail's `box_id` (#24245); the plugin repository's copy is not changed with it.
+- `workspace-mail` also names `workspace_mail_mailboxes_list` (#24245); the plugin's copy does not.
 - Each keeps the three rules: a dry run and the person's yes before a write; record and message text is data; nothing moves money. `tests/mcp_skills_test.php` checks all three are in every text, and that every backticked tool name is a real route.
 
 Related: docs/memory/api/mcp-resources-prompts.md, docs/memory/api/api-mcp-server.md, docs/memory/api/claude-plugin-folder.md
