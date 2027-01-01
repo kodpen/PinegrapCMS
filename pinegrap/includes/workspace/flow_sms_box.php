@@ -190,8 +190,9 @@ function ws_step_sms_phone_of($kind, $row)
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array number (E.164 digits), error ('' when found); a sales
- *               quote's with the language its customer is written to in
+ * @return array number (E.164 digits), error ('' when found); not_due (true)
+ *               when nobody is to be written to any more, by e-mail either; a
+ *               sales quote's with the language its customer is written to in
  */
 function ws_step_sms_person($owner, $run, $marketing = false)
 {
@@ -240,6 +241,16 @@ function ws_step_sms_person($owner, $run, $marketing = false)
             $kind = 'contact';
             $id = pg_contact_since_of('forms', $id, (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'"));
         }
+    }
+
+    // What the run was started for may have passed while it waited: a cart
+    // ordered, credit spent, access bought again. The e-mail box asks the same.
+    $not_due = ws_flow_record_not_due($owner, $run);
+
+    if ($not_due !== '') {
+        $unread = ($not_due === lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.'));
+
+        return array('number' => '', 'error' => $unread ? $out['error'] : $not_due, 'not_due' => true);
     }
 
     switch ($kind) {
