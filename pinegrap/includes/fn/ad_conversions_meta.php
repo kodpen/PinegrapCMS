@@ -328,7 +328,7 @@ function pg_ad_conversion_meta_answer(array $http)
         $status = 429;
     }
 
-    return array('ok' => false, 'status' => $status, 'error' => substr($message, 0, 500));
+    return array('ok' => false, 'status' => $status, 'error' => mb_substr($message, 0, 500, 'UTF-8'));
 }
 
 /**

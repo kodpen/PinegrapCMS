@@ -167,6 +167,20 @@ function test_workspace_command_parse_task_reads_its_parts()
 	pg_assert_same(array(), $task['assignees'], 'nobody named');
 }
 
+// The title keeps its first and last letter whole when they share a byte with
+// the dashes taken off its ends.
+function test_workspace_command_parse_task_keeps_whole_letters()
+{
+	foreach (array('Купить сахар', 'Проверить ЗАВОД', '€500 fatura', 'りんごさん', 'Lansman 🚀') as $title) {
+		$task = ws_command_parse_task($title . ' – !acil');
+
+		pg_assert_same($title, $task['title'], $title);
+		$task = ws_command_typed_assignees(ws_command_parse_task($title . ' @ayse'), array(7 => array('id' => 7, 'username' => 'ayse')));
+
+		pg_assert_same($title, $task['title'], $title . ' beside a typed name');
+	}
+}
+
 // A weekday is the next one from today, +2g two days on (2026-10-21 is a
 // Wednesday).
 function test_workspace_command_date_words()

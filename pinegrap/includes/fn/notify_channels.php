@@ -696,12 +696,12 @@ function pg_notify_deliver($row, &$reached = null)
     db("UPDATE api_webhook_queue SET
             attempts = '" . $attempts . "',
             last_status_code = '" . (int) $outcome['status'] . "',
-            last_error = '" . e(substr($outcome['error'], 0, 500)) . "',
+            last_error = '" . e(mb_substr($outcome['error'], 0, 500, 'UTF-8')) . "',
             next_attempt_at = '" . ($exhausted ? 0 : (time() + $retry_in)) . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
     if ($exhausted || ($attempts >= api_webhook_failing_after())) {
-        pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => substr($outcome['error'], 0, 300)));
+        pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => mb_substr($outcome['error'], 0, 300, 'UTF-8')));
     }
 
     if (!$exhausted) {
