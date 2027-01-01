@@ -127,7 +127,7 @@ function pg_legacy_own_files_php($block, $open)
  */
 function pg_legacy_own_files_php_line($block)
 {
-    $lines = array_values(array_filter(array_map('trim', preg_split('~\R~', (string)$block)), 'strlen'));
+    $lines = array_values(array_filter(array_map('trim', preg_split('~\r\n|\r|\n~', (string)$block)), 'strlen'));
     $line = $lines ? $lines[0] : '';
     foreach ($lines as $l) {
         if (pg_legacy_own_files_php($l, array())['prints']) {
