@@ -65,3 +65,13 @@ function test_building_machines_dealer_too_large_an_amount_is_refused()
 		pg_assert_contains('erp_amount_too_large_refusal(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
+
+// The card's figures arrive after the page was fitted: a revenue of
+// 9.072.000.000,00 was cut with an ellipsis, on a wide screen too.
+function test_building_machines_dealer_product_sales_drawn_whole()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_insights.js');
+	$drawn = (string) strstr($source, 'body.innerHTML = answer.data.html;');
+
+	pg_assert_contains('window.pgFitFigures(body);', substr($drawn, 0, 500));
+}
