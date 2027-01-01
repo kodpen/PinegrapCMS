@@ -5,7 +5,7 @@ module: translate
 ---
 
 ## Why does a translated page ask the files table?
-- `pg_tr_rewrite_links()` gives each address of a page the language's prefix; a file keeps its one address. Whether an address is a file is told in this order: the software directory, `robots.txt` and `sitemap.xml`, a file on disk, a name in the files table. Before, the last was one query for each address of the page.
+- `pg_tr_rewrite_links()` gives each address of a page the language's prefix; a file keeps its one address. Whether an address is a file is told in this order: the software directory and an old address (below), `robots.txt` and `sitemap.xml`, a file on disk, a name in the files table. Before, the last was one query for each address of the page.
 
 ## How is it asked now?
 - The links are gone through twice. The first pass keeps nothing: `pg_tr_files_read_ahead()` collects the paths that need the table, `pg_tr_files_among()` asks for 500 at a time, and the second pass finds the answers.
@@ -14,7 +14,7 @@ module: translate
 - An address asked outside a page's links (the language switcher, the language redirect, a canonical address, the menu links fetched ahead) is one query as before, or none when the page has asked for it.
 
 ## Is an address under files or pages a file?
-- Only when another part follows: `/files/picture.jpg` and `/pages/about` are old addresses, which `router.php` sends to the name after the word; they keep their address (any letter case). `/files`, `/pages`, `/pages?x=1`, `/pages#section` are the pages of those names and get the prefix. Before, the bare word counted as a file and the visitor fell back to the first language.
+- Only when another part follows: `/files/picture.jpg` and `/pages/about` are old addresses, which `router.php` sends to the name after the word; they keep their address (any letter case). `/files`, `/pages`, `/pages?x=1`, `/pages#section` are the pages of those names and get the prefix. Before, the bare word counted as a file and the visitor fell back to the first language (#24370).
 - `/files/` with a slash alone is prefixed too where such a page is: the router answers it with the home page, `/de/files/` with the home page in German.
 - Where a directory `files` stands under the web root the address stays as it is: the web server opens the directory at `/files`, and the router sends `/de/files` there. The page cannot be reached by its name in any language.
 
