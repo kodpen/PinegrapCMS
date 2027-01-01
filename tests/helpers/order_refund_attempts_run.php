@@ -376,4 +376,22 @@ db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'");
 older(301);
 $out['meanwhile']['died'] = settle(false);
 
+// A refund that came back is the last part of the order's money.
+function again_last(array $answer)
+{
+	shop();
+	send(array('cents' => 3000));
+	came_back();
+	send(array('cents' => 6000));
+	answered($answer);
+
+	return booked(pg_refund_attempt_send_again(1, 9));
+}
+
+$out['again_last'] = again_last(array());
+again_last(array('success' => false, 'unclear' => true, 'error' => 'No answer.'));
+$out['again_last_settled'] = settle(true);
+again_last(array('amount' => 1000));
+$out['again_last_short'] = booked(array('ok' => true, 'code' => ''));
+
 echo '@@RESULT@@' . json_encode($out);

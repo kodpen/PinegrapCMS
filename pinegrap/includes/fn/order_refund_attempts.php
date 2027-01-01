@@ -461,6 +461,11 @@ function pg_refund_attempt_settle($attempt_id, $paid, array $how)
 
     if ($kind !== 'order') {
         pg_order_auto_receipt_back($order_id);
+
+        if ($kind === 'again') {
+            pg_refund_attempt_cancel_whole($attempt);
+        }
+
         pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
         return $answer('', '', array('kind' => $kind));
@@ -982,9 +987,32 @@ function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
     }
 
     pg_order_auto_receipt_back($order_id);
+    pg_refund_attempt_cancel_whole($attempt);
     pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
     return $answer('');
+}
+
+/**
+ * Cancels the order whose last money went back with a refund sent again, as
+ * pg_order_refund_follow() does after every other one. A return's refund
+ * cancels nothing, the first time or later.
+ *
+ * @param array $attempt the one sent again, booked
+ * @return void
+ */
+function pg_refund_attempt_cancel_whole(array $attempt)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
+
+    $order = ((int) $attempt['return_id'] > 0) ? null : db_item("SELECT * FROM orders WHERE id = '" . (int) $attempt['order_id'] . "'");
+
+    if (is_array($order) && $order && pg_order_refund_cancels($order, (int) $order['refunded_amount'])) {
+        // Worded when it is written: in the buyer's language for their e-mail.
+        process_order_cancellation((int) $order['id'], function () {
+            return lang('The full amount was refunded.');
+        }, true, (int) $attempt['user_id'], false, null, null, null, null);
+    }
 }
 
 // The money of a refund sent again: the row has its amount back.

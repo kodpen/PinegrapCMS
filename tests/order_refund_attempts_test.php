@@ -397,3 +397,19 @@ function test_refund_whose_order_is_cancelled_before_the_service_answers()
 	pg_assert_same(array(300, 'manual_required', 1), array($part['refunded'], $part['refund_status'], count($part['mails'])), 'the rest of a part is still owed');
 	pg_assert_same(array(false, false), array(strpos((string) $part['notes'][0], 'Reward points'), strpos((string) $whole['notes'][0], 'Reward points')), 'the cancellation took the rest back already');
 }
+
+function test_refund_sent_again_that_gives_the_last_money_back_cancels_the_order()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('again_last', 'again_last_settled') as $how) {
+		pg_assert_same(array(9000, 'cancelled', 1), array($run[$how]['refunded'], $run[$how]['status'], count($run[$how]['cancels'])), $how . ': as every refund of all that is left');
+	}
+
+	pg_assert_same(array(7000, 'complete'), array($run['again_last_short']['refunded'], $run['again_last_short']['status']), 'money is left');
+	pg_assert_same(array(), $run['again']['cancels'], 'a part sent again cancels nothing');
+}
