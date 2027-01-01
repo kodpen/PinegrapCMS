@@ -32,7 +32,7 @@ of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, t a rul
 - A sentence left out takes its page off, not the host; the record says so. Of the rest only what it names as a fact
   stays.
 - An answer that cannot be read is asked for once more; then that page alone is not used, nor one there is no room to
-  ask about (54,000 tokens left). Only where no page could be
+  ask about (58,000 tokens left). Only where no page could be
   judged the run fails.
 
 It is not the check of the finished article (`site-keeper-second-facts.md`), which still runs.
@@ -55,8 +55,10 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
 
 ## What does it count in the estimate?
 
-8 pages a run more, each with 6,000 tokens for its reading and 9,000 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`,
-reckoned in `site-keeper-check-whole-page.md`). A plan kept before has its old figure.
+8 pages a run more, each with 6,000 tokens for its reading and 13,000 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`,
+measured in `site-keeper-check-whole-page.md`). What the site adds
+here and for addresses lifts `tokens_run` to "tokens a run" at most (`ws_keeper_tokens_with()`), as a duty starts only
+when that much is left of the day; the assistant's own higher figure stays, the pages a run does not reach stay unjudged.
 
 Tests: `tests/site_keeper_research_run_test.php`.
 Related: docs/memory/workspace/site-keeper-research-published.md, docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md

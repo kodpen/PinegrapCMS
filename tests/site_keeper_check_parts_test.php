@@ -168,7 +168,7 @@ function test_site_keeper_check_parts_a_part_without_an_answer_leaves_the_page_u
 
 	foreach (array(0, 1, 2) as $rounds) {
 		list($checked, $asked) = site_keeper_parts_ran(array($item), $text, array(), $rounds);
-		pg_assert_same(array($rounds, $unjudged), array(count($asked), array($checked['items'], $checked['dropped'])), 'no room for the rest: ' . $rounds);
+		pg_assert_same(array($rounds, array(array(), array('https://paper.example/1' => 'no_room'))), array(count($asked), array($checked['items'], $checked['dropped'])), 'no room for the rest: ' . $rounds);
 	}
 
 	$mute = function ($at) {

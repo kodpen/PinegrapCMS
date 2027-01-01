@@ -6566,6 +6566,7 @@
     "Addresses and browsers": "Direcciones y navegadores",
     "Addresses it follows": "Direcciones que sigue",
     "Addresses left: {var:1}": "Direcciones restantes: {var:1}",
+    "Addresses not checked, as this run had no room left for them: {var:1}. Nothing of them was used.": "Direcciones sin comprobar, porque a esta ejecución no le quedaba espacio para ellas: {var:1}. No se usó nada de ellas.",
     "Addresses not found": "Direcciones no encontradas",
     "Addresses of sites you like, yours or anyone's, and what you like about them.": "Direcciones de sitios que le gustan, suyos o de otros, y qué le gusta de ellos.",
     "Addresses of the order with goods on no delivery note yet: {var:1}.": "Direcciones del pedido con artículos aún sin nota de entrega: {var:1}.",

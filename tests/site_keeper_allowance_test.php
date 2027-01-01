@@ -346,6 +346,19 @@ function test_site_keeper_allowance_names_what_stands_first_in_the_way()
 	}
 }
 
+// A duty whose figure is the most one run may spend begins on a free day.
+function test_site_keeper_allowance_starts_a_duty_of_the_highest_figure()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000000, 0, $noon + 3600); keeper(array("share" => 30));
+		$ask = function ($estimate) use ($noon) { $allowance = ws_keeper_allowance(ws_site_keeper(), $noon); return ws_keeper_start_code(ws_site_keeper(), $allowance, $estimate, $noon); };
+		$out = array($ask(WS_KEEPER_RUN_TOKENS), $ask(WS_KEEPER_RUN_TOKENS + 1)); job($noon, 1); $out[] = $ask(WS_KEEPER_RUN_TOKENS);');
+
+	if ($out !== null) {
+		pg_assert_same(array('', 'share_spent', 'share_spent'), $out);
+	}
+}
+
 // The licence's extra allowance for the keeper: its share is made larger by
 // it, and a day everybody has spent stops it only when that is gone too.
 function test_site_keeper_allowance_with_the_licences_extra()
@@ -395,6 +408,35 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
 	$stood = array('why' => 'steps', 'ceiling' => 12, 'looked' => 0, 'changes' => 2, 'at' => '', 'title' => '');
 	pg_assert_same(array(false, array(), $stood, 'It stopped at its ceiling of 12 turns. It had opened no record yet.', array('why' => 'steps')), $out['turns'], 'at its last turn it still writes its answer, and its record keeps where it stood; a person\'s job as before');
+}
+
+// The check asks while a question and a run fit in what is left, so only the
+// writer comes to the ceiling, and it goes past it by no more than one call.
+function test_site_keeper_allowance_a_run_goes_past_its_ceiling_by_one_call()
+{
+	$out = site_keeper_allowance_test_run('
+		foreach (array("news_read", "news_check", "research_check") as $file) { require_once($pg_dir . "/includes/workspace/site_keeper_" . $file . ".php"); }
+		defined("WS_AI_STALE") || define("WS_AI_STALE", 900);
+		quota(1000000, 0, time() + 90000);
+		$day = ws_keeper_allowance(ws_site_keeper(), time());
+		$out["the whole share"] = array($day["day"], ws_keeper_start_code(ws_site_keeper(), $day, 300000, time()));
+		$id = job(time(), 2, array("config" => json_encode(array("token_budget" => 300000))));
+		$spend = function ($tokens) use ($id) { db_q("UPDATE ws_ai_requests SET tokens_in = tokens_in + ? WHERE assist_job_id = ?", array($tokens, $id)); };
+		$left = function () use ($id) { return ws_keeper_run_left(ws_assist_job($id), time()); };
+		$asked = 0;
+		while (ws_keeper_news_check_room(0, $left())) { $spend(13000); $asked++; }
+		$out["the check"] = array($asked, $left());
+		$turns = 0;
+		while (ws_keeper_job_stop(ws_assist_job($id), 0, time()) === "") { $spend(20000); $turns++; }
+		$out["the writer"] = array($turns, $left());');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(300000, ''), $out['the whole share']);
+	pg_assert_same(array(19, 52998), $out['the check'], 'it stops with a whole run left');
+	pg_assert_same(array(3, -7002), $out['the writer'], 'the call under way is the one that crosses');
 }
 
 // The answer itself may be what crosses the ceiling: such a run ended by

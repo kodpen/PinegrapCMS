@@ -289,7 +289,7 @@ function ws_keeper_research_check_messages($sheet) { return !empty($GLOBALS['unr
 function ws_keeper_research_check_page($sheet, $url) { return array_values(array_filter($sheet, function ($fact) use ($url) { return $fact['url'] === $url; })); }
 function ws_keeper_research_check_next($sheet, $judged) { foreach (array_slice($sheet, 0, $GLOBALS['pages']) as $fact) { if (!isset($judged[$fact['url']])) { return $fact['url']; } } return null; }
 function ws_keeper_research_check_answer($facts, $response) { return ($response === 'nothing') ? null : $response; }
-function ws_keeper_research_check_kept($sheet, $judged) { $said = array_filter($judged); if (!$said) { return null; } $said = end($said); $dropped = $said['dropped'] ?? array(); unset($said['dropped']); return array('sheet' => array_values(array_intersect_key($sheet, array_flip($said))), 'dropped' => $dropped); }
+function ws_keeper_research_check_kept($sheet, $judged) { $said = array_filter($judged); if (!$said) { return null; } $said = end($said); $dropped = ($said['dropped'] ?? array()) + array_fill_keys(array_keys(array_filter($judged, function ($one) { return !$one; })), 'unjudged'); unset($said['dropped']); return array('sheet' => array_values(array_intersect_key($sheet, array_flip($said))), 'dropped' => $dropped); }
 function ws_keeper_research_ways($job) { return array('room' => function () { return $GLOBALS['room']; }, 'turn' => function ($messages, $tools) { $GLOBALS['sent'][] = $messages[0]['content']; return array_shift($GLOBALS['checks']); }); }
 function ws_keeper_check_with($sheet, $shown) { return $sheet; }
 // Every page has $long parts; what its parts said is joined as the last one's.
@@ -412,6 +412,34 @@ PHP
 		'an order ends the page' => array('step', array('https://a.example/1'), false),
 		'cut otherwise before'   => array('step', false, null),
 	), $ran);
+}
+
+// The writer is given nothing of a page no question was left for, and no more is asked.
+function test_site_keeper_research_ends_its_check_where_the_room_does()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+$begin = function ($answers) use (&$pages, &$room, &$log, &$checks, &$saved, $fresh, $facts) { $fresh(); $log = array(); $room = true; $pages = 7; $checks = $answers; $saved['state']['research'] = array('phase' => 'check', 'sheet' => $facts(7)) + $saved['state']['research']; };
+$all = $ok(array(0, 2, 3));
+$begin(array($all, $ok('nothing'), $ok('nothing'), $all, $all, $all, $all)); foreach (range(1, 8) as $n) { $room = ($n <= 5); $step(); }
+$out['handed on'] = array(isset($saved['state']['research']), array_column($config['research']['sheet'], 'fact'), count($sent), count($checks));
+$out['nothing of them'] = preg_match('/F[2567]|Q[2567]|a\.example\\\\?\/[2567]/', json_encode(array($saved['state'], $config['research'])));
+$out['kept'] = array($config['no_room'], $log);
+$begin(array($ok('nothing'))); $room = false; foreach (range(1, 7) as $n) { $last = $step(); }
+$out['no page at all'] = array($last, $ended[0], count($sent), count($config['no_room']), isset($config['research']));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same('', substr((string) ($ran['error'] ?? ''), 0, 900));
+	$cut = array('https://a.example/5', 'https://a.example/6', 'https://a.example/7');
+	pg_assert_same(array(false, array('F1', 'F3', 'F4'), 5, 2), $ran['handed on'], 'three pages and one asked for twice; no more once the room was gone');
+	pg_assert_same(0, $ran['nothing of them']);
+	pg_assert_same($cut, $ran['kept'][0], 'the page whose answer did not come is not one of them');
+	pg_assert_same(4, count(array_filter($ran['kept'][1], function ($line) { return strpos($line, ' !') !== false; })), 'each is named in the record');
+	pg_assert_same(array('done', 'failed', 0, 7, false), $ran['no page at all']);
 }
 
 function test_site_keeper_research_too_little_is_no_sheet()

@@ -23,11 +23,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php')
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_check_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_check_texts.php');
 
-/** Tokens the check may write: a letter for each sentence and a number for each fact of a question, on the fullest one too. */
-define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 6000);
+/** Tokens the check may write on the fullest question too. What the model thinks unseen counts, and is most of it. */
+define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 12000);
 
-/** What the check of a page is counted with in a duty's estimate, asked and answered together (site-keeper-check-whole-page.md says how it is reckoned). */
-define('WS_KEEPER_RESEARCH_CHECK_COST', 9000);
+/** What the check of a page is counted with in a duty's estimate, asked and answered together (site-keeper-check-whole-page.md says how it was measured). */
+define('WS_KEEPER_RESEARCH_CHECK_COST', 13000);
 
 /** The letters of a sentence that is no order and no evidence: undecided, and a rule set for texts. They have one consequence. */
 define('WS_KEEPER_RESEARCH_CHECK_NONE', 'ut');

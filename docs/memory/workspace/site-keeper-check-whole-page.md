@@ -1,6 +1,6 @@
 ---
 name: site-keeper-check-whole-page
-description: Site keeper: the check of a source is asked about every sentence its reader was shown; how a long page is asked in parts, a part without an answer, and how the cost is reckoned
+description: Site keeper: the check of a source is asked about every sentence its reader was shown; how a long page is asked in parts, a part without an answer, and what it costs
 ---
 
 `includes/workspace/site_keeper_check_parts.php`; the questions are those of `site_keeper_research_check.php`.
@@ -22,8 +22,8 @@ description: Site keeper: the check of a source is asked about every sentence it
 
 ## What does it not do?
 - Architect (2027-01-01): in a feed each entry is judged for itself. An order closes the entry it stands in and no other;
-  an entry no fact was taken of is not asked about. The check says whom a sentence speaks to, not whether a publisher
-  tells the truth: for that stand the source's name and the second check.
+  an entry no fact was taken of is not asked about. Whether a publisher tells
+  the truth is not its matter: for that stand the source's name and the second check.
 
 ## How is a long page asked about?
 - In parts of 8,000 characters or 80 sentences at most (`WS_KEEPER_CHECK_PART_TEXT`, `WS_KEEPER_CHECK_PART_SENTENCES`). A
@@ -42,17 +42,16 @@ description: Site keeper: the check of a source is asked about every sentence it
 - Before each question the run looks whether there is room for it and the writer (`ways['room']`).
 
 ## What does it cost?
-- Of 11 public pages with text: the middle one (4,143 characters, 69 sentences) makes one question, the longest (12,598
-  characters, 242 sentences) four.
-- Reckoned for the middle page, not measured: 7,550 tokens without the field `texts`; that field adds 965, measured with 4
-  to 6 sentences, and some 6 for each of the other 64. So some 8,900, counted as 9,000 a page
-  (`WS_KEEPER_RESEARCH_CHECK_COST`); about 28,000 for the longest. A count of whole pages is open.
-- The answer may take 6,000 tokens: the fullest part needs some 960 for its two lines a sentence, beside 2,702, the most
-  measured. Many copied sentences can fill it: a cut answer is none.
+- Of 11 public pages: the middle one (69 sentences) makes one question, the longest (242 sentences) four.
+- Measured: a page of 74 sentences in one part takes 12,859 tokens in the middle, 15,538 at p95; counted as 13,000 a page
+  (`WS_KEEPER_RESEARCH_CHECK_COST`).
+- The answer may take 12,000 tokens (`WS_KEEPER_RESEARCH_CHECK_TOKENS`). Of 124 parts of 64 to 80 sentences: median 3,576,
+  p95 7,949, one over 10,000; 43 seconds at most of the 90. A cut answer is none.
+- A model the site added itself is asked for 8,000 at most (`ws_keeper_source_chat()`): some providers refuse over 8,192.
 
 ## How is a count read?
 - What `ask` is given (`ws_keeper_news_checked()`, `ws_keeper_check_alone()`) is the question: its list holds the sentence.
-- Stopped pages are the log's `pass_read` lines with `refused` (`order`, `order_host`, `unjudged`); `left_out` names the
+- Stopped pages are the log's `pass_read` lines with `refused` (`order`, `order_host`, `unjudged`, `no_room`); `left_out` names the
   sentence and the reason.
 
 Tests: `tests/site_keeper_check_parts_test.php`.

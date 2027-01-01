@@ -180,16 +180,22 @@ function ws_keeper_check_joined($parts, $said)
  * @param array[]  $facts ws_keeper_research_check_page()
  * @param callable $ask   given a part, answers as ws_keeper_research_check_answer()
  * @param callable $may   may one more question be asked?
+ * @param bool     $short out: true where a question was due and there was no room for it
  * @return array|null ws_keeper_check_joined()
  */
-function ws_keeper_check_alone($facts, $ask, $may)
+function ws_keeper_check_alone($facts, $ask, $may, &$short = false)
 {
+    $short = false;
     $parts = ws_keeper_check_parts($facts);
     $said = array();
 
     foreach ($parts as $at => $part) {
-        $own = $may() ? $ask($part) : null;
-        $said[$at] = (($own === null) && $may()) ? $ask($part) : $own;
+        $said[$at] = null;
+
+        for ($try = 0; ($try < 2) && ($said[$at] === null) && !$short; $try++) {
+            $short = !$may();
+            $said[$at] = $short ? null : $ask($part);
+        }
 
         if (strpos($said[$at]['to'] ?? '', 'w') !== false) {
             break;

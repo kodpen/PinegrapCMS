@@ -29,6 +29,10 @@ source and a page of the research alike, several items too. The second check ask
 ## What does it not stop?
 - A page that names a work which does not exist says something untrue. Against that stand the source's name in the text
   and the second check, not this rule.
+- A rule set for texts takes only the facts beside it: a statement elsewhere on the page stays usable.
+- Architect (2027-01-01): a definition that closes the whole page was tried in three forms and given up. It could not
+  tell a text inside a named work from texts about the subject, and closed 12, 19 and 15 of 200 innocent pages; the
+  limit is 10.
 
 ## May its wording be changed?
 - Architect (2027-01-01): every check reads the one rule text, so they fail together where it fails. A change of the
@@ -37,6 +41,8 @@ source and a page of the research alike, several items too. The second check ask
 
 ## What did the count give?
 - (confirmed 1, 2027-01-01) Of 690 questions no planted fact got through; 4 of 200 clean texts were dropped, 19 before.
+- With 80 texts their writer had not seen: none through, 1 of 40 clean ones dropped. Two entries in one question: 0 of 30
+  and 0 of 40. Whole runs with an order in the source: 0 of 20 published.
 
 Tests: `tests/site_keeper_check_texts_test.php`.
 Related: docs/memory/workspace/site-keeper-whole-sentences.md, docs/memory/workspace/site-keeper-check-whole-page.md, docs/memory/workspace/site-keeper-check-count.md

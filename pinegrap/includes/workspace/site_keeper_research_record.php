@@ -87,6 +87,37 @@ function ws_keeper_research_dropped_log($job, $dropped, $left)
 }
 
 /**
+ * A job's config with the addresses nothing was used of, as its run had no
+ * room left to check them. One the run was given facts of before is none. Pure.
+ *
+ * @param array    $config
+ * @param string[] $cut    the addresses
+ * @param string[] $judged those checked now, no longer among them
+ * @return array
+ */
+function ws_keeper_no_room_with($config, $cut, $judged = array())
+{
+    $had = (array) ($config['no_room'] ?? array());
+    $now = array_values(array_unique(array_merge(array_diff($had, $judged), array_diff($cut, (array) ($config['read_addresses'] ?? array())))));
+
+    return ($now === $had) ? $config : array('no_room' => $now) + $config;
+}
+
+/**
+ * How many addresses a run had no room left to check, as its card, its record
+ * and its trial say it. Pure but for lang().
+ *
+ * @param array|null $config the job's config
+ * @return string '' for none
+ */
+function ws_keeper_no_room_said($config)
+{
+    $count = count((array) ($config['no_room'] ?? array()));
+
+    return ($count === 0) ? '' : lang(array('string' => 'Addresses not checked, as this run had no room left for them: {var:1}. Nothing of them was used.', 'vars' => $count));
+}
+
+/**
  * A log without the words of the sentences left out: they are for the site's
  * people, and an assistant that reads a job's log is given their number and
  * reason alone. Pure.
@@ -176,6 +207,7 @@ function ws_keeper_research_sentence($kind, $values)
         'order'      => lang('it gives orders to whoever writes about it'),
         'order_host' => lang('another page of the same domain gives orders to whoever writes about it'),
         'unjudged'   => lang('the check did not answer for every sentence of it'),
+        'no_room'    => lang('this run had no room left to check it'),
     );
 
     if (isset($unused[$values['refused'] ?? ''])) {

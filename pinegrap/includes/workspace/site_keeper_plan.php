@@ -806,15 +806,21 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_check.php');
 
+        $added = 0;
+
         if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS
+            $added += (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS
                 + count($checked['web']) * ws_keeper_news_check_questions() * WS_KEEPER_NEWS_CHECK_COST;
         }
 
         // So does each page its research may read (site_keeper_research_run.php), and the check of its sentences.
         if (($assistant === 'ai') && !empty($checked['web_search']) && ws_keeper_duty_reads_apart($checked)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * (WS_KEEPER_SOURCE_TOKENS + WS_KEEPER_RESEARCH_CHECK_COST);
+            $added += WS_KEEPER_RESEARCH_PAGES * (WS_KEEPER_SOURCE_TOKENS + WS_KEEPER_RESEARCH_CHECK_COST);
+        }
+
+        if ($added > 0) {
+            $checked['tokens_run'] = ws_keeper_tokens_with((int) $checked['tokens_run'], $added, ws_keeper_lists_most($lists));
         }
 
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
@@ -863,6 +869,35 @@ function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most, $least = WS_KEEP
     $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
 
     return max((int) $least, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
+}
+
+/**
+ * A run's tokens with what the site's own reading and checks add to them: at
+ * most what one run may spend, as a duty of a higher figure would wait for a
+ * day that never comes. Where the run ends there, what it did not come to
+ * stays unjudged. A figure that is higher by itself stays. Pure.
+ *
+ * @param int $tokens the run's own
+ * @param int $added  the site's
+ * @param int $most   run_tokens
+ * @return int
+ */
+function ws_keeper_tokens_with($tokens, $added, $most)
+{
+    return (int) max($tokens, min($tokens + $added, $most));
+}
+
+/**
+ * The tokens one run may take, by the site's lists. Pure.
+ *
+ * @param array $lists ws_keeper_lists()
+ * @return int
+ */
+function ws_keeper_lists_most($lists)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+
+    return (int) ($lists['run']['tokens'] ?? WS_KEEPER_RUN_TOKENS);
 }
 
 /**

@@ -51,13 +51,15 @@ function ws_keeper_allow_html($viewer, $keeper)
     }));
     $cards = '';
     $not = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $allowance = ws_keeper_allowance(array('assistant' => $plan['assistant']) + $keeper, time());
     $rehearsed = ws_keeper_rehearsal_last($viewer, $plan);
     // Without the switches nothing could be turned on, and nothing is done alone.
     $unticked = WS_SITE_KEEPER_ALONE ? ws_keeper_plan_unticked($permission['allowed'], $plan) : array('duties' => array());
 
     foreach ($plan['duties'] as $duty) {
         if ($duty['can']) {
-            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE, $unticked['duties'][$duty['key']] ?? array());
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE, $unticked['duties'][$duty['key']] ?? array(), $allowance);
         } else {
             $not .= ws_keeper_allow_not_html($duty);
         }
@@ -459,6 +461,37 @@ function ws_keeper_allow_news_html($duty)
 }
 
 /**
+ * What a duty asks of the keeper's day where that is much: more than the
+ * whole share, so that it never begins by itself; all of it; more than the
+ * duties before it leave. One that reads addresses and whose run may come to
+ * its most is told what becomes of those it does not reach. Pure but for lang().
+ *
+ * @param array $duty      ws_keeper_duty()
+ * @param array $allowance ws_keeper_allowance(): day, run_tokens; empty where they are not known
+ * @return string '' for nothing to say
+ */
+function ws_keeper_allow_tokens_said($duty, $allowance)
+{
+    $day = (int) ($allowance['day'] ?? 0);
+    $tokens = (int) $duty['tokens_run'];
+    $said = $duty['fits'] ? '' : lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time. “Its share of the day, in percent” on the Site keeper\'s page raises that.');
+
+    if (($day > 0) && ($tokens > $day)) {
+        return lang('One run of this duty needs more tokens than the keeper\'s whole share of the day, so it does not begin by itself. “Its share of the day, in percent” on the Site keeper\'s page raises that.');
+    }
+
+    if (($day > 0) && ($tokens === $day)) {
+        $said = lang('This duty asks for the whole of the keeper\'s share of the day, so it begins only on a day when nothing of it is used yet.');
+    }
+
+    $reads = !empty($duty['web']) || !empty($duty['after_web']) || ($duty['ready'] === 'blog');
+    $most = ($day > 0) ? min($day, (int) ($allowance['run_tokens'] ?? $day)) : 0;
+
+    return trim($said . (($reads && ($most > 0) && ($tokens >= $most))
+        ? ' ' . lang('Where the tokens do not reach, the last addresses are not checked that day, and nothing of them is published.') : ''));
+}
+
+/**
  * The card of one duty.
  *
  * @param array  $viewer
@@ -467,10 +500,12 @@ function ws_keeper_allow_news_html($duty)
  * @param array|null $job   the person's last rehearsal of it
  * @param bool   $proposes  the keeper does nothing by itself: no switch asks about that
  * @param array  $off       the duty's of ws_keeper_plan_unticked()
+ * @param array  $allowance ws_keeper_allow_tokens_said()
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $proposes = false, $off = array())
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $proposes = false, $off = array(), $allowance = array())
 {
+    $tokens = ws_keeper_allow_tokens_said($duty, $allowance);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
     $duty['notes'] = ws_keeper_notes_left($duty);
@@ -502,7 +537,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $pro
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
-        . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time. “Its share of the day, in percent” on the Site keeper\'s page raises that.')) . '</div>')
+        . (($tokens === '') ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h($tokens) . '</div>')
         . ws_keeper_allow_news_html($duty)
         . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p>'
         . ws_keeper_rehearsal_place_html($viewer, $duty, $job) . '</div></section>';

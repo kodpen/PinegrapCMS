@@ -98,6 +98,7 @@ function ws_keeper_research_step($row, $state, $steps)
     $check = ($state['research']['phase'] === 'check');
     $off = false;
     $kept = array();
+    $short = array();
 
     if ($check) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
@@ -129,6 +130,10 @@ function ws_keeper_research_step($row, $state, $steps)
                 $state['research']['part'] = array('url' => $url, 'said' => $done);
 
                 // An order ends the page: nothing of it is used then.
+                if (!$room) {
+                    $state['research']['short'][] = $url;
+                }
+
                 if (!$room || (count($done) === count($parts)) || (strpos($said['to'] ?? '', 'w') !== false)) {
                     $judged[$url] = (array) ws_keeper_check_joined($parts, $done);
                     unset($state['research']['part']);
@@ -139,6 +144,13 @@ function ws_keeper_research_step($row, $state, $steps)
             $going = (ws_keeper_research_check_next($sheet, $judged) !== null);
             $kept = $going ? array() : ws_keeper_research_check_kept($sheet, $judged);
             $sheet = $going ? $sheet : ($kept['sheet'] ?? null);
+
+            // Named by the room that ended, not by an answer that did not come.
+            if (!$going) {
+                $short = (array) ($state['research']['short'] ?? array());
+                $short = ($sheet === null) ? $short : array_intersect($short, array_keys($kept['dropped'], 'unjudged', true));
+                $kept['dropped'] = array_fill_keys($short, 'no_room') + ($kept['dropped'] ?? array());
+            }
         }
     } else {
         do {
@@ -188,6 +200,12 @@ function ws_keeper_research_step($row, $state, $steps)
 
     ws_keeper_research_acts_log($job, $before, $state['research']);
     ws_keeper_research_dropped_log($job, $kept['dropped'] ?? array(), $kept['left'] ?? array());
+
+    if ($short) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($short) {
+            return ws_keeper_no_room_with($config, $short);
+        });
+    }
 
     // The check judged no page at all.
     if ($sheet === null) {
