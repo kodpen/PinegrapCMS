@@ -8,7 +8,7 @@ description: A page's own regions (pregion) moved into its designer tree: one _e
 - Server: `designer` sub-action `page_regions_import` (page_id, count; role 0-1; page cache clean, it writes nothing) answers `pg_page_region_blocks()` (`includes/designer_region_import.php`).
 
 ## How is the content converted?
-- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`, PHP lifted into code nodes when `PHP_REGIONS` runs it, region tags inside kept as text (`legacy-content-tags-text.md`). Warnings are prefixed "Page region N".
+- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`, PHP and region tags inside kept as text (`legacy-content-tags-text.md`). Warnings are prefixed "Page region N".
 - Rows are read as `get_page_content.php` fills `<pregion>` tags: the collection of the page's style, `ORDER BY pregion_order`, the Nth tag the Nth row. A node with no row gets an empty block; a row no node drew stays out.
 
 ## Why all nodes at once, and why refused inside a component?

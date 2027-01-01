@@ -10,14 +10,19 @@ description: A region tag written inside page or common region content (an examp
 
 ## What does classic do with each tag in content?
 - `get_page_content.php` fills the regions in this order: designer regions, PHP, dynamic, ad, login, menu, menu sequence, mobile switch, tag cloud, PDF, system and comments block, common regions, page regions.
-- In page region content nothing is filled: it is put in last. Every tag stays an element the browser does not know, and only its words show.
+- Page region content is put in last: only `<pregion></pregion>` is filled, with the page's next row, and the last tag of the page then stays empty (`pg_di_page_region_rows()`, measured 2027-01-01). Every other tag stays an element the browser does not know, and only its words show.
 - In common region content `<pregion></pregion>` alone is filled; it stays a region node. A `<cregion>` there is filled only when the same page places that region after this one; it is taken as text.
+- `<if>` and `<else>` in content decide nothing: both texts show.
 - Designer region content is put in first, so its tags are filled and stay regions.
 
 ## What is written in place of the tag?
 - `<bdi>`, an inline element with no look of its own. Not `<span>`: the starting sites' theme styles every `span` (`font-weight: 400`, `vertical-align: middle`), which took the bold away. The moved tag cloud's spacer is a `<bdi>` for the same reason.
 - `<menu>` is a list to the browser and stays one, as `<menu role="list">`: the passes look for `<menu>` alone.
 - An empty tag and a comments block marker go; in an attribute or a text area the tag is escaped, in a script its closing tag is.
+
+## What becomes of PHP written in the content?
+- PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only.
+- `pg_di_content_code_as_text()` before the converter: a PHP tag between elements becomes the comment a browser reads it as, elsewhere `&lt;?`; a `<!--pg-` marker becomes an inert comment. `pg_di_content_tree_as_text()` applies both rules to the tree, as the parser decodes attribute values.
 
 ## What of a style's region tag without a name?
 - `<tcloud></tcloud>` is the cloud of the site's first search results page. The move names it after that page (`pg_classic_style_search_page()`), and it becomes the Tag Cloud widget.

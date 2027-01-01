@@ -21,7 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
 
 function test_common_region_tree_one_editable_block()
 {
-	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>', array('php' => true));
+	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>');
 	pg_assert_same('root', $r['tree']['type']);
 	pg_assert_same(1, count($r['tree']['children']), 'one block');
 
@@ -33,26 +33,91 @@ function test_common_region_tree_one_editable_block()
 	pg_assert_same('Hello', $block['children'][0]['props']['text']);
 }
 
-function test_common_region_tree_empty_and_code()
+function test_common_region_tree_empty_and_text()
 {
 	$empty = pg_di_common_region_tree('');
 	pg_assert_same(1, count($empty['tree']['children']), 'an empty region is still one block to write into');
 	pg_assert_same(array(), $empty['tree']['children'][0]['children']);
 
-	$r = pg_di_common_region_tree('<p>x</p><?php echo 1; ?>', array('php' => true));
-	pg_assert_same('blocks', $r['php']);
-	$inner = $r['tree']['children'][0]['children'];
-	pg_assert_same('custom_php', $inner[1]['props']['contentType'], 'PHP is a code node inside the block');
-
-	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>', array('php' => false));
+	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>');
 	pg_assert_same('text', $t['php'], 'PHP that does not run stays text');
+}
+
+// The component drawn: what the page's later passes get to read.
+function common_region_drawn($content)
+{
+	$r = pg_di_common_region_tree($content);
+	return array($r, generate_style_code_from_tree($r['tree'], 'x', ''));
+}
+
+function test_common_region_tree_php_stays_text()
+{
+	$cases = array(
+		'between elements'   => '<p>x</p><?php echo "PHP" . "RAN"; ?><p>y</p>',
+		'short echo'         => '<p>a <?= "PHP" . "RAN" ?> b</p>',
+		'not closed'         => '<p>x</p><?php echo "PHP" . "RAN";',
+		'a block over two'   => '<?php if (1) { ?><p>x</p><?php } ?>',
+		'in an attribute'    => '<p>x <a href="/a" title="<?php echo 1 ?>">l</a></p><div title="<?= 2 ?>">d</div>',
+		'written as entity'  => '<p>x <b title="&lt;?php echo 1 ?&gt;">b</b> &lt;?php echo 2 ?&gt;</p><div>&lt;?= 3 ?&gt;</div>',
+		'in an opaque block' => '<table><tr><td title="&lt;?php echo 1 ?&gt;">&lt;?= 2 ?&gt;</td></tr></table><video title="&lt;?= 3 ?&gt;"></video>',
+		'in an svg'          => '<svg viewBox="0 0 1 1"><title>&lt;?= 1 ?&gt;</title><path d="M0 0" data-a="&lt;?= 2 ?&gt;"/></svg>',
+		'in raw blocks'      => '<script>var a = "<?php echo 1 ?>";</script><style>a{content:"<?= 2 ?>"}</style><textarea><?= 3 ?></textarea><!-- <?= 4 ?> --><pre><?= 5 ?></pre>',
+		'an address'         => '<p><a href="/a?b=<?= 1 ?>">l</a></p><img src="<?= 2 ?>" alt="<?= 3 ?>">',
+	);
+	foreach ($cases as $name => $content) {
+		list($r, $html) = common_region_drawn($content);
+		pg_assert_false(strpos($html, '<?') !== false, $name . ': no open tag is drawn: ' . $html);
+		pg_assert_false(strpos($html, '<!--pg-custom-php:') !== false, $name . ': no code element is drawn: ' . $html);
+		pg_assert_same(array(), $r['warnings'], $name);
+	}
+}
+
+function test_common_region_tree_text_about_php_reads_the_same()
+{
+	list(, $html) = common_region_drawn('<p>Write &lt;?php first</p><div>Then &lt;?= x ?&gt;</div>');
+	pg_assert_contains('Write &lt;?php first', $html);
+	pg_assert_contains('Then &lt;?= x ?&gt;', $html, 'escaped once');
+}
+
+function test_common_region_tree_page_markers_stay_comments()
+{
+	$marker = '<!--pg-custom-php:' . base64_encode('echo 1;') . '-->';
+	$cases = array($marker, '<p>x ' . $marker . '</p>', '<pre>' . $marker . '</pre>', '<!--PG-shared-ref:3-->',
+		'<p>x <b title="' . h($marker) . '">b</b></p>');
+	foreach ($cases as $content) {
+		list(, $html) = common_region_drawn($content);
+		pg_assert_false(stripos($html, '<!--pg-') !== false, 'inert: ' . $html);
+	}
+	list(, $html) = common_region_drawn('<!--pg-comments-block-->');
+	pg_assert_false(strpos($html, '<!--pg-') !== false, 'the comments block is not drawn from the content');
+}
+
+function test_content_code_as_text()
+{
+	pg_assert_same('<p>a</p>', pg_di_content_code_as_text('<p>a</p>'));
+	pg_assert_same('a <!--?php if ($a -->1) ?> b', pg_di_content_code_as_text('a <?php if ($a >1) ?> b'), 'it ends where the browser ends it');
+	pg_assert_same('<script>"\u003C?php"</script>', pg_di_content_code_as_text('<script>"<?php"</script>'), 'a script reads the same characters');
+	pg_assert_same('<a title="&lt;?= 1 > 0 ?>">', pg_di_content_code_as_text('<a title="<?= 1 > 0 ?>">'));
+}
+
+// A tag written with entities in an attribute comes back from the parser as
+// a tag, inside the text of a node.
+function test_common_region_tree_decoded_tags_stay_text()
+{
+	$tag = '<dregion>N1</dregion>';
+	foreach (array('<p>x <b title="' . h($tag) . '">b</b></p>', '<table><tr><td title="' . h($tag) . '">b</td></tr></table>') as $content) {
+		list(, $html) = common_region_drawn($content);
+		pg_assert_false(strpos($html, '<dregion') !== false, 'no live tag: ' . $html);
+	}
+	list(, $html) = common_region_drawn('<div><if view>N1</if><else>N2</else></div>');
+	pg_assert_false((bool) preg_match('~<(if|else)[\s>]~', $html), 'a condition decides nothing in content: ' . $html);
 }
 
 // A classic page puts a common region in after its other regions are filled
 // and before its page regions are.
 function test_common_region_tree_only_a_page_region_tag_is_a_region()
 {
-	$r = pg_di_common_region_tree('<div><cregion>D</cregion><system>S</system><menu>M</menu><pregion></pregion></div>', array('php' => true));
+	$r = pg_di_common_region_tree('<div><cregion>D</cregion><system>S</system><menu>M</menu><pregion></pregion></div>');
 	$types = array();
 	$walk = function ($nodes) use (&$walk, &$types) {
 		foreach ($nodes as $n) {
