@@ -357,6 +357,7 @@
 - counter-sale-refund-by-lines.md: A counter sale paid without a payment service is refunded by lines on View Order: the money is given from the till and recorded; which orders, how much, the ERP's hand-over, who may [decision: decisions-made-product-494.md, decisions-made-product-495.md]
 - counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629) [decision: here]
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
+- counter-sale-rights-given.md: Which account a counter sale gave its points and folder access to, or nobody: the rights_given line in the audit trail, its one reader, and what a cancel, a refund and a restore do by it (#24068) [decision: here]
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
 - counter-sale-take-back.md: "Take the hand-over back" on View Order - a counter pre-order recorded as handed over by mistake waits for the buyer again; what limits it and when it is refused
 - counter-sale-tax-exempt.md: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880) [decision: here]
@@ -1301,6 +1302,7 @@
 - products-quick-edit-stock-retry.md: Products list quick edit: after a stock "changed" refusal the cell opens with the stored count the answer reports, so a retry is saved without reloading the list
 - products-sheet-units.md: Products export and import: the weight, length, width and height headings name their unit ("Weight (kg)"), a bare heading means pounds and inches (#19892)
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
+- professional-association-hunt.md: Bug hunt of a professional association of 900 members (2027-01-01): an employer pays for twenty, the fee year, the register, the assembly, training, committees, the secretary's tools
 - public-swimming-pool-hunt.md: Bug hunt of a public swimming pool's year: day tickets by age, hour slots, a card of ten entries, a season ticket, lessons, a closed day, the gate; fixed, read clean, left [decision: decisions-made-product-362.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - race-dues-stands-unwalked-hunt.md: Bug hunt (2026-12-29) of what the race, on-account, home visit, apartment block and fair hunts left unwalked: nine lines walked in the browser at 1440 and 390, four faults fixed, two left as issues
