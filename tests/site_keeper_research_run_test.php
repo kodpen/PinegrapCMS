@@ -539,6 +539,7 @@ function db_value($sql) { return json_encode($GLOBALS['config']); }
 function db_values($sql) { return array(implode("\n", $GLOBALS['lines'])); }
 function ws_assist_log_lines($text) { return array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)); }
 function ws_ai_clean($text) { return $text; }
+function ws_keeper_sources_rule() { return ""; }
 function ws_assist_outside_address($address) { return $address; }
 function ws_assist_outside_data($kind, $url, $text, $cut) { return array('data' => $text, 'cut' => $cut); }
 foreach (array('fn/ai_prompts', 'fn/link_resolve', 'workspace/ai_answer_shapes', 'workspace/site_keeper_sentences', 'workspace/site_keeper_news_read', 'workspace/site_keeper_second_facts') as $file) { require_once $pg_dir . '/includes/' . $file . '.php'; }
