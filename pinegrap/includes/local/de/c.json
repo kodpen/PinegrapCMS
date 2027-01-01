@@ -693,7 +693,6 @@
     "Cancelling the order leaves its invoice standing: unbill as the next step of the same chain cancels it.": "Das Stornieren der Bestellung lässt ihre Rechnung bestehen: unbill als nächster Schritt derselben Kette storniert sie.",
     "Cancelling the order leaves staff a payment to refund by hand": "Nach der Stornierung muss das Personal die Zahlung von Hand erstatten",
     "Cancelling this order:": "Beim Stornieren dieser Bestellung:",
-    "Cancelling tries to refund the payment and e-mails the customer.": "Beim Stornieren wird versucht, die Zahlung zu erstatten, und der Kunde erhält eine E-Mail.",
     "Candidate": "Kandidat",
     "Candidates": "Kandidaten",
     "Candidates and employers": "Bewerber und Arbeitgeber",

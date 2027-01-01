@@ -2020,6 +2020,8 @@
     "A link with a generated address has no name to change.": "Un lien à l’adresse générée n’a pas de nom à changer.",
     "A link without a target": "Un lien sans cible",
     "A link's tracking code is kept in a cookie this many days, so a later order still counts for it.": "Le code de suivi d’un lien est gardé dans un cookie pendant ce nombre de jours, pour qu’une commande ultérieure compte encore pour lui.",
+    "A linked booking stays as it is.": "Une réservation liée reste telle quelle.",
+    "A linked booking will be cancelled too.": "Une réservation liée sera aussi annulée.",
     "A linked card is not put aside; undo the link first.": "Une carte liée n’est pas mise de côté ; annulez d’abord le lien.",
     "A linked repository writes its CI results, pull requests and labels into a channel. The site adds the webhook itself; nothing is set up in the repository.": "Un dépôt lié écrit ses résultats de CI, pull requests et étiquettes dans un canal. Le site ajoute lui-même le webhook ; rien n’est à régler dans le dépôt.",
     "A linked value or a picture in the cell. Change it in a spreadsheet program.": "Une valeur liée ou une image dans la cellule. Changez-la dans un tableur.",

@@ -6204,6 +6204,7 @@
     "The folder \"{var:1}\" is in the Recycle Bin, so the page \"{var:2}\" goes to the folder \"{var:3}\".": "La carpeta \"{var:1}\" está en la Papelera, así que la página \"{var:2}\" va a la carpeta \"{var:3}\".",
     "The folder \"{var:1}\" of this draft is in the Recycle Bin. Choose the folder the page is published to.": "La carpeta \"{var:1}\" de este borrador está en la Papelera. Elija la carpeta en la que se publica la página.",
     "The folder access in this sale was given to nobody: the customer has no user account. Give it by hand on the customer's account.": "El acceso a carpetas de esta venta no se dio a nadie: el cliente no tiene cuenta de usuario. Délo a mano en la cuenta del cliente.",
+    "The folder access this order gave is taken back.": "Se retira el acceso a carpetas que dio este pedido.",
     "The folder and its contents were deleted.": "Se eliminaron la carpeta y su contenido.",
     "The folder could not be created.": "No se pudo crear la carpeta.",
     "The folder could not be saved.": "No se pudo guardar la carpeta.",

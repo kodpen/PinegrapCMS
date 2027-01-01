@@ -119,9 +119,10 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
     // what closing a day does (change_calendar_day.php).
     $warning = ($sees && $pending) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) . ws_change_calendar_day_warning($type, $viewer, $values) : '';
 
-    if ($sees && $cancels) {
-        $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
-            . ($pending ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'], $values)) : ''));
+    if ($sees && $pending && ($type === 'order') && ($action === 'update') && $cancels) {
+        // Once it is written the card says what became of the money and the rest.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
+        $warning = ws_order_cancel_warning($viewer, (int) $row['record_id'], $values, (int) ($row['chain_id'] ?? 0) > 0);
     } elseif ($sees && $pending && ($type === 'booking') && ($warning === '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
         $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values, $viewer);
