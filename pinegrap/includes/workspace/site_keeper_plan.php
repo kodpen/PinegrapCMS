@@ -808,7 +808,7 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 
         if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
             $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS
-                + count($checked['web']) * ws_keeper_news_check_questions() * WS_KEEPER_RESEARCH_CHECK_COST;
+                + count($checked['web']) * ws_keeper_news_check_questions() * WS_KEEPER_NEWS_CHECK_COST;
         }
 
         // So does each page its research may read (site_keeper_research_run.php), and the check of its sentences.

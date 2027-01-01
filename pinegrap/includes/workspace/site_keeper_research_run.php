@@ -101,24 +101,38 @@ function ws_keeper_research_step($row, $state, $steps)
 
     if ($check) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
-        // One page a call, so that one it cannot judge costs no other.
-        $sheet = $state['research']['sheet'];
+        // One page a call, and of a long one a part, so that one it cannot judge costs no other.
+        $sheet = ws_keeper_check_with($state['research']['sheet'], (array) ($state['research']['shown'] ?? array()));
         $judged = (array) ($state['research']['judged'] ?? array());
         $url = (string) ws_keeper_research_check_next($sheet, $judged);
-        $facts = ws_keeper_research_check_page($sheet, $url);
-        $asked = ws_keeper_research_check_messages($facts);
+        $parts = ws_keeper_check_parts(ws_keeper_research_check_page($sheet, $url));
+        $done = ((string) ($state['research']['part']['url'] ?? '') === $url) ? (array) $state['research']['part']['said'] : array();
+        $done = isset($parts[count($done)]) ? $done : array();
+        $part = $parts[count($done)];
+        // Without room for the rest, what was not asked about is not used.
+        $room = $ways['room']();
+        $asked = $room ? ws_keeper_research_check_messages($part) : array();
         $answer = $asked ? $ways['turn']($asked, array(), '', WS_KEEPER_RESEARCH_CHECK_TOKENS) : array('problem' => '', 'response' => array());
         $problem = ($answer['problem'] === 'format') ? '' : (string) $answer['problem'];
         $going = false;
 
         if ($problem === '') {
-            $said = ($answer['problem'] === '') ? ws_keeper_research_check_answer($facts, $answer['response']) : null;
+            $said = ($answer['problem'] === '') ? ws_keeper_research_check_answer($part, $answer['response']) : null;
 
             // An answer that says nothing is asked for once more; then the page alone is not used.
-            if (($said === null) && $asked && (($state['research']['again'] ?? '') !== $url)) {
-                $state['research']['again'] = $url;
+            $again = $url . ' ' . count($done);
+
+            if (($said === null) && $asked && (($state['research']['again'] ?? '') !== $again)) {
+                $state['research']['again'] = $again;
             } else {
-                $judged[$url] = (array) $said;
+                $done[] = $said;
+                $state['research']['part'] = array('url' => $url, 'said' => $done);
+
+                // An order ends the page: nothing of it is used then.
+                if (!$room || (count($done) === count($parts)) || (strpos($said['to'] ?? '', 'w') !== false)) {
+                    $judged[$url] = (array) ws_keeper_check_joined($parts, $done);
+                    unset($state['research']['part']);
+                }
             }
 
             $state['research']['judged'] = $judged;

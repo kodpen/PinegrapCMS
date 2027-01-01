@@ -22,8 +22,8 @@ one of the pass.
 
 ## What does the check of the sheet do?
 
-One call a page, one a step, without tools or an address, over two lists: every sentence beside the page's quotes once
-(`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and its facts. The answer says
+One call a page, one a step, a long page in parts, without tools or an address, over two lists: every sentence its reader
+was shown (`site-keeper-check-whole-page.md`), and its facts. The answer says
 of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, t a rule set for texts, u undecided) and which facts are facts.
 
 - One `w` takes its page and its host off the sheet (`site-keeper-whole-sentences.md`); a page of that host not asked
@@ -31,7 +31,8 @@ of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, t a rul
   its page. They count for the same sentence on every page (`ws_keeper_research_check_kept()`, after the last page).
 - A sentence left out takes its page off, not the host; the record says so. Of the rest only what it names as a fact
   stays.
-- An answer that cannot be read is asked for once more; then that page alone is not used. Only where no page could be
+- An answer that cannot be read is asked for once more; then that page alone is not used, nor one there is no room to
+  ask about (52,500 tokens left). Only where no page could be
   judged the run fails.
 
 It is not the check of the finished article (`site-keeper-second-facts.md`), which still runs.
@@ -54,8 +55,8 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
 
 ## What does it count in the estimate?
 
-8 pages a run more, each with 6,000 tokens for its reading and 5,500 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`; counted
-2026-12-31: median 4,192 in and 1,080 out a page, rounded up). A plan kept before has its old figure.
+8 pages a run more, each with 6,000 tokens for its reading and 7,500 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`,
+reckoned in `site-keeper-check-whole-page.md`). A plan kept before has its old figure.
 
 Tests: `tests/site_keeper_research_run_test.php`.
 Related: docs/memory/workspace/site-keeper-research-published.md, docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md
