@@ -145,11 +145,10 @@ function pg_subscription_change_form($id, $product_id, $quantity, $by_shop = fal
     $form['effect'] = pg_subscription_change_effect($row, $form['amount'], $by_shop, null, $same);
     $form['state'] = pg_subscription_change_state($row, $form['effect']);
     list($form['summary'], $form['lines']) = pg_subscription_change_words($row, $form['products'][$product_id], $quantity, $quote, $same);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    $form['ends'] = pg_subscription_change_ends_text($row, $product_id);
     $form['leaves'] = pg_subscription_change_leaves_text($row, $product_id);
-
-    if ($form['leaves'] !== '') {
-        $form['lines'][] = $form['leaves'];
-    }
+    $form['lines'] = array_merge($form['lines'], array_filter(array($form['ends'], $form['leaves']), 'strlen'));
 
     return $form;
 }

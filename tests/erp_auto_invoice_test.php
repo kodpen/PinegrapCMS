@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/account_sync.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
 
 // A paid web order as the database hands it back: every value a string.
 function erp_auto_invoice_test_order($overrides = array())
@@ -373,6 +374,198 @@ function test_erp_auto_invoice_card_warns_of_a_tax_number_difference()
 	pg_assert_contains('bi-exclamation-triangle-fill', $html);
 	pg_assert_contains('value="invoice"', $html, 'still offered');
 	pg_assert_contains('edit_erp_account.php?id=9', $html);
+}
+
+// An order that names another person than its customer's card. Letter case,
+// spare spaces and a side that names nobody are no difference; a company on
+// the order is who it is billed to.
+function test_erp_order_names_other_person()
+{
+	$john = array('first_name' => 'John', 'last_name' => 'Smith');
+	$order = function ($first, $last, $company = '') {
+		return array('billing_first_name' => $first, 'billing_last_name' => $last, 'billing_company' => $company);
+	};
+
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Doe'), $john));
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Doe', '  '), $john), 'a blank company is none');
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Smith'), $john), 'of one family');
+	pg_assert_same(false, pg_order_tax_names_other($order('Jane', 'Doe', 'Doe Ltd'), $john), 'billed to a company');
+	pg_assert_same(false, pg_order_tax_names_other($order('John', 'Smith'), $john));
+	pg_assert_same(false, pg_order_tax_names_other($order(' JOHN ', "smith  "), $john), 'case and spaces');
+	pg_assert_same(false, pg_order_tax_names_other($order('', ''), $john), 'an order that names nobody');
+	pg_assert_same(false, pg_order_tax_names_other($order('Jane', 'Doe'), array('first_name' => ' ', 'last_name' => null)), 'a card that names nobody');
+	pg_assert_same(false, pg_order_tax_names_other(array(), array()));
+}
+
+// Such an order waits, whichever moment the store chose, also where the
+// store invoices only buyers with a tax number.
+function test_erp_auto_invoice_other_person_holds()
+{
+	$paid = erp_auto_invoice_test_order();
+	$unpaid = erp_auto_invoice_test_order(array('paid_at' => '0'));
+	$only = array('tax_number_only' => true);
+
+	pg_assert_same('other_person', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', array(), '', false, true));
+	pg_assert_same('other_person', erp_auto_invoice_decision('order_shipped', 'order_shipped', $unpaid, '', array(), '', false, true));
+	pg_assert_same('other_person', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', $only, '', false, true), 'held, not filtered');
+	pg_assert_same('other_person', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', $only, '1234567890', false, true));
+	pg_assert_same('', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', array(), '', false, false));
+	pg_assert_same('tax_number_differs', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', array(), '', true, true), 'the number first');
+}
+
+// Such an order goes by no tax number. Where only buyers with a number are
+// invoiced it is still held and told, never left out without a word.
+function test_erp_auto_invoice_other_person_without_a_number_is_told()
+{
+	if (!function_exists('PgAutoInvoiceOther\\erp_auto_invoice_for_order')) {
+		$code = '';
+
+		foreach (array('erp_auto_invoice_for_order', 'erp_auto_invoice_buyer_tax_number', 'erp_order_tax_number_difference', 'erp_order_other_person', 'erp_sale_tax_number',
+			'pg_order_tax', 'pg_order_tax_own', 'pg_order_tax_row', 'pg_order_tax_card') as $function) {
+			$code .= pg_test_function_source($function) . "\n";
+		}
+
+		eval('namespace PgAutoInvoiceOther;
+			const ERP_AUTO_INVOICE_ON = "order_paid";
+			function defined($name) { return true; }
+			function pg_contact_since_of($table, $id, $contact_id) { return $contact_id; }
+			function pg_contact_since_holds($contact_id, $at) { return true; }
+			function pg_contact_account_of_order($order) { return array("id" => 0, "state" => "none"); }
+			function erp_order_invoice_account_id($order) { return $GLOBALS["auto_invoice_other"]["account"]; }
+			function erp_order_flow_invoice_row($order) { return null; }
+			function erp_auto_invoice_filters() { return array("tax_number_only" => true); }
+			function erp_order_flow_state($order_id) { return array("steps" => array()); }
+			function erp_auto_invoice_refuse($answer, $order) { return array("told" => true) + $answer; }
+			function db_item($sql) { preg_match("/FROM (\\w+)/", $sql, $at); return $GLOBALS["auto_invoice_other"][$at[1]]; }
+			function db_value($sql) { return db_item($sql)["tax_number"]; }
+			' . $code);
+	}
+
+	$order = erp_auto_invoice_test_order(array('id' => '5', 'contact_id' => '7', 'order_date' => '100', 'tax_number' => '', 'tax_office' => '', 'billing_first_name' => 'Jane',
+		'billing_last_name' => 'Doe', 'billing_company' => '', 'billing_country' => 'DE'));
+	$rows = array(
+		'orders' => $order,
+		'contacts' => array('first_name' => 'John', 'last_name' => 'Smith', 'business_country' => 'DE', 'tax_number' => '1234567890', 'tax_office' => ''),
+		'erp_accounts' => array('id' => '9', 'title' => 'ACME', 'contact_id' => '7', 'tax_number' => '1234567890'),
+	);
+
+	try {
+		foreach (array(0, 9) as $account) {
+			$GLOBALS['auto_invoice_other'] = array('account' => $account) + $rows;
+			pg_assert_same('', \PgAutoInvoiceOther\erp_sale_tax_number(7, $order), 'the order goes by none');
+			$answer = \PgAutoInvoiceOther\erp_auto_invoice_for_order(5, 'order_paid');
+			pg_assert_same(array('other_person', true), array($answer['skipped'], !empty($answer['told'])), 'account ' . $account);
+		}
+
+		// A buyer without a number in the customer's own name is filtered, as before.
+		$GLOBALS['auto_invoice_other'] = array('account' => 0, 'orders' => array('billing_first_name' => 'John', 'billing_last_name' => 'Smith') + $order,
+			'contacts' => array('tax_number' => '') + $rows['contacts']) + $rows;
+		$answer = \PgAutoInvoiceOther\erp_auto_invoice_for_order(5, 'order_paid');
+		pg_assert_same(array('no_tax_number', false), array($answer['skipped'], !empty($answer['told'])));
+	} finally {
+		unset($GLOBALS['auto_invoice_other']);
+	}
+}
+
+// Every other reason is said first.
+function test_erp_auto_invoice_other_person_comes_last()
+{
+	$order = erp_auto_invoice_test_order();
+	$says = function ($order, $status = '', $filters = array(), $setting = 'order_paid') {
+		return erp_auto_invoice_decision($setting, 'order_paid', $order, $status, $filters, '', false, true);
+	};
+
+	pg_assert_same('off', $says($order, '', array(), 'off'));
+	pg_assert_same('trigger', $says($order, '', array(), 'order_shipped'));
+	pg_assert_same('status', $says(erp_auto_invoice_test_order(array('status' => 'cancelled'))));
+	pg_assert_same('counter_sale', $says(erp_auto_invoice_test_order(array('type' => 'local'))));
+	pg_assert_same('marketplace', $says(erp_auto_invoice_test_order(array('type' => 'marketplace'))));
+	pg_assert_same('invoiced', $says($order, 'issued'));
+	pg_assert_same('cancelled_before', $says($order, 'cancelled'));
+	pg_assert_same('below_minimum', $says($order, '', array('min_total' => 99999)));
+	pg_assert_same('unpaid', $says(erp_auto_invoice_test_order(array('paid_at' => '0'))));
+}
+
+// The card names the person and the account; the bell and the log name
+// nobody and carry no number, in either language.
+function test_erp_auto_invoice_other_person_texts()
+{
+	$other = array('order_name' => 'Jane Doe', 'customer_name' => 'John Smith', 'account_id' => 9, 'account_title' => 'ACME');
+	$there = erp_order_other_person_text($other);
+	pg_assert_contains('Jane Doe', $there);
+	pg_assert_contains('ACME', $there);
+	pg_assert_true(strpos($there, 'on its own') === false, 'nothing about the automatic invoice when it is off');
+	pg_assert_contains('on its own', erp_order_other_person_text($other, true));
+
+	$opens = erp_order_other_person_text(array('account_id' => 0, 'account_title' => '') + $other);
+	pg_assert_contains('Jane Doe', $opens);
+	pg_assert_contains('John Smith', $opens, 'whose account the invoice would open');
+
+	foreach (array('en', 'tr') as $language) {
+		$bell = pg_tr_hold_language($language, function () {
+			return erp_notice_text(erp_notice_key('other_person'));
+		});
+		pg_assert_true($bell !== '' && strpos($bell, 'other_person') === false, 'worded');
+		pg_assert_true(preg_match('/\d/', $bell) === 0, 'no number');
+		pg_assert_true(mb_strlen($bell) <= 250, 'within the bell title');
+	}
+}
+
+// What a warned step tells an answer others may read: that there is a
+// difference, never a value. Both warnings of the invoice step go this way.
+function test_erp_auto_invoice_warning_told_without_values()
+{
+	$step = array('label' => 'Invoice', 'state' => 'ready', 'title' => '', 'facts' => array(), 'action' => 'invoice', 'reason' => 'As usual.', 'links' => array());
+	$difference = array('contact_tax_number' => '1234567808', 'account_tax_number' => '3130557669', 'account_title' => 'DSM Grup', 'own' => true);
+	$text = erp_order_tax_number_difference_text($difference);
+
+	$warned = erp_order_step_warned($step, $text, 'tax_number_differs');
+	pg_assert_same($text, $warned['reason'], 'the order screen shows the values');
+	pg_assert_same(erp_auto_invoice_tax_number_reason(), $warned['told']);
+
+	$blocked = erp_order_step_warned(array('action' => '') + $step, $text, 'tax_number_differs');
+	pg_assert_true(!isset($blocked['told']) && !isset($blocked['warn']));
+	pg_assert_same(array(array('text' => $text)), $blocked['facts']);
+
+	$flow = erp_auto_invoice_test_source('includes/erp/order_flow.php');
+	pg_assert_contains('erp_order_step_warned($step, $text, \'tax_number_differs\')', $flow);
+}
+
+// The step warns and is still offered; beside another warning, or where the
+// step is blocked, the sentence is a line of its own. No link stands twice.
+function test_erp_auto_invoice_card_warns_of_another_person()
+{
+	$other = array('contact_id' => 4, 'order_name' => 'Jane <b>Doe</b>', 'customer_name' => 'John Smith', 'account_id' => 9, 'account_title' => 'ACME');
+	$step = array('label' => 'Invoice', 'state' => 'ready', 'title' => '', 'facts' => array(), 'action' => 'invoice', 'reason' => 'As usual.', 'links' => array());
+	$text = erp_order_other_person_text($other, true);
+
+	$warned = erp_order_other_person_step($step, $other, true, true);
+	pg_assert_same(true, $warned['warn']);
+	pg_assert_same($text, $warned['reason']);
+	pg_assert_same('invoice', $warned['action'], 'still offered');
+	pg_assert_same(erp_notice_text(erp_notice_key('other_person')), $warned['told'], 'the words without a name');
+	pg_assert_same(array('edit_erp_account.php?id=9', 'edit_contact.php?id=4'), array_column($warned['links'], 'url'));
+	pg_assert_same(array('edit_erp_account.php?id=9'), array_column(erp_order_other_person_step($step, $other, true, false)['links'], 'url'), 'a contact the viewer may not open');
+
+	$outside = erp_order_flow_outside_step($warned, true);
+	pg_assert_true(!isset($outside['warn']) && !isset($outside['told']), 'invoiced outside: no warning, no words of one');
+
+	$second = erp_order_other_person_step(array('warn' => true, 'reason' => 'The numbers differ.', 'links' => $warned['links']) + $step, $other, true, true);
+	pg_assert_same('The numbers differ.', $second['reason']);
+	pg_assert_true(!isset($second['told']), 'the other reason keeps its words');
+	pg_assert_same(array(array('text' => $text)), $second['facts']);
+	pg_assert_same(2, count($second['links']));
+
+	$blocked = erp_order_other_person_step(array('state' => 'blocked', 'action' => '', 'reason' => 'City is missing.') + $step, $other, true, true);
+	pg_assert_same('City is missing.', $blocked['reason']);
+	pg_assert_same(array(array('text' => $text)), $blocked['facts']);
+
+	pg_assert_same($step, erp_order_other_person_step($step, array(), true, true), 'nobody else is named');
+
+	$html = erp_order_flow_card(17, array('steps' => array('invoice' => $warned), 'next' => 'invoice'));
+	pg_assert_contains('Jane &lt;b&gt;Doe&lt;/b&gt;', $html);
+	pg_assert_contains('fg-emphasis-warning', $html);
+	pg_assert_contains('value="invoice"', $html);
 }
 
 // With the marketplace switch off (the default) a marketplace order is left

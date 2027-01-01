@@ -32,6 +32,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $liveform = new liveform('edit_short_link');
 
 // Get short link data that we will use later.

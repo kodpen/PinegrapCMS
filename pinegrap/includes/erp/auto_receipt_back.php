@@ -178,19 +178,31 @@ function erp_auto_receipt_back_state(array $order)
 
     $first = reset($receipts);
     $rate = ((int) $first['amount'] > 0) ? (int) $first['amount_base'] / (int) $first['amount'] : 0;
+    $rate_of = function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
+    };
     $state = array('receipts' => $receipts, 'outs' => array(), 'gone' => erp_auto_receipt_gone($order), 'auto' => 0, 'person' => 0);
+    $slack = 0;
 
-    foreach ((array) db_items("SELECT c.cash_account_id, c.amount, c.amount_base, c.currency, c.created_by FROM erp_cash_transactions c
+    foreach ((array) db_items("SELECT c.cash_account_id, c.amount, c.amount_base, c.currency, c.doc_date, c.created_by FROM erp_cash_transactions c
         WHERE c.order_id = '" . (int) $order['id'] . "' AND c.direction = 'out' AND c.doc_type = 'payment'
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
         ORDER BY c.id ASC") as $out) {
         if ((strtoupper(trim((string) $out['currency'])) !== $currency) && ($rate > 0)) {
-            $out['amount'] = (int) round((int) $out['amount_base'] / $rate);
+            // Money out of another till counts at the rate of its own day, as
+            // the order card's refund step counts it.
+            $counted = erp_fx_money_sum(array($out), $currency, $rate_of);
+            $out['amount'] = $counted['amount'];
+            $slack += $counted['slack'];
         }
 
         $state['outs'][] = $out;
         $state[((int) $out['created_by'] === 0) ? 'auto' : 'person'] += (int) $out['amount'];
     }
+
+    // What the rounding of a home cent hides is no rest to give back.
+    $rest = array_sum($state['gone']) - $state['auto'] - $state['person'];
+    $state['person'] += (($rest > 0) && ($rest <= $slack)) ? $rest : 0;
 
     return $state;
 }

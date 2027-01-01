@@ -521,6 +521,7 @@
 - decisions-made-product-494.md: Decisions made, product part 494 (2026-12-31, architect): a unit of a counter sale that was never handed over is refunded by lines on View Order, given from the till and recorded
 - decisions-made-product-495.md: Decisions made, product part 495 (2026-12-31, architect): with the ERP off a refund on View Order may name its lines; the lines are optional, their sum may be lowered, the till's door opens
 - decisions-made-product-496.md: Decisions made, product part 496 (2026-12-31): the trial of model assistants against a real provider waits until after the launch, the feature ships as it stands
+- decisions-made-product-497.md: Decisions made, product part 497 (2027-01-01): a subscription changed to another product closes the earlier product's folder at the first charge with the new product
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)
 - decisions-made-product-51.md: Decisions list, product part 51 (2026-11-14 on): a Pinegrap plugin bundle for Claude's directory, so a site's owner connects Claude to the site quickly

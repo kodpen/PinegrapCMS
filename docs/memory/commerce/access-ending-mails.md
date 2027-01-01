@@ -26,6 +26,7 @@ module: access_ending_mails
 - `^^access_product^^`, `^^access_last_day^^` (the reader's date format), `^^access_buy_url^^`, `^^access_name^^`. A `[[…]]` sentence is left out when its field is empty.
 - The link puts the same product into the cart while it is on sale, else opens the order in the order history, where "Buy it again" says what is possible; with no way to buy it is empty.
 - The cart link lives 30 days; opened later (a notice of more than 30 days) it leads to the order history.
+- Architect (2027-01-01): an account with a paused subscription to the product gets no cart link but the second way, as `reorder.php` signs nobody in and the order would start a second subscription unsaid (`pg_subscription_running_names()`; [[customer-rhythm-reorder-link]]; #24024).
 
 ## In which language?
 - The language of the last order that sold the access (`pg_order_mail_lang()`): product name, date, the system's lines, a page's stored translations and links, and the subject and plain-text body once they are translated under "Automatic e-mails" on the Translations screen (`docs/memory/core/translation-automatic-mails.md`). A text without a translation goes out as the shop wrote it.

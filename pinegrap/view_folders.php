@@ -21,6 +21,7 @@
 // from the classic folder tree screen; the old address now redirects here.
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 include_once('liveform.class.php');
 
 pg_picture_load();

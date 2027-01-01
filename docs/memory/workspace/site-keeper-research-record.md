@@ -23,7 +23,12 @@ none of the three.
 
 Kind `pass_read`, logged after each step from the difference of the pass's state (`ws_keeper_research_acts()`):
 "Searched the web · <words>", "The web was not searched · <words>" when that search got no answer, "Page read ·
-<address> · 4 facts" and "Source not read · <address>". A page of the site itself has no line.
+<address> · 4 facts" and "Source not read · <address>". "Source not used · <address>" is one the check of the sheet
+took off for an order to the writer (`site-keeper-whole-sentences.md`). A page of the site itself has no line.
+
+Kind `left_out`: "Sentence left out · <address> · <why>" (followed sources: and which question found it) with the sentence itself, for an order, a rule set for texts and
+an undecided one; 20 lines at most, the last says how many more. Both paths log it. The API's job log has no word of the
+sentence (`ws_keeper_left_untold()`): an assistant reads that log.
 
 It is a kind of its own because the writer did not read them: `ws_link_preview_opened()` counts `source_read` alone.
 The words searched for are for people; nothing hands them to the writer.

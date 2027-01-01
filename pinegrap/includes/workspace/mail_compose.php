@@ -193,19 +193,16 @@ function ws_mail_compose_files($part)
 /**
  * The Files field of New e-mail and Reply by e-mail: the panel's picker
  * field over the files the writer may open in Files (kind channel_file, the
- * writing box's "From the file manager"), as WhatsApp's answer has it. ''
- * where the picker is missing.
+ * writing box's "From the file manager"), as WhatsApp's answer has it.
  *
  * @param string $id the field's id
  * @return string HTML
  */
 function ws_mail_file_field($id)
 {
-    if (!function_exists('pg_picker_field')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
-    return function_exists('pg_picker_field') ? pg_picker_field('channel_file', 'file_id', '', array('id' => (string) $id)) : '';
+    return pg_picker_field('channel_file', 'file_id', '', array('id' => (string) $id));
 }
 
 /**

@@ -687,6 +687,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $output_app_icon_picker = '';
     $output_site_icon_picker = '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     // The site's own icon (includes/fn/site_icon.php): a PNG or SVG of the
     // Files screen, kept in config_text, never an attachment or an ERP
     // document. The picker field searches them (kind site_icon,

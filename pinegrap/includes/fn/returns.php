@@ -3827,7 +3827,7 @@ function pg_return_mail_context($return_id)
     $told = pg_return_rows_parts(array($return))[0]['items'];
 
     foreach (pg_return_tickets_lines(pg_return_pieces_lines($told), 0, false) as $item) {
-        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'apart' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'kept' => 0, 'kept_whole' => 0, 'coming' => 0));
+        $lines[] = array_intersect_key($item, array('order_item_id' => 0, 'event' => '', 'name' => '', 'apart' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0, 'exchange' => 0, 'exchange_product_id' => 0, 'kept' => 0, 'kept_whole' => 0, 'coming' => 0));
     }
 
     return array(
@@ -3846,9 +3846,10 @@ function pg_return_mail_context($return_id)
 }
 
 /**
- * The lines of a return's mail with each product, and each part of a set the
- * buyer kept, named in the language held at the moment (pg_order_mail_lang()),
- * or as the shop wrote it when the name has no translation. The event date
+ * The lines of a return's mail with each product, each part of a set the
+ * buyer kept and the variant wished for instead named in the language held at
+ * the moment (pg_order_mail_lang()), or as the shop wrote it when the name has
+ * no translation. The event date
  * each reserved is written in it too.
  *
  * @param array $lines pg_return_mail_context()'s lines
@@ -3861,8 +3862,12 @@ function pg_return_mail_lines(array $lines)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
+    $wished = pg_return_exchange_names(array_column($lines, 'exchange_product_id'));
+
     foreach ($lines as $key => $line) {
         $line = pg_return_later_shown($line);
+        $line = !empty($line['exchange_product_id']) ? array('exchange' => $wished[(int) $line['exchange_product_id']]) + $line : $line;
         $lines[$key] = (!empty($line['kept']) || !empty($line['coming'])) ? pg_return_kept_translated($line) : $line;
         $lines[$key]['name'] = pg_order_line_apart_name(pg_tr_data_text((string) $line['name']), $line['apart'] ?? '');
     }

@@ -93,6 +93,7 @@ function ws_assist_record_tile($kind, $values)
         'second_try'  => array('bi-scissors', ''),
         'pass'        => array('bi-pencil-square', 'violet'),
         'pass_read'   => array('bi-link-45deg', ''),
+        'left_out'    => array('bi-chat-left-quote', 'amber'),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -602,6 +603,7 @@ function ws_assist_record_sentence($line, $context)
         // The passes of a run that researched, and what the research read.
         case 'pass':
         case 'pass_read':
+        case 'left_out':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
 
             return ws_keeper_research_sentence((string) $line['kind'], $values);
@@ -916,7 +918,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
             'icon'   => $tile['icon'],
             'tone'   => $tile['tone'],
             // What the research read stands under its line.
-            'under'  => ($kind === 'pass_read'),
+            'under'  => in_array($kind, array('pass_read', 'left_out'), true),
             'text'   => (string) $sentence['text'],
             'detail' => implode(' · ', array_filter(array_map('strval', $sentence['detail']), 'strlen')),
             'tokens' => (int) ($line['tokens'] ?? 0),

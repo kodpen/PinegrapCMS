@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 require_once(dirname(__FILE__) . '/generate_system_theme_css.php');
 
 $user = validate_user();

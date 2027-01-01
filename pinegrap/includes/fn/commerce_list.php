@@ -469,6 +469,8 @@ function pg_product_attribute_list_columns()
  */
 function pg_product_attribute_list_rows($id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
     $rows = db_items(
         "SELECT
             product_attributes.id, product_attributes.name, product_attributes.label,

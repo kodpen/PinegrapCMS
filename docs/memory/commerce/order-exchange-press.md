@@ -19,7 +19,7 @@ module: return_exchange_press, return_exchange_card, order_return_paid
 - Goods that cost nothing (an order sent again) pay 0 and still settle the return.
 
 ## What does cancelling the exchange order do?
-- The return is free: it can be refunded or exchanged again. The cancelled order keeps `return_paid` as its record, says so on View Order and in the site log. It can be restored until the return is spent another way (`pg_order_return_paid_spent()`).
+- The return can be refunded or exchanged again. The cancelled order keeps `return_paid` as its record, says so on View Order. It can be restored until the return is spent another way (`pg_order_return_paid_spent()`). Kept parts: [[order-returns-december-hunt]].
 - A refund of the freed return, the first one too, clears its `exchange_order_id`; left, the money read as owed again (#23113).
 - Goods of an exchange that came back and paid a third order hold the first return: cancelling the second order frees nothing while the third stands (`pg_order_return_paid_now_sql()`).
 - A refund of the freed return adds to what went back of it before; rights, points and tickets are not taken again. When it did not go out after all, `pg_return_refund_undone()` puts the return back as the first refund left it (`details` key `freed`).

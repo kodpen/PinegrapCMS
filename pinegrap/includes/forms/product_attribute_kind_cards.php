@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 /* ------------------------------------------------------------------ *
  * What the form was drawn with, and what it asks for

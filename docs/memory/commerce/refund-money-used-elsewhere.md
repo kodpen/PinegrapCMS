@@ -25,7 +25,7 @@ module: refund_money_elsewhere
 - Not a door: a payment recorded in the ERP without the order (nothing ties it to one), a marketplace's cancel and the unpaid transfer job (no void).
 
 ## How does the API say it?
-- To an app connected by sign-in over MCP the refund stays closed: the money gates come before the confirmation is read.
+- To an app signed in over MCP the refund stays closed.
 - 409 `refund_money_elsewhere`, field `confirm_money_elsewhere`; the call goes through with `confirm_money_elsewhere: true`. The shape of `cod_not_collected` / `confirm_no_collection` (`shipment-label-cod-not-collected.md`).
 
 ## How does the panel ask?
@@ -33,9 +33,9 @@ module: refund_money_elsewhere
 - A confirmed refund writes one Activity Log line naming the invoice.
 
 ## What counts as elsewhere?
-- `pg_refund_elsewhere()`: receipts recorded for the order or allocated to its invoice, less what stands on that invoice or unallocated. Only the part of the refund beyond the money still there: 100 paid, 40 elsewhere, a refund of 60 asks nothing, one of 70 names 10.
+- `pg_refund_elsewhere()`: receipts recorded for the order or allocated to its invoice, less what stands on that invoice or unallocated. Only what the refund takes beyond the money still there: 100 paid, 40 elsewhere, a refund of 70 names 10.
 - A receipt that paid several orders at once: its other invoices count only as far as this order's own payment is no longer covered.
-- Named with its currency's code; counted in the receipts' currency when they share one, else in the order's. Gift card money is left out.
+- Named with its currency's code; counted in the receipts' currency when they share one, else in the order's; money from a till in another currency at its own day's rate (#24033). Gift card money is left out.
 - What went back is the larger of `orders.refunded_amount` and the payments recorded for the order; a payment that only records a refund made already asks nothing.
 - Known limit: a receipt larger than the order that names no order loses its tie when it is freed whole, so it is not found.
 

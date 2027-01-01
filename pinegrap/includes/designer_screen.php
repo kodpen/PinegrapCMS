@@ -2464,6 +2464,8 @@ function pg_designer_start_pane($kind, $templates, $from_pages)
  */
 function pg_designer_start_window($templates, $from_pages, $describe = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     if ($describe === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
         $describe = pg_site_brief_problem();
@@ -2514,7 +2516,7 @@ function pg_designer_start_window($templates, $from_pages, $describe = null)
             </div>
         </dialog>'
         // The document start's "From the file manager".
-        . (function_exists('pg_picker_script') ? pg_picker_script() : '');
+        . pg_picker_script();
 }
 
 /**
@@ -3594,6 +3596,7 @@ function pg_designer_publish_sheet()
         'changed'         => lang('Changed'),
         'switch-translate'  => lang('Changed: the "Include in translation" switch of a form field.'),
         'switch-collection' => lang('Changed: the "Use as a collection" switch of a form.'),
+        'shared-shows'    => lang('The changes to shared components show on every page that uses them.'),
         'chip-new'        => lang('New page'),
         'chip-version'    => lang('New version'),
         'going'           => lang('Going on the site'),
@@ -3632,6 +3635,8 @@ function pg_designer_publish_sheet()
         'sug-gap'         => lang('not everything could be checked'),
         'all'             => lang('Select all'),
         'count-none'      => lang('Nothing has changed since the last publish'),
+        'count-design'    => lang('Only the styles or settings of the design have changed'),
+        'design-live'     => lang('The styles and settings of the design are saved: every page of the design uses them now.'),
         'count-1'         => lang('1 page changed since the last publish'),
         'count-n'         => lang('{n} pages to publish'),
         'count-one'       => lang('1 page to publish'),
@@ -3670,6 +3675,7 @@ function pg_designer_publish_sheet()
                         <div data-sdp-list></div>
                         <div class="d-none" data-sdp-result aria-live="polite"></div>
                         <p class="sd-publish-note d-none" data-sdp-hold-note><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' . h(lang('Unchecked changed pages are not saved: their changes stay in the editor and the site keeps the version it has.')) . '</span></p>
+                        <p class="sd-publish-design d-none" data-sdp-design-note>' . h(lang('The styles or settings of the design have changed: they are saved with this publish, and every page of the design uses them.')) . '</p>
                         <div class="d-none" aria-hidden="true">' . $spans . '</div>
                     </div>
                     <div class="sd-publish-foot">
@@ -3998,6 +4004,7 @@ function pg_designer_screen_post($ctx)
     // about below, before anything is written.
     require_once(dirname(__FILE__) . '/designer_access.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_base_version.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_save_pages.php');
     $design_posted = array();
     foreach (pg_design_base_fields() as $field => $kind) {
         if ($kind !== 'text' || strncmp($field, 'style_', 6) === 0) {
@@ -4075,11 +4082,13 @@ function pg_designer_screen_post($ctx)
     // no longer writes, scores, translates and logs every page of the design
     // each time. The one save that does rewrite every page — folding the old
     // design-wide body classes onto them, below — reads their stored trees
-    // back and takes them like any other page.
+    // back and takes them like any other page, with their stored settings: the
+    // editor may be holding unsaved ones for a later Publish.
     $abc_pending = ($mode === 'edit' && $style_id > 0)
         ? trim((string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1"))
         : '';
     if ($abc_pending === '') $abc_pending = trim((string)$liveform->get_field_value('additional_body_classes'));
+    $left_stored = ($abc_pending !== '' && $style_id > 0) ? array_column(pg_designer_load_pages($style_id), null, 'page_id') : array();
     foreach ($pages as $pi => $pp) {
         if (!is_array($pp) || empty($pp['unchanged'])) continue;
         $upid = isset($pp['page_id']) ? (int)$pp['page_id'] : 0;
@@ -4087,7 +4096,9 @@ function pg_designer_screen_post($ctx)
         unset($pages[$pi]['unchanged']);
         $stored_tree = ($upid > 0) ? pg_page_tree_json($upid) : '';
         if ($stored_tree !== '') $pages[$pi]['tree_json'] = $stored_tree;
+        if (isset($left_stored[$upid])) $pages[$pi] = pg_page_base_settings_stored($pages[$pi], $left_stored[$upid]);
     }
+    unset($left_stored);
 
     // ── Settings somebody else changed meanwhile ──────────────────────────
     // Every setting is posted with every page, also those the person never
@@ -4443,6 +4454,9 @@ function pg_designer_screen_post($ctx)
     }
     $page_events = array();   // page_id => event, name: told once every page and its form are stored
     $cf_jobs = array();   // page_id => form settings, reconciled once every page has its id
+    // The page just set as the homepage stays it, also when the page that was
+    // it is saved with it.
+    $pages = pg_page_home_one_of_save($pages, (array)db_values("SELECT page_id FROM page WHERE page_home = 'yes'"), $locked_pages);
     // Only this save may be held for a designer's approval
     // (includes/fn/content_proposals.php); the API and the assistant are not.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');

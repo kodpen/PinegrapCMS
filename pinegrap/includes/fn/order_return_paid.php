@@ -365,7 +365,8 @@ function pg_order_return_paid_now($order_id)
 
 /**
  * Whether what a return paid of a cancelled exchange order was used since:
- * no return names the order any more, for it was refunded or exchanged again.
+ * no return names the order any more, for it was refunded or exchanged again,
+ * or a part of its set that came back later was refunded out of it.
  *
  * @param int $order_id the exchange order
  * @return bool
@@ -376,7 +377,39 @@ function pg_order_return_paid_spent($order_id)
 
     return pg_order_return_paid_ready() && pg_schema_has('order_returns', 'exchange_order_id')
         && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (id = '" . $order_id . "') AND (follows_kind = 'exchange') AND (return_paid > 0)") > 0)
-        && ((int) db_value("SELECT COUNT(*) FROM order_returns WHERE exchange_order_id = '" . $order_id . "'") === 0);
+        && (((int) db_value("SELECT COUNT(*) FROM order_returns WHERE exchange_order_id = '" . $order_id . "'") === 0)
+            || pg_order_return_paid_parts_spent($order_id));
+}
+
+/**
+ * Whether a cancelled exchange order would take again what a kept part of its
+ * return gave back since: together more than the returned sets are worth.
+ *
+ * @param int $order_id the exchange order
+ * @return bool
+ */
+function pg_order_return_paid_parts_spent($order_id)
+{
+    if (!pg_schema_has('order_return_item_parts', 'kept_amount')) {
+        return false;
+    }
+
+    $row = db_item("SELECT order_returns.id, order_returns.refund_amount, orders.return_paid
+        FROM orders
+        INNER JOIN order_returns ON order_returns.exchange_order_id = orders.id
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.status = 'cancelled') AND (order_return_item_parts.kept_amount > 0)
+        LIMIT 1");
+
+    if (!$row) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    $sets = pg_return_kept_of_exchange((int) $row['id']);
+
+    return ($sets['later'] > 0) && ((int) $row['return_paid'] + (int) $row['refund_amount'] + $sets['later'] > $sets['worth']);
 }
 
 /**

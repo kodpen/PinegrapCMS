@@ -235,6 +235,23 @@ function test_erp_order_flow_refund_from_another_till()
 	pg_assert_same(0, erp_order_flow_money_count($in, $out, 0, 0, 'JPY', 'erp_order_flow_test_rate')['owed'], 'rounding is not owed');
 }
 
+// 7.77 dollars of an order of 3,300 yen went back at 0.0067: 1,159.70 yen,
+// but nobody can send the 30 hundredths that would close it.
+function test_erp_order_flow_money_owes_whole_yen()
+{
+	$in = array(erp_order_flow_test_money('JPY', 330000, 2211));
+	$out = array(erp_order_flow_test_money('USD', 777, 777, '2026-12-20'));
+
+	pg_assert_same(214000, erp_order_flow_money_count($in, $out, 0, 0, 'JPY', 'erp_order_flow_test_rate')['owed']);
+
+	// 3,307 yen paid back with 22.16 dollars, 3,307.46 yen, and 3,301 with 22.11, 3,300.00.
+	foreach (array(330700 => 2216, 330100 => 2211) as $yen => $cents) {
+		$in = array(erp_order_flow_test_money('JPY', $yen, $cents));
+		$out = array(erp_order_flow_test_money('USD', $cents, $cents, '2026-12-20'));
+		pg_assert_same(0, erp_order_flow_money_count($in, $out, 0, 0, 'JPY', 'erp_order_flow_test_rate')['owed'], 'a cent cannot name the last yen');
+	}
+}
+
 // All of the money came in one other currency: it goes back in that one, and
 // a part return gives back the same share of it.
 function test_erp_order_flow_money_taken_in_another_currency()

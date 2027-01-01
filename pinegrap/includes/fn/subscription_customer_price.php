@@ -221,6 +221,8 @@ function pg_subscription_price_mail_door($user)
  */
 function pg_subscription_price_unmailed_html($door)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
     $recipe = strpos((string) $door, 'workspace_flows.php') === 0;
 
     return h($recipe ? lang('No e-mail tells the customers of a changed price.')

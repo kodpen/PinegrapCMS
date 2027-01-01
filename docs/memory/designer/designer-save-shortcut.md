@@ -9,9 +9,9 @@ description: Save and Ctrl+S in the visual editor write only the open page to th
 - `_pgSaveHoldKeys(rows, written)` (pure) says which; `_pgSaveOpenPage(opts)` is the save. It holds a page for its own changes only (`_pgPageDirty()`): one that merely shows a changed shared component is written with it, because the server settles its form fields and page references then.
 - A running experiment's variant waits too: a draft, but its visitors see a save at once. On its own tab it is written; the sheet has a row for it (`designer-publish-sheet-variant-row.md`).
 - Not held: a page never saved, or picked from another design and not saved here yet. There is no stored row of this design to keep, so the save writes it.
-- A draft switch turned on another tab waits too, either way (`_pgStoredDraft()` reads the stored state from the baseline), and the answer leaves a held page's state alone (`_pgTabsAfterSave()`).
-- Finding (sandbox, 2026-12-31): a held page whose own form widget got a new field shows that field on the site at once, but the form has no row for it until the page is published. The sheet's unchecked rows do the same (confirmed 1, 2026-12-31).
-- Every draft of the design is saved off the site; shared components and the design's styles go on the site at once.
+- A draft switch turned on another tab waits too, either way (`_pgStoredDraft()`), and the answer leaves a held page's state alone.
+- Finding (sandbox, 2026-12-31): a held page whose own form widget got a new field shows that field on the site at once, but the form has no row for it until the page is published. So do the sheet's unchecked rows (confirmed 1, 2026-12-31).
+- Every other draft is saved off the site; one whose publish time has passed waits (a save would publish it). Shared components and the design's styles go on the site at once.
 
 ## Who saves this way?
 - "Publish this page", "Save this page as a draft" and "Take every page of the design off the site": `_pgSetDraft()` without a `hold` holds every changed live page but its own (`_pgSaveHoldNow(keys)`).
