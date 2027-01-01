@@ -1,6 +1,6 @@
 ---
 name: erp-named-tax-parts
-description: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows
+description: How an ERP invoice, made from an order or typed by hand, names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API
 ---
 
 ## Where does an ERP document keep the names of its taxes?
@@ -12,7 +12,7 @@ description: How an ERP invoice made from an order names its taxes (GST + QST, C
 - `erp_invoice_from_order_locked()` writes the rows in the invoice's transaction (`erp_order_invoice_taxes()`): a line of goods takes the names of its order line, a charge those of the goods at its rate, as `pg_order_charge_tax_parts()` gives the order. A line taxed in a zone without names, beside named ones, has one row with an empty name.
 - A line's rows add up to its `tax_total`. `tax_total`, `tax2_*`, the totals and the ledger do not change.
 - A return takes each name's share of what the parent line's names still hold (`erp_return_line_taxes()`): pieces add up to the line, also when a return between them was cancelled.
-- No old document is rewritten. A document without rows prints its one tax line, and so do its returns.
+- A typed document, its copy and its repeat: `erp-named-tax-parts-typed.md`. No old document is rewritten. A document without rows prints its one tax line, and so do its returns.
 
 ## Where are the names shown?
 - `erp_document_tax_rows()` gives the rows for the invoice screen, the drawer, print and PDF: one a name and rate, the whole tax under them when there are two or more. The words are the order's own (`pg_tax_line_name()`, `commerce/tax-named-parts-shown.md`): "GST 5%", and "Other tax 13%" last for a part without a name. Parts that do not come to the document's tax are not shown.
@@ -22,6 +22,6 @@ description: How an ERP invoice made from an order names its taxes (GST + QST, C
 
 ## What happens to the rows?
 - Cancelled document: kept with its lines, so its paper still names them. Deleted draft, or a draft saved again: removed with the lines. Deleted order: the invoice keeps its own.
-- A copied or repeating document is typed anew and has none. Erasing a person leaves them: they hold no personal data.
+- Erasing a person leaves them: they hold no personal data.
 
-Related: docs/memory/commerce/tax-named-parts.md, docs/memory/erp/erp-tax-names-zones-and-second-tax.md, docs/memory/erp/erp-order-charges-vat.md
+Related: docs/memory/erp/erp-named-tax-parts-typed.md, docs/memory/commerce/tax-named-parts.md, docs/memory/erp/erp-tax-names-zones-and-second-tax.md, docs/memory/erp/erp-order-charges-vat.md
