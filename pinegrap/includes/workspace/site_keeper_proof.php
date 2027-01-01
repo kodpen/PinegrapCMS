@@ -1168,7 +1168,18 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
 }
 
 /**
- * The part of a text under its last heading "Sources", '' for none. Pure.
+ * The heading words over the sources of a text: several, and one alone. The
+ * first count wherever they stand in a text, a word for one source only as a
+ * heading (ws_keeper_sources_part()), as any sentence may hold it.
+ */
+define('WS_KEEPER_SOURCES_HEADS', 'sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر');
+define('WS_KEEPER_SOURCES_HEADS_ONE', 'source|kaynak|quelle|fuente|fonte|bron|источник|المصدر');
+
+/**
+ * The part of a text under its last heading "Sources", '' for none. A heading
+ * for one source begins a line or a paragraph and is followed by a colon, the
+ * end of the line or an address; it is looked for only where no word for
+ * several stands in the text. Pure.
  *
  * @param string $text
  * @param bool   $read set to false where the pattern gave up
@@ -1177,10 +1188,45 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
 function ws_keeper_sources_part($text, &$read = true)
 {
     $text = ws_keeper_letters_whole($text);
-    $heads = ws_keeper_reading('all', '/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', $text, $read, PREG_OFFSET_CAPTURE);
+    $heads = ws_keeper_sources_heads($text, $read);
     $last = end($heads);
 
-    return $last ? substr($text, (int) $last[0][1]) : '';
+    return $last ? substr($text, (int) $last[1]) : '';
+}
+
+/**
+ * The headings over sources in a text, in their order. Pure.
+ *
+ * @param string $text
+ * @param bool   $read set to false where a pattern gave up
+ * @return array[] each the word and where it stands, in bytes
+ */
+function ws_keeper_sources_heads($text, &$read)
+{
+    $several = ws_keeper_reading('all', '/(?:' . WS_KEEPER_SOURCES_HEADS . ')/iu', $text, $read, PREG_OFFSET_CAPTURE);
+
+    if ($several) {
+        return array_column($several, 0);
+    }
+
+    $block = '<\/?(?:p|br|div|li|ul|ol|h[1-6]|section|article|blockquote|table|tr|td|th)\b[^<>]*+>';
+    $beside = '(?:[^\S\r\n]|&nbsp;|[*_#]|<\/?(?:strong|b|em|i|u|span)\b[^<>]*+>)*+';
+
+    return array_column(ws_keeper_reading('all', '/(?:\A|[\r\n]|' . $block . ')' . $beside . '(' . WS_KEEPER_SOURCES_HEADS_ONE . ')' . $beside
+        . '(?=[:：\r\n]|\z|' . $block . '|https?:\/\/|<a\s[^<>]*?href)/iu', $text, $read, PREG_OFFSET_CAPTURE), 1);
+}
+
+/**
+ * How a text names what it was written from, as the run is told beside the
+ * facts and where a text was refused without it. Pure.
+ *
+ * @param bool $words with the words the site knows
+ * @return string
+ */
+function ws_keeper_sources_rule($words = false)
+{
+    return 'End the text with a line of its own that begins with the heading for its sources, in the language of the text and followed by a colon: "Source:" for one, "Sources:" for several. After it, on that line, stands the address of each matter you wrote from.'
+        . ($words ? ' The headings the site knows: ' . str_replace('|', ', ', WS_KEEPER_SOURCES_HEADS_ONE . '|' . WS_KEEPER_SOURCES_HEADS) . '; in any other language write "Sources:".' : '');
 }
 
 /**
@@ -1444,8 +1490,8 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
                 'embed'  => 'the text holds ' . mb_substr($unread['what'], 0, 80) . ', which runs, asks a visitor for something or brings another page in. Write it without; put a picture in by its own field.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
-                'source' => (($unread['what'] !== '') ? 'the address ' . mb_substr($unread['what'], 0, 200) . ' is the list the news stood in, and no source of news that has its own address. Take it out and name under "Sources" the address of each matter you wrote from.'
-                    : 'the text uses what you read on the web without its source. End it with "Sources" and the address you read.')
+                'source' => (($unread['what'] !== '') ? 'the address ' . mb_substr($unread['what'], 0, 200) . ' is the list the news stood in, and no source of news that has its own address. Take it out and name under the heading for the sources the address of each matter you wrote from.'
+                    : 'the text uses what you read on the web, and the site found no address of it under a heading for sources at the end. ' . ws_keeper_sources_rule(true))
                     . (($addresses !== '') ? ' The addresses of what you read: ' . $addresses : ''),
                 'found'  => 'the address ' . mb_substr($unread['what'], 0, 200) . ' was found by a search and not opened. Write beside it, on its line: ' . ws_keeper_found_words() . '.',
             );

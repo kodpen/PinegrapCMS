@@ -5629,6 +5629,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return pg_return_carrier_label($value);
     }
 
+    // So is the product a subscription is changed to.
+    if (($type === 'subscription') && ($name === 'product_id') && ((int) $value > 0)) {
+        return ws_subscription_product_name((int) $value);
+    }
+
     // A language and a group of texts by their names (ai_content_more_kinds.php).
     $more = function_exists('ws_ai_cm_show') ? ws_ai_cm_show($type, $name, $value) : null;
 
@@ -9157,6 +9162,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
         foreach (pg_order_group_left_notes((int) $record['id']) as $group_note) {
             $say(pg_order_group_left_text($group_note['group_name']), array('contact_group' => 0));
+        }
+
+        // The subscriptions it started, and one that still runs.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+        foreach (pg_order_subscriptions_cancel_texts($outcome['subscriptions'] ?? array()) as $subscription_said) {
+            $say($subscription_said['text'], array('subscription' => $subscription_said['id']));
         }
 
         // A booking that could not be cancelled with it is not left unsaid.

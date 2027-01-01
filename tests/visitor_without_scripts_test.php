@@ -164,6 +164,28 @@ function test_visitor_blocker_map_says_why_it_stays_away()
 	pg_assert_same('true,false,false', implode("\n", $lines), 'the button is offered only where it opens something');
 }
 
+// A blocker can also let the notice's script run and hide the notice: the
+// button then opened a box nobody sees.
+function test_visitor_blocker_map_button_says_when_the_notice_stays_hidden()
+{
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pg_map') . '.js';
+	file_put_contents($file, 'var m = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js') . ");\n"
+		. "var doc = function (card) { return { getElementById: function (id) { return id === 'pg-cc-card' ? card : null; } }; };\n"
+		. "var card = function (hidden, boxes) { return { hidden: hidden, getClientRects: function () { return boxes; } }; };\n"
+		. "console.log([m.noticeShown(doc(card(false, [1]))), m.noticeShown(doc(card(false, []))), m.noticeShown(doc(card(true, []))), m.noticeShown(doc(null))].join(','));\n");
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	pg_assert_same('true,false,false,false', implode("\n", array_slice($lines, 0, 1)), 'seen only with a box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
+	pg_assert_true((bool) preg_match('/notice\.click\(\);\s*if \(!noticeShown\(root\.document\)\) \{/', $source), 'the press looks whether the notice came up');
+}
+
 function test_visitor_in_an_app_copy_says_copied_only_when_it_was()
 {
 	$html = html_entity_decode(pg_referral_account_link_html('https://shop.example/?a=R7'), ENT_QUOTES, 'UTF-8');

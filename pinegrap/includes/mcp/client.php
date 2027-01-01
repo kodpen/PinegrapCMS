@@ -572,8 +572,9 @@ function pg_mcp_client_next_id() {
 
 // One request as it is, with no handshake before it. Answers ok, result,
 // raw (the response's JSON text), error, code (the JSON-RPC error code, 0
-// for none), status (HTTP), headers and oauth (the server refused it with a
-// challenge that offers an OAuth sign-in).
+// for none), status (HTTP), headers, oauth (the server refused it with a
+// challenge that offers an OAuth sign-in) and late (the time ran out while
+// the answer was waited for: the server has the request).
 function pg_mcp_client_send($conn, $method, $params, $version) {
 
 	$id = pg_mcp_client_next_id();
@@ -582,11 +583,15 @@ function pg_mcp_client_send($conn, $method, $params, $version) {
 
 	$response = pg_mcp_client_post($conn, pg_mcp_client_message($id, $method, $params, $version, $extensions), $method, $version);
 
-	$out = array('ok' => false, 'result' => null, 'raw' => '', 'error' => '', 'code' => 0, 'status' => $response['status'], 'headers' => $response['headers'], 'task' => null, 'oauth' => false);
+	$out = array('ok' => false, 'result' => null, 'raw' => '', 'error' => '', 'code' => 0, 'status' => $response['status'], 'headers' => $response['headers'], 'task' => null, 'oauth' => false, 'late' => false);
 
 	if ($response['status'] === 0) {
 
 		$out['error'] = pg_mcp_client_transport_text($response['error'], $response['errno']);
+
+		// curl counts the bytes received only once it is connected; a name not
+		// resolved or a connection not made in time is said without them.
+		$out['late'] = ($response['errno'] === 28) && (strpos($response['error'], 'bytes received') !== false);
 
 		return $out;
 
@@ -1208,8 +1213,9 @@ function pg_mcp_client_tool_normalise($tool, $schema_json) {
 
 // Calls a tool. The arguments are an array or, to keep an empty object one,
 // what json_decode() gives without its second argument. Answers ok (the call
-// was answered), is_error (the tool says it failed), result, error and status
-// (HTTP).
+// was answered), is_error (the tool says it failed), result, error, status
+// (HTTP) and, when it was not answered, late (the time ran out after the call
+// was sent: the tool may go on with its work).
 function pg_mcp_client_call_tool(&$conn, $name, $arguments) {
 
 	$answer = pg_mcp_client_request($conn, 'tools/call', array(
@@ -1219,7 +1225,7 @@ function pg_mcp_client_call_tool(&$conn, $name, $arguments) {
 
 	if (!$answer['ok']) {
 
-		return array('ok' => false, 'is_error' => true, 'result' => null, 'error' => $answer['error'], 'status' => $answer['status'], 'task' => null);
+		return array('ok' => false, 'is_error' => true, 'result' => null, 'error' => $answer['error'], 'status' => $answer['status'], 'task' => null, 'late' => !empty($answer['late']));
 
 	}
 

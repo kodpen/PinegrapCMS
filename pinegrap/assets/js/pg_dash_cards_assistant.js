@@ -22,8 +22,20 @@
     var pgDash = window.pgDash = window.pgDash || {};
     pgDash.renderers = pgDash.renderers || {};
 
-    // The status chip in the card's header slot: its words say the state,
-    // the tone only repeats it.
+    // A picture the server named, beside words that say whose it is; an
+    // agent's own one is cut to the hexagon.
+    function face(url, kind) {
+        var img = pgDash.el("img", (kind === "agent") ? "ws-hexagon-cut" : "");
+
+        img.src = url;
+        img.alt = "";
+        img.setAttribute("aria-hidden", "true");
+
+        return img;
+    }
+
+    // The status chip in the card's header slot: the face of the assistant
+    // it names, then the words that say the state; the tone only repeats it.
     function headChip(body, chip) {
         var box = body.closest ? body.closest(".pg-dash-card") : null;
         var slot = box ? box.querySelector(".pg-dash-card-chip") : null;
@@ -32,38 +44,65 @@
             return;
         }
 
-        slot.textContent = chip.text;
+        slot.textContent = "";
+        if (chip.avatar) {
+            slot.appendChild(face(chip.avatar, chip.avatar_kind));
+        }
+
+        // Where there is no room the name is cut, never the state after it:
+        // "not ready" cut short would read "ready".
+        var words = pgDash.el("span", "pg-dash-ai-chip-words");
+        var name = (chip.name && (chip.text.indexOf(chip.name) === 0)) ? chip.name : "";
+        if (name) {
+            words.appendChild(pgDash.el("span", "text-truncate", name));
+        }
+        words.appendChild(pgDash.el("span", "", chip.text.slice(name.length)));
+        slot.appendChild(words);
+        slot.title = chip.text;
         slot.setAttribute("data-tone", chip.tone || "");
         slot.hidden = false;
     }
 
-    function offline(body, data) {
+    // No assistant works on the site: the lead, four tiles of one weight,
+    // each with its face, its name, a sentence and a small button for who may
+    // open the settings, and the note under them.
+    function options(body, data) {
         var el = pgDash.el;
-        var row = el("div", "pg-dash-ai-off");
-        var icon = el("span", "pg-dash-ai-off-icon");
-        icon.setAttribute("aria-hidden", "true");
-        icon.appendChild(el("i", "bi bi-plug"));
-        row.appendChild(icon);
+        var lead = el("p", "pg-dash-ai-lead");
+        lead.appendChild(el("strong", "", data.lead.title));
+        lead.appendChild(document.createTextNode(data.lead.text));
+        body.appendChild(lead);
 
-        var main = el("div", "pg-dash-ai-off-main");
-        main.appendChild(el("h3", "pg-dash-ai-off-title", data.title));
-        main.appendChild(el("p", "pg-dash-ai-off-text", data.text));
+        var list = el("ul", "pg-dash-ai-options");
+        data.options.forEach(function (option) {
+            var item = el("li", "pg-dash-ai-option");
 
-        if ((data.buttons || []).length) {
-            var buttons = el("div", "pg-dash-ai-buttons");
-            data.buttons.forEach(function (button) {
-                var link = el("a", button.main ? "pg-dash-btn pg-dash-btn-main" : "pg-dash-btn", button.label);
-                link.href = button.url;
-                buttons.appendChild(link);
-            });
-            main.appendChild(buttons);
-        } else if (data.ask) {
-            main.appendChild(el("p", "pg-dash-ai-off-text", data.ask));
-        }
+            if (option.faces.length > 1) {
+                var faces = el("span", "pg-dash-ai-faces");
+                option.faces.forEach(function (url) {
+                    faces.appendChild(face(url));
+                });
+                item.appendChild(faces);
+            } else {
+                item.appendChild(face(option.faces[0]));
+            }
 
-        main.appendChild(el("p", "pg-dash-card-note", data.note));
-        row.appendChild(main);
-        body.appendChild(row);
+            var name = el("span", "pg-dash-ai-option-name", option.name);
+            if (option.pill) {
+                name.appendChild(el("span", "pg-pill pg-tone-teal", option.pill));
+            }
+            item.appendChild(name);
+            item.appendChild(el("p", "pg-dash-ai-option-text", option.text));
+
+            var action = quietAction(option);
+            if (action) {
+                item.appendChild(action);
+            }
+            list.appendChild(item);
+        });
+        body.appendChild(list);
+
+        body.appendChild(el("p", "pg-dash-card-note", data.note));
     }
 
     // A quiet small button to a settings row, or the line naming who
@@ -78,29 +117,6 @@
         }
 
         return part.ask ? el("p", "pg-dash-ai-quiet-ask", part.ask) : null;
-    }
-
-    // While Claude is not connected and the card holds something else: one
-    // row at the top, the small plug tile, the state and what is missing,
-    // and Connect Claude at its right (or who connects it under the text).
-    function notice(body, part) {
-        var el = pgDash.el;
-        var row = el("div", "pg-dash-ai-notice");
-        var icon = el("span", "pg-dash-ai-notice-icon");
-        icon.setAttribute("aria-hidden", "true");
-        icon.appendChild(el("i", "bi bi-plug"));
-        row.appendChild(icon);
-
-        var main = el("div", "pg-dash-ai-notice-main");
-        main.appendChild(el("strong", "pg-dash-ai-notice-title", part.title));
-        main.appendChild(el("p", "pg-dash-ai-notice-text", part.text));
-        row.appendChild(main);
-
-        var action = quietAction(part);
-        if (action) {
-            (part.button ? row : main).appendChild(action);
-        }
-        body.appendChild(row);
     }
 
     // While no application agent is active: a grey block at the foot saying
@@ -229,26 +245,17 @@
         body.appendChild(wrap);
     }
 
-    // The agent questions asked of the person, drawn only when there are
-    // any, as the proposals' chips; each opens the question to answer it.
-    function questions(body, data) {
-        var part = data.questions || {};
-
-        if ((part.chips || []).length) {
-            proposals(body, { proposals: part });
-        }
-    }
-
-    function proposals(body, data) {
+    // What waits for the person: one title with the count, one list of
+    // chips, each opening its card, and the line counting both kinds.
+    // Nothing waiting is one line, without a heading over it.
+    function waiting(body, part) {
         var el = pgDash.el;
-        var part = data.proposals || {};
 
-        // While Claude is not ready only proposals that wait are drawn;
-        // none waiting is one line, without a heading over it.
-        if (!(part.chips || []).length) {
-            if (part.none) {
-                body.appendChild(el("p", "pg-dash-card-empty", part.none));
-            }
+        if (!part) {
+            return;
+        }
+        if (part.none) {
+            body.appendChild(el("p", "pg-dash-card-empty", part.none));
             return;
         }
 
@@ -266,10 +273,7 @@
             list.appendChild(item);
         });
         body.appendChild(list);
-
-        if (part.more) {
-            body.appendChild(el("p", "pg-dash-card-note", part.more));
-        }
+        body.appendChild(el("p", "pg-dash-card-note", part.count));
     }
 
     // Giving a job posts through the Workspace's own send action; asking
@@ -356,7 +360,9 @@
         var part = data.job;
 
         if (!part) {
-            body.appendChild(pgDash.el("p", "pg-dash-card-note", data.no_job));
+            if (data.no_job) {
+                body.appendChild(pgDash.el("p", "pg-dash-card-note", data.no_job));
+            }
             return;
         }
 
@@ -514,26 +520,17 @@
         var hub = {};
 
         headChip(body, data.chip);
-        digest(body, data, hub);
 
-        // Claude not connected: the notice above what the agents bring, or
-        // the offer alone when there is nothing else.
-        if (!data.connected) {
-            if (data.notice) {
-                notice(body, data.notice);
-                questions(body, data);
-                proposals(body, data);
-                ask(body, data, hub);
-            } else {
-                offline(body, data);
-            }
-        } else {
-            questions(body, data);
-            proposals(body, data);
-            job(body, data);
-            ask(body, data, hub);
+        if (!data.ready) {
+            options(body, data);
+            waiting(body, data.waiting);
+            return;
         }
 
+        digest(body, data, hub);
+        waiting(body, data.waiting);
+        job(body, data);
+        ask(body, data, hub);
         agentNote(body, data.agent);
     };
 })();

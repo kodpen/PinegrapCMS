@@ -56,14 +56,19 @@ function pg_booking_deposit_name($facts) { return "Massage"; }
 function pg_booking_deposit_cancel_line($offer, $now) { return ""; }
 function pg_booking_deposit_cancel_notices($booking, $panel) { return array(); }
 function pg_order_group_left_notes($id) { return array(); }
-function pg_order_subscriptions_cancel_notices($result) { return array(); }
+function pg_order_subscriptions_cancel_texts($result) { return $result; }
+function pg_order_subscriptions_running($id) { return $GLOBALS["subs"] ?? array(); }
+function ws_record_kinds() { return array(); }
+function pg_order_subscription_name($row) { return $row["product_name"]; }
+function pg_order_cancel_parts_of($order) { return array("gift_card" => 5000); }
+function pg_order_cancel_parts_lines($parts, $money, $before) { return array($money($parts["gift_card"]) . " paid by gift card was NOT returned automatically."); }
 function pg_audit_fetch($table, $id) { return array("id" => $id); }
 function pg_order_money($order, $amount) { return "$" . ($amount / 100); }
 function ws_order_money_out($order, $amount) { return "$" . ($amount / 100); }
 function pg_payment_provider_name($order) { return "Stand-in"; }
 function pg_refund_attempt_open($id) { return null; }
 function pg_order_refund_waits($status) { return $status === "failed"; }
-function pg_order_cancel_refund_owed($order) { return array("payment" => $order["total"], "gift_card" => 0); }
+function pg_order_cancel_refund_owed($order) { return array("payment" => $order["total"], "gift_card" => $GLOBALS["cards_owed"] ?? 0); }
 function pg_order_refund_way(array $order) { return empty($order["booking_deposit"]) ? (string) ($order["payment_method"] ?? "") : ""; }
 function pg_order_refund_instruction($method, $provider) { return "The payment was NOT refunded automatically. Refund it on the provider\'s own screen (" . $provider . ")."; }
 function pg_order_refund_refusal_text($provider, $words) { return "The answer of " . $provider . ": " . $words; }

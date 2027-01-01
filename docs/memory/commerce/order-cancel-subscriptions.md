@@ -23,6 +23,7 @@ module: order_cancel_subscriptions
 ## What does each caller do?
 - The order screen's cancel window: the switch "Also cancel the subscription", on, with product and next charge; drawn only with a running subscription (`cancel_subscriptions_shown`, as the stock switch).
 - No window, the default: a full refund on the order screen, `cancel_order.php` (customer, and the Orders list's row button), the bulk cancel, the Workspace, `job.php`'s unpaid transfers, a marketplace cancel.
+- The Workspace has no switch: the card names the subscriptions that end, and after the press each one and any still charged (`workspace/change-order-state-card.md`).
 - The API: `cancel_subscriptions` on `POST /orders/{id}`, false keeps them; a dry run lists them in `detail.subscriptions`.
 
 ## What do a restore and a return do?

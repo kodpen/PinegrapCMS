@@ -119,6 +119,8 @@ function ws_flow_pause_write($flow, $by) { $GLOBALS['paused'][] = $flow['id']; r
 function ws_flow_start_missed($flow, $graph, $text) { $GLOBALS['told'][] = $text; return 1; }
 function ws_assist_job($id) { return db_item("SELECT * FROM ws_assist_jobs WHERE id = " . (int) $id); }
 function ws_assist_second_is($row) { return strpos((string) ($row['note_text'] ?? ''), WS_ASSIST_SECOND_MARK) === 0; }
+function ws_keeper_job_duty($job) { return $GLOBALS['duty'] ?? array(); }
+function ws_assist_second_ids($note) { return ws_assist_second_is(array('note_text' => $note)) ? array_map('intval', array_slice(explode('#', $note), 1)) : null; }
 function ws_assist_log($id, $kind, $values = array()) { db_q("UPDATE ws_assist_jobs SET log = log || ? WHERE id = ?", array(json_encode(array('kind' => $kind, 'values' => $values)) . "\n", $id)); }
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function ws_ai_new_agreed($row, $state) { return array('proposals' => $state['proposals']); }
@@ -134,7 +136,7 @@ eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOB
 require $pg_dir . '/includes/fn/ai_quota.php';
 require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
 eval(implode("\n", array(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_verdict'), pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tokens_spent'),
-	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_ends')),
+	str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');"), '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_ends')),
 	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once')), pg_test_function_text('includes/workspace/site_keeper_apply.php', 'ws_keeper_stop_holds'), str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');"), '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
 	pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_job_is'), pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'),
 	pg_test_function_text('includes/workspace/assist_card.php', 'ws_assist_card_stop_reason'))));
@@ -665,7 +667,7 @@ function site_keeper_allowance_test_writes($script)
 		foreach (array("request_id INTEGER", "status TEXT", "chain_id INTEGER DEFAULT 0", "record_type TEXT", "record_id INTEGER", "action TEXT", "fields TEXT") as $column) { $pdo->exec("ALTER TABLE ws_ai_changes ADD COLUMN " . $column); }
 		foreach (array("ws_assist_second_did_job", "ws_change_deletes_upload", "ws_change_takes_canvas", "ws_keeper_older_aside", "ws_assist_applying", "ws_keeper_written", "ws_keeper_after_web_follow", "ws_keeper_article_wake_set", "ws_keeper_after_web_unheard",
 			"ws_outside_words_read", "ws_keeper_look_mend_is", "ws_keeper_look_mending", "ws_keeper_outside_waits", "ws_content_rules_job_unseen", "ws_keeper_record_open", "ws_keeper_made_already", "ws_keeper_mailed_already", "ws_keeper_second_hidden",
-			"ws_keeper_pictures_unread", "ws_keeper_second_made", "ws_keeper_leave", "ws_keeper_hold", "ws_keeper_held_now") as $name) { if (!function_exists($name)) { eval("function " . $name . "() { return false; }"); } }
+			"ws_keeper_pictures_unread", "ws_keeper_second_made", "ws_keeper_leave", "ws_keeper_hold", "ws_keeper_held_now", "ws_keeper_one_article") as $name) { if (!function_exists($name)) { eval("function " . $name . "() { return false; }"); } }
 		foreach (array("ws_agent_undo_ready" => "true", "ws_keeper_second_needed" => "true", "ws_keeper_duty_of" => "array(\"key\" => \"a\")", "ws_keeper_job_duty" => "array()", "ws_change_types" => "array()", "ws_flow_run_open" => "true", "ws_site_keeper_assistant_refusal" => "\"\"", "ws_keeper_permission" => "array(\"trial_until\" => 0)", "ws_keeper_why_whose" => "\"\"",
 			"ws_keeper_facts_why" => "\"\"", "ws_keeper_news_alone_why" => "\"\"", "ws_keeper_own_words_why" => "\"\"", "ws_keeper_own_words_named" => "\"\"", "ws_keeper_own_words_told" => "null", "ws_keeper_facts_mark" => "\"f\"", "ws_keeper_held_act" => "\"publish\"", "ws_keeper_held_until" => "\$GLOBALS[\"night\"]", "ws_keeper_second_assistant" => "\$GLOBALS[\"checks\"]", "ws_keeper_words_pages" => "array()") as $name => $gives) { if (!function_exists($name)) { eval("function " . $name . "() { return " . $gives . "; }"); } }
 		function ws_keeper_research_check_log($job) { }
@@ -955,4 +957,85 @@ function test_site_keeper_shut_by_its_line_starts_nothing()
 	pg_assert_same(array('wake' => 0, 'left' => 'waiting', 'later' => true, 'rhythm' => false, 'press' => false, 'runs' => 0, 'requests' => 0, 'tokens' => 0), $shut);
 	pg_assert_same(array('wake' => 1, 'left' => 'taken', 'later' => false, 'rhythm' => true, 'press' => true, 'runs' => 3, 'requests' => 3, 'tokens' => 1500), $open, 'the same site with the line true');
 	pg_assert_contains('ws_keeper_start_waits($graph, time(), ', pg_test_function_source('ws_flow_anchor_start'), 'each start of a duty asks');
+}
+
+// Room is asked for a step of one kind, in the run and in the day.
+function test_site_keeper_allowance_room_for_a_step()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+	pg_assert_same(array('', '', 'ceiling', 'ceiling', 'share', 'share', ''), array(ws_keeper_room_short(0, -5, 0), ws_keeper_room_short(100, 100, null), ws_keeper_room_short(101, 100, null),
+		ws_keeper_room_short(101, 100, 100), ws_keeper_room_short(101, 500, 100), ws_keeper_room_short(101, 90, 80), ws_keeper_room_short(101, 500, 101)), 'the smaller one gives its name');
+}
+
+// A turn that writes begins only where what is left covers the dearest one so
+// far and both questions about one article; before the first, the questions alone.
+function test_site_keeper_allowance_a_step_begins_only_where_it_fits()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(10000000, 0, time() + 90000); $duty = array("areas" => array("records" => "apply"));
+		$ends = function ($spent, $most, $set = array(), $checks = array(), $state = array()) {
+			$id = job(time(), $spent, $set + array("config" => json_encode(array("token_budget" => 20000) + ($most ? array("step_most" => $most) : array()))));
+			foreach ($checks as $note => $tokens) { db_q("INSERT INTO ws_ai_requests (assist_job_id, requested_by, message_id, note_text, tokens_in, tokens_out) VALUES (?, 0, 0, ?, ?, 0)", array($id, WS_ASSIST_SECOND_MARK . $note, $tokens)); }
+			$GLOBALS["delivered"] = array();
+			$over = ws_assist_turn_ends(array("assist_job_id" => $id, "message_id" => 0), $state + array("proposals" => array("changes" => array(1))), 2, 12);
+			return array($over, $GLOBALS["delivered"][0][0] ?? "", array_intersect_key(ws_keeper_job_cut($id), array("why" => 1, "rest" => 1, "step" => 1, "room" => 1)));
+		};
+		$out["first"] = $ends(113000, 0); $out["first short"] = $ends(113001, 0); $out["fits"] = $ends(83000, 30000); $out["short"] = $ends(83001, 30000);
+		$out["own"] = $ends(75000, 30000, array(), array(" #4" => 15000)); $out["own short"] = $ends(75001, 30000, array(), array(" #4" => 15000, " second try" => 90000, " news alone" => 90000));
+		$out["research"] = $ends(130000, 30000, array(), array(), array("research" => array(1))); $out["person"] = $ends(134000, 30000, array("actor_id" => 7, "config" => json_encode(array("step_most" => 30000))));
+		$duty = array("areas" => array("records" => "propose")); $out["no article, first"] = $ends(134000, 0); $out["no article"] = $ends(105000, 30000); $out["no article, short"] = $ends(105001, 30000);
+		quota(1000000, 0, time() + 90000); $out["share"] = $ends(50000, 200000); $out["card"] = ws_assist_card_stop_reason(array(array("kind" => "stopped", "values" => array("why" => "share", "rest" => 5))));');
+
+	if ($out === null) {
+		return;
+	}
+
+	$goes = array(false, '', array());
+	$cut = function ($rest, $step, $room, $why = 'ceiling') {
+		return array(true, 'It stopped writing: the ' . $rest . ' tokens it had left do not cover another step' . ($room ? ' and the check of an article' : '') . '. It had opened no record yet.',
+			array('why' => $why, 'rest' => (int) str_replace('.', '', $rest), 'step' => $step, 'room' => $room));
+	};
+	pg_assert_same(array($goes, $cut('21.999', 0, 22000)), array($out['first'], $out['first short']), 'room for the check is kept before the first one too');
+	pg_assert_same(array($goes, $cut('51.999', 30000, 22000)), array($out['fits'], $out['short']));
+	pg_assert_same(array($goes, $cut('59.999', 30000, 30000)), array($out['own'], $out['own short']), 'the run\'s own check is the measure once there is one; the second try and the question about one source are none');
+	pg_assert_same(array($goes, $goes), array($out['research'], $out['person']));
+	pg_assert_same(array($goes, $goes, $cut('29.999', 30000, 0)), array($out['no article, first'], $out['no article'], $out['no article, short']), 'a duty that publishes no article keeps no room');
+	pg_assert_same('share', $out['share'][2]['why']);
+	pg_assert_same('It stopped writing: the tokens it had left did not cover another step.', $out['card']);
+}
+
+// The check is judged by its own dearest question; what it has passed is
+// written, and a question that does not fit any more is not asked.
+function test_site_keeper_allowance_a_question_is_asked_only_where_it_fits()
+{
+	$out = site_keeper_allowance_test_writes('
+		$spent = function ($tokens, $seen, $check) use ($write) {
+			$GLOBALS["pdo"]->exec("DROP TRIGGER IF EXISTS checked");
+			$GLOBALS["pdo"]->exec("CREATE TRIGGER checked AFTER INSERT ON ws_ai_requests WHEN NEW.note_text = \'\' BEGIN INSERT INTO ws_ai_requests (assist_job_id, requested_by, message_id, note_text, tokens_in, tokens_out) VALUES (NEW.assist_job_id, 0, 0, \'" . WS_ASSIST_SECOND_MARK . " #1\', " . $check . ", 0); END");
+			return $write($tokens, $seen);
+		};
+		$ceiling = ws_keeper_run_spent(array("id" => 0, "config" => "{}"), ws_keeper_allowance(ws_site_keeper(), time()))[0];
+		$out["fits"] = $spent($ceiling - 9000, null, 9000); $out["short"] = $spent($ceiling - 8999, null, 9000); $out["passed"] = $spent($ceiling - 8999, true, 9000);');
+
+	if ($out !== null) {
+		pg_assert_same(array(0, 1, array()), $out['fits']);
+		pg_assert_same(array(0, 0, array('not_applied ceiling')), $out['short']);
+		pg_assert_same(array(1, 0, array()), $out['passed'], 'a fully checked one is written at once');
+	}
+}
+
+// Only a turn of the keeper's own writing is measured, and the dearest stays.
+function test_site_keeper_allowance_keeps_the_dearest_step()
+{
+	$out = site_keeper_allowance_test_run('
+		require $pg_dir . "/includes/workspace/site_keeper_step_room.php";
+		function ws_ai_usage_tokens($json) { return array("in" => $json["in"] ?? 0, "out" => $json["out"] ?? 0); }
+		function ws_assist_config_change($id, $change) { $GLOBALS["kept"] = $change($GLOBALS["kept"]); }
+		$kept = array("a" => 1); $row = array("assist_job_id" => 3, "message_id" => 0, "requested_by" => PG_SITE_KEEPER_ID, "note_text" => "");
+		foreach (array(array(), array("requested_by" => 7), array("message_id" => 4), array("assist_job_id" => 0), array("note_text" => WS_ASSIST_SECOND_MARK . " #1")) as $at => $other) { ws_keeper_step_cost($other + $row, array("in" => 100 * ($at + 1), "out" => 5)); $out[] = $kept["step_most"]; }
+		ws_keeper_step_cost($row, null); $out[] = $kept["step_most"]; ws_keeper_step_cost($row, array("in" => 90)); $out[] = $kept["step_most"]; ws_keeper_step_cost($row, array("in" => 190)); $out[] = $kept;');
+
+	if ($out !== null) {
+		pg_assert_same(array(105, 105, 105, 105, 105, 105, 105, array('a' => 1, 'step_most' => 190)), $out);
+	}
 }

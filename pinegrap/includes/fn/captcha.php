@@ -260,6 +260,34 @@ function pg_captcha_widget_language($code)
 }
 
 /**
+ * The line under a widget for a browser that does not load the provider's
+ * script (a content blocker, a company network): the widget's place stays
+ * empty then, and the form is refused for a check the visitor never saw.
+ * Hidden until pg_captcha_refused_script() shows it. Pure but for lang().
+ *
+ * @return string
+ */
+function pg_captcha_refused_line()
+{
+    return '<p class="software_captcha_refused" data-pg-captcha-refused role="alert" hidden>'
+        . h(lang('The spam check could not be loaded, so this form cannot be sent. Something in your browser, an ad blocker for example, may be stopping it. Allow it for this site, then reload the page.'))
+        . '</p>';
+}
+
+/**
+ * What the provider's script runs when it is not loaded: shows the line of
+ * every widget, now and once the page is read to its end, as the script is
+ * printed with the first widget only.
+ *
+ * @return string JavaScript for an onerror attribute
+ */
+function pg_captcha_refused_script()
+{
+    return "var f=function(){document.querySelectorAll('[data-pg-captcha-refused]').forEach(function(n){n.hidden=false})};"
+        . "f();document.addEventListener('DOMContentLoaded',f)";
+}
+
+/**
  * The element a provider's script draws its widget in, and the script itself
  * when $with_script.
  *
@@ -287,14 +315,14 @@ function pg_captcha_widget_html($provider, $site_key, $with_script, $language = 
 
     $html = '<div class="' . h($definition['class']) . ' software_captcha_widget" data-sitekey="' . h($site_key) . '"'
         . ((($provider === 'turnstile') && ($language !== '')) ? ' data-language="' . h($language) . '"' : '')
-        . '></div>';
+        . '></div>' . pg_captcha_refused_line();
 
     if (($provider === 'hcaptcha') && ($language !== '')) {
         $script .= '?hl=' . rawurlencode($language);
     }
 
     if ($with_script) {
-        $html .= '<script src="' . h($script) . '" async defer></script>';
+        $html .= '<script src="' . h($script) . '" async defer onerror="' . h(pg_captcha_refused_script()) . '"></script>';
     }
 
     return $html;

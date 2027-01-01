@@ -166,6 +166,8 @@ function ws_order_refund_warning($viewer, $read, $values)
         $texts[] = $read['facts']['cards']
             ? lang('The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.')
             : lang('The full amount goes back, so the order is cancelled too.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
+        $texts = array_merge($texts, ws_order_cancel_subscriptions_texts($viewer, $id));
         $texts[] = ws_order_booking_warning($viewer, $id, $values);
     } elseif (!$read['facts']['by_lines']) {
         $texts[] = pg_order_refund_amount_text($id);
@@ -295,6 +297,17 @@ function ws_order_refund_told($done, $followed, $order_id, $readonly = false)
         $told[] = lang('The refund was made, but the order was not cancelled.') . ' ' . $cancelled['message'];
     } elseif (($cancelled['status'] ?? '') === 'success') {
         $told[] = lang('The order was cancelled.');
+        // The gift card and store credit part goes back by hand.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+        $row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        if ($row && (pg_order_cancel_refund_owed($row)['gift_card'] > 0)) {
+            foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($row), function ($cents) use ($row) {
+                return ws_order_money_out($row, $cents);
+            }, false) as $line) {
+                $told[] = lang($line);
+            }
+        }
     }
 
     if ((int) ($cancelled['stock_put_back'] ?? 0) + (int) ($done['stock_put_back'] ?? 0) > 0) {
@@ -315,8 +328,8 @@ function ws_order_refund_told($done, $followed, $order_id, $readonly = false)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
 
-        foreach (pg_order_subscriptions_cancel_notices($cancelled['subscriptions'] ?? array()) as $notice) {
-            $more[] = array($order, array($notice['html']));
+        foreach (pg_order_subscriptions_cancel_texts($cancelled['subscriptions'] ?? array()) as $subscription) {
+            $more[] = array($order + array('subscription' => $subscription['id']), array($subscription['text']));
         }
     }
 
