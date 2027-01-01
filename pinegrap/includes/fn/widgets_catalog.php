@@ -7328,8 +7328,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         if ($asked) pg_sw_item_missing(true);
         elseif ($product_address_name !== '') pg_sw_catalog_left('catalog_item_view');
     }
-    // The bare product page asked for none: noindex (pg_sw_item_view_bare()).
+    // The bare product page asked for none: noindex (pg_sw_item_view_bare()),
+    // or the classic page's answer on a page converted from that type.
     if (!$p && $product_address_name === '' && $product_id_direct === 0 && pg_sw_request_segment() === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+        $converted_answer = pg_converted_bare_item_answer('catalog_item_view');
+        if ($converted_answer !== null) return $converted_answer;
         pg_sw_item_view_bare(true);
     }
 

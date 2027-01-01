@@ -568,16 +568,25 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
              WHERE token = '" . e(hash('sha256', $token)) . "'" . pg_user_enabled_sql() . " LIMIT 1");
         if (!is_array($user) || empty($user['email']) || pg_set_password_token_refused($token)) {
             $state = 'invalid';
-            $error = pg_set_password_token_message('invalid', $forgot_url);
+            $reason = 'invalid';
         } elseif (((int)$user['token_timestamp'] + 86400) < time()) {
             $state = 'invalid';
-            $error = pg_set_password_token_message('expired', $forgot_url);
+            $reason = 'expired';
         } else {
             $email = (string)$user['email'];
         }
     } elseif ($mode !== 'edit') {
         $state = 'invalid';
-        $error = pg_set_password_token_message('missing', $forgot_url);
+        $reason = 'missing';
+    }
+    if ($state === 'invalid') {
+        // A page converted from the classic type refuses as that page did.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+        if (pg_converted_set_password_answer($reason, _pg_member_query_path('send_to'), $mode)) {
+            $state = 'form';
+        } else {
+            $error = pg_set_password_token_message($reason, $forgot_url);
+        }
     }
 
     $send_to = _pg_member_query_path('send_to');
@@ -827,6 +836,11 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         }
     }
     if ($email === '') {
+        if (!$signed_in) {
+            // A page converted from the classic type answers as that page did.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+            pg_converted_email_preferences_answer($link_id, $link_sig, $mode);
+        }
         return _pg_acct_render_signed_out($tree, $cfg,
             array('show_form' => false, 'is_signed_in' => false, 'is_signed_out' => true, 'has_contact_groups' => false, 'no_contact_groups' => true),
             array('__my_account_url'), 'email_preferences');

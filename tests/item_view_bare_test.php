@@ -47,7 +47,8 @@ function test_item_view_bare_email_marks_nothing()
 function test_item_view_bare_wired()
 {
 	$widgets = _item_view_bare_source('includes/fn/widgets.php');
-	pg_assert_contains("if (!\$asked && \$reference_code === '' && pg_sw_request_segment() === '') pg_sw_item_view_bare(true);", $widgets, 'record view marks the bare page');
+	pg_assert_contains("if (!\$asked && \$reference_code === '' && pg_sw_request_segment() === '') {", $widgets, 'record view marks the bare page');
+	pg_assert_contains("pg_converted_bare_item_answer('form_item_view');\n            pg_sw_item_view_bare(true);", $widgets, 'after a converted page had its answer');
 
 	$catalog = _item_view_bare_source('includes/fn/widgets_catalog.php');
 	pg_assert_contains("if (!\$p && \$product_address_name === '' && \$product_id_direct === 0 && pg_sw_request_segment() === '') {", $catalog, 'product view marks the bare page');
@@ -71,9 +72,9 @@ class ItemViewBareNoRows implements ArrayAccess
 	public function offsetUnset($query) {}
 }
 
-// A classic record or product page answered 404 with no item asked for.
-// Converted into design elements it is a designed page: it answers 200, so
-// it must be marked, or the bare page would be indexed.
+// The converted layouts on a page that is not of the classic type (this site
+// has no page row): it answers 200, so it must be marked, or the bare page
+// would be indexed. A converted page: tests/converted_page_outside_flow_test.php.
 function test_item_view_bare_converted_page()
 {
 	$kept = &pg_db_kept();
