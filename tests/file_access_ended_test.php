@@ -27,10 +27,11 @@ if (!defined('PG_TEST_RUNNER')) {
 // 'locations' (two stock locations sell), 'contact' (the account's contact,
 // whose counter sales are the account's too), 'waiting' (the line the account
 // ordered and that is not open: 'preorder' or 'transfer'), 'ordered' and
-// 'back' (its units, and those given back).
+// 'back' (its units, and those given back), 'folder' and 'days' (the folder and
+// the membership days of its product).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0, 'folder' => 5, 'days' => 0);
 
 	$script = <<<'PHP'
 <?php
@@ -59,7 +60,7 @@ function db_items($query) {
 	if ($site['locations'] && (strpos($query, 'FROM shipping_methods') !== false)) { return array(array('stock_location_id' => 2)); }
 	if (($site['waiting'] !== '') && (strpos($query, (($site['waiting'] === 'preorder') ? 'order_items.preorder_date IS NOT NULL' : "'9999-12-31'")) !== false) && (strpos($query, 'AS order_item_id') !== false)) {
 		if ((strpos($query, "orders.user_id = '17'") === false) || (strpos($query, 'order_items.saved_for_later = 0') === false)) { exit('ERROR another line'); }
-		return array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['ordered'], 'id' => 3, 'private_folder' => 5, 'name' => 'Novel <e-book>',
+		return array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['ordered'], 'id' => 3, 'private_folder' => $site['folder'], 'membership_renewal' => $site['days'], 'name' => 'Novel <e-book>',
 			'inventory' => 0, 'inventory_quantity' => 0, 'preorder' => 1, 'preorder_date' => '2999-01-20', 'preorder_parts_date' => null));
 	}
 	if (strpos($query, 'FROM order_return_items') !== false) {
@@ -186,6 +187,41 @@ function test_file_access_refused_says_when_what_is_ordered_opens()
 	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 1) + $preorder), 'one of two given back');
 	pg_assert_contains('Get access: ', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 2) + $preorder), 'all given back');
 	pg_assert_same('', _file_access_ended_run('refused', array('shop' => false) + $preorder), 'the shop is off');
+}
+
+// An access that ended and is ordered again says so after its last day, with no
+// link to buy it a second time.
+function test_file_access_ended_says_when_what_is_ordered_again_opens()
+{
+	$text = 'Your access to this page ended on 20/12/2026. ';
+	$ordered = $text . 'You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: ';
+	$preorder = array('designed' => 'reorder', 'waiting' => 'preorder');
+
+	pg_assert_same($ordered . 'Opens on 20/1/2999.', _file_access_ended_run('access', $preorder));
+	pg_assert_same($ordered . 'Opens when your payment arrives.', _file_access_ended_run('access', array('waiting' => 'transfer') + $preorder));
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('back' => 1) + $preorder), 'given back');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('folder' => 6) + $preorder), 'another folder');
+}
+
+// So do membership days that wait for their payment.
+function test_file_membership_ended_says_what_is_ordered_again()
+{
+	$waiting = array('designed' => 'reorder', 'waiting' => 'transfer', 'folder' => 0, 'days' => 365);
+	$text = _file_access_ended_run('membership', $waiting);
+
+	pg_assert_contains('View your membership status</a>. You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: Opens when your payment arrives.', $text);
+	pg_assert_false(strpos($text, 'buy it again') !== false, 'no link to buy it again');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('membership', array('folder' => 5, 'days' => 0) + $waiting), 'a folder alone is no membership');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('membership', array('back' => 1) + $waiting), 'given back');
+}
+
+// A page asks the same function as a file.
+function test_page_access_ended_asks_what_is_ordered_again()
+{
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
+
+	pg_assert_contains('output_error(pg_order_access_ended_told($folder_id, USER_ID), 403);', $page);
+	pg_assert_contains('pg_membership_account_page_url(), ...pg_membership_again(USER_ID)), 403);', $page);
 }
 
 // The file carries a copy of the one function it needs of ecommerce.php.
