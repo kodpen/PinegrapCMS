@@ -217,6 +217,7 @@
 - api-product-attributes-hunt.md: Bug hunt of the Site API product attribute routes (/product-attributes): what was fixed, what read clean against the attribute screens, what was left
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-fields.md: Product fields POST and PATCH /products take beside name, price and stock (shipping cost, quantities, messages, market prices, slug, rate class): what each refuses and which setting it needs
+- api-product-long-texts.md: GET /products/{id} with include_texts gives a product's four long texts whole, text_lengths shows an answer an app cut; what in_stock looks at
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
 - api-read-sent-back.md: What a GET of the API answers can go back in the PATCH of the same field; the 'blank' parameter flag, a value the record already has, what stays refused and why, and the test that compares every pair
 - api-record-numbers.md: The Site API and MCP give the number beside every id of an order, invoice, quote, purchase order and receipt (order_number beside order_id); who gets it, how a page reads it, a new field's rule
@@ -233,6 +234,7 @@
 - api-sales-report-periods.md: GET /reports/sales: periods are site days and months by site.timezone's rules across clock changes; only periods with orders come back, at most 400; more is refused with 422 instead of being cut
 - api-sales-watch-report.md: GET /reports/sales-watch (#10817, orders:read, an MCP tool): per channel the norm and the 12 hours before and after, the last pass, 7 days of sales alerts, products taken off sale
 - api-seo-block-stale.md: A stored SEO analysis older than the record is told without score, count or finding: the seo block of products, groups and pages, /seo/issues, page and record scores; texts a read leaves out are named
+- api-seo-issues-list.md: GET /seo/issues holds what the panel shows: structure and link rows, then title, description and field checks; entity_type record, the m. cursor, which records are read
 - api-seo-not-found.md: GET /seo/not-found (seo.not_found, scope seo:read): the 404 log over the external API and MCP, its sorts and keyset cursor, the fields, and how a client turns a row into a redirect
 - api-settings-hunt.md: Second bug hunt of Application Access (api_settings.php), 2026-12-18: subscriptions of an expired or switched-off application, Send again and samples for them, what read clean
 - api-settings-no-endpoint.md: Why settings, firewall, sessions, backups and updates have no external API endpoint (#5238), and the two doors that stay open

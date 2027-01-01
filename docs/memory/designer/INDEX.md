@@ -108,7 +108,7 @@
 - catalog-detail-variant-price-blocks.md: Catalog detail closed blocks a variant switch redraws (CB6a2): the price block and the Variant Attribute node drawn on the canvas as the site prints them, settings only, why neither is a tree
 - catalog-filter-group-cards.md: Which group cards a Catalog List keeps while the price, stock or attribute filter is on: only a group with a matching product in its tree; the card's range and count, search and filter together
 - catalog-filter-into-groups.md: The filter a visitor chose in a Catalog List (price, stock, attributes, sort) goes along in its links to groups; what stays behind, the stock box, the chip of an attribute the group lacks
-- catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the store's switched-on payment methods, with real fees, or not drawn (#4556); saved trees untouched
+- catalog-item-checkout-options-tab.md: The product page starter's Checkout Options tab (catalog_item_view) is bound to the payment methods the checkout would offer, with real fees, or not drawn (#4556, #24280); saved trees untouched
 - catalog-list-choice-by-kind.md: The designed Catalog List draws a variant set's colour or swatch as dots on its card and in the filter, and a card follows the chosen colour: its member's picture, price and link (#21319)
 - catalog-list-number-yesno-filter.md: The designed Catalog List filters by a number attribute's range (two boxes and a slider, with the unit) and by one tick for a yes or no attribute; the address, the unit's one writer, the import
 - catalog-list-variant-sets.md: Catalog List "None (products and variant sets)" (variant_sets): a variant set as one item of a list that opens no groups, its count, the ready designs' lists that use it [decision: decisions-made-product-469.md]
@@ -118,6 +118,7 @@
 - catalog-rating-tokens.md: Product rating in the catalog widgets: __rating_avg / __rating_count tokens, has_rating / no_rating flags per card and on the product page, columns before 11.0.14, variant payload and switch
 - catalog-rss-structured-data.md: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules, full text. [decision: decisions-made-product-138.md]
 - catalog-select-group-settings.md: Why the Catalog widget has no settings of its own for select-type groups (variant look, Add to Cart, sold-out variants), and the test that finds a widget panel control nobody listens to
+- catalog-sort-box-without-products.md: When a Catalog List draws its sort box: only with two products or more to sort, never above group cards alone; what ?sort= does there, the chip, the toolbar (#24280) [decision: here]
 - catalog-starter-reference-price.md: The reference price line in the catalog listing's three gallery starters (Card grid, List with the picture beside, Picture tiles): the box with the price, level buttons, the colour on a picture
 - catalog-starter-stretched-link.md: How the catalog card starters' product name link covers the whole card, and the picture tiles fix (#13819): the label inside a covering overlay
 - catalog-stock-notify-form.md: The back-in-stock form of the catalog item view: stock_notify_email and stock_notify bindings, the can_notify flag and its variant switch, the hidden form after the widget, the starter block
@@ -1429,6 +1430,7 @@
 - markdown-link-words.md: Which words a link or a picture of the Markdown component may hold: paired square brackets, an inner link wins; the one-pass reader, its cost on a hostile line, long addresses
 - markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed
+- member-required-marks.md: The red star in the labels of the designed sign-up (registration) and membership forms: which fields get it, where it is put on, when it is left out, what the built-in screens do
 - member-widgets-handlers-and-forms.md: Membership widgets (login/forgot/registration/membership): legacy handlers, pg_member_register/activate, control naming, form wrap, validation script.
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
 - member-widgets-rendering.md: Membership widget render rules: closed feature = no output, canvas twin _sdMemberBindingOff, Messages node stamping, always render own tree, signed-in state.

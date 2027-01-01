@@ -1160,6 +1160,7 @@
 - preorder-limit-count.md: What counts as sold against "How many may be pre-ordered": unpaid and unsent orders, every part of a set even when its goods are in; what gives a place back, when a line was handed over [decision: here]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left [decision: here]
 - preorder-line-other-doors.md: Which doors that write order lines keep the day of a product's pre-order (marketplace import, counter, exchange, renewal, form fee), and when an imported line gets it (#23511)
+- preorder-moved-day.md: A pre-order whose day was moved: who writes the new day to the order lines that wait, and which day the Shipping Report, its lists and the API tell of an address that waits [decision: here]
 - preorder-not-shipped.md: Which words a running pre-order is told with: "ships from" for a shipped product or a set with a shipped part, "available from" for a file, a course, a ticket or a service [decision: here]
 - preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-real-checkout-hunt.md: Bug hunt of a pre-order bought through the site checkout (2026-12-29, #23140), from the last place and the unpaid sweep to the ERP books and 300 orders of picking: fixed, clean, left [decision: decisions-made-product-467.md]
@@ -1275,6 +1276,7 @@
 - product-off-sale-other-doors.md: Where a product goes on being sold after a group, the price shield, a supplier feed, a scheduled change, an Undo or a delete takes it off sale: what each of them says and where
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
 - product-page-donation-amount.md: The product page asks for the amount of a donation without a price (#22732): the box on both product pages, what catalog_detail.php refuses, variants, old layouts
+- product-page-payment-ways.md: Which ways to pay the product page's Checkout Options table names: only what the checkout would offer a customer who buys now; several checkout pages, subscription, market, cost (#24280) [decision: here]
 - product-page-reads-once.md: The designed product page reads its offers, its product and its comments once a page: pg_page_drawing(), pg_page_read(), what drops a kept answer, queries before and after
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-picture-copy-into-files.md: The products list's view "Picture on another site" and its button "Copy into Files": how outside picture addresses go on the waiting list in portions, what a product shows meanwhile, failures
@@ -1517,6 +1519,7 @@
 - stock-pickup-hunt.md: Bug hunt of pickup at a location (2026-12-19, includes/fn/stock_pickup.php and its callers): holds, turned-off places, the list without the column, quick edit rates; what read clean and what was left
 - stock-put-back-note.md: The sentence that units of an order went back to a stock location that is turned off or gone, with the transfer link: where it is read from, every screen and answer that gives it [decision: here]
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
+- stock-random-steps-hunt.md: Bug hunt (2027-01-01, #24270) of the number of pieces after random steps through every door that moves stock: how the run is built again, what was fixed, read clean and left
 - stock-taken-by-the-write.md: Two orders for the last piece in the same moment (#19232): what a sale took is answered by the statement that lowers the stock, one function for every seller, the second order records 0
 - stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md, decisions-made-product-317.md]
 - stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today [decision: decisions-made-product-19.md]
