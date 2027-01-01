@@ -785,6 +785,7 @@
 - invoice-order-form-hunt.md: The bug hunt of the Invoice an Order screen (add_erp_invoice.php, invoice_order_form.php) and the order-to-invoice writer it calls (2026-12-10): three faults fixed, what was read clean, what was left
 - invoice-order-shared-form.md: add_erp_invoice.php (Invoice an Order) draws its Order card, Summary and save bar through includes/forms/invoice_order_form.php (wide layout, step B11); what the screen keeps
 - key-code-shared-form.md: The key code create and edit screens share includes/forms/key_code_form.php: the checks, the offer-code clash, the values, the generator, what stays in the screens
+- large-shop-new-year-hunt.md: Bug hunt of a large shop (PR #24136), the code of 29 December 2026 beside 1 January 2027: what was slow or failed and is fixed, what reads clean, what was left
 - large-site-before-release-hunt.md: Bug hunt of a large site before the release (PR #23194): the code of 24 December beside today's on one database; what was slow and fixed, what reads clean, what was left
 - launch-journey-catalogue.md: The launch journey's pure catalogue (SJ1a, PR #11160): purposes, steps per purpose, each step's rule over a facts array, blocker or warning, payment live per driver, the first week
 - launch-journey-describe-line.md: The set-up card's line "Make your site from a description" (SB6): when it is shown, where "Start" leads, why it is not a step, how the brief gets the purpose
