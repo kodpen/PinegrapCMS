@@ -673,8 +673,9 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 
 /**
  * How much of its returned units' price a returned line gave back: below 1
- * for a set of which the buyer kept a part. Within half a percent it is the
- * whole, since a price brought over from another currency is rounded. Pure.
+ * for a set of which the buyer kept a part. Within half a percent, or a minor
+ * unit, it is the whole: the line's own amounts are rounded, and so is a price
+ * brought over from another currency. Pure.
  *
  * @param array $line units, gross
  * @param array $sold units, gross of the sold line; empty for a line that names none
@@ -683,9 +684,10 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 function erp_order_profit_returned_share($line, $sold)
 {
     $worth = ((float) ($sold['units'] ?? 0) > 0) ? $sold['gross'] / $sold['units'] * (float) $line['units'] : 0;
-    $share = ($worth > 0) ? max(0, (float) $line['gross']) / $worth : 1;
+    $gross = max(0, (float) $line['gross']);
+    $share = ($worth > 0) ? $gross / $worth : 1;
 
-    return ($share < 0.995) ? $share : 1;
+    return (($share < 0.995) && ($worth - $gross > 1)) ? $share : 1;
 }
 
 /**

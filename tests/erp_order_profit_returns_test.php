@@ -413,3 +413,21 @@ function test_erp_order_profit_typed_refund_meets_what_a_return_still_owes()
 	$returns['refunds'] = array(array('amount' => 5500) + $request, $typed);
 	pg_assert_same(5000 + 3636, $back(9500), 'nothing is owed of a credit paid whole');
 }
+
+// 120 pieces at 0.01 and 19% tax: 1.43 in all. A return of 15.3 of them is
+// credited at 0.18 where 0.1823 is their share: a rounded cent, no set of which
+// the buyer kept a part.
+function test_erp_order_profit_rounded_cent_of_a_return_is_no_kept_part()
+{
+	$sold = array('units' => 120.0, 'gross' => 143);
+
+	pg_assert_same(1, erp_order_profit_returned_share(array('units' => 15.3, 'gross' => 18), $sold));
+	pg_assert_same(1, erp_order_profit_returned_share(array('units' => 0.5, 'gross' => 0), $sold), 'too little to reach a cent');
+
+	$set = array('units' => 4.0, 'gross' => 8000);
+	pg_assert_same(0.75, erp_order_profit_returned_share(array('units' => 1.0, 'gross' => 1500), $set), 'a part of 5.00 was kept');
+
+	$returns = array('sold' => array(801 => $sold + array('item' => 21)),
+		'lines' => array(801 => array('units' => 15.3, 'net' => 15, 'gross' => 18, 'cost' => 7, 'gift_card' => false)), 'refunds' => array());
+	pg_assert_same(array(21 => array('units' => 15.3, 'cost' => 7)), erp_order_profit_returned_units($returns));
+}
