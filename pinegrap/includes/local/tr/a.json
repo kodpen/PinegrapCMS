@@ -2564,6 +2564,8 @@
     "A new question to the pharmacist": "Eczacıya yeni bir soru",
     "A new quote request": "Yeni bir teklif talebi",
     "A new rail line is a timetable, but also a promise about who gets to be on time.": "Yeni bir raylı hat bir sefer çizelgesidir; ama aynı zamanda kimin bir yere zamanında varabileceğine dair bir sözdür.",
+    "A new rate does not count for a day that has passed, so this document cannot be sent from here: issue it by hand in your accounting program.": "Yeni kur, geçmiş bir gün için geçerli olmaz; bu yüzden bu belge buradan gönderilemez: faturayı muhasebe programınızda elle kesin.",
+    "A new rate does not count for a day that has passed: enter the current lira rate (TRY) in Store > Currencies, cancel this document and issue it again, dated the day of the new rate.": "Yeni kur, geçmiş bir gün için geçerli olmaz: Mağaza > Para Birimleri'nde güncel lira kurunu (TRY) girin, bu belgeyi iptal edin ve yeni kurun girildiği günün tarihiyle yeniden kesin.",
     "A new recipient is being added": "Yeni alıcı ekleniyor",
     "A new record could not be made.": "Yeni bir kayıt oluşturulamadı.",
     "A new registration": "Yeni bir kayıt",

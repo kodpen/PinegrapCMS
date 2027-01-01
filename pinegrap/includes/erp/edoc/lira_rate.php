@@ -97,6 +97,10 @@ function erp_edoc_lira_rate_of($invoice, $base, $recorded)
         && ((string) $recorded['rate_date'] >= date('Y-m-d', strtotime($day . ' -' . ERP_EDOC_LIRA_RATE_DAYS . ' days')));
     $rate = $known ? round((($currency === $base) ? 1.0 : $own) / (float) $recorded['rate'], ERP_RATE_DECIMALS) : 0.0;
 
+    if (!$known && is_array($recorded) && ((string) ($recorded['source'] ?? '') === 'store')) {
+        return array('rate' => 0.0, 'date' => $day, 'error' => erp_edoc_lira_rate_by_hand_refusal($invoice, $base, (string) $recorded['rate_date'], date('Y-m-d')));
+    }
+
     if ($rate <= 0) {
         return array('rate' => 0.0, 'date' => $day, 'error' => lang(array(
             'string' => 'The document was not sent: it has to carry its exchange rate in Turkish lira, and no lira rate is recorded for {var:1} or the {var:2} days before it. The Turkish lira (TRY) has to be among the shop\'s currencies (Store > Currencies). Its rate is recorded there with every exchange rate update, or on the day you enter a new one by hand, and counts for documents dated from that day on.',
@@ -105,6 +109,46 @@ function erp_edoc_lira_rate_of($invoice, $base, $recorded)
     }
 
     return array('rate' => $rate, 'date' => (string) $recorded['rate_date'], 'error' => '');
+}
+
+/**
+ * Why a document is held back by a lira rate the shop set by hand too long
+ * before it, and what lets it go. The text is kept on the invoice and read on
+ * later days, so it names days, never "today". Pure but for lang().
+ *
+ * A rate entered counts from its own day on, so a document of a day that has
+ * passed needs a new date; an order's invoice in the currency it was charged in
+ * keeps the order's rate day (erp_order_invoice_currency()), and the order
+ * screen's Create Invoice has no document to issue again.
+ *
+ * @param array  $invoice  an erp_invoices row that passed erp_edoc_with_orders(),
+ *                         or the order screen's (no id)
+ * @param string $base     erp_base_currency()
+ * @param string $set_on   Y-m-d, the day the rate was set
+ * @param string $today    Y-m-d
+ * @return string
+ */
+function erp_edoc_lira_rate_by_hand_refusal($invoice, $base, $set_on, $today)
+{
+    $day = erp_edoc_lira_rate_day($invoice);
+    $reason = lang(array(
+        'string' => 'Not sent: the document needs the Turkish lira rate of {var:1}, and the rate you set by hand is of {var:2}, more than {var:3} days older.',
+        'vars' => array($day, $set_on, ERP_EDOC_LIRA_RATE_DAYS),
+    ));
+
+    if ($day >= $today) {
+        $way = lang(array(
+            'string' => 'Enter the current lira rate (TRY) in Store > Currencies on {var:1} or in the {var:2} days before it, then send the document again.',
+            'vars' => array($day, ERP_EDOC_LIRA_RATE_DAYS),
+        ));
+    } elseif (((int) ($invoice['id'] ?? 0) > 0)
+        && ((!isset($invoice['order_number']) && empty($invoice['order_facts'])) || (strtoupper(trim((string) ($invoice['currency'] ?? ''))) === $base))) {
+        $way = lang('A new rate does not count for a day that has passed: enter the current lira rate (TRY) in Store > Currencies, cancel this document and issue it again, dated the day of the new rate.');
+    } else {
+        $way = lang('A new rate does not count for a day that has passed, so this document cannot be sent from here: issue it by hand in your accounting program.');
+    }
+
+    return $reason . ' ' . $way;
 }
 
 /**

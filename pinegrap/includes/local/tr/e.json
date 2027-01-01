@@ -1383,6 +1383,7 @@
     "Enter the code at the checkout when you pay a shoot deposit, or name it in your booking request. It is valid for a year and may be spent on any package.": "Çekim kaporasını öderken kodu ödeme sayfasına girin ya da rezervasyon talebinizde belirtin. Bir yıl geçerlidir ve herhangi bir pakette kullanılabilir.",
     "Enter the confirmation code we texted to you. Use \"Send the code\" to get one.": "Size SMS ile gönderdiğimiz onay kodunu girin. Kod almak için \"Kodu gönder\"i kullanın.",
     "Enter the credit limit as an amount, or leave it empty for none.": "Kredi limitini tutar olarak girin ya da limit yoksa boş bırakın.",
+    "Enter the current lira rate (TRY) in Store > Currencies on {var:1} or in the {var:2} days before it, then send the document again.": "Mağaza > Para Birimleri'nde güncel lira kurunu (TRY) {var:1} günü ya da önceki {var:2} gün içinde girin, sonra belgeyi yeniden gönderin.",
     "Enter the customer's name.": "Müşterinin adını girin.",
     "Enter the date as day, month and a four-digit year, a date that exists.": "Tarihi gün, ay ve dört haneli yıl olarak, var olan bir tarih girin.",
     "Enter the date it falls due.": "Vade tarihini girin.",

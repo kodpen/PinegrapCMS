@@ -2434,7 +2434,7 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         return $fail(lang('The invoice has no lines.'));
     }
 
-    $lira = erp_edoc_lira_rate($invoice);
+    $lira = erp_edoc_lira_rate(erp_edoc_with_orders($invoice, $lines));
 
     if ($lira['error'] !== '') {
         return $fail($lira['error']);

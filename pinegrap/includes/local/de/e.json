@@ -1381,6 +1381,7 @@
     "Enter the code at the checkout when you pay a shoot deposit, or name it in your booking request. It is valid for a year and may be spent on any package.": "Geben Sie den Code an der Kasse ein, wenn Sie die Anzahlung für ein Shooting leisten, oder nennen Sie ihn in Ihrer Buchungsanfrage. Er gilt ein Jahr und kann für jedes Paket eingelöst werden.",
     "Enter the confirmation code we texted to you. Use \"Send the code\" to get one.": "Geben Sie den Bestätigungscode ein, den wir Ihnen per SMS gesendet haben. Mit „Code senden“ erhalten Sie einen.",
     "Enter the credit limit as an amount, or leave it empty for none.": "Geben Sie das Kreditlimit als Betrag ein oder lassen Sie es für keines leer.",
+    "Enter the current lira rate (TRY) in Store > Currencies on {var:1} or in the {var:2} days before it, then send the document again.": "Geben Sie unter Shop > Währungen am {var:1} oder in den {var:2} Tagen davor den aktuellen Lira-Kurs (TRY) ein und senden Sie den Beleg dann erneut.",
     "Enter the customer's name.": "Geben Sie den Namen des Kunden ein.",
     "Enter the date as day, month and a four-digit year, a date that exists.": "Geben Sie das Datum als Tag, Monat und vierstelliges Jahr ein, ein Datum, das existiert.",
     "Enter the date it falls due.": "Geben Sie das Fälligkeitsdatum ein.",
