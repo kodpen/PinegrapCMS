@@ -463,6 +463,19 @@ function pg_look_examples_round_section($p)
 }
 
 /**
+ * A screen's own markup whose drawers this page does not draw: its buttons
+ * look the same and open nothing. Bootstrap throws an error on a press that
+ * names a drawer it cannot find.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_look_examples_no_drawer($html)
+{
+    return preg_replace('/ data-bs-toggle="drawer" data-bs-target="#[^"]*" aria-controls="[^"]*"/', '', (string) $html);
+}
+
+/**
  * The patterns under the parts: whole pieces of a screen, each copied from
  * the screen that built it, with the classes it is put together from. $prefix
  * keeps the ids apart when they are drawn twice (light and dark). 'phone'
@@ -493,7 +506,7 @@ function pg_look_examples_patterns($prefix = 'light')
     }
 
     $parts = array(
-        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => '<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>'),
+        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => pg_look_examples_no_drawer('<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>')),
         'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)),
         // Switched off: what is missing is not shown then.
         'ws-voice'  => ws_assistants_fold_voice(array('enabled' => false, 'missing' => array('-'))),

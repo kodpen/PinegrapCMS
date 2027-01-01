@@ -65,10 +65,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
                                         $designer_links = pg_auto_dialog_form_designer_links($content_kind['component_id'], array_keys(pg_visual_design_style_ids()), pg_designer_is_full($user));
                                         ?>
                                         <div class="col-12 md:col-6 my-3">
-                                            <label for="content" class="form-label"><?=lang('What does it show?')?></label>
+                                            <label for="dialog_content" class="form-label"><?=lang('What does it show?')?></label>
                                             <?=$liveform->output_field(array(
                                                 'type' => 'select',
-                                                'id' => 'content',
+                                                'id' => 'dialog_content',
                                                 'name' => 'content',
                                                 'class' => 'form-control',
                                                 'options' => pg_auto_dialog_form_content_kinds()))?>
@@ -324,7 +324,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
                         // the URL required only with the address; the open link follows
                         // the component chosen.
                         (function () {
-                            var kind = document.getElementById("content");
+                            var kind = document.getElementById("dialog_content");
                             var component = document.getElementById("component_id");
                             var open = document.getElementById("auto_dialog_component_open");
                             var url = document.getElementById("url");
