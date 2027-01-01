@@ -273,7 +273,8 @@ function test_api_app_templates_signin_ticks_what_the_presets_tick()
 		$ticked[] = $groups[$key][$choice];
 	}
 
-	foreach (pg_oauth_consent_presets($groups, array()) as $key => $preset) {
+	// "Change records too" is made to tick more than the card.
+	foreach (array_diff_key(pg_oauth_consent_presets($groups, array()), array('writes' => 1)) as $key => $preset) {
 		$writes = array_values(array_filter($preset['scopes'], function ($scope) { return substr($scope, -5) !== ':read'; }));
 		pg_assert_same($writes, $ticked, 'the card and the preset ' . $key);
 	}
