@@ -3312,6 +3312,18 @@ if (!$_POST) {
         $output_payment_sum .= pg_order_view_kv(lang('Invoice at Paraşüt'), '<span class="pg-tabular">' . $order_cents($order_lower['total'] - $order_lower['left']) . '</span>'
             . '<span class="pg-kv-note">' . h(lang(array('string' => '{var:1} below the total: with Paraşüt\'s VAT no amount comes to it.', 'vars' => erp_money_out_currency($order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))))) . '</span>');
     }
+
+    // Money paid back from the order's ERP card moves no refunded_amount. The
+    // Refund Pending banner names that sum itself, and a refund recorded as
+    // processed covers it.
+    $output_erp_paid_back = '';
+    if (($refund_state !== 'refunded')
+        && (($output_refund_banner === '') || ($refund_credit_owed['sent'] <= 0) || !in_array($refund_state, array('manual_required', 'failed', 'pending'), true))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+        $erp_paid_back = pg_order_erp_paid_back(array('id' => (int) $id) + $head_order);
+        $erp_paid_back_text = pg_order_erp_paid_back_text($erp_paid_back, $order_cents($erp_paid_back), ((int) $user['role'] < 3) || !empty($user['manage_erp']));
+        $output_erp_paid_back = ($erp_paid_back_text !== '') ? '<p class="pg-text-meta mt-5 mb-0">' . $erp_paid_back_text . '</p>' : '';
+    }
     $output_payment_card =
         '<div class="card pg-card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
@@ -3319,7 +3331,7 @@ if (!$_POST) {
             </div>
             <div class="card-body">
                 <div class="pg-order-pay">
-                    ' . $output_payment_method . '
+                    ' . (($output_erp_paid_back !== '') ? '<div>' . $output_payment_method . $output_erp_paid_back . '</div>' : $output_payment_method) . '
                     <div>
                         <dl class="pg-kv">' . $output_payment_totals . '</dl>
                         <dl class="pg-kv pg-kv-rule">' . $output_payment_sum . '</dl>

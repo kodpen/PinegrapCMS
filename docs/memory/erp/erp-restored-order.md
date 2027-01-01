@@ -7,7 +7,7 @@ module: order_restore_erp
 ## Is an order restored whose money was paid back from the ERP card?
 - Architect (2026-12-31, channel message 14000): not when all of it went back; Restore Order refuses with the sentence of a full refund. It is another door of the owner's decision in `docs/memory/commerce/order-restore.md`. Before, `orders.refund_status` knew nothing of that payment and the order came back as paid.
 - One reader, `erp_order_paid_back()` (`includes/erp/order_restored.php`), asked by `pg_order_restore_refused()`. It counts the payments recorded for the order (`erp_cash_transactions.order_id`), against the receipts of its invoice, as the card does; never another payment to the customer. An order without an invoice has none.
-- A part went back: restored, and the question and the answer name the sum.
+- A part went back: restored, and the question and the answer name the sum. Its payment pill goes on reading "Paid", as nothing is written on the order; View Order names the sum under the payment (`docs/memory/commerce/order-view-erp-paid-back.md`).
 
 ## And one whose invoice was returned in full?
 - It goes the way of a cancelled invoice: the restore sets `orders.erp_invoice_id` to 0 (`erp_order_returned_invoice_free()`), the question says that a new invoice is needed, the card shows the return invoice and offers "Issue the Invoice" again. Before, the card read done with the returned invoice and no new one could be made.
