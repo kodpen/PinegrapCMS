@@ -1,0 +1,150 @@
+{
+"slug": "folders",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Open it from <strong>File Manager</strong> in the left menu. The <strong>Files</strong> entry of the left menu opens the same screen on its view across all files (see <a href=\"/files#files\">Files</a>).",
+"new": "Click <strong>File Manager</strong> in the main menu. Its panel opens with the views across all folders and the folder tree, and the screen beside it lists what you picked. To see every file in one list, choose <strong>Files</strong> there (see <a href=\"/files#files\">Files</a>)."
+},
+{
+"op": "part-replace",
+"arg": [
+"folders-layout"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"folders-layout\">The screen</h3><ul><li><span><strong>Toolbar</strong> (top): the <strong>New</strong> menu, the <strong>Import / Export</strong> menu, <strong>Up</strong>, the path of the folder you are in (click any part of it to go there), the <strong>Search</strong> box, <strong>Filters</strong>, <strong>Grid view</strong>, <strong>List view</strong> and <strong>More</strong> (the three dots). The <strong>Recycle Bin</strong> button appears while something is waiting in the bin.</span></li><li><span><strong>Main menu</strong> (left): the views across all folders (<strong>Files</strong>, <strong>Pictures</strong>, <strong>Artifacts</strong>, <strong>Pages</strong>, <strong>Short Links</strong>), your <strong>Pinned</strong> and <strong>Recent</strong> folders, the folder tree under <strong>Folders</strong>, and under <strong>Shared Items</strong> the <strong>Shared Folders</strong> report and <strong>Backups</strong>. With the ERP module enabled, people with ERP rights also see <strong>ERP Files</strong>.</span></li><li><span><strong>Content area</strong> (middle): the folders, pages and files of the current folder or view, as tiles or as a table.</span></li><li><span><strong>Preview panel</strong> (right): details of the selected item: a preview, its type, size, dimensions, folder, access control, description and last change, with buttons such as <strong>Edit</strong>, <strong>Download</strong> and <strong>Where is it used?</strong>. For a folder it shows its access control, sorting, archive state and page styles. For a page it also shows its <strong>Status</strong>: <strong>Live on the site</strong>, or for a draft <strong>Draft - not on the site</strong>.</span></li><li><span><strong>Status bar</strong> (bottom): how many folders, pages and files are listed and how much disk space files use. When you select items, it turns into a bar of actions for the selection, with the rarer ones behind the three dots.</span></li></ul><p>Switch the <strong>Preview panel</strong> on and off under <strong>More</strong>. That menu also reaches every view, which helps on a phone, where the main menu is closed. <strong>Watch the tour</strong> there replays the short guided tour of the screen.</p>",
+"ids": [
+"folders-layout"
+]
+},
+{
+"op": "text",
+"old": "Besides browsing folder by folder, the sidebar offers lists that ignore the folder structure.",
+"new": "Besides browsing folder by folder, the main menu has lists that ignore the folder structure."
+},
+{
+"op": "text",
+"old": "- <strong>Pictures</strong>: every image file. See <a href=\"/files#photos\">Pictures</a>.",
+"new": "- <strong>Pictures</strong>: every image file. See <a href=\"/files#photos\">Pictures</a>. <strong>Artifacts</strong> beside it lists what was made in the Artifact Canvas; see <a href=\"/files#artifacts\">Artifacts</a>."
+},
+{
+"op": "part-replace",
+"arg": [
+"folders-new"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"folders-new\">Creating things</h3><p>The <strong>New</strong> button adds items where you are standing. Inside a folder it offers:</p><ul><li><span><strong>New Folder</strong>: a folder named \"New Folder\" appears with its name ready to type. It inherits access control and page styles from the folder it is in until you change them; see <a href=\"/folders#create-edit-folder\">Create / Edit Folder</a>.</span></li><li><span><strong>Upload Files or Folders</strong>: see <a href=\"/files#upload-files\">Upload Files</a>.</span></li><li><span><strong>New File</strong>: asks for a name, then opens the empty text file to write in; see <a href=\"/files#upload-files-create\">Creating a file</a>.</span></li><li><span><strong>New Spreadsheet</strong> and <strong>New Document</strong>: an Excel or Word file you can fill in right away; see <a href=\"/folders#folders-office-new\">New spreadsheets and documents</a>.</span></li><li><span><strong>New Image</strong> and <strong>New Presentation</strong>: open a blank canvas in the <a href=\"/artifact-canvas\">Artifact Canvas</a>. The file is written when you save there.</span></li><li><span><strong>New Page</strong>: creates a page in the Page Design Studio. Designers and Administrators also see <strong>New Page (Legacy)</strong>, the classic page screen, which other people who may create pages find under the plain name <strong>New Page</strong>.</span></li></ul><p>You can also drop files, and whole folders, from your computer straight onto the screen to upload them into the folder you are in. The <strong>Import / Export</strong> menu (Administrators and Designers) offers <strong>Import ZIP File</strong> and <strong>Import ZIP for the Page Design Studio</strong>; see <a href=\"/design#import-zip-file\">Import ZIP File</a>.</p>",
+"ids": [
+"folders-new"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"folders-menus"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"folders-menus\">Right-click menus</h3><p><strong>A folder in the tree:</strong> <strong>Open folder</strong>, <strong>Pin to the sidebar</strong>, <strong>New Folder</strong>, <strong>Upload Files or Folders</strong> (into that folder), <strong>Paste</strong>, <strong>Rename</strong>, <strong>Folder Settings</strong>, <strong>Access Permissions</strong>, <strong>Duplicate</strong>, <strong>Duplicate with Find &amp; Replace</strong> and <strong>Delete</strong>. The top folder of the site cannot be moved, duplicated or deleted.</p><p><strong>A folder in the content area:</strong> the same, with <strong>Quick look</strong>, <strong>Cut</strong>, <strong>Copy</strong>, <strong>Move to...</strong>, <strong>Copy to...</strong> and <strong>Compress into a zip</strong>.</p><p><strong>A file:</strong> <strong>Open in new tab</strong>, <strong>Quick look</strong>, <strong>Edit</strong>, <strong>Where is it used?</strong>, <strong>Download</strong>, <strong>Send to a channel</strong>, the picture tools (<strong>Edit in Artifact Canvas</strong>, <strong>Export settings…</strong>, <strong>Optimize this image</strong>, <strong>Prepare WebP</strong>, see <a href=\"/files#optimize-images\">Optimizing images</a>), <strong>Mark as Design File</strong> (Designers and Administrators), <strong>Copy address</strong>, <strong>Cut</strong>, <strong>Copy</strong>, <strong>Move to...</strong>, <strong>Copy to...</strong>, <strong>Rename</strong>, <strong>Duplicate</strong>, <strong>Compress into a zip</strong>, <strong>Extract here</strong> (for a zip file) and <strong>Delete</strong>. In the views across all folders, <strong>Open containing folder</strong> takes you to where the file lives.</p><p><strong>Empty space:</strong> <strong>View</strong> (grid or list, tile size, list columns), <strong>Sort by</strong> (name, type, size, last modified, ascending or descending), <strong>Refresh</strong>, <strong>New</strong>, <strong>Paste</strong> and <strong>Select All</strong>.</p><p>With several items selected the menu also offers <strong>Rename … item(s)...</strong>, <strong>Bulk edit files</strong> and the picture tools for all of them. From the keyboard, the Menu key or <code>Shift</code> + <code>F10</code> opens the menu of the current item.</p><p><strong>Edit</strong> on a page opens the page editor. A folder has no edit screen: its name is changed in place, the rest under <strong>Folder Settings</strong> and <strong>Access Permissions</strong>.</p>",
+"ids": [
+"folders-menus"
+]
+},
+{
+"op": "text",
+"old": "- <strong>Rename</strong> (<code>F2</code>) edits the name in place. For a file, the name is its address on the site; see <a href=\"/files#edit-file\">Edit File</a>.",
+"new": "- <strong>Rename</strong> (<code>F2</code>) edits the name in place. For a file, the name is its address on the site, so you are asked whether visitors of the old address should be sent to the new one; see <a href=\"/files#edit-file\">Edit File</a>."
+},
+{
+"op": "part-replace",
+"arg": [
+"folders-classic"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"folders-classic\">Classic views</h3><p>Under <strong>More › Classic views</strong>, <strong>Pages</strong> opens the page list as a screen of its own, with its columns, filters and quick edit (see <a href=\"/pages#pages\">Pages</a>). The older file list is gone; the <strong>Files</strong> view does its work.</p>",
+"ids": [
+"folders-classic"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"folders-office-new"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"folders-office-new\">New spreadsheets and documents</h3><p>Start a spreadsheet or a Word document right in a folder of the site, with no office program on your computer.</p><ul><li>Open the folder in the File Manager.</li><li><span>Open the <strong>New</strong> menu and choose <strong>New Spreadsheet</strong> or <strong>New Document</strong>.</span></li><li><span>Type a name. The empty file opens at once for editing; see <a href=\"/files#edit-file-office\">Word and Excel Files</a>.</span></li></ul><p>You need edit rights to the folder, and it does not work in the Recycle Bin. In a Workspace channel, the message box's attachment menu makes the same two kinds of file.</p><p>To share a file with your team, right-click it and choose <strong>Send to a channel</strong>, then pick a Workspace channel you may write in, with a line of your own if you like. A copy is posted; the original stays where it is. Files of the Workspace folder itself are not offered; forward their message in the Workspace instead.</p>",
+"ids": [
+"folders-office-new"
+]
+},
+{
+"op": "text",
+"old": "- Deleting a folder that still has content asks you to type the folder's name; deleting several items at once asks you to type <code>CONFIRM</code>. Empty folders and single items go straight to the bin (and can be undone).",
+"new": "- A single file or page and an empty folder go straight to the bin, with <strong>Undo</strong> in the message that follows. Several files ask once, with a button. Deleting a folder that still has content asks you to type the folder's name, and a selection that holds a folder, a page or a short link asks for <code>CONFIRM</code>."
+},
+{
+"op": "text",
+"old": "- Items still in the bin after 30 days are deleted permanently.",
+"new": "- Items still in the bin after 30 days are deleted permanently. An Administrator can set another number, from 1 to 365 days, under <strong>Site Settings › Visitors and privacy › How long we keep data</strong>."
+},
+{
+"op": "section-intro",
+"arg": [
+"create-edit-folder"
+],
+"html": "<p>You can create a folder inside any folder you have edit rights to. A folder sets the access control and the page styles for the pages and files inside it, or passes on those of its parent folder.</p><p>In the File Manager, go to the folder that should hold the new one and choose <strong>New › New Folder</strong>, or right-click a folder in the tree and choose <strong>New Folder</strong>. Type the name and press <code>Enter</code>. Everything else is inherited until you change it, and it is changed where you stand, without a screen of its own.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-folder-information"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-folder-information\">What you can change, and where</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">To change</th><th scope=\"col\">Do this</th></tr></thead><tbody><tr><td data-cell=\"To change\"><span><strong>The name</strong></span></td><td data-cell=\"Do this\"><span>Right-click the folder and choose <strong>Rename</strong>, or press <code>F2</code>. It is shown in the File Manager and in folder pick lists, and it does not appear in the addresses of pages or files.</span></td></tr><tr><td data-cell=\"To change\"><span><strong>The parent folder</strong></span></td><td data-cell=\"Do this\"><span>Drag the folder onto another one, or use <strong>Move to...</strong> or <strong>Cut</strong> and <strong>Paste</strong>. You need edit rights to the new parent, and a folder cannot be moved into itself or into one of its own sub-folders. The top folder stays where it is.</span></td></tr><tr><td data-cell=\"To change\"><span><strong>Who may see it</strong></span></td><td data-cell=\"Do this\"><span><strong>Access Permissions</strong>; see <a href=\"/folders#access-permissions\">Access Permissions</a> and the types below.</span></td></tr><tr><td data-cell=\"To change\"><span><strong>Its place in the list, archiving, page styles</strong></span></td><td data-cell=\"Do this\"><span><strong>Folder Settings</strong>; see <a href=\"/folders#folder-settings\">Folder Settings</a>.</span></td></tr></tbody></table></div>",
+"ids": [
+"create-edit-folder-information"
+]
+},
+{
+"op": "drop-part",
+"arg": [
+"create-edit-folder-content"
+],
+"text": ""
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-folder-edit-screen"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-folder-edit-screen\">Copying and deleting</h3><ul><li><span><strong>Duplicate</strong> copies the folder with everything inside it. <strong>Duplicate with Find &amp; Replace</strong> copies the folder and the pages directly in it and changes words in the copies; see <a href=\"/folders#duplicate-folder\">Duplicate Folder</a>.</span></li><li><span><strong>Delete</strong> sends the folder and everything inside it to the <a href=\"/folders#recycle-bin\">Recycle Bin</a>. If form fields save their uploads into the folder, you are told how many before it goes. A User needs the right to delete pages when the folder holds pages, and only Designers and Administrators can send design files to the bin.</span></li></ul>",
+"ids": [
+"create-edit-folder-edit-screen"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"access-permissions"
+],
+"html": "<p>Right-click a folder and choose <strong>Access Permissions</strong> to open this panel beside the File Manager. You need edit rights to the folder.</p><ul><li><span><strong>Access Control</strong>: the folder's access control type, with <strong>Default (inherit)</strong> as the first choice. When the folder inherits, the panel names the folder the type comes from.</span></li><li><span><strong>User rights</strong> (Administrators, Designers and Managers only): the people with the User role who have a right to this folder, each with <strong>None</strong>, <strong>View</strong> or <strong>Edit</strong>. A right that comes from a folder above is marked. To add somebody, type a name, username or e-mail address into <strong>Add a user</strong>. <strong>View</strong> can have an end date under <strong>Access ends on</strong>; leave it empty for access with no end. Rights also apply to all folders within this folder.</span></li></ul><p>Click <strong>Save</strong> to apply. Folder rights only matter for Users: Administrators, Designers and Managers already have access to every folder.</p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>View</strong> rights let a User see a private folder's pages and files on the site. <strong>Edit</strong> rights let a User change the folder's contents in the control panel, and make the File Manager appear in that User's menu.</p></div>",
+"ids": []
+},
+{
+"op": "section-intro",
+"arg": [
+"folder-settings"
+],
+"html": "<p>Right-click a folder and choose <strong>Folder Settings</strong>. You need edit rights to the folder.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Sorting</strong></span></td><td data-cell=\"Description\">The order of this folder among the folders beside it, as a whole number from -9999 to 9999.</td></tr><tr><td data-cell=\"Field\"><span><strong>Archive</strong></span></td><td data-cell=\"Description\">For pages and files no longer in use. The pages directly in this folder answer visitors with 410 (gone), and its pages and files leave the Pages, Files and Pictures views, the site search and the editors' pickers. Sub-folders are not archived. The files stay reachable at their addresses for anyone the access control allows.</td></tr><tr><td data-cell=\"Field\"><span><strong>Desktop Page Style</strong></span></td><td data-cell=\"Description\"><span>Administrators, Designers and Managers. The page style used by pages in this folder that do not choose their own. <strong>Default</strong> takes the parent folder's and names it.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Mobile Page Style</strong></span></td><td data-cell=\"Description\">The same for visitors on mobile devices.</td></tr></tbody></table></div><p>On the top folder the panel holds the two page styles alone: they are the default page styles of the whole site. Click <strong>Save</strong> to apply.</p>",
+"ids": []
+},
+{
+"op": "section-intro",
+"arg": [
+"duplicate-folder"
+],
+"html": "<p>Right-click a folder and choose <strong>Duplicate with Find &amp; Replace</strong>. This screen copies the folder and the pages directly inside it, with the chance to find and replace text in the copies. It does not copy sub-folders, pages in sub-folders, or files. The copy is placed in the same parent folder, keeps the original's access control, page styles, sorting and archive setting, and gets a free name (for example <code>Products[1]</code>).</p><p>To copy a folder with everything inside it, use <strong>Duplicate</strong> or copy and paste in the <a href=\"/folders#folders-moving\">File Manager</a> instead.</p><p>You need edit rights to the parent folder and the right to create pages.</p>",
+"ids": []
+},
+{
+"op": "text",
+"old": "Click <strong>Duplicate</strong>. When it is done, you are taken to the Edit Folder screen of the new folder.",
+"new": "Click <strong>Duplicate</strong>. When it is done you are back in the File Manager, and a message names the new folder and the pages that were copied."
+}
+]
+}

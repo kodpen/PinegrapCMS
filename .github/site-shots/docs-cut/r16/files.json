@@ -1,0 +1,115 @@
+{
+"slug": "files",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Click <strong>Files</strong> in the left menu to open the File Manager on its list of every file you have access to, whatever folder it is in. The same view is the <strong>Files</strong> entry at the top of the File Manager's sidebar.",
+"new": "Open <strong>File Manager</strong> in the main menu and choose <strong>Files</strong> at the top of its panel. You get one list of every file you have access to, whatever folder it is in."
+},
+{
+"op": "text",
+"old": "The left menu's <strong>Files</strong> entry also offers <strong>Pictures</strong>, <strong>Upload Files or Folders</strong> (opens the view with the upload window ready) and <strong>Create File</strong>.",
+"new": "<strong>Pictures</strong> and <strong>Artifacts</strong> stand under <strong>Files</strong> in the same panel; see <a href=\"/files#photos\">Pictures</a> and <a href=\"/files#artifacts\">Artifacts</a>."
+},
+{
+"op": "text",
+"old": "The same right-click menu also offers <strong>Optimize all</strong>, <strong>Resize all … and optimize</strong> and <strong>Convert all to WebP</strong> for a selection of pictures.",
+"new": "The same right-click menu also offers <strong>Optimize all</strong>, <strong>Resize all to … pixels and optimize</strong> and <strong>Prepare WebP for all</strong> for a selection of pictures."
+},
+{
+"op": "text",
+"old": "The <strong>Pictures</strong> view (in the left menu under <strong>Files</strong>, and in the File Manager's sidebar) lists",
+"new": "The <strong>Pictures</strong> view, under <strong>Files</strong> in the File Manager's panel, lists"
+},
+{
+"op": "part-replace",
+"arg": [
+"files-actions"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"files-actions\">Working with a file</h3><p>Right-click a file, or select it and use the bar under the list, for:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Action</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Action\"><span><strong>Open in new tab</strong></span></td><td data-cell=\"What it does\">Opens the file's address on the site.</td></tr><tr><td data-cell=\"Action\"><span><strong>Quick look</strong></span></td><td data-cell=\"What it does\"><span>Shows a picture, video, sound or PDF full screen (<code>Space</code>); the arrow keys step through the listing.</span></td></tr><tr><td data-cell=\"Action\"><span><strong>Edit</strong></span></td><td data-cell=\"What it does\"><span>Opens the file window; see <a href=\"/files#edit-file\">Edit File</a>. Double-clicking does the same.</span></td></tr><tr><td data-cell=\"Action\"><span><strong>Open containing folder</strong></span></td><td data-cell=\"What it does\">Leaves the Files view and opens the file's folder.</td></tr><tr><td data-cell=\"Action\"><span><strong>Where is it used?</strong></span></td><td data-cell=\"What it does\">Searches the site for references to the file in pages, page regions, common and dynamic regions, styles, shared components, products, product groups, ads, and settings such as the default share image, organization logo and application icon, and lists them in the preview panel. Check this before you rename, move or delete a file.</td></tr><tr><td data-cell=\"Action\"><span><strong>Download</strong></span></td><td data-cell=\"What it does\">Saves the file to your computer, always the original.</td></tr><tr><td data-cell=\"Action\"><span><strong>Send to a channel</strong></span></td><td data-cell=\"What it does\">Posts a copy to a Workspace channel you may write in, with a few words of your own if you like. The original stays where it is.</td></tr><tr><td data-cell=\"Action\"><span><strong>Copy address</strong></span></td><td data-cell=\"What it does\"><span><strong>Full address</strong> (with the domain), <strong>Site path</strong> (the address without the domain, which keeps working if the site moves to another domain) or <strong>As HTML</strong> (an <code>&lt;img&gt;</code> tag with the picture's size and description for a picture, a link for other files). With several files selected, one line per file is copied.</span></td></tr><tr><td data-cell=\"Action\"><span><strong>Mark as Design File</strong> / <strong>Remove Design File mark</strong></span></td><td data-cell=\"What it does\">Administrators and Designers only. Design files are the theme's own assets (stylesheets, scripts, layout pictures): everyone sees them, only Designers and Administrators may change or delete them, which protects the site's design from accidental changes.</td></tr><tr><td data-cell=\"Action\">Picture tools</td><td data-cell=\"What it does\"><span><strong>Edit in Artifact Canvas</strong>, <strong>Export settings…</strong>, <strong>Optimize this image</strong>, <strong>Resize to … pixels and optimize</strong> and <strong>Prepare WebP</strong>; see <a href=\"/files#image-editor\">Editing pictures</a> and <a href=\"/files#optimize-images\">Optimizing images</a>.</span></td></tr><tr><td data-cell=\"Action\"><span><strong>Cut</strong>, <strong>Copy</strong>, <strong>Move to...</strong>, <strong>Copy to...</strong>, <strong>Rename</strong>, <strong>Duplicate</strong>, <strong>Delete</strong></span></td><td data-cell=\"What it does\"><span>As for any item in the File Manager; see <a href=\"/folders#folders-moving\">Moving, copying and renaming</a>. A copied file gets a new, free name.</span></td></tr><tr><td data-cell=\"Action\"><span><strong>Compress into a zip</strong>, <strong>Extract here</strong></span></td><td data-cell=\"What it does\">Packs the selected files and folders into a zip file in the current folder, or unpacks a zip file into a new folder. File types that can run on a web server are not extracted.</td></tr></tbody></table></div>",
+"ids": [
+"files-actions"
+]
+},
+{
+"op": "section-after",
+"arg": [
+"photos"
+],
+"id": "artifacts",
+"title": "Artifacts",
+"html": "<section id=\"artifacts\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Artifacts</h2><p>Everything made in the <a href=\"/artifact-canvas\">Artifact Canvas</a> in one place, whatever folder it is saved in: pictures, animations, videos and presentations, the newest change first. Choose <strong>Artifacts</strong> in the File Manager's panel, under <strong>Pictures</strong>. The chips above the list, each with its number, narrow it to one kind.</p><p>Double-click one and it opens in the canvas with its layers, ready to go on. In the other views a small badge marks the same files, and the preview panel says <strong>Made in the Artifact Canvas</strong> with the number of saved versions. A file that is changed outside the canvas later, rotated or optimized for example, has lost its layers and leaves this view.</p></section>"
+},
+{
+"op": "text",
+"old": "Open the upload window with <strong>New › Upload Files or Folders</strong> in the File Manager, with <strong>Upload Files or Folders</strong> in a folder's right-click menu, or from the left menu under <strong>Files</strong>.",
+"new": "Open the upload window with <strong>New › Upload Files or Folders</strong> in the File Manager, or with <strong>Upload Files or Folders</strong> in the right-click menu of a folder in the tree."
+},
+{
+"op": "part-replace",
+"arg": [
+"upload-files-create"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"upload-files-create\">Creating a file</h3><p><strong>New › New File</strong> asks for a name and makes an empty text file, which opens at once to write in. Leave the ending out for a <code>.txt</code> file, or type one the text editor knows, such as <code>notes.md</code> or <code>data.csv</code> (see <a href=\"/files#edit-file\">Edit File</a>). A name that is taken is refused. In the Files view, a new file goes into the top folder of the site.</p><p><strong>New Spreadsheet</strong> and <strong>New Document</strong> in the same menu make an Excel or a Word file; see <a href=\"/folders#folders-office-new\">New spreadsheets and documents</a>. <strong>New Image</strong> and <strong>New Presentation</strong> open the <a href=\"/artifact-canvas#blank-canvas\">Artifact Canvas</a> with a blank canvas in a preset size or one you type, for a banner or a placeholder made without leaving the site.</p>",
+"ids": [
+"upload-files-create"
+]
+},
+{
+"op": "text",
+"old": "- Press <strong>Pick from Google Drive</strong>, <strong>Pick from OneDrive</strong> or <strong>Pick from Dropbox</strong>, next to <strong>Select File(s)</strong>.",
+"new": "- Press <strong>Pick from Google Drive</strong>, <strong>Pick from OneDrive</strong> or <strong>Pick from Dropbox</strong>, beside <strong>Choose files</strong>."
+},
+{
+"op": "text",
+"old": "At the top, the window shows the file itself: a picture, video, sound or PDF is displayed, and a text file opens in a code editor (see below). Under it are the file's properties, and a line with its type, size, picture dimensions and last change.",
+"new": "The line at the top holds the file's name, its size, the tools for its kind, <strong>Save</strong> and a menu (the three dots). Under it the window shows the file itself: a picture, video, sound or PDF is displayed, and a text file opens in a code editor (see below). <strong>File details</strong> holds the properties, and a line with the type, size, picture dimensions and last change."
+},
+{
+"op": "part-replace",
+"arg": [
+"edit-file-properties"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"edit-file-properties\">Properties</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Name</strong></span></td><td data-cell=\"Description\"><span>Click the name at the top of the window to change it; it is saved with <strong>Save</strong>. It is also the file's address on the site, so it must be unique among pages, files and short links, and it goes through the same rules as an upload (see <a href=\"/files#upload-files-names\">File names</a>).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Folder</strong></span></td><td data-cell=\"Description\">The folder the file is in; its access control decides who can view or download the file. Only folders you have edit rights to are offered.</td></tr><tr><td data-cell=\"Field\"><span><strong>File Description / Photo Gallery Caption</strong></span></td><td data-cell=\"Description\"><span>A description of the file. It is the caption in photo galleries, the text shown next to the file in folder views, and the <code>alt</code> text when you copy a picture's address as HTML. Visitors may see it.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Design File</strong></span></td><td data-cell=\"Description\">Administrators and Designers only. Marks it as a design file managed by site designers.</td></tr><tr><td data-cell=\"Field\"><span><strong>Theme</strong></span></td><td data-cell=\"Description\"><span>Only for a stylesheet marked as a design file. On, the file is listed on the <a href=\"/design#themes\">All Themes</a> screen and in the theme preview.</span></td></tr></tbody></table></div><p>Click <strong>Save</strong>; the window stays open. If you close it with unsaved changes it asks first, and offers <strong>Save and close</strong>, <strong>Close without saving</strong> and <strong>Cancel</strong>.</p><p>When you rename a file that pages or other records refer to, Pinegrap lists those places and offers <strong>Send visitors of the old address here (301 redirect)</strong>, on by default. Managers and above see that switch; a User is told to ask a manager. The links in your pages are not rewritten, so update them when you can. Renaming many files at once adds no redirects.</p>",
+"ids": [
+"edit-file-properties"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"edit-file-tools"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"edit-file-tools\">Tools</h3><p>The tools at the top of the window depend on the kind of file:</p><ul><li><span><strong>Edit in Artifact Canvas</strong>: for pictures (except SVG) and for videos the canvas can open; see <a href=\"/files#image-editor\">Editing pictures</a>.</span></li><li><span><strong>Rotate Right</strong> (the arrow button): turns a picture a quarter turn clockwise, for example a phone photo taken sideways. Press it again for a half turn. The turn is saved at once; other changes in the window are kept.</span></li><li><span><strong>Open in new tab</strong> and <strong>Download</strong>: in the three-dot menu, for every file.</span></li><li><span><strong>Save a copy as PNG</strong>, <strong>JPG</strong> or <strong>WEBP</strong>: in the same menu for an SVG drawing, saves a picture version beside it.</span></li><li><span><strong>Convert this SVG to PNG, JPEG or WebP</strong>: a switch under <strong>File details</strong> for an SVG. Pick the <strong>Format</strong>, and leave <strong>Create a copy instead of replacing the original</strong> on to keep the drawing.</span></li><li><span><strong>Edit CSS</strong>, <strong>Edit Theme</strong>, <strong>Edit JavaScript</strong> and the like: for a design file, opens its own editor and comes back here. Designers and Administrators only.</span></li></ul><p>Optimizing a picture is done from the right-click menu; see <a href=\"/files#optimize-images\">Optimizing images</a>.</p>",
+"ids": [
+"edit-file-tools"
+]
+},
+{
+"op": "drop-part",
+"arg": [
+"edit-file-classic"
+],
+"text": ""
+},
+{
+"op": "section-intro",
+"arg": [
+"optimize-images"
+],
+"html": "<p>Large pictures slow pages down. Pinegrap can compress pictures you have already uploaded, scale oversized ones down, and keep a lighter WebP copy of each. You decide which pictures to process. Only one thing happens by itself, and only if you set it: with <strong>Shrink Pictures On Upload Above</strong>, a picture that is longer than your limit is made smaller as it arrives. The work is done on your own server, with the Imagick or GD image library; if neither is installed, the commands report that images cannot be optimized.</p><p>All commands are in a picture's right-click menu, and, with several pictures selected, as bulk commands and in <a href=\"/files#files-bulk-edit\">Bulk Edit Files</a>. You need edit rights to the pictures.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Command</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Command\"><span><strong>Optimize this image</strong> / <strong>Optimize all</strong></span></td><td data-cell=\"What it does\"><span>Compresses the picture without changing its size and replaces the original file. Offered for JPG, PNG, GIF, BMP, TIFF and WebP pictures that are not optimized yet. The result reports the size before and after. A picture that cannot be made smaller is marked as optimized anyway, so it stops appearing in the <strong>Not optimised</strong> filter.</span></td></tr><tr><td data-cell=\"Command\"><span><strong>Resize to … pixels and optimize</strong> / <strong>Resize all to … pixels and optimize</strong></span></td><td data-cell=\"What it does\"><span>Scales the picture down so that its longest edge is the <strong>Resize Files Down To</strong> value, then compresses it. Offered only for pictures whose longest edge is above <strong>Offer To Resize Files Above</strong>, whether they are already optimized or not.</span></td></tr><tr><td data-cell=\"Command\"><span><strong>Prepare WebP</strong> / <strong>Prepare WebP for all</strong></span></td><td data-cell=\"What it does\">Makes the WebP copy of a JPG or PNG picture now, so the first visitor does not wait for it, and says how much lighter the copy is. The picture keeps its name, its address and its own format.</td></tr></tbody></table></div><div class=\"alert theme-warning my-6\" role=\"note\"><p class=\"mb-0\">Optimizing and resizing replace the original file and cannot be undone. Keep a copy elsewhere if you may need the original.</p></div><p>Animated pictures are left alone, because optimizing them would keep only the first frame. A picture too large for the server's memory is reported so you can resize it on your computer and upload it again.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"optimize-images-settings"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"optimize-images-settings\">Settings</h3><p>The sizes and quality are set under <strong>Site Settings › Features › Images</strong> (see <a href=\"/site-settings\">Site Settings</a>):</p><ul><li><span><strong>Shrink Pictures On Upload Above</strong>: the longest edge, in pixels, that a picture uploaded to the library may keep. 0 leaves uploads as they are. When it has worked, the message after the upload says how many pictures were made smaller.</span></li><li><span><strong>Offer To Resize Files Above</strong> (default 2560 pixels): the resize command appears only for pictures whose longest edge is larger.</span></li><li><span><strong>Resize Files Down To</strong> (default 1920 pixels): the longest edge after resizing. The plain optimize command never resizes.</span></li><li><span><strong>Quality When Resizing</strong> (default 82): the quality used when a picture is scaled down.</span></li></ul><p>The same section decides whether browsers are offered WebP and AVIF copies, and holds the product image settings, which also set the size limit that <strong>Optimize images</strong> applies in the <a href=\"/files#upload-files-window\">upload window</a>.</p>",
+"ids": [
+"optimize-images-settings"
+]
+}
+]
+}
