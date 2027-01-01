@@ -56,6 +56,19 @@ function pg_order_billing_write($order_id, array $values)
 }
 
 /**
+ * A person's name as two names are compared: without letter case and spare
+ * spaces. Pure.
+ *
+ * @param mixed $first
+ * @param mixed $last
+ * @return string '' for nobody
+ */
+function pg_order_billing_name_key($first, $last)
+{
+    return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $first . ' ' . $last)), 'UTF-8');
+}
+
+/**
  * Who a signed-in buyer's order is billed to where the site has no page that
  * asks: the name, the company, the phone and the e-mail address of the
  * buyer's own contact, with which the billing page starts its form. What the
@@ -71,11 +84,8 @@ function pg_order_billing_write($order_id, array $values)
  */
 function pg_order_billing_from_contact(array $order, array $contact, array $taken = array())
 {
-    $name = function ($first, $last) {
-        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $first . ' ' . $last)), 'UTF-8');
-    };
-    $buyer = $name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '');
-    $own = $name($contact['first_name'] ?? '', $contact['last_name'] ?? '');
+    $buyer = pg_order_billing_name_key($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '');
+    $own = pg_order_billing_name_key($contact['first_name'] ?? '', $contact['last_name'] ?? '');
     $other = ($buyer !== '') && ($own !== '') && ($buyer !== $own);
     $from = array(
         'billing_salutation'    => 'salutation',
