@@ -248,6 +248,7 @@ function ws_assistant_window_starters()
         'ws_assist_job_begin'            => array('job'),
         'ws_assist_second_request'       => 'the second reading of a flow\'s job only reads (ws_assist_second_tools())',
         'ws_keeper_try_ask'              => 'the Site keeper\'s second try takes sentences out of its own article and only answers (ws_keeper_try_tools())',
+        'ws_keeper_news_alone_request'   => 'a row the tokens of the Site keeper\'s own question about a source count on; nobody takes it up',
         'ws_proposal_store'              => 'an application posts a finished proposal; nothing is asked of an assistant',
     );
 }

@@ -10824,6 +10824,7 @@
     "The site cannot use it": "Le site ne peut pas l’utiliser",
     "The site cleared, the foundations and drains laid.": "Le terrain dégagé, les fondations et les canalisations posées.",
     "The site connects and asks for its tools": "Le site se connecte et demande ses outils",
+    "The site could not ask about a source of this once more, so it waits for a person.": "Le site n’a pas pu interroger une nouvelle fois sur une source de ceci ; cela attend donc une personne.",
     "The site could not be added to Search Console: {var:1}": "Impossible d’ajouter le site à la Search Console : {var:1}",
     "The site could not be closed to search engines. Check it in Site Settings.": "Le site n’a pas pu être fermé aux moteurs de recherche. Vérifiez-le dans Paramètres du site.",
     "The site could not be reached at its public address. A Fediverse server cannot find it either.": "Le site est injoignable à son adresse publique. Un serveur Fediverse ne peut pas le trouver non plus.",

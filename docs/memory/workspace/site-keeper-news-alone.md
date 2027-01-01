@@ -1,0 +1,30 @@
+---
+name: site-keeper-news-alone
+description: Site keeper: before a text that rests on news is written by itself, each entry judged only in a question of several is asked about once alone: which entries, which answers, who asks, without room
+---
+
+`includes/workspace/site_keeper_news_alone.php`, asked of by `ws_keeper_held_why()` and asked in `ws_keeper_apply()`.
+
+## What is asked, and before what?
+- Architect (2027-01-01): an entry of news the reading judged only in a question of several is asked about once alone before a text that rests on it is written by itself. It is the first check's own question about one page (`ws_keeper_research_check_messages()`), no text of its own. An entry asked about alone already is not asked again.
+- Architect (2027-01-01): it stands before a publication and before every change `ws_outside_texts_waits()` leaves to a person without the switch (`ws_outside_texts_kinds()`), no second list. A new record and a new page are in that list, so a draft is asked about as it is stored; its answer serves the publication.
+- It is asked last, when nothing else holds the change, and before the quiet hours are looked at, as a duty may publish in them.
+
+## Which entries?
+- Those the text names in its Sources line; where it names none, or none that was read, every one. For a publication those of all jobs behind it (`ws_keeper_facts_jobs()`), for another change those of its own job.
+- The research path is not asked: each of its pages was asked about alone. A job that read no news is outside this.
+- A job without the mark (`read_alone` in its config) read before this: all of its news counts as not asked about alone.
+
+## What does an answer do?
+- Of the two answers the stricter counts. An order: the change waits with `source_order`, no second try starts, and the job's record names the address and the question (`asked`: `alone`).
+- Any other letter than "nobody", for a sentence a fact of the run rests on: reason `sources`. Also an answer that cannot be read or leaves a sentence out, after two tries. A change that is no publication and names no source rests on no quote: of its letters an order alone holds it.
+
+## What happens where it cannot be asked?
+- One question needs 5,500 tokens left of the run and of the day, and is counted on one of the run's requests of today, else on a row of its own (`ws_keeper_news_alone_request()`): closed as it is made, with the second check's mark and no proposal's number, so nobody takes it up. A change written on a later day counts on that day. Without room, without an answer or without an assistant the site can ask, nothing is written: reason `unasked`, a person decides.
+- One writer asks (`until`, 600 seconds); another waits without words on its card (`alone_waits`) and is held, so that a tick comes back. Who was cut while asking leaves `unasked`.
+
+## Where are the facts kept?
+- Under `read_alone`, a copy of what the entry was asked with. It goes when `read_facts` is emptied or an address is refused (`lost` where they were too long: reason `sources`). No API answer and no log gives it.
+
+Tests: `tests/site_keeper_news_alone_test.php`.
+Related: docs/memory/workspace/site-keeper-news-check.md, docs/memory/workspace/site-keeper-second-door.md, docs/memory/workspace/job-outside-words-switch.md

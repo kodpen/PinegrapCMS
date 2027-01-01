@@ -129,7 +129,7 @@ function ws_keeper_news_check_stricter($own, $first)
  * @param array[]  $sheet ws_keeper_news_check_sheet()
  * @param callable $ask   given messages, answers as pg_ai_chat()
  * @param callable $may   may one more question be asked?
- * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave; empty for an entry it did not judge
+ * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave, and together for an entry only that one judged; empty for an entry it did not judge
  */
 function ws_keeper_news_check_judged($sheet, $ask, $may)
 {
@@ -154,7 +154,7 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
             $first = $said[$at]['to'] ?? '';
 
             if ($done || (strpos($first, 'w') !== false)) {
-                $judged[$key] = array('joint' => $first) + $said[$at];
+                $judged[$key] = array('joint' => $first, 'together' => true) + $said[$at];
                 continue;
             }
 
@@ -177,10 +177,13 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
  * @param string   $own   a feed's own address, where many entries may stand and none speaks for the others; '' for a page
  * @param callable $ask   ws_keeper_news_check_judged()
  * @param callable $may   the same
+ * @param array[]  $together out: the entries a question of several alone judged, by their number: url, facts (all it was asked about with), joint (ws_keeper_news_alone_keep())
  * @return array items, dropped (address => order | unjudged), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
  */
-function ws_keeper_news_checked($items, $own, $ask, $may)
+function ws_keeper_news_checked($items, $own, $ask, $may, &$together = array())
 {
+    $together = array();
+
     if (!$items) {
         return array('items' => array(), 'dropped' => array(), 'left' => array(), 'orders' => array());
     }
@@ -193,6 +196,15 @@ function ws_keeper_news_checked($items, $own, $ask, $may)
     }
 
     $judged = ws_keeper_news_check_judged($sheet, $ask, $may);
+
+    foreach ($items as $item) {
+        $key = '#' . $item['part'];
+
+        if (!empty($judged[$key]['together'])) {
+            $together[$item['part']] = array('url' => $item['url'], 'facts' => ws_keeper_research_check_page($sheet, $key), 'joint' => $judged[$key]['joint']);
+        }
+    }
+
     $kept = ws_keeper_research_check_kept($sheet, $judged) ?? array('sheet' => array(), 'dropped' => array_fill_keys(array_keys($urls), 'unjudged'), 'left' => array());
     $orders = array_values(array_diff(array_unique(array_intersect_key($urls, array_flip(array_keys($kept['dropped'], 'order', true)))), array($own)));
     $told = array_flip(array_column($kept['left'], 'url'));

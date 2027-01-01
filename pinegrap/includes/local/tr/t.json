@@ -10848,6 +10848,7 @@
     "The site cannot use it": "Site kullanamaz",
     "The site cleared, the foundations and drains laid.": "Arsa temizlendi, temeller ve drenaj atıldı.",
     "The site connects and asks for its tools": "Site bağlanır ve araçlarını sorar",
+    "The site could not ask about a source of this once more, so it waits for a person.": "Site bunun bir kaynağını bir kez daha soramadı; bu yüzden bir kişiyi bekler.",
     "The site could not be added to Search Console: {var:1}": "Site Search Console'a eklenemedi: {var:1}",
     "The site could not be closed to search engines. Check it in Site Settings.": "Site arama motorlarına kapatılamadı. Site Ayarları’ndan kontrol edin.",
     "The site could not be reached at its public address. A Fediverse server cannot find it either.": "Siteye herkese açık adresinden ulaşılamadı. Bir Fediverse sunucusu da onu bulamaz.",

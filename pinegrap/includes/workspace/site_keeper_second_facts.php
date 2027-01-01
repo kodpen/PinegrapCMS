@@ -74,7 +74,8 @@ function ws_keeper_facts_keep($config, $items)
 
     $facts = ws_keeper_facts_whole($facts);
 
-    return (($facts === null) ? array('read_facts' => array(), 'read_facts_long' => 1) : array('read_facts' => $facts)) + $config;
+    // The entries of news go with them (ws_keeper_news_alone_of()).
+    return (($facts === null) ? array('read_facts' => array(), 'read_facts_long' => 1) + (isset($config['read_alone']) ? array('read_alone' => 'lost') : array()) : array('read_facts' => $facts)) + $config;
 }
 
 /**
