@@ -322,3 +322,71 @@ JS
 		pg_assert_same(array('s0' => array(0, 3), 's429' => array(0, 3), 's503' => array(0, 3), 's504' => array(0, 3), 's500' => array(3, 0)), $read, 'only a batch one card broke is asked for card by card');
 	}
 }
+
+function test_open_screens_waits_for_assistants_leave_workers_free()
+{
+	$home = sys_get_temp_dir() . '/pg_run_slots_' . getmypid();
+	$read = pg_test_php_run('define("PG_FUNCTIONS_DIR", ' . var_export($home, true) . ');
+mkdir(PG_FUNCTIONS_DIR, 0755);
+require $pg_dir . "/includes/workspace/run_lock.php";
+$dir = PG_FUNCTIONS_DIR . "/data/assistant_talk";
+$out = array("first" => ws_run_slot_take(true), "again" => ws_run_slot_take(true));
+ws_run_slot_leave();
+$out["still"] = count(ws_run_slot()) > 0;
+ws_run_slot_leave();
+$out["left"] = count(ws_run_slot());
+ws_run_slot_leave();
+// Other processes hold them, one after the other.
+$others = array();
+for ($number = 1; $number <= WS_RUN_SLOTS; $number++) {
+	$out["beside_" . ($number - 1)] = ws_run_slot_take(true);
+	ws_run_slot_leave();
+	$others[$number] = fopen($dir . "/run-slot-" . $number . ".lock", "c");
+	flock($others[$number], LOCK_EX);
+}
+$out["full"] = ws_run_slot_take(true);
+$out["command_line"] = ws_run_slot_take(false);
+fclose($others[2]);
+$out["one_ended"] = ws_run_slot_take(true);
+ws_run_slot_leave();
+array_map("unlink", glob($dir . "/*.lock"));
+rmdir($dir); rmdir(dirname($dir));
+file_put_contents(PG_FUNCTIONS_DIR . "/data", "");
+$out["no_folder"] = ws_run_slot_take(true);
+unlink(PG_FUNCTIONS_DIR . "/data"); rmdir(PG_FUNCTIONS_DIR);
+echo json_encode($out);');
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'first' => true, 'again' => true, 'still' => true, 'left' => 0,
+		'beside_0' => true, 'beside_1' => true, 'beside_2' => true,
+		'full' => false, 'command_line' => true, 'one_ended' => true, 'no_folder' => true,
+	), $read, 'three web requests at a time; a job of the command line beside them');
+}
+
+function test_open_screens_every_wait_for_an_assistant_takes_a_place()
+{
+	foreach (array(
+		'ai.php' => array('ws_ai_kick', "ws_run_lock_take('ai')"),
+		'model_agents.php' => array('ws_model_agent_run', 'ws_run_lock_take($lock)'),
+		'mcp_agent.php' => array('ws_mcp_agent_kick', 'return ws_mcp_agent_rounds('),
+		'assist_agents.php' => array('ws_assist_agents_kick', "SET status = 'running'"),
+	) as $file => $case) {
+		$body = open_screens_test_function('includes/workspace/' . $file, $case[0]);
+
+		if ($body === '') {
+			// A PHP function's brace stands on a line of its own.
+			$source = str_replace("\r\n", "\n", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file));
+			$body = preg_match('/^function ' . $case[0] . '\(.*?^\}/ms', $source, $found) ? $found[0] : '';
+		}
+
+		$take = strpos($body, 'if (!ws_run_slot_take()) {');
+		$work = strpos($body, $case[1]);
+
+		pg_assert_true(($take !== false) && ($work !== false) && ($take < $work), $case[0] . '() takes its place before it takes a request');
+		pg_assert_true(strpos($body, 'ws_run_slot_leave();') !== false, $case[0] . '() gives it back');
+	}
+}

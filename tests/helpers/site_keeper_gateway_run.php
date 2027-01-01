@@ -81,6 +81,8 @@ function ws_time_label($time) { return date('H:i', $time); }
 function pg_short_time_text($time, $kind = '') { return date('H:i', $time); }
 function ws_run_lock_take($agent) { return true; }
 function ws_run_lock_leave($agent) {}
+function ws_run_slot_take() { return true; }
+function ws_run_slot_leave() {}
 function ws_message_ref_marks_as_tags($text) { return $text; }
 function ws_request_carry($work) { return $work(); }
 function ws_request_worked($row, $seconds) {}

@@ -126,6 +126,7 @@ function assistant_conversation_delete_register_files()
 		'ws_talk_canvas_line_path'   => 'emptied: notes-<line>.json, canvas-<line>.json',
 		'ws_conversation_delete_work' => 'the deletion itself',
 		'ws_run_lock_file_take' => 'kept: a lock named after an assistant',
+		'ws_run_slot_take' => 'kept: three numbered places that name nobody',
 		'ws_talk_canvas_outline_write' => 'emptied: writes canvas-<line>.json and clears old ones',
 		'ws_talk_canvas_picture_path' => 'emptied: canvas-<line>.jpg',
 		'ws_talk_picture_copy_path' => 'emptied with its file: copy-<file>.json',
