@@ -1725,7 +1725,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
         }
 
         foreach (erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
-                products.start AS product_start, products.selection_type AS product_selection_type
+                products.start AS product_start, products.selection_type AS product_selection_type" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . $in . ") AND order_items.saved_for_later = 0

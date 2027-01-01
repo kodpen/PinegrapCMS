@@ -415,3 +415,26 @@ function test_erp_profitability_discount_of_a_marketplace_line_is_its_own()
 	pg_assert_same(array($worth[0] + array('worth' => 0)),
 		erp_profitability_lines_discounted(array($worth[0]), array(21 => 0), array(21 => 0)), 'a line priced at nothing');
 }
+
+// Two chairs at 120.00 with 20.00 of tax inside each, and a card of 100.00; one
+// chair and the card are refunded together by their lines, 220.00. The chair's
+// part of it is its price, not the price with the tax added once more.
+function test_erp_gift_card_and_goods_refunded_where_prices_hold_their_tax()
+{
+	$figures = erp_gift_card_test_shop(array(
+		'marked' => true,
+		'orders' => array(erp_gift_card_test_order(1, array('total' => 34000, 'tax' => 4000, 'prices_include_tax' => 1, 'refunded_amount' => 22000))),
+		'order_items' => array(
+			erp_gift_card_test_item(11, 1, ERP_GIFT_CARD_TEST_CHAIR, array('price' => 12000, 'quantity' => 2, 'tax_total' => 4000, 'tax_rate' => 20)),
+			erp_gift_card_test_item(12, 1, ERP_GIFT_CARD_TEST_CARD, array('tax_rate' => 0)),
+		),
+		'order_refunds' => array(array('order_id' => 1, 'amount_cents' => 22000, 'notes' => 'lines:11=1,12=1')),
+	));
+
+	if ($figures === null) {
+		return;
+	}
+
+	pg_assert_same(10000, $figures['all']['revenue'], 'profit and loss');
+	pg_assert_same(10000, $figures['order'][1][0], 'the order\'s own profit');
+}
