@@ -317,7 +317,7 @@ function pg_fediverse_fold_block_row($block, $form)
 function pg_fediverse_fold_delivery_row($delivery, $queued, $form)
 {
     $pill = pg_fediverse_fold_state_pill($delivery['state']);
-    $title = trim((string) $delivery['type'] . ' · ' . (string) $delivery['host'], ' ·');
+    $title = pg_trim_letters((string) $delivery['type'] . ' · ' . (string) $delivery['host'], ' ·');
     $text = h(lang(array('string' => '{var:1} attempt{suffix:1}', 'vars' => array((int) $delivery['attempts']), 'suffix' => pg_fediverse_fold_suffix($delivery['attempts']))));
 
     if ($queued !== '') {

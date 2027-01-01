@@ -58,7 +58,7 @@ function ws_return_credit_refusal($plan, $amount, $facts, $values)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
-    $rest = pg_return_rest_refusal($plan, $amount);
+    $rest = pg_return_rest_refusal($plan, $amount, 'credit');
 
     if ($rest !== '') {
         return $rest;
@@ -93,7 +93,9 @@ function ws_return_credit_facts($plan, $amount)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
 
+    $plan = pg_return_refund_plan_for($plan, 'credit');
     $order_id = (int) $plan['order']['id'];
     $attempt = pg_refund_attempt_open($order_id);
     $rate = pg_order_card_rate_for($order_id);

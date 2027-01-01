@@ -14,7 +14,7 @@ description: What a run says and does when the site's "Changes a day" (Site Sett
 
 ## What does a run do then? (sandbox, stand-in model, 2026-12-29, confirmed 1)
 - A change of a record there is: "Left unfinished" with the sentence, nothing proposed.
-- A new record: the same. `ws_assist_rn_over()` refuses it in the job's own words and the run logs the stop; the summary still says "A new record could not be made.". Before it read "Nothing to do" with no reason.
+- A new record: the same. `ws_assist_rn_over()` refuses it in the job's own words and the run logs the stop; the summary still says "A new record could not be made." (beside one it made: "One more proposal for a new record was not accepted."). Before it read "Nothing to do" with no reason.
 - No mail, no failure of the duty, no pause: a used-up day is a wait.
 - The next day the duty goes on at its next start; the start that was cut is not made up.
 - The day is the site's: what the keeper used up stops a person's flow too, and the other way round.
