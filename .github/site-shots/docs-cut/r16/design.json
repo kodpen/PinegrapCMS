@@ -1,0 +1,314 @@
+{
+"slug": "design",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles</strong> in the main menu.",
+"new": "Open it with <strong>Page Design Studio › Other › Page Styles</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Select <strong>Create</strong> in the button bar to write a new HTML template",
+"new": "Click <strong>Create</strong> in the toolbar to write a new HTML template"
+},
+{
+"op": "text",
+"old": "Start from <strong>Page Styles › Create Page Style</strong> or the <strong>Create</strong> button",
+"new": "Start from <strong>Page Design Studio › Other › Create Page Style</strong> or the <strong>Create</strong> button"
+},
+{
+"op": "text",
+"old": "Start from the <strong>Page Design Studio</strong> row in the main menu, or its right-click items <strong>Start Blank</strong> and <strong>Import HTML / ZIP</strong>.",
+"new": "Start from <strong>Page Design Studio</strong> in the main menu: its panel has <strong>Start Blank</strong>, <strong>Import HTML / ZIP</strong> and <strong>Choose a Template</strong>."
+},
+{
+"op": "text",
+"old": "Select <strong>Page Design Studio</strong> in the main menu to see all designs.",
+"new": "Click <strong>Page Design Studio</strong> in the main menu, then <strong>Page Design Studio</strong> in the panel that opens, to see all designs."
+},
+{
+"op": "text",
+"old": "Right-click <strong>Page Design Studio</strong> and choose <strong>Start Blank</strong> for a new, empty design, or <strong>Import HTML / ZIP</strong> to turn existing HTML files into a design.",
+"new": "In the same panel, <strong>Start Blank</strong> makes a new, empty design, <strong>Import HTML / ZIP</strong> turns existing HTML files into one, and <strong>Choose a Template</strong> starts from a ready design."
+},
+{
+"op": "text",
+"old": "(the id is in the address bar while you edit the design)",
+"new": "(the id is in the address bar while the design is open)"
+},
+{
+"op": "text",
+"old": "you find it in the address bar while you edit the folder.",
+"new": "you find it in the address bar while the folder is open in the File Manager (<code>folder=123</code>)."
+},
+{
+"op": "text",
+"old": "<strong>Duplicate</strong> (link above the form) makes a copy",
+"new": "<strong>Duplicate</strong> (above the form) makes a copy"
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Menus</strong> (right-click <strong>Page Styles</strong> in the main menu).",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Menus</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "open it with the pencil button on the menu while they edit a page.",
+"new": "open it with the edit button on the menu while they edit a page."
+},
+{
+"op": "text",
+"old": "<strong>Created</strong> and <strong>Last Modified</strong>. Select the pencil button to edit an item.",
+"new": "<strong>Created</strong> and <strong>Last Modified</strong>. Click an item to edit it."
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Common Regions</strong>.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Common Regions</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "The list shows each region's <strong>Name</strong>, a <strong>Content Preview</strong> and <strong>Last Modified</strong>. Select <strong>Create</strong> to add a region, or the pencil button to edit one.",
+"new": "The list shows each region's <strong>Name</strong>, <strong>Region Type</strong>, a <strong>Content Preview</strong> and <strong>Last Modified</strong>. Click <strong>Create</strong> to add a region, or a region's name to edit it."
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Designer Regions</strong>.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Designer Regions</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "designers see the region outlined on the page with a pencil button that opens it.",
+"new": "designers see the region outlined on the page with an edit button that opens it."
+},
+{
+"op": "text",
+"old": "The list shows each region's <strong>Name</strong>, a <strong>Content Preview</strong> and <strong>Last Modified</strong>. Use the search box to find a region by name or content.",
+"new": "The list shows each region's <strong>Name</strong>, <strong>Region Type</strong>, a <strong>Content Preview</strong> and <strong>Last Modified</strong>. Use the search box to find a region by name or content, and click its name to open it."
+},
+{
+"op": "text",
+"old": "and <strong>Duplicate</strong> makes a copy and opens it. You can also create designer regions and edit their code in the <a href=\"/design#page_designer\">Page Designer</a>.",
+"new": "and <strong>Duplicate</strong> makes a copy and opens it."
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Ad Regions</strong>.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Ad Regions</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "and for dynamic regions the transition <strong>Duration</strong>, <strong>Autoplay</strong>, <strong>Interval</strong> and <strong>Continuous</strong> settings, plus <strong>Created</strong> and <strong>Last Modified</strong>.",
+"new": "and for dynamic regions the <strong>Transition Type</strong>, <strong>Transition Duration</strong>, <strong>Enable Autoplay</strong>, <strong>Interval</strong> and <strong>Play Continuously</strong> settings, plus <strong>Created</strong> and <strong>Last Modified</strong>."
+},
+{
+"op": "text",
+"old": "can open the edit screen (for example with the pencil button on the region while editing a page)",
+"new": "can open the edit screen (for example with the edit button on the region while editing a page)"
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Dynamic Regions</strong>.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Dynamic Regions</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "a <strong>Code Preview</strong> and <strong>Last Modified</strong>. Use the search box to find a region by name or code.",
+"new": "a preview of its code and <strong>Last Modified</strong>. Use the search box to find a region by name or code."
+},
+{
+"op": "text",
+"old": "<strong>Save</strong> saves it and <strong>Delete</strong> deletes it. Administrators can also create dynamic regions and edit their code in the <a href=\"/design#page_designer\">Page Designer</a>.",
+"new": "<strong>Save</strong> saves it and <strong>Delete</strong> deletes it."
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Login Regions</strong>.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Login Regions</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › All Themes</strong>.",
+"new": "Open it with <strong>Page Design Studio › Other › All Themes</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Select <strong>Create</strong> to add a theme, or the pencil button to edit one.",
+"new": "Click <strong>Create</strong> to add a theme, or a theme's name to edit it."
+},
+{
+"op": "text",
+"old": "Designers get a pencil button that opens the theme",
+"new": "Designers get an edit button that opens the theme"
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Create Theme</strong> or <strong>Create</strong> on",
+"new": "Open it with <strong>Page Design Studio › Other › Create Theme</strong> or <strong>Create</strong> on"
+},
+{
+"op": "text",
+"old": "Open it with <strong>Edit CSS</strong> on <a href=\"/design#edit-theme-file\">Edit Theme</a> or <a href=\"/design#edit-design-file\">Edit Design File</a>, or with the pencil button in the theme preview controls.",
+"new": "Open it with <strong>Edit CSS</strong> on <a href=\"/design#edit-theme-file\">Edit Theme</a> or in a <a href=\"/design#edit-design-file\">design file's window</a>, or with the edit button in the theme preview controls."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Edit Theme</strong> on a system theme, or with the pencil button in the theme preview controls",
+"new": "Open it with <strong>Edit Theme</strong> on a system theme, or with the edit button in the theme preview controls"
+},
+{
+"op": "text",
+"old": "Open this screen with <strong>Page Styles › All Design Files</strong>. The list title is <strong>Design Files</strong>, and the total disk space used by all files is shown above it.",
+"new": "Open this screen with <strong>Page Design Studio › Other › All Design Files</strong> in the main menu. <strong>Disk Usage</strong>, above the list, is the space all files take."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Upload Design Files</strong> or <strong>Upload File</strong> on the list.",
+"new": "Open it with <strong>Page Design Studio › Other › Upload Design Files</strong> or <strong>Upload File</strong> on the list."
+},
+{
+"op": "text",
+"old": "The maximum number of files per upload, set by the server, is shown on the screen.",
+"new": "The most files you can send at once and the largest size of a file, both set by the server, are shown on the screen."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Edit JavaScript</strong> on <a href=\"/design#edit-design-file\">Edit Design File</a>. (The <a href=\"/design#page_designer\">Page Designer</a> has its own editor for the scripts a page style loads.)",
+"new": "Open it with <strong>Edit JavaScript</strong> in the <a href=\"/design#edit-design-file\">file's window</a>."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Import My Site</strong>.",
+"new": "Open it with <strong>Page Design Studio › Other › Import My Site</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Import ZIP File</strong>; the same import",
+"new": "Open it with <strong>Page Design Studio › Other › Import ZIP File</strong> in the main menu; the same import"
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Find And Replace</strong>.",
+"new": "Open it with <strong>Page Design Studio › Other › Find And Replace</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Mass Edit</strong>.",
+"new": "Open it with <strong>Page Design Studio › Other › Mass Edit</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Open it with <strong>Page Styles › Migration</strong>.",
+"new": "Open it with <strong>Page Design Studio › Other › Migration</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Every page appears, sorted by name, with the fields you chose and the number of pages at the top.",
+"new": "The pages appear sorted by name, 50 to a screen, with the fields you chose."
+},
+{
+"op": "text",
+"old": "Change the values you want and select <strong>Apply Changes</strong>, then confirm.",
+"new": "Change the values you want and select <strong>Apply Changes</strong>, then confirm. Save a screen before you go on to <strong>Next page</strong>."
+},
+{
+"op": "text",
+"old": "Like other lists in the control panel, the table has a search box that filters the rows as you type, a selector for how many rows to show, sortable column headings, and buttons to hide, show and reorder columns (<strong>Reset</strong> restores the default columns).",
+"new": "Like other lists in the control panel, the table has a search box and <strong>Sort by</strong> in the toolbar, loads more rows as you scroll, and lets you show, hide and reorder its columns with <strong>Columns</strong>."
+},
+{
+"op": "text",
+"old": "Use the search box to find a menu. Select the arrow button on a row to open the menu's items",
+"new": "Use the search box to find a menu, and click its name to open its items"
+},
+{
+"op": "text",
+"old": "Do not delete an activated theme; pages that rely on it would lose their styling until you activate another one.",
+"new": "The theme that is live on the site cannot be deleted; activate another one first."
+},
+{
+"op": "text",
+"old": "The <a href=\"/design#page_designer\">Page Designer</a> has a <strong>The System Tags</strong> help window that lists all of them.",
+"new": "The two tables below list all of them."
+},
+{
+"op": "text",
+"old": "Page Designer",
+"new": "Edit Layout"
+},
+{
+"op": "text",
+"old": "Edit Design File",
+"new": "Editing a design file"
+},
+{
+"op": "part-replace",
+"arg": [
+"styles-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"styles-menu\">Where to find the design screens</h3><p>Click <strong>Page Design Studio</strong> in the main menu. The panel that opens starts with the studio itself, its templates, translations, experiments and bundles; the classic design screens stand further down, under <strong>Other</strong>:</p><ul><li><span><strong>Page Styles</strong>, <strong>Create Page Style</strong> and <strong>Import My Site</strong></span></li><li><span><strong>All Themes</strong> and <strong>Create Theme</strong></span></li><li><span><strong>All Design Files</strong>, <strong>Upload Design Files</strong> and <strong>Import ZIP File</strong></span></li><li><span><strong>Find And Replace</strong> and <strong>Mass Edit</strong></span></li><li><span><strong>All Menus</strong> and <strong>Create Menu</strong></span></li><li><span><strong>All Common Regions</strong>, <strong>All Designer Regions</strong>, <strong>All Login Regions</strong>, <strong>All Ad Regions</strong> (when ads are enabled) and <strong>All Dynamic Regions</strong> (administrators, when dynamic regions are enabled), each with its <strong>Create</strong> item</span></li><li><span><strong>Ads</strong> and <strong>Create Ad</strong></span></li><li><span><strong>Migration</strong> (administrators, when migration is enabled)</span></li></ul><p>The search at the top of the panel (<code>Ctrl</code> + <code>K</code>) finds the same screens by name, which is often quicker: type \"menus\", \"themes\" or \"mass edit\".</p>",
+"ids": [
+"styles-menu"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"styles-modify-delete"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"styles-modify-delete\">Modifying and deleting page styles</h3><p>Click a style's name to edit it. To delete styles, click a row, add others with <code>Ctrl</code> or a whole run with <code>Shift</code>, and choose <strong>Delete Selected</strong> in the bar that appears above the rows. A style that is used by a folder or page, as a desktop or mobile style, is never deleted; Pinegrap keeps it and tells you how many styles were preserved. Assign another style to those folders and pages first. The others go to the <strong>Recycle Bin</strong> of the File Manager, where <strong>Restore</strong> brings a style back with its settings (see <a href=\"/folders#recycle-bin\">Recycle Bin</a>).</p><div class=\"alert theme-warning my-6\" role=\"note\"><p class=\"mb-0\">Take care when you change or delete page styles, themes and design files. A mistake can make the site unusable. Changes cannot be undone; only a deleted page style can be restored from the Recycle Bin.</p></div><p><strong>Move to the Page Design Studio</strong>, in the toolbar, turns classic styles into designs you edit visually. <strong>Open in the Page Design Studio</strong> on a row does the same for one style. Both show a dry run first: what becomes editable, what stays code, and nothing is written until you press <strong>Convert</strong>. See <a href=\"/visual-page-editor-cont#classic-styles\">Classic styles</a>.</p>",
+"ids": [
+"styles-modify-delete"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-custom-style-editor"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-custom-style-editor\">The code editor</h3><p>The HTML field is a code editor with line numbers, syntax highlighting, matching-tag highlighting, and automatic closing of tags and brackets. Press <code>Ctrl</code> + <code>Space</code> for suggestions and <code>F11</code> to edit full screen (<code>Esc</code> leaves full screen). <strong>Format code</strong> tidies the indentation and <strong>Minimap</strong> shows or hides the small overview at the side. <code>Tab</code> indents; to leave the field with the keyboard, press <code>Ctrl</code> + <code>M</code> first and <code>Tab</code> then moves to the next field. The editor follows the light or dark look of the control panel. The same editor is used for regions, themes and design files throughout this area.</p>",
+"ids": [
+"create-edit-custom-style-editor"
+]
+},
+{
+"op": "section-replace",
+"arg": [
+"page_designer"
+],
+"id": "page_designer",
+"title": "Edit Layout",
+"html": "<section id=\"page_designer\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Edit Layout</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>A page with an interactive page type (a form, a catalog, a shopping cart and so on) can draw that feature with Pinegrap's own layout or with one you write. The second is a PHP file of its own for that page, and this is where you edit it. The Page Designer that used to hold this editor is gone; page styles, regions and design files are now edited each on its own screen.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"page_designer-open\">Opening it</h3><ul><li><span>Set the page's <strong>Layout Type</strong> to <strong>Custom</strong> in its properties first. <strong>Edit Layout</strong> then appears there, and on the page's list of form fields.</span></li><li><span>On a page that wears a visual design, the same button opens the <a href=\"/visual-page-editor\">Page Design Studio</a> with the layout in a code tab, so you see the page next to it. <code>Ctrl</code> + <code>G</code> (<code>⌘</code> + <code>G</code> on a Mac) takes you there from the page itself.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"page_designer-workspace\">The screen</h3><p>The <strong>Layout (PHP)</strong> field is the whole file in the <a href=\"/design#create-edit-custom-style-editor\">code editor</a>. A <strong>Summary</strong> beside it names the page, its page type, its style, the layout file and who can see the page.</p><ul><li><span><strong>Save</strong> writes the file. From then on the page keeps your layout, and a field you add to the form later does not show up in it by itself; the field screens warn you about that.</span></li><li><span><strong>Regenerate layout</strong> puts a fresh copy of Pinegrap's own layout, with the form's present fields, into the editor. Nothing is saved until you press <strong>Save</strong>. Saving it unchanged hands the page back to the automatic layout, which follows the fields again.</span></li></ul><div class=\"alert theme-warning my-6\" role=\"note\"><p class=\"mb-0\">A layout is PHP and runs on your server. Copy the code somewhere before a larger change; there is no undo after saving.</p></div></section>"
+},
+{
+"op": "part-replace",
+"arg": [
+"design-files-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"design-files-list\">The list</h3><p>Each row shows the <strong>Name</strong>, a <strong>Thumbnail</strong> for images, <strong>Type</strong>, <strong>Size</strong>, <strong>Optimized</strong>, <strong>Folder</strong>, <strong>Description</strong> and <strong>Last Modified</strong>. Files in archived folders are shown in italics. Use the search box to find a file, and <strong>Sort by</strong> to change the order.</p><p>Click a name to open the file's window (<a href=\"/design#edit-design-file\">Editing a design file</a>). Images that are not optimized yet have a button for it in the <strong>Action</strong> column, if the server has an image library.</p><p>Click <strong>Upload File</strong> in the toolbar to add files (<a href=\"/design#upload-design-files\">Upload Design Files</a>).</p>",
+"ids": [
+"design-files-list"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"design-files-modify-delete"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"design-files-modify-delete\">Modifying and deleting design files</h3><p>Select the files you want to change by clicking their rows (<code>Ctrl</code> adds one, <code>Shift</code> a whole run, <strong>Select all</strong> takes everything the list shows), then use the bar above the rows:</p><ul><li><span><strong>Modify Selected</strong> opens a small window where you can move the files to another <strong>Folder</strong>, change whether they are <strong>Design</strong> files, and optimize images (compress only, or compress and shrink large images). Leave an option unselected to keep it as it is.</span></li><li><span><strong>Delete Selected</strong> deletes the files permanently. The theme that is live on the site is kept, and you are told so.</span></li></ul><div class=\"alert theme-warning my-6\" role=\"note\"><p class=\"mb-0\">Moving a file to another folder changes who can load it; a public file can become unreachable or a private one public. Files deleted here do not go to the Recycle Bin. To be able to take it back, delete the file in the <a href=\"/folders#recycle-bin\">File Manager</a> instead.</p></div>",
+"ids": [
+"design-files-modify-delete"
+]
+},
+{
+"op": "section-replace",
+"arg": [
+"edit-design-file"
+],
+"id": "edit-design-file",
+"title": "Editing a design file",
+"html": "<section id=\"edit-design-file\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Editing a design file</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span></p><p>A design file opens in the same window as every other file in the File Manager, with a few things only designers see. Click its name on <a href=\"/design#design-files\">All Design Files</a>, or open it in the File Manager. The name at the top is also the file's address; the window, its preview and its tools are described under <a href=\"/files#edit-file\">Edit File</a>.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Folder</strong></span></td><td data-cell=\"Description\">The folder whose access control decides who can load the file.</td></tr><tr><td data-cell=\"Field\"><span><strong>File Description / Photo Gallery Caption</strong></span></td><td data-cell=\"Description\">A description of the file.</td></tr><tr><td data-cell=\"Field\"><span><strong>Design File</strong></span></td><td data-cell=\"Description\">Marks the file as a design file, managed by designers only. Turn it off to make it an ordinary file that content editors can use.</td></tr><tr><td data-cell=\"Field\"><span><strong>Theme</strong></span></td><td data-cell=\"Description\"><span>CSS files only. Lists the file on <a href=\"/design#themes\">All Themes</a> and in the theme preview. Leave it off for CSS files that are not meant to be themes. System themes are always themes, so the switch cannot be changed for them.</span></td></tr></tbody></table></div><p>If you rename the file, every link and reference to it in your page styles has to follow. The window offers a redirect from the old address, which keeps links from outside working.</p><p>Text files have an edit button at the top of the window that opens the code editor:</p><ul><li><span><strong>Edit CSS</strong> for CSS files (<a href=\"/design#edit-theme-css\">Edit CSS</a>), or <strong>Edit Theme</strong> for system themes (<a href=\"/design#theme-designer\">Theme Designer</a>).</span></li><li><span><strong>Edit JavaScript</strong> for JavaScript files (<a href=\"/design#edit-javascript\">Edit JavaScript</a>).</span></li><li><span><strong>Edit JSON</strong>, <strong>Edit TXT</strong>, <strong>Edit SVG</strong> or <strong>Edit XML</strong> for those file types. These editors work like Edit JavaScript, with <strong>Save &amp; Return</strong>, <strong>Save</strong> and <strong>Duplicate</strong>.</span></li></ul></section>"
+}
+]
+}
