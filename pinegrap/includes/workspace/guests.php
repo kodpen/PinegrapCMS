@@ -1548,6 +1548,8 @@ function ws_guest_agent_gone($row)
  */
 function ws_guest_agent_times()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
     return array_map(function ($app) {
         return isset($app['eras']) ? ws_agent_times($app['eras']) : array(array(0, 0));
     }, ws_guest_agent_apps());
