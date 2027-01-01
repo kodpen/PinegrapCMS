@@ -73,6 +73,7 @@ function db_value($sql) {
 	if (strpos($sql, 'SELECT order_id FROM subscriptions') === 0) { return $world['row']['order_id'] ?? null; }
 	if (strpos($sql, 'SELECT PRODUCT_NAME') === 0) { return 'Coffee box'; }
 	if (strpos($sql, 'SELECT order_number') === 0) { return 'R-1042'; }
+	if (strpos($sql, 'SELECT status FROM orders') === 0) { return 'complete'; }
 	if (strpos($sql, 'SELECT user.user_email') === 0) { return $world['card']['user_email'] ?? null; }
 	if (strpos($sql, 'SELECT orders.id FROM orders WHERE') === 0) { return $world['empty'] ? null : 7; }
 	if (strpos($sql, 'SELECT id FROM email_campaigns') === 0) { return $world['called_off'] ? 1 : null; }

@@ -106,7 +106,7 @@ function pg_whatsapp_enqueue($number, $template, $more) { $GLOBALS['queued'] = $
 // Flows.
 function ws_flow_run_context($run) { return array(); }
 function ws_flow_mail_person_source($type, $id, $context) { return array($type, $id); }
-function ws_flow_reservation_over_line($context, $id) { return ''; }
+function ws_flow_reservation_over_line($context, $run = array()) { return ''; }
 function ws_flow_address_held_line($context) { return ''; }
 function ws_rights_for_id($id) { return array(); }
 function ws_can_read_channel($rights, $channel) { return true; }
