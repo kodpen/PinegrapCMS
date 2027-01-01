@@ -1,7 +1,7 @@
 ---
 name: legacy-move-own-changes
-description: What the bulk move changes on a page whose type it does not convert: the div around page region content, bare text as a span, line breaks between menu items, the srcset rounding; pages, sizes, how measured
-module: legacy_to_designer_run, designer_region_import
+description: What the bulk move changes on a page whose type it does not convert: a div around content, text as a span, line breaks in menus, srcset rounding; pages and sizes
+module: legacy_to_designer_run
 ---
 
 ## How many pages change?
