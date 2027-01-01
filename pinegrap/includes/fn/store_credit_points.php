@@ -647,15 +647,18 @@ function pg_credit_points_units_asked($order_id, $units = null)
 /**
  * The quantities of an order's lines its refunds gave back, by returns (one
  * closed after its refund included) and by lines on the order screen, and
- * the notes of the order screen's refunds by lines that took points back.
+ * the notes of the order screen's refunds by lines that took points back. A
+ * return that waits for its refund's answer gave nothing back yet
+ * (pg_order_rights_lines_counted()).
  *
  * @param int $order_id
  * @return array  returned (order item id => quantity), notes
  */
 function pg_credit_points_order_refunded($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
     $order_id = (int) $order_id;
-    $returned = pg_credit_points_units_back(pg_credit_points_lines_counted($order_id));
+    $returned = pg_credit_points_units_back(pg_order_rights_lines_counted($order_id));
 
     foreach (pg_credit_points_units_asked($order_id) as $item_id => $units) {
         $returned[(int) $item_id] = ($returned[(int) $item_id] ?? 0) + (int) $units;

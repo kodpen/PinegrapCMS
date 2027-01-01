@@ -234,7 +234,7 @@ function test_event_tickets_order_screen_refund_calls_it()
 	pg_assert_true($call < strpos($view, "lang('The full amount was refunded.')"), 'before the cancellation of an order refunded in full, which frees only the rest');
 
 	$units = pg_test_function_source('pg_event_tickets_refunded_units');
-	pg_assert_contains('pg_credit_points_lines_counted($order_id)', $units, 'a later cancel reads the noted lines too');
+	pg_assert_contains('pg_order_rights_lines_counted($order_id)', $units, 'a later cancel reads the noted lines too');
 }
 
 function test_event_tickets_return_pick_the_named_ones()

@@ -525,13 +525,20 @@ function pg_refund_attempt_cards_back(array $attempt)
 // The attempt ends and nothing is booked; a return goes back to where it was.
 function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $how)
 {
+    // A cancellation at this moment reads the attempt and the return together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock = ($kind === 'return') ? pg_order_rights_lock((int) $attempt['order_id']) : function () {};
+
     if (!pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(false, $how), pg_refund_attempt_settled_fields($how))) {
+        $unlock();
+
         return false;
     }
 
     if ($kind === 'return') {
         $freed = pg_refund_attempt_details($attempt)['freed'];
         pg_return_refund_undone((int) $attempt['return_id'], $freed);
+        $unlock();
 
         if (!$freed && ((string) $order['status'] === 'cancelled')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');

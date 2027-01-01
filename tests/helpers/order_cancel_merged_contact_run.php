@@ -83,6 +83,7 @@ function pg_returns_ready() { return true; }
 function pg_return_kept_shares($order_id, $return_id) { return array(); }
 function pg_return_later_steps($order_id, $return_id) { return array(); }
 function pg_credit_ready() { return false; }
+function pg_refund_attempt_open($order_id) { return null; }
 function pg_config_text($name) { return ''; }
 function pg_config_text_save($name, $value) { return true; }
 function pg_credit_points_settings() { return array('points' => 0, 'rate' => 0); }
@@ -106,7 +107,7 @@ function pg_order_item_preorder_ready() { return true; }
 // mysqli asks the stand-in; the modules are all here, so none is loaded again.
 $code = '';
 
-foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
+foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'event_tickets', 'courses', 'courses_admin') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 	$code .= is_file($path) ? preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents($path))) . "\n" : '';
 }
