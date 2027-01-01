@@ -760,6 +760,7 @@
 - law-office-seams-hunt.md: Second bug hunt of a law office (2026-12-29, #23168), form to invoices, signatures, guest, calls, erasure: one fault fixed, what read clean and what was not tried
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
+- leave-given-twice.md: A leave over days the person is away on already is refused (every writer, same words), and the inbox line about a removed or shortened leave names only the days that became free [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
 - licence-card-allowance-hunt.md: Bug hunt of the licence card and the Pinegrap AI allowance of the day (#23921): six faults fixed (old key's hold, ended campaign, half answer, count of yesterday), what read clean, what was left
