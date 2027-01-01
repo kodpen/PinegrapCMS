@@ -530,3 +530,27 @@ function test_privacy_rule_orders_leaves_an_order_that_waits_for_its_invoice()
 	pg_assert_true(($asks !== false) && ($asks < (int) strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'before the rule decides');
 	pg_assert_same('invoice', pg_privacy_rule_skip_reason(array('invoice' => 1)), 'the reason staff read');
 }
+
+// A rule with more records than a night takes ran alone, night after night:
+// contacts came first in the list, and the Amazon orders never had a turn.
+function test_privacy_rules_share_the_night()
+{
+	$now = mktime(1, 0, 0, 1, 2, 2027);
+	$on = array('on' => true, 'period' => 1, 'approved_at' => 5);
+	$rules = array('contacts' => $on, 'orders' => $on, 'amazon_orders' => $on, 'chats' => array('on' => false) + $on) + pg_privacy_rules_normalise(array());
+	$state = array_fill_keys(array_keys(pg_privacy_rules_catalogue()), array('last_run_at' => 0, 'started_at' => 0));
+	$state['contacts']['started_at'] = $now - 3 * 86400;
+
+	pg_assert_same(array('orders', 'amazon_orders', 'contacts'), pg_privacy_rules_turns($rules, $state, $now), 'those that begin first, the one under way last');
+
+	$state['orders']['last_run_at'] = $now - 3600;
+	pg_assert_same(array('amazon_orders', 'contacts'), pg_privacy_rules_turns($rules, $state, $now), 'one that ran tonight has no turn');
+
+	pg_assert_same(102.5, pg_privacy_rule_turn_end(100.0, 105.0, 2), 'half of the time is left for the other');
+	pg_assert_same(105.0, pg_privacy_rule_turn_end(102.5, 105.0, 1), 'the last one has all that is left');
+	pg_assert_same(106.0, pg_privacy_rule_turn_end(106.0, 105.0, 2), 'no time is left');
+
+	$run = pg_test_function_source('pg_privacy_rules_run');
+	pg_assert_contains('foreach ($turns as $turn => $key)', $run, 'the pass goes by turns');
+	pg_assert_contains('while (!$through && (microtime(true) < $turn_end))', $run, 'and ends each one');
+}

@@ -1336,6 +1336,44 @@ function pg_privacy_rule_due(array $rule, array $state, $interval, $now)
 }
 
 /**
+ * The rules that are due, in the order a call goes through them: those that
+ * begin a pass first, as most are soon done, then those under way, so what
+ * the short ones leave of the time goes to the long ones. Pure.
+ *
+ * @param array $rules  pg_privacy_rules()
+ * @param array $state  pg_privacy_rules_state()
+ * @param int   $now
+ * @return string[] rule keys
+ */
+function pg_privacy_rules_turns(array $rules, array $state, $now)
+{
+    $turns = array(array(), array());
+
+    foreach (array_keys(pg_privacy_rules_catalogue()) as $key) {
+        if (pg_privacy_rule_due($rules[$key], $state[$key], $rules['interval'], $now)) {
+            $turns[empty($state[$key]['started_at']) ? 0 : 1][] = $key;
+        }
+    }
+
+    return array_merge($turns[0], $turns[1]);
+}
+
+/**
+ * When a rule's turn ends: an even part of the time left for it and the
+ * rules after it. A rule with more records than one night takes would else
+ * keep those behind it from ever running. Pure.
+ *
+ * @param float $from      when its turn begins
+ * @param float $deadline  when the call ends
+ * @param int   $left      the rules not run yet, this one among them
+ * @return float
+ */
+function pg_privacy_rule_turn_end($from, $deadline, $left)
+{
+    return $from + max(0, $deadline - $from) / max(1, (int) $left);
+}
+
+/**
  * Whether it is night in the site's time zone: the rules pass runs between
  * midnight and six. Pure.
  *
@@ -2124,7 +2162,8 @@ function pg_privacy_rules_due($now = null)
 
 /**
  * The nightly rules pass: each rule due goes through its rows in slices,
- * from the last id done, within the time budget; a pass that reaches its
+ * from the last id done, within its part of the time budget
+ * (pg_privacy_rules_turns(), pg_privacy_rule_turn_end()); a pass that reaches its
  * end writes its audit line (pg_privacy_rule_audit_entry()) and the time.
  * The Data table rows this call deleted get one Site Log line, so do a
  * finished run's customer conversations, by kind, and a rule whose sections
@@ -2150,22 +2189,26 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
     pg_contact_left_behind_batch(true);
 
-    foreach (pg_privacy_rules_catalogue() as $key => $spec) {
+    $catalogue = pg_privacy_rules_catalogue();
+    $turns = pg_privacy_rules_turns($rules, $state, $now);
+
+    foreach (array_keys($catalogue) as $key) {
+        if ($state[$key]['started_at'] && (!$rules[$key]['on'] || !$rules[$key]['approved_at'])) {
+            $state[$key] = array_merge($state[$key], array('started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts()));
+            pg_config_text_save('privacy_rules_state', json_encode($state));
+        }
+    }
+
+    foreach ($turns as $turn => $key) {
+        $spec = $catalogue[$key];
         $rule = $rules[$key];
         $st = $state[$key];
-
-        if (!pg_privacy_rule_due($rule, $st, $rules['interval'], $now)) {
-            if ($st['started_at'] && (!$rule['on'] || !$rule['approved_at'])) {
-                $state[$key] = array_merge($st, array('started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts()));
-                pg_config_text_save('privacy_rules_state', json_encode($state));
-            }
-
-            continue;
-        }
 
         if (microtime(true) >= $deadline) {
             break;
         }
+
+        $turn_end = pg_privacy_rule_turn_end(microtime(true), $deadline, count($turns) - $turn);
 
         if (!$st['started_at']) {
             $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
@@ -2176,13 +2219,15 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
         $done[$key] = pg_privacy_rule_counts();
         $unfinished = 0;
         $through = ($where === '');
+        $moved = false;
 
-        while (!$through && (microtime(true) < $deadline)) {
+        while (!$through && (microtime(true) < $turn_end)) {
             $ids = db_values("SELECT id FROM `" . $spec['table'] . "` WHERE (id > '" . (int) $st['cursor'] . "') AND " . $where . " ORDER BY id LIMIT " . (int) $limits['slice']);
             $through = (count($ids) < $limits['slice']);
 
             foreach ($ids as $id) {
-                if (microtime(true) >= $deadline) {
+                // One record a turn at least: finding them may take the turn.
+                if ($moved && (microtime(true) >= $turn_end)) {
                     $through = false;
                     break;
                 }
@@ -2205,6 +2250,7 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
                 $done[$key] = pg_privacy_rule_counts_add($done[$key], $one);
                 $wtables = pg_privacy_rule_wtables_add($wtables, isset($one['wtables']) ? $one['wtables'] : array());
                 $st['cursor'] = (int) $id;
+                $moved = true;
             }
         }
 
