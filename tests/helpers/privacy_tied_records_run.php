@@ -279,12 +279,31 @@ function of_number(array $input)
 	);
 }
 
-$got = array('bora' => taken(array('contact_id' => 2)), 'by_address' => taken(array('email' => 'line@example.com')), 'ayla' => taken(array('contact_id' => 1)));
 /** The key of a name, as the form of its tick sends it. */
 function tick($name)
 {
 	return array('n' . substr(hash('sha256', pg_privacy_name_fold($name)), 0, 24));
 }
+
+// Ayla's contact and account have another address and number today: records
+// of hers say that those of Bora were not his alone.
+$all = array('people' => tick('Bora Ak'), 'address_only' => true, 'number_only' => true);
+$got = array(
+	'bora_unsaid' => taken(array('contact_id' => 2)),
+	'bora_named'  => taken(array('contact_id' => 2, 'people' => tick('Bora Ak'))),
+	'bora'        => taken(array('contact_id' => 2) + $all),
+	'by_address'  => taken(array('email' => 'line@example.com') + $all),
+	'ayla'        => taken(array('contact_id' => 1)),
+	'ayla_all'    => taken(array('contact_id' => 1, 'number_only' => true)),
+	'bora_names'  => array_map(function ($one) { return array($one['name'], $one['contact_ids'], !empty($one['tied'])); }, array_values(pg_privacy_export_find(array('contact_id' => 2))['people']['people'] ?? array())),
+	'bora_number' => array_intersect_key(pg_privacy_export_find(array('contact_id' => 2))['number'] ?? array(), array('shared' => 1, 'ticked' => 1)),
+	'signs'       => array(
+		'own_name' => pg_privacy_tied_signs(array(array('value' => 'v', 'contact_id' => 1, 'user_id' => 9, 'name' => 'BORA  ak')), array('bora ak')),
+		'contact'  => array_column(pg_privacy_tied_signs(array(array('value' => 'v', 'contact_id' => 1, 'user_id' => 0, 'name' => '')), array('bora ak')), 'name'),
+		'account'  => array_column(pg_privacy_tied_signs(array(array('value' => 'v', 'contact_id' => 0, 'user_id' => 9, 'name' => '')), array('bora ak')), 'name'),
+		'same'     => pg_privacy_tied_signs(array(array('value' => 'v', 'contact_id' => 1, 'user_id' => 0, 'name' => '')), array('ayla kaya')),
+	),
+);
 
 $got['name'] = array(
 	'not_said' => taken(array('contact_id' => 4), 'orders'),
@@ -296,7 +315,7 @@ $got['name'] = array(
 );
 $got['lines'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_contact_lines') ? pg_privacy_tied_contact_lines(array('line@example.com'), array(2)) : array();
 $got['accounts'] = function_exists(__NAMESPACE__ . '\\pg_privacy_tied_accounts')
-	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2))), 'emails' => array('line@example.com'))) : array();
+	? pg_privacy_tied_accounts(array('meant' => pg_privacy_whose(pg_privacy_export_find(array('contact_id' => 2) + $all)), 'emails' => array('line@example.com'))) : array();
 /** The Workspace conversations a number finds, and what is said of the rest. */
 function of_talks(array $input)
 {
@@ -455,7 +474,7 @@ $got['waiting'] = array(
 	'berk_ticked' => waiting(array('contact_id' => 31, 'people' => tick('Berk Su'), 'address_only' => true, 'number_only' => true), array('Berk Su'), $events),
 	'ayse'        => waiting(array('contact_id' => 32, 'people' => tick('Ayşe Er')), array('Ayşe Er'), $events),
 	'ayse_ticked' => waiting(array('contact_id' => 32, 'people' => tick('Ayşe Er'), 'address_only' => true, 'number_only' => true), array('Ayşe Er'), $events),
-	'can'         => waiting(array('contact_id' => 33), array('Can Tan'), $events),
+	'can'         => waiting(array('contact_id' => 33, 'people' => tick('Can Tan'), 'address_only' => true, 'number_only' => true), array('Can Tan'), $events),
 	'lale'        => waiting(array('contact_id' => 35), array('Lale Ak'), $events),
 	'lale_ticked' => waiting(array('contact_id' => 35, 'number_only' => true), array('Lale Ak'), $events),
 );

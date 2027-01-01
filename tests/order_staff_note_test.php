@@ -126,7 +126,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 	$staff = array(
 		'edit_order_staff_note.php', 'get_help_url.php', 'view_order.php',
 		'includes/api/resources/orders.php', 'includes/api/schema.php',
-		'includes/fn/order_export.php', 'includes/fn/order_staff_note.php', 'includes/fn/output.php', 'includes/fn/privacy.php',
+		'includes/fn/order_export.php', 'includes/fn/order_staff_note.php', 'includes/fn/output.php', 'includes/fn/privacy.php', 'includes/fn/privacy_ws_records.php',
 		// Writes why the goods are exchanged on the order it makes.
 		'includes/fn/return_exchange_press.php',
 		'includes/migrations/2026.11.0.php',

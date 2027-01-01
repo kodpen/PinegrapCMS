@@ -822,6 +822,13 @@ function pg_privacy_people_narrow(array $found, array $seed, array $input, $kept
         $people = pg_privacy_merged_people($people, $found['merged'], $found['users']);
     }
 
+    foreach ($people['people'] as $key => $person) {
+        // One who has a contact or an account, with another address now.
+        if (!$person['contact_ids'] && !$person['user_ids'] && !empty($names[pg_privacy_name_fold($person['name'])]['tied'])) {
+            $people['people'][$key]['tied'] = true;
+        }
+    }
+
     $people += array('kept' => $kept);
     $meant = pg_privacy_people_choice($people, $input['people'] ?? null, !empty($input['address_only']));
     $choose = ($meant === null);
@@ -925,7 +932,7 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
             $notes[] = lang('Contact');
         }
 
-        $html .= $row('people[]', (string) $key, in_array((string) $key, $ticked, true), $person['name'], implode(' · ', $notes ?: array(lang('Named on a record, without a contact'))));
+        $html .= $row('people[]', (string) $key, in_array((string) $key, $ticked, true), $person['name'], implode(' · ', $notes ?: array(!empty($person['tied']) ? lang('Has a record of this address') : lang('Named on a record, without a contact'))));
     }
 
     $kept = $people['kept'] ?? null;
