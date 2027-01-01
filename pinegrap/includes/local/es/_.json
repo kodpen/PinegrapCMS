@@ -3934,6 +3934,7 @@
     "{var:1}, next charge on {var:2}.": "{var:1}, próximo cobro el {var:2}.",
     "{var:1}, on Claude's proposal": "{var:1}, a propuesta de Claude",
     "{var:1}, once for every full quantity": "{var:1}, una vez por cada cantidad completa",
+    "{var:1}, one widget with {var:2}": "{var:1}, mismo widget que {var:2}",
     "{var:1}, only the new records": "{var:1}, solo los registros nuevos",
     "{var:1}, opted in {var:2}": "{var:1}, con consentimiento {var:2}",
     "{var:1}, paused.": "{var:1}, en pausa.",

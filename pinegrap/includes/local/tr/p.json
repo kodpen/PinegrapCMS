@@ -350,6 +350,7 @@
     "Pages with SEO problems": "SEO sorunu olan sayfalar",
     "Pages with a classic part": "Klasik parçası olan sayfalar",
     "Pages with a custom layout": "Özel yerleşimli sayfalar",
+    "Pages with one widget open together. To open only one, first choose \"Make a copy for this page\" on its widget.": "Aynı widget'ı kullanan sayfalar birlikte açılır. Yalnız birini açmak için önce widget'ında \"Bu sayfa için kopya oluştur\" seçin.",
     "Pages you cannot open: {var:1}": "Açamadığınız sayfalar: {var:1}",
     "Pages you choose appear here.": "Seçtiğiniz sayfalar burada görünür.",
     "Pages you want": "İstediğiniz sayfalar",

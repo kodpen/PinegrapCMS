@@ -3934,6 +3934,7 @@
     "{var:1}, next charge on {var:2}.": "{var:1}, sonraki tahsilat {var:2}.",
     "{var:1}, on Claude's proposal": "{var:1}, Claude'un önerisiyle",
     "{var:1}, once for every full quantity": "{var:1}, her tam adet için bir kez",
+    "{var:1}, one widget with {var:2}": "{var:1}, {var:2} ile aynı widget",
     "{var:1}, only the new records": "{var:1}, yalnız yeni kayıtlar",
     "{var:1}, opted in {var:2}": "{var:1}, izinli {var:2}",
     "{var:1}, paused.": "{var:1}, duraklatıldı.",
