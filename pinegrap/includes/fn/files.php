@@ -181,6 +181,27 @@ function pg_file_name_free_of($name, $is_taken, $limit = 1000)
     return '';
 }
 
+// The name a new file is stored under: get_unique_name(), which reads the
+// records and the web root, and a look at the files directory itself. A file
+// there with no record (left by a request that died, a restored database or a
+// hand copy) holds its name as well: a door that refuses to write over it
+// failed on every try, and one that does not wrote over it. '' when $limit
+// names in a row were held.
+function pg_file_name_free($name, $limit = 1000)
+{
+    for ($i = 0; $i < $limit; $i++) {
+        $name = get_unique_name(array('name' => $name, 'type' => 'file'));
+
+        if (!file_exists(FILE_DIRECTORY_PATH . '/' . $name)) {
+            return $name;
+        }
+
+        $name = pg_file_unique_suffix_name($name);
+    }
+
+    return '';
+}
+
 // Reduce a string to characters that survive a round trip through a URL.
 //
 // A file whose name is not ASCII cannot be opened on an IIS install. Measured

@@ -3603,13 +3603,13 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     $stored_name = function_exists('prepare_file_name') ? prepare_file_name($original_name) : preg_replace('/[^A-Za-z0-9._-]/', '_', $original_name);
 
-    if (function_exists('get_unique_name')) {
-        $stored_name = get_unique_name(array('name' => $stored_name, 'type' => 'file'));
+    if (function_exists('pg_file_name_free')) {
+        $stored_name = pg_file_name_free($stored_name);
     }
 
     $path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($path) || !pg_photo_write_new($path, $binary)) {
+    if (($stored_name === '') || file_exists($path) || !pg_photo_write_new($path, $binary)) {
         return $fail(lang('The file could not be saved.'));
     }
 
@@ -3640,15 +3640,16 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
         }
     }
 
-    db("INSERT INTO files (name, folder, type, size, user, design, optimized, timestamp)
-        VALUES ('" . e($stored_name) . "', '" . $folder_id . "', '" . e($extension) . "', '" . (int) filesize($path) . "',
-            '" . (int) $viewer['id'] . "', '0', '0', UNIX_TIMESTAMP())");
-
-    $file_id = (int) mysqli_insert_id(db::$con);
+    // Takes the file back when its record cannot be written.
+    $file_id = pg_file_record_new($path, $stored_name, $extension, array(
+        'folder'    => (int) $folder_id,
+        'size'      => (int) filesize($path),
+        'user'      => (int) $viewer['id'],
+        'design'    => '0',
+        'optimized' => '0',
+    ));
 
     if ($file_id <= 0) {
-        @unlink($path);
-
         return $fail(lang('The file could not be saved.'));
     }
 

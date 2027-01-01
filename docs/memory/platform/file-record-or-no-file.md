@@ -16,6 +16,7 @@ module: files
 - The File Manager's own upload (`handle_upload.php`), a folder paste (`pg_explorer_copy_folder()`), the copy an SVG conversion makes in the file window (`handle_file_window.php`) and the API's `POST /files`. A folder paste names the file it could not record and goes on with the rest.
 - The person reads `pg_file_not_recorded_message($name)`: the file was not saved, the database could not store its record. The API answers it as 500 `server_error`.
 - Before, a failed INSERT there ended the request with "Query failed." and the file stayed on the disk with no record.
+- Also a channel's and a note's file (`ws_store_file_in()`, `ws_note_file_store_bytes()`); a file left without a record no longer stops its name: `api/api-file-form-part-write.md`.
 
 ## What if the connection is lost while a picture is worked on?
 - The File Manager's upload and the API's call `pg_db_guard_wait_back(20)` after the image work: a closed connection is opened again and the upload goes on; when the database stays away the file is removed.
