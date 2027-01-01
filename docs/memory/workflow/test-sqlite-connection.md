@@ -13,6 +13,9 @@ description: How a test opens an SQLite database with functions of its own (IF, 
 - PHP 8.5 deprecates it for `Pdo\Sqlite::createFunction()`, a class PHP has from 8.4. CI runs 8.6: called in a test the notice is an error, in a script of `pg_test_php_run()` it stands before the JSON and the result is lost; a script whose error output nobody reads passes. PHP 8.3 says nothing, so the suite passed before the push and CI was red (7 of 15 red test runs in December 2026).
 - `tools/deprecated_calls.php` refuses it now before the push, in a string of code too. A call within 12 lines under its new name (an `if` on the class) is let through.
 
+## How does a stand-in roll back a transaction?
+- By the statement itself, in a `try`: `$pdo->exec('ROLLBACK')`. `$pdo->inTransaction()` answers false on PHP 7.1 for a transaction begun with `exec('BEGIN')`, so a stand-in that asks it first rolls nothing back there, and passes on 8.6 (#24360's test, red only in the train's PHP 7.1 job).
+
 ## What can the text not show?
 - `null` as an array offset (8.5), an unknown zone name: `US/Alaska` is missing where the time zone database has no legacy links, which is right in a test that passes such a list in.
 

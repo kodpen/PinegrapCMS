@@ -44,7 +44,8 @@ foreach (array(
 	"CREATE TABLE log (line TEXT)",
 ) as $sql) { $pdo->exec($sql); }
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
-function db_q($sql) { return ($GLOBALS["pdo"]->inTransaction()) ? $GLOBALS["pdo"]->exec($sql) : true; }
+// PHP 7.1 does not see a transaction begun by a statement (inTransaction()), so the database says whether one is open.
+function db_q($sql) { try { return $GLOBALS["pdo"]->exec($sql) !== false; } catch (PDOException $none_open) { return false; } }
 function log_activity($line, $user = "") { if (!empty($GLOBALS["log_cut"])) { throw new RuntimeException("cut"); } $GLOBALS["pdo"]->prepare("INSERT INTO log VALUES (?)")->execute(array($line)); }
 function pg_page_tree_sql_expr() { return "page.tree"; }
 define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "pinegrap");
