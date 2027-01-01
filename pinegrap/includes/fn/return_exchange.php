@@ -278,8 +278,8 @@ function pg_return_exchange_offers($order_id)
         "SELECT user.user_id AS id, user.user_contact AS contact_id
         FROM orders
         INNER JOIN user ON user.user_id = orders.user_id
-        INNER JOIN contacts_contact_groups_xref AS member ON member.contact_id = user.user_contact
-        INNER JOIN offer_conditions ON (offer_conditions.type = 'contact group') AND (offer_conditions.int_value = member.contact_group_id)
+        INNER JOIN contacts_contact_groups_xref AS in_group ON in_group.contact_id = user.user_contact
+        INNER JOIN offer_conditions ON (offer_conditions.type = 'contact group') AND (offer_conditions.int_value = in_group.contact_group_id)
         INNER JOIN offers ON offers.id = offer_conditions.offer_id
         WHERE (orders.id = '" . (int) $order_id . "') AND (orders.user_id > 0) AND (user.user_contact > 0)
             AND (offers.status = 'enabled') AND (offers.start_date <= '" . $today . "') AND (offers.end_date >= '" . $today . "')
