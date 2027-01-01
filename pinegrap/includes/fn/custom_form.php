@@ -3752,7 +3752,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // A rule in the first shape keeps the first attributes; a rule
             // of conditions is one JSON attribute (pg_cf_rule_attrs()).
             if (isset($cf_rules['required_when']) && empty($row['required']) && $input_type !== 'checkbox' && !$cf_rich) {
-                foreach (pg_cf_rule_attrs($cf_rules['required_when'], $map, 'data-pg-required') as $cf_attr => $cf_val) {
+                foreach (pg_cf_rule_attrs($cf_rules['required_when'], $map, 'data-pg-required', null, empty($row['office_use_only'])) as $cf_attr => $cf_val) {
                     $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
                 }
             }
@@ -3764,7 +3764,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // (custom_form.php drops its value and skips its checks).
             // A condition naming the field itself asks nothing.
             if (isset($cf_rules['shown_when'])) {
-                foreach (pg_cf_rule_attrs($cf_rules['shown_when'], $map, 'data-pg-shown', (string)$field_id) as $cf_attr => $cf_val) {
+                foreach (pg_cf_rule_attrs($cf_rules['shown_when'], $map, 'data-pg-shown', (string)$field_id, empty($row['office_use_only'])) as $cf_attr => $cf_val) {
                     $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
                 }
             }
@@ -3888,7 +3888,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
     // pg_cf_validation_script(), which hides the whole group or step (the
     // step's fieldset takes it over, pg_cf_step_groups()). The server drops
     // the values of its fields (`shown_with`, pg_cf_shown_when_hidden()).
+    // A break's rule was settled by the element around it, below.
     $cf_group_rule = ($tag_lc !== '') ? pg_cf_node_group_rule($tree) : null;
+    if ($cf_group_rule !== null && !pg_cf_is_step_break($tree)) {
+        $cf_group_rule = pg_cf_group_rule_asked($tree, isset($tree['children']) ? $tree['children'] : array(), pg_cf_staff_keys($map));
+    }
     if ($cf_group_rule !== null) {
         $cf_group_attrs = (isset($tree['props']['_attrs']) && is_array($tree['props']['_attrs'])) ? $tree['props']['_attrs'] : array();
         foreach (pg_cf_rule_attrs($cf_group_rule, $map, 'data-pg-group') as $cf_attr => $cf_val) {
@@ -3898,6 +3902,15 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
     }
 
     if (isset($tree['children']) && is_array($tree['children'])) {
+        // What a step holds stands beside its break: "Show this step if" is
+        // settled here, before a field is left out or renamed.
+        foreach ($tree['children'] as $i => $child) {
+            if (!is_array($child) || !isset($child['props']['_cf']['rules']['shown_when']) || !pg_cf_is_step_break($child)) continue;
+            $cf_step_rule = pg_cf_group_rule_asked($child, pg_cf_step_span($tree['children'], $i), pg_cf_staff_keys($map));
+            if ($cf_step_rule === null) unset($tree['children'][$i]['props']['_cf']['rules']['shown_when']);
+            else $tree['children'][$i]['props']['_cf']['rules']['shown_when'] = $cf_step_rule;
+        }
+
         $tree['children'] = pg_cf_reference_choice_nodes(pg_cf_reference_sign_in_nodes($tree['children'], $map), $map);
 
         // Office-use-only fields never appear on the public form. Dropping
@@ -4822,22 +4835,108 @@ function pg_cf_rule_holds($rule, $values)
 /**
  * The field rows a rule's conditions name, in order, each null when that
  * field is gone; a condition naming $self_id (the rule's own field) is
- * gone too when $self_id is given.
+ * gone too when $self_id is given. For a visitor a field only staff see is
+ * as good as gone: with $seen (the rule belongs to a field, a group or a
+ * step visitors see) its row is null as well, so the condition asks nothing
+ * in the browser, in a submission or for the stored record.
  *
  * @param array       $rule
- * @param array       $fields  field rows, each with `id` and `name`
+ * @param array       $fields  field rows, each with `id`, `name` and `office_use_only`
  * @param string|null $self_id
+ * @param bool        $seen
  * @return array
  */
-function pg_cf_rule_field_rows($rule, $fields, $self_id = null)
+function pg_cf_rule_field_rows($rule, $fields, $self_id = null, $seen = false)
 {
     $rows = array();
     foreach (pg_cf_rule_conds($rule)['conds'] as $c) {
         $row = pg_cf_rule_other_field(array('r' => array('field' => isset($c['field']) ? $c['field'] : '')), $fields, 'r');
         if ($row !== null && $self_id !== null && (string)$row['id'] === (string)$self_id) $row = null;
+        if ($row !== null && $seen && !empty($row['office_use_only'])) $row = null;
         $rows[] = $row;
     }
     return $rows;
+}
+
+// The keys (pg_cf_rule_key()) of the fields only staff see, as key => true.
+function pg_cf_staff_keys($fields)
+{
+    $keys = array();
+    foreach ((array)$fields as $f) {
+        if (is_array($f) && isset($f['name']) && !empty($f['office_use_only'])) $keys[pg_cf_rule_key($f['name'])] = true;
+    }
+    return $keys;
+}
+
+// The fields of a design's nodes as key => whether only staff see it, read
+// from the field's first control as _pg_cf_controls() does.
+function _pg_cf_nodes_fields($nodes, $out = array())
+{
+    foreach ((array)$nodes as $n) {
+        if (!is_array($n)) continue;
+        $tag = (isset($n['type'], $n['props']['tag']) && $n['type'] === 'semantic') ? strtolower((string)$n['props']['tag']) : '';
+        if (in_array($tag, array('input', 'select', 'textarea'), true) && !pg_cf_other_is_text($n)) {
+            $a    = _pg_cf_node_attrs($n);
+            $key  = pg_cf_rule_key(pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : ''));
+            $type = ($tag === 'input' && isset($a['type'])) ? strtolower((string)$a['type']) : '';
+            if ($key !== '' && !isset($out[$key]) && !in_array($type, array('submit', 'reset', 'button', 'image'), true)) {
+                $out[$key] = !empty($n['props']['_cf']['office_use_only']);
+            }
+        }
+        if (!empty($n['children']) && is_array($n['children'])) $out = _pg_cf_nodes_fields($n['children'], $out);
+    }
+    return $out;
+}
+
+/**
+ * Whether visitors see a field group or a step: it holds a field they see,
+ * or no field at all. Pure.
+ *
+ * @param array $nodes what the group or the step holds
+ * @param array $staff pg_cf_staff_keys() of the form
+ * @return bool
+ */
+function pg_cf_nodes_seen($nodes, $staff)
+{
+    $keys = array_keys(_pg_cf_nodes_fields($nodes));
+    foreach ($keys as $key) {
+        if (!isset($staff[$key])) return true;
+    }
+    return empty($keys);
+}
+
+/**
+ * The "Show this … if" rule of a field group or a step break
+ * (pg_cf_node_group_rule()) as it is asked: for one visitors see without
+ * its conditions on fields only staff see. Null when none is left. Pure.
+ *
+ * @param array $node
+ * @param array $holds what the group or the step holds
+ * @param array $staff pg_cf_staff_keys() of the form
+ * @return array|null
+ */
+function pg_cf_group_rule_asked($node, $holds, $staff)
+{
+    $rule = pg_cf_node_group_rule($node);
+    if ($rule === null || empty($staff) || !pg_cf_nodes_seen($holds, $staff)) return $rule;
+    $rule['conds'] = array_values(array_filter($rule['conds'], function ($c) use ($staff) {
+        return !isset($staff[pg_cf_rule_key($c['field'])]);
+    }));
+    return empty($rule['conds']) ? null : $rule;
+}
+
+// The nodes the step break at the key $at opens: its siblings up to the
+// next break.
+function pg_cf_step_span($children, $at)
+{
+    $span = array();
+    $open = false;
+    foreach ($children as $i => $c) {
+        if ($open && pg_cf_is_step_break($c)) break;
+        if ($open) $span[] = $c;
+        if ($i === $at) $open = true;
+    }
+    return $span;
 }
 
 /**
@@ -4850,13 +4949,14 @@ function pg_cf_rule_field_rows($rule, $fields, $self_id = null)
  * @param array       $fields
  * @param callable    $value_of
  * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @param bool        $seen    see pg_cf_rule_field_rows()
  * @return array|null
  */
-function pg_cf_rule_answers($rule, $fields, $value_of, $self_id = null)
+function pg_cf_rule_answers($rule, $fields, $value_of, $self_id = null, $seen = false)
 {
     $by = array();
     $conds = pg_cf_rule_conds($rule)['conds'];
-    foreach (pg_cf_rule_field_rows($rule, $fields, $self_id) as $i => $row) {
+    foreach (pg_cf_rule_field_rows($rule, $fields, $self_id, $seen) as $i => $row) {
         if ($row === null) continue;
         $v = call_user_func($value_of, $row);
         $by[pg_cf_rule_key($conds[$i]['field'])] = ($v === null) ? '' : $v;
@@ -4876,12 +4976,13 @@ function pg_cf_rule_answers($rule, $fields, $value_of, $self_id = null)
  * @param array       $fields
  * @param string      $prefix
  * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @param bool        $seen    see pg_cf_rule_field_rows()
  * @return array<string, string>
  */
-function pg_cf_rule_attrs($rule, $fields, $prefix, $self_id = null)
+function pg_cf_rule_attrs($rule, $fields, $prefix, $self_id = null, $seen = false)
 {
     $json  = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
-    $rows  = pg_cf_rule_field_rows($rule, $fields, $self_id);
+    $rows  = pg_cf_rule_field_rows($rule, $fields, $self_id, $seen);
     if (!isset($rule['conds'])) {
         if (empty($rows) || $rows[0] === null) return array();
         return array(
@@ -5055,7 +5156,8 @@ function pg_cf_rule_verdict_holds($rule, $given)
  * out from "all shown" and only ever hiding more, so two fields that show
  * each other cannot flip back and forth. A field in a field group or a
  * step whose rule does not hold (`shown_with`) is hidden the same way.
- * Pure.
+ * A condition of a field visitors see on a field only staff see
+ * (`office_use_only`) asks nothing either (pg_cf_rule_field_rows()). Pure.
  */
 function pg_cf_shown_when_hidden($fields, $values)
 {
@@ -5079,15 +5181,16 @@ function pg_cf_shown_when_hidden($fields, $values)
             // A condition that names its own field is not drawn in the
             // browser (pg_cf_rule_attrs()), so it asks nothing here either.
             $off = false;
+            $seen = empty($fields[$i]['office_use_only']);
             if (isset($r['shown_when'])) {
-                $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
+                $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id, $seen);
                 $off = (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden');
             }
             // A group or a step hides every field in it. Its rule may name
             // a field of its own: the browser reads that one too.
             if (!$off && isset($r['shown_with'])) {
                 foreach ($r['shown_with'] as $with) {
-                    $given = pg_cf_rule_answers($with, $fields, $value_of);
+                    $given = pg_cf_rule_answers($with, $fields, $value_of, null, $seen);
                     if ($given !== null && pg_cf_rule_holds($with, $given['by_field']) === false) { $off = true; break; }
                 }
             }
@@ -5151,7 +5254,7 @@ function pg_cf_check_rules($liveform, $field, $fields, $submit, $value_of = null
         if ($before !== '' && (string)$field['type'] === 'date and time') $value = pg_cf_not_before_day($value, 'date and time');
     }
     $other = isset($rules['required_when'])
-        ? pg_cf_rule_answers($rules['required_when'], $fields, $value_of)
+        ? pg_cf_rule_answers($rules['required_when'], $fields, $value_of, null, empty($field['office_use_only']))
         : null;
 
     $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit, null, $before);
@@ -5826,8 +5929,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
+    // A group or a step visitors see never waits for a field only staff
+    // see: its rule reaches its fields without that condition.
+    $staff = array_filter(_pg_cf_nodes_fields(array($widget_tree)));
     // $names: the fields the legend stands over (_pg_cf_legend_names()).
-    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, &$group_ids, $labels, $by_input, $skip, $tag_of, $page_id) {
+    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, &$group_ids, $labels, $by_input, $skip, $tag_of, $page_id, $staff) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5984,7 +6090,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
             }
         }
         if (!empty($n['children']) && is_array($n['children'])) {
-            $own = pg_cf_node_group_rule($n);
+            $own = pg_cf_group_rule_asked($n, $n['children'], $staff);
             if ($own !== null) $with[] = $own;
             $steps = false;
             if (!$stepped && function_exists('pg_cf_step_groups')) {
@@ -5993,9 +6099,9 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 if ($steps) $stepped = true;
             }
             $step_rule = null;
-            foreach ($n['children'] as $c) {
+            foreach ($n['children'] as $i => $c) {
                 if ($steps && pg_cf_is_step_break($c)) {
-                    $step_rule = pg_cf_node_group_rule($c);
+                    $step_rule = pg_cf_group_rule_asked($c, pg_cf_step_span($n['children'], $i), $staff);
                     continue;
                 }
                 $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with, $names);
@@ -9628,7 +9734,7 @@ function pg_cf_quiz_rescore($form_id)
     }
 
     $fields = (array) db_items(
-        "SELECT id, name, type, quiz_question, quiz_answer, multiple, "
+        "SELECT id, name, type, office_use_only, quiz_question, quiz_answer, multiple, "
             . (pg_schema_has('form_fields', 'rules') ? "rules" : "NULL AS rules") . "
         FROM form_fields
         WHERE (page_id = '" . $page_id . "') AND (type != 'information')

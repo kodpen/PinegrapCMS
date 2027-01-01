@@ -322,7 +322,7 @@ function pg_submitted_form_not_asked($posted, $stored)
 function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
 {
     $fields = (array) db_items(
-        "SELECT id, name, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . " FROM form_fields
+        "SELECT id, name, type, office_use_only, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . " FROM form_fields
          WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
          ORDER BY sort_order");
 
@@ -349,7 +349,7 @@ function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
 /**
  * pg_submitted_form_rule_hidden() of the rows read. Pure.
  *
- * @param array $fields form_fields rows: id, name, type, rules
+ * @param array $fields form_fields rows: id, name, type, office_use_only, rules
  * @param array $rows   form_data rows: form_field_id, data, file_id
  * @param array $given  field id => the value being saved
  * @return array
