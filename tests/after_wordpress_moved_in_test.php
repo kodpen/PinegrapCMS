@@ -43,3 +43,15 @@ function test_after_move_in_old_address_opens_the_article()
     pg_assert_same('/cms/note?r=DDD', $a['leads'][4], 'no public list opens the page');
     pg_assert_same('/cms/blog-post?r=EEE', $a['leads'][5], 'a record without a name');
 }
+
+function test_after_move_in_one_picture_for_many_articles()
+{
+    if (($a = pg_test_after_move_in()) === null) {
+        return;
+    }
+
+    $pictures = array_map('intval', array_column($a['pictures'], 'file_id', 'form_id'));
+
+    pg_assert_same(array(1 => 44, 4 => 44, 5 => 3), $pictures, 'each article that waited has it; one that got another by hand keeps that');
+    pg_assert_same(array(2), array_map('intval', $a['waiting']), 'the article of another picture waits on');
+}

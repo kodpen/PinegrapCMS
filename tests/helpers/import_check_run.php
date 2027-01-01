@@ -96,6 +96,7 @@ function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); retur
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function escape_like($value) { return addcslashes((string) $value, '\\%_'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return ($column === null) && ((int) db_value("SELECT COUNT(*) FROM sqlite_master WHERE name = '" . $table . "'") > 0); }
 function pg_basename($path) { return basename($path); }

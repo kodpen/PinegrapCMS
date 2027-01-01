@@ -48,7 +48,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/collection.php');
 /**
  * The source key prefix of a record waiting for its featured image: the
  * import_items row (kind record, the record's id) the file writer looks for
- * when it fetches that attachment.
+ * when it fetches that attachment (pg_import_record_wait_key()).
  */
 define('PG_IMPORT_PICTURE_WAIT', 'picture-wait:');
 
@@ -721,11 +721,7 @@ function pg_import_write_record($item, $import)
     }
 
     if ($picture_wait) {
-        db("INSERT IGNORE INTO import_items SET
-            import_id = '" . (int) $import['id'] . "',
-            kind = 'record',
-            item_id = '" . $form_id . "',
-            source_key = '" . e(mb_substr(PG_IMPORT_PICTURE_WAIT . $picture_key, 0, 191)) . "'");
+        pg_import_record_wait_keep($import, $picture_key, $form_id);
     }
 
     // An incomplete record gets its address when it is completed.
@@ -742,9 +738,32 @@ function pg_import_write_record($item, $import)
 }
 
 /**
- * Gives a record that waited for its featured image the file just fetched
- * for that attachment, in the mapping's picture field, and drops the wait.
- * Called by the file writer.
+ * What the keys of the records waiting for an attachment begin with. Each
+ * ends in # and the record's id: one picture may be the featured image of
+ * many posts, and a key stands once in an import. Pure.
+ *
+ * @param string $file_key the attachment's source key
+ * @return string
+ */
+function pg_import_record_wait_key($file_key)
+{
+    return mb_substr(PG_IMPORT_PICTURE_WAIT . $file_key, 0, 170);
+}
+
+// Notes that a record waits for the file of an attachment.
+function pg_import_record_wait_keep($import, $file_key, $form_id)
+{
+    db("INSERT IGNORE INTO import_items SET
+        import_id = '" . (int) $import['id'] . "',
+        kind = 'record',
+        item_id = '" . (int) $form_id . "',
+        source_key = '" . e(pg_import_record_wait_key($file_key) . '#' . (int) $form_id) . "'");
+}
+
+/**
+ * Gives the records that waited for their featured image the file just
+ * fetched for that attachment, in the mapping's picture field, and drops the
+ * waits. Called by the file writer.
  *
  * @param array  $import
  * @param int[]  $related
@@ -753,29 +772,36 @@ function pg_import_write_record($item, $import)
  */
 function pg_import_record_attach_picture($import, $related, $file_key, $file_id)
 {
-    $wait_key = mb_substr(PG_IMPORT_PICTURE_WAIT . $file_key, 0, 191);
-    $form_id = pg_import_item_id($related, 'record', $wait_key);
+    $wait_key = pg_import_record_wait_key($file_key) . '#';
     $field_id = (int) ($import['mapping']['picture'] ?? 0);
+    $imports = implode(',', array_map('intval', (array) $related));
 
-    if (($form_id <= 0) || ($field_id <= 0) || ((int) $file_id <= 0)) {
+    if (($file_key === '') || ($field_id <= 0) || ((int) $file_id <= 0) || ($imports === '')) {
         return;
     }
 
-    $field = db_item("SELECT form_fields.id, form_fields.name, form_fields.type
-        FROM forms
-        JOIN form_fields ON form_fields.page_id = forms.page_id
-        WHERE forms.id = '" . $form_id . "' AND form_fields.id = '" . $field_id . "'");
+    $waiting = (array) db_items("SELECT id, item_id FROM import_items
+        WHERE import_id IN (" . $imports . ") AND kind = 'record'
+            AND source_key LIKE '" . e(escape_like($wait_key)) . "%'
+        ORDER BY id");
 
-    $taken = (int) db_value("SELECT COUNT(*) FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $field_id . "'");
+    foreach ($waiting as $wait) {
+        $form_id = (int) $wait['item_id'];
+        $field = db_item("SELECT form_fields.id, form_fields.name, form_fields.type
+            FROM forms
+            JOIN form_fields ON form_fields.page_id = forms.page_id
+            WHERE forms.id = '" . $form_id . "' AND form_fields.id = '" . $field_id . "'");
 
-    if (is_array($field) && ($field['type'] === 'file upload') && ($taken === 0)) {
-        db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array(
-            (string) $form_id, (string) $field_id, (string) (int) $file_id, (string) $field['name'],
-        ));
+        $taken = (int) db_value("SELECT COUNT(*) FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $field_id . "'");
+
+        if (is_array($field) && ($field['type'] === 'file upload') && ($taken === 0)) {
+            db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array(
+                (string) $form_id, (string) $field_id, (string) (int) $file_id, (string) $field['name'],
+            ));
+        }
+
+        db("DELETE FROM import_items WHERE id = '" . (int) $wait['id'] . "'");
     }
-
-    db("DELETE FROM import_items
-        WHERE import_id IN (" . implode(',', array_map('intval', $related)) . ") AND kind = 'record' AND source_key = '" . e($wait_key) . "'");
 }
 
 /**

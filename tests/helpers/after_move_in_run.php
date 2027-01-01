@@ -46,7 +46,13 @@ foreach (array(
 
 function pg_test_sql($sql)
 {
-    return $GLOBALS['pdo']->query(str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $sql));
+    // MySQL's words in SQLite's: INSERT … SET, and the escape of a LIKE.
+    if (preg_match('/^INSERT IGNORE INTO (\w+) SET\s+(.*)$/s', $sql, $insert)) {
+        preg_match_all("/(\w+) = ('(?:[^']|'')*')/", $insert[2], $set);
+        $sql = 'INSERT OR IGNORE INTO ' . $insert[1] . ' (' . implode(', ', $set[1]) . ') VALUES (' . implode(', ', $set[2]) . ')';
+    }
+
+    return $GLOBALS['pdo']->query(preg_replace("/(LIKE '(?:[^']|'')*')/", "$1 ESCAPE '\\'", $sql));
 }
 function db($sql) { return pg_test_sql($sql); }
 function db_q($sql, $values = array()) { $run = $GLOBALS['pdo']->prepare($sql); $run->execute($values); return $run; }
@@ -91,5 +97,17 @@ db("INSERT INTO forms VALUES (1, 5, 'AAA', 'hello', 1), (2, 6, 'BBB', 'hello', 1
 foreach (array(1, 2, 3, 4, 5) as $id) {
     $out['leads'][$id] = pg_import_redirect_destination('record', $id)['url'];
 }
+
+// ---- One picture, the featured image of several posts ----
+db("INSERT INTO form_fields VALUES (70, 5, 'picture', 'file upload')");
+db("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (5, 70, 3, '', 'picture', 'standard')");
+foreach (array(1, 4, 5) as $id) {
+    pg_import_record_wait_keep(array('id' => 9), 'old_site:post:21', $id);
+}
+pg_import_record_wait_keep(array('id' => 9), 'old_site:post:210', 2);
+db("UPDATE forms SET page_id = 5 WHERE id = 4");
+pg_import_record_attach_picture(array('id' => 9, 'mapping' => array('picture' => 70)), array(9), 'old_site:post:21', 44);
+$out['pictures'] = db_items("SELECT form_id, file_id FROM form_data ORDER BY form_id");
+$out['waiting'] = db_values("SELECT item_id FROM import_items WHERE kind = 'record' ORDER BY id");
 
 echo json_encode($out);
