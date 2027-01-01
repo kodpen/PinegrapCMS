@@ -85,7 +85,7 @@ function test_workspace_leave_given_twice_is_not_written()
 	pg_assert_true(strpos($check, 'ws_leave_covered_refusal(') > strpos($check, 'ws_can_assign_to('), 'and after who may plan for them');
 	$pane = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.save.php');
 	$asked = strpos($pane, 'ws_leave_covered_refusal(');
-	pg_assert_true(($asked !== false) && ($asked < strpos($pane, 'ws_settings_defaults_save(')), 'the settings ask before the pane is written, with the drawer open');
+	pg_assert_true(($asked !== false) && ($asked < strpos($pane, 'if ($liveform->check_form_errors()) {')), 'the settings ask before the pane is written, with the drawer open');
 	pg_assert_same(1, substr_count(pg_test_function_source('ws_holidays_settings_post'), '->$refuse(h($added[\'error\']))'), 'a name stands in the refusal the settings draw');
 }
 
