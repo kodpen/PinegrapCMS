@@ -548,6 +548,7 @@
 - privacy-engine-hunt.md: Second bug hunt of the Privacy centre (2026-12-22, #17679): the engine behind export, erasure and retention rules; eight faults fixed, what read clean, what was left as issues [decision: decisions-made-product-284.md]
 - privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip [decision: here]
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions [decision: decisions-made-product-394.md]
+- privacy-erasure-bell.md: What an erasure does to the bell's lines that hold the person's name or address: an order, money received, an answered quote, a WhatsApp message, an e-mail that could not be sent
 - privacy-erasure-can-be-finished.md: Finishing a personal data erasure (#21068): sections run on their own, "Finish the erasure", the last mark, state in config_text, the answer, audit lines, retention rules
 - privacy-erasure-kept-list.md: What a continued personal data erasure finds its records by: the ids written down when it began, the lists nothing else finds again, the Fediverse account, the order in which a comment goes
 - privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer [decision: decisions-made-product-142.md]
@@ -570,6 +571,7 @@
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
 - privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
 - privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
+- privacy-running-subscription.md: What the retention rules and another person's erasure leave alone while a subscription runs: its first order, its customer and the recipient its next order is sent to
 - privacy-waiting-events.md: An erasure and the events that wait, for a webhook or a flow: the one rule that says whether an event is about the person, the sender that reads after its claim, measured time
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - professional-chamber-hunt.md: Bug hunt along a professional chamber of 900 members (2026-12-29): the register from Excel, the application, the yearly certificate, dues, credits, the public register, an objection, an erasure

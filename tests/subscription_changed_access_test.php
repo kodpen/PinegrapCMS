@@ -5,7 +5,9 @@
  * Tests for the folder access of a subscription changed to another product
  * (includes/fn/subscription_folder_access_change.php): the old product's
  * folder closes at the first renewal charged with the new one, unless the new
- * product or something else the buyer bought gives it.
+ * product or something else the buyer bought gives it. And of one that skips a
+ * delivery (includes/fn/subscription_folder_access_skip.php): the folder ends
+ * with the day left out and opens again with the next paid renewal.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -49,6 +51,14 @@ function _subscription_changed_access_check(array $stories)
 	$run = _subscription_changed_access_run();
 
 	foreach ($stories as $story => $expected) {
+		if ($story === 'skips') {
+			foreach ($expected as $skip => $left) {
+				pg_assert_same($left, $run['skips'][$skip], 'skip: ' . $skip);
+			}
+
+			continue;
+		}
+
 		pg_assert_same($expected, $run[$story], $story);
 	}
 }
@@ -181,6 +191,52 @@ function test_subscription_changed_access_has_one_sentence()
 		'sentence'     => array('The access that comes with Product 1 ends with the next payment.', '', ''),
 		'sentence_all' => array($all('Product 1'), $all('Product 2'), '', '', '', '', '', ''),
 	));
+}
+
+function test_subscription_skipped_access_ends_with_the_paid_period()
+{
+	_subscription_changed_access_check(array('skips' => array(
+		// What the question says; skipped; the day after; paid; skipped again.
+		'plain'           => array(array(1 => 10), array(20 => 10), array(20 => -1), array(20 => ''), array(20 => 10)),
+		'plain_events'    => array(),
+		'back'            => array(20 => ''),
+		'back_shortened'  => array(20 => 3),
+		'back_closed'     => array(20 => false),
+		'bought_too'      => array(array(), array(20 => ''), array(20 => 10)),
+		'bought_too_late' => array(array(20 => ''), array(20 => -1)),
+		'bought_days'     => array(array(1 => 30), array(20 => 30)),
+		'bought_days_less' => array(array(1 => 40), array(20 => 40)),
+		'bought_then'     => array(array(20 => ''), array(20 => -1)),
+		'two'             => array(array(), array(1 => 10, 2 => 10), array(20 => ''), array(20 => 12), array(20 => '')),
+		'edit_rights'     => array(20 => ''),
+		'days'            => array(array(), array(20 => 30)),
+		'everybody'       => array(90 => ''),
+		'ended_before'    => array(20 => false),
+		'ended_on_the_day' => array(20 => false),
+		'ended_after'     => array(20 => -1),
+		'hand_ended'      => array(20 => ''),
+		'hand_told'       => array(),
+		'hand_changed'    => array(20 => '', 30 => ''),
+		'changed_sentence' => 'The access that comes with Product 1 ends on DAY, the day of the skipped delivery, and does not open again.',
+		'changed_same_sentence' => '',
+		'changed'         => array(array(20 => 10), array(20 => -1, 30 => ''), array()),
+		'left_before'     => array(20 => '', 30 => 10),
+		'restored_before' => array(array(), 1, array(20 => 10)),
+		'restored_after'  => array(array(), 0, array()),
+		'failed'          => array(array(20 => -1), array(20 => '')),
+		'no_order'        => array(20 => ''),
+		'no_order_changed' => array(20 => -1),
+		// Before the day; after it; another customer; another folder; paused;
+		// changed to a product that will not open it.
+		'told'            => array(
+			'',
+			'Your access to this page ended on YESTERDAY, as a delivery of your subscription was skipped. It opens again with the next payment, on NEXT.',
+			'',
+			'',
+			'Your access to this page ended on YESTERDAY, as a delivery of your subscription was skipped. It opens again with the next payment.',
+			'',
+		),
+	)));
 }
 
 // My Account, the Subscriptions screen, "Skip or change for a product" and the

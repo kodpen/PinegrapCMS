@@ -211,7 +211,16 @@ function pg_subscription_customer_io()
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
         'set_status' => 'pg_subscription_set_status',
         'event' => function ($id, $kind, $detail) {
-            return pg_subscription_event_write($id, $kind, 0, 0, '', $detail);
+            $event_id = pg_subscription_event_write($id, $kind, 0, 0, '', $detail);
+
+            // The folders without days end with the period paid for, and no
+            // longer do once the skip is taken back.
+            if (($event_id > 0) && in_array((string) $kind, array('skipped', 'skip_taken_back'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_skip.php');
+                pg_subscription_folder_access_skip_written($id);
+            }
+
+            return $event_id;
         },
         // The first order: iyzico's card page names the buyer by its e-mail.
         'first_order' => 'pg_subscription_renewal_first_order',

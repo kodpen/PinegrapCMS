@@ -38,19 +38,30 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_subscription_skip_facts_sql()
 {
-    $last = "FROM subscription_events AS skip_event
-                WHERE (skip_event.subscription_id = s.id) AND (skip_event.kind IN ('renewed', 'skipped', 'skip_taken_back'))
-                ORDER BY skip_event.id DESC LIMIT 1), '')";
-
     return "COALESCE(oi.ship_to_id, 0) AS skip_ship_to_id, COALESCE(oi.recurring_start_date, '') AS recurring_start_date,
-            COALESCE((SELECT skip_event.kind " . $last . " AS skip_last_kind,
-            COALESCE((SELECT skip_event.detail " . $last . " AS skip_last_detail,
+            " . pg_subscription_skip_last_sql() . ",
             EXISTS (SELECT 1 FROM subscription_events AS sent_event
                 WHERE (sent_event.subscription_id = s.id) AND (sent_event.kind = 'renewal_sent')) AS skip_charge_sent,
             EXISTS (SELECT 1 FROM subscription_events AS told_event
                 WHERE (told_event.subscription_id = s.id) AND (told_event.kind IN ('changed', 'price_notice'))
                     AND (told_event.id > (SELECT MAX(left_event.id) FROM subscription_events AS left_event
                         WHERE (left_event.subscription_id = s.id) AND (left_event.kind = 'skipped')))) AS skip_told";
+}
+
+/**
+ * The two of them that say whether a skip stands
+ * (pg_subscription_skip_left_out()), over the alias s alone.
+ *
+ * @return string
+ */
+function pg_subscription_skip_last_sql()
+{
+    $last = "FROM subscription_events AS skip_event
+                WHERE (skip_event.subscription_id = s.id) AND (skip_event.kind IN ('renewed', 'skipped', 'skip_taken_back'))
+                ORDER BY skip_event.id DESC LIMIT 1), '')";
+
+    return "COALESCE((SELECT skip_event.kind " . $last . " AS skip_last_kind,
+            COALESCE((SELECT skip_event.detail " . $last . " AS skip_last_detail";
 }
 
 /**

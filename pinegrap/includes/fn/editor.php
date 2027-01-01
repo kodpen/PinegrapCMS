@@ -997,7 +997,7 @@ function pg_rich_text_allow_list()
         ),
 
         // What one tag keeps besides those. href and src must pass
-        // _pg_rich_text_url_is_safe(); the visitor profile replaces rel.
+        // _pg_rich_text_url_is_safe(); the visitor profile writes rel itself.
         'tag_attributes' => array(
             'a'   => array('href' => 1, 'target' => 1, 'rel' => 1),
             'img' => array('src' => 1),
@@ -1042,13 +1042,14 @@ function pg_rich_text_allow_list()
  * when a value is stored and when a stored value is printed unescaped, so
  * records saved before it existed are covered as well.
  *
- * Two profiles share that allow-list. 'staff' (panel screens, the submitted
- * form editor) keeps it as it is. 'visitor', the default and the profile for
- * anything printed on the site, also removes what can restyle or cover the
- * page or call out of it: the class attribute, every style property that is
- * not plain text formatting, images outside the site, and it marks links as
- * user content (rel="nofollow ugc noopener"). An unknown profile is treated
- * as 'visitor'.
+ * Two profiles share that allow-list. 'staff' (panel screens, a record the
+ * team wrote: pg_record_rich_text_profile()) keeps it as it is. 'visitor',
+ * the default and the profile for anything else printed on the site, also
+ * removes what can restyle or cover the page or call out of it: the class
+ * attribute, every style property that is not plain text formatting, images
+ * outside the site, and it marks the links that lead out of the site as user
+ * content (rel="nofollow ugc noopener"); a link inside the site has no rel.
+ * An unknown profile is treated as 'visitor'.
  *
  * A mark (the editor's Anchor button, an old <a name>, an id typed in the
  * source) is printed as id="t-<name>" by both, and the links to it inside
@@ -1060,7 +1061,7 @@ function pg_rich_text_allow_list()
  * count, never the removed text itself: 'tags' (tag => count: dropped with
  * their content or unwrapped), 'attributes' (attribute => count; a style
  * that lost some of its declarations counts as style) and 'images' (the
- * images outside the site). A link's rel is replaced, not counted.
+ * images outside the site). A link's rel is not counted.
  */
 function pg_sanitize_rich_text($content, $profile = 'visitor', &$removed = null)
 {
@@ -1209,7 +1210,8 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true, &$removed = n
             $name = strtolower($attribute->name);
             $value = (string) $attribute->value;
             $keep = false;
-            // A link's rel is replaced below rather than lost.
+            // A visitor's link has no rel of its own: one that leads out gets
+            // it below.
             $counted = !(($name == 'rel') && ($tag == 'a') && $visitor);
 
             if ($visitor && (($name == 'class') || (($name == 'rel') && ($tag == 'a')))) {
@@ -1245,7 +1247,8 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true, &$removed = n
             }
         }
 
-        if ($visitor && ($tag == 'a')) {
+        if ($visitor && ($tag == 'a')
+            && _pg_rich_text_link_leads_out($child->getAttribute('href'), defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')) {
             $child->setAttribute('rel', 'nofollow ugc noopener');
         }
 
@@ -1541,6 +1544,21 @@ function _pg_rich_text_image_is_local($src, $host)
         && !isset($parts['user'])
         && isset($parts['host'])
         && ($parts['host'] === $host);
+}
+
+// Whether a link leads to another site, judged as a visitor's image address
+// is (_pg_rich_text_image_is_local()). A link without an address (a mark), one
+// to a mark of the page, an e-mail address and a phone number lead to none.
+function _pg_rich_text_link_leads_out($href, $host)
+{
+    $probe = html_entity_decode((string) $href, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $probe = strtolower(preg_replace('/[\x00-\x20\x7f]+/', '', $probe));
+
+    if (($probe === '') || (strpos($probe, 'mailto:') === 0) || (strpos($probe, 'tel:') === 0)) {
+        return false;
+    }
+
+    return !_pg_rich_text_image_is_local($href, $host);
 }
 
 // A link or image address may be relative, a {path} placeholder, or use one

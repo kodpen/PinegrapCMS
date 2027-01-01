@@ -854,7 +854,7 @@
     "Left behind": "Orphelins",
     "Left blank, it is the {var:1} of General: {var:2}.": "Laissé vide, c’est {var:1} de Général qui vaut : {var:2}.",
     "Left blank, nothing is told until the {var:1} in General names a country.": "Laissé vide, rien n’est communiqué tant que {var:1} dans Général n’indique pas un pays.",
-    "Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.": "Laissé vide, l’accès prend fin avec l’abonnement. Saisissez des jours uniquement pour un accès qui prend fin plus tôt ou plus tard.",
+    "Left blank, the access ends with the subscription, and a period whose delivery is skipped has no access. Enter days only for an access that ends earlier or later.": "Laissé vide, l’accès prend fin avec l’abonnement, et une période dont la livraison est sautée n’a pas d’accès. Saisissez des jours uniquement pour un accès qui prend fin plus tôt ou plus tard.",
     "Left carts": "Paniers abandonnés",
     "Left carts the messages brought back, by channel": "Paniers abandonnés récupérés par les messages, par canal",
     "Left empty": "Laissé vide",

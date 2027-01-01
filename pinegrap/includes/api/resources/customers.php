@@ -869,7 +869,7 @@ function api_customers_subscriptions($params) {
 
 	$out = array();
 
-	foreach (pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows)) as $row) {
+	foreach (api_subscription_rows_skip_ends(pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows))) as $row) {
 
 		$out[] = api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes()));
 
@@ -925,9 +925,40 @@ function api_subscription_order_data_shown($scopes) {
 
 }
 
+// What a skip that stands leaves without access, as skip_ends, read for all
+// such rows at once (pg_subscription_skip_ends()).
+function api_subscription_rows_skip_ends($rows) {
+
+	$skipped = array_filter($rows, function ($row) {
+
+		return pg_subscription_skip_left_out($row) !== '';
+
+	});
+
+	if (!$skipped) {
+
+		return $rows;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+	$ends = pg_subscription_skip_ends($skipped);
+
+	foreach ($skipped as $key => $row) {
+
+		$rows[$key]['skip_ends'] = $ends[(int)$row['id']] ?? array();
+
+	}
+
+	return $rows;
+
+}
+
 // $row: a row of api_customer_subscriptions_select_sql() with price_pending
-// (pg_subscription_rows_price_pending()) and delivery
-// (pg_subscription_rows_addresses()).
+// (pg_subscription_rows_price_pending()), delivery
+// (pg_subscription_rows_addresses()) and skip_ends
+// (api_subscription_rows_skip_ends()).
 // $order_data: api_subscription_order_data_shown() for the calling key; false
 // leaves the order's number and the buyer's name, e-mail, card digits and
 // delivery address out.
@@ -969,6 +1000,9 @@ function api_subscription_present($row, $order_data = false) {
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		// The day of the delivery left out, until the next charge.
 		'skipped_date'   => (pg_subscription_skip_left_out($row) !== '') ? pg_subscription_skip_left_out($row) : null,
+		// The last day of the folder access that comes with it, when a skip
+		// leaves days without it; the next charge opens it again.
+		'access_ends_date' => $row['skip_ends']['access'] ?? null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
 		'delivery_address' => ($order_data && is_array($row['delivery']['address'] ?? null)) ? api_subscription_address_present($row['delivery']) : null,
 		'created_at'     => api_time($row['created_at']),
@@ -1004,6 +1038,7 @@ function api_subscription_schema() {
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'skipped_date'   => 'date?',
+		'access_ends_date' => 'date?',
 		'actions'        => 'string[]',
 		'delivery_address' => 'SubscriptionAddress?',
 		'created_at'     => 'datetime?',
@@ -1487,7 +1522,13 @@ function api_customers_subscriptions_skip($params) {
 	$row = api_customer_subscription_move_check($params, 'skip');
 	api_customer_subscription_day_or_fail($row, 'skip', $params['date'] ?? null);
 
-	api_dry_run_stop('skipped', 'subscription', array('id' => (int)$row['id'], 'next_charge_at' => api_time(pg_subscription_skip_date($row))));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+	api_dry_run_stop('skipped', 'subscription', array(
+		'id' => (int)$row['id'],
+		'next_charge_at' => api_time(pg_subscription_skip_date($row)),
+		'access_ends_date' => pg_subscription_skip_ends(array($row))[(int)$row['id']]['access'] ?? null
+	));
 
 	api_customer_subscription_move($row, 'skip');
 
@@ -1607,7 +1648,7 @@ function api_customer_subscription_move($row, $action) {
 
 	}
 
-	$rows = pg_subscription_rows_addresses(pg_subscription_rows_price_pending(api_rows(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1")));
+	$rows = api_subscription_rows_skip_ends(pg_subscription_rows_addresses(pg_subscription_rows_price_pending(api_rows(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"))));
 
 	api_ok(api_subscription_present($rows[0], api_subscription_order_data_shown(api_current_scopes())));
 

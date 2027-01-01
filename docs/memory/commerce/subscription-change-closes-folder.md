@@ -11,6 +11,7 @@ module: subscription_folder_access_change, subscription_folder_access, subscript
 
 ## Who closes it?
 - The `event` of `pg_subscription_renewal_io()`: the `renewed` event is the last write of every road a charge is paid on (the run, a payment confirmed later, one the staff records). It calls `pg_subscription_folder_access_changed()`, which closes through `pg_order_folder_access_profile_ended()`, as the end of a subscription does. A new writer of `renewed` uses the same `event`.
+- After a skipped delivery the folder has ended with the skip, and the charge closes nothing (`subscription-skipped-month-closes.md`).
 - A failed charge closes nothing. Nor does a payment whose order could not be written: the new folder was not given either; the next charge closes it.
 
 ## Which product was left?
