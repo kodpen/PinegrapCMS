@@ -233,7 +233,7 @@ function test_server_config_blocks_nginx_static_location()
 
 	pg_assert_true(is_int($deny) && is_int($static) && ($deny < $static), 'after the deny rules');
 	pg_assert_true(is_int($router) && ($static < $router), 'before the router location');
-	pg_assert_true((bool) preg_match('/location ~\* \^\/\.\+[^{]*\{[^}]*gzip on;[^}]*expires 7d;[^}]*try_files \$uri \/pinegrap\/router\.php;[^}]*\}/', $sample), 'gzip, expires and the router fallback in the static location');
+	pg_assert_true((bool) preg_match('/location ~\* \^\/\.\+[^{]*\{[^}]*gzip on;[^}]*expires 7d;[^}]*try_files \$uri \/pinegrap\/router\.php\$is_args\$args;[^}]*\}/', $sample), 'gzip, expires and the router fallback in the static location');
 	pg_assert_false((bool) preg_match('/^gzip on;/m', $sample), 'gzip not switched on for the whole server');
 }
 

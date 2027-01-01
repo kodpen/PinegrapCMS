@@ -695,12 +695,13 @@ location ~* ^' . $path . '.+\.(css|js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf
     gzip_min_length 1024;
     gzip_types text/css application/javascript text/javascript image/svg+xml font/ttf font/otf application/vnd.ms-fontobject;
     expires 7d;
-    try_files $uri ' . $path . $dir . '/router.php;
+    try_files $uri ' . $path . $dir . '/router.php$is_args$args;
 }
 
-# Everything that is not a real file goes to the router.
+# Everything that is not a real file goes to the router, with its query:
+# try_files drops what follows the question mark unless it is named.
 location ' . $path . ' {
-    try_files $uri $uri/ ' . $path . $dir . '/router.php;
+    try_files $uri $uri/ ' . $path . $dir . '/router.php$is_args$args;
 }
 
 # Referrer-Policy comes from the software, which narrows it to no-referrer
