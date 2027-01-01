@@ -335,7 +335,7 @@ Evet, Logo İşbaşı ya da Paraşüt hesabınız üzerinden. Cari, fatura, tekl
 Evet. MCP sunucusu yazılımın parçası. Yapay zekâ uygulamasından kendi sitenizde oturum açarsınız, sizin yetkinizin dışına çıkamaz.
 
 **WordPress ya da WooCommerce sitemi taşıyabilir miyim?**<br>
-Yazılar, sayfalar, yorumlar, ürünler ve kategoriler dışa aktarma dosyalarından gelir, görseller ve dosyalar eski site yayındayken oradan alınır. Yazı, sayfa ve ürünlerin eski adresleri yönlendirilir. Shopify, Squarespace, Webflow ve Wix dosyaları da okunur.
+Yazılar, sayfalar, yorumlar, ürünler ve kategoriler dışa aktarma dosyalarından gelir, görseller ve dosyalar eski site yayındayken oradan alınır. Yazı ve sayfaların eski adresleri yönlendirilir. Shopify, Squarespace, Webflow ve Wix dosyaları da okunur.
 
 **Windows Server ve IIS üzerinde çalışır mı?**<br>
 Evet, URL Rewrite modülüyle. `web.config` dosyasını kurulum yazar.

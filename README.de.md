@@ -324,7 +324,7 @@ Ja, mit dem Modul URL Rewrite. Der Installer schreibt die `web.config` für Sie.
 Ja. Terminbuchung, Kalender mit Reservierungen sowie Formulare mit Schritten, Bedingungen und einem Zahlungsschritt sind enthalten.
 
 **Kann ich meine WordPress- oder WooCommerce-Website umziehen?**<br>
-Beiträge, Seiten, Kommentare, Produkte und Kategorien kommen aus den Exportdateien, Bilder und Dateien werden von der alten Website geholt, solange sie noch online ist. Die alten Adressen von Beiträgen, Seiten und Produkten werden weitergeleitet. Exporte aus Shopify, Squarespace, Webflow und Wix werden ebenfalls gelesen.
+Beiträge, Seiten, Kommentare, Produkte und Kategorien kommen aus den Exportdateien, Bilder und Dateien werden von der alten Website geholt, solange sie noch online ist. Die alten Adressen von Beiträgen und Seiten werden weitergeleitet. Exporte aus Shopify, Squarespace, Webflow und Wix werden ebenfalls gelesen.
 
 **Kann ich eigenes PHP hinzufügen?**<br>
 Ja. Ein Administrator schreibt es in eine dynamische Region, und ein Administrator oder ein Designer setzt diese auf eine beliebige Seite. Es wird mit den Daten der Website gespeichert, ein Update überschreibt es also nicht.

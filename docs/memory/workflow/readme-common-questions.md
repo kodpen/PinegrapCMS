@@ -13,7 +13,7 @@ description: The README's "Common questions" section in its three languages: whe
 - A paid web order invoiced on its own: `pg_erp_auto_invoice()`, off until chosen in Site Settings › Accounting (`erp/erp-auto-invoice.md`).
 - e-Invoice over Logo İşbaşı and Paraşüt: the drivers' `submit_invoice` (`erp/erp-edoc-driver-layer.md`). The delivery note is the ERP's own, not an e-İrsaliye (`erp/erp-internal-waybill.md`).
 - Claude or ChatGPT: a connected app holds what was ticked, within the person's rights, and never the tools that move money (`api/api-plugin-scopes.md`), so the text says "within", not "everything you can do".
-- Moving a site: pictures and files are fetched from the old site, and posts, pages and products get redirects, category addresses none (`platform/import-redirects.md`).
+- Moving a site: pictures and files are fetched from the old site, and posts and pages get redirects, category addresses none (`platform/import-redirects.md`). Products are not named: a WooCommerce product gets its redirect only when the products file was imported before the WordPress export (`platform/import-shop-posts.md`).
 - Own PHP: an Administrator writes a dynamic region, an Administrator or a Designer places it (`designer/dynamic-region-in-designer.md`).
 - Free and paid: "in these answers", as the README above the section also tells of Pinegrap AI. What Premium holds: `plans/site-keeper-offered.md`.
 - A change to one of these is corrected in all three READMEs.
