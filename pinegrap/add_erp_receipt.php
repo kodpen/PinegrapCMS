@@ -777,6 +777,7 @@ if ($preset_refusal !== '') {
         $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
             'currency' => $currency,
             'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_home_value($refund_paid, $exchange_rate),
+            'doc_date' => $doc_date_sql,
         ));
 
         if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {

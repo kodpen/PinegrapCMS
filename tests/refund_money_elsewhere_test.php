@@ -19,7 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_bulk.php');
 
@@ -197,6 +202,25 @@ function test_refund_elsewhere_takes_in_the_receipts_currency()
 	$part = pg_refund_elsewhere_count(array($yen), $dollars, array(), array('amount' => 5000, 'currency' => 'USD', 'amount_base' => 0, 'payout' => false));
 	pg_assert_same(0, $part['takes'][0]['amount'] % 100, 'whole yen');
 	pg_assert_same('JPY', $part['takes'][0]['currency']);
+}
+
+// 100.00 EUR taken at 1.10, half of it on INV-7. The free half goes back from
+// a till in dollars, on a day with another rate.
+function test_refund_elsewhere_counts_another_till_at_its_days_rate()
+{
+	$euro = array(refund_elsewhere_test_allocated('EUR', 10000, 11000, array(array(30, 7, 'INV-7', 5000))));
+	$order = array('currency' => 'EUR', 'rate' => 1.1, 'total' => 10000, 'refunded' => 0);
+	$pay = function ($dollars, $rate) { return array('amount' => $dollars, 'currency' => 'USD', 'amount_base' => $dollars, 'rate' => $rate, 'payout' => true); };
+
+	pg_assert_same(0, pg_refund_elsewhere_count($euro, $order, array(), $pay(5750, 1.15))['amount'], '57.50 USD at 1.15 is the free half');
+	pg_assert_same(1000, pg_refund_elsewhere_count($euro, $order, array(), $pay(6300, 1.05))['amount'], '63.00 USD at 1.05 is 60.00 EUR');
+	pg_assert_same(1000, pg_refund_elsewhere_count($euro, $order, array($pay(5750, 1.15)), array('amount' => 1000, 'currency' => 'EUR', 'amount_base' => 1150, 'payout' => true))['amount'], 'after such a payment');
+	pg_assert_same(0, pg_refund_elsewhere_count($euro, $order, array($pay(5750, 1.15)), array('gone' => true) + refund_elsewhere_test_refund(0))['amount'], 'nothing that went back pays INV-7');
+
+	// 1,651 yen are 11.01 dollars, which read as 1,652: no yen to ask about.
+	$yen = array(refund_elsewhere_test_allocated('JPY', 330100, 2311, array(array(30, 7, 'INV-7', 165000))));
+	$order = array('currency' => 'JPY', 'rate' => 0.007, 'total' => 330100, 'refunded' => 0);
+	pg_assert_same(0, pg_refund_elsewhere_count($yen, $order, array(), $pay(1101, 0.00666667))['amount'], 'a cent\'s rounding');
 }
 
 // What a refund that went through without the question left behind.
