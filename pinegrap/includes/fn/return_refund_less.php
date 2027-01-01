@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A return that gave back less money than its goods are worth: what the return
- * invoice screen says of it, and the rest it can still give.
+ * A return that gave back less money than its goods are worth, or more: what
+ * the return invoice screen says of it and opens with, and the rest it can
+ * still give.
  *
  * Loaded by its callers.
  *
@@ -58,6 +59,49 @@ function pg_return_refund_less_text($amount, $worth, callable $money, $parts = f
 function pg_return_refund_less_worth(array $plan)
 {
     return max(0, min((int) ($plan['rest'] ?? 0), (int) ($plan['credit_remaining'] ?? 0)));
+}
+
+/**
+ * The pieces a refunded return's invoice opens with when more was given back
+ * than the goods come to: a charge of the order (its shipping, its surcharge)
+ * joins them where the refund comes to just that much more. Any other amount
+ * names no line and leaves the goods alone. Pure.
+ *
+ * @param array|null $source     erp_order_refund_lines()
+ * @param array      $quantities invoice line id => quantity of the goods
+ * @param int        $amount     what was refunded, minor units
+ * @return array $quantities, with the charges given back whole
+ */
+function pg_return_refund_more_quantities($source, array $quantities, $amount)
+{
+    if (!is_array($source) || (($source['source'] ?? '') !== 'invoice')
+        || ((int) $amount <= (int) erp_order_refund_rest($source, $quantities)['amount'])) {
+        return $quantities;
+    }
+
+    $tried = array($quantities);
+
+    foreach ($source['lines'] as $line) {
+        if (((int) $line['product_id'] !== 0) || ((int) $line['line_total'] <= 0) || ((float) $line['remaining_qty'] <= 0.00001)
+            || isset($quantities[(int) $line['id']])) {
+            continue;
+        }
+
+        // Each charge alone, then beside the ones before it. Few lines are a
+        // charge; an invoice written by hand may hold more.
+        foreach (array_slice($tried, 0, 8) as $before) {
+            $with = $before + array((int) $line['id'] => (float) $line['remaining_qty']);
+            $come_to = erp_order_refund_rest($source, $with);
+
+            if (($come_to['error'] === '') && ((int) $come_to['amount'] === (int) $amount)) {
+                return $with;
+            }
+
+            $tried[] = $with;
+        }
+    }
+
+    return $quantities;
 }
 
 /**
