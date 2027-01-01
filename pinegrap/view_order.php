@@ -2725,6 +2725,18 @@ if (!$_POST) {
         $cancel_payment_plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(pg_order_money_asked($head_order), $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order), pg_order_cancel_received($head_order)), $exchanged_away_cents);
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
+        // As the cancelled order's screen will name the money: less what a
+        // till paid back, and a counter sale's when its card asks for it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+        $cancel_counter_note = ($counter_payment === null) ? null : pg_order_view_counter_payment(array(
+            'erp' => $counter_erp,
+            'receipts' => $counter_receipts,
+            'total' => $total_cents,
+            'cancelled' => true,
+            'paid_now' => ((int) $order_paid_at > 0),
+        ) + pg_order_view_counter_back($order_refund_status, $refunded_amount_cents, $refund_credit_owed, $order_cents))['note'];
+        $cancel_payment_plan = pg_order_cancel_box_payment($cancel_payment_plan, $refund_credit_owed, $cancel_counter_note !== null);
+
         // What the cancel does to this order, a line only where it applies
         // (pg_order_cancel_effects()), read from the rows
         // process_order_cancellation() changes.
@@ -2754,10 +2766,10 @@ if (!$_POST) {
         // as store credit, on the same terms as there. A voided payment
         // leaves no refund to mark, so the box does not name it then.
         $cancel_credit_offer = '';
-        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void')
-            && (pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
+        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void') && ($refund_credit_owed['total'] > 0)
+            && (pg_credit_refund_card_base((int) $refund_credit_owed['total'], (int) $refund_credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
             && pg_credit_refund_possible($order_customer_id)) {
-            $cancel_credit_offer = $order_cents($refund_owed['total']);
+            $cancel_credit_offer = $order_cents($refund_credit_owed['total']);
         }
 
         // The bought labels whose parcels are still here: the cancel leaves
@@ -2796,13 +2808,27 @@ if (!$_POST) {
         $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),
             $order_amount($cancel_payment_plan['refunded'] / 100), $order_amount($cancel_payment_plan['remaining'] / 100));
 
-        // The membership days its lines sold, by the plan the cancel follows.
+        // The folders and the membership days its lines sold, by the plans the
+        // cancel follows.
+        $cancel_rights = pg_order_cancel_folder_effects(
+            pg_order_folder_access_back(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id),
+            function ($folder) {
+                return h((string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder . "'"));
+            },
+            function ($date) {
+                return h(prepare_form_data_for_output($date, 'date'));
+            },
+            date('Y-m-d'));
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
         $cancel_membership = pg_order_membership_back($cancel_order_id);
-        $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, pg_order_membership_cancel_effect(
+        $cancel_rights[] = pg_order_membership_cancel_effect(
             $cancel_membership['action'],
             ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['end'], 'date')) : '',
-            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : ''));
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : '');
+
+        foreach ($cancel_rights as $cancel_right) {
+            $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, $cancel_right);
+        }
 
         $cancel_payment_note = '';
         foreach ($cancel_effects as $cancel_effect) {
