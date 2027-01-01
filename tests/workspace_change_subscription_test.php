@@ -134,10 +134,34 @@ function test_workspace_change_subscription_warning()
 	pg_assert_same('', ws_subscription_warning(null, array('move' => 'pause')));
 	pg_assert_same('', ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'skip', 'date' => '2097-01-31')));
 	pg_assert_same(lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.'), ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'pause')));
-	pg_assert_same(lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.'), ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'past_due')), array('move' => 'cancel')), 'a payment is due: it ends at once');
-	pg_assert_same(lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.'),
-		ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'paused', 'next_charge_at' => (string) (time() - 86400 * 5))), array('move' => 'cancel')), 'paused past its charge day: nothing paid is left');
-	pg_assert_contains('until the end of the period already paid', ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'paused')), array('move' => 'cancel')), 'paused before it');
+	pg_assert_contains('pg_subscription_cancel_shop_question($row)', pg_test_function_source('ws_subscription_warning'), 'a cancel is the screen\'s own question');
+}
+
+// An e-mail is promised only where a profile or a flow sends it.
+function test_workspace_change_subscription_cancel_says_whether_the_customer_is_written_to()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+	$out = pg_test_php_run('
+function lang($text) { return $text; }
+function pg_subscription_cancel_ends_now($row) { return $row["over"]; }
+function pg_subscription_told_by_mail($action, $event) { return ($GLOBALS["mail"] === "sure") && ($action . $event === "subscription_cancelledsubscription.cancelled"); }
+function pg_event_flow_mails($event) { return $GLOBALS["mail"] !== ""; }
+' . pg_test_function_source('pg_subscription_cancel_shop_question') . '
+$out = array();
+foreach (array("sure", "maybe", "") as $mail) { foreach (array(true, false) as $over) { $out[] = pg_subscription_cancel_shop_question(array("over" => $over)); } }
+echo json_encode($out);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.', $out[0] ?? null, json_encode($out));
+	pg_assert_contains('until the end of the period already paid, and the customer is e-mailed.', $out[1]);
+	pg_assert_same('Nothing more is charged and the subscription ends. This cannot be undone.', $out[2], 'a flow that only may mail');
+	pg_assert_contains('until the end of the period already paid. This cannot be undone.', $out[3]);
+	pg_assert_same('Nothing more is charged and the subscription ends. This cannot be undone. No e-mail tells the customer: no campaign profile with the action Subscription Cancelled is on.', $out[4]);
+	pg_assert_contains('No e-mail tells the customer', $out[5]);
+	pg_assert_contains('pg_subscription_cancel_shop_question($row)', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php'), 'the screen asks the same');
 }
 
 // The assistant that proposes the move is told the sentence of its card.

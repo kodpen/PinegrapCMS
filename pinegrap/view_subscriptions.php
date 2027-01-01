@@ -257,14 +257,13 @@ if ($subscription_id > 0) {
     // Each move is its own small form beside the others, never in a table.
     // The first is the bar's primary action; the others stand in its tools,
     // which a phone scrolls sideways, as the head row holds one action.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
     $buttons = array(
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
         'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => pg_subscription_resume_shop_question($row, $skip_date)),
         'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_shop_question($row, $skip_date)),
         'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
-        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => pg_subscription_cancel_ends_now($row)
-            ? lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')
-            : lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')),
+        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => pg_subscription_cancel_shop_question($row)),
     );
     $output_primary = '';
     $output_secondary = '';

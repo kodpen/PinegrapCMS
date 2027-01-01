@@ -71,7 +71,7 @@ function ws_subscription_kind($scope)
         ),
         'tier3'      => array('move', 'date', 'product_id', 'quantity', 'amount'),
         'ask_always' => true,
-        'guide'      => 'One move of a customer\'s subscription. move skip leaves out the next delivery: nothing is charged or sent for it and the next charge is one period later; unskip takes that back while its day is ahead. Both need date: for skip the day of next_charge_at in the site\'s time zone, for unskip skipped_date. pause (nothing is charged until resume), resume and cancel (at the end of the paid period, for good; the customer is e-mailed) take no date. Find the id with search_records (type subscription): its actions are the moves it takes now. One delivery can be skipped at a time; for a longer break propose pause. change puts another product (product_id), another quantity or both on it from the next charge on, and names amount, the new amount with its currency: propose it once without amount and the refusal says the amount. A higher one is told to the customer two weeks ahead, the goods go at once',
+        'guide'      => 'One move of a customer\'s subscription. move skip leaves out the next delivery: nothing is charged or sent for it and the next charge is one period later; unskip takes that back while its day is ahead. Both need date: for skip the day of next_charge_at in the site\'s time zone, for unskip skipped_date. pause (nothing is charged until resume), resume and cancel (at the end of the paid period, for good) take no date. Find the id with search_records (type subscription): its actions are the moves it takes now. One delivery can be skipped at a time; for a longer break propose pause. change puts another product (product_id), another quantity or both on it from the next charge on, and names amount, the new amount with its currency: propose it once without amount and the refusal says the amount. A higher one is told to the customer two weeks ahead, the goods go at once',
     );
 }
 
@@ -256,9 +256,9 @@ function ws_subscription_warning($row, $values)
             return pg_subscription_resume_shop_question($row, $date);
     }
 
-    return pg_subscription_cancel_ends_now($row)
-        ? lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')
-        : lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+    return pg_subscription_cancel_shop_question($row);
 }
 
 /**
