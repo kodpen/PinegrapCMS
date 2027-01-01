@@ -156,6 +156,22 @@ function test_pack_parcels_which_pack_a_number_is_of()
 	pg_assert_same(0, pg_pack_parcels_next($split, array(1 => 60)));
 }
 
+// A set of two shirts and a pair of trousers packed in two boxes: the first
+// holds shirts alone, so no unit sent could ever tell that it left, and
+// "Mark as shipped" of a pickup, which has no number, waited for it for ever.
+function test_pack_parcels_a_box_of_loose_parts_is_not_waited_for()
+{
+	$parts = array(1 => array(7 => 2, 8 => 1));
+	$shirts = pack_parcels_test_pack(1, PG_PACK_PACKED, array(7 => 2), array(8 => 1));
+	$parcels = function (array $packs) use ($parts) {
+		return pg_pack_parcels_split(array(1 => 1), $parts, $packs) + array('labels' => array(), 'left' => array());
+	};
+	$both = $parcels(array($shirts, pack_parcels_test_pack(2, PG_PACK_PACKED, array(8 => 1))));
+
+	pg_assert_same(2, pg_pack_parcels_next($both, array(1 => 0)), 'the box that makes the set whole');
+	pg_assert_same(1, pg_pack_parcels_next($parcels(array($shirts)), array(1 => 0)), 'alone it still waits for the trousers');
+}
+
 function test_pack_parcels_which_pack_a_label_is_for()
 {
 	$first = pack_parcels_test_pack(1, PG_PACK_PACKED, array(7 => 36), array(7 => 24));
