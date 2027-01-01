@@ -17,6 +17,7 @@ description: Settings defence against password-manager fills, dialog and page sc
 - A focus alone claims nothing. #13020: a password manager filled Hostname and Username of "How should system e-mail leave?" when a field took the focus; the old rule adopted every change within 1200 ms of any gesture.
 - A card's script that writes with nobody's hand on the page calls `pgSettingsAdopt(list)` (dialog and page).
 - A date or time box (`pg_fields.js`, `drawParts()`) is typed into, not its hidden field: on a trusted change of the box it adopts the field. Before #13136 a typed date (Add a day off) was put back and posted empty; a date picked on the calendar was kept.
+- A chips field does the same for a chip a person adds, pastes or removes, never for a fill (Architect (2027-01-01)): `pg-chips.md`.
 - Only trusted events count. A manager focused the box with `focus()` and dispatched its own `keydown`, `input` and `change` (#9086).
 - When a dialog pane is painted the gesture, the landed control and the typed set are cleared.
 
