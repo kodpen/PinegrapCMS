@@ -116,7 +116,7 @@
 - booking-contact.md: Settings › Bookings › Contact for bookings: whom a customer reaches once a booking can no longer be changed online; what page, mails and texts say then; start reminders 48 and 2
 - booking-deposit-gateway-return.md: Which ways to pay a deposit and a form's fee offer, and a gateway's return: the session cookie as SameSite=None before authorize(), the return sent twice (#12588, #22186)
 - booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: decisions-made-product-444.md]
-- booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
+- booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, widget text [decision: here]
 - booking-deposit-order-names-day.md: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order, order page, Order View widget, API, the booking widget's last screen (#19477)
 - booking-deposit-payment.md: The booking widget's deposit payment (BK9b): hold kept, payment form posted to booking_slots.php, return and retry, paid on arrival, paid shown on the screens and the API
 - booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused [decision: here]
@@ -488,6 +488,7 @@
 - event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
 - event-page-head.md: The head of a designed event page: canonical address, title and description per event and date; 404 for a date that is not there, noindex for the bare page (#20674)
+- event-places-resized.md: An event made smaller, larger, or with its limit switched off and on after tickets were sold: which orders have a place then, what a cancel opens, what View Order says, who is told
 - event-places-restore-note.md: How a restored order knows whether its cancel gave the event places back (note event_places_back_<order id>), orders without it, a date's bound, and what the Restore Order question says [decision: here]
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
@@ -1150,6 +1151,7 @@
 - pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs [decision: decisions-made-product-90.md]
 - pick-waves-hunt.md: Bug hunt of Orders › Pick waves (2026-12-18): a bundle counted as one unit (single-item wave, drawer, Units columns) fixed; what read clean, what was left
 - place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country [decision: decisions-made-product-147.md, decisions-made-product-17.md]
+- places-random-steps-hunt.md: Event places and booking times under random steps, held against an own count after each step (#24275): how the script is built again, what was fixed, what read clean, what was left
 - plant-nursery-hunt.md: "Bug hunt of a plant nursery that takes its spring orders in January (2027-01-01, #24198): branches on account, pre-orders, sets, a frost, one monthly invoice, dead plants; fixed, clean, left"
 - practice-forms-recall-hunt.md: Bug hunt of a dental practice (2026-12-29): one health form followed through every screen as each colleague, the half-yearly recall campaign, a dentist who leaves; fixed, clean, left
 - practice-two-months-hunt.md: Bug hunt of a small physiotherapy and dental practice's two months (2026-12-24): intake form, one address for a family, reminders, an ill practitioner, recall, a patient's data; fixed, clean, left
