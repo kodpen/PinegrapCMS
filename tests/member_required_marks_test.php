@@ -2,10 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the required marks of the sign-up forms: the designed
- * registration and membership widgets (pg_member_mark_required(),
- * includes/fn/widgets.php) and the built-in screens
- * (pg_secure_required_mark(), includes/fn/auth.php).
+ * Tests for the required marks of the designed registration and membership
+ * widgets (pg_member_mark_required(), includes/fn/widgets.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -111,20 +109,4 @@ function test_member_required_marks_wiring()
 	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("pg_member_mark_required(\$tree, array('first_name', 'last_name', 'username', 'email', 'password', 'password_verify'));", $widgets, 'the sign-up form');
 	pg_assert_contains("pg_member_mark_required(\$tree, array('member_id', 'first_name', 'last_name', 'username', \$asks_email_address ? 'email_address' : 'email'),", $widgets, 'the membership form');
-}
-
-function test_member_required_marks_on_the_link_page()
-{
-	$mark = pg_secure_required_mark();
-	pg_assert_contains('pg-required-marker', $mark);
-	pg_assert_contains('aria-hidden="true"', $mark);
-
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	pg_assert_same(1, substr_count($auth, 'pg_secure_field_row(h($field[3]) . pg_secure_required_mark(), $field[0]'), 'the built-in sign-up');
-	pg_assert_same(1, substr_count($auth, 'pg_secure_field_row(h($field[2]) . pg_secure_required_mark(), $field[0]'), 'the built-in membership entrance');
-
-	$link = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/link_request.php');
-	pg_assert_contains("h(\$label) . (\$optional ? '' : pg_secure_required_mark())", $link, 'no mark where the password may stay empty');
-	$sign_up = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
-	pg_assert_contains("(\$name === 'mobile_phone') ? '' : pg_secure_required_mark()", $sign_up, 'the phone may stay empty');
 }

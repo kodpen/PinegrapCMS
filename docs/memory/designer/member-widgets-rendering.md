@@ -18,4 +18,4 @@ description: Membership widget render rules: closed feature = no output, canvas 
 - Never. Signed-in visitor, confirmation screen, "closed feature" are all PRUNINGS of the tree (`_pg_member_render_signed_in`: controls, links, sections drop; the text goes to the liveform via `add_notice` and appears in the widget's Messages node inside the designer's container). A renderer returning a plain `<div class="alert">` instead prints the message container-less, glued to the page edge (done once; a user caught it). New state: tree stays, content changes.
 - A signed-in visitor on the login widget sees the notice "You are already signed in." with Continue and Logout links, not the form; `$mode === 'edit'` shows the form so the page can be worked on. Dispatch (`_expand_system_widgets`) passes `$mode` to these two renderers.
 
-Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/designer/system-widget-render-rules.md
+Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/designer/system-widget-render-rules.md, docs/memory/designer/member-required-marks.md (the star of a required field)
