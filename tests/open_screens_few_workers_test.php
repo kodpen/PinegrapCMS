@@ -139,6 +139,7 @@ function test_open_screens_timers_ask_one_at_a_time()
 		'assets/js/workspace.js' => 'window.pg_poll_while_visible(function () { return loadList(false, true); }, 30000);',
 		'assets/js/pg_dash.js' => 'window.pg_poll_while_visible(refresh, seconds * 1000);',
 		'assets/js/chat_backend.src.js' => 'window.pg_one_at_a_time(refreshLists);',
+		'welcome.php' => 'pg_one_at_a_time(pg_widgets_tick);',
 	) as $path => $text) {
 		pg_assert_true(strpos(str_replace("\r\n", "\n", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path)), $text) !== false, $path);
 	}
@@ -295,4 +296,29 @@ JS
 
 	pg_assert_contains("item.drawn = (answer.status === \"success\");", open_screens_test_function('assets/js/pg_dash.js', 'draw'), 'a card knows that it was drawn');
 	pg_assert_contains('pgDash.reload(current.entry, true);', open_screens_test_function('assets/js/pg_dash_cards_launch.js', 'redraw'), 'the launch card is looked at again the same way');
+}
+
+function test_open_screens_old_dashboard_asks_no_card_alone_of_a_busy_server()
+{
+	$read = open_screens_test_node(<<<'JS'
+var settle = null, alone = [], failed = [], software_token = 't';
+var $ = { ajax: function (given) { settle = given; return given; } };
+function pg_widgets_one_by_one(ids) { alone = alone.concat(ids); }
+function pg_widget_failed(id) { failed.push(id); }
+function told() { var was = [alone.length, failed.length]; alone = []; failed = []; return was; }
+JS
+	. "\n" . open_screens_test_function('welcome.php', 'pg_widgets_request') . <<<'JS'
+var out = {};
+[0, 429, 503, 504, 500].forEach(function (status) {
+    pg_widgets_request(['4', '7', '8']);
+    settle.error({ status: status });
+    out['s' + status] = told();
+});
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($read !== null) {
+		pg_assert_same(array('s0' => array(0, 3), 's429' => array(0, 3), 's503' => array(0, 3), 's504' => array(0, 3), 's500' => array(3, 0)), $read, 'only a batch one card broke is asked for card by card');
+	}
 }
