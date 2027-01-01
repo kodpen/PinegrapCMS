@@ -10205,12 +10205,20 @@ function ws_change_write_user($viewer, $action, $record, $values)
         // channels they own pass on after the write (pg_user_update()).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
         $was_in_team = pg_user_ws_in_team((int) $record['id']);
+        $was_in_panel = pg_panel_entry_open((int) $record['id']);
 
         db("UPDATE user SET user_role = '" . $role . "', user_user = '" . (int) $viewer['id'] . "', user_timestamp = UNIX_TIMESTAMP()
             WHERE user_id = '" . (int) $record['id'] . "' AND user_role <> '0' LIMIT 1");
 
         if ($was_in_team && !pg_user_ws_in_team((int) $record['id'])) {
             ws_channels_user_left_team((int) $record['id'], (int) $viewer['id']);
+        }
+
+        // A member raised to the panel starts with the notifications kept so
+        // far read, as after Edit User's save (edit_user.php).
+        if (!$was_in_panel && pg_panel_entry_open((int) $record['id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+            pg_notification_seed_user((int) $record['id']);
         }
 
         ws_change_log(lang(array(
