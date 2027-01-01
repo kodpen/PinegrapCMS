@@ -3823,6 +3823,8 @@
     "{var:1} · field #{var:2}": "{var:1} · champ #{var:2}",
     "{var:1} · jumps back": "{var:1} · revient en arrière",
     "{var:1} · last row": "{var:1} · dernière ligne",
+    "{var:1} · not ready": "{var:1} · pas prêt",
+    "{var:1} · ready": "{var:1} · prêt",
     "{var:1} · row id {var:2}": "{var:1} · id de ligne {var:2}",
     "{var:1} · row {var:2}": "{var:1} · ligne {var:2}",
     "{var:1} · sketch page, not built yet": "{var:1} · page esquissée, pas encore construite",

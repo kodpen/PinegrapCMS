@@ -107,6 +107,7 @@
     "Waiting for the order": "En attente de la commande",
     "Waiting for this task": "En attente de cette tâche",
     "Waiting for you": "En attente de vous",
+    "Waiting for you · {var:1}": "En attente de vous · {var:1}",
     "Waiting for you: {var:1}.": "En attente de vous : {var:1}.",
     "Waiting for your answer": "En attente de votre réponse",
     "Waiting for your approval": "En attente de votre approbation",
