@@ -114,8 +114,8 @@ function pg_order_access_sales_html(array $sales)
 /**
  * What an account ordered that opens a private folder and is not open yet: a
  * pre-order before its day, or an order whose payment has not arrived. Its
- * buyer is not sent to buy it again. A file's refusal does not ask: the
- * shop's modules this needs are not loaded there.
+ * buyer is not sent to buy it again. Page and file ask it alike; a file's
+ * refusal loads the modules it needs (pg_file_access_sale_message()).
  *
  * @param int $folder_id
  * @param int $user_id

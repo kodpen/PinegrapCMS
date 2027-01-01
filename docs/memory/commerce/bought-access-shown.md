@@ -7,8 +7,10 @@ module: order_access_account, membership_link, widgets, widgets_account
 ## What does a file say when the access to its folder has ended?
 - What a page of the same folder says: the day the access ended and a link to where it is bought again, the order that sold it or the product's page (`get_file_ended_message()` in `get_file.php`: `pg_order_access_ended_message()`; a members' file `pg_membership_page_ended_message()`). Before #18767 a file only said that access was denied (#18620).
 - Only the signed-in visitor whose own access it was reads the day and the order. Everybody else keeps the general sentence.
+- A file whose folder is ordered already and not open yet (a pre-order before its day, a transfer that has not arrived) says what its page says: "You have ordered this already, and it is not open yet.", the product and when it opens. Page and file ask one reader, `pg_order_access_ordered()`. Before #24157 the file offered the product for sale again.
 - A file fetched as part of a page (picture, script) keeps the general sentence: nobody reads it there.
-- `get_file.php` loads neither `functions.php` nor `forms.php`; `includes/file_access_ended.php`, loaded only on such a refusal, carries guarded copies of the few helpers the messages call, and loads `contact_number_since.php`: without it every account with a contact got an empty 500 (#24111). A test account there needs a contact.
+- `get_file.php` loads neither `functions.php` nor `forms.php`; `includes/file_access_ended.php`, loaded only on such a refusal, carries guarded copies of the few helpers the messages call, and loads `contact_number_since.php`: without it every account with a contact got an empty 500 (#24111).
+- It loads `translate.php` too: without it every refusal that named a product on sale was an empty 500 (#24157). Its test stubs none of the messages' own functions, so that one that is not loaded shows. A test account there needs a contact.
 
 ## Where does a designed account page list the access an account bought?
 - The Account widget lists it with its last day, as the classic My Account page does (`pg_order_access_bought()`, #18621). No designer element is needed.
