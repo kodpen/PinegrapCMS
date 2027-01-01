@@ -400,7 +400,7 @@ function api_http_request($method, $url, $options = array()) {
 
 		$result['status'] = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
 
-		$result['body'] = ($max_body > 0) ? substr((string)$response, 0, $max_body) : (string)$response;
+		$result['body'] = api_http_body(($max_body > 0) ? substr((string)$response, 0, $max_body) : (string)$response);
 
 		$result['ok'] = ($result['status'] >= 200 && $result['status'] < 300);
 
@@ -417,6 +417,17 @@ function api_http_request($method, $url, $options = array()) {
 	$result['duration_ms'] = (int)round((microtime(true) - $started) * 1000);
 
 	return $result;
+
+}
+
+// The body as the readers get it: a page of orders with one name cut in the
+// middle of a letter is no JSON for json_decode(), and all its orders would
+// wait for that one.
+function api_http_body($body) {
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+
+	return pg_outside_answer($body);
 
 }
 
@@ -563,7 +574,7 @@ function api_http_request_group($requests) {
 
 			$results[$key]['status'] = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
 
-			$results[$key]['body'] = ($item['max_body'] > 0) ? substr($response, 0, $item['max_body']) : $response;
+			$results[$key]['body'] = api_http_body(($item['max_body'] > 0) ? substr($response, 0, $item['max_body']) : $response);
 
 			$results[$key]['ok'] = ($results[$key]['status'] >= 200 && $results[$key]['status'] < 300);
 

@@ -118,7 +118,8 @@ function ws_flow_web_body($content_type, $raw, $form)
     }
 
     // An integer past PHP's range stays the digits sent, not a rounded float.
-    $data = json_decode($raw, true, 512, JSON_BIGINT_AS_STRING);
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+    $data = pg_outside_json($raw, JSON_BIGINT_AS_STRING);
 
     // An object only: a list is refused by its first character, so an
     // object whose keys are 0, 1, ... is still read as one.

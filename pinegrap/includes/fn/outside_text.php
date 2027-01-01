@@ -169,6 +169,32 @@ function pg_outside_json($json, $options = 0, $language = null)
 }
 
 /**
+ * The body of another service's answer or message. A JSON one that
+ * json_decode() refuses for a letter comes back mended, so its readers need
+ * not know of it; every other body keeps its bytes.
+ *
+ * @param string      $body
+ * @param string|null $language
+ * @return string
+ */
+function pg_outside_answer($body, $language = null)
+{
+    $body = (string) $body;
+
+    if (preg_match('/^\s*[{\[]/', $body) !== 1) {
+        return $body;
+    }
+
+    if (mb_check_encoding($body, 'UTF-8') && (stripos($body, '\\ud') === false)) {
+        return $body;
+    }
+
+    $mended = pg_outside_json_text($body, $language);
+
+    return (($mended !== $body) && (json_decode($mended) !== null)) ? $mended : $body;
+}
+
+/**
  * pg_outside_text() of a file, where it is and a part at a time.
  *
  * @param string      $file

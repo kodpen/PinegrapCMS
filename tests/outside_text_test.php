@@ -124,3 +124,33 @@ function test_outside_text_request_place()
 	pg_assert_true($at < strpos($init, "waf_run('init');"), 'before the firewall');
 	pg_assert_true(strpos($init, 'outside_text.php') === false, 'the reader is not part of every request');
 }
+
+function test_outside_text_answer()
+{
+	$page = "{\"content\":[{\"no\":1,\"city\":\"Muğla\"},{\"no\":2,\"city\":\"Mu\xC4\"},{\"no\":3,\"city\":\"Çankırı\"}]}";
+	$read = json_decode(pg_outside_answer($page, 'tr'), true);
+
+	pg_assert_same(array(1, 2, 3), array_column($read['content'], 'no'), 'the orders beside the broken one');
+	pg_assert_same(array('Muğla', "Mu\xEF\xBF\xBD", 'Çankırı'), array_column($read['content'], 'city'));
+
+	foreach (array('{"a":"Gül"}', "GIF89a\xFF\xFE", "{\\rtf1 \xFC}", "\xFC{}", '', "{\"a\":\"\xFC") as $body) {
+		pg_assert_same($body, pg_outside_answer($body, 'tr'), 'other bodies keep their bytes: ' . bin2hex($body));
+	}
+}
+
+// Every door another service's JSON comes in by reads it through the mender.
+function test_outside_text_doors()
+{
+	foreach (array(
+		'includes/api/outbound/http.php' => 2,
+		'includes/fn/update.php' => 1,
+		'includes/api/outbound/webhook_receiver.php' => 1,
+		'includes/fn/carrier_webhook.php' => 1,
+		'includes/fn/mail_webhook.php' => 1,
+		'includes/fn/whatsapp.php' => 1,
+		'includes/workspace/flow_web_start.php' => 1,
+	) as $file => $times) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($times, (int) preg_match_all('/= api_http_body\(|pg_outside_(?:json|answer)\(\$(?:body|raw|result)/', str_replace('return pg_outside_answer($body);', '', $source)), $file);
+	}
+}
