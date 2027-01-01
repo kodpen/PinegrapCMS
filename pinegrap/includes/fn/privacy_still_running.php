@@ -299,7 +299,8 @@ function pg_privacy_running_commissions(array $codes)
 /**
  * What waits for the person's own step: a cart quote whose last day is still
  * to come, an approval they were asked for, a place on the waiting list of an
- * event still to come, an application they are to judge. Each has an end; a
+ * event still to come, an application they are to judge, for a year where the
+ * programme takes no applications any more. Each has an end; a
  * cart quote without one and a wait for a product count as what was done on
  * the day they were made (pg_privacy_rule_activity_checks()).
  *
@@ -340,7 +341,7 @@ function pg_privacy_running_waits(array $scope, $now)
         $count += (int) db_value("SELECT COUNT(*) FROM application_reviewers AS r
             INNER JOIN application_programs AS p ON p.id = r.program_id
             INNER JOIN application_reviews AS v ON v.reviewer_id = r.id
-            WHERE (r.revoked_at = 0) AND (p.status IN (1, 2)) AND (v.status IN (0, 1)) AND (" . $judges . ")");
+            WHERE (r.revoked_at = 0) AND ((p.status = 1) OR ((p.status = 2) AND (v.assigned_at >= " . ($now - 365 * 86400) . "))) AND (v.status IN (0, 1)) AND (" . $judges . ")");
     }
 
     return array('waiting' => $count);

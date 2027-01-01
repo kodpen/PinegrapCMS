@@ -201,15 +201,15 @@ function test_privacy_running_waits_of_a_person()
 			'ws_approval_guests' => array(array('id' => 1, 'approval_id' => 1, 'email' => $at('asked'), 'decision' => 'pending', 'expires_at' => $now + 5), array('id' => 2, 'approval_id' => 1, 'email' => $at('answered'), 'decision' => 'approved', 'expires_at' => $now + 5), array('id' => 3, 'approval_id' => 2, 'email' => $at('settled'), 'decision' => 'pending', 'expires_at' => $now + 5), array('id' => 4, 'approval_id' => 1, 'email' => $at('late'), 'decision' => 'pending', 'expires_at' => $now - 5)),
 			'stock_notify'       => array(array('id' => 1, 'email_address' => $at('waits'), 'calendar_event_id' => 5), array('id' => 2, 'email_address' => $at('past'), 'calendar_event_id' => 6), array('id' => 3, 'email_address' => $at('told'), 'calendar_event_id' => 5, 'sent_at' => 9), array('id' => 4, 'email_address' => $at('product'))),
 			'application_programs'  => array(array('id' => 1, 'status' => 2), array('id' => 2, 'status' => 0)),
-			'application_reviewers' => array(array('id' => 1, 'program_id' => 1, 'email' => $at('juror')), array('id' => 2, 'program_id' => 1, 'email' => $at('donejuror')), array('id' => 3, 'program_id' => 1, 'email' => $at('exjuror'), 'revoked_at' => 9)),
-			'application_reviews'   => array(array('id' => 1, 'reviewer_id' => 1, 'status' => 1), array('id' => 2, 'reviewer_id' => 2, 'status' => 2), array('id' => 3, 'reviewer_id' => 3, 'status' => 0)),
+			'application_reviewers' => array(array('id' => 1, 'program_id' => 1, 'email' => $at('juror')), array('id' => 2, 'program_id' => 1, 'email' => $at('donejuror')), array('id' => 3, 'program_id' => 1, 'email' => $at('exjuror'), 'revoked_at' => 9), array('id' => 4, 'program_id' => 1, 'email' => $at('latejuror'))),
+			'application_reviews'   => array(array('id' => 1, 'reviewer_id' => 1, 'status' => 1, 'assigned_at' => $now - 86400), array('id' => 4, 'reviewer_id' => 4, 'status' => 0, 'assigned_at' => $now - 800 * 86400), array('id' => 2, 'reviewer_id' => 2, 'status' => 2, 'assigned_at' => $now), array('id' => 3, 'reviewer_id' => 3, 'status' => 0)),
 		),
 		'events' => array(5 => array('2027-03-10 22:00:00'), 6 => array('2026-03-10 22:00:00')),
 		'ask'    => array(
 			'quote' => $ask('q', 1), 'quote ended' => $ask('q', 2), 'quote ordered' => $ask('q', 3), 'quote without an end' => $ask('q', 4),
 			'asked' => $ask('asked'), 'answered' => $ask('answered'), 'settled' => $ask('settled'), 'late' => $ask('late'),
 			'waits' => $ask('waits'), 'past' => $ask('past'), 'told' => $ask('told'), 'product' => $ask('product'),
-			'juror' => $ask('juror'), 'done juror' => $ask('donejuror'), 'removed juror' => $ask('exjuror'),
+			'juror' => $ask('juror'), 'done juror' => $ask('donejuror'), 'removed juror' => $ask('exjuror'), 'a juror who never came' => $ask('latejuror'),
 		),
 	));
 	pg_assert_same(array('quote', 'asked', 'waits', 'juror'), array_keys(array_filter(array_map(function ($one) { return $one['waiting']; }, $out))), 'what waits for the person, until its own end');
