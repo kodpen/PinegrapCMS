@@ -164,8 +164,13 @@
 },
 {
 "op": "text",
-"old": "<strong>Open Page Designer</strong> (for a custom page style) or <strong>Open Style Designer</strong> (for a system page style), and <strong>Edit Page Style</strong>: Administrators and Designers. Press <code>Ctrl</code> + <code>G</code> (<code>⌘</code> + <code>G</code>) to open the designer directly. See <a href=\"/design#page_designer\">Page Designer</a> and <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a>.",
-"new": "<strong>Open Style Designer</strong> (for a system page style; <code>Ctrl</code> + <code>G</code> or <code>⌘</code> + <code>G</code> does the same) and <strong>Edit Page Style</strong>: Administrators and Designers. A custom page style is code, and <strong>Edit Page Style</strong> opens it in the code editor. See <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a> and <a href=\"/design#create-edit-custom-style\">Create / Edit Custom Style</a>."
+"old": "<strong>Open Page Designer</strong> (for a custom page style) or <strong>Open Style Designer</strong> (for a system page style), and <strong>Edit Page Style</strong>: Administrators and Designers.",
+"new": "<strong>Open Style Designer</strong> (for a system page style) and <strong>Edit Page Style</strong>: Administrators and Designers. A custom page style is code, and <strong>Edit Page Style</strong> opens it in the code editor."
+},
+{
+"op": "text",
+"old": "to open the designer directly. See <a href=\"/design#page_designer\">Page Designer</a> and <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a>.",
+"new": "to open the Style Designer directly. See <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a> and <a href=\"/design#create-edit-custom-style\">Create / Edit Custom Style</a>."
 },
 {
 "op": "text",
