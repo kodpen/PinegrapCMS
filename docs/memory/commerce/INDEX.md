@@ -1534,7 +1534,7 @@
 - storefront-draws-no-deleted-picture.md: How a page of the shop draws a product picture whose file was deleted: none, or the first of the gallery that is there; asked once a page; which pages ask, the page cache (#20405)
 - storefront-pack-decisions.md: Lasting decisions of the storefront pack (reviews, wishlist, back in stock, bundles; 2026-10-19, finished with #2902) and where each part is documented
 - storefront-quantity-boxes-text.md: Every quantity box a buyer types into (cart, Express Order, order form, product page) is a text box, so "1,5" is refused and not sold as 15 (#19859); its limits are held on the server
-- storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way
+- storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way [decision: here]
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
