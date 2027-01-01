@@ -14,7 +14,7 @@ description: Site keeper: a step begins only where the tokens left cover the dea
 - The first step of a kind has no figure, and none is estimated. Before the first turn that writes the room for the check is asked for all the same; the ceiling alone holds the first question.
 
 ## What room stays for the check?
-- Before every turn that writes, the first too, room for both questions about one article stays: twice the run's own dearest question, or `WS_KEEPER_CHECK_ROOM` while it has none. The figure stands in that constant alone, with its measure beside it.
+- Before every turn that writes, the first too, room for both questions about one article stays: twice the run's own dearest question, or `WS_KEEPER_CHECK_ROOM` while it has none. The figure stands in that constant alone, with its measure beside it: it stays above the most both questions were seen to cost, and a longer question is measured anew.
 - Only for a duty that applies new records or pages by itself. Others keep no room.
 - Architect (2027-01-01): the room covers one article, not several in one question. So it stands only together with the next rule: whoever takes that one out has to measure the room anew.
 - The second try of a refused article (`site-keeper-second-try.md`) begins only where the same room is left.

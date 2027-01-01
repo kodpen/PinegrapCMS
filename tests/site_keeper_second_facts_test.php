@@ -268,6 +268,105 @@ PHP
 	}
 }
 
+// Words of an article that is on the site: where its run read outside and the facts cannot be
+// given, no check is asked. A run that read nothing there needs none, and is asked as before.
+function site_keeper_second_facts_test_standing($code)
+{
+	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
+function ws_keeper_held_act($change) { return $change['act']; }
+function db_items($sql) { return (strpos($sql, 'assist_job_id AS id') !== false) ? $GLOBALS['rows'] : array(); }
+function db_values($sql) { return array($GLOBALS['log'] ?? ''); }
+function db_value($sql) { return (strpos($sql, "FROM forms WHERE id = '5'") !== false) ? $GLOBALS['complete'] : null; }
+function ws_assist_log_lines($text) { return array_values(array_filter(array(json_decode($text, true)))); }
+require $pg_dir . '/includes/workspace/site_keeper_second_facts.php';
+$complete = '1'; $rows = array();
+$fact = array('url' => 'u', 'time' => '', 'fact' => 'f', 'quote' => 'q', 'sentence' => '', 'before' => '');
+$old = array_diff_key($fact, array('sentence' => 1, 'before' => 1));
+$edit = array('record_type' => 'form', 'action' => 'update', 'record_id' => 5, 'act' => '', 'fields' => json_encode(array(array('name' => 'answers', 'from' => array(), 'to' => array('body' => 'x')))));
+// What the request is told and what the door says have to be the same.
+$why = function ($config, $change = array()) use ($edit) {
+	$job = array('id' => 7, 'assistant' => 'model:1', 'config' => json_encode((object) $config)); $change += $edit;
+	$given = ws_keeper_facts_given($job, array($change))['why'];
+	return ($given === ws_keeper_facts_why($job, $change)) ? $given : 'two answers';
+};
+$own = array('read_apart' => 1, 'read_facts' => array($fact));
+$behind = function ($config) { $GLOBALS['rows'] = array(array('id' => 3, 'assistant' => 'model:1', 'kind' => 'form', 'config' => ($config === null) ? null : json_encode($config))); return array('read_shown' => array('form:8')); };
+PHP
+		. "\n" . $code . "\necho json_encode(\$out);");
+}
+
+// The run's own quotes, or those of the writer of an article it opened.
+function test_site_keeper_second_facts_old_quotes_make_a_standing_article_wait()
+{
+	$ran = site_keeper_second_facts_test_standing(<<<'PHP'
+$out = array($why($own), $why(array('read_facts' => array($old)) + $own), $why(array('read_facts' => array($fact, $old)) + $own), $why($behind(array('read_facts' => array($old))) + $own));
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('', 'sources', 'sources', 'sources'), $ran);
+	}
+}
+
+function test_site_keeper_second_facts_too_long_make_a_standing_article_wait()
+{
+	$ran = site_keeper_second_facts_test_standing(<<<'PHP'
+$many = function ($n) use ($fact) { return array('read_facts' => array_map(function ($n) use ($fact) { return array('quote' => str_repeat('a', 280) . $n) + $fact; }, range(1, $n))); };
+$out = array($why($many(80) + $own), $why($many(200) + $own), $why($own + array('read_facts_long' => 1)), $why($behind($many(80)) + array('read_facts' => array_map(function ($one) { return array('url' => 'v') + $one; }, $many(80)['read_facts'])) + $own));
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('', 'sources', 'sources', 'sources'), $ran);
+	}
+}
+
+function test_site_keeper_second_facts_a_web_search_behind_makes_a_standing_article_wait()
+{
+	$ran = site_keeper_second_facts_test_standing(<<<'PHP'
+$out = array($why($behind($own) + $own), $why($behind(array('web_search' => true)) + $own), $why($behind(array('web_search' => true) + $own) + $own));
+$rows = array(); $out[] = $why($own + array('web_search' => true)); $out[] = $why(array('web_search' => true));
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('', 'sources', 'sources', 'sources', 'sources'), $ran);
+	}
+
+	// The person reads why: the words of every reason it can end with.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+
+	foreach (array('sources', 'factless', 'refused') as $code) {
+		pg_assert_true(trim(ws_keeper_why_said($code)) !== '', $code);
+	}
+}
+
+function test_site_keeper_second_facts_other_ways_of_a_standing_article()
+{
+	$ran = site_keeper_second_facts_test_standing(<<<'PHP'
+$out['facts that are there'] = $why($own);
+$out['read whole'] = $why($own + array('read_whole' => 1));
+$out['no fact'] = array($why(array('read_apart' => 1)), $why(array('research' => array('sheet' => array()))));
+$log = json_encode(array('kind' => 'pass_read', 'values' => array('refused' => 'order'))); $out['refused'] = $why(array('read_apart' => 1)); $log = '';
+$out['nothing read'] = $why(array());
+foreach (array('web search' => array('web_search' => true), 'an old quote' => array('read_facts' => array($old)), 'gone' => null) as $name => $config) {
+	$out['behind a run that read nothing'][$name] = $why($behind($config));
+}
+$out['a writer that is gone'] = $why($behind(null) + $own);
+$rows = array();
+$bad = $own + array('web_search' => true);
+$out['another change'] = array($why($bad, array('record_type' => 'page')), $why($bad, array('record_type' => 'product')), $why($bad, array('fields' => json_encode(array(array('name' => 'address_name', 'to' => 'x'))))), $why($bad, array('fields' => '')));
+$complete = '0'; $out['a draft'] = $why($bad); $complete = null; $out['a record that is gone'] = $why($bad);
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('facts that are there' => '', 'read whole' => 'sources', 'no fact' => array('factless', 'factless'), 'refused' => 'refused', 'nothing read' => '',
+			'behind a run that read nothing' => array('web search' => '', 'an old quote' => '', 'gone' => ''), 'a writer that is gone' => 'sources',
+			'another change' => array('', '', '', ''), 'a draft' => '', 'a record that is gone' => ''), $ran);
+	}
+}
+
 // The check is never asked about a publication as if it had no source: where
 // the facts of all of them cannot be handed over, it is not asked.
 function test_site_keeper_second_facts_missing_ask_no_check()
@@ -298,7 +397,7 @@ function ws_keeper_second_items_keep() { return true; }
 function ws_keeper_second_answer_fits() { return true; }
 function ws_keeper_names_text() { return ''; }
 function ws_keeper_own_fields_listed($job, $changes) { return $changes; }
-function ws_keeper_unmarked_changes($changes) { return $changes; }
+function ws_keeper_unmarked_changes($changes) { return $changes; } function ws_keeper_stood_listed($job, $changes) { return $changes; }
 function ws_keeper_own_quotes_given() { return array(); }
 function ws_keeper_own_quotes_text() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }

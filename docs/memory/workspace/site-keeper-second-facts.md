@@ -15,14 +15,13 @@ description: The Site keeper's second check reads the quotes of the sources an a
 - One whose source says two things about the same matter: reason `apart`. `ws_keeper_facts_apart()` sees it without a model where two quotes of one address have the same words and one other figure (never a year); other words are left to the check.
 - Architect (2026-12-28): one written by an assistant that works outside the site and calls in by a key (`ws_keeper_facts_unseen()`), whatever it read, as nobody can say what its writer saw, and whichever job behind the record it was, not the publishing one alone: reason `agent`, one press publishes it. "What may it do?" says so once above the duties (`ws_keeper_allow_agent_html()`).
 - A record without a number has an unknown writer and holds it, except what this job itself is still to make (`…_new`, number 0, its own `assist_job_id`), which is judged by what the run read.
-- Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of no other change but one: Architect (2026-12-31): a new article or page whose run's sources, or research, gave no fact at all waits as a draft too, for the same reasons (`ws_keeper_facts_none()`).
+- Asked of what puts an article or a page on the site (`ws_keeper_facts_why()`), whatever a person allowed about words from outside; of two others only (`ws_keeper_facts_none()`): Architect (2026-12-31): a new article or page whose run's sources, or research, gave no fact waits as a draft too; and words of a standing article: docs/memory/workspace/site-keeper-second-facts-standing.md.
 - Which runs' facts count, and why a yes without them opens nothing: docs/memory/workspace/site-keeper-second-door.md.
 - The facts of the site's own articles serve to write no second one on a subject and are not among these; their quotes stand beside them: docs/memory/workspace/site-keeper-own-quotes.md.
 - A sentence to whoever checks or publishes, or one that says of itself that it was approved, is no fact for the reading call and makes a text not suitable for the check.
 
 ## What does it cost?
 - The check's message, in characters, on a sandbox (confirmed 1, 2026-12-28): 1,460 without a source, 3,764 with two sources of five facts, about 37,000 near the limit; the article itself comes on top in each. About 600 tokens more as a rule, 10,000 at most.
-- A published text costs it about twice; not measured.
 
 Tests: `tests/site_keeper_second_facts_test.php`.
 Related: docs/memory/workspace/site-keeper-second-door.md, docs/memory/workspace/site-keeper-second.md, docs/memory/workspace/site-keeper-news-read.md

@@ -980,7 +980,7 @@ function test_site_keeper_allowance_a_step_begins_only_where_it_fits()
 			$over = ws_assist_turn_ends(array("assist_job_id" => $id, "message_id" => 0), $state + array("proposals" => array("changes" => array(1))), 2, 12);
 			return array($over, $GLOBALS["delivered"][0][0] ?? "", array_intersect_key(ws_keeper_job_cut($id), array("why" => 1, "rest" => 1, "step" => 1, "room" => 1)));
 		};
-		$out["first"] = $ends(113000, 0); $out["first short"] = $ends(113001, 0); $out["fits"] = $ends(83000, 30000); $out["short"] = $ends(83001, 30000);
+		$out["first"] = $ends(111000, 0); $out["first short"] = $ends(111001, 0); $out["fits"] = $ends(81000, 30000); $out["short"] = $ends(81001, 30000);
 		$out["own"] = $ends(75000, 30000, array(), array(" #4" => 15000)); $out["own short"] = $ends(75001, 30000, array(), array(" #4" => 15000, " second try" => 90000, " news alone" => 90000));
 		$out["research"] = $ends(130000, 30000, array(), array(), array("research" => array(1))); $out["person"] = $ends(134000, 30000, array("actor_id" => 7, "config" => json_encode(array("step_most" => 30000))));
 		$duty = array("areas" => array("records" => "propose")); $out["no article, first"] = $ends(134000, 0); $out["no article"] = $ends(105000, 30000); $out["no article, short"] = $ends(105001, 30000);
@@ -995,8 +995,8 @@ function test_site_keeper_allowance_a_step_begins_only_where_it_fits()
 		return array(true, 'It stopped writing: the ' . $rest . ' tokens it had left do not cover another step' . ($room ? ' and the check of an article' : '') . '. It had opened no record yet.',
 			array('why' => $why, 'rest' => (int) str_replace('.', '', $rest), 'step' => $step, 'room' => $room));
 	};
-	pg_assert_same(array($goes, $cut('21.999', 0, 22000)), array($out['first'], $out['first short']), 'room for the check is kept before the first one too');
-	pg_assert_same(array($goes, $cut('51.999', 30000, 22000)), array($out['fits'], $out['short']));
+	pg_assert_same(array($goes, $cut('23.999', 0, 24000)), array($out['first'], $out['first short']), 'room for the check is kept before the first one too');
+	pg_assert_same(array($goes, $cut('53.999', 30000, 24000)), array($out['fits'], $out['short']));
 	pg_assert_same(array($goes, $cut('59.999', 30000, 30000)), array($out['own'], $out['own short']), 'the run\'s own check is the measure once there is one; the second try and the question about one source are none');
 	pg_assert_same(array($goes, $goes), array($out['research'], $out['person']));
 	pg_assert_same(array($goes, $goes, $cut('29.999', 30000, 0)), array($out['no article, first'], $out['no article'], $out['no article, short']), 'a duty that publishes no article keeps no room');
