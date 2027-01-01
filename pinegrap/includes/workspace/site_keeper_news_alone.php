@@ -541,12 +541,7 @@ function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
 
         ws_keeper_hold((int) $change['id'], $now + WS_KEEPER_NEWS_ALONE_CLAIM);
         $mine = ws_keeper_news_alone_claim($behind, $now);
-
-        if (!$mine && in_array('claimed', $states, true)) {
-            return 'alone_waits';
-        }
-
-        $out = $mine ? '' : 'unasked';
+        $out = '';
         $ends = false;
 
         foreach ($mine as $one) {
@@ -562,10 +557,12 @@ function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
         $behind = (array) ws_keeper_news_alone_behind($job, $change, $now);
         $states = array_column($behind, 'state');
 
+        // Also where another took the entry between the look and the claim.
         if (($out === '') && in_array('claimed', $states, true) && !array_intersect(array('order', 'sources'), $states)) {
             return 'alone_waits';
         }
 
+        $out = (($out === '') && in_array('waits', $states, true)) ? 'unasked' : $out;
         ws_keeper_held_change(function ($held) use ($change) {
             unset($held[(int) $change['id']]);
 

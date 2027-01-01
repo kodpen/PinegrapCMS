@@ -22,8 +22,8 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-foreach (array('apply', 'news_alone', 'news_check', 'news_read', 'proof', 'research_check', 'research_record', 'research_run', 'second', 'second_control', 'second_facts', 'twins') as $file) {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $file . '.php');
+foreach (array('apply', 'news_alone', 'news_check', 'news_read', 'proof', 'research_check', 'research_record', 'research_run', 'second', 'second_control', 'second_facts', 'twins') as $site_keeper_news_alone_module) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $site_keeper_news_alone_module . '.php');
 }
 
 require_once(__DIR__ . '/helpers/function_text.php');
@@ -75,15 +75,15 @@ function site_keeper_news_alone_test_change($numbers)
  */
 function site_keeper_news_alone_test_run($configs, $to = array(), $world = array(), $change = null)
 {
-	if (!function_exists('PgKeeperAloneTest\ws_keeper_news_alone_ask')) {
+	if (!function_exists('PgKeeperNewsAloneTest\ws_keeper_news_alone_ask')) {
 		$code = '';
 
 		foreach (pg_test_functions_of_file('includes/workspace/site_keeper_news_alone.php') as $text) {
 			$code .= preg_replace('/^\s*require_once\(.*$/m', '', $text) . "\n";
 		}
 
-		eval('namespace PgKeeperAloneTest; class S { public static $configs, $log, $held, $holds, $before, $asker, $unread; } ' . preg_replace("/'(ws_keeper_news_alone_\w+)'/", "'PgKeeperAloneTest\\\\\\\\$1'", $code) . '
-			function ws_assist_job($id) { return array("id" => $id, "assistant" => "ai", "config" => json_encode(S::$configs[$id])); }
+		eval('namespace PgKeeperNewsAloneTest; class S { public static $configs, $log, $held, $holds, $before, $asker, $unread; } class db { public static $con; } ' . preg_replace("/'(ws_keeper_news_alone_\w+)'/", "'PgKeeperNewsAloneTest\\\\\\\\$1'", $code) . '
+			function ws_assist_job($id) { return array("id" => $id, "channel_id" => 5, "assistant" => "ai", "config" => json_encode(S::$configs[$id])); }
 			function ws_assist_config_change($id, $change) {
 				if (S::$before) { $before = S::$before; S::$before = null; $change(S::$configs[$id]); $before(); }
 				S::$configs[$id] = $change(S::$configs[$id]); return true;
@@ -113,14 +113,14 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 	}
 
 	$asked = array();
-	\PgKeeperAloneTest\S::$configs = $configs;
-	\PgKeeperAloneTest\S::$log = \PgKeeperAloneTest\S::$held = \PgKeeperAloneTest\S::$holds = array();
-	\PgKeeperAloneTest\S::$before = $world['before'] ?? null;
-	\PgKeeperAloneTest\S::$asker = $world['asker'] ?? null;
-	\PgKeeperAloneTest\S::$unread = !empty($world['unread']);
+	\PgKeeperNewsAloneTest\S::$configs = $configs;
+	\PgKeeperNewsAloneTest\S::$log = \PgKeeperNewsAloneTest\S::$held = \PgKeeperNewsAloneTest\S::$holds = array();
+	\PgKeeperNewsAloneTest\S::$before = $world['before'] ?? null;
+	\PgKeeperNewsAloneTest\S::$asker = $world['asker'] ?? null;
+	\PgKeeperNewsAloneTest\S::$unread = !empty($world['unread']);
 	$change = $change ?? site_keeper_news_alone_test_change(array(1));
 	$job = function () {
-		return \PgKeeperAloneTest\ws_assist_job(7);
+		return \PgKeeperNewsAloneTest\ws_assist_job(7);
 	};
 	$with = array('ask' => function ($messages) use ($to, $world, &$asked) {
 		$asked[] = site_keeper_check_asked($messages)[0]['sentences'];
@@ -129,11 +129,11 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 	}, 'may' => $world['may'] ?? function () {
 		return true;
 	});
-	$first = \PgKeeperAloneTest\ws_keeper_news_alone_why($job(), $change, time());
-	$came = ($first === 'alone_waits') ? \PgKeeperAloneTest\ws_keeper_news_alone_ask($job(), $change, 0, isset($world['asker']) ? null : $with) : null;
+	$first = \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, time());
+	$came = ($first === 'alone_waits') ? \PgKeeperNewsAloneTest\ws_keeper_news_alone_ask($job(), $change, 0, isset($world['asker']) ? null : $with) : null;
 
-	return array('first' => $first, 'came' => $came, 'why' => \PgKeeperAloneTest\ws_keeper_news_alone_why($job(), $change, time()), 'asked' => $asked,
-		'log' => \PgKeeperAloneTest\S::$log, 'held' => \PgKeeperAloneTest\S::$held, 'holds' => \PgKeeperAloneTest\S::$holds, 'configs' => \PgKeeperAloneTest\S::$configs);
+	return array('first' => $first, 'came' => $came, 'why' => \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, time()), 'asked' => $asked,
+		'log' => \PgKeeperNewsAloneTest\S::$log, 'held' => \PgKeeperNewsAloneTest\S::$held, 'holds' => \PgKeeperNewsAloneTest\S::$holds, 'configs' => \PgKeeperNewsAloneTest\S::$configs);
 }
 
 function site_keeper_news_alone_test_said($ran)
@@ -240,21 +240,21 @@ function test_site_keeper_news_alone_is_counted_on_the_run()
 	$asker = function ($agent, $change = array()) use ($site) {
 		site_keeper_news_alone_test_run(array(7 => array()), array(), array('asker' => $change + $site));
 
-		return \PgKeeperAloneTest\ws_keeper_news_alone_asker(array('id' => 7, 'assistant' => $agent, 'channel_id' => 5));
+		return \PgKeeperNewsAloneTest\ws_keeper_news_alone_asker(array('id' => 7, 'assistant' => $agent, 'channel_id' => 5));
 	};
 
 	$with = $asker('model:3');
 	pg_assert_same('40 3 gate', $with['ask'](array())['text'], 'the request, the assistant and the way its tokens are paid');
-	pg_assert_same(12, \PgKeeperAloneTest\S::$asker['hand'], 'and the one in hand is back');
+	pg_assert_same(12, \PgKeeperNewsAloneTest\S::$asker['hand'], 'and the one in hand is back');
 	pg_assert_same(true, $with['may']());
-	\PgKeeperAloneTest\S::$asker['left']--;
+	\PgKeeperNewsAloneTest\S::$asker['left']--;
 	pg_assert_same(false, $with['may'](), 'no room in the run or the day');
 
 	pg_assert_same(array(null, null, null), array($asker('mcp:1'), $asker('model:3', array('model' => null)), $asker('model:3', array('requests' => array()))), 'an assistant from outside, one that is gone, a job without a request');
 	pg_assert_same(array('alone_waits', 'unasked', 'alone_waits', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => site_keeper_news_alone_test_config(array(1))), array(), array('asker' => array('requests' => array()) + $site))));
 
 	$asker('model:3', array('left' => WS_KEEPER_RESEARCH_CHECK_COST - 1));
-	pg_assert_true(!isset(\PgKeeperAloneTest\S::$asker['sql']), 'without room no row is looked for or written');
+	pg_assert_true(!isset(\PgKeeperNewsAloneTest\S::$asker['sql']), 'without room no row is looked for or written');
 }
 
 // The keeper's day counts a request on the day it was made: a change written
@@ -265,7 +265,7 @@ function test_site_keeper_news_alone_is_counted_on_the_day_it_is_asked()
 	$row = function ($world) use ($now) {
 		site_keeper_news_alone_test_run(array(7 => array()), array(), array('asker' => $world + array('hand' => 12)));
 
-		return array(\PgKeeperAloneTest\ws_keeper_news_alone_request(array('id' => 7, 'assistant' => 'model:3', 'channel_id' => 5), $now), \PgKeeperAloneTest\S::$asker['sql']);
+		return array(\PgKeeperNewsAloneTest\ws_keeper_news_alone_request(array('id' => 7, 'assistant' => 'model:3', 'channel_id' => 5), $now), \PgKeeperNewsAloneTest\S::$asker['sql']);
 	};
 
 	list($found, $sql) = $row(array('requests' => array(array('id' => 40))));
@@ -300,9 +300,16 @@ function test_site_keeper_news_alone_is_asked_by_one()
 
 	// Taken by another between the look and the claim.
 	$ran = site_keeper_news_alone_test_run(array(7 => $config), array(), array('before' => function () use ($key) {
-		\PgKeeperAloneTest\S::$configs[7]['read_alone'][$key]['until'] = time() + 500;
+		\PgKeeperNewsAloneTest\S::$configs[7]['read_alone'][$key]['until'] = time() + 500;
 	}));
-	pg_assert_same(array('alone_waits', 0), array($ran['came'], count($ran['asked'])));
+	pg_assert_same(array('alone_waits', 0, array(9)), array($ran['came'], count($ran['asked']), array_keys($ran['held'])), 'it stays held while the other asks');
+
+	// Taken and answered by then: there is nothing to wait for.
+	$ran = site_keeper_news_alone_test_run(array(7 => $config), array(), array('before' => function () use ($key) {
+		\PgKeeperNewsAloneTest\S::$configs[7]['read_alone'][$key]['own'] = 'nn';
+	}));
+	pg_assert_same(array('alone_waits', '', '', 0), site_keeper_news_alone_test_said($ran));
+	pg_assert_same(array(), $ran['held']);
 }
 
 // Which entries stand behind a text.
@@ -452,7 +459,7 @@ function test_site_keeper_news_alone_keeps_no_text_longer_than_the_facts()
 	pg_assert_same(array(SITE_KEEPER_ALONE_TEST_URL . '2'), array_values(array_column(ws_keeper_news_alone_without($config, array(SITE_KEEPER_ALONE_TEST_URL . '1'))['read_alone'], 'url')), 'a refused address');
 
 	$long = array('url' => SITE_KEEPER_ALONE_TEST_URL . '3', 'time' => '', 'fact' => 'Long.', 'quote' => str_repeat('w ', WS_KEEPER_SECOND_FACTS), 'sentence' => '', 'before' => '');
-	$full = ws_keeper_facts_keep($config, array(array('url' => $long['url'], 'facts' => array($long))));
+	$full = ws_keeper_facts_keep($config, array(array('url' => $long['url'], 'time' => '', 'facts' => array($long))));
 	pg_assert_same(array(array(), 'lost'), array($full['read_facts'], $full['read_alone']));
 	pg_assert_same('sources', site_keeper_news_alone_test_run(array(7 => $full))['why']);
 	pg_assert_same('lost', ws_keeper_news_alone_keep($config, array(1 => array('url' => $long['url'], 'facts' => array($long), 'joint' => 'n')), array(array('part' => 1)))['read_alone']);
