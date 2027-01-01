@@ -525,7 +525,10 @@ function api_validate_input($route, $input) {
 
 	}
 
-	return $checked['values'];
+	// 'permanent' deletes past the Recycle Bin only for a caller who may.
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/permanent_delete.php');
+
+	return api_permanent_gate($route, $checked['values']);
 
 }
 

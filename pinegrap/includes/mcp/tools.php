@@ -26,6 +26,7 @@ if (!defined('PG_MCP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/permanent_delete.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 
 // The most bytes of a picture in a tool's answer.
@@ -263,6 +264,14 @@ function pg_mcp_tool_from_route($route) {
 		// A field only the API takes: what it names is had by routes that are
 		// no tools.
 		if (isset($param['mcp']) && ($param['mcp'] === false)) {
+
+			continue;
+
+		}
+
+		// Not offered to a caller who may not delete for good; sent anyway,
+		// the record goes to the Recycle Bin (api_permanent_gate()).
+		if (($param['name'] === 'permanent') && !api_caller_permanent_allowed()) {
 
 			continue;
 

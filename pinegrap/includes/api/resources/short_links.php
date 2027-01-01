@@ -816,7 +816,8 @@ function api_short_links_delete($params) {
 			'vars'   => array($label, $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
 
-		api_ok(array('id' => $id, 'deleted' => true, 'recycled' => true));
+		// A caller whose permanent was not followed is not told "deleted".
+		api_ok(array('id' => $id, 'deleted' => !api_permanent_withheld(), 'recycled' => true));
 
 	}
 

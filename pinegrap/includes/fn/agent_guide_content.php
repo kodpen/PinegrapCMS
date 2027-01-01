@@ -55,7 +55,7 @@ function pg_agent_guide_content_sections() {
 			'lines'   => array(
 				'Call the write with dry_run true first and tell the person what it will change.',
 				'A change never opens a page or folder to more people: a looser rule or a move under a more open parent answers 409 access_widening_refused. Opening up is the person\'s, on the folder screen.',
-				'A delete goes to the recycle bin, where a person can put it back. permanent=true cannot be undone: send it only when the person asked for exactly that.'
+				'A delete goes to the recycle bin, where a person can put it back. permanent=true deletes for good and cannot be undone: send it only when the person asked for exactly that. An app connected by sign-in needs a permission of its own for it; without it the record goes to the bin and the answer says so.'
 			)
 		),
 
