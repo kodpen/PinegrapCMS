@@ -327,7 +327,10 @@ function pg_access_ending_sale($user_id, $folder_id)
 /**
  * Where the reader buys the access again: a link that puts the same product
  * into the cart while it is on sale, else what "Buy it again" leads to, ''
- * when there is neither.
+ * when there is neither. An account that still has a subscription to the
+ * product (a paused one, which renews no access) gets the second: the cart
+ * link signs nobody in, so nothing there could say that the order starts a
+ * second subscription, as the order history does.
  *
  * @param array $sale      pg_access_ending_sale()
  * @param int   $user_id
@@ -336,7 +339,7 @@ function pg_access_ending_sale($user_id, $folder_id)
  */
 function pg_access_ending_buy_url(array $sale, $user_id, $folder_id)
 {
-    if (pg_customer_rhythm_product_available($sale)) {
+    if (pg_customer_rhythm_product_available($sale) && !pg_subscription_running_names((int) $user_id, array((int) $sale['product_id']))) {
         $url = pg_customer_rhythm_link_url(array(array('product_id' => (int) $sale['product_id'], 'quantity' => 1)), time());
 
         if ($url !== '') {
