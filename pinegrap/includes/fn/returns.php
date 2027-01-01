@@ -7262,7 +7262,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $by_method['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
-        return $fail(($plan['payment_waiting'] || ($plan['part'] !== null)) ? pg_return_refund_waiting_text($by_method) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+        return $fail(($plan['payment_waiting'] || ($plan['part'] !== null)) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
     // Money a return freed can pay a later invoice by now: given back as
