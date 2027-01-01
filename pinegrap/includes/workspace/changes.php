@@ -4341,6 +4341,11 @@ function ws_change_delete_blocked($type, $record, $names_orders = false)
         return lang('This record is already in the Recycle Bin.');
     }
 
+    // Asked as it is proposed: the writer refuses it at the press alone.
+    if (($type === 'product') && pg_bundle_is_component((int) $record['id'])) {
+        return lang('This product is part of a bundle. Take it out of the bundle before deleting it.');
+    }
+
     if ($type === 'product_group') {
         if ((int) $record['parent_id'] === 0) {
             return lang('This product group could not be deleted because it is the root product group.');
@@ -10251,12 +10256,20 @@ function ws_change_write_user($viewer, $action, $record, $values)
         // channels they own pass on after the write (pg_user_update()).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
         $was_in_team = pg_user_ws_in_team((int) $record['id']);
+        $was_in_panel = pg_panel_entry_open((int) $record['id']);
 
         db("UPDATE user SET user_role = '" . $role . "', user_user = '" . (int) $viewer['id'] . "', user_timestamp = UNIX_TIMESTAMP()
             WHERE user_id = '" . (int) $record['id'] . "' AND user_role <> '0' LIMIT 1");
 
         if ($was_in_team && !pg_user_ws_in_team((int) $record['id'])) {
             ws_channels_user_left_team((int) $record['id'], (int) $viewer['id']);
+        }
+
+        // A member raised to the panel starts with the notifications kept so
+        // far read, as after Edit User's save (edit_user.php).
+        if (!$was_in_panel && pg_panel_entry_open((int) $record['id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+            pg_notification_seed_user((int) $record['id']);
         }
 
         ws_change_log(lang(array(
@@ -11030,9 +11043,10 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
-        pg_calendar_event_orders_kept((string) $record['name'], $reserved_orders, (string) ($_SESSION['sessionusername'] ?? ''));
+        // Whom to refund, as the event screen names them after its Delete.
+        $notice = pg_calendar_event_orders_kept((string) $record['name'], $reserved_orders, (string) ($_SESSION['sessionusername'] ?? ''));
 
-        return array('ok' => true, 'error' => '', 'id' => $id);
+        return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice, 'kinds' => ws_change_said_kinds($notice, array('calendar_event' => 0, 'order' => 0)));
     }
 
     $fields = ws_change_types()['calendar_event']['fields'];

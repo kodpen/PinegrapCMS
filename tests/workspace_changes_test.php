@@ -379,3 +379,18 @@ function test_workspace_changes_role_passes_the_channels_on()
 	pg_assert_true(($left !== false) && ($left > $write), 'and after it');
 	pg_assert_true(($pass !== false) && ($pass > $left) && ($pass < strpos($source, "'email', \$values")), 'then the channels pass on, for a role alone');
 }
+
+// A member raised to the panel starts with the notifications kept so far
+// read, as after Edit User's save.
+function test_workspace_changes_role_reads_the_old_notifications()
+{
+	$source = pg_test_function_source('ws_change_write_user');
+	$before = strpos($source, '$was_in_panel = pg_panel_entry_open(');
+	$write = strpos($source, 'UPDATE user SET user_role');
+	$seed = strpos($source, "pg_notification_seed_user((int) \$record['id'])");
+
+	pg_assert_true(($before !== false) && ($before < $write), 'asked before the write');
+	pg_assert_true(($seed !== false) && ($seed > $write) && ($seed < strpos($source, "'email', \$values")), 'and written after it, for a role alone');
+	pg_assert_contains('if (!$was_in_panel && pg_panel_entry_open(', $source, 'only for who was not in the panel');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');", $source);
+}

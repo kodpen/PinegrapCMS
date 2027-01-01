@@ -19,7 +19,7 @@ description: What a change card and its decision call their record: a booking's 
 - The card's summary (`ws_bulk_present()`) holds the values and the search words; `ws_changes_map()` gives it to the readers of the values only.
 
 ## How does a card name what it is about?
-- An update without a tag names its record through `ws_change_reader_name()`, each kind behind its own gate (`ws_note_for()`, `ws_can_read_channel()`, `ws_flow_for()`, `ws_wtable_access()`, `ws_change_allowed()`); a locked note through `ws_note_lock_name()`.
+- An update without a tag names its record through `ws_change_reader_name()`, each kind behind its own gate (`ws_note_for()`, `ws_can_read_channel()`, `ws_flow_for()`, `ws_wtable_access()`, `ws_change_allowed()`); a locked note through `ws_note_lock_name()`, a comment by its words.
 - A field holding a number points at a channel, a file, a note, a note group, a page, a menu, its item or a folder by `ws_change_points_to()`: its name, before and after, for a reader who may see it, its number for the others (`ws_change_point_show()`); the API gives the same words. In the decision a channel and a file are tags, which each reader reads by their own rights (#17544).
 - A new kind with such a field, or without a tag, gets its line in these functions.
 

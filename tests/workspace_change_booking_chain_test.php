@@ -251,3 +251,35 @@ return $out;');
 		'request confirmed' => array($told, true), 'hold confirmed' => array($told, true), 'confirmed already' => array('', false), 'no address' => array($untold, false), 'done' => array('', false),
 	), $ran['out'], json_encode($ran));
 }
+
+// Cancelling a booking that is over corrects the record and a hold's tells
+// nobody, as Edit Booking says: nothing is left to tell the customer.
+function test_workspace_change_booking_chain_says_when_a_cancel_tells_nobody()
+{
+	$ran = workspace_change_booking_chain_test_scene('
+$texts = pg_test_function_text("includes/fn/booking_agenda.php", "pg_booking_cancel_tells_customer");
+foreach (array("pg_booking_message_action", "pg_booking_message_ways", "pg_booking_message_ways_now", "pg_booking_message_ahead_text") as $name) { $texts .= "\n" . pg_test_function_text("includes/fn/booking_messages.php", $name); }
+eval($texts);
+function pg_privacy_shown_address($address) { return $address; }
+function pg_booking_flow_mails($action) { return false; }
+function pg_booking_cancel_order_read($booking) { return null; }
+$GLOBALS["pdo"]->exec("CREATE TABLE bookings (id INT, name TEXT, email TEXT, phone TEXT, user_id INT, status TEXT, end_at INT)");
+db("INSERT INTO bookings VALUES (31, \'Ada\', \'ada@example.com\', \'\', 0, \'confirmed\', 4000000000), (32, \'Ada\', \'ada@example.com\', \'\', 0, \'confirmed\', 1000), (33, \'Ada\', \'ada@example.com\', \'\', 0, \'held\', 4000000000), (34, \'Bo\', \'\', \'\', 0, \'confirmed\', 4000000000)");
+$out = array();
+foreach (array("to come" => 31, "over" => 32, "hold" => 33, "no address" => 34) as $case => $id) {
+	$row = array("record_type" => "booking", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "status", "from" => "", "to" => "cancelled"))));
+	$out[$case] = array(ws_booking_chain_warning("update", $id, array("status" => "cancelled")), in_array("mail", array_column(ws_change_chain_marks($row, ws_change_types()), "key"), true));
+}
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'to come' => array('The customer is told by e-mail.', true),
+		'over' => array('The booking has ended: cancelling corrects the record and sends the customer no message.', false),
+		'hold' => array('', false),
+		'no address' => array('The customer gets no e-mail or text about this. Please tell them yourself.', false),
+	), $ran['out'], json_encode($ran));
+}

@@ -218,6 +218,20 @@ function test_workspace_change_names_the_card_of_an_update()
 	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
 }
 
+// A comment and a logged address have no tag: without their words the card
+// that answers, hides or redirects one says nothing of which it is.
+function test_workspace_change_names_the_card_of_a_comment()
+{
+	$code = 'function ws_change_allowed($viewer, $type, $id) { return ($viewer["id"] === 1) && ($id === 62); }
+		function ws_assist_up_record_label($type, $id) { return $type . " words"; }
+		function ws_change_reader_record($viewer, $type, $id) { return null; }
+		' . pg_test_function_source('ws_change_reader_name') . '
+		echo json_encode(array(ws_change_reader_name(array("id" => 1), "comment", 62), ws_change_reader_name(array("id" => 1), "redirect", 62), ws_change_reader_name(array("id" => 2), "comment", 62), ws_change_reader_name(array("id" => 1), "comment", 63)));';
+	$got = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1'), true);
+
+	pg_assert_same(array('comment words', 'redirect words', '', ''), $got, 'to who may open it, and nothing of one that is gone');
+}
+
 // A current account's decision is its tag alone: its tax number, phone and
 // credit limit are not the whole channel's to read.
 function test_workspace_change_names_account_keeps_its_values()

@@ -66,7 +66,9 @@ $load = function ($file, $names) use ($pg_dir) {
 	}
 };
 $load('change_card_warning', array('ws_change_warning_names', 'ws_change_card_warns_viewer'));
-$load('change_booking_chain', array('ws_booking_chain_warning', 'ws_booking_chain_order'));
+$load('change_booking_chain', array('ws_booking_cancels', 'ws_booking_chain_warning', 'ws_booking_chain_order'));
+// One still to come, whose customer hears of it.
+function ws_booking_cancel_told_text($id, $ways) { return pg_booking_message_ahead_text($ways); }
 $load('change_order_booking', array('ws_order_booking_warning'));
 function ws_booking_told_ways($action, $id, $values) { return array('mail'); }
 $cancel = array('status' => 'cancelled');

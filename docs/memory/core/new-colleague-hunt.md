@@ -14,7 +14,7 @@ module: panel_entry
 - Import Users, the API and the quick edit of the users list do not warn.
 
 ## Why does a member raised to staff start with a read bell?
-- A new account is seeded with every kept notification as read; a raised member was not, and met months of old order notices as unread. Edit User, the quick edit of the users list and the API's user update call `pg_notification_seed_user()` when `pg_panel_entry_open()` turns from no to yes.
+- A new account is seeded with every kept notification as read; a raised member was not, and met months of old order notices as unread. Edit User, the quick edit of the users list, the API's user update and (since #24323) a role given on a card in the Workspace call `pg_notification_seed_user()` when `pg_panel_entry_open()` turns from no to yes.
 - A right switched on counts as the role does: a User with no right has no panel (#18659).
 
 ## What was read and found sound?

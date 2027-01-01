@@ -106,7 +106,10 @@ function ws_change_no_way_back_fields()
     return array(
         // Refunds the payment and e-mails the customer.
         'order'             => array('status' => array('cancelled')),
-        'campaign'          => array('status' => array('ready', 'cancelled')),
+        // A cancelled one is made ready again on its screen.
+        'campaign'          => array('status' => array('ready')),
+        // Everybody who reserved is told that the day is off.
+        'calendar_day'      => array('day' => true),
         'cart_quote'        => array('status' => array('cancelled')),
         'erp_make'          => array('status' => array('cancelled')),
         'booking'           => array('status' => true, 'start_at' => true),

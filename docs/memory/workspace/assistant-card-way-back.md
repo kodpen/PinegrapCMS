@@ -11,7 +11,7 @@ module: assistant_panel
 
 ## Which changes have no way back?
 - A deletion of a kind with no bin (`ws_change_bin_of()` answers ''). A page, a file, a product, a product group and a short link go to the Recycle Bin, a task to Deleted tasks, each where the site has that bin.
-- What leaves the site or is issued: an order's documents and its "shipped", a cancelled order (it refunds the payment and e-mails the customer), a submission's reply and its tie to a contact, a move of a return, a booking, a campaign that is sent or stopped, a cancelled cart quote, a flow that is run, an e-mail answer sent, a call of another service.
+- What leaves the site or is issued: an order's documents and its "shipped", a cancelled order (it refunds the payment and e-mails the customer), a submission's reply and its tie to a contact, a move of a return, a booking, a campaign that is sent (a cancelled one is made ready again, #24323), a day closed on the calendars, a cancelled cart quote, a flow that is run, an e-mail answer sent, a call of another service.
 - Options removed from a product attribute: the products that came in them are not told apart again.
 - A kind or an action the catalogue does not know.
 - A new kind that sends or issues something is added to `ws_change_no_way_back_fields()`, or its action to `ws_change_no_way_back_actions()`.

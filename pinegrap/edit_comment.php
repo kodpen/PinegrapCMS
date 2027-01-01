@@ -310,11 +310,19 @@ if (!$_POST) {
     // The staff answer to a product question: published with the question,
     // shown under it; emptied, the answer is removed.
     if ($comment_kind === 'question') {
+        // The first answer goes to who asked, and so does one they have not
+        // had yet because the question is not published.
+        $answer_mails = ((($question_answer === null) || !$published) && pg_product_question_answer_mail_due(
+            array('published' => '1', 'created_user_id' => $created_user_id),
+            array('published' => '1', 'created_user_id' => (int) $user['id']),
+            (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $created_user_id . "'")))
+            ? ' ' . lang('Who asked is e-mailed the answer.') : '';
+
         $output_seller_reply_field = '
             <div class="col-12 my-3">
                 <label for="question_answer" class="form-label">' . lang('Answer') . '</label>
                 ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'question_answer', 'id'=>'question_answer', 'rows'=>'3', 'maxlength'=>'5000', 'class'=>'form-control')) . '
-                <div class="form-text">' . lang('Shown under the question as the store\'s answer. Leave it empty to remove the answer.') . '</div>
+                <div class="form-text">' . lang('Shown under the question as the store\'s answer. Leave it empty to remove the answer.') . $answer_mails . '</div>
             </div>';
     }
 

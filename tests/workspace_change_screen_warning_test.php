@@ -291,3 +291,66 @@ function test_screen_warning_task_given_to_somebody_away()
 		array(0, 'todo', null, '2027-02-05', 0, array(7)),
 	)), $got, 'the task as it would be');
 }
+
+// The answer to a product question is mailed to who asked, once: as it is
+// first written, or as a question that has one is published.
+function test_screen_warning_answer_mails_who_asked()
+{
+	$comment = function ($id, $values, $viewer = 1, $sees = true) {
+		return array('comment', 'update', $id, $values, 'pending', $sees, array('id' => $viewer, 'role' => 0, 'member' => true));
+	};
+	$answer = array('reply' => 'Yes.');
+	$got = _test_screen_warnings(array(
+		'DROP TABLE IF EXISTS user',
+		'DROP TABLE IF EXISTS comments',
+		'CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_email TEXT)',
+		"INSERT INTO user VALUES (1, 'staff@example.com'), (7, 'ask@example.com'), (8, '')",
+		'CREATE TABLE comments (id INTEGER PRIMARY KEY, kind TEXT, published TEXT, created_user_id INT, answer_of INT)',
+		"INSERT INTO comments VALUES (11, 'question', '1', 7, 0), (12, 'question', '0', 7, 0), (13, 'question', '0', 7, 0), (14, 'answer', '1', 1, 13), (15, 'question', '1', 7, 0), (16, 'answer', '1', 1, 15),
+			(17, 'question', '1', 0, 0), (18, 'question', '1', 8, 0), (19, 'comment', '0', 7, 0), (20, 'question', '0', 7, 0), (21, 'answer', '0', 1, 20)",
+	), array(
+		'answered'         => $comment(11, $answer),
+		'kept back'        => $comment(12, $answer),
+		'both'             => $comment(12, $answer + array('published' => true)),
+		'published'        => $comment(13, array('published' => true)),
+		'no answer yet'    => $comment(12, array('published' => true)),
+		'answer held'      => $comment(20, array('published' => true)),
+		'other words'      => $comment(15, $answer),
+		'published before' => $comment(15, array('published' => true)),
+		'hidden'           => $comment(15, array('published' => false)),
+		'taken away'       => $comment(11, array('reply' => '')),
+		'guest'            => $comment(17, $answer),
+		'no address'       => $comment(18, $answer),
+		'asked it'         => $comment(11, $answer, 7),
+		'no question'      => $comment(19, $answer + array('published' => true)),
+		'unseen'           => $comment(11, $answer, 1, false),
+	), 'array_push($GLOBALS["has"], "comments.kind", "comments.answer_of");');
+
+	if ($got === null) {
+		return;
+	}
+
+	$said = 'Who asked is e-mailed the answer. An e-mail that was sent is not taken back.';
+	pg_assert_same(array(), $got['sql']);
+	pg_assert_same(array('answered' => $said, 'both' => $said, 'published' => $said), array_filter($got['out']));
+}
+
+// The same where the answer is a step of a chain, and on the screen itself.
+function test_screen_warning_answer_mail_is_marked_and_on_edit_comment()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+	$marks = pg_test_function_source('ws_change_chain_marks');
+
+	pg_assert_contains("(\$type === 'comment') && (\$action === 'update')", $marks);
+	pg_assert_contains('ws_change_comment_mails(', $marks);
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_comment.php');
+	pg_assert_contains("lang('Who asked is e-mailed the answer.')", $screen);
+}
+
+// One card puts a page on the site and another takes it off: the heading is
+// true of both.
+function test_screen_warning_page_card_heading_fits_both_ways()
+{
+	pg_assert_contains("'label'   => lang('Page publishing'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php'));
+}

@@ -14,6 +14,7 @@ description: The card that deletes or moves a calendar event somebody has reserv
 
 ## What does the decision say?
 - How many were told by e-mail and by text, how many wait and how many could not be told; "The people who reserved were not told." with the switch off. Counts only: a channel has readers who may not open orders, so no name, address or number is kept or shown.
+- After a deletion the card also names the orders that held places, by the right to orders (#24323, `commerce/order-screen-deleted-event.md`).
 - Undo of a move puts the time back and tells nobody.
 
 ## What is not covered?
