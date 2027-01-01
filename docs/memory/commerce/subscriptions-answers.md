@@ -19,6 +19,10 @@ module: subscription_answers
 - `pg_subscription_answers_left()` is the rule. Said for a renewal's order, and for the first order once the subscription has answers of its own. Not said when the next order reads the corrected line, when the subscription already holds the new answer or does not ask that question (by field, else by name), when it is cancelled or ended, or its last payment is taken.
 - The correction is not carried over by itself: which of the two texts is right for the next orders is the shop's to say.
 
+## How does that rule find the subscription?
+- The line's own first, by `order_id` and `order_item_id` together: both are written once, by the insert at the checkout, and only `order_id` has an index. By the line alone every subscription of the shop was read.
+- Only when there is none, the one whose renewal the order is, by `subscription_events.order_id`, which has no index (#24152): that half reads every event until it has one.
+
 Tests: `tests/subscription_answers_test.php`, over the SQLite shop of `tests/helpers/subscription_answers_run.php`.
 
 Related: docs/memory/commerce/order-line-answers-edit.md, docs/memory/commerce/subscriptions-change.md, docs/memory/api/api-line-answers-write.md
