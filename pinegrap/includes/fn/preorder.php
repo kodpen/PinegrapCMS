@@ -858,8 +858,10 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
 /**
  * The day a line sold on pre-order could be sent from, as an SQL expression
  * over order_items and products: the product's own day, which may have been
- * moved since the sale, else the line's; for a bundle the latest day of the
- * products it was sold with when that is later.
+ * moved since the sale, else the line's. A bundle goes by the latest day of
+ * the products it was sold with: while one of them is on pre-order by that
+ * alone, so a day moved earlier counts too, afterwards by the line's own when
+ * that is later (a part taken off its pre-order by hand keeps no day).
  *
  * @param  bool|null $parts as pg_preorder_line_waits_sql()
  * @return string
@@ -869,9 +871,18 @@ function pg_preorder_line_day_sql($parts = null)
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
     $day = 'IFNULL(products.preorder_date, order_items.preorder_date)';
 
-    return $parts ? "GREATEST(" . $day . ", IFNULL((SELECT MAX(sold_part.preorder_date) FROM order_item_components
+    if (!$parts) {
+        return $day;
+    }
+
+    $latest = function ($running) {
+        return "(SELECT MAX(sold_part.preorder_date) FROM order_item_components
                 INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
-                WHERE order_item_components.order_item_id = order_items.id), '1970-01-01'))" : $day;
+                WHERE order_item_components.order_item_id = order_items.id" . ($running ? " AND sold_part.preorder = 1" : "") . ")";
+    };
+
+    return "IFNULL(CASE WHEN IFNULL(products.preorder, 0) = 1 THEN NULL ELSE " . $latest(true) . " END,
+                GREATEST(" . $day . ", IFNULL(" . $latest(false) . ", '1970-01-01')))";
 }
 
 /**

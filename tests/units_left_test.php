@@ -41,6 +41,17 @@ function test_units_left_what_a_parcel_carries()
 	pg_assert_same(null, pg_units_parcel_carries(60, 0, array($part('36')), 60), 'the pack holds all of it');
 }
 
+// A box with the shirts of a set alone: the set waits for its trousers, and
+// goes whole once they are in the shop, packed or not.
+function test_units_left_beside_a_box_of_loose_parts()
+{
+	$asked = array(7 => array(1, 0), 8 => array(2, 0));
+
+	pg_assert_same(array(7 => 0, 8 => 0), pg_units_parcel_box_short(array(7 => 0, 8 => 0), $asked, array()), 'nothing more came in');
+	pg_assert_same(array(8 => 0), pg_units_parcel_box_short(array(7 => 0, 8 => 0), $asked, array(7 => array())), 'the trousers came in');
+	pg_assert_same(array(7 => 0), pg_units_parcel_box_short(array(7 => 0, 8 => 2), $asked, array(7 => array(), 8 => array())), 'a box with a whole line carries what was counted');
+}
+
 function test_units_left_label_lines()
 {
 	$lines = array(7 => array('want' => 60, 'to_send' => 60), 8 => array('want' => 3, 'to_send' => 3));
