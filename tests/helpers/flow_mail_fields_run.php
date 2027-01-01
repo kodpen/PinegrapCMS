@@ -88,6 +88,7 @@ function pg_subscription_change_io() { global $world; return array('read' => fun
 function pg_subscription_price_comparable($row) { return true; }
 function pg_subscription_price_reached($row, $line, $at) { return true; }
 function pg_subscription_skip_amount_text($row, $at) { return ''; }
+function pg_subscription_with_skip_facts_sql($id) { return 'SELECT s.* FROM subscriptions AS s WHERE s.id = ' . (int) $id; }
 function pg_contact_since_of($table, $id, $contact_id) { return (int) $contact_id; }
 function pg_contact_since_rows($table, $rows) { global $world; if ($world['again']) { $rows[0]['contact_id'] = 0; } return $rows; }
 function pg_cart_left_ordered_since($order) { global $world; return $world['ordered']; }
