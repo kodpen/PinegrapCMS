@@ -37,7 +37,7 @@ $pdo->exec("CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INT
 $pdo->exec("CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)");
 $pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, member_id TEXT, expiration_date TEXT)");
 $pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER, order_id INTEGER DEFAULT 0, order_item_id INTEGER DEFAULT 0, quantity INTEGER)");
-$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, order_id INTEGER)");
+$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, order_id INTEGER, created_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER)");
 
@@ -166,6 +166,73 @@ $user = $rows['gateway_profile']['user_id'];
 $pdo->exec("INSERT INTO orders VALUES (1, $user, 'complete')");
 $pdo->exec("INSERT INTO order_items VALUES (1, 1, 1, 'I-1', 1)");
 
+/**
+ * The charges and the resumes written of a customer's subscription: kind and day.
+ */
+function moved($name, array $events)
+{
+	global $pdo, $rows;
+
+	foreach ($events as $event) {
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, order_id, created_at) VALUES (" . $rows[$name]['id'] . ", '" . $event[0] . "', 0, " . $event[1] . ")");
+	}
+}
+
+// Sold on 10 January for 31 days, paused on the 20th and resumed on 20 February
+// or later: the charge of 10 February is left out.
+$rows_skip = $rows;
+$paused = array('status' => 'paused', 'next_charge_at' => (string) $day(2, 10), 'skip_last_kind' => '');
+$resumed = array('skip_last_kind' => '');
+$first = array(array(20, 1, '2097-02-10'));
+
+story('resume', 3, $first, '2097-02-10', array(), $paused);
+story('resume_sends_nothing', 1, $first, null, array(), array('skip_ship_to_id' => '0') + $paused);
+story('resume_still_open', 1, array(array(20, 1, '2097-02-24')), null, array(), $paused);
+story('resume_lasts', 1, array(array(20, 1, '2097-03-10')), null, array(), $paused);
+story('resume_without_an_end', 5, array(array(20, 1, '0000-00-00')), null, array(), $paused);
+story('resume_open_folder', 7, array(array(30, 1, '2097-02-10')), null, array(), $paused);
+story('resume_other_in_time', 1, $first, null, array(array(1, 'active', $day(2, 10))), $paused);
+// Charged on 10 February and paused: the date is still ahead, and the product's
+// own days end before it with or without a pause.
+story('resume_in_time', 1, array(array(20, 1, '2097-03-01')), null, array(), array('next_charge_at' => (string) $day(3, 10)) + $paused);
+moved('resume_in_time', array(array('renewed', $day(2, 10))));
+// Paid on a later try of its charge day.
+story('resume_paid_late', 1, array(array(20, 1, '2097-03-01')), null, array(), array('next_charge_at' => (string) $day(3, 10)) + $paused);
+moved('resume_paid_late', array(array('renewed', $day(2, 13))));
+story('resume_held', 1, $first, null, array(), array('next_charge_at' => '0') + $paused);
+// Skipped before the pause: that gap stands through the resume.
+story('resume_skipped', 1, $first, null, array(), array('next_charge_at' => (string) $day(3, 10), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-10 customer') + $paused);
+// Its first charge was to be on 1 February.
+story('resume_later_start', 1, array(array(20, 1, '2097-02-09')), null, array(), array('next_charge_at' => (string) mktime(0, 0, 0, 2, 1, 2097), 'recurring_start_date' => '2097-02-01') + $paused);
+story('resumed', 3, $first, '2097-02-10', array(), $resumed);
+moved('resumed', array(array('status_active', $day(2, 20))));
+story('resumed_past_due', 1, $first, null, array(), array('status' => 'past_due') + $resumed);
+moved('resumed_past_due', array(array('status_active', $day(2, 20))));
+story('resumed_in_time', 1, array(array(20, 1, '2097-03-01')), null, array(), $resumed);
+moved('resumed_in_time', array(array('status_active', $day(2, 1)), array('renewed', $day(2, 10)), array('status_active', $day(2, 20))));
+story('resumed_and_charged', 1, array(array(20, 1, '2097-04-01')), null, array(), array('next_charge_at' => (string) $day(4, 10)) + $resumed);
+moved('resumed_and_charged', array(array('status_active', $day(2, 20)), array('renewed', $day(3, 10))));
+story('never_paused', 1, $first, null, array(), $resumed);
+story('resumed_skipped', 1, $first, null, array(), $skipped);
+moved('resumed_skipped', array(array('status_active', $day(2, 20))));
+story('resumed_cancelled', 1, $first, null, array(), array('status' => 'cancelled') + $resumed);
+moved('resumed_cancelled', array(array('status_active', $day(2, 20))));
+$rows_resume = array_diff_key($rows, $rows_skip);
+$rows = $rows_skip;
+
+$now = mktime(11, 0, 0, 2, 20, 2097);
+$resume = array('asked' => array());
+
+foreach (array('one' => array($rows_resume['resume']), 'all' => array_values($rows_resume)) as $many => $of) {
+	$queries = 0;
+	$found = pg_subscription_resume_ends($of, $now);
+	$resume['asked'][$many] = $queries;
+}
+
+foreach ($rows_resume as $name => $row) {
+	$resume['stories'][$name] = $found[$row['id']] ?? array();
+}
+
 $now = mktime(9, 0, 0, 2, 20, 2097);
 $queries = 0;
 $one = pg_subscription_skip_ends(array($rows['both']), $now);
@@ -191,4 +258,4 @@ foreach ($rows as $name => $row) {
 	$result[$name] = $all[$row['id']] ?? array();
 }
 
-echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'pair' => $pair, 'asked' => $asked));
+echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'pair' => $pair, 'asked' => $asked, 'resume' => $resume));
