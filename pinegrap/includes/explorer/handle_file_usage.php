@@ -115,6 +115,13 @@ function pg_explorer_file_usage_like_where($columns, $likes)
     return implode(' OR ', $where);
 }
 
+// The WHERE of a record's rich text (an article's body), with a ? for each
+// form of the name: its pictures and links carry the name, not the id.
+function pg_explorer_file_usage_record_text_where($likes)
+{
+    return "(form_data.type = 'html' AND (" . implode(' OR ', array_fill(0, count($likes), 'form_data.data LIKE ?')) . '))';
+}
+
 // The ways content writes a file's name: as stored, and URL-encoded. An
 // editor writes a name kept from before today's naming rules ("my
 // photo.jpg", a plus, a comma, parentheses) as "my%20photo.jpg" or fully
@@ -869,7 +876,8 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     }
 
     // Records that hold the file by id rather than by name: submitted form
-    // attachments, comment attachments and contact pictures. Deleting the
+    // attachments, comment attachments and contact pictures; a form record
+    // also by a link or picture in its rich text. Deleting the
     // file takes it away from them, so they count. Each group keeps only
     // the records whose edit screen admits the viewer (the same checks
     // those screens make); a wider window than the cap is read so rows
@@ -889,10 +897,10 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
                 INNER JOIN forms ON forms.id = form_data.form_id
                 LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
                 LEFT JOIN page ON page.page_id = forms.page_id
-                WHERE form_data.file_id = ?
+                WHERE form_data.file_id = ? OR " . pg_explorer_file_usage_record_text_where($usage_likes) . "
                 ORDER BY forms.id DESC
                 LIMIT " . $usage_window,
-                array($usage_file_id)),
+                array_merge(array($usage_file_id), $usage_likes)),
             'pg_explorer_file_usage_form_item',
             function ($row) use ($usage_role, $usage_manage_forms, $usage_page_folder_editable) {
                 return pg_explorer_file_usage_form_open($usage_role, $usage_manage_forms, ($usage_role > 2) && $usage_manage_forms && $usage_page_folder_editable($row['page_folder']));
