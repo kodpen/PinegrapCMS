@@ -2392,7 +2392,7 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
     $by_id = array_column((array) $lines, null, 'id');
     $lines = array_values(pg_order_shipping_apart($order_id, array_filter($by_id, function ($line) use ($clearcommerce) {
         return pg_order_line_charged_today(!empty($line['recurring']), $line['recurring_start_date'], $line['start_days'], date('Y-m-d'), $clearcommerce);
-    }), 'tax_rate') + $by_id);
+    }), 'tax_rate', $order_discount) + $by_id);
     $step = pg_order_money_step((int) $order_id);
     $include = pg_order_include_tax($order_id);
     $totals = pg_express_order_charged_totals(
@@ -3051,7 +3051,7 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
             'tax' => (int) $line['tax_total'],
             'gift_card' => !empty($line['gift_card']),
             'donation' => !empty($line['donation']),
-        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
+        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0, 'whole' => 0));
     }
 
     $tax = max(0, $tax);

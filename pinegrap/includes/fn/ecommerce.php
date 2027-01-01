@@ -6776,10 +6776,12 @@ function pg_order_charge_shares($gross, $groups)
  * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
  * is not shared with that recipient's goods, which are all at 0. Nor is it
  * shared with the lines sent to nobody ('unsent') beside goods that are sent.
+ * Where the discount leaves nothing of any line the charges are shared by what
+ * the lines came to before it ('whole', pg_order_charge_whole_groups()).
  *
  * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
  *                         'apart' => int, on the lines of such a recipient alone,
- *                         'unsent' => true, on the lines pg_order_shipping_apart() marks],
+ *                         'unsent' => true and 'whole' => int, on the lines pg_order_shipping_apart() marks],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6842,17 +6844,24 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
         }
     }
 
-    if (empty($groups)) {
+    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
+        return isset($line['apart']);
+    }));
+    $apart_net = array_sum(array_map(function ($net) {
+        return max(0, $net['amount']);
+    }, $apart));
+
+    if (!$groups) {
+        list($groups, $apart_net, $unsent) = pg_order_charge_whole_groups((array) $lines);
+    }
+
+    if (!$groups) {
         return $charged;
     }
 
     foreach (array_keys($groups) as $group) {
         $groups[$group]['total'] = $totals[$group];
     }
-
-    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
-        return isset($line['apart']);
-    }));
 
     foreach ($charged as $name => $gross) {
         $parts = array();
@@ -6863,9 +6872,7 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
             $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
             $gross -= $aside;
             $charged[$name] = $gross;
-            $groups = pg_order_charge_shipping_groups($groups, array_sum(array_map(function ($net) {
-                return max(0, $net['amount']);
-            }, $apart)), $unsent);
+            $groups = pg_order_charge_shipping_groups($groups, $apart_net, $unsent);
         }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
@@ -6901,6 +6908,60 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
     }
 
     return $charged;
+}
+
+/**
+ * The rates' groups the charges of an order are shared by when its discount
+ * left nothing of any line: by what the lines came to before it. The charges
+ * are a price that goes along with the goods, so they keep the goods' rates
+ * when the goods come free. Pure.
+ *
+ * @param array $lines  of ['rate', 'whole' => int (pg_orders_shipping_apart()), 'apart', 'unsent']
+ * @return array  [rate key => ['rate', 'net', 'total' => 0], what the goods of the recipients apart
+ *                come to, rate key => what the lines sent to nobody come to]; no groups for lines
+ *                without the mark
+ */
+function pg_order_charge_whole_groups(array $lines)
+{
+    $groups = array();
+    $apart = 0;
+    $unsent = array();
+
+    foreach ($lines as $line) {
+        $whole = (int) ($line['whole'] ?? 0);
+
+        if ($whole <= 0) {
+            continue;
+        }
+
+        $rate = max(0, (float) $line['rate']);
+        $key = number_format($rate, 3, '.', '');
+        $groups[$key] = array('rate' => $rate, 'net' => ($groups[$key]['net'] ?? 0) + $whole, 'total' => 0);
+        $apart += isset($line['apart']) ? $whole : 0;
+
+        if (!empty($line['unsent'])) {
+            $unsent[$key] = ($unsent[$key] ?? 0) + $whole;
+        }
+    }
+
+    return array($groups, $apart, $unsent);
+}
+
+/**
+ * What lines weigh when nothing is left of them: what they came to before the
+ * discount, each the same where that is nothing either (goods without a
+ * price). Pure.
+ *
+ * @param array $amounts  key => int minor units without tax
+ * @return array  key => int
+ */
+function pg_order_charge_whole_weights(array $amounts)
+{
+    $weights = array_map(function ($amount) {
+        return max(0, (int) $amount);
+    }, $amounts);
+
+    return array_sum($weights) ? $weights : array_fill_keys(array_keys($weights), 1);
 }
 
 /**
@@ -6976,7 +7037,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id), 'rate', $discount), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
