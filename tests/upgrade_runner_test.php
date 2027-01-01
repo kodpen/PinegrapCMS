@@ -110,6 +110,19 @@ function db_value($sql)
 	throw new Exception('unexpected db_value: ' . $sql);
 }
 
+function db_values($sql)
+{
+	$failed = upgrade_runner_test_query($sql);
+	if ($failed !== null) {
+		return array();
+	}
+	if (strpos($sql, 'ANALYZE TABLE ') === 0) {
+		$GLOBALS['fake']['analyzed'][] = array($sql, $GLOBALS['fake']['version']);
+		return array();
+	}
+	return (strpos($sql, "(ENGINE = 'InnoDB')") !== false) ? array('orders', 'order_items') : array();
+}
+
 function upgrade_to_9001_2() { $GLOBALS['fake']['ran'][] = '9001.2'; }
 function upgrade_to_9001_3() { $GLOBALS['fake']['ran'][] = '9001.3'; }
 
@@ -421,4 +434,35 @@ PHP
 
 	pg_assert_same(array(), isset($result['lost']) ? $result['lost'] : $result);
 	pg_assert_true(isset($result['named']) && ($result['named'] > 0));
+}
+
+// An ALTER that copies a table drops its statistics on MariaDB: the last version
+// reads them anew before its number is written, no earlier version does, and a
+// server that refuses does not fail the upgrade.
+function test_upgrade_runner_reads_the_statistics_anew()
+{
+	$body = <<<'PHP'
+$GLOBALS['fake']['analyzed'] = array();
+$first = install_run_upgrades($versions, 0, array('one' => true));
+$early = $GLOBALS['fake']['analyzed'];
+$last = install_run_upgrades($versions, 1);
+$analyzed = $GLOBALS['fake']['analyzed'];
+$GLOBALS['fake']['version'] = '9001.2';
+$GLOBALS['fake']['fail'] = array('ANALYZE TABLE', 1142, 'INSERT command denied');
+$refused = install_run_upgrades($versions, 1);
+return array('first' => $first['ok'], 'early' => $early, 'last' => $last['ok'], 'analyzed' => $analyzed, 'refused' => $refused, 'version' => $GLOBALS['fake']['version']);
+PHP;
+
+	$result = upgrade_runner_test_run($body);
+
+	pg_assert_true(!empty($result['first']) && !empty($result['last']), 'both runs end well: ' . (isset($result['raw']) ? $result['raw'] : ''));
+
+	if (!isset($result['analyzed'])) {
+		return;
+	}
+
+	pg_assert_same(array(), $result['early'], 'not while versions are left');
+	pg_assert_same(array(array('ANALYZE TABLE `orders`, `order_items`', '9001.2')), $result['analyzed'], 'every InnoDB table, before the version is written');
+	pg_assert_true($result['refused']['ok'] && $result['refused']['done'], 'a refusal stops nothing');
+	pg_assert_same('9001.3', $result['version'], 'and the version is written');
 }

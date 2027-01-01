@@ -97,6 +97,32 @@ function test_privacy_own_memory_also_takes_the_persons_numbers()
 	pg_assert_false($read['stands'](array('title' => 'Ada', 'text' => 'ring 0532 000 00 00')));
 }
 
+// Who sends gifts to three hundred people has as many numbers on file. One
+// pattern of them all is refused, by PHP from some 17 numbers on and by the
+// database from 268.
+function test_privacy_own_memory_takes_the_numbers_of_many_recipients()
+{
+	$numbers = array();
+
+	for ($i = 0; $i < 300; $i++) {
+		$numbers[] = '90532' . str_pad((string) ($i * 7919), 7, '0', STR_PAD_LEFT);
+	}
+
+	$read = pg_privacy_names_left_also(array('emails' => array(), 'usernames' => array(), 'column' => 'title', 'numbers' => $numbers), array('text'));
+
+	foreach (array(0, 16, 150, 299) as $i) {
+		$text = 'ring 0' . substr($numbers[$i], 2, 3) . ' ' . substr($numbers[$i], 5, 3) . ' ' . substr($numbers[$i], 8);
+		pg_assert_true($read['stands'](array('title' => '', 'text' => $text)), $text);
+	}
+
+	pg_assert_false($read['stands'](array('title' => '', 'text' => 'ring 0532 000 00 01')), 'a number of nobody');
+	pg_assert_same(3, preg_match_all("/text REGEXP '([^']+)'/", $read['where'], $asked));
+
+	foreach ($asked[1] as $pattern) {
+		pg_assert_true(strlen($pattern) < 7500, 'a hundred numbers in one condition at most: ' . strlen($pattern));
+	}
+}
+
 // Every kind of memory is looked through; of other people's own only whose.
 function test_privacy_own_memory_of_others_is_only_whose()
 {

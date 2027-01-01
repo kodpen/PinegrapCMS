@@ -231,11 +231,19 @@ function pg_privacy_names_left_also(array $also, array $texts)
 
     if (!empty($also['numbers'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
-        $number = pg_privacy_number_text_pattern($also['numbers']);
-        $patterns = array_merge($patterns, array_filter(array($number['pattern']), 'strlen'));
 
-        foreach (($number['sql'] !== '') ? $texts : array() as $column) {
-            $where[] = $column . " REGEXP '" . e($number['sql']) . "'";
+        // In parts: PHP refuses one pattern of some 17 numbers and the database
+        // one of 268, and a buyer of gifts has a number for each recipient.
+        foreach (array_chunk($also['numbers'], 10) as $numbers) {
+            $patterns = array_merge($patterns, array_filter(array(pg_privacy_number_text_pattern($numbers)['pattern']), 'strlen'));
+        }
+
+        foreach (array_chunk($also['numbers'], 100) as $numbers) {
+            $sql = pg_privacy_number_text_pattern($numbers)['sql'];
+
+            foreach (($sql !== '') ? $texts : array() as $column) {
+                $where[] = $column . " REGEXP '" . e($sql) . "'";
+            }
         }
     }
 
