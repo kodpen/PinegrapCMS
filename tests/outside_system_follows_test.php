@@ -20,6 +20,25 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
+// What a runner under helpers/ prints, or null where a process cannot be
+// started or SQLite is missing.
+function pg_test_outside_run($file)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'SQLite or exec() is not available here');
+
+		return null;
+	}
+
+	$lines = array();
+	$code = 1;
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/' . $file) . ' 2>&1', $lines, $code);
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(($code === 0) && is_array($out), $file . ' answers: ' . implode("\n", $lines));
+
+	return is_array($out) ? $out : null;
+}
+
 // The one place a parcel's row is written, and the ones that mark it
 // delivered and remove it: each tells its order, and a write that changed
 // nothing (a tracking job's same answer again) does not.
@@ -39,4 +58,24 @@ function test_outside_system_reads_an_order_again_when_its_parcel_moved()
 function test_outside_system_stamp_leaves_baskets()
 {
 	pg_assert_same("last_modified_timestamp = CASE WHEN status = 'incomplete' THEN last_modified_timestamp ELSE UNIX_TIMESTAMP() END", pg_order_touch_placed_sql(), 'placed orders only');
+}
+
+// A person is erased: whoever keeps a copy of their orders, returns,
+// statements of withdrawal and subscriptions is told to read them again.
+function test_outside_system_reads_what_an_erasure_emptied()
+{
+	$out = pg_test_outside_run('privacy_erase_stamped_run.php');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('1' => array('', 900), '2' => array('', 100), '3' => array('b@example.test', 100)), $out['orders'], 'the placed order, not the basket, not another buyer\'s');
+
+	foreach (array('order_returns', 'order_withdrawals', 'subscriptions') as $table) {
+		pg_assert_same(array('1' => array('', 900), '2' => array('b@example.test', 100)), $out[$table], $table . ', found again though the address that found it is gone');
+	}
+
+	pg_assert_same(array('1' => array('', 100), '2' => array('b@example.test', 100)), $out['ship_tos'], 'a table without a list to catch up from');
+	pg_assert_same(1, substr_count(pg_test_function_source('pg_privacy_erase_run'), 'pg_privacy_erase_stamped($table, $where,'), 'every section is written through it');
 }
