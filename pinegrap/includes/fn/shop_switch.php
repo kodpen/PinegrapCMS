@@ -219,6 +219,8 @@ function pg_shop_switch_waiting()
  */
 function pg_shop_switch_goes_on_sentence($facts, $on)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
     $said = array();
     $panel = pg_product_picture_panel_url();
 

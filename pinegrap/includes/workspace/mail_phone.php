@@ -1291,15 +1291,12 @@ function ws_mail_phone_reply_form($viewer, $conversation_id, $transport = 'whats
     $sms = ($transport === 'sms');
     $target = ws_mail_phone_reply_target($viewer, $conversation_id, time(), $sms, $sms ? 'sms' : 'whatsapp');
 
-    if (!function_exists('pg_picker_field')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
-    }
-
     if (!$target['ok']) {
         return array('ok' => false, 'error' => $target['error']);
     }
 
     if (!$sms) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
     }
 
@@ -1318,7 +1315,7 @@ function ws_mail_phone_reply_form($viewer, $conversation_id, $transport = 'whats
             ? lang('The contact of this conversation no longer has this number. Somebody else may read your answer.') : '',
         'templates' => ($sms || ($target['seconds'] > 0)) ? array() : pg_whatsapp_reply_templates(),
         // The panel's file field: a file of Files the writer may open.
-        'file_field' => (!$sms && ($target['seconds'] > 0) && function_exists('pg_picker_field'))
+        'file_field' => (!$sms && ($target['seconds'] > 0))
             ? pg_picker_field('channel_file', 'file_id', '', array('id' => 'ws-wa-file')) : '',
         'max'     => $sms ? PG_SMS_ANSWER_MAX : PG_WHATSAPP_TEXT_MAX,
     );

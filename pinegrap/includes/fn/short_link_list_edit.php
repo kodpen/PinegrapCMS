@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');
 
 /**
  * The destination types, as the list names them.

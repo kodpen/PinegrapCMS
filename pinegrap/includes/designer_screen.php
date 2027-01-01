@@ -2464,6 +2464,8 @@ function pg_designer_start_pane($kind, $templates, $from_pages)
  */
 function pg_designer_start_window($templates, $from_pages, $describe = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     if ($describe === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
         $describe = pg_site_brief_problem();
@@ -2514,7 +2516,7 @@ function pg_designer_start_window($templates, $from_pages, $describe = null)
             </div>
         </dialog>'
         // The document start's "From the file manager".
-        . (function_exists('pg_picker_script') ? pg_picker_script() : '');
+        . pg_picker_script();
 }
 
 /**

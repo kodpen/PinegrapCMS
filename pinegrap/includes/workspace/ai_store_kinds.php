@@ -1492,6 +1492,8 @@ function ws_ai_store_attribute_looks($sent, $current, $values)
  */
 function ws_ai_store_attribute_pictures_refusal($options, $viewer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $names = array_filter(array_map('strval', array_column($options, 'image_name')), 'strlen');
     $found = $names ? (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')
         AND " . pg_picker_where_for(pg_picker_kinds()['image'], $viewer)) : array();

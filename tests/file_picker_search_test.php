@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');
+
 function file_picker_search_test_source($path)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
@@ -148,7 +150,7 @@ function test_file_picker_endpoint_wired()
 	pg_assert_contains('pg_recycle_bin_folder_ids(),', $picker, 'the bin is always left out');
 	pg_assert_contains("get_folders_that_user_has_access_to(\$user['id'])", $picker, 'a User searches their folders only');
 	pg_assert_contains("e(pg_picker_like_term(\$query))", $picker, 'the typed text is escaped');
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');", file_picker_search_test_source('functions.php'));
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');", $endpoint, 'loaded by what asks it, not by every request');
 }
 
 // The screens converted: Site Settings pictures, PEM file, short links.
