@@ -5,7 +5,7 @@ description: Site keeper: an article with 15 words in a row of its source outsid
 
 ## Why is it measured?
 - In a count with a real model 26 of 26 articles shared 12 words or more in a row with their source, 13 shared 20 or more, the longest run was 34.
-- Measured by the site, without a model: `site_keeper_own_words.php`, `WS_KEEPER_OWN_WORDS` = 15.
+- Measured by the site, without a model (#24087): `site_keeper_own_words.php`, `WS_KEEPER_OWN_WORDS` = 15.
 
 ## What is compared?
 - The article (every text field, one after the other) with the quotes of `read_facts`, those of one address joined in the order of the list, as the reader splits a long sentence into several; with the whole sentences they stand in, joined too; and with the descriptions of its pictures from 25 letters on (`source_pictures`, `alt`).
