@@ -662,6 +662,17 @@ function api_scope_shop_open($scope) {
 
 }
 
+// Whether an owner opens the Subscriptions screen (view_subscriptions.php), as
+// the scopes they may delegate tell it, so the right is not written again.
+// orders:write is the store's right. While the shop is off it stays as long as
+// the shop holds orders, the screen as long as it holds subscriptions, which is
+// what customers:addresses follows.
+function api_owner_opens_subscriptions($owner) {
+
+	return (bool)array_intersect(array('orders:write', 'customers:addresses'), api_owner_scopes($owner));
+
+}
+
 // Whether a route is closed because the shop is off although its permission is
 // held: the ones under orders:write that sell (POST /orders, the cart quotes).
 // $shop_on null reads the site's switch.

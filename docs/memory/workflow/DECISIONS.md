@@ -1358,6 +1358,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-494.md: Which door refunds a counter sale's unit that was never handed over? (architect, 2026-12-31, issue #23899)
 - decisions-made-product-495.md: How does a refund name its lines on a site with the ERP off? (architect, 2026-12-31, issue #23931)
 - decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
+- decisions-made-product-497.md: When does the earlier product's folder close once a subscription is changed to another product? (owner, 2027-01-01, agent channel poll, message 14076)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2160,6 +2161,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-connected-accounts-renewal-refused.md: Connected accounts, "Renewal refused" (TikTok Shop, #19426): a refusal with the provider's own number once the access token's time is over; the row stays active, how it is kept, shown and cleared
 - api/api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent
 - api/api-content-review.md: GET /content-review and POST /content-review/{kind}/{id} (CH4): the screen's filters, the keyset over its branches, the fields, partial writes, the dry run, the scope and a user-role caller's rows
+- api/api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/cancel moves with dry_run
 - api/api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left
 - api/api-design-bundles.md: The release bundle API (/design/bundles): read, add and remove pages, publish with the dry run's page list, take back; its 409 codes, design:read/write, and release_bundle_held on the page delete
 - api/api-device-sessions.md: The three external API callers (application key, team devices session, OAuth connection): who the owner is, which scopes each holds, public token routes, account scopes, owner rights, revocation
@@ -3089,6 +3091,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-opening-lines-day.md: The day an account's opening balance in lines is booked on is corrected for all lines at once (Opening balances, "In lines", "Opening day"; API opening_date): refusals, the rate, the log, reminders
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-line-event-date.md: The invoice made from an order names the event and its date in the line's description (#22818): in which words and language, what gives way when it is too long, what each accounting service receives
+- erp/erp-order-other-person.md: An order that names another person than its customer's card, without a company: the automatic invoice waits, the documents card says why and shows both names, bell and log no name (#24009, #24028)
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
 - erp/erp-order-paid-invoice-open.md: What My Invoices, the overdue figures, the late fee and the invoice's payment method say of an order that is paid while its invoice waits for the receipt, and of an order paid at the door
 - erp/erp-order-profit-break-even-bell.md: Break-even price per product and channel and the "Sold at a loss" bell (#10736): the formula, the 90 and 30 days, once per product and channel, the state in config_text, where each is shown

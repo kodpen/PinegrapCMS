@@ -1146,7 +1146,16 @@ function pg_subscription_renewal_io()
             log_activity($message, 'UNKNOWN');
         },
         'event' => function ($id, $kind, $order_id, $amount, $detail, $remote_event_id = '') {
-            return pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+            $event_id = pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+
+            // The last write of every road a charge is paid on. Only now do
+            // the orders tell which product was left.
+            if (($kind === 'renewed') && ($event_id > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
+                pg_subscription_folder_access_changed($id, $order_id);
+            }
+
+            return $event_id;
         },
         'mail' => 'pg_subscription_mail_send',
         'paid_count' => function ($id) {

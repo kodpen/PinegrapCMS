@@ -9306,6 +9306,7 @@
     "Application reviewers": "Başvuru değerlendiricileri",
     "Application {var:1}": "Başvuru {var:1}",
     "Application: {app} · Permission: {perm}": "Uygulama: {app} · İzin: {perm}",
+    "Application: {var:1}": "Uygulama: {var:1}",
     "Application: {var:1} · Permission: {var:2}": "Uygulama: {var:1} · İzin: {var:2}",
     "Applications": "Uygulamalar",
     "Applications (Site API)": "Uygulamalar (Site API)",

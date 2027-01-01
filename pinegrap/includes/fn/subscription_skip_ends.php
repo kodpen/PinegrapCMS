@@ -7,7 +7,8 @@
  * the next days moves one period on. The question before a skip
  * (subscription_skip.php) and the new date beside a skip that stands name what
  * ends before that charge. Worked out from the dates at hand; nothing is kept
- * of it and no mail is sent.
+ * of it and no mail is sent. The question before a change to another product
+ * says the same of the folder that closes with it.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -280,4 +281,51 @@ function pg_subscription_skip_shop_question($row, $date)
 
     return pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.') . ' '
         . ($row['skip_ends'] ? lang('No e-mail tells the customer: please tell them yourself.') : lang('The customer is not e-mailed.'));
+}
+
+/**
+ * The sentence of a change to another product: the folder access that comes
+ * with the product left ends with the next payment. Customers never read a
+ * folder's name, so the product is named.
+ *
+ * @param array $row        the subscriptions row before the change, with
+ *                          change_product_id (pg_subscription_change_facts_sql())
+ * @param int   $product_id the product changed to
+ * @return string plain text, '' when nothing closes or the product stays
+ */
+function pg_subscription_change_ends_text($row, $product_id)
+{
+    if ((int) $product_id === (int) $row['change_product_id']) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
+    $products = pg_subscription_folder_access_closing($row, $product_id);
+
+    return $products ? lang(array('string' => 'The access that comes with {var:1} ends with the next payment.', 'vars' => array(implode(', ', $products)))) : '';
+}
+
+/**
+ * The same before all subscriptions of a product are changed: read from the
+ * two products alone, as what each customer bought besides is not asked.
+ *
+ * @param int $from_id the product left
+ * @param int $to_id   the product changed to
+ * @return string plain text, '' when the first opens nothing the second does not
+ */
+function pg_subscription_change_ends_all_text($from_id, $to_id)
+{
+    $from = db_item("SELECT products.name, products.short_description, products.private_folder
+        FROM products
+        INNER JOIN folder ON folder.folder_id = products.private_folder
+        WHERE (products.id = '" . (int) $from_id . "') AND (products.grant_private_access = '1') AND (products.private_days = '0')
+            AND (products.private_folder <> '" . (int) ECOMMERCE_PRIVATE_FOLDER_ID . "') AND (folder.folder_access_control_type = 'private')");
+
+    if (!$from || in_array((int) db_value("SELECT private_folder FROM products WHERE (id = '" . (int) $to_id . "') AND (grant_private_access = '1')"),
+        pg_order_access_folder_and_above($from['private_folder']), true)) {
+        return '';
+    }
+
+    return lang(array('string' => 'The access that comes with {var:1} ends with each one\'s next payment, unless something else the customer bought gives it.',
+        'vars' => array(pg_product_store_name($from['short_description'], $from['name']))));
 }

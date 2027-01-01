@@ -1160,7 +1160,7 @@ function api_customers_subscriptions_addresses($params) {
 // Sends the renewals of a customer's subscription to another address.
 function api_customers_subscriptions_address($params) {
 
-	$row = api_customer_subscription_row_or_fail($params);
+	$row = api_customer_subscription_to_change_or_fail($params);
 
 	$id = (int)$row['id'];
 
@@ -1333,7 +1333,7 @@ function api_customers_subscriptions_change($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
 
-	$row = api_customer_subscription_row_or_fail($params);
+	$row = api_customer_subscription_to_change_or_fail($params);
 
 	if (!isset($params['product_id']) && !isset($params['quantity']) && !isset($params['answers'])) {
 
@@ -1414,7 +1414,8 @@ function api_subscription_change_present($plan, $changed) {
 		'product_name'    => pg_product_store_name($plan['product']['short_description'], $plan['product']['name']),
 		'quantity'        => (int)$plan['quantity'],
 		'changed'         => (bool)$changed,
-		'next_charge_at'  => api_time($plan['row']['next_charge_at']),
+		// A paused one whose day has passed has none until it is resumed.
+		'next_charge_at'  => api_time(pg_subscription_operator_next_charge($plan['row'])),
 		'amount'          => (int)$effect['until'],
 		'currency'        => (string)$plan['row']['currency'],
 		'new_amount'      => ($effect['from'] > 0) ? (int)$effect['amount'] : null,
@@ -1559,12 +1560,28 @@ function api_customer_subscription_row_or_fail($params) {
 
 }
 
+// The same row for a call that changes it. The Subscriptions screen is the
+// store's, so the application's owner has to open it; refused before any row is
+// read, a dry run too. Every route that changes a subscription takes its row
+// here.
+function api_customer_subscription_to_change_or_fail($params) {
+
+	if (!api_owner_opens_subscriptions(api_current_app()['owner'])) {
+
+		api_fail_scope('orders:write');
+
+	}
+
+	return api_customer_subscription_row_or_fail($params);
+
+}
+
 // Pause, resume, skip, its take back or cancel at the period's end: the moves
 // the customer has in My Account, under the same status rules. Answers the row, or refuses with
 // 404 (not this customer's subscription) or 409.
 function api_customer_subscription_move_check($params, $action) {
 
-	$row = api_customer_subscription_row_or_fail($params);
+	$row = api_customer_subscription_to_change_or_fail($params);
 
 	$refusal = pg_subscription_operator_refusal($row, $action);
 

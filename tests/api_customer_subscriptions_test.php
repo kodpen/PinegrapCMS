@@ -202,7 +202,7 @@ function test_api_customer_subscriptions_routes()
 		pg_assert_same('Subscription', $route['returns'], $action . ' returns');
 	}
 
-	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
+	pg_assert_contains('api_customer_subscription_to_change_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
 	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_row_or_fail'), 'row rule');
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
@@ -312,7 +312,7 @@ function test_subscription_webhook_data_names_no_charge_that_will_not_come()
 function test_api_subscription_change_names_every_amount()
 {
 	$plan = array(
-		'row' => array('id' => '7', 'currency' => 'USD', 'next_charge_at' => (string) strtotime('2027-01-20')),
+		'row' => array('id' => '7', 'status' => 'active', 'currency' => 'USD', 'next_charge_at' => (string) strtotime('2027-01-20')),
 		'product' => array('id' => '45', 'short_description' => 'Box', 'name' => 'box'), 'quantity' => 2, 'post' => array('state' => 'ab12'),
 		'effect' => array('amount' => 3000, 'charged' => 2000, 'until' => 2000, 'from' => strtotime('2027-03-20'), 'reason' => '',
 			'steps' => array(array('amount' => 2500, 'date' => '2027-02-20', 'reason' => 'x')), 'ends' => false),
@@ -324,6 +324,62 @@ function test_api_subscription_change_names_every_amount()
 	pg_assert_same(array_keys(api_subscription_change_schema()), array_keys($got));
 	pg_assert_same(array_keys(api_subscription_told_amount_schema()), array_keys($got['told_before'][0]));
 
+	$paused = api_subscription_change_present(array('row' => array('status' => 'paused', 'next_charge_at' => (string) (time() - 5 * 86400)) + $plan['row']) + $plan, true);
+	pg_assert_same(null, $paused['next_charge_at'], 'paused past its day: no charge on a date gone by, as the Subscription object says it');
+
 	$write = api_customer_subscriptions_test_source('api_customers_subscriptions_change');
 	pg_assert_contains("\$params['state'] !== \$plan['post']['state']", $write, 'another state than was read is a conflict');
+}
+
+// How far every route that changes a subscription comes, by owner. The routes
+// are read from the route table, so a new one is called too.
+function api_customer_subscriptions_test_moves($shop, $held = '')
+{
+	$handlers = array();
+
+	foreach (api_schema() as $route) {
+		if (($route['method'] !== 'GET') && preg_match('~/subscriptions/\{[a-z_]+\}~', $route['path'])) {
+			$handlers[$route['id']] = $route['handler'];
+		}
+	}
+
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/api_subscription_moves_run.php')
+		. ' ' . escapeshellarg($shop) . ' ' . escapeshellarg($held) . ' ' . escapeshellarg(base64_encode(json_encode($handlers))) . ' 2>&1');
+	$got = json_decode($output, true);
+
+	pg_assert_true(is_array($got), 'ran: ' . substr($output, 0, 600));
+
+	return is_array($got) ? $got : array();
+}
+
+// Every route that changes a subscription asks the application's owner for the
+// right of the Subscriptions screen before it reads a row, a dry run included.
+function test_api_subscription_moves_follow_the_owners_store_right()
+{
+	$refused = array('refused orders:write', 'refused orders:write');
+	$read = array('read', 'read');
+	$moves = api_customer_subscriptions_test_moves('on');
+
+	pg_assert_same(7, count($moves), 'pause, resume, skip, unskip, cancel, address, change');
+
+	foreach ($moves as $id => $answers) {
+		pg_assert_same(array('administrator' => $read, 'manager' => $read, 'store and contacts' => $read, 'contacts' => $refused), $answers, $id);
+	}
+}
+
+// While the shop is off the screen stays open as long as a subscription is
+// held, with or without orders, and the moves with it.
+function test_api_subscription_moves_follow_the_screen_while_the_shop_is_off()
+{
+	foreach (array('subscriptions', 'orders,subscriptions') as $held) {
+		foreach (api_customer_subscriptions_test_moves('off', $held) as $id => $answers) {
+			pg_assert_same(array('read', 'read'), $answers['manager'], $id . ', ' . $held . ': the store right');
+			pg_assert_same(array('read', 'read'), $answers['store and contacts'], $id . ', ' . $held . ': a user with the store right');
+			pg_assert_same(array('refused orders:write', 'refused orders:write'), $answers['contacts'], $id . ', ' . $held . ': without it');
+		}
+	}
+
+	foreach (api_customer_subscriptions_test_moves('off') as $id => $answers) {
+		pg_assert_same('refused orders:write', $answers['manager'][0], $id . ': nothing is owed, the screen is closed');
+	}
 }
