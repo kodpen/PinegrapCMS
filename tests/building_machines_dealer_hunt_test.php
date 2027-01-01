@@ -75,3 +75,13 @@ function test_building_machines_dealer_product_sales_drawn_whole()
 
 	pg_assert_contains('window.pgFitFigures(body);', substr($drawn, 0, 500));
 }
+
+// "416 x 18.000.000,00" stood in the name's column alone and broke inside the
+// price on a phone, the total beside it being wide.
+function test_building_machines_dealer_order_line_price_in_one_piece()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$narrow = (string) strstr($source, '@container pg-order-box (max-width: 42rem) {');
+
+	pg_assert_same(1, preg_match('/\.pg-line-amount \{\s*grid-column: 2 \/ -1;\s*grid-row: 2;/', substr($narrow, 0, 900)));
+}
