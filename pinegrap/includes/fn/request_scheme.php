@@ -418,6 +418,44 @@ function pg_request_text_utf8($text)
 }
 
 /**
+ * The fields and the uploaded files' names of a visitor's request as UTF-8.
+ * An old form program, a scanner or a typed address (%FC) sends letters in
+ * its country's code page; the database would store them as question marks or
+ * cut the text there, and a form shown again would show an empty box. The
+ * reader (includes/fn/outside_text.php) is loaded only for such a request.
+ *
+ * @return void
+ */
+function pg_request_fields_utf8()
+{
+    $broken = function ($fields) {
+        $found = false;
+
+        array_walk_recursive($fields, function ($value) use (&$found) {
+            $found = $found || (is_string($value) && !mb_check_encoding($value, 'UTF-8'));
+        });
+
+        return $found;
+    };
+
+    if ($broken(array($_GET, $_POST, $_REQUEST, $_COOKIE))) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+        $_GET = pg_outside_fields($_GET);
+        $_POST = pg_outside_fields($_POST);
+        $_REQUEST = pg_outside_fields($_REQUEST);
+        $_COOKIE = pg_outside_fields($_COOKIE);
+    }
+
+    foreach ($_FILES as $field => $file) {
+        if (isset($file['name']) && $broken(array($file['name']))) {
+            require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+            $names = pg_outside_fields(array($file['name']));
+            $_FILES[$field]['name'] = $names[0];
+        }
+    }
+}
+
+/**
  * The text of the Secure Mode loop guard's 500 answer (init.php and
  * get_file.php): a proxy says https from a peer whose word does not count,
  * so redirecting would loop. Every panel page answers it, so the way out

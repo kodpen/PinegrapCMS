@@ -1,0 +1,126 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for includes/fn/outside_text.php: texts from outside that are not
+ * UTF-8. A text wholly in the country's code page is read in it, a broken
+ * letter in a UTF-8 text becomes the replacement mark, and nothing around it
+ * is lost; the same for posted fields, file names, JSON and a feed's file.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php')) {
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+}
+
+function test_outside_text_in_the_country_page()
+{
+	pg_assert_same('Ayşe Kaya', pg_outside_text("Ay\xFEe Kaya", 'tr'), 'one letter in the middle');
+	pg_assert_same('Ümit', pg_outside_text("\xDCmit", 'tr'), 'at the start');
+	pg_assert_same('Kaya Mahalleç', pg_outside_text("Kaya Mahalle\xE7", 'tr'), 'at the end');
+	pg_assert_same('Gül Şahin, çığ öğle', pg_outside_text("G\xFCl \xDEahin, \xE7\xFD\xF0 \xF6\xF0le", 'tr'), 'every letter');
+	pg_assert_same('TÜBİTAK’ın İ’si', pg_outside_text("T\xDCB\xDDTAK\x92\xFDn \xDD\x92si", 'tr'), 'two bytes that look like a UTF-8 letter by chance');
+	pg_assert_same('Привет', pg_outside_text("\xCF\xF0\xE8\xE2\xE5\xF2", 'ru'), 'a Russian site');
+}
+
+function test_outside_text_cut_in_a_letter()
+{
+	$mark = "\xEF\xBF\xBD";
+
+	pg_assert_same('Gül ' . $mark . 'ahin', pg_outside_text("Gül \xFEahin", 'tr'), 'UTF-8 with one broken letter keeps its other letters');
+	pg_assert_same('Ay' . $mark, pg_outside_text("Ay\xC5", 'tr'), 'the first half of a letter at the end');
+	pg_assert_same('5 ' . $mark, pg_outside_text("5 \xE2\x82", 'tr'), 'two bytes of a euro sign');
+	pg_assert_same('Şık ' . $mark, pg_outside_text("Şık \xF0\x9F\x98", 'tr'), 'three bytes of an emoji');
+
+	foreach (array('', 'plain', 'Gül Şahin 😀') as $text) {
+		pg_assert_same($text, pg_outside_text($text, 'tr'), 'UTF-8 stays');
+	}
+}
+
+function test_outside_text_fields()
+{
+	$post = array(
+		'name' => "G\xFCl", 'n' => 5, 'rows' => array(3 => array('city' => "Mu\xF0la")),
+		'password' => "p\xFC", 'new_token' => "\xFE", 'ok' => 'Gül',
+	);
+
+	pg_assert_same(array(
+		'name' => 'Gül', 'n' => 5, 'rows' => array(3 => array('city' => 'Muğla')),
+		'password' => "p\xFC", 'new_token' => "\xFE", 'ok' => 'Gül',
+	), pg_outside_fields($post, 'tr'), 'a password and a token keep their bytes');
+}
+
+function test_outside_text_json()
+{
+	$mark = "\xEF\xBF\xBD";
+
+	pg_assert_same(array('a' => 'Gül', 'b' => 'Ay' . $mark . 'e'), pg_outside_json("{\"a\":\"Gül\",\"b\":\"Ay\xFEe\"}", 0, 'tr'));
+	pg_assert_same(array('a' => 'Ayşe'), pg_outside_json("{\"a\":\"Ay\xFEe\"}", 0, 'tr'));
+	pg_assert_same(array('a' => 'x' . $mark, 'b' => 1), pg_outside_json('{"a":"x\\ud83d","b":1}', 0, 'tr'), 'half an emoji written as an escape');
+	pg_assert_same(array('a' => $mark . 'y😀', 'b' => '\\ud83d'), pg_outside_json('{"a":"\\uDE00y\\ud83d\\ude00","b":"\\\\ud83d"}', 0, 'tr'), 'a whole pair and a written backslash stay');
+	pg_assert_same(null, pg_outside_json('{"a":', 0, 'tr'), 'what is no JSON stays none');
+	pg_assert_same('{"a":1}', pg_outside_json_text('{"a":1}', 'tr'));
+}
+
+function test_outside_text_file()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgo');
+	$long = str_repeat('Kalem şık ', 9000);
+
+	// A letter of two bytes stands on each side of the 64 KB border.
+	foreach (array(0, 1) as $shift) {
+		file_put_contents($file, str_repeat('a', $shift) . $long . "Ay\xFEe" . $long);
+		pg_assert_same('', pg_outside_file($file, 'tr'));
+		pg_assert_same(str_repeat('a', $shift) . $long . "Ay\xEF\xBF\xBDe" . $long, file_get_contents($file), 'shift ' . $shift);
+	}
+
+	file_put_contents($file, "<n>G\xFCl \xDEahin</n>");
+	pg_assert_same('', pg_outside_file($file, 'tr'));
+	pg_assert_same('<n>Gül Şahin</n>', file_get_contents($file));
+	pg_assert_same(array(), glob($file . '.utf8'), 'nothing is left beside it');
+
+	file_put_contents($file, $long);
+	pg_outside_file($file, 'tr');
+	pg_assert_same($long, file_get_contents($file), 'a good file stays');
+	unlink($file);
+}
+
+function test_outside_text_request()
+{
+	$kept = array($_GET, $_POST, $_REQUEST, $_COOKIE, $_FILES);
+
+	$_GET = array('q' => "\xFCr\xFCn");
+	$_POST = array('name' => "G\xFCl", 'password' => "p\xFC");
+	$_REQUEST = array('q' => "\xFCr\xFCn", 'name' => "G\xFCl");
+	$_COOKIE = array('c' => 'ok');
+	$_FILES = array('a' => array('name' => "\xF6zge\xE7mi\xFE.pdf", 'size' => 1), 'b' => array('name' => array("G\xFCl.png", 'ok.png')));
+
+	pg_request_fields_utf8();
+	$got = array($_GET, $_POST, $_REQUEST, $_COOKIE, $_FILES);
+	list($_GET, $_POST, $_REQUEST, $_COOKIE, $_FILES) = $kept;
+
+	pg_assert_same(array('q' => 'ürün'), $got[0], 'the address');
+	pg_assert_same(array('name' => 'Gül', 'password' => "p\xFC"), $got[1], 'the form');
+	pg_assert_same(array('q' => 'ürün', 'name' => 'Gül'), $got[2], 'both');
+	pg_assert_same(array('c' => 'ok'), $got[3], 'a cookie');
+	pg_assert_same(array('a' => array('name' => 'özgeçmiş.pdf', 'size' => 1), 'b' => array('name' => array('Gül.png', 'ok.png'))), $got[4], 'the names of files');
+}
+
+// Before the firewall reads the fields and after a long form is completed.
+function test_outside_text_request_place()
+{
+	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$at = strpos($init, 'pg_request_fields_utf8();');
+
+	pg_assert_true($at > strpos($init, 'pg_post_vars_restore();'), 'after the long form');
+	pg_assert_true($at < strpos($init, "waf_run('init');"), 'before the firewall');
+	pg_assert_true(strpos($init, 'outside_text.php') === false, 'the reader is not part of every request');
+}
