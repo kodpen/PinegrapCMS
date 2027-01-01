@@ -27,7 +27,7 @@ description: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #
 - With more than one repository link: `channel-activity-repositories.md` (#13820).
 
 ## When does the screen read it?
-- `assets/js/workspace_channel_activity.js` (bundled in `workspace.min.js`), mounted from `drawInfo()`: while the panel is open in a channel with a registry agent, on either tab (for the agents block); else when Activity opens. Again on the channel's sync when a message, a vote or an answer changed (at most once in 15 seconds) and every 60 seconds.
+- `assets/js/workspace_channel_activity.js` (bundled in `workspace.min.js`), mounted from `drawInfo()`: while the panel is open in a channel with a registry agent, on either tab (for the agents block); else when Activity opens. Again on the channel's sync when a message, a vote or an answer changed (at most once in 15 seconds) and every 60 seconds, never in a hidden tab.
 
 ## What was left out?
 - A history or chart of states, a cost in money, alarms, settings in the tab, the guest page, numbers from GitHub's API. Each is a later yes.

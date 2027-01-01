@@ -21,6 +21,14 @@
  * which needs no connection and is let go when the process ends, however it
  * ends. Loaded by its callers, never by bootstrap.php.
  *
+ * Each of these runs keeps a worker of the web server waiting for somebody
+ * else's machine, up to minutes. A small host gives a site five workers: one
+ * run each for Pinegrap AI and a few model assistants, or a few people's
+ * questions to MCP agents, would take them all, and no visitor's page opened
+ * until one was answered. So at most WS_RUN_SLOTS of them wait in web
+ * requests at a time, whoever they wait for; the next one is told "busy", as
+ * when another screen holds the lock, and its screen asks again.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -30,6 +38,105 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     header('HTTP/1.1 403 Forbidden');
     exit;
+}
+
+// How many web requests may wait for an assistant or an agent at a time.
+// Three of a small host's five workers; two stay for the site's own pages.
+define('WS_RUN_SLOTS', 3);
+
+/**
+ * Takes a place among the web requests that wait for an assistant or an
+ * agent, without waiting for one. A process holds one place however often it
+ * asks, and gives it back as often (ws_run_slot_leave()); one that dies gives
+ * it back with itself. Where the folder cannot be written or its disk knows no
+ * locks nobody is held back. The command line has a process of its own, not
+ * one of the web server's: a job there needs no place.
+ *
+ * @param bool $web false for the command line
+ * @return bool false while every place is taken
+ */
+function ws_run_slot_take($web = (PHP_SAPI !== 'cli'))
+{
+    $slot = ws_run_slot();
+
+    if (!$web) {
+        return true;
+    }
+
+    if ($slot) {
+        ws_run_slot(array('file' => $slot['file'], 'times' => $slot['times'] + 1));
+
+        return true;
+    }
+
+    $dir = PG_FUNCTIONS_DIR . '/data/assistant_talk';
+    $taken = 0;
+
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+
+    for ($number = 1; $number <= WS_RUN_SLOTS; $number++) {
+        $file = @fopen($dir . '/run-slot-' . $number . '.lock', 'c');
+
+        if (!$file) {
+            continue;
+        }
+
+        $held = 0;
+
+        if (@flock($file, LOCK_EX | LOCK_NB, $held)) {
+            ws_run_slot(array('file' => $file, 'times' => 1));
+
+            return true;
+        }
+
+        fclose($file);
+        $taken += ($held === 1) ? 1 : 0;
+    }
+
+    return $taken < WS_RUN_SLOTS;
+}
+
+/**
+ * Gives the place back, once for each time it was taken.
+ *
+ * @return void
+ */
+function ws_run_slot_leave()
+{
+    $slot = ws_run_slot();
+
+    if (!$slot) {
+        return;
+    }
+
+    if ($slot['times'] > 1) {
+        ws_run_slot(array('file' => $slot['file'], 'times' => $slot['times'] - 1));
+
+        return;
+    }
+
+    flock($slot['file'], LOCK_UN);
+    fclose($slot['file']);
+    ws_run_slot(array());
+}
+
+/**
+ * The place this process holds.
+ *
+ * @param array|null $set file, times; empty for none; null to read it
+ * @return array
+ */
+function ws_run_slot($set = null)
+{
+    static $slot = array();
+
+    if ($set !== null) {
+        $slot = $set;
+    }
+
+    return $slot;
 }
 
 /**

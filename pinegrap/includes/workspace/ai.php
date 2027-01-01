@@ -1632,7 +1632,14 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     // connection, so a request the web server cuts off lets it go too.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
 
+    // Too many requests of the site wait for an assistant already.
+    if (!ws_run_slot_take()) {
+        return array('status' => 'busy');
+    }
+
     if (!ws_run_lock_take('ai')) {
+        ws_run_slot_leave();
+
         return array('status' => 'busy');
     }
 
@@ -1653,6 +1660,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     if (($license === 'invalid') || ($license === 'expired')) {
         ws_ai_fail_waiting(ws_ai_premium_sentence());
         ws_run_lock_leave('ai');
+        ws_run_slot_leave();
 
         return array('status' => 'failed');
     }
@@ -1722,6 +1730,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     } while (((time() - $started) < $budget) && (++$guard < 20));
 
     ws_run_lock_leave('ai');
+    ws_run_slot_leave();
 
     return array('status' => $status);
 }

@@ -1148,7 +1148,9 @@ $output_header_includes .
     // One card at a time, the way the dashboard always asked. Used when the
     // batch fails as a whole -- one card that dies takes the batch response
     // with it, and here it takes only itself -- and by an installation part
-    // way through an upgrade that does not know the batch action yet.
+    // way through an upgrade that does not know the batch action yet. Not
+    // when the server is busy or out of reach: a request a card would only
+    // add to what it cannot answer, so the cards wait for the next round.
     function pg_widgets_one_by_one(ids) {
         ids.forEach(function(widget_id){
             $.ajax({
@@ -1174,7 +1176,7 @@ $output_header_includes .
         if (!ids.length) {
             return;
         }
-        $.ajax({
+        return $.ajax({
             contentType: "application/json",
             url: "api.php",
             data: JSON.stringify({
@@ -1196,7 +1198,11 @@ $output_header_includes .
                     }
                 });
             },
-            error: function() {
+            error: function(xhr) {
+                if ([0, 429, 502, 503, 504].indexOf(xhr.status) !== -1) {
+                    ids.forEach(pg_widget_failed);
+                    return;
+                }
                 pg_widgets_one_by_one(ids);
             }
         });
@@ -1214,10 +1220,12 @@ $output_header_includes .
                 batch.push(widget_id);
             }
         });
-        pg_widgets_request(batch);
-        alone.forEach(function(widget_id){
-            pg_widgets_request([widget_id]);
-        });
+        var asked = [pg_widgets_request(batch)].concat(alone.map(function(widget_id){
+            return pg_widgets_request([widget_id]);
+        }));
+        return Promise.all(asked.map(function(request){
+            return Promise.resolve(request).catch(function(){});
+        }));
     }
 
     function pg_widgets_on_page() {
@@ -1243,7 +1251,7 @@ $output_header_includes .
             }
             due.push(widget_id);
         });
-        pg_widgets_load(due);
+        return pg_widgets_load(due);
     }
 
     // ── Filters inside a card ───────────────────────────────────────────────
@@ -1594,7 +1602,9 @@ $output_header_includes .
 
         pg_widgets_load(pg_widgets_on_page());
 
-        window.setInterval(pg_widgets_tick, pg_widgets.interval);
+        // One round at a time: the next waits for the answer of the last.
+        var round = pg_one_at_a_time(pg_widgets_tick);
+        window.setInterval(function(){ round(); }, pg_widgets.interval);
 
         // Back to the tab: the clock catches up at once, and a refresh that
         // fell due while it was hidden runs now rather than at the next tick.

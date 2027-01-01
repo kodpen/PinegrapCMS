@@ -106250,7 +106250,10 @@ const StyleDesigner = (function () {
         _collabBeatNow().then(function () {
             _sdRevisionCompareAsked();
             if (_collab.timer) clearInterval(_collab.timer);
-            _collab.timer = setInterval(_collabBeatNow, Math.max(5, _collab.beat) * 1000);
+            // A beat still on its way is not followed by another: on a busy
+            // server they would pile up from every open Studio.
+            var beat = window.pg_one_at_a_time(function () { return _collabBeatNow(); });
+            _collab.timer = setInterval(function () { beat(); }, Math.max(5, _collab.beat) * 1000);
         });
 
         // Coming back to the window is the moment somebody looks at the

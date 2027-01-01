@@ -2102,7 +2102,11 @@ function ws_mcp_agent_watchdog()
  *
  * @param int $budget  seconds after which no new request is started
  * @param int $timeout seconds one call may take
- * @return array status (idle | working)
+ * At most WS_RUN_SLOTS web requests wait for an assistant or an agent at a
+ * time (run_lock.php): past them nothing is taken, and the screen's next
+ * call finds the request still waiting.
+ *
+ * @return array status (idle | working | busy)
  */
 function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
 {
@@ -2116,6 +2120,29 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
         pg_ignore_user_abort(true);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    if (!ws_run_slot_take()) {
+        return array('status' => 'busy');
+    }
+
+    try {
+        return ws_mcp_agent_rounds($budget, $timeout);
+    } finally {
+        ws_run_slot_leave();
+    }
+}
+
+/**
+ * The questions and requests of one ws_mcp_agent_kick(), which holds the
+ * place it waits in.
+ *
+ * @param int $budget
+ * @param int $timeout
+ * @return array status (idle | working)
+ */
+function ws_mcp_agent_rounds($budget, $timeout)
+{
     $started = time();
     $status = 'idle';
 

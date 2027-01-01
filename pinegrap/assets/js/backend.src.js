@@ -3750,7 +3750,7 @@ $(document).ready(function () {
     check_unread_notifications('onload_check');
     // The bell's count every 20 seconds while the tab is in sight.
     pg_poll_while_visible(function () {
-        check_unread_notifications('scheduled_check');
+        return check_unread_notifications('scheduled_check');
     }, 20 * 1000);
 
 
@@ -4676,12 +4676,8 @@ function pg_chat_doors_init() {
         window.pgChatUnread(parseInt(document.getElementById('menu_item_30').querySelector('.pg-menu-badge').textContent, 10) || 0);
     }
 
-    setInterval(function () {
-        if (document.hidden) {
-            return;
-        }
-
-        pg_push_send('chat_unread_check', {}).done(function (response) {
+    pg_poll_while_visible(function () {
+        return pg_push_send('chat_unread_check', {}).done(function (response) {
             if (response && (response.status === 'success') && response.data) {
                 window.pgChatUnread(response.data.unread || 0);
             }
@@ -5383,7 +5379,7 @@ function check_unread_notifications(refresh_type) {
             asking.assistant_screen = screenAsks;
         }
         // we check unread notifications from api.php with ajax.
-        $.ajax({
+        return $.ajax({
             contentType: 'application/json',
             url: 'api.php',
             data: JSON.stringify(asking),
@@ -12743,16 +12739,53 @@ function pg_background_calls_allowed() {
 }
 
 /**
- * Calls poll every ms milliseconds while the tab is visible. A hidden tab
+ * A question asked again and again, one at a time: the function made here
+ * calls ask, which answers a promise, and does nothing while the last one is
+ * still out. On a server whose workers are all busy every round would
+ * otherwise leave one more question in the queue, from every open tab, and
+ * the browser's few connections would be taken from what the person presses.
+ * One still out after two minutes, or after the milliseconds the call names,
+ * is taken for lost.
+ */
+function pg_one_at_a_time(ask) {
+    var out = null;
+
+    return function (lost) {
+        if (out && ((Date.now() - out.at) < (lost || 120000))) {
+            return null;
+        }
+
+        var mine = { at: Date.now() };
+        var asked = ask();
+
+        function back() {
+            if (out === mine) {
+                out = null;
+            }
+        }
+
+        if (asked && (typeof asked.then === 'function')) {
+            out = mine;
+            asked.then(back, back);
+        }
+
+        return asked;
+    };
+}
+
+/**
+ * Calls poll every ms milliseconds while the tab is visible, and never while
+ * the promise of its last call is open (pg_one_at_a_time()). A hidden tab
  * sends nothing; when it comes back into sight poll runs once at once and
  * the interval starts again. The caller makes the first call on load.
  */
 function pg_poll_while_visible(poll, ms) {
     var timer = null;
+    var ask = pg_one_at_a_time(poll);
 
     function start() {
         if (timer === null) {
-            timer = window.setInterval(poll, ms);
+            timer = window.setInterval(function () { ask(); }, ms);
         }
     }
 
@@ -12767,7 +12800,9 @@ function pg_poll_while_visible(poll, ms) {
         if (document.hidden) {
             stop();
         } else if (timer === null) {
-            poll();
+            // A question of before may have died with the connection while
+            // the phone slept: one older than a round is asked again.
+            ask(ms);
             start();
         }
     });
@@ -12789,7 +12824,7 @@ function pg_poll_while_visible(poll, ms) {
 
         if (!token) return;
 
-        pg_token_ajax({ action: "user_online_check" });
+        return pg_token_ajax({ action: "user_online_check" });
     }
 
     // First heartbeat on load, then every 50 seconds while the tab is in sight.

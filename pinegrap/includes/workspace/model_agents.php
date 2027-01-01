@@ -2074,7 +2074,14 @@ function ws_model_agent_run($agent, $budget)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
     $lock = 'model:' . (int) $agent['id'];
 
+    // Too many requests of the site wait for an assistant already.
+    if (!ws_run_slot_take()) {
+        return 'busy';
+    }
+
     if (!ws_run_lock_take($lock)) {
+        ws_run_slot_leave();
+
         return 'busy';
     }
 
@@ -2096,6 +2103,7 @@ function ws_model_agent_run($agent, $budget)
         });
     } finally {
         ws_run_lock_leave($lock);
+        ws_run_slot_leave();
     }
 }
 
