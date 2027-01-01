@@ -5288,11 +5288,10 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
-        // A design without a place for the store credit shows it under the
-        // orders. Placed first: the bought access goes between the two.
-        pg_acct_place_store_credit($tree_decoded, $extras['sections']['store_credit']);
+        // What the design has no place for stands under the orders.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+        pg_acct_place_bought_access($tree_decoded, pg_acct_unplaced_html($tree_decoded, $extras['sections'], $extras['notes']['__subscriptions_note'],
+            pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d')))));
         // Only on an account page, as the bought access: not in a greeting
         // of a page header.
         $account_page = $tree_decoded;

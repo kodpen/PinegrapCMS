@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The cancelled orders of the classic My Account page: one block for the
- * built-in layout and for a site's own layout file from before the block,
- * under which get_my_account.php prints it.
+ * The cancelled orders and the subscriptions of the classic My Account page:
+ * one block each for the built-in layout and for a site's own layout file
+ * from before the block, under which get_my_account.php prints it.
  *
  * Loaded by get_my_account.php and the built-in layout, not by functions.php.
  *
@@ -84,6 +84,39 @@ function pg_my_account_cancelled_under($orders, $source, $email)
     }
 
     return pg_my_account_cancelled_block($orders);
+}
+
+/**
+ * The subscriptions with their heading.
+ *
+ * @param string $html $subscriptions_html of get_my_account()
+ * @return string HTML, '' without a subscription
+ */
+function pg_my_account_subscriptions_block($html)
+{
+    if ($html === '') {
+        return '';
+    }
+
+    return
+        '<div class="subscriptions" style="margin-bottom: 2em">
+            <div class="heading" style="border: none; padding-bottom: .5em">' . h(lang('My Subscriptions')) . '</div>
+            <div class="data">' . $html . '</div>
+        </div>';
+}
+
+/**
+ * The block for the end of a page drawn by a site's own layout file. A file
+ * that names $subscriptions_html, in a comment too, has decided about them
+ * itself. Pure but for the block's words.
+ *
+ * @param string $html   $subscriptions_html of get_my_account()
+ * @param string $source the layout file's text, '' for a shipped layout
+ * @return string HTML, '' when nothing is added
+ */
+function pg_my_account_subscriptions_under($html, $source)
+{
+    return (($source === '') || (strpos($source, '$subscriptions_html') !== false)) ? '' : pg_my_account_subscriptions_block($html);
 }
 
 /**

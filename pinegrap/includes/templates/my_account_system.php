@@ -159,6 +159,10 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 </div>
 <?php endif ?>
+<?php if (!empty($subscriptions_html)): ?>
+<?php require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php') ?>
+<?=pg_my_account_subscriptions_block($subscriptions_html)?>
+<?php endif ?>
 <?php if ($affiliate): ?>
 <div class="affiliate">
 	<div class="heading"><?=h(lang('Affiliate'))?></div>
