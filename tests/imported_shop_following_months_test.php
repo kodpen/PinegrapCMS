@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a shop and its articles brought in from WordPress meet in
+ * the months after (includes/import/, includes/fn/importers.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+    exit;
+}
+
+require_once(__DIR__ . '/privacy_copied_texts_test.php');
+
+// The helper's answers, run once; null when PHP cannot be started again.
+function pg_test_imported_shop_months()
+{
+    static $answers = null;
+
+    if (($answers === null) && function_exists('exec') && extension_loaded('pdo_sqlite')) {
+        $lines = array();
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/imported_shop_months_run.php') . ' 2>&1', $lines);
+        $answers = json_decode(implode("\n", $lines), true);
+        pg_assert_true(is_array($answers) && !isset($answers['error']), 'the run answers: ' . mb_substr(implode(' ', $lines), -600));
+    }
+
+    return is_array($answers) ? $answers : null;
+}
+
+// ---- A product without a price ----
+
+function test_imported_shop_product_without_a_price_is_not_sold()
+{
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same(0, $a['no_price']['enabled'], 'off, or it would be ordered for nothing');
+    pg_assert_contains('It has no price in the file', $a['no_price']['reason'], 'and the report says so');
+    pg_assert_same('', $a['no_price_draft']['reason'], 'nothing to say of one that was off already');
+    pg_assert_same(1, $a['free']['enabled'], 'a price of 0 is a free product');
+}
+

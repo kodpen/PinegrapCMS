@@ -386,6 +386,13 @@ function pg_import_write_product($item, $import)
     $data['tax_class'] = pg_import_product_tax_class($data, $kept);
 
     if (!$variants) {
+        // Without a price the old shop shows a product and does not sell it;
+        // on sale here it would be ordered for nothing.
+        if (($data['price'] === null) && !empty($data['enabled'])) {
+            $data['enabled'] = false;
+            $notes[] = lang('It has no price in the file, so the old shop did not sell it. It came in switched off: enter its Unit Price, then switch on Enabled.');
+        }
+
         $row = pg_import_product_row($data, $user_id);
         $row['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
         $row['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
