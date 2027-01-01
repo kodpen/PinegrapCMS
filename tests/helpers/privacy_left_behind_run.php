@@ -118,6 +118,8 @@ $wanted = array(
 	'audit.php' => null,
 );
 
+$declared = array();
+
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
 
@@ -133,10 +135,14 @@ foreach ($wanted as $file => $names) {
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
 			// Each site of this run has a trail of its own.
 			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
-			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
+			$declared[$name] = str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace ' . __NAMESPACE__ . '; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 

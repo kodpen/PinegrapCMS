@@ -57,6 +57,8 @@ require_once($root . '/includes/fn/application_repeats.php');
 require_once($root . '/includes/fn/person_marks.php');
 \pg_sms_site_country('DE');
 
+$declared = array();
+
 foreach (array(
 	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_named_orders_where', 'pg_privacy_erase_order_ids'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
@@ -92,10 +94,14 @@ foreach (array(
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
-			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
+			$declared[$name] = str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace ' . __NAMESPACE__ . '; ' . implode("\n", $declared));
 
 /** The entries the tables here stand for. */
 function pg_privacy_erase_tables()
