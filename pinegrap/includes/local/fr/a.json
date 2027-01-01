@@ -9313,6 +9313,7 @@
     "Application received": "Candidature reçue",
     "Application rejected": "Application refusée",
     "Application reviewers": "Évaluateurs des candidatures",
+    "Application still being judged": "Candidature encore en cours d’évaluation",
     "Application {var:1}": "Candidature {var:1}",
     "Application: {app} · Permission: {perm}": "Application : {app} · Autorisation : {perm}",
     "Application: {var:1} · Permission: {var:2}": "Application : {var:1} · Autorisation : {var:2}",

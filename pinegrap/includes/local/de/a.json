@@ -9313,6 +9313,7 @@
     "Application received": "Bewerbung eingegangen",
     "Application rejected": "Anwendung abgelehnt",
     "Application reviewers": "Prüfer der Bewerbungen",
+    "Application still being judged": "Bewerbung wird noch beurteilt",
     "Application {var:1}": "Bewerbung {var:1}",
     "Application: {app} · Permission: {perm}": "Anwendung: {app} · Berechtigung: {perm}",
     "Application: {var:1} · Permission: {var:2}": "Anwendung: {var:1} · Berechtigung: {var:2}",

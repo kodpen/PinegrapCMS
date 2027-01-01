@@ -345,3 +345,120 @@ function pg_privacy_running_waits(array $scope, $now)
 
     return array('waiting' => $count);
 }
+
+/**
+ * What holds a submitted form: an application nobody has decided on, an
+ * article or another record the team wrote that the site shows, and an
+ * answer or a change since the period began. A submission that stays on a
+ * public page with other people's answers loses its sender in time whatever
+ * is still said under it, so its answers hold nothing.
+ *
+ * @param int  $form_id
+ * @param int  $cutoff  the start of the form's period
+ * @param int  $now
+ * @param bool $stays   pg_privacy_kept_threads() keeps its thread
+ * @return array  judged, shown, active (counts)
+ */
+function pg_privacy_running_form($form_id, $cutoff, $now, $stays)
+{
+    $form_id = (int) $form_id;
+    $cutoff = (int) $cutoff;
+    $row = db_item("SELECT page_id, last_modified_timestamp FROM forms WHERE id = '" . $form_id . "'");
+
+    if (!is_array($row) || !$row) {
+        return array('judged' => 0, 'shown' => 0, 'active' => 0);
+    }
+
+    $answered = $stays ? 0 : (int) db_value("SELECT COUNT(*) FROM comments WHERE (item_id = '" . $form_id . "') AND (item_type = 'submitted_form') AND (created_timestamp >= " . $cutoff . ")");
+
+    return array(
+        'judged' => pg_privacy_running_application($form_id, $cutoff, $now),
+        'shown'  => (pg_privacy_form_on_site($row['page_id']) && pg_privacy_record_of_team($form_id)) ? 1 : 0,
+        'active' => $answered + ((!$stays && ((int) $row['last_modified_timestamp'] >= $cutoff)) ? 1 : 0),
+    );
+}
+
+/**
+ * Whether a submission is an application without a decision that is still
+ * worked on: its programme takes applications, or it was scored, given to
+ * somebody or moved on since the period began. One nobody ever decided on
+ * and nobody looks at any more holds nothing.
+ *
+ * @param int $form_id
+ * @param int $cutoff
+ * @param int $now
+ * @return int
+ */
+function pg_privacy_running_application($form_id, $cutoff, $now)
+{
+    if (!pg_schema_has('application_entries', 'decision')) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM application_entries AS a
+        INNER JOIN application_programs AS p ON p.id = a.program_id
+        WHERE (a.form_id = '" . (int) $form_id . "') AND (a.decision = 0)
+            AND (((p.status = 1) AND ((p.closes_at = 0) OR (p.closes_at >= " . (int) $now . ")))
+                OR (p.closes_at >= " . (int) $cutoff . ") OR (a.updated_at >= " . (int) $cutoff . ")
+                OR EXISTS (SELECT 1 FROM application_reviews AS v WHERE (v.entry_id = a.id) AND ((v.assigned_at >= " . (int) $cutoff . ") OR (v.submitted_at >= " . (int) $cutoff . "))))");
+}
+
+/**
+ * Whether the team wrote a record: who sent it and who last changed it are
+ * both of the team (pg_record_rich_text_profile()).
+ *
+ * @param int $form_id
+ * @return bool
+ */
+function pg_privacy_record_of_team($form_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+
+    return pg_record_rich_text_profile($form_id) === 'staff';
+}
+
+/**
+ * Whether a page of the site shows a form's records to its visitors, in a
+ * list or one by one: a page that is not private, a draft or in the recycle
+ * bin, and that does not show each visitor only their own. Read once a
+ * request for each form.
+ *
+ * @param int $form_page_id
+ * @return bool
+ */
+function pg_privacy_form_on_site($form_page_id)
+{
+    static $on = array();
+
+    $form_page_id = (int) $form_page_id;
+
+    if (isset($on[$form_page_id])) {
+        return $on[$form_page_id];
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+
+    $lists = array_merge(
+        (array) pg_sw_widget_pages('form_list_view', function ($cfg) use ($form_page_id) {
+            return (pg_sw_form_widget_form_page_id($cfg) === $form_page_id) && empty($cfg['viewer_filter']);
+        }),
+        (array) db_items("SELECT page_id FROM form_list_view_pages WHERE (custom_form_page_id = '" . $form_page_id . "') AND (collection = 'a') AND (viewer_filter = 0)"));
+
+    foreach ($lists as $page) {
+        $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page['page_id'] . "'");
+
+        if (pg_comment_thread_public_decision(pg_page_is_draft($folder) ? 'private' : get_access_control_type($folder), pg_folder_binned($folder), 'public', null)) {
+            return $on[$form_page_id] = true;
+        }
+    }
+
+    foreach (pg_privacy_record_pages($form_page_id) as $page) {
+        $thread = pg_comment_thread_page($page['page_id']);
+
+        if (($thread !== null) && $thread['public'] && ($thread['form_page_id'] === $form_page_id)) {
+            return $on[$form_page_id] = true;
+        }
+    }
+
+    return $on[$form_page_id] = false;
+}

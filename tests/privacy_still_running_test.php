@@ -230,3 +230,64 @@ function test_privacy_passive_contact_reads_what_the_team_does_for_them()
 
 	pg_assert_contains('`user_id` IN (9)', $checks['stock_notify.created_at'] ?? '', 'a wait for a product or a place');
 }
+
+function test_privacy_running_form_answered_changed_or_judged()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$cutoff = $now - 365 * 86400;
+	$ask = function ($id, $stays = false) use ($cutoff, $now) {
+		return array('pg_privacy_running_form', array($id, $cutoff, $now, $stays));
+	};
+	$old = $now - 900 * 86400;
+	$out = _privacy_still_running(array(
+		'tables' => array(
+			'forms'    => array_map(function ($id) use ($old, $now) { return array('id' => $id, 'page_id' => 50, 'last_modified_timestamp' => ($id === 2) ? $now - 86400 : $old); }, range(1, 8)),
+			'comments' => array(array('id' => 1, 'item_id' => 3, 'item_type' => 'submitted_form', 'created_timestamp' => $now - 86400), array('id' => 2, 'item_id' => 1, 'item_type' => 'submitted_form', 'created_timestamp' => $old), array('id' => 3, 'item_id' => 1, 'item_type' => 'product', 'created_timestamp' => $now)),
+			'application_programs' => array(array('id' => 1, 'status' => 1), array('id' => 2, 'status' => 2, 'closes_at' => $old)),
+			'application_entries'  => array(array('id' => 1, 'program_id' => 1, 'form_id' => 4), array('id' => 2, 'program_id' => 1, 'form_id' => 5, 'decision' => 1), array('id' => 3, 'program_id' => 2, 'form_id' => 6), array('id' => 4, 'program_id' => 2, 'form_id' => 7)),
+			'application_reviews'  => array(array('id' => 1, 'entry_id' => 4, 'assigned_at' => $now - 86400)),
+		),
+		'ask' => array('old' => $ask(1), 'changed' => $ask(2), 'answered' => $ask(3), 'stays with its answers' => $ask(3, true), 'judged' => $ask(4), 'decided' => $ask(5), 'forgotten' => $ask(6), 'given to a juror' => $ask(7), 'gone' => $ask(99)),
+	));
+	$held = array_map(function ($one) { return implode(',', array_keys(array_filter($one))); }, $out);
+	pg_assert_same(array('old' => '', 'changed' => 'active', 'answered' => 'active', 'stays with its answers' => '', 'judged' => 'judged', 'decided' => '', 'forgotten' => '', 'given to a juror' => 'judged', 'gone' => ''), $held, 'a submission somebody still works on');
+}
+
+function test_privacy_running_record_of_the_team_on_the_site()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$pages = array(51 => 'a public list', 52 => 'a private list', 53 => 'each visitor their own', 54 => 'a public record page', 55 => 'a page only the sender opens', 56 => 'no page', 57 => 'a classic list', 58 => 'a list in the bin');
+	$ask = array('a member\'s' => array('pg_privacy_running_form', array(900, $now, $now, false)));
+	$forms = array(array('id' => 900, 'page_id' => 51));
+
+	foreach ($pages as $page => $name) {
+		$forms[] = array('id' => $page, 'page_id' => $page);
+		$ask[$name] = array('pg_privacy_running_form', array($page, $now, $now, false));
+	}
+
+	$out = _privacy_still_running(array(
+		'tables' => array(
+			'forms' => $forms,
+			'page'  => array(array('page_id' => 1, 'page_folder' => 1), array('page_id' => 2, 'page_folder' => 7), array('page_id' => 3, 'page_folder' => 9)),
+			'form_list_view_pages' => array(array('page_id' => 1, 'custom_form_page_id' => 57, 'collection' => 'a'), array('page_id' => 1, 'custom_form_page_id' => 55, 'collection' => 'a', 'viewer_filter' => 1)),
+		),
+		'team'    => array_keys($pages),
+		'widgets' => array(array('page_id' => 1, 'cfg' => array('form' => 51)), array('page_id' => 2, 'cfg' => array('form' => 52)), array('page_id' => 1, 'cfg' => array('form' => 53, 'viewer_filter' => 1)), array('page_id' => 3, 'cfg' => array('form' => 58))),
+		'views'   => array(54 => array(array('page_id' => 4)), 55 => array(array('page_id' => 5))),
+		'threads' => array(4 => array('public' => true, 'form_page_id' => 54), 5 => array('public' => false, 'form_page_id' => 55)),
+		'ask'     => $ask,
+	));
+	pg_assert_same(array('a public list', 'a public record page', 'a classic list'), array_keys(array_filter(array_map(function ($one) { return $one['shown']; }, $out))), 'what the team wrote for the site is no submission that grows old');
+
+	foreach (array('judged' => 'Application still being judged', 'shown' => 'Written by the team and shown on the site') as $reason => $words) {
+		pg_assert_same(lang($words), pg_privacy_rules_labels()['skips'][$reason] ?? null, $reason . ' under its own words');
+	}
+}
+
+function test_privacy_running_form_is_asked_with_its_own_period()
+{
+	$now = mktime(1, 0, 0, 1, 2, 2027);
+	pg_assert_same(pg_privacy_retention_cutoff(5, $now), pg_privacy_rule_form_cutoff(array(50 => 5, 51 => 0), 50, 123, $now), 'the form\'s own years');
+	pg_assert_same(123, pg_privacy_rule_form_cutoff(array(50 => 5, 51 => 0), 51, 123, $now), 'none of its own');
+	pg_assert_contains('pg_privacy_running_form($id, pg_privacy_rule_form_cutoff(', pg_test_function_source('pg_privacy_rule_one'), 'asked before the rule decides');
+}

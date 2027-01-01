@@ -9325,6 +9325,7 @@
     "Application received": "Başvuru alındı",
     "Application rejected": "Uygulama reddedildi",
     "Application reviewers": "Başvuru değerlendiricileri",
+    "Application still being judged": "Değerlendirmesi süren başvuru",
     "Application {var:1}": "Başvuru {var:1}",
     "Application: {app} · Permission: {perm}": "Uygulama: {app} · İzin: {perm}",
     "Application: {var:1}": "Uygulama: {var:1}",

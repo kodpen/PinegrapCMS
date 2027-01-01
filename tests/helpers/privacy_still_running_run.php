@@ -60,6 +60,14 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today) { return array
 function pg_event_ticket_row_is_series(array $row) { return isset(state::$in['series'][$row['calendar_event_id']]); }
 function pg_event_ticket_series($event_id) { return array('dates' => state::$in['series'][$event_id]); }
 function get_calendar_event($event_id, $number) { return isset(state::$in['events'][$event_id][$number]) ? array('end_date_and_time' => state::$in['events'][$event_id][$number]) : false; }
+function pg_record_rich_text_profile($form_id) { return in_array($form_id, state::$in['team'] ?? array()) ? 'staff' : 'visitor'; }
+function pg_sw_widget_pages($type, $test) { return array_filter(state::$in['widgets'] ?? array(), function ($page) use ($test) { return $test($page['cfg']); }); }
+function pg_sw_form_widget_form_page_id($cfg) { return (int) $cfg['form']; }
+function pg_privacy_record_pages($form_page_id) { return state::$in['views'][$form_page_id] ?? array(); }
+function pg_comment_thread_page($page_id) { return state::$in['threads'][$page_id] ?? null; }
+function pg_page_is_draft($folder) { return $folder === 8; }
+function pg_folder_binned($folder) { return $folder === 9; }
+function get_access_control_type($folder) { return ($folder === 7) ? 'private' : 'public'; }
 
 define('PG_TEST_RUNNER', true);
 define(__NAMESPACE__ . '\\ECOMMERCE_REWARD_PROGRAM', true);
@@ -91,12 +99,17 @@ foreach (array(
 	'ws_approvals'      => 'id, outcome',
 	'ws_approval_guests' => 'id, approval_id, email, decision, expires_at',
 	'stock_notify'      => 'id, email_address, user_id, calendar_event_id, recurrence_number, sent_at',
-	'application_programs' => 'id, status',
+	'forms'             => 'id, page_id, last_modified_timestamp',
+	'comments'          => 'id, item_id, item_type, created_timestamp',
+	'page'              => 'page_id, page_folder',
+	'form_list_view_pages' => 'page_id, custom_form_page_id, collection, viewer_filter',
+	'application_entries'  => 'id, program_id, form_id, decision, updated_at',
+	'application_programs' => 'id, status, closes_at',
 	'application_reviewers' => 'id, program_id, user_id, email, revoked_at',
-	'application_reviews' => 'id, reviewer_id, status',
+	'application_reviews' => 'id, reviewer_id, entry_id, status, assigned_at, submitted_at',
 	'recurring_commission_profiles' => 'id, affiliate_code, enabled, number_of_commissions',
 ) as $table => $columns) {
-	$text = array('status', 'type', 'preorder_date', 'access_from', 'state', 'expiration_date', 'affiliate_code', 'outcome', 'email', 'email_address', 'decision');
+	$text = array('status', 'type', 'preorder_date', 'access_from', 'state', 'expiration_date', 'affiliate_code', 'outcome', 'email', 'email_address', 'item_type', 'collection');
 	state::$pdo->exec('CREATE TABLE ' . $table . ' (' . implode(', ', array_map(function ($column) use ($text) {
 		return $column . (in_array($column, $text, true) ? " TEXT DEFAULT " . (in_array($column, array('preorder_date', 'access_from'), true) ? 'NULL' : "''") : ' INTEGER DEFAULT 0');
 	}, explode(', ', $columns))) . ')');
