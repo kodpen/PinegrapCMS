@@ -22,6 +22,6 @@ module: tax_report_exchanges
 ## Do the other tax figures agree?
 - The ERP's VAT report: `erp_vat_uninvoiced_orders()` takes the exchanged goods' share off too, on the order's own day, as it does with a refund.
 - The Order Report, `GET /reports/sales` and the assistants' reading of it show tax as charged and take no refund off: 17.33 in the example, the Tax Report's "Tax" column.
-- Known limit: with the ERP off, the accounting sync (Xero, QuickBooks) sends refunds from `order_refunds` rows, so it sends none for exchanged goods.
+- With the ERP off, Xero and QuickBooks get a refund of the exchanged goods too (`api/accounting-sync-exchange.md`).
 
 Related: docs/memory/commerce/tax-report-orders.md, docs/memory/commerce/order-exchange-press.md, docs/memory/erp/erp-vat-report.md
