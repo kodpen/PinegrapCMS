@@ -171,3 +171,24 @@ PHP
 	pg_assert_contains("'notices' => pg_notification_notice_count(", $all);
 	pg_assert_contains("'menu_notices' => pg_notification_menu_count(", $all);
 }
+
+// Left a discussion and joined it again: every line of it was unread.
+function test_workspace_unread_joining_a_discussion_brings_no_old_number()
+{
+	$run = workspace_unread_steps_run(array('workspace/threads.php' => array('ws_thread_join')), <<<'PHP'
+function ws_thread_can_join($viewer, $channel) { return true; }
+function ws_inbox_reach_regained($channel, $ids) {}
+function ws_message_system($id, $text) {}
+function ws_thread($id) { return null; }
+ws_thread_join(array('id' => 2), ws_channel(8));
+$first = ws_channel_membership(8, 2)['last_read_id'];
+db('UPDATE ws_channels SET last_message_id = 60 WHERE id = 8');
+ws_thread_join(array('id' => 2), ws_channel(8));
+echo json_encode(array((int) $first, (int) ws_channel_membership(8, 2)['last_read_id']));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(50, 50), $run, 'read up to the newest line then; joining twice moves nothing');
+	}
+}
