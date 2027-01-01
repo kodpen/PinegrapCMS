@@ -27,7 +27,8 @@ description: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208)
 
 ## Why did a typed chip vanish on Save in Site Settings?
 - The key lands in the ghost input, so the guard against password managers took the write into the hidden input for a fill, put it back and warned; the chip stayed in the box. Architect (2027-01-01): `drawChips()` calls `pgSettingsAdopt([el])` for a person's chip, in every chips field.
-- A person's: the change comes while a trusted key, paste, click or typed `input` is under way in the box. Leaving the box counts only for typed text, as a script's `blur()` is trusted too. Test: `tests/pg_chips_person_test.php`.
+- A person's: the change comes while a trusted key, paste, click or typed `input` is under way in the box. Leaving the box counts only for typed text, as a script's `blur()` is trusted too. Test: `tests/pg_fields_typed_chips_test.php`.
+- Several pasted lines are a chip each (`watchPerson()`); a one-line box glued them together.
 
-## What went with tagin?
-- `tagin()` left `backend.src.js`, its CSS left `backend.src.css`; the add/edit menu's `<ul class="…">` preview uses a plain `.chip`. Tests: `tests/pg_fields_test.php` (`test_pg_fields_chips_on_bootstrap_6`).
+## Where is it tested?
+- `tests/pg_fields_test.php` (`test_pg_fields_chips_on_bootstrap_6`).
