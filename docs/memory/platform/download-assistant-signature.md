@@ -11,7 +11,7 @@ description: Root download_assistant.php checks manifest.json and its .sig befor
 ## When is a package unsigned, and when does it fail?
 - Unsigned only when both answer 404: installed as before; the page says before the button "This package carries no signature: it is trusted by the certificate of kodpen.com alone."
 - Half an answer (one 200, one 404), another status, no answer or a body past its cap: failed (`answer` or `half`), never unsigned, so dropping one file cannot switch the check off.
-- Both 200: OpenSSL missing refuses (`openssl`, no fallback); the signature must give `openssl_verify(..., OPENSSL_ALGO_SHA256) === 1` with one of the keys (blanks stripped, strict base64; `signature`); the manifest must read as `pg_vendor_manifest_read()` reads it plus one entry of the kind (`full` for an install, `update` for an update; `manifest`); on an update its version must not be older than `VERSION` (`older`).
+- Both 200: OpenSSL missing refuses (`openssl`, no fallback); the signature must give `openssl_verify(..., OPENSSL_ALGO_SHA256) === 1` with one of the keys (blanks stripped, strict base64; `signature`); the manifest must read as `pg_vendor_manifest_read()` reads it, its language packs passed over (`update-manifest-read.md`), plus one entry of the kind (`full` for an install, `update` for an update; `manifest`); on an update its version must not be older than `VERSION` (`older`).
 - After the download, before the ZIP is opened: size, then SHA-256 against the entry (`da_package_verdict()`); a mismatch deletes the package. Every reason has its own message (`da_signature_message()`).
 
 ## What does the file carry of the software?
