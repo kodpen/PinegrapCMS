@@ -5359,7 +5359,7 @@ function ws_ai_author($row, $mail = null, $tags = true)
     }
 
     if ($row['sender_kind'] === 'app') {
-        return ws_ai_author_words('app', (string) ws_app_sender((int) $row['sender_id'])['name']);
+        return ws_ai_author_words('app', (string) ws_app_sender((int) $row['sender_id'], (int) ($row['created_at'] ?? 0))['name']);
     }
 
     if (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {

@@ -26,6 +26,9 @@ description: How the Workspace draws an agent's face: a hexagon, its uploaded pi
 - Every message the panel draws (first page, live updates, older ones, threads) comes from that one builder. JavaScript puts `img.ws-msg-model-mark` inside `ws-msg-model`; its negative block margins keep the line's height, and a name longer than the column is cut with an ellipsis, not wrapped.
 - Only a line that names a model has it: a model assistant's answer. An application agent's reported model stands on its card, not on its messages; the guest page joins role and model in one text without a mark.
 
+## Which face has a deleted agent?
+- The chip's hexagon: its picture is not kept (`deleted-agent-lines.md`).
+
 ## Who has no hexagon?
 - An MCP server whose tools Pinegrap AI uses keeps its letters (`workspace/workspace-mcp-agent-identity.md`); one that is an agent itself has the chip (`ws_mcp_agent_face()`). An application that is not in the agent registry its initials; an application's proposal shows the chip.
 - A board card held by Claude or Pinegrap AI keeps its icon; one held by a registry agent has its hexagon.

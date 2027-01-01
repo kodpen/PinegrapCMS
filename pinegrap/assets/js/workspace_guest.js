@@ -614,8 +614,9 @@
         if (message.agent && message.badge) {
             meta.appendChild(el('span', 'pg-guest-badge', message.badge));
 
-            // Its role and reported model, muted; an empty fact is left out.
-            var facts = [message.role, message.model].filter(function (fact) { return typeof fact === 'string' && fact !== ''; });
+            // Its role, its reported model and that it was deleted, muted; an
+            // empty fact is left out.
+            var facts = [message.role, message.model, message.gone].filter(function (fact) { return typeof fact === 'string' && fact !== ''; });
 
             if (facts.length) {
                 meta.appendChild(el('span', 'pg-guest-agent-facts', facts.join(' · ')));

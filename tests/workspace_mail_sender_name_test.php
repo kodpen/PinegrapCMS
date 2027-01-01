@@ -67,7 +67,7 @@ function test_workspace_message_row_sender_app_and_guest_branches()
 	$start = strpos($source, 'function ws_message_row_sender(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains("case 'app':\n            return ws_app_sender(\$id);", $body, 'an application under its own name');
+	pg_assert_contains("case 'app':\n            return ws_app_sender(\$id, (int) (\$row['created_at'] ?? 0));", $body, 'an application under its own name');
 	pg_assert_contains("case 'guest':\n            return function_exists('ws_guest_sender') ? ws_guest_sender(\$id) : null;", $body, 'a guest of a room');
 	pg_assert_contains("ws_mail_sender(\$mail[\$id] ?? null, \$people)", $body, 'a mail with the page\'s people');
 }

@@ -24,7 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 
 function test_ws_guest_line_sender_reads_people_guests_and_agents()
 {
-	$agents = array(7, 9);
+	$agents = array(7 => array(array(0, 0)), 9 => array(array(0, 0)));
 
 	pg_assert_same('person', ws_guest_line_sender(array('sender_kind' => 'user', 'sender_id' => 3, 'kind' => 'message'), $agents));
 	pg_assert_same('guest', ws_guest_line_sender(array('sender_kind' => 'guest', 'sender_id' => 2, 'kind' => 'message'), $agents));
@@ -40,12 +40,12 @@ function test_ws_guest_line_sender_draws_an_mcp_answer_as_the_agent()
 function test_ws_guest_line_sender_leaves_out_other_applications_and_system_lines()
 {
 	// CI and integrations are applications that are not agents.
-	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 4, 'kind' => 'message'), array(7)));
-	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'system', 'sender_id' => 0, 'kind' => 'system'), array(7)));
-	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'mail', 'sender_id' => 1, 'kind' => 'message'), array(7)));
-	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'user', 'sender_id' => 3, 'kind' => 'system'), array(7)));
+	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 4, 'kind' => 'message'), array(7 => array(array(0, 0)))));
+	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'system', 'sender_id' => 0, 'kind' => 'system'), array(7 => array(array(0, 0)))));
+	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'mail', 'sender_id' => 1, 'kind' => 'message'), array(7 => array(array(0, 0)))));
+	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'user', 'sender_id' => 3, 'kind' => 'system'), array(7 => array(array(0, 0)))));
 	// A task card of an application that is no agent stays the team's.
-	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 4, 'kind' => 'task'), array(7)));
+	pg_assert_same('', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 4, 'kind' => 'task'), array(7 => array(array(0, 0)))));
 }
 
 function test_ws_guest_lines_sql_without_agents_takes_people_and_guests()
@@ -55,8 +55,10 @@ function test_ws_guest_lines_sql_without_agents_takes_people_and_guests()
 
 function test_ws_guest_lines_sql_adds_the_agents_applications_as_numbers()
 {
+	$all = array(array(0, 0));
+
 	pg_assert_same("(m.sender_kind IN ('user', 'guest') OR (m.sender_kind = 'app' AND m.sender_id IN (7,9)))",
-		ws_guest_lines_sql(array(7, '9', "9' OR '1", 0, -2), 'm.'));
+		ws_guest_lines_sql(array(7 => $all, '9' => $all, 0 => $all, -2 => $all, "9' OR '1" => array()), 'm.'));
 }
 
 /**
@@ -173,10 +175,10 @@ function test_ws_guest_agent_facts_carry_no_usage_state_or_report_age()
 
 function test_ws_guest_line_sender_reads_an_agents_task_card()
 {
-	pg_assert_same('agent', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 7, 'kind' => 'task'), array(7)));
+	pg_assert_same('agent', ws_guest_line_sender(array('sender_kind' => 'app', 'sender_id' => 7, 'kind' => 'task'), array(7 => array(array(0, 0)))));
 }
 
 function test_ws_guest_lines_sql_lists_an_agents_task_card()
 {
-	pg_assert_same(false, strpos(ws_guest_lines_sql(array(7), 'm.'), "kind <> 'task'"));
+	pg_assert_same(false, strpos(ws_guest_lines_sql(array(7 => array(array(0, 0))), 'm.'), "kind <> 'task'"));
 }

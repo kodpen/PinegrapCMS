@@ -3533,7 +3533,7 @@ function ws_record_ref_where($channel, $other_name)
 
 /**
  * The namers ws_record_ref_sender() reads a message's writer with, one per
- * sender kind; an e-mail's are read once for all the messages given.
+ * sender kind (an application's takes the line's time too); an e-mail's are read once for all the messages given.
  *
  * @param array $messages ws_messages rows (id, sender_kind, sender_id)
  * @return callable[] sender kind => function (int id): string
@@ -3544,7 +3544,7 @@ function ws_record_ref_senders($messages)
 
     return array(
         'user'  => 'ws_person_name',
-        'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
+        'app'   => function ($id, $at = 0) { return function_exists('ws_app_sender') ? ws_app_sender($id, $at)['name'] : ''; },
         'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
         'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
     );
@@ -3564,7 +3564,9 @@ function ws_record_ref_sender($message, $by_kind)
     $kind = (string) ($message['sender_kind'] ?? '');
     $kind = ($kind !== '') ? $kind : 'user';
 
-    return isset($by_kind[$kind]) ? (string) call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0)) : '';
+    return isset($by_kind[$kind]) ? (string) (($kind === 'app')
+        ? call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0), (int) ($message['created_at'] ?? 0))
+        : call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0))) : '';
 }
 
 /**

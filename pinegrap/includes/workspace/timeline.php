@@ -497,7 +497,7 @@ function ws_timeline_items($viewer, $rows, $channels)
         if ($row['sender_kind'] === 'user') {
             $sender = $people[(int) $row['sender_id']] ?? null;
         } elseif ($row['sender_kind'] === 'app') {
-            $sender = ws_app_sender((int) $row['sender_id']);
+            $sender = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
         }
 
         $marked_by = (int) $row['marked_by'];

@@ -1381,7 +1381,7 @@ function ws_file_usage($viewer, $file_id, $limit = 40)
     $channels = array();
     $wheres = array();
 
-    $rows = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, kind, file_name
+    $rows = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, kind, file_name, created_at
         FROM ws_messages
         WHERE file_id = '" . $file_id . "' AND deleted_at = 0
         ORDER BY id DESC
