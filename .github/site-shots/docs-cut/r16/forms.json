@@ -1,0 +1,86 @@
+{
+"slug": "forms",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Open <strong>Forms</strong> in the left menu. The screen lists",
+"new": "Open <strong>Forms</strong> in the main menu. Its panel has <strong>All Forms</strong>, <strong>Add Form</strong> and, where you use them, the <a href=\"/forms#application-programmes\">Application programmes</a>. The screen lists"
+},
+{
+"op": "part-replace",
+"arg": [
+"submitted-forms-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"submitted-forms-list\">The list</h3><p>Click a column heading to sort by it, or use <strong>Sort by</strong> for more than one column. More rows load as you scroll.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Column</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Column\"><span><strong>Custom Form</strong></span></td><td data-cell=\"Description\">The name of the form the submission belongs to (its form name, or the page name when the form has none).</td></tr><tr><td data-cell=\"Column\"><span><strong>Reference Code</strong></span></td><td data-cell=\"Description\">The unique code given to the submission.</td></tr><tr><td data-cell=\"Column\"><span><strong>Status</strong></span></td><td data-cell=\"Description\"><span><strong>Complete</strong> or <strong>Incomplete</strong> (saved for later).</span></td></tr><tr><td data-cell=\"Column\"><span><strong>Payment</strong></span></td><td data-cell=\"Description\">For a form with a fee, whether it is paid.</td></tr><tr><td data-cell=\"Column\"><span><strong>Contact</strong></span></td><td data-cell=\"Description\">The contact the submission is connected to.</td></tr><tr><td data-cell=\"Column\"><span><strong>User</strong></span></td><td data-cell=\"Description\">The user account of the submitter, when they were signed in.</td></tr><tr><td data-cell=\"Column\"><span><strong>Form Editor</strong></span></td><td data-cell=\"Description\"><span>The user who may edit this one submission (see <a href=\"/forms#edit-submitted-form-form-editor\">Form Editor</a>).</span></td></tr><tr><td data-cell=\"Column\"><span><strong>Submitted</strong></span></td><td data-cell=\"Description\">When, and by whom, the form was submitted.</td></tr><tr><td data-cell=\"Column\"><span><strong>Last Modified</strong></span></td><td data-cell=\"Description\">When, and by whom, the submission was last changed.</td></tr></tbody></table></div><p>Open a row to see and edit the submission; see <a href=\"/forms#edit-submitted-form\">Edit Submitted Form</a>. Click rows to select them, with <code>Ctrl</code> or <code>Shift</code> for several, or press <strong>Select all</strong>: the bar above the list then sets the <strong>Form Editor</strong> or the <strong>Status</strong> of all of them, or deletes them. <strong>Quick edit</strong> in the same bar turns those two columns into fields you change in place.</p>",
+"ids": [
+"submitted-forms-list"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"submitted-forms-filters"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"submitted-forms-filters\">Choosing what is listed</h3><ul><li><span><strong>Custom Form</strong>: the pick list in the toolbar shows <strong>[All]</strong> or one form, each with its number of submissions.</span></li><li><span><strong>Unread</strong>, <strong>Not answered</strong> and <strong>Unpaid</strong>: press one to see only those, press it again to see everything. Whether a submission is unread is yours alone; opening it marks it read for you, not for your colleagues. <strong>Not answered</strong> is for forms with <strong>Waits for a reply</strong> on.</span></li><li><span><strong>Period</strong>: at first the list shows about the last month. Press the calendar button for <strong>Today</strong>, <strong>This week</strong>, <strong>This month</strong> or <strong>This year</strong>, and use the arrows to step back and forward. The dates in effect stand beside it. The period is measured by the last change of a submission.</span></li><li><span><strong>Search</strong>: the search box looks for your words in the form name, the reference code, the contact, the user and the answers themselves. To look into one particular field, use the advanced filters.</span></li></ul><p>Your choices are remembered while you work, so returning to the list shows the same selection.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"submitted-forms-advanced-filters\">Advanced filters</h4><p>Click the funnel button (<strong>Add Advanced Filters</strong>) to open the filter panel. It chooses the forms itself, so the pick list in the toolbar rests meanwhile. Click the button again (<strong>Remove Advanced Filters</strong>) to close it.</p><ul><li><span><strong>General</strong>: <strong>Reference Code</strong>, <strong>Status</strong> (<strong>[Any]</strong>, <strong>Incomplete</strong>, <strong>Complete</strong>), <strong>Tracking Code</strong>, <strong>Affiliate Code</strong>, <strong>Referring URL</strong>, <strong>Contact Name</strong>, the member ID (under the label your site uses for it), <strong>IP Address</strong>, <strong>Username</strong> and <strong>Form Editor</strong>. Text fields match any part of the value.</span></li><li><span><strong>Custom Forms</strong>: choose one or more forms (<strong>Select All</strong> takes all of them); each shows its number of submissions.</span></li><li><span><strong>Custom Form Fields</strong>: for every chosen form, a box per field (information and file upload fields excepted), to list only submissions whose answer contains what you type.</span></li><li><span><strong>Date Range</strong>: <strong>From</strong> and <strong>To</strong> dates.</span></li></ul><p>Click <strong>Update</strong> to apply the filters.</p>",
+"ids": [
+"submitted-forms-filters"
+]
+},
+{
+"op": "text",
+"old": "Narrow the list to the submissions you want, then click <strong>Export</strong>. You receive a CSV file (<code>forms.csv</code>) that opens in any spreadsheet program, with every submission that matches the current selection: all result pages, not only the one on screen.",
+"new": "Narrow the list to the submissions you want, then click <strong>Export</strong> for a CSV file (<code>forms.csv</code>) or <strong>Export to Excel</strong> for a workbook. The file holds every submission that matches the current filters, also those you have not scrolled to yet."
+},
+{
+"op": "text",
+"old": "Check the submissions you want to remove and click <strong>Delete Selected</strong>. The form page itself is not deleted.",
+"new": "Select the submissions you want to remove and click <strong>Delete Selected</strong> in the bar above the list. The form page itself is not deleted."
+},
+{
+"op": "text",
+"old": "It deletes every submission that matches the current filters, on all result pages.",
+"new": "It deletes every submission that matches the current filters, whether you have scrolled to it or not."
+},
+{
+"op": "text",
+"old": "<strong>Create</strong> adds a submission by hand; see <a href=\"/forms#add-submitted-form\">Add Submitted Form</a>.",
+"new": "<strong>Create › Add a submission</strong> adds one by hand; see <a href=\"/forms#add-submitted-form\">Add a submission</a>. <strong>Create › New form</strong>, for Administrators and Designers, starts a form in the Page Design Studio."
+},
+{
+"op": "text",
+"old": "<strong>Import</strong> loads submissions from a CSV file; see",
+"new": "<strong>Import</strong> loads submissions from a CSV file or a workbook; see"
+},
+{
+"op": "text",
+"old": "Click <strong>Create</strong> on the Forms screen to enter a submission yourself, for example an application received on paper or by phone.",
+"new": "Choose <strong>Create › Add a submission</strong> on the Forms screen to enter a submission yourself, for example an application received on paper or by phone. Managers and Users see it as a single button."
+},
+{
+"op": "text",
+"old": "Click <strong>Import</strong> on the Forms screen to load submitted form data from a spreadsheet saved as a CSV file, a format that almost every spreadsheet and database program can read and write.",
+"new": "Click <strong>Import</strong> on the Forms screen to load submitted form data from a spreadsheet. A CSV file works, and so does an <code>.xlsx</code>, <code>.ods</code> or <code>.xls</code> workbook; a workbook with more than one sheet asks which one to import."
+},
+{
+"op": "text",
+"old": "The CSV file on your computer with the data to import.",
+"new": "The file on your computer with the data to import, up to the size the screen names."
+},
+{
+"op": "part-replace",
+"arg": [
+"import-submitted-forms-format"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"import-submitted-forms-format\">Preparing the file</h3><ul><li><span>The first row holds the column names. Each one must be the <strong>Name</strong> of a field of the chosen form, or its label as the form shows it. Columns that fit no field are left out. At least one column must match.</span></li><li>The columns can be in any order.</li><li><span>In a CSV file, commas, semicolons or tabs separate the values. If letters come out wrong, choose the set the file was saved in under <strong>Character set</strong>.</span></li><li><span>A file written by <strong>Export</strong> can be imported as it is. Its <code>status</code> column says whether each submission is complete.</span></li><li><span>For a pick list that allows multiple selections, or a check box field, separate several answers with commas, for example <code>Apple, Banana, Pear</code>.</span></li></ul><p>Use these formats for dates and times:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field type</th><th scope=\"col\">Format</th><th scope=\"col\">Example</th></tr></thead><tbody><tr><td data-cell=\"Field type\">Date</td><td data-cell=\"Format\"><span><code>yyyy-mm-dd</code></span></td><td data-cell=\"Example\"><span><code>2026-02-14</code></span></td></tr><tr><td data-cell=\"Field type\">Time</td><td data-cell=\"Format\"><span><code>hh:mm</code> (24-hour, no AM/PM)</span></td><td data-cell=\"Example\"><span><code>17:15</code></span></td></tr><tr><td data-cell=\"Field type\">Date and time</td><td data-cell=\"Format\"><span><code>yyyy-mm-dd hh:mm</code></span></td><td data-cell=\"Example\"><span><code>2026-02-14 17:15</code></span></td></tr></tbody></table></div><p>The screen also says how it reads dates written with slashes, day first or month first.</p>",
+"ids": [
+"import-submitted-forms-format"
+]
+},
+{
+"op": "text",
+"old": "Every imported submission is <strong>Complete</strong>; incomplete submissions cannot be imported.",
+"new": "Imported submissions are <strong>Complete</strong>, unless the file has a <code>status</code> column that says <strong>Incomplete</strong>."
+}
+]
+}

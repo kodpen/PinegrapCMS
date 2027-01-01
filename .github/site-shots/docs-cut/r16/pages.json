@@ -1,0 +1,181 @@
+{
+"slug": "pages",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"pages-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"pages-menu\">The Pages menu</h3><p>Click <strong>Pages</strong> in the main menu and its panel opens: <strong>Pages</strong>, <strong>Create Page</strong>, <strong>Content review</strong>, <strong>Search and audits</strong>, <strong>Import from another platform</strong>, <strong>Short Links</strong>, <strong>Create Short Link</strong>, <strong>404 Log</strong>, <strong>Accessibility report</strong>, <strong>Auto Dialogs</strong>, <strong>Create Auto Dialog</strong> and <strong>Comments</strong>. You see the entries your role may open. Short links and auto dialogs are described in <a href=\"/pages-cont#short-links\">Short Links</a> and <a href=\"/pages-cont#auto-dialogs\">Auto Dialogs</a>.</p><p><strong>Tip:</strong> The File Manager can list pages too, next to folders and files, which is handy when you work folder by folder (see <a href=\"/folders\">Folders</a>).</p>",
+"ids": [
+"pages-menu"
+]
+},
+{
+"op": "text",
+"old": "The pencil button edits the page: it opens <a href=\"/pages#edit-page-properties\">Edit Page</a>, or the Page Design Studio for a page built with it. The link button opens the page on the site.",
+"new": "The pencil edits the page: it opens <a href=\"/pages#edit-page-properties\">Edit Page</a>, or the Page Design Studio for a page built with it. The link button opens the page on the site."
+},
+{
+"op": "text",
+"old": "A house icon marks a home page. The small bar under the name shows the SEO score; click it to open the SEO details for the page.",
+"new": "A house icon marks a home page."
+},
+{
+"op": "text",
+"old": "The page's SEO score (0–100). Click it to open the SEO details.",
+"new": "The page's SEO score (0–100) as a bar and a number. Click it to open the SEO details."
+},
+{
+"op": "text",
+"old": "Click a column heading to sort by it; click it again to reverse the order. By default the most recently modified page is first. Above the table you can choose how many rows to show per page (100 by default), type in the search box to filter the rows by any text they show, hide columns with the column-visibility button, and bring all columns back with <strong>Reset</strong>. The search box looks at the listed properties, not at page content.",
+"new": "The most recently modified page comes first. Click a column heading to sort by it, or use <strong>Sort by</strong> for more than one column. More rows load as you scroll. The search box looks at the listed properties, not at page content. At the right end of the bar above the rows stand <strong>Quick edit</strong>, which turns the name, folder, style, page type and the check mark columns into fields you change in place; <strong>Export this view to Excel</strong>; <strong>Columns</strong>, which shows, hides and reorders the columns; and <strong>Details</strong>, a panel beside the list with everything about the chosen page."
+},
+{
+"op": "text",
+"old": "The pick list with the eye icon at the top right switches between views of the list.",
+"new": "The pick list with the eye icon in the toolbar switches between views of the list."
+},
+{
+"op": "part-replace",
+"arg": [
+"pages-toolbar"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"pages-toolbar\">Buttons above the list</h3><ul><li><span><strong>Add Page</strong>: for Administrators and Designers it asks which design the new page joins, or starts a new one, and opens the <a href=\"/visual-page-editor\">Page Design Studio</a>. Managers, and Users who may create and duplicate pages, get the classic <a href=\"/pages#edit-page-properties-create\">Create Page</a> screen.</span></li><li><span><strong>Tools</strong> holds the rest. <strong>Add Page (Legacy)</strong> opens the classic screen for Administrators and Designers. Managers and above also find <strong>Search and audits</strong>, <strong>Refresh SEO Scores</strong>, <strong>Analyze HTML Structure</strong> and <strong>Accessibility report</strong> there. The last three look at every page; <a href=\"/seo\">SEO</a> says what they look for.</span></li></ul>",
+"ids": [
+"pages-toolbar"
+]
+},
+{
+"op": "text",
+"old": "Select pages with the check boxes (the switch in the heading selects all rows on screen), then click <strong>Modify Selected</strong>.",
+"new": "Click a row to select it. Hold <code>Ctrl</code> to add single rows, <code>Shift</code> to take a whole range, or press <strong>Select all</strong>. The bar above the rows then offers <strong>Modify Selected</strong> and <strong>Delete Selected</strong>. Click <strong>Modify Selected</strong>."
+},
+{
+"op": "part-replace",
+"arg": [
+"pages-search-index"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"pages-search-index\">Updating the search index</h3><p>With the advanced site search (<strong>Site Settings › Features › Site search</strong>), Pinegrap searches a stored index instead of the live pages. The index holds the plain text of every searchable page, including common regions, comments, dynamic items such as submitted forms and calendar events, and the content of linked documents.</p><p>The index follows your content by itself when the scheduled jobs run. To rebuild it at once, open <strong>Pages › Search and audits</strong> and press <strong>Run now</strong> on the <strong>Search index</strong> card. The card says when the last full run finished and when the next one is due. Products are always searched live, so product changes need no update.</p><p>The same screen has a card each for the <strong>SEO scores</strong>, the <strong>HTML structure</strong> and the <strong>Accessibility report</strong>, every one with its own <strong>Run now</strong>. Which of them run on a schedule is chosen under <strong>Site Settings › Updates and maintenance › Scheduled jobs</strong> (see <a href=\"/site-settings\">Site Settings</a>).</p>",
+"ids": [
+"pages-search-index"
+]
+},
+{
+"op": "text",
+"old": "The button next to the style column heading switches the column between <strong>Desktop Page Style</strong> (computer icon) and <strong>Mobile Page Style</strong> (phone icon).",
+"new": "The phone or computer button in the toolbar switches the style column between <strong>Desktop Page Style</strong> and <strong>Mobile Page Style</strong>."
+},
+{
+"op": "text",
+"old": "Tick the rows you want, or open a row's <strong>⋯</strong> menu.",
+"new": "Select the rows you want with a click, or open a row's <strong>⋯</strong> menu."
+},
+{
+"op": "part-replace",
+"arg": [
+"editing-page-content-controls"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"editing-page-content-controls\">The on-page controls</h3><p>At the top right corner of the page there is a small row of buttons:</p><ul><li><span><strong>The SEO score</strong> in a ring: opens the page panel (see <a href=\"/pages#editing-page-content-page-panel\">The page panel</a>).</span></li><li><span><strong>Activate Edit Mode</strong> / <strong>Deactivate Edit Mode</strong>: shown only if you have edit rights to the page's folder. On a page built with the Page Design Studio this button is <strong>Edit in the Page Design Studio</strong> instead (see <a href=\"/pages#editing-page-content-visual\">Visual pages</a>).</span></li><li><span><strong>Activate Fullscreen Mode</strong> / <strong>Deactivate Fullscreen Mode</strong>: hides or shows the control panel toolbar at the top of the page.</span></li><li><span>A robot, the <strong>AI agent guide</strong>: a page that tells an assistant working in this browser what your account can open and the short way to each job.</span></li><li>The small arrow under the row folds it away, which helps when your design keeps its own menu or cart in that corner. The choice lasts for the browser session.</li></ul><p>When the toolbar is shown, it covers the page with the Pinegrap logo, the page name (click it to edit the page), search, notifications and your account menu, plus the page's actions (see below).</p>",
+"ids": [
+"editing-page-content-controls"
+]
+},
+{
+"op": "text",
+"old": "The same settings choose which optional buttons appear: <strong>Font Selection</strong>, <strong>Font Size Selection</strong>, <strong>Font Style Selection</strong>, <strong>Font Color Button</strong> and <strong>Background Color Button</strong>.",
+"new": "The same settings choose which optional buttons appear: <strong>Font</strong>, <strong>Font size</strong>, <strong>Font style</strong>, <strong>Text colour button</strong> and <strong>Background colour button</strong>."
+},
+{
+"op": "part-replace",
+"arg": [
+"edit-comment-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"edit-comment-list\">The Comments screen</h3><p>Choose <strong>Comments</strong> in the Pages menu to see every comment and review you can edit, that is, the comments on pages in folders you have edit rights to. Pending comments also appear on the Dashboard (see <a href=\"/introduction#welcome\">Dashboard</a>).</p><p>The newest comments come first. Two pick lists narrow the screen: <strong>Verified purchases</strong> or <strong>Not verified</strong> for product reviews, and <strong>Product questions</strong> or <strong>Unanswered questions</strong>. The columns are:</p><ul><li><span><strong>Name</strong>: the display name of the person who added the comment.</span></li><li><span><strong>Message</strong>: the beginning of the comment.</span></li><li><span><strong>Submitted</strong>: when the comment was added and by which user (<em>[Unknown]</em> for visitors who were not logged in).</span></li><li><span><strong>Published</strong>, <strong>Featured</strong>: check marks. <strong>Rating</strong>: the stars, when the page has ratings.</span></li><li><span><strong>Scheduled for</strong>: the publish date and time of a scheduled comment, and <strong>Cancel on a new comment</strong>: whether it is dropped when somebody else writes first.</span></li><li><span><strong>Go To Comment</strong> opens the page (with the submitted form, product or product group) scrolled to the comment.</span></li></ul><p>Open a row to edit the comment. <strong>Delete Selected</strong> removes the ones you selected.</p>",
+"ids": [
+"edit-comment-list"
+]
+},
+{
+"op": "text",
+"old": "Click <strong>Create</strong> on All My Pages, or choose <strong>Create Page</strong> from the Pages menu. Administrators, Designers and Managers can create pages;",
+"new": "Choose <strong>Create Page</strong> from the Pages menu, or <strong>Tools › Add Page (Legacy)</strong> on All My Pages. This is the classic way; new pages are usually built in the <a href=\"/visual-page-editor\">Page Design Studio</a>. Administrators, Designers and Managers can create pages;"
+},
+{
+"op": "text",
+"old": "(<strong>Include in Site Map?</strong> is on by default)",
+"new": "(<strong>Include in Site Map</strong> is on by default)"
+},
+{
+"op": "part-replace",
+"arg": [
+"edit-page-properties-header"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"edit-page-properties-header\">Top of the Edit Page screen</h3><p>Buttons above the cards lead to what belongs to the page type: <strong>Edit Custom Form</strong>, <strong>Edit Form List View</strong>, <strong>Edit Form Item View</strong>, <strong>Edit Custom Shipping Form</strong>, <strong>Edit Custom Billing Form</strong>, and (for a custom layout) <strong>Edit Layout</strong> and <strong>Generate Layout</strong>. The <strong>Summary</strong> card at the side repeats the essentials: the SEO score, <strong>Access</strong> (the folder's access control), <strong>Page Type</strong>, the short link and the promoted keyword where there is one, and <strong>Next Page</strong> or <strong>Skip Page</strong> where the page type has them.</p>",
+"ids": [
+"edit-page-properties-header"
+]
+},
+{
+"op": "text",
+"old": "The <strong>Page Type</strong> card on the left sets the page's built-in feature. Pick a type and its properties appear in the <strong>System Options</strong> card.",
+"new": "The <strong>Page Type</strong> card sets the page's built-in feature. Pick a type and its properties appear in the <strong>Page Type Settings</strong> card."
+},
+{
+"op": "text",
+"old": "Renaming a page changes its address, so links typed as addresses (in content, e-mails or other sites) stop working; a short link with the old name can keep them working (see <a href=\"/pages-cont#short-links\">Short Links</a>).",
+"new": "Renaming a page changes its address. Leave <strong>Send visitors of the old address here (301 redirect)</strong> on, and links that still use the old name keep working (see <a href=\"/pages-cont#short-links-redirects-rename\">Short Links</a>)."
+},
+{
+"op": "text",
+"old": "Main Informations",
+"new": "Name and Address"
+},
+{
+"op": "text",
+"old": "Content Options",
+"new": "Folder and Style"
+},
+{
+"op": "text",
+"old": "System Options",
+"new": "Page Type Settings"
+},
+{
+"op": "text",
+"old": "Many page types also have a <strong>Layout Type</strong>:",
+"new": "Many page types also have a <strong>Layout Type</strong>, in the <strong>Advanced</strong> card:"
+},
+{
+"op": "text",
+"old": "The new login details, including a temporary password, appear on the confirmation page and in plain-text e-mails; for HTML e-mails and next pages, use a custom form confirmation or form item view page.",
+"new": "Nobody gets a password: the account opens with a link to set one, which works once, for 24 hours. It stands on the confirmation page and in the submitter's e-mail; when neither can carry it, Pinegrap sends a separate e-mail. For HTML e-mails and next pages, use a custom form confirmation or form item view page."
+},
+{
+"op": "text",
+"old": "Is This Filed Required?",
+"new": "Is This Field Required?"
+},
+{
+"op": "text",
+"old": "The columns are <strong>Name</strong>, <strong>Label / Information</strong>, <strong>RSS Element</strong>, <strong>Field Type</strong>, <strong>Required</strong>, <strong>Office Use Only</strong> and <strong>Last Modified</strong>. Fields are listed in the order they appear on the form; change the order with a field's <strong>Position</strong>. Click the pencil button to edit a field.",
+"new": "The columns are <strong>Name</strong>, <strong>Position</strong>, <strong>Label / Information</strong>, <strong>RSS Element</strong>, <strong>Field Type</strong>, <strong>Required</strong>, <strong>Office Use Only</strong> and <strong>Last Modified</strong>. Fields are listed in the order they appear on the form; change the order with a field's <strong>Position</strong>. Open a row to edit the field."
+},
+{
+"op": "text",
+"old": "<strong>Open Page Designer</strong> (for a custom page style) or <strong>Open Style Designer</strong> (for a system page style), and <strong>Edit Page Style</strong>: Administrators and Designers. Press <code>Ctrl</code> + <code>G</code> (<code>⌘</code> + <code>G</code>) to open the designer directly. See <a href=\"/design#page_designer\">Page Designer</a> and <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a>.",
+"new": "<strong>Open Style Designer</strong> (for a system page style; <code>Ctrl</code> + <code>G</code> or <code>⌘</code> + <code>G</code> does the same) and <strong>Edit Page Style</strong>: Administrators and Designers. A custom page style is code, and <strong>Edit Page Style</strong> opens it in the code editor. See <a href=\"/design#create-edit-system-style\">Create / Edit System Style</a> and <a href=\"/design#create-edit-custom-style\">Create / Edit Custom Style</a>."
+},
+{
+"op": "text",
+"old": "Open the Page Designer or Style Designer (Administrators and Designers).",
+"new": "Open the Style Designer, on a page with a system page style (Administrators and Designers)."
+},
+{
+"op": "text",
+"old": "<strong>Edit Layout</strong> opens the layout in the Page Designer (see <a href=\"/design#page_designer\">Page Designer</a>); a default layout is prepared to start from, and it may contain PHP.",
+"new": "<strong>Edit Layout</strong> opens it in a code editor of its own (see <a href=\"/design#page_designer\">Edit Layout</a>); a default layout is prepared to start from, and it may contain PHP."
+}
+]
+}
