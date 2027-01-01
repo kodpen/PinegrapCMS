@@ -10,7 +10,7 @@ description: GB4 (#14314) task list and create in the API/MCP: GET /workspace/ta
 - `column` places tasks as the Board does (`ws_channel_stage_of_task()`): the first column of a status also holds the tasks that name no other column of that status. A column the owner cannot read answers 422 on column, as one that is not there.
 
 ## How is the list paged?
-- Only when asked: `cursor=first`, then each answer's `next_cursor` until it is null. A call without `cursor` keeps its old answer: one page of at most `limit` (250 at most) with `has_more` false, whether more are there or not.
+- Each answer's `next_cursor` is sent back as `cursor` until it is null; `cursor=first` is the first page, as no cursor is (#24332).
 - The cursor is a keyset place in the list's own order (finished last, no due date after dated, due date, priority, newest id first): `ws_tasks_place()`, `ws_tasks_cursor_encode()` / `_decode()`, `ws_tasks_after_sql()`. An unreadable one is 400 `invalid_cursor`.
 - `ws_tasks_list()` reads `limit * 2 + 1` rows and drops the ones the owner may not see in PHP, so a page can hold fewer than `limit` tasks while `next_cursor` is set; the cursor is the last row read, hidden or not.
 

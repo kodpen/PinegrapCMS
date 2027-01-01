@@ -193,13 +193,15 @@ function api_reports_top_content_for($owner, $params) {
 	// Records rank among the pages; the page drawing them is left out.
 	$told = pg_visitor_records_told_sql($window['first'], $window['last'], $owner);
 
-	foreach (pg_visitor_record_top_content($window['first'], $window['last'], $limit, $told) as $row) {
+	$rows = pg_visitor_record_top_content($window['first'], $window['last'], $limit + 1, $told);
+
+	foreach (array_slice($rows, 0, $limit) as $row) {
 
 		$out[] = api_top_content_present($row);
 
 	}
 
-	api_ok_list($out, $limit, null);
+	api_ok_list($out, $limit, null, null, array(), count($rows) > $limit);
 
 }
 

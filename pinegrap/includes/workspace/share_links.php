@@ -819,9 +819,11 @@ function ws_share_links_open_count($channel_id, $now)
  *
  * @param int  $channel_id
  * @param bool $open_only
+ * @param string $after the condition of a page after a cursor (api_list_after_sql())
+ * @param int    $limit
  * @return array[]
  */
-function ws_share_links_of_channel($channel_id, $open_only = true)
+function ws_share_links_of_channel($channel_id, $open_only = true, $after = '', $limit = WS_SHARE_LINK_MAX_OPEN * 2)
 {
     if (!ws_share_links_ready()) {
         return array();
@@ -829,8 +831,8 @@ function ws_share_links_of_channel($channel_id, $open_only = true)
 
     $where = $open_only ? " AND revoked_at = 0 AND expires_at > '" . time() . "'" : '';
 
-    return (array) db_items("SELECT * FROM ws_share_links WHERE channel_id = '" . (int) $channel_id . "'" . $where . "
-        ORDER BY id DESC LIMIT " . (WS_SHARE_LINK_MAX_OPEN * 2));
+    return (array) db_items("SELECT * FROM ws_share_links WHERE channel_id = '" . (int) $channel_id . "'" . $where . $after . "
+        ORDER BY id DESC LIMIT " . (int) $limit);
 }
 
 /**

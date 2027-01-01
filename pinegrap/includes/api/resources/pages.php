@@ -34,6 +34,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/folders.php');
 
 // Page types that may appear in the site map. The same list the page screen
 // applies; a type outside it is refused rather than quietly written as zero,
@@ -205,6 +206,7 @@ function api_page_present($row, $with_issues = false) {
 		'name'             => api_page_name($row),
 		'url'              => $base . encode_url_path($row['page_name']),
 		'folder_id'        => (int)$row['page_folder'],
+		'access'           => api_folder_effective_access($row['page_folder']),
 		'type'             => $row['page_type'],
 		'home'             => ($row['page_home'] === 'yes'),
 		'title'            => $row['page_title'],
@@ -246,6 +248,34 @@ function api_page_present($row, $with_issues = false) {
 
 }
 
+// The pages served under one access, as a condition: a page follows its
+// folder, so the folders' rule is worked out on the tree, one query for the
+// whole list, and the pages are kept by folder. A folder the tree does not
+// hold counts as public, as api_folder_access_walk() has it. Pure.
+function api_page_access_sql($tree, $access, $bin_ids) {
+
+	$folders = array();
+
+	foreach (array_keys($tree + array_flip($bin_ids)) as $folder_id) {
+
+		if ((api_folder_access_walk($tree, $folder_id, array(), $bin_ids) === $access) !== ($access === 'public')) {
+
+			$folders[] = (int)$folder_id;
+
+		}
+
+	}
+
+	if (!$folders) {
+
+		return ($access === 'public') ? '1 = 1' : '1 = 0';
+
+	}
+
+	return 'page.page_folder ' . (($access === 'public') ? 'NOT ' : '') . 'IN (' . implode(',', $folders) . ')';
+
+}
+
 function api_pages_list($params) {
 
 	api_seo_library();
@@ -261,6 +291,12 @@ function api_pages_list($params) {
 	if (isset($params['folder_id'])) {
 
 		$where[] = "page.page_folder = '" . (int)$params['folder_id'] . "'";
+
+	}
+
+	if (isset($params['access']) && $params['access'] !== '') {
+
+		$where[] = api_page_access_sql(api_folder_tree(), $params['access'], api_folder_bin_ids());
 
 	}
 
@@ -700,8 +736,6 @@ function api_page_move_target($page, $folder_id) {
 
 	$app = api_current_app();
 
-	require_once(dirname(__FILE__) . '/folders.php');
-
 	if ($page['page_home'] === 'yes') {
 
 		api_fail(409, 'home_page_protected', lang('The home page is not moved through the API.'), 'folder_id');
@@ -981,6 +1015,7 @@ function api_page_schema() {
 		'name'             => 'string',
 		'url'              => 'string',
 		'folder_id'        => 'integer',
+		'access'           => 'string',
 		'type'             => 'string',
 		'home'             => 'boolean',
 		'title'            => 'string',

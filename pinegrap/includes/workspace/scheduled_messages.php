@@ -405,10 +405,13 @@ function ws_scheduled_message_present($viewer, $row)
  *
  * @param array $viewer
  * @param int   $channel_id 0 for every channel
+ * @param bool $cut by reference: there are more than were returned
  * @return array[]
  */
-function ws_scheduled_messages_list($viewer, $channel_id = 0)
+function ws_scheduled_messages_list($viewer, $channel_id = 0, &$cut = false)
 {
+    $cut = false;
+
     if (!ws_can_schedule_messages($viewer)) {
         return array();
     }
@@ -426,7 +429,12 @@ function ws_scheduled_messages_list($viewer, $channel_id = 0)
         WHERE kind = 'message' AND created_by = '" . (int) $viewer['id'] . "' AND status IN ('active', 'failed')"
         . (((int) $channel_id > 0) ? " AND channel_id = '" . (int) $channel_id . "'" : '') . "
         ORDER BY (status = 'failed'), next_run_at, id
-        LIMIT " . WS_SCHEDULED_MESSAGES_MAX) as $row) {
+        LIMIT " . (WS_SCHEDULED_MESSAGES_MAX + 1)) as $row) {
+        if (count($out) >= WS_SCHEDULED_MESSAGES_MAX) {
+            $cut = true;
+            break;
+        }
+
         $out[] = ws_scheduled_message_present($viewer, ws_scheduled_decode($row));
     }
 

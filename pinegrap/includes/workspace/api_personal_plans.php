@@ -88,7 +88,7 @@ function ws_personal_plan_api_routes()
             'handler'     => 'ws_api_personal_plans_list',
             'returns'     => array('list' => 'WorkspacePersonalPlan'),
             'summary'     => 'The person\'s own plans',
-            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). steps come only with one plan. A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
+            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000; has_more true: ask fewer days). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). steps come only with one plan. A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
             'details'     => trim($who),
             'params'      => array(
                 array('name' => 'from', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
@@ -399,7 +399,7 @@ function ws_api_personal_plans_list($params)
     $out = array();
 
     // A repeating plan once, with its rule and its times in the span.
-    $plans = array_values(array_filter(ws_personal_plans_between((int) $viewer['id'], $span[0], $span[1], false, true), function ($plan) use ($viewer) {
+    $plans = array_values(array_filter(ws_personal_plans_between((int) $viewer['id'], $span[0], $span[1], false, true, $cut), function ($plan) use ($viewer) {
         return ws_personal_plan_can_edit((int) $viewer['id'], $plan);
     }));
     $skips = ws_personal_plan_skips(array_column($plans, 'id'));
@@ -409,7 +409,7 @@ function ws_api_personal_plans_list($params)
             + array('times' => ws_api_personal_plan_times($plan, $span[0], $span[1], $skips[(int) $plan['id']] ?? array()));
     }
 
-    api_ok_list($out, 1000, null, count($out));
+    api_ok_list($out, 1000, null, $cut ? null : count($out), array(), $cut);
 }
 
 function ws_api_personal_plans_get($params)

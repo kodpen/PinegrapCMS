@@ -199,10 +199,10 @@ function test_ws_task_create_stage_status()
 }
 
 // The list reads the new filters and pages only when a cursor is sent.
-function test_ws_api_tasks_list_pages_only_when_asked()
+function test_ws_api_tasks_list_gives_the_next_page()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
-	pg_assert_contains("(\$cursor !== '') && (\$more !== null)) ? ws_tasks_cursor_encode(\$more) : null", $source);
+	pg_assert_contains("(\$more !== null) ? ws_tasks_cursor_encode(\$more) : null", $source);
 	pg_assert_contains("api_fail(400, 'invalid_cursor'", $source);
 }

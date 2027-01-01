@@ -5432,7 +5432,7 @@ function api_schema() {
 			'handler' => 'api_reports_top_content',
 			'returns' => array('list' => 'TopContent'),
 			'summary' => 'Most viewed pages and items',
-			'description' => 'The pages, products, product groups and form records opened most in the window, most views first, with the title and the address they are opened at. A record (a blog post, a collection record) ranks among the pages with its title, record_id and form_name; the page that draws the records is left out while its records are listed, and a record since deleted is named by its address. For an owner with the User role only the records they may be told of are listed. One page. Defaults to the last thirty days; a window is at most 400 days.',
+			'description' => 'The pages, products, product groups and form records opened most in the window, most views first, with title and address. A record (a blog post, a collection record) ranks among the pages with its title, record_id and form_name; the page that draws the records is left out while its records are listed, and a record since deleted is named by its address. For an owner with the User role only the records they may be told of are listed. One page (has_more true: raise limit). Defaults to the last thirty days; a window is at most 400 days.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
@@ -6038,10 +6038,11 @@ function api_schema() {
 			'handler' => 'api_pages_list',
 			'returns' => array('list' => 'Page'),
 			'summary' => 'List pages',
-			'description' => 'The search settings of every page and the scores already on file; a page changed since it was scored has none (seo.note says so). Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. The findings are on the single page endpoint.',
+			'description' => 'The search settings of every page and the scores already on file; a page changed since it was scored has none (seo.note says so). Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. access is who the page is open to, by the rule of its folder: public, guest, registration, membership or private. The findings are on the single page endpoint.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only pages changed at or after this moment.'),
 				array('name' => 'folder_id',     'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Pages in one folder.'),
+				array('name' => 'access',        'in' => 'query', 'type' => 'enum', 'values' => array('public', 'guest', 'registration', 'membership', 'private'), 'description' => 'Only the pages open to these visitors, as access says.'),
 				array('name' => 'type',          'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'Page type, for example standard or catalog detail.'),
 				array('name' => 'home',          'in' => 'query', 'type' => 'bool', 'description' => 'Limit to the home page, or to everything else.'),
 				array('name' => 'sitemap',       'in' => 'query', 'type' => 'bool', 'description' => 'Limit to pages that are, or are not, in the site map.'),
@@ -7631,10 +7632,11 @@ function api_schema() {
 			'handler' => 'api_design_proposals_list',
 			'returns' => array('list' => 'DesignProposal'),
 			'summary' => 'Proposed changes of a page',
-			'description' => 'The latest 50, newest first. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back. Listed are the ones this application made and the ones its owner may read where they were left; summary is empty and message_id null where the owner does not read the channel.',
+			'description' => 'Newest first, 50 a page. status pending is waiting for a person; applied says where (applied_to editor: onto an open tab, saved from there; page: onto the saved page); stale no longer fits the page; reverted was taken back. Listed are the ones this application made and the ones its owner may read where they were left; summary is empty and message_id null where the owner does not read the channel.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'applied', 'dismissed', 'stale', 'failed', 'reverted'), 'default' => 'all')
+				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'applied', 'dismissed', 'stale', 'failed', 'reverted'), 'default' => 'all'),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')
 			)
 		),
 
@@ -8185,8 +8187,8 @@ function api_schema() {
 			'handler' => 'api_auth_devices_list',
 			'returns' => array('list' => 'Device'),
 			'summary' => 'The devices this person is signed in on',
-			'description' => 'Most recently used first, up to a hundred. current marks the device making the call.',
-			'params'  => array()
+			'description' => 'Most recently used first, a hundred a page. current marks the device making the call.',
+			'params'  => array(array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'))
 		),
 
 		array(

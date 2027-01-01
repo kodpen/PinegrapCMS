@@ -686,7 +686,7 @@ function ws_api_flows_list($params)
         'updated_since' => (int) ($params['updated_since'] ?? 0),
     );
 
-    $rows = array_values(array_filter(ws_flows_list($viewer, (string) ($params['scope'] ?? 'all'), $filters), function ($row) use ($viewer) {
+    $rows = array_values(array_filter(ws_flows_list($viewer, (string) ($params['scope'] ?? 'all'), $filters, $cut), function ($row) use ($viewer) {
         return ws_api_flow_reachable($viewer, $row);
     }));
     $version_ids = array();
@@ -713,7 +713,7 @@ function ws_api_flows_list($params)
         $out[] = array_replace(ws_api_flow_present($row, $versions[(int) $row['version_id']] ?? null, false), $supervision[(int) $row['id']]);
     }
 
-    api_ok_list($out, count($out));
+    api_ok_list($out, count($out), null, null, array(), $cut);
 }
 
 function ws_api_flows_get($params)

@@ -171,6 +171,8 @@ function ws_api_threads_list($params)
     $channel = ws_api_channel_or_404($viewer, $params['id']);
     $limit = (int) ($params['limit'] ?? 50);
     $state = (string) ($params['state'] ?? 'all');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
     $where = array("t.parent_channel_id = '" . (int) $channel['id'] . "'");
 
     if ($state === 'open') {
@@ -181,12 +183,13 @@ function ws_api_threads_list($params)
 
     // Only the discussions the owner is in can be read by them; each is
     // checked again below with the panel's own rule.
-    $threads = (array) db_items("SELECT t.* FROM ws_threads t
+    $threads = (array) db_items("SELECT t.*, c.last_message_at AS listed_at FROM ws_threads t
         INNER JOIN ws_channels c ON c.id = t.channel_id AND c.kind = 'thread'
         INNER JOIN ws_channel_members m ON m.channel_id = t.channel_id AND m.user_id = '" . (int) $viewer['id'] . "'
-        WHERE " . implode(' AND ', $where) . "
+        WHERE " . implode(' AND ', $where) . api_list_after_sql($params, true, 'c.id', 'c.last_message_at') . "
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT " . max(1, $limit));
+        LIMIT " . ($limit + 1));
+    $next = api_list_page_next($threads, $limit, true, 'channel_id', 'listed_at');
 
     // The rows ws_can_read_channel() asks for each discussion, read together:
     // this request changes no channel.
@@ -211,7 +214,7 @@ function ws_api_threads_list($params)
         }
     }
 
-    api_ok_list($out, $limit);
+    api_ok_list($out, $limit, $next);
 }
 
 function ws_api_thread_start($params)
@@ -507,7 +510,7 @@ function ws_api_scheduled_messages_list($params)
     ws_api_scheduled_messages_ready();
 
     $channel = ws_api_channel_or_404($viewer, $params['id']);
-    $items = ws_scheduled_messages_list($viewer, $channel['id']);
+    $items = ws_scheduled_messages_list($viewer, $channel['id'], $cut);
     $rows = array();
 
     // When each was written, one read for the list.
@@ -531,7 +534,7 @@ function ws_api_scheduled_messages_list($params)
         }
     }
 
-    api_ok_list($out, WS_SCHEDULED_MESSAGES_MAX);
+    api_ok_list($out, WS_SCHEDULED_MESSAGES_MAX, null, null, array(), $cut);
 }
 
 function ws_api_scheduled_messages_create($params)

@@ -60,8 +60,8 @@ function ws_channel_read_api_routes()
             'handler'     => 'ws_api_channel_files_list',
             'returns'     => array('list' => 'WorkspaceMessage'),
             'summary'     => 'The files posted in a channel',
-            'description' => 'The channel\'s Files tab: the messages with a file posted in it, newest first, at most 300, as GET /workspace/channels/{id}/messages shows a message (file carries its name and address). A deleted message, and one the owner deleted for themselves, is left out.' . $unread,
-            'params'      => array($id),
+            'description' => 'The channel\'s Files tab: the messages with a file posted in it, newest first, 300 a page, as GET /workspace/channels/{id}/messages shows a message (file carries its name and address). A deleted message, and one the owner deleted for themselves, is left out.' . $unread,
+            'params'      => array($id, array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')),
         ),
 
         array(
@@ -315,7 +315,10 @@ function ws_api_channel_files_list($params)
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
-    $rows = ws_channel_file_rows((int) $channel['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $cursor = api_list_cursor($params, true);
+    $rows = ws_channel_file_rows((int) $channel['id'], $cursor ? max(1, $cursor['i']) : 0, 301);
+    $next = api_list_page_next($rows, 300, true);
 
     // The tab leaves out what the person deleted for themselves.
     $hidden = ws_message_hidden_ids($viewer['id'], array_map(function ($row) { return (int) $row['id']; }, $rows));
@@ -325,7 +328,7 @@ function ws_api_channel_files_list($params)
 
     $out = ws_api_messages_present($viewer, $rows);
 
-    api_ok_list($out, count($out));
+    api_ok_list($out, count($out), $next);
 }
 
 /* ---------------------------------------------------------------------------
