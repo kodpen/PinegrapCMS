@@ -4,9 +4,9 @@
  *
  * A visitor's page in a Windows contrast theme (forced-colors: active): the
  * browser drops fills and shadows, so a ticked box, a chosen tab, the chosen
- * day of a booking calendar and a closed product option need rules of their
- * own (pg_design_contrast_style(), pg_datetime_site.css,
- * pg_product_attribute_option_styles()).
+ * day of a booking calendar, the cookie switches and a closed product option
+ * need rules of their own (pg_design_contrast_style(), pg_datetime_site.css,
+ * pg_consent.css, pg_product_attribute_option_styles()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,4 +67,13 @@ function test_site_contrast_closed_option_keeps_its_line()
 	$css = pg_product_attribute_option_styles();
 
 	pg_assert_same(1, preg_match('/@media \(forced-colors:active\)\{\.pg-attr-option\.pg-attr-closed::after\{forced-color-adjust:none;background:linear-gradient\([^}]*CanvasText/', $css), 'the line');
+}
+
+function test_site_contrast_cookie_notice_draws_its_switches()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
+
+	pg_assert_same(1, preg_match('/@media \(forced-colors: active\) \{\s*\.pg-cc \.pg-cc-switch \{\s*outline: 1px solid CanvasText;/', $css), 'the edge');
+	pg_assert_same(1, preg_match('/\.pg-cc \.pg-cc-switch::after \{\s*forced-color-adjust: none;\s*background: CanvasText;/', $css), 'the knob');
+	pg_assert_same(1, preg_match('/\.pg-cc \.pg-cc-switch:checked \{\s*forced-color-adjust: none;\s*background: Highlight;/', $css), 'switched on');
 }
