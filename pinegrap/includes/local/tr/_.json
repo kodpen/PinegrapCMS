@@ -3724,6 +3724,7 @@
     "{var:1} was uploaded for this record: it is deleted, and cannot be put back.": "{var:1} bu kayıt için yüklenmişti: silinir ve geri konulamaz.",
     "{var:1} weeks ago": "{var:1} hafta önce",
     "{var:1} went back to the buyer, but it was not taken out of {var:2} automatically.": "{var:1} alıcıya geri verildi, ancak {var:2} hesabından otomatik olarak çıkılmadı.",
+    "{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.": "Bu iadeyle {var:1} geri verildi. Daha fazlası verilecekse buradan en fazla {var:2} geri verilebilir.",
     "{var:1} went to order {var:2}": "{var:1} yer {var:2} siparişine geçti",
     "{var:1} went to the root folder because its folder is gone.": "{var:1}, klasörü artık olmadığı için kök klasöre gitti.",
     "{var:1} went to the root folder because its folder is in the Recycle Bin.": "{var:1}, klasörü Geri Dönüşüm Kutusu'nda olduğu için kök klasöre gitti.",

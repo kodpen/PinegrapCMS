@@ -440,7 +440,8 @@ function pg_return_without_goods($return)
 
 /**
  * May the money of this return go back now: its goods are here, or it is
- * approved and they are not wanted back.
+ * approved and they are not wanted back, or its refund gave back less than
+ * they are worth.
  *
  * @param array $return a row of order_returns
  * @return bool
@@ -449,7 +450,27 @@ function pg_return_can_refund($return)
 {
     $status = (string) ($return['status'] ?? '');
 
-    return ($status === 'received') || (($status === 'approved') && pg_return_without_goods($return)) || pg_return_exchange_freed($return);
+    return ($status === 'received') || (($status === 'approved') && pg_return_without_goods($return)) || pg_return_exchange_freed($return) || pg_return_rest_open($return);
+}
+
+/**
+ * Whether a refunded return can give the rest: its refund gave back less than
+ * its goods are worth and the order still holds money
+ * (includes/fn/return_refund_less.php). Closed since, it can as well.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_rest_open($return)
+{
+    if (!in_array((string) ($return['status'] ?? ''), array('refunded', 'closed'), true) || ((int) ($return['refunded_at'] ?? 0) <= 0)
+        || ((int) ($return['refund_amount'] ?? 0) <= 0) || !empty($return['refund_unclear'])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+    return pg_return_rest_left($return) > 0;
 }
 
 /**
@@ -6582,7 +6603,8 @@ function pg_return_units_open(array $quantities, array $sold, array $counts)
  *                    kept (pg_return_kept_of_return()), exchanged (what of it
  *                    paid the order the return was exchanged into), given
  *                    (what a refund of this return gave back already), rest
- *                    (the estimate less the three), went (what of the
+ *                    (the estimate less the three), second (bool: the
+ *                    refund would be the rest of one that gave less), went (what of the
  *                    estimate the order screen's refunds by lines gave back
  *                    already), suggested, part (null, or
  *                    for an order paid in part
@@ -6726,6 +6748,17 @@ function pg_return_refund_plan($return)
     $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
     $went = ($freed !== null) ? max(0, (int) $estimate - $freed - $given) : $went;
     $rest = max(0, (int) $estimate - $went - $exchanged - $given);
+    $second = ($given > 0) && !pg_return_exchange_freed($return);
+
+    if ($second) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+        $rest = pg_return_rest_counted($rest, count($quantities), $step);
+
+        // A document that may be this return's: no other is offered.
+        if (((int) $erp['invoice_id'] > 0) && is_array($source) && (pg_return_invoice_found($return, $source)['state'] !== 'none')) {
+            $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
+        }
+    }
 
     return array(
         'order'        => array(
@@ -6755,6 +6788,7 @@ function pg_return_refund_plan($return)
         'went'             => $went,
         // What the return is still worth, whatever is left on the order.
         'rest'             => $rest,
+        'second'           => $second,
         // The form opens on the driver when there is one, which can give
         // back payment money alone.
         'suggested'        => min($rest, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
@@ -6965,6 +6999,9 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  * The refund that gives back the last of the order's money also voids its
  * affiliate commissions, as a cancellation does
  * (pg_return_refund_completes_order(), pg_order_cancel_commissions()).
+ * A return whose refund gave back less than its goods are worth is refunded
+ * again for the rest (pg_return_rest_open()): only the money is booked, what
+ * the lines gave went back the first time.
  *
  * The caller has checked the person's commerce rights.
  *
@@ -7124,7 +7161,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail($moved_error, 'changed');
     }
 
-    if (($amount < 0) || (($method !== 'manual') && ($amount === 0))) {
+    if (($amount < 0) || ((($method !== 'manual') || !empty($plan['second'])) && ($amount === 0))) {
         $release();
 
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
@@ -7139,10 +7176,13 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     // What paid the exchange order, or went back already, is not given twice.
-    if ((((int) $plan['exchanged'] > 0) || $plan['given'] > 0) && ($amount > (int) $plan['rest'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $refusal = pg_return_rest_refusal($plan, $amount);
+
+    if ($refusal !== '') {
         $release();
 
-        return $fail(lang(array('string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.', 'vars' => array(pg_return_money_text((int) $plan['rest'], $plan['order'])))), 'amount_exceeds');
+        return $fail($refusal, 'amount_exceeds');
     }
 
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
@@ -7188,9 +7228,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'");
-    // A return whose exchange order was cancelled is refunded for the rest:
-    // it stands as refunded already, and its goods were counted back then.
-    $freed = pg_return_exchange_freed($return);
+    // A return whose exchange order was cancelled, or whose refund gave less
+    // than its goods are worth, is refunded for the rest: it stands as
+    // refunded already, and its goods were counted back then.
+    $second = !empty($plan['second']);
+    $freed = $second || pg_return_exchange_freed($return);
     $given = $freed ? (int) ($before['refund_amount'] ?? 0) : 0;
     $moved = array('ok' => true, 'error' => '', 'return' => $return);
 
@@ -7292,7 +7334,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // Written down before the service is asked. The return names the lines.
         if (pg_refund_attempts_ready()) {
             $attempt = pg_refund_attempt_start($plan['order'], $plan['driver'], $amount, 'return', (int) $user_id,
-                array('tell' => !empty($options['notify'] ?? true), 'put_stock_back' => $options['put_stock_back'] ?? null, 'freed' => $freed ? pg_return_refund_stood((array) $before) : array()),
+                array('tell' => !empty($options['notify'] ?? true), 'put_stock_back' => $options['put_stock_back'] ?? null, 'freed' => $freed ? pg_return_refund_stood((array) $before, $second) : array()),
                 array('return_id' => (int) $return['id']));
 
             if ($attempt === null) {
@@ -7400,6 +7442,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'amount'    => $amount,
         'asked'     => $asked,
         'freed'     => $freed,
+        'second'    => $second,
         'given'     => $given,
         'method'    => $method,
         'reference' => $reference,
@@ -7421,15 +7464,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
  * What a return's earlier refund wrote on it, for an attempt to give back the
  * rest: put back when that one did not go out. Pure.
  *
- * @param array $row an order_returns row, before the new refund
- * @return array given (minor units), method, reference
+ * @param array $row    an order_returns row, before the new refund
+ * @param bool  $second the new refund is the rest of one that gave less
+ * @return array given (minor units), method, reference, second
  */
-function pg_return_refund_stood(array $row)
+function pg_return_refund_stood(array $row, $second = false)
 {
     return array(
         'given'     => max(0, (int) ($row['refund_amount'] ?? 0)),
         'method'    => (string) ($row['refund_method'] ?? ''),
         'reference' => (string) ($row['refund_reference'] ?? ''),
+        'second'    => (bool) $second,
     );
 }
 
@@ -7444,8 +7489,9 @@ function pg_return_refund_stood(array $row)
  *                 it moved), moved (after), before (the row, for the audit
  *                 trail), plan, split, amount, asked (what the payment
  *                 service was asked for; left out, the amount), freed (it was
- *                 refunded before and its exchange order cancelled since), given (what that
- *                 refund gave), method, reference, credit,
+ *                 refunded before: its exchange order was cancelled since, or
+ *                 it gave less than its goods are worth), second (bool: the
+ *                 latter), given (what that refund gave), method, reference, credit,
  *                 unclear (pg_return_refund_unclear_lines() or null), attempt
  *                 (its row or null), how (pg_order_refund_book()'s), erp_on,
  *                 unmove, release, elsewhere, options (pg_return_refund()'s),
@@ -7462,6 +7508,7 @@ function pg_return_refund_book(array $c)
     $split = $c['split'];
     $amount = (int) $c['amount'];
     $freed = !empty($c['freed']);
+    $second = !empty($c['second']);
     $given = (int) ($c['given'] ?? 0);
     $method = $c['method'];
     $reference = $c['reference'];
@@ -7553,11 +7600,11 @@ function pg_return_refund_book(array $c)
         // money as owed again, though this refund gave it. One that was never
         // refunded names it as well: its order had left a part to give back.
         $unnamed = ($plan['exchanged'] <= 0)
-            && ($freed || (((int) ($return['exchange_order_id'] ?? 0) > 0) && pg_order_return_paid_freed((int) $return['exchange_order_id'], time())));
+            && (($freed && !$second) || (((int) ($return['exchange_order_id'] ?? 0) > 0) && pg_order_return_paid_freed((int) $return['exchange_order_id'], time())));
 
         db("UPDATE order_returns
             SET refund_amount = '" . ($given + (int) $amount) . "',
-                " . ($freed ? "refunded_at = '" . time() . "'," : "") . ($unnamed ? " exchange_order_id = 0," : "") . "
+                " . (($freed && !$second) ? "refunded_at = '" . time() . "'," : "") . ($unnamed ? " exchange_order_id = 0," : "") . "
                 refund_method = '" . e($method) . "',
                 refund_reference = '" . e($reference) . "',
                 refund_unclear = '" . (($unclear !== null) ? 1 : 0) . "'" . pg_return_touch_sql() . "
@@ -7696,6 +7743,12 @@ function pg_return_refund_book(array $c)
     }
 
     $short = pg_order_refund_short_text(array('order' => $plan['order'], 'cents' => $amount, 'asked' => (int) ($c['asked'] ?? $amount)));
+
+    if (($short !== '') && pg_return_rest_open((array) pg_return_load($return['id']))) {
+        $short = lang(array(
+            'string' => 'The payment service gave back {var:1} of the {var:2} asked for. The rest can be given back with another refund on the return\'s screen.',
+            'vars'   => array(pg_return_money_text($amount, $plan['order']), pg_return_money_text((int) $c['asked'], $plan['order']))));
+    }
 
     if ($short !== '') {
         log_activity(lang(array('string' => 'Order #{var:1}', 'vars' => array(pg_order_log_number($plan['order'])))) . ': ' . $short, $log_user);

@@ -57,9 +57,11 @@ function ws_return_credit_refusal($plan, $amount, $facts, $values)
         return $fraction;
     }
 
-    if (((int) $plan['exchanged'] > 0 || $plan['given'] > 0) && ($amount > (int) $plan['rest'])) {
-        return lang(array('string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.',
-            'vars' => array(pg_return_money_text((int) $plan['rest'], $plan['order']))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $rest = pg_return_rest_refusal($plan, $amount);
+
+    if ($rest !== '') {
+        return $rest;
     }
 
     if ($facts['credit'] === null) {

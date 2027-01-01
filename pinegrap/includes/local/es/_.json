@@ -3715,6 +3715,7 @@
     "{var:1} was uploaded for this record: it is deleted, and cannot be put back.": "{var:1} se subió para este registro: se elimina y no se puede volver a poner.",
     "{var:1} weeks ago": "Hace {var:1} semanas",
     "{var:1} went back to the buyer, but it was not taken out of {var:2} automatically.": "{var:1} volvieron al comprador, pero no se sacaron de {var:2} automáticamente.",
+    "{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.": "Con esta devolución se reembolsaron {var:1}. Si hay que reembolsar más, aquí se pueden dar hasta {var:2}.",
     "{var:1} went to order {var:2}": "{var:1} pasaron al pedido {var:2}",
     "{var:1} went to the root folder because its folder is gone.": "{var:1} fue a la carpeta raíz porque su carpeta ya no existe.",
     "{var:1} went to the root folder because its folder is in the Recycle Bin.": "{var:1} fue a la carpeta raíz porque su carpeta está en la papelera.",
