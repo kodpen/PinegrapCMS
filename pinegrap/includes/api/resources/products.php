@@ -1995,11 +1995,31 @@ function api_products_update($params) {
 
 	}
 
-	api_exec("UPDATE products SET " . implode(', ', $set) . ",
-			user = '" . (int)$app['owner']['id'] . "',
-			timestamp = UNIX_TIMESTAMP()
-		WHERE id = '" . $id . "'
-		LIMIT 1");
+	// A pre-order's new day goes to the lines that wait for it, or neither is
+	// written.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_day_move.php');
+
+	$moved_lines = pg_preorder_day_save($id, api_products_preorder_read($params), function () use ($set, $app, $id) {
+
+		api_exec("UPDATE products SET " . implode(', ', $set) . ",
+				user = '" . (int)$app['owner']['id'] . "',
+				timestamp = UNIX_TIMESTAMP()
+			WHERE id = '" . $id . "'
+			LIMIT 1");
+
+	});
+
+	if ($moved_lines === false) {
+
+		api_fail_server(pg_preorder_day_refused_text());
+
+	}
+
+	if ($moved_lines > 0) {
+
+		api_answer_warnings(array(pg_preorder_day_written()));
+
+	}
 
 	pg_products_on_behalf_untax(array($id));
 

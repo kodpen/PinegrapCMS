@@ -28,6 +28,7 @@ module: shipping_report
 
 - "Shipped" and "Any" took 1.8 GB of PHP memory before, more than a usual `memory_limit`; the page now peaks at 24 to 63 MB with 14 days, 118 MB with 93.
 - With 100 orders every screen takes 11 to 22 ms before and after.
+- Addresses that wait for a moved pre-order ([[preorder-moved-day]], MariaDB, 300,000 orders, 600,000 lines, 2027-01-01): with 1,000 of them Unshipped 2.3 → 2.3 s, Any 3.1 → 3.8 s, a list by ship date 0.04 → 0.6 s; with 20,000 2.1 → 2.9, 3.4 → 6 and 1.6 s. Without a running pre-order the queries are the ones of before.
 
 ## What stays slow, and what was tried?
 - "Shipped" and "Any" read every line, its order and its address. A covering index on `orders (id, status, order_date)` changed nothing: 5.1 and 4.0 s with and without it.

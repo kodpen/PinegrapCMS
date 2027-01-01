@@ -8975,8 +8975,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
     }
 
     $forgotten = pg_stock_closed_forgotten_text();
+    // Waiting order lines that took the pre-order's new day.
+    $moved_day = function_exists('pg_preorder_day_written') ? pg_preorder_day_written() : '';
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $forgotten, 'kinds' => ws_change_said_kinds($forgotten, array('product' => (int) $record['id'])))
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => trim($forgotten . ' ' . $moved_day), 'kinds' => ws_change_said_kinds($forgotten, array('product' => (int) $record['id'])))
         + (empty($alts_was) ? array() : array('alts_was' => $alts_was));
 }
 

@@ -253,6 +253,9 @@ if ($_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
     $waiting_notice = h(implode(' ', pg_stock_waiting_texts()));
 
+    // Waiting order lines that took the pre-order's new day.
+    $waiting_notice = trim($waiting_notice . ' ' . h(pg_preorder_day_written()));
+
     // Switched off with this save: where the product goes on being sold.
     $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
 

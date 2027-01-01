@@ -414,9 +414,18 @@ function pg_order_page_list_filter(array $state, $user)
     $date_type = pg_order_list_date_type($state['date_type'] ?? '', $advanced_on, $filter['delivered_ready']);
     $filter['date_type'] = $date_type;
     $shipping_status = (string) ($state['shipping_status'] ?? '');
-    $period = function ($start, $stop) use ($date_type, $shipping_status) {
+    $moved = '';
+
+    // An address that waits for a moved pre-order is under its day of now, as
+    // the Shipping Report counts it.
+    if ($date_type === 'ship_date') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_address_day.php');
+        $moved = pg_preorder_address_moved_sql($filter['today']);
+    }
+
+    $period = function ($start, $stop) use ($date_type, $shipping_status, $moved) {
         if ($date_type === 'ship_date') {
-            return "WHERE (ship_tos.ship_date >= '" . date('Y-m-d', $start) . "') AND (ship_tos.ship_date <= '" . date('Y-m-d', $stop) . "')";
+            return 'WHERE ' . pg_preorder_ship_date_between_sql(date('Y-m-d', $start), date('Y-m-d', $stop), $shipping_status === 'unshipped', $moved);
         }
 
         if ($date_type === 'delivered_date') {
