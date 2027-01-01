@@ -4,18 +4,23 @@
 "ops": [
 {
 "op": "text",
-"old": "When it is switched on, the control panel menu gets a <strong>Resource planning (ERP)</strong> item. Clicking it opens the <a href=\"/erp#erp-dashboard\">ERP Dashboard</a>; right-clicking it opens a menu with every ERP screen.",
-"new": "When it is switched on, the main menu gets a <strong>Resource planning (ERP)</strong> row. Click it for a panel with every ERP screen, the <a href=\"/erp#erp-dashboard\">ERP Dashboard</a> first."
+"old": "Clicking a row opens a side panel with the account's card, its latest movements and its open documents, with <strong>Record a Receipt</strong>, <strong>Reconciliation Letter</strong> and <strong>Open in full</strong> buttons. The pencil button opens the account.",
+"new": "Click a name to open the account. <strong>Quick look</strong> at the end of a row opens a side panel instead, with the account's card, its latest movements and its open documents, and the buttons <strong>Record a Receipt</strong>, <strong>Reconciliation Letter</strong> and <strong>Open in full</strong>."
 },
 {
 "op": "text",
-"old": "tick products and click <strong>Purchase order for the ticked</strong>:",
-"new": "select products and click <strong>Purchase order for the selected</strong>:"
+"old": "Click the eye button (or the pencil button for a draft) to open the document. Clicking a row opens a side panel with the invoice's summary, its lines and, where relevant, its e-document state, with <strong>PDF</strong>, <strong>Record a Receipt</strong> (<strong>Record a Payment</strong> for a purchase invoice) and <strong>Open in full</strong> buttons.",
+"new": "Click the number to open the document; a draft opens in its editor. <strong>Quick look</strong> at the end of a row shows the invoice's summary, its lines and, where relevant, its e-document state in a side panel, with <strong>PDF</strong>, <strong>Record a Receipt</strong> (<strong>Record a Payment</strong> for a purchase invoice) and <strong>Open in full</strong>."
 },
 {
 "op": "text",
-"old": "<strong>Ask GİB about the tax number</strong> (only with an e-document provider that can answer) asks whether the number on the form is registered for e-Invoice.",
-"new": "<strong>Query</strong>, beside the tax number (only with an e-document provider that can answer), asks the tax authority whether the number is an e-Invoice user and under which name it is registered."
+"old": "the eye button opens the account.",
+"new": "the account's name opens the account."
+},
+{
+"op": "text",
+"old": "Click a price or a discount in the table to change it; it is saved as soon as you press Enter or leave the box",
+"new": "Turn on <strong>Quick edit</strong> above the rows to change a price or a discount in the table; each is saved as soon as you leave its field"
 }
 ]
 }

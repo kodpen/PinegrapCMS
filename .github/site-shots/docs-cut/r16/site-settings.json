@@ -4,13 +4,8 @@
 "ops": [
 {
 "op": "text",
-"old": "The group's <strong>Update these texts</strong> button sends only these texts to the language's translation engine.",
-"new": "With the group chosen, <strong>Translate pending</strong> sends only these texts to the language's translation engine."
-},
-{
-"op": "text",
-"old": "The category has two cards: <strong>Site Languages</strong> (see <a href=\"/multilingual#languages\">Languages</a>) and <strong>Translation Engines</strong> (see <a href=\"/multilingual#engines\">Translation engines</a>). Both are described",
-"new": "The category has three rows: <strong>Site languages</strong> (see <a href=\"/multilingual#languages\">Languages</a>), <strong>Automatic language redirect</strong> (see <a href=\"/multilingual#multilingual-redirect\">Visitors in other languages</a>) and <strong>Translation engines</strong> (see <a href=\"/multilingual#engines\">Translation engines</a>). All are described"
+"old": "and from the Dashboard's right-click menu.",
+"new": "."
 }
 ]
 }

@@ -4,13 +4,28 @@
 "ops": [
 {
 "op": "text",
-"old": "In the control panel menu they are grouped under <strong>All Orders</strong>, <strong>All Products</strong>, <strong>Catalog Manager</strong> and <strong>All Offers</strong>",
-"new": "In the main menu they are grouped under <strong>Orders</strong>, <strong>Products</strong>, <strong>Catalog Manager</strong> and <strong>Offers</strong>"
+"old": "Tick rows, or press <strong>Select all</strong>, and the bar at the foot offers",
+"new": "Click a row to select it (<code>Ctrl</code> adds one, <code>Shift</code> a whole range), or press <strong>Select all</strong>, and the bar above the rows offers"
 },
 {
 "op": "text",
-"old": "<strong>All Orders</strong> in the control panel menu opens the list; its panel also has <strong>Shopping Carts</strong> (carts that were never submitted), <strong>All Online Orders</strong>, <strong>Local Orders</strong> and <strong>Add Order</strong>.",
-"new": "<strong>Orders</strong> in the main menu opens a panel with <strong>All Orders</strong>, <strong>Shopping Carts</strong> (carts that were never submitted), <strong>All Online Orders</strong>, <strong>Local Orders</strong>, <strong>Add Order</strong> and the other order screens."
+"old": "or tick several and click <strong>Approve Selected</strong>.",
+"new": "or select several and click <strong>Approve Selected</strong>."
+},
+{
+"op": "text",
+"old": "has <strong>Export this view to Excel</strong> in its menu beside the CSV export.",
+"new": "has <strong>Export this view to Excel</strong> above its rows, beside <strong>Columns</strong>."
+},
+{
+"op": "text",
+"old": "and either the rows you ticked or the whole list.",
+"new": "and either the rows you selected or the whole list."
+},
+{
+"op": "text",
+"old": "The list shows 100 profiles per page, with page links below the table.",
+"new": "More rows load as you scroll."
 }
 ]
 }

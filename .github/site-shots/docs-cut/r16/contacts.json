@@ -4,138 +4,98 @@
 "ops": [
 {
 "op": "text",
-"old": "<strong>Company</strong>, <strong>Phone</strong> (business, home and mobile numbers), <strong>Email</strong>, <strong>User</strong> (the connected user account, linked when you are allowed to edit it), <strong>Opt-In</strong> (a check mark for opted-in contacts), the contact groups column and <strong>Last Modified</strong> (when and by whom). Contacts without a picture show an avatar with their initials. Click the pencil button in a row to edit the contact.",
-"new": "<strong>Company</strong>, <strong>Business Phone</strong>, <strong>Home Phone</strong> and <strong>Mobile Phone</strong> (click a number to call it), <strong>Email</strong>, <strong>User</strong> (the connected user account, linked when you are allowed to edit it), <strong>Opt-In</strong> (a check mark for opted-in contacts) and <strong>Last Modified</strong> (when and by whom). Contacts without a picture show an avatar with their initials. Click the pencil button in a row to edit the contact."
+"old": "Click the pencil button in a row to edit the contact.",
+"new": "Click the pencil in a row to edit the contact, or double-click the row."
 },
 {
 "op": "text",
-"old": "As in every list in the control panel you can sort by clicking a column heading, search the rows with the search box, choose how many rows a page shows (up to <strong>Unlimited</strong>), and use the buttons above the table to reorder or hide columns and to reset the layout.",
-"new": "As in every list in the control panel you can sort by a column heading, search the rows, scroll for more, hide or reorder columns with <strong>Columns</strong>, and correct cells in place with <strong>Quick edit</strong>. A phone number is found however it was typed, with or without spaces and country code."
+"old": "the <strong>Year</strong>, <strong>Month</strong>, <strong>Week</strong> and <strong>Day</strong> buttons limit the list to contacts last modified in the current period; the arrows beside them step to the previous or next period. The active range is shown below the buttons.",
+"new": "the calendar menu limits the list to contacts last modified <strong>Today</strong>, <strong>This week</strong>, <strong>This month</strong> or <strong>This year</strong>, and the arrows on both sides of it step to the period before or after. The range in use stands beside them."
 },
 {
 "op": "text",
-"old": "The contact groups column is empty until you click <strong>Show Groups</strong> in its heading; each row then lists the contact's groups. Click <strong>Hide Groups</strong> to hide them again.",
-"new": "Click <strong>Show Contact Groups</strong> to add a column with the groups of each contact, and <strong>Hide Contact Groups</strong> to take it away again."
+"old": "Click <strong>Create</strong> in the button bar (or <strong>Create Contact</strong> in the menu) to add one contact;",
+"new": "Click <strong>Create</strong> to add one contact;"
 },
 {
 "op": "text",
-"old": "<a href=\"/contacts#duplicate-contacts\">All Duplicate Contacts</a> is offered only to Managers and higher roles.",
-"new": "<a href=\"/contacts#duplicate-contacts\">All Duplicate Contacts</a> is offered only to Managers and higher roles. Two views have no section of their own: <strong>Hot Contacts</strong> lists the people whose <a href=\"/visitors#visitor-journeys\">interest score</a> passed your threshold, highest first, with <strong>Follow up a hot contact</strong> to set yourself a reminder, and <strong>Suppressed Addresses</strong> lists those who get no e-mail because their address bounced, complained or was blocked."
+"old": "Tick the switch at the start of one or more rows (or the switch in the heading to select the whole page). The buttons at the bottom of the list then become active:",
+"new": "Click a row to select it, hold <code>Ctrl</code> to add single rows or <code>Shift</code> to take a whole range, or press <strong>Select all</strong>. The bar above the rows then offers:"
 },
 {
 "op": "text",
-"old": "<strong>Organize Selected</strong>: available only while <strong>Show Groups</strong> is on. It opens the",
-"new": "<strong>Organize Selected</strong>: opens the"
+"old": "sets the contacts' global opt-in status, which decides whether they can receive commercial email campaigns.",
+"new": "sets the contacts' global opt-in status, which decides whether they can receive commercial email campaigns. Other contacts with the same e-mail address get the same status."
 },
 {
 "op": "text",
-"old": "Tick the groups in either list and click <strong>Organize Contact(s)</strong>. Only groups you have access to are listed.",
-"new": "Tick the groups in either list and click <strong>Organize Contact(s)</strong>. Only groups you have access to are listed, and groups <a href=\"/contacts#create-edit-contact-group-rules\">filled by rules</a> are left out, because their rules decide who is in them."
+"old": "If a deleted contact was connected to a user account, the user keeps its account but loses its contact details, membership and affiliate status. Check the",
+"new": "Some contacts are never deleted this way: one that a user account or an ERP account is connected to, and, while accounting is on, one whose finished order still waits for its invoice. They are skipped, and a warning says how many and why. To see the connected ones first, open the"
 },
 {
 "op": "text",
-"old": "You receive a CSV file with every contact that matches the current view and filters, not only the page on screen.",
-"new": "You receive a CSV file with every contact that matches the current view and filters, not only the rows on screen; <strong>Export to Excel</strong> gives the same as a workbook that keeps leading zeros in phone numbers and postal codes."
+"old": "view before deleting.",
+"new": "view."
 },
 {
 "op": "text",
-"old": "Click <strong>Import</strong> to add many contacts from a CSV file;",
-"new": "Click <strong>Import</strong> to add many contacts from a CSV file or a spreadsheet;"
+"old": "the button bar also shows <strong>Delete All Contacts</strong>.",
+"new": "the top of the list also shows <strong>Delete All Contacts</strong>."
 },
 {
 "op": "text",
-"old": "On the edit screen, the button bar can show:",
-"new": "On the edit screen, the top of the page can show:"
-},
-{
-"op": "part-replace",
-"arg": [
-"create-edit-contact-name"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-name\">Name and contact details</h3><p>The first card holds what you need most often; everything else is folded away until you open it.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>First Name</strong> / <strong>Last Name</strong></span></td><td data-cell=\"Description\">The person's name.</td></tr><tr><td data-cell=\"Field\"><span><strong>Mobile Phone</strong></span></td><td data-cell=\"Description\"><span>The mobile number. On the edit screen <strong>Call this number</strong> dials it, on a phone or through your computer's calling app; home and work numbers have the same button.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Email</strong></span></td><td data-cell=\"Description\"><span>The person's e-mail address. It must be a valid address or empty. A badge tells you when mail to the address bounced or was refused; <strong>Allow again</strong> lifts that.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Opt-In Status</strong></span></td><td data-cell=\"Description\"><span>See <a href=\"/contacts#create-edit-contact-subscriber\">Opt-in status</a>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>More name fields</strong></span></td><td data-cell=\"Description\"><span><strong>Salutation</strong> (Mr., Ms., Dr., used in the <code>^^name^^</code> merge field of campaigns), <strong>Suffix</strong> (Jr., Sr., III) and <strong>Nickname</strong>. When a nickname is set, campaigns greet the contact with it instead of the full name.</span></td></tr></tbody></table></div><p>The <strong>Picture</strong> card takes a photo of the contact: <strong>Choose from Files</strong> picks one from the File Manager, and its menu turns, optimizes, replaces or removes it or opens it in the <a href=\"/artifact-canvas\">Artifact Canvas</a>. The picture is shown in lists, on the connected user and in the workspace. Without one, the initials of the name are shown.</p>",
-"ids": [
-"create-edit-contact-name"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"create-edit-contact-subscriber"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-subscriber\">Opt-in status</h3><p><strong>Opt-In Status</strong> has three answers: <strong>Not asked yet</strong>, <strong>Has agreed</strong> and <strong>Has refused</strong>. Choose <strong>Has agreed</strong> only for a person who really agreed to receive commercial messages.</p><p>The answer stands above the opt-in of every contact group: a contact who has refused gets no commercial campaign from any group. When you save, the same status is applied to all other contacts with the same e-mail address. Subscribers stay in control of it through the preferences link in every campaign e-mail.</p>",
-"ids": [
-"create-edit-contact-subscriber"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"create-edit-contact-user"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-user\">Connected account of this contact</h3><p>The <strong>Connected records</strong> card of the edit screen names the user account the contact belongs to and, when you may edit that user, links to <a href=\"/users#create-edit-user\">Edit User</a>. If there is none, a Manager or higher role sees <strong>Create a user for this contact</strong>: it opens Create User with the contact's e-mail address filled in, and the new user is then connected to this contact. A connected contact lets the site pre-fill forms and orders for that user.</p>",
-"ids": [
-"create-edit-contact-user"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"create-edit-contact-work"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-work\">Work information</h3><p>Home and work stand side by side in the <strong>Home and work</strong> card.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Company</strong>, <strong>Job Title</strong></span></td><td data-cell=\"Description\">The person's organization and job.</td></tr><tr><td data-cell=\"Field\"><span><strong>Address 1</strong> and <strong>2</strong>, <strong>City</strong>, <strong>State</strong>, <strong>Zip Code</strong>, <strong>Country</strong></span></td><td data-cell=\"Description\"><span>The work address. A contact with a name or company, address line 1, city, state and zip code appears in <a href=\"/contacts#contacts-by-business-address\">My Contacts by Business Address</a>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Phone</strong></span></td><td data-cell=\"Description\">The work phone number.</td></tr><tr><td data-cell=\"Field\"><span><strong>Tax number</strong>, <strong>Tax Office</strong></span></td><td data-cell=\"Description\">Printed on the customer's invoices. In Turkey that is 11 digits for a person (TCKN) or 10 for a company (VKN); elsewhere, for example, an EU VAT number with its country prefix, such as DE123456789.</td></tr><tr><td data-cell=\"Field\"><span><strong>More work fields</strong></span></td><td data-cell=\"Description\"><span><strong>Department</strong>, <strong>Office Location</strong>, <strong>Website</strong> and <strong>Fax</strong>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Parasut Contact ID</strong></span></td><td data-cell=\"Description\">Edit screen only, and only when Paraşüt is connected. It is set automatically when the first invoice for this contact is created in Paraşüt; until then a note says so.</td></tr></tbody></table></div><p>With commerce on, the <strong>Tax exemption</strong> card keeps the certificates that let this contact buy without tax, each for its own place. Click <strong>Add certificate</strong> to enter one; without a certificate the contact pays tax like everybody else.</p>",
-"ids": [
-"create-edit-contact-work"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"create-edit-contact-home"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-contact-home\">Home information</h3><p>The home half of the card has the same address fields, <strong>Phone</strong> and, folded away, <strong>Fax</strong>. A contact with a name or company, address line 1, city, state and zip code appears in <a href=\"/contacts#contacts-by-home-address\">My Contacts by Home Address</a>.</p>",
-"ids": [
-"create-edit-contact-home"
-]
+"old": "It deletes every contact that matches the current view and filters, including those on other result pages.",
+"new": "It deletes every contact that matches the current view and filters, also the ones you have not scrolled to yet. The same contacts are skipped as with <strong>Delete Selected</strong>."
 },
 {
 "op": "text",
-"old": "Click <strong>Import</strong> on the contacts list to add many contacts at once from a CSV (comma-separated values) file, which any spreadsheet program can save.",
-"new": "Click <strong>Import</strong> on the contacts list to add many contacts at once from a CSV file or a spreadsheet (<code>.xlsx</code>, <code>.ods</code> or <code>.xls</code>), up to 2 MB. A file exported from the contacts list can be imported as it is."
+"old": "open <strong>My Campaigns</strong> in the menu and create a campaign",
+"new": "open <strong>Communication</strong> in the menu and create a campaign"
 },
 {
 "op": "text",
-"old": "The CSV file with your contacts. You don't need to include every column.",
-"new": "The file with your contacts. You don't need to include every column. A workbook with several sheets asks which one to read. If letters come out wrong from a CSV file, pick the <strong>Character set</strong> it was saved in."
+"old": "<strong>Delete</strong> on the edit screen removes the contact permanently.",
+"new": "<strong>Delete</strong> on the edit screen removes the contact permanently; a contact with a user account, an ERP account or an order still to be invoiced has to be freed first, and the screen says what holds it."
 },
 {
 "op": "text",
-"old": "<strong>Only import contacts with unique email addresses</strong> skips every row whose email address is already used by a contact, so you can add new people to an existing database without touching it. Rows without an email address are always imported.",
-"new": "<strong>Only import contacts with unique email addresses</strong> leaves a contact that is already on file unchanged and only adds it to the groups you tick below; rows without an email address are always imported. <strong>Update the contacts whose member ID matches</strong> fills in existing contacts: filled cells replace what the contact has, empty cells clear nothing, and a row without a match becomes a new contact."
+"old": "to list every order of that contact, with <strong>Order Number</strong>, <strong>Total</strong> and <strong>Order Date</strong>. Click the pencil button to open the order;",
+"new": "to list every order of that contact, with <strong>Order Number</strong>, <strong>Total</strong>, <strong>Status</strong> and <strong>Order Date</strong>. Open carts are left out. Click the order number to open the order;"
 },
 {
 "op": "text",
-"old": "The contact groups every imported contact is added to. With a User role you must select at least one.",
-"new": "The contact groups every imported contact is added to. Joining a group this way starts the flows and automatic sends that follow it. With a User role you must select at least one."
+"old": "click <strong>Merge</strong> in the button bar to merge every set that shares an e-mail address,",
+"new": "click <strong>Merge</strong> above the list to merge every set that shares an e-mail address,"
 },
 {
 "op": "text",
-"old": "and common alternatives are accepted, for example <code>email</code>, <code>phone</code>, <code>mobile</code>, <code>zip</code>, <code>organization</code>, <code>job title</code> or <code>notes</code>.",
-"new": "and common alternatives are accepted, for example <code>email</code>, <code>phone</code>, <code>mobile</code>, <code>zip</code>, <code>organization</code>, <code>job title</code> or <code>notes</code>, in Turkish, German, French and Spanish as well."
+"old": "because a family or an office often has one number between them; select those yourself.",
+"new": "because a family or an office often has one number between them; select those yourself. The same goes for an address whose contacts have different first names. Before anything is merged, a question names what you are about to join."
 },
 {
 "op": "text",
-"old": "contacts with an email address whose global opt-in status is on.",
-"new": "contacts with an email address who have agreed to receive commercial messages."
+"old": "that contact is kept and its fields are not changed with data from the others. It gets all their contact groups,",
+"new": "that contact is kept. Its own values stay, only its empty fields are filled from the others, and it gets all their contact groups,"
 },
 {
 "op": "text",
-"old": "Lists all contacts that share an email address with another contact (case is ignored), sorted by email address so duplicates sit together. The columns are <strong>Image</strong>, <strong>Email</strong>, <strong>First Name</strong>, <strong>Last Name</strong>, <strong>Company</strong>, <strong>Address</strong>, <strong>Phone</strong>, <strong>User</strong>, contact groups and <strong>Last Modified</strong>. The contact group picker, date range and advanced filters are not available in this view.",
-"new": "Lists all contacts that share an email address or a phone number with another contact, with the duplicates next to each other. Case doesn't matter in an address, nor the spelling of a number: <code>0532 …</code> and <code>+90 532 …</code> are the same one. The <strong>Shared with another contact</strong> column says what they have in common. The contact group picker, date range and advanced filters are not available in this view."
+"old": "they are not merged with each other. Look at them yourself; usually their user accounts have different email addresses.",
+"new": "they are not merged with each other. Look at them yourself. Two contacts that each have an ERP account, or each an affiliate code of their own, are left alone too, and the notice after the merge says why."
 },
 {
 "op": "text",
-"old": "You can merge each set of duplicates into a single contact: click <strong>Merge</strong> in the button bar to merge every set in the view, or select rows and click <strong>Merge Selected</strong> to merge only those.",
-"new": "You can merge each set of duplicates into a single contact: click <strong>Merge</strong> in the button bar to merge every set that shares an e-mail address, or select rows and click <strong>Merge Selected</strong> to merge only those. Contacts that share only a phone number are left alone by <strong>Merge</strong>, because a family or an office often has one number between them; select those yourself."
+"old": "In every case, if any merged contact was opted out, the remaining contact is opted out too, globally and per contact group.",
+"new": "In every case, if any merged contact was opted out, the remaining contact is opted out too, globally and per contact group. Different notes are all kept, one under the other. Where two member IDs meet, the one of the contact that was made first stays, with the end date of the membership that runs longest."
+},
+{
+"op": "text",
+"old": "The list shows <strong>Name</strong>, <strong>Subscription</strong> (a check mark when email subscription is enabled),",
+"new": "The list shows <strong>Name</strong>, <strong>Membership</strong> (<strong>By hand</strong> or <strong>By rule</strong>), <strong>Members</strong>, <strong>Subscription</strong> (a check mark when email subscription is enabled),"
+},
+{
+"op": "text",
+"old": "To change or delete a group, click its pencil button.",
+"new": "To change or delete a group, click its name."
 }
 ]
 }

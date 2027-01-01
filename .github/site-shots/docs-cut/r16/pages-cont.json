@@ -4,51 +4,13 @@
 "ops": [
 {
 "op": "text",
-"old": "Choose a view from the drop-down list with the eye icon at the top right of the screen.",
-"new": "Choose a view from the pick list with the eye icon in the toolbar."
+"old": "get <strong>Edit Layout</strong> and <strong>Generate Layout</strong> buttons in the page's button bar.",
+"new": "get <strong>Edit Layout</strong> and <strong>Generate Layout</strong> buttons above the page's settings."
 },
 {
 "op": "text",
-"old": "the <strong>Short Links</strong> list: right-click (or long-press) <strong>Pages</strong> in the main menu and choose <strong>Short Links</strong> or <strong>Create Short Link</strong>;",
-"new": "the <strong>Short Links</strong> list: click <strong>Pages</strong> in the main menu, then <strong>Short Links</strong> or <strong>Create Short Link</strong>;"
-},
-{
-"op": "text",
-"old": "The <strong>Short Links</strong> screen lists all short links. The <strong>Create</strong> button opens",
-"new": "The <strong>Short Links</strong> screen lists all short links; <strong>Import</strong> and <strong>Export</strong> work with a CSV file. The <strong>Create</strong> button opens"
-},
-{
-"op": "text",
-"old": "To open the screen, right-click (or long-press) <strong>Pages</strong> in the main menu and choose <strong>Auto Dialogs</strong> (or <strong>Create Auto Dialog</strong>).",
-"new": "To open the screen, click <strong>Pages</strong> in the main menu, then <strong>Auto Dialogs</strong> (or <strong>Create Auto Dialog</strong>)."
-},
-{
-"op": "part-replace",
-"arg": [
-"auto-dialogs-list"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"auto-dialogs-list\">The Auto Dialogs list</h3><p>Above the list stand the number of dialogs that are on and how often, in the last 30 days, a dialog was shown, closed and taken. <strong>All</strong>, <strong>Enabled</strong> and <strong>Disabled</strong> narrow the list. Its columns are <strong>Name</strong>, <strong>Enabled</strong>, <strong>URL</strong>, <strong>Opens</strong>, <strong>Size</strong>, <strong>Frequency</strong>, <strong>Only on Page</strong>, <strong>Created</strong>, <strong>Last Modified</strong>, <strong>Shown (30 days)</strong>, <strong>Closed (30 days)</strong> and <strong>Taken (30 days)</strong>, and each row has a <strong>Preview</strong> button. Open a row to edit the dialog; <strong>Create</strong> adds one.</p><p><em>Taken</em> is counted for a designed pop-up only: a press on its offer button or a form sent inside it. The counts hold no visitor data, and a visitor who refused statistics is not counted.</p>",
-"ids": [
-"auto-dialogs-list"
-]
-},
-{
-"op": "section-intro",
-"arg": [
-"create-edit-auto-dialog"
-],
-"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>The <strong>Create Auto Dialog</strong> and <strong>Edit Auto Dialog</strong> screens hold one dialog, in three cards.</p><p><strong>Dialog Options</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Name</strong></span></td><td data-cell=\"Description\"><span>Required, up to 50 characters, unique. Used only in the control panel; visitors never see it. For example <em>Mailing List Sign-Up</em>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>What does it show?</strong></span></td><td data-cell=\"Description\"><span>Asked when your site has a design of the Page Design Studio. <strong>An address</strong> loads a page in the dialog. <strong>A designed pop-up</strong> shows a <strong>Shared Component</strong> you drew in the Studio; the links under the field open it there or start a new one.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>URL</strong></span></td><td data-cell=\"Description\"><span>For an address: required, up to 255 characters, usually a page on your site. For your own site, leave out the scheme and host name (for example <code>/newsletter-sign-up</code>) so the dialog keeps working if they change. Make sure the content is responsive, because the dialog adapts to the visitor's screen.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Only on Page</strong></span></td><td data-cell=\"Description\"><span>Limits the dialog to pages whose name contains this text; case does not matter. Enter a full page name for one page, or a part shared by several: <code>order</code> matches <code>order-preview</code> and <code>order-receipt</code>. Enter only the name, not a slash or other URL parts. Leave blank to allow any page. This is not the page shown inside the dialog; that is the URL.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Enable Auto Dialog</strong></span></td><td data-cell=\"Description\">Edit screen only. Turns the dialog on or off for visitors. New dialogs are created switched off, so you can preview them first.</td></tr></tbody></table></div><p><strong>Display</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Width</strong> / <strong>Height</strong></span></td><td data-cell=\"Description\">Optional size in pixels. Leave blank for auto, which is usually best: the size then follows the visitor's device.</td></tr><tr><td data-cell=\"Field\"><span><strong>Delay</strong></span></td><td data-cell=\"Description\">Seconds the visitor must have been browsing your site before the dialog appears; blank shows it immediately. For sales or marketing content, wait a while (for example 60 seconds) so you don't drive visitors away. For an emergency notice, such as a severe weather alert, no delay may be right.</td></tr><tr><td data-cell=\"Field\"><span><strong>Frequency</strong></span></td><td data-cell=\"Description\">Hours after which the dialog may be shown again to the same visitor. Leave blank to show it only once per visitor.</td></tr></tbody></table></div><p><strong>Opening</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Opens</strong></span></td><td data-cell=\"Description\"><span><strong>After the delay</strong>, <strong>When the page is scrolled</strong>, or <strong>When the visitor is leaving</strong>, which means the pointer goes out through the top of the window. A touch screen has no pointer, so there a leaving dialog opens after the delay.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Scrolled</strong></span></td><td data-cell=\"Description\">For a dialog that opens on scroll: how much of the page must be scrolled, in percent. Blank means 50.</td></tr><tr><td data-cell=\"Field\"><span><strong>Shown To</strong></span></td><td data-cell=\"Description\"><span><strong>All visitors</strong>, or <strong>Visitors with a cart</strong>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Place</strong></span></td><td data-cell=\"Description\"><span><strong>In the centre</strong>, <strong>Bar at the top</strong>, <strong>Bar at the bottom</strong> or <strong>Corner</strong>. A dialog in the centre covers the page until it is closed; the other three leave the page usable.</span></td></tr></tbody></table></div><p>Buttons: <strong>Create</strong> on the create screen; <strong>Save</strong> and <strong>Delete</strong> (permanent) on the edit screen. After you create a dialog, the list shows a notice with links to preview and to edit it.</p><p>With the cookie notice on, no dialog opens before the visitor has answered it. A dialog that shows a page of your site disappears by itself when that page is taken off the site, so a page with an end date gives you a notice with an end date.</p>",
-"ids": []
-},
-{
-"op": "text",
-"old": "It is modal: the page behind it is dimmed and cannot be used until the visitor closes the dialog.",
-"new": "In the centre of the window it is modal: the page behind it is dimmed and cannot be used until the visitor closes the dialog. As a bar or in a corner it leaves the page usable."
-},
-{
-"op": "text",
-"old": "Each dialog has a <strong>Delay</strong>: how long the visitor must have been on your site, across pages, before it appears. It can appear on any page.",
-"new": "Each dialog opens after a <strong>Delay</strong> (how long the visitor has been on your site, across pages), when the page is scrolled, or when the visitor is about to leave. It can appear on any page."
+"old": "button then appears in the button bar so you can add the fields.",
+"new": "link then appears with the page type's settings so you can add the fields."
 }
 ]
 }

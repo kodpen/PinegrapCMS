@@ -4,18 +4,18 @@
 "ops": [
 {
 "op": "text",
-"old": "Tick products in the first column and click <strong>Purchase order for the ticked</strong> to open",
-"new": "Select products in the first column and click <strong>Purchase order for the selected</strong> to open"
+"old": "Clicking a row opens a side panel with the note's recipient, ship date, carrier, plate and lines, and its links; the eye button opens the note.",
+"new": "Click the number to open the note. <strong>Quick look</strong> at the end of a row shows its recipient, ship date, carrier, plate and lines in a side panel, with its links."
 },
 {
 "op": "text",
-"old": "Low stock notices",
-"new": "Low stock and quote notices"
+"old": "The pencil button opens the till.",
+"new": "Click a name to open the till."
 },
 {
 "op": "text",
-"old": "have dropped to or below their minimum since the last run, when the ERP card asks for it.",
-"new": "have dropped to or below their minimum since the last run, and about quotes that are about to run out, when the ERP card asks for it."
+"old": "Click a minimum to change it and type a whole number of pieces; it is saved as soon as you press <strong>Enter</strong> or leave the box",
+"new": "Turn on <strong>Quick edit</strong> above the rows and type a whole number of pieces in the <strong>Minimum</strong> field; it is saved as soon as you leave it"
 }
 ]
 }
