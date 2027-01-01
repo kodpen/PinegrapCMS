@@ -18192,6 +18192,7 @@
     "this application": "esta aplicación",
     "this channel's": "la de este canal",
     "this job did not make the draft": "este trabajo no creó el borrador",
+    "this order's part {var:1}": "parte de este pedido {var:1}",
     "this page": "esta página",
     "this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key": "este sitio no tiene una clave de cifrado propia, por lo que no se puede comprobar nada de lo publicado aquí; un administrador la establece en Configuración del sitio › Cuentas e inicio de sesión › Clave de cifrado",
     "this window": "esta ventana",

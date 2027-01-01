@@ -1139,6 +1139,7 @@
 - pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs [decision: decisions-made-product-90.md]
 - pick-waves-hunt.md: Bug hunt of Orders › Pick waves (2026-12-18): a bundle counted as one unit (single-item wave, drawer, Units columns) fixed; what read clean, what was left
 - place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country [decision: decisions-made-product-147.md, decisions-made-product-17.md]
+- plant-nursery-hunt.md: "Bug hunt of a plant nursery that takes its spring orders in January (2027-01-01, #24198): branches on account, pre-orders, sets, a frost, one monthly invoice, dead plants; fixed, clean, left"
 - practice-forms-recall-hunt.md: Bug hunt of a dental practice (2026-12-29): one health form followed through every screen as each colleague, the half-yearly recall campaign, a dentist who leaves; fixed, clean, left
 - practice-two-months-hunt.md: Bug hunt of a small physiotherapy and dental practice's two months (2026-12-24): intake form, one address for a family, reminders, an ill practitioner, recall, a patient's data; fixed, clean, left
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails

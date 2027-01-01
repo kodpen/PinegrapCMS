@@ -18233,6 +18233,7 @@
     "this application": "bu uygulama",
     "this channel's": "bu kanalın",
     "this job did not make the draft": "taslağı bu iş yapmadı",
+    "this order's part {var:1}": "bu siparişin payı {var:1}",
     "this page": "bu sayfa",
     "this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key": "bu sitenin kendine ait bir şifreleme anahtarı yok, bu yüzden burada yayınlananlar denetlenemiyor; yönetici anahtarı Site Ayarları › Hesaplar ve Giriş › Şifreleme anahtarı bölümünden belirler",
     "this window": "bu pencere",
