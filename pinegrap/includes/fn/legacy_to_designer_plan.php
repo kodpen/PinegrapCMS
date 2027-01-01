@@ -1540,9 +1540,11 @@ function pg_ltd_plan_type_kinds($plan)
  * @param array $tree
  * @param array $node  the shared_ref of the page type's widget
  * @param int   &$count  1 when it was replaced
+ * @param bool  $comments  whether the fixed comments block follows it
+ *                         (pg_ltd_type_needs_comments())
  * @return array
  */
-function pg_ltd_type_splice($tree, $node, &$count)
+function pg_ltd_type_splice($tree, $node, &$count, $comments = false)
 {
     if (!is_array($tree) || $count > 0 || (string)($tree['type'] ?? '') === 'shared_ref') return $tree;
     if (!isset($tree['children']) || !is_array($tree['children'])) return $tree;
@@ -1552,12 +1554,32 @@ function pg_ltd_type_splice($tree, $node, &$count)
             && (string)($child['props']['regionType'] ?? '') === 'system'
             && (string)($child['props']['regionName'] ?? '') === '') {
             if (!empty($child['_id'])) $node['_id'] = $child['_id'];
-            $tree['children'][$i] = $node;
+            $put = array($node);
+            if ($comments) $put[] = pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''));
+            array_splice($tree['children'], $i, 1, $put);
             $count = 1;
             break;
         }
-        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count);
+        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $comments);
     }
     return $tree;
+}
+
+/**
+ * Whether a converted page needs the fixed comments block after its widget:
+ * its comments are on, and neither the page nor a component it places shows
+ * them. The classic System region printed them at its end; the widget in
+ * its place does not.
+ *
+ * Pure: no query.
+ *
+ * @param bool  $on     the page's comments setting
+ * @param array $shown  pg_comments_page_census_facts() of the page with its
+ *                      widget
+ * @return bool
+ */
+function pg_ltd_type_needs_comments($on, $shown)
+{
+    return $on && empty($shown['widgets']) && empty($shown['blocks']);
 }
 

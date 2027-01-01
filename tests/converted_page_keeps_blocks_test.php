@@ -20,6 +20,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
 
 function test_cpkb_profile_seed_carries_the_security_part()
 {
@@ -47,4 +50,49 @@ function test_cpkb_profile_layout_that_prints_the_part_after_its_form()
 	pg_assert_same("</form>\n", pg_layout_profile_security_cut("</form>\n<?=\$account_security?>\n"));
 	$first = '<?=$account_security?><form></form>';
 	pg_assert_same($first, pg_layout_profile_security_cut($first), 'in another place it stays, so the page is not converted');
+}
+
+function test_cpkb_comments_follow_the_widget()
+{
+	$own = array('_id' => 'n7', 'type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array());
+	$text = array('type' => 'content', 'props' => array('contentType' => 'text'), 'children' => array());
+	$ref = array('type' => 'shared_ref', 'props' => array('sharedId' => 12), 'children' => array());
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'container', 'props' => array(), 'children' => array($own, $text))));
+	$count = 0;
+	$kids = pg_ltd_type_splice($tree, $ref, $count, true);
+	$kids = $kids['children'][0]['children'];
+	pg_assert_same(1, $count);
+	pg_assert_same(array('shared_ref', 'region', 'content'), array_column($kids, 'type'), 'right after the widget, before what followed the region');
+	pg_assert_same('comments_block', $kids[1]['props']['regionType']);
+	$count = 0;
+	$kids = pg_ltd_type_splice($tree, $ref, $count);
+	pg_assert_same(array('shared_ref', 'content'), array_column($kids['children'][0]['children'], 'type'), 'a page with comments off gets no block');
+}
+
+function test_cpkb_comments_block_only_where_nothing_shows_them()
+{
+	pg_assert_same(true, pg_ltd_type_needs_comments(true, array('widgets' => 0, 'blocks' => 0)));
+	pg_assert_same(false, pg_ltd_type_needs_comments(false, array('widgets' => 0, 'blocks' => 0)), 'comments are off');
+	pg_assert_same(false, pg_ltd_type_needs_comments(true, array('widgets' => 1, 'blocks' => 0)), 'the theme placed them elsewhere');
+	pg_assert_same(false, pg_ltd_type_needs_comments(true, array('widgets' => 0, 'blocks' => 1)), 'a product widget holds its own block');
+}
+
+function test_cpkb_comments_block_beside_another_pages_region()
+{
+	$block = '<!--pg-comments-block-->';
+	$side = $block . '<system>blog-widget</system>';
+	pg_assert_same(true, pg_comments_block_needs_region($block, 'standard'), 'no System region at all, as before');
+	pg_assert_same(true, pg_comments_block_needs_region($side, 'form item view'), 'the list in the side column is not the page\'s own region');
+	pg_assert_same(false, pg_comments_block_needs_region('<system></system>' . $side, 'form item view'), 'the page still has its own region');
+	pg_assert_same(false, pg_comments_block_needs_region($side, 'standard'), 'a page built in the designer is unchanged');
+}
+
+function test_cpkb_the_run_leaves_the_comment_emails_as_they_are()
+{
+	$page = array('page_id' => 409, 'pg_comments' => 1, 'pg_comments_label' => 'Reply', 'pg_comments_allow_new' => 1, 'pg_comments_rating' => 0,
+		'pg_comments_email_page' => 433, 'pg_comments_email_subject' => 'New', 'pg_comments_login' => 1, 'page_title' => 'Thread');
+	$sent = pg_ltd_page_keep_comments($page);
+	pg_assert_same(array('page_id', 'pg_comments', 'pg_comments_label', 'pg_comments_allow_new', 'pg_comments_rating', 'page_title'), array_keys($sent),
+		'the save keeps the two e-mail pages apart only when they are not sent');
 }
