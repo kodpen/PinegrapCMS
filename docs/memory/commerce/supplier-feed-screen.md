@@ -28,8 +28,8 @@ module: supplier_feed_screen
 - Save sets `confirmed` 1 and an off or paused feed's status to 1 for the sync. Another record path in the select reads the feed again instead of saving the fields.
 
 ## What does a test pull count? (F3)
-- Reads up to 50,000 records, matched as the pull matches (`pg_supplier_feed_match_pick()`, live products); a code two products hold, or a binned product's barcode, is skipped, not Added (#14716).
-- Added: no product. Closed: stock 0 on an open product (tracked: quantity over 0; untracked: enabled), or a product the feed's active items follow missing from the pull. Reopened: stock back on a product the feed itself closed. Changed: a tracked product whose stock differs, or a product following the feed's price whose selling price would differ (a held buy price changes none).
+- Reads up to 50,000 records, matched as the pull matches (`pg_supplier_feed_match_pick()`, live products); a code two products hold, or a binned product's barcode, is skipped (#14716).
+- Added: no product. Closed: stock 0 on an open product (tracked: quantity over 0; untracked: enabled), or a product the feed's active items follow missing from the pull. Reopened: stock back on a product the feed itself closed. Changed: a tracked product whose stock at the default location differs (`supplier-feed-stock-location.md`), or one following the feed's price whose price would differ (a held buy price changes none).
 - Nothing is written. The drawer `#sf_test_pull` opens as the page loads (SF3b): four figures, up to 20 rows each with buy and selling price (`supplier-feed-price-card.md`); foot Close, Pull now.
 
 Related: `commerce/supplier-feed-readers.md`, `commerce/supplier-feed-price-rule.md`.

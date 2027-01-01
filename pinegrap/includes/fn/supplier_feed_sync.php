@@ -206,12 +206,15 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  * record's VAT, else as pg_supplier_feed_item_buy() says). A held buy price leaves the
  * last one and the product's price alone. The price follows only with a saved
  * rule, a rate and "Price from the feed" on. Stock is set only on a tracked
- * product. Stock 0 closes: a tracked product gets stock 0, an untracked one
- * is turned off. Stock back reopens only what the feed itself closed, so a
- * person's off stays off.
+ * product: the feed's figure is the stock at the default location, compared
+ * with that and written there. Stock 0 closes: a tracked product gets stock 0
+ * there, an untracked one is turned off. A product with goods at another
+ * location stays on sale and is not closed. Stock back reopens only what the
+ * feed itself closed, so a person's off stays off.
  *
  * @param array $item    buy_price, held_price, stock, follow_price, closed_by_feed
- * @param array $product price, inventory, inventory_quantity, enabled,
+ * @param array $product price, inventory, inventory_quantity, default_stock
+ *                       (pg_supplier_feed_stock_places()), enabled,
  *                       taxable, tax_rate, selection_type, tax_class
  * @param array $values  buy (null when not read), stock, vat
  * @param array $context rule (null for none), rate, vat_included,
@@ -240,18 +243,18 @@ function pg_supplier_feed_plan_item($item, $product, $values, $context)
     $out['item']['stock'] = $stock;
 
     if (!empty($product['inventory'])) {
-        $quantity = (int) $product['inventory_quantity'];
+        $places = pg_supplier_feed_stock_places($product);
 
-        if ($stock !== $quantity) {
+        if ($stock !== $places['here']) {
             $out['stock'] = $stock;
         }
 
-        if (($stock === 0) && ($quantity > 0)) {
+        if (($stock === 0) && ($places['here'] > 0) && ($places['elsewhere'] === 0)) {
             $out['outcome'] = 'closed';
             $out['item']['closed_by_feed'] = 1;
         } elseif (($stock > 0) && $closed_by_feed) {
             $out['item']['closed_by_feed'] = 0;
-            $out['outcome'] = ($quantity === 0) ? 'reopened' : '';
+            $out['outcome'] = ((int) $product['inventory_quantity'] === 0) ? 'reopened' : '';
         }
     } else {
         $enabled = !empty($product['enabled']);
@@ -275,6 +278,72 @@ function pg_supplier_feed_plan_item($item, $product, $values, $context)
     }
 
     return $out;
+}
+
+/**
+ * A tracked product's stock as a feed sees it, pure: at the default location,
+ * which the feed's figure stands for, and at the others, which no feed
+ * touches. Without default_stock the total is at the default.
+ *
+ * @param array $product inventory_quantity, default_stock
+ * @return array here, elsewhere
+ */
+function pg_supplier_feed_stock_places($product)
+{
+    $total = (int) $product['inventory_quantity'];
+    $here = isset($product['default_stock']) ? (int) $product['default_stock'] : $total;
+
+    return array('here' => $here, 'elsewhere' => max(0, $total - $here));
+}
+
+/**
+ * Products with their stock at the default location (default_stock), pure: a
+ * product with no row yet has its total there, as the writer seeds it.
+ *
+ * @param array $products   id => product with inventory_quantity
+ * @param array $rows       product_stock rows: product_id, location_id, quantity
+ * @param int   $default_id the default location
+ * @return array the products, each with default_stock
+ */
+function pg_supplier_feed_default_stock_add($products, $rows, $default_id)
+{
+    $held = array();
+
+    foreach ((array) $rows as $row) {
+        $held[(int) $row['product_id']][(int) $row['location_id']] = (int) $row['quantity'];
+    }
+
+    foreach ($products as $id => $product) {
+        $products[$id]['default_stock'] = pg_stock_available_at(isset($held[(int) $id]) ? $held[(int) $id] : array(), $default_id, $default_id, $product['inventory_quantity']);
+    }
+
+    return $products;
+}
+
+/**
+ * Products with their stock at the default location, one query for 500 of
+ * them. Unchanged on a site without stock locations.
+ *
+ * @param array $products id => product with inventory_quantity
+ * @return array
+ */
+function pg_supplier_feed_default_stock($products)
+{
+    $default_id = ($products === array()) ? 0 : pg_stock_default_location();
+
+    if ($default_id === 0) {
+        return $products;
+    }
+
+    $rows = array();
+
+    foreach (array_chunk(array_map('intval', array_keys($products)), 500) as $chunk) {
+        foreach ((array) db_items("SELECT product_id, location_id, quantity FROM product_stock WHERE product_id IN ('" . implode("', '", $chunk) . "')") as $row) {
+            $rows[] = $row;
+        }
+    }
+
+    return pg_supplier_feed_default_stock_add($products, $rows, $default_id);
 }
 
 /**
@@ -725,7 +794,8 @@ function pg_supplier_feed_drop_sql($feed_id, $started)
  * The live products of these ids.
  *
  * @param array $ids
- * @return array id => price, inventory, inventory_quantity, enabled, taxable, tax_rate, selection_type, bundle, tax_class
+ * @return array id => price, inventory, inventory_quantity, default_stock (with stock locations), enabled, taxable,
+ *               tax_rate, selection_type, bundle, tax_class
  */
 function pg_supplier_feed_products_of($ids)
 {
@@ -743,7 +813,7 @@ function pg_supplier_feed_products_of($ids)
         $products[(int) $product['id']] = $product;
     }
 
-    return $products;
+    return pg_supplier_feed_default_stock($products);
 }
 
 /**
