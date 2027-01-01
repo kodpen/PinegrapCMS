@@ -1,6 +1,6 @@
 ---
 name: order-refund-cancels
-description: When a refund on View Order cancels its order: an amount of all the payment money always, chosen lines only when no goods stay that a gift card or store credit still pays for (#24071); the one function, the texts, the limit
+description: When a refund on View Order cancels its order: an amount of all the money always, chosen lines not while gift cards or store credit still pay for goods left on it; the one function (#24071)
 module: order_refund_stock
 ---
 
