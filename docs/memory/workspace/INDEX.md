@@ -791,6 +791,7 @@
 - mail-box-remove.md: Removing a mailbox (Site Settings › E-mail › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm [decision: here]
 - mail-box-start-setup.md: Site Settings › E-mail › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
 - mail-card-answered.md: The conversation's mail card in a channel since MA10b (#9453): "Answered · who · time" with no column, the Open e-mail link to Communication, what left the card, the touch after an answer [decision: decisions-made-product-47.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md]
+- mail-card-foot-narrow.md: The e-mail card's foot on a phone: which words go first so no button lies over the next, by the foot's own width (wsmailfoot), and what keeps the full name
 - mail-card-quote.md: What a reply's quote line says of a mail card in a channel (plain() and quoteText() in workspace.js): the head, Show all and refused files left out, blocks read apart (#9011)
 - mail-card.md: How a mail is drawn in a Workspace channel (ws_mail_card_html(): first lines, Answered, Open e-mail; sender like a guest) and the Mailboxes card with the .eml upload (mail_settings.php)
 - mail-check.md: Check e-mail on Communication › Incoming e-mail (IB2, #9481): which boxes a press reads, the fetch's lock and budget, the 15-second gap, presses a minute, the line over the list [decision: here]
