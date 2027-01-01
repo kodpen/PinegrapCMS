@@ -456,6 +456,10 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     $order_id = (int) $plan['order']['id'];
     $plan['reference'] = (string) $reference;
     $plan['settled'] = (string) $how['by'];
+    // A cancellation at this moment takes its steps before these or after
+    // them, so each unit's points and access are taken once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock($order_id);
     // Somebody may have cancelled the order while the service was asked.
     $plan['order']['status'] = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
     // A cancelled order gave everything back already: its money alone is
@@ -503,6 +507,10 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
 
     db($written ? 'COMMIT' : 'ROLLBACK');
 
+    if (!$written) {
+        $unlock_rights();
+    }
+
     if (!$written && (($plan['till'] ?? null) !== null)) {
         return array('ok' => false, 'code' => 'not_written', 'error' => lang('The refund could not be recorded. Nothing was changed; try again.')) + $plan;
     }
@@ -521,6 +529,7 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     $plan['cancels'] = pg_order_refund_cancels($plan, true);
 
     if (!$stays) {
+        $unlock_rights();
         pg_refund_attempt_order_paid_back($order_id, $plan['reference']);
 
         return $plan;
@@ -536,6 +545,7 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     // gift cards they sold.
     pg_order_refund_rights_back($order_id, $points_lines);
     pg_order_refund_cards_stopped($plan['order'], $plan['cards'] ?? array(), $log_user);
+    $unlock_rights();
 
     // The units that have not left the shop go back on sale; read after the
     // refund row above. A refund that cancels the order leaves them to the
