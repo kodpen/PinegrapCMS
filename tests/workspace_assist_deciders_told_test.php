@@ -211,3 +211,14 @@ function test_workspace_assist_deciders_told_as_the_job_moves()
 	pg_assert_contains('ws_assist_deciders_tell(', $settle, 'as the job starts to wait');
 	pg_assert_true(strpos($settle, 'ws_assist_deciders_settled(') < strpos($settle, "array('done', 'failed', 'stopped')"), 'a stopped job\'s proposals are decided on its card too');
 }
+
+function test_workspace_assist_deciders_told_in_the_bell()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+
+	pg_assert_contains('ws_assist_decide_describe(', pg_test_function_source('ws_inbox_describe'));
+	pg_assert_same('', ws_notice_tool_kinds()['assist_decide'] ?? null);
+	pg_assert_true(pg_notification_asks('workspace', 'assist_decide'), 'it stands under "Asked of me"');
+}

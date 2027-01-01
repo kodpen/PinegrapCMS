@@ -41,6 +41,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | unblocked (a task waited for is done: task_links.php)
  *                         | agent_answer (an MCP agent answered what one asked it: mcp_agent.php)
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
+ *                         | assist_decide (an assistant's job waits for one its box names to
+ *                           decide: assist_deciders_told.php)
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
  *                         | task_taken (somebody took over a task of one's: task_taken.php)
@@ -1048,6 +1050,12 @@ function ws_inbox_describe($viewer, $row)
                 return ws_approval_inbox_describe($viewer, $row, $actor, $base);
             }
             break;
+
+        // A flow's assistant waits for the person its box names to decide.
+        case 'assist_decide':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+
+            return ws_assist_decide_describe($viewer, $row, $channel_name, $base);
 
         // An e-mail conversation given to the person, or its customer writing
         // again on one they hold (mail_status.php), or in one nobody holds
@@ -2246,7 +2254,7 @@ function ws_bell_describe($inbox_id, $user_id)
 
     $described = ws_inbox_describe($viewer, $row);
     $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
-    // An approval request settled meanwhile asks for nothing: it reads, and is
+    // An approval request, or an assistant's job, settled meanwhile asks for nothing: it reads, and is
     // filtered and drawn, as the line that says how it ended.
     $kind = !empty($described['settled']) ? 'approval_decided' : (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);
