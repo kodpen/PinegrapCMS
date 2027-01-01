@@ -1600,7 +1600,7 @@ function ws_command_parse_task($text, $today = null)
         $out['due_date'] = $today;
     }
 
-    $out['title'] = trim(implode(' ', $title), " \t-–—:,");
+    $out['title'] = pg_trim_letters(implode(' ', $title), " \t-–—:,");
 
     return $out;
 }
@@ -1650,7 +1650,7 @@ function ws_command_typed_assignees($parsed, $team)
         $title = preg_replace('/(^|\s)@' . preg_quote($name, '/') . '[.\-]*[,;:!?]*(?=\s|$)/u', '$1', $title);
     }
 
-    $parsed['title'] = trim(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
+    $parsed['title'] = pg_trim_letters(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
 
     return $parsed;
 }
@@ -1723,7 +1723,7 @@ function ws_command_typed_labels($parsed, $labels)
         $title = preg_replace('/(^|\s)#' . preg_quote($name, '/') . '[.,;:!?]*(?=\s|$)/u', '$1', $title);
     }
 
-    $parsed['title'] = trim(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
+    $parsed['title'] = pg_trim_letters(preg_replace('/\s+/u', ' ', $title), " \t-–—:,");
 
     return $parsed;
 }

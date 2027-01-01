@@ -206,6 +206,10 @@ function pg_product_attribute_option_styles()
         . '.pg-attr-closed .pg-attr-mark{opacity:.4}'
         . '.pg-attr-button.pg-attr-closed .pg-attr-name{opacity:.65}'
         . '.pg-attr-option.pg-attr-closed::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top right,transparent calc(50% - 1px),currentColor calc(50% - 1px),currentColor calc(50% + 1px),transparent calc(50% + 1px))}'
+        // A contrast theme drops the closed option's line, a fill, and the
+        // keyboard's ring, a shadow: both are drawn in the system's colours.
+        . '@media (forced-colors:active){.pg-attr-option.pg-attr-closed::after{forced-color-adjust:none;background:linear-gradient(to top right,transparent calc(50% - 1px),CanvasText calc(50% - 1px),CanvasText calc(50% + 1px),transparent calc(50% + 1px))}'
+        . '.pg-attr-input:focus-visible+.pg-attr-option,a.pg-attr-option:focus-visible{outline:4px double Highlight}}'
         . '.pg-attr-chosen::before{content:" ";white-space:pre}'
         . '.pg-attr-colon:not(:empty)::before{content:": "}'
         . '</style>';

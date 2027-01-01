@@ -113,6 +113,7 @@
     "\"{var:1}\" was also changed by {var:2} while you had it open. Your change was saved.": "Sizde açıkken \"{var:1}\" alanını {var:2} de değiştirdi. Sizin değişikliğiniz kaydedildi.",
     "\"{var:1}\" was also changed in another window of yours while this one was open. The change made here was saved.": "Bu pencere açıkken \"{var:1}\" alanı başka bir pencerenizde de değiştirildi. Burada yaptığınız değişiklik kaydedildi.",
     "\"{var:1}\" was published again after the copy was made.": "\"{var:1}\" kopya alındıktan sonra yeniden yayınlandı.",
+    "\"{var:1}\" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.": "\"{var:1}\" yayından kaldırılıp özel Taslaklar klasöründe saklanacak. Ziyaretçiler açamayacak, yöneticiler açabilecek.",
     "\"{var}\" added.": "\"{var}\" eklendi.",
     "\"{var}\" has no Account E-mail widget yet, so the e-mail cannot show the member's name or links. Add one to that page.": "\"{var}\" sayfasında henüz Hesap E-postası widget'ı yok; e-posta üyenin adını ve bağlantılarını gösteremez. O sayfaya bir tane ekleyin.",
     "\"{var}\" is a draft. A draft page is not sent: publish it.": "\"{var}\" bir taslak. Taslak sayfa gönderilmez: yayınlayın.",

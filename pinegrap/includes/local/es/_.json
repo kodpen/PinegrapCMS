@@ -113,6 +113,7 @@
     "\"{var:1}\" was also changed by {var:2} while you had it open. Your change was saved.": "{var:2} también cambió \"{var:1}\" mientras usted lo tenía abierto. Su cambio se guardó.",
     "\"{var:1}\" was also changed in another window of yours while this one was open. The change made here was saved.": "\"{var:1}\" también se cambió en otra de sus ventanas mientras esta estaba abierta. Se guardó el cambio hecho aquí.",
     "\"{var:1}\" was published again after the copy was made.": "\"{var:1}\" se volvió a publicar después de hacer la copia.",
+    "\"{var:1}\" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.": "\"{var:1}\" se retirará del sitio y se conservará en la carpeta privada Borradores. Los visitantes no podrán abrirla; los administradores sí.",
     "\"{var}\" added.": "\"{var}\" añadido.",
     "\"{var}\" has no Account E-mail widget yet, so the e-mail cannot show the member's name or links. Add one to that page.": "\"{var}\" todavía no tiene un widget Correo de cuenta, así que el correo no puede mostrar el nombre ni los enlaces del miembro. Añada uno a esa página.",
     "\"{var}\" is a draft. A draft page is not sent: publish it.": "\"{var}\" es un borrador. Una página en borrador no se envía: publíquela.",

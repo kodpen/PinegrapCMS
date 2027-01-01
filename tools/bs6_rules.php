@@ -802,7 +802,7 @@ function bs6_site_functions()
 		'includes/fn/confirm_address.php' => array('pg_confirm_address_block'),
 		'includes/fn/custom_form.php' => array('pg_cf_validation_script', 'pg_cf_article_suggest_script'),
 		'includes/fn/custom_form_steps.php' => array('_pg_cf_steps_progress_html', '_pg_cf_steps_nav_html', 'pg_cf_steps_script'),
-		'includes/fn/design_themes.php' => array('pg_design_looks'),
+		'includes/fn/design_themes.php' => array('pg_design_looks', 'pg_design_contrast_style'),
 		'includes/fn/designer_messages.php' => array('pg_messages_alert_html'),
 		'includes/fn/event_ticket_form.php' => array('pg_event_ticket_form_html'),
 		'includes/fn/form_payment_buyer.php' => array('pg_form_payment_buyer_html'),

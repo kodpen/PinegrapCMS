@@ -308,7 +308,7 @@ function pg_accounting_sync_after_attempt(array $row, array $outcome, $now)
 {
     $now = (int) $now;
     $attempts = min(255, (int) ($row['attempts'] ?? 0) + 1);
-    $error = substr((string) ($outcome['error'] ?? ''), 0, 500);
+    $error = mb_substr((string) ($outcome['error'] ?? ''), 0, 500, 'UTF-8');
     $values = array('updated_at' => $now);
 
     if (!empty($outcome['ok'])) {

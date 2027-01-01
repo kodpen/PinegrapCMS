@@ -252,6 +252,7 @@ function workspace_change_said_test_writers()
 		'change_said_line.ws_change_said_beside'             => array(1, '$type'),
 		'changes.ws_change_apply'                            => array(4, '$type'),
 		'changes.ws_change_write_calendar_event'             => array(1, 'calendar_event'),
+		'assist_page_new.ws_change_write_page_publish'       => array(1, 'page'),
 		'changes.ws_change_write_erp_quote'                  => array(1, 'erp_quote invoice'),
 		'changes.ws_change_write_form'                       => array(2, 'form order'),
 		'changes.ws_change_write_order'                      => array(1, 'order product contact_group booking'),

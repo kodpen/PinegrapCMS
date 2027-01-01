@@ -209,6 +209,11 @@ function test_returns_without_goods_first_refund_beside_a_payment_by_hand()
 	pg_assert_same(array(true, array(array(3500, 'return'))), array($run['driver 3500']['ok'], $run['driver 3500']['refunds']));
 	pg_assert_true(in_array('commissions', $run['driver 3500']['followed'], true), 'the last of the order\'s money');
 	pg_assert_same(array(true, array(array(5000, 'return_manual'))), array($run['manual 5000']['ok'], $run['manual 5000']['refunds']), 'only recorded: as ever');
+
+	pg_assert_same(array(false, 'amount_exceeds', 'received', array()), array($run['credit 3501']['ok'], $run['credit 3501']['code'], $run['credit 3501']['status'], $run['credit 3501']['refunds']), 'no card is written');
+	pg_assert_contains('At most 35.00 can be given as store credit.', $run['credit 3501']['error']);
+	pg_assert_same(array(true, array(array(3500, 'return_credit'))), array($run['credit 3500']['ok'], $run['credit 3500']['refunds']));
+	pg_assert_true(in_array('commissions', $run['credit 3500']['followed'], true), 'the last of the order\'s money');
 }
 
 // A refund that gave less than the goods are worth is followed by one for the

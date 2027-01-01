@@ -638,6 +638,77 @@ function pg_import_redirect_add($import, $name, $destination)
 }
 
 /**
+ * Where a reader's own redirect item leads.
+ *
+ * @param array $data the item's data
+ * @return array|string as pg_import_redirect_destination(), the reason when there is none
+ */
+function pg_import_redirect_item_destination($data)
+{
+    if (!isset($data['product'])) {
+        return array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? '')));
+    }
+
+    $product_id = pg_import_redirect_woo_product((array) $data['product']);
+
+    return ($product_id > 0)
+        ? pg_import_redirect_destination('product', $product_id)
+        : lang('No WooCommerce products file imported here made its product. If such a file holds it, import that one first, then this one again.');
+}
+
+/**
+ * The product a WooCommerce products file made of a post of the WordPress
+ * export, 0 for none. Both number it by the post; as every shop counts from
+ * 1, the SKU or the name has to be the product's too. The rows that hold the
+ * number go 30 days after the import (pg_import_swept_kinds()): from then on
+ * the SKU alone tells it.
+ *
+ * @param array $asked key (the products file's source key), sku, name
+ * @return int
+ */
+function pg_import_redirect_woo_product($asked)
+{
+    $rows = (array) db_items("SELECT products.id, products.name, products.short_description
+        FROM import_items
+        JOIN imports ON imports.id = import_items.import_id
+        JOIN products ON products.id = import_items.item_id
+        WHERE import_items.kind = 'product' AND import_items.source_key = '" . e((string) ($asked['key'] ?? '')) . "'
+            AND imports.kind = 'woocommerce' AND imports.status <> 'undone'" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY import_items.id DESC");
+
+    foreach ($rows as $row) {
+        if (pg_import_redirect_is_product($row, (string) ($asked['sku'] ?? ''), (string) ($asked['name'] ?? ''))) {
+            return (int) $row['id'];
+        }
+    }
+
+    $sku = trim((string) ($asked['sku'] ?? ''));
+
+    return ($sku !== '')
+        ? (int) db_value("SELECT id FROM products WHERE name = '" . e($sku) . "'" . pg_catalog_bin_live_sql('products') . " ORDER BY id LIMIT 1")
+        : 0;
+}
+
+/**
+ * Whether a product is the one a post names: by its SKU, or by its name,
+ * which a variation follows with its options ("Tee - Blue"). Pure.
+ *
+ * @param array  $product name (its SKU) and short_description (its name)
+ * @param string $sku
+ * @param string $name
+ * @return bool
+ */
+function pg_import_redirect_is_product($product, $sku, $name)
+{
+    $sku = mb_strtolower(trim($sku));
+    $name = mb_strtolower(trim($name));
+    $has = mb_strtolower(trim((string) $product['short_description']));
+
+    return (($sku !== '') && ($sku === mb_strtolower(trim((string) $product['name']))))
+        || (($name !== '') && (($name === $has) || (strpos($has, $name . ' - ') === 0)));
+}
+
+/**
  * Why a reader's own redirect item is skipped, '' when it is written: the
  * reason the reader gave (data.error), such as a wildcard line. The check
  * asks the short link rules here too; the run asks them as it adds the link
@@ -656,17 +727,24 @@ function pg_import_precheck_redirect($item, $import = array())
         return $error;
     }
 
+    $destination = pg_import_redirect_item_destination($data);
+
+    if (is_string($destination)) {
+        return $destination;
+    }
+
     if (!function_exists('pg_short_link_redirects_ready') || !pg_short_link_redirects_ready()) {
         return lang('The database is not up to date.');
     }
 
-    return pg_import_redirect_problem(pg_import_redirect_name((string) ($data['from'] ?? '')), array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? ''))), $import['check']);
+    return pg_import_redirect_problem(pg_import_redirect_name((string) ($data['from'] ?? '')), $destination, $import['check']);
 }
 
 /**
  * A redirect item a reader hands over itself: data from (the old address)
- * and to (an address on this site); one the reader gave a reason against
- * (data.error) is skipped with it.
+ * and to (an address on this site) or product (a WooCommerce product, which
+ * another import made); one the reader gave a reason against (data.error) is
+ * skipped with it.
  *
  * @param array $item
  * @param array $import
@@ -685,8 +763,13 @@ function pg_import_write_redirect($item, $import)
     }
 
     $data = (array) ($item['data'] ?? array());
+    $destination = pg_import_redirect_item_destination($data);
 
-    return pg_import_redirect_add($import, pg_import_redirect_name((string) ($data['from'] ?? '')), array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? ''))));
+    if (is_string($destination)) {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => $destination);
+    }
+
+    return pg_import_redirect_add($import, pg_import_redirect_name((string) ($data['from'] ?? '')), $destination);
 }
 
 /**

@@ -2151,7 +2151,7 @@ function pg_require_current_schema()
         return;
     }
 
-    $is_background = (PHP_SAPI === 'cli')
+    $is_background = pg_command_line()
         || (strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest')
         || defined('API_USERNAME');
 

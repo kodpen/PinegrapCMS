@@ -303,12 +303,20 @@ function pg_commission_list_cancelled_badge($order_status)
  * The columns pg_commission_list_refunded_badge() reads, for a select that
  * joins orders; '' on a site whose orders keep no refunded amount yet.
  *
- * @param bool $ready whether orders has the refunded_amount column
+ * @param bool      $ready    whether orders has the refunded_amount column
+ * @param bool|null $invoices whether return invoices are kept; read when null
  * @return string
  */
-function pg_commission_order_refund_sql($ready)
+function pg_commission_order_refund_sql($ready, $invoices = null)
 {
-    return $ready ? ', orders.total AS order_total, orders.refunded_amount AS order_refunded, ' . pg_order_refund_cards_select_sql() : '';
+    if (!$ready) {
+        return '';
+    }
+
+    $invoices = ($invoices === null) ? (pg_schema_has('orders', 'erp_invoice_id') && pg_schema_has('erp_invoices', 'parent_invoice_id')) : $invoices;
+
+    return ', orders.total AS order_total, orders.refunded_amount AS order_refunded, ' . pg_order_refund_cards_select_sql()
+        . ($invoices ? ', ' . pg_order_erp_returned_amount_sql() . ' AS order_returned' : '');
 }
 
 /**
@@ -339,13 +347,15 @@ function pg_commission_list_first_order($record)
 
 /**
  * The badge of a commission whose order's money went back in full or in
- * part, by the payment or by gift cards, '' otherwise. A partial refund moves no commission, so whoever pays
- * it sees that the sale it was worked out on got smaller; the refund that
- * gives back the last of the money through Returns voids it
+ * part, by the payment or by gift cards, or whose goods were credited on a
+ * return invoice with no money given back (an order not paid yet), ''
+ * otherwise. A partial refund moves no commission, so whoever pays it sees
+ * that the sale it was worked out on got smaller; the refund that gives back
+ * the last of the money through Returns voids it
  * (pg_order_cancel_commissions()). A cancelled order has its own badge. Pure.
  *
  * @param array $record order_status, order_total, order_refunded (minor units),
- *                      gift_card_redeemed, gift_card_owed
+ *                      gift_card_redeemed, gift_card_owed, order_returned
  * @return string escaped
  */
 function pg_commission_list_refunded_badge($record)
@@ -357,11 +367,13 @@ function pg_commission_list_refunded_badge($record)
         'gift_card_owed' => $record['gift_card_owed'] ?? 0,
     ));
 
-    if (($refund === '') || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
+    $credited = ($refund === '') && ((int) ($record['order_returned'] ?? 0) > 0);
+
+    if ((($refund === '') && !$credited) || ((string) ($record['order_status'] ?? '') === 'cancelled')) {
         return '';
     }
 
-    $label = ($refund === 'refunded') ? lang('Refunded order') : lang('Partly refunded order');
+    $label = $credited ? lang('Order with a return invoice') : (($refund === 'refunded') ? lang('Refunded order') : lang('Partly refunded order'));
 
     return ' <span class="badge badge-subtle theme-warning border fw-light">' . h($label) . '</span>';
 }

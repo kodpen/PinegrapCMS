@@ -339,6 +339,8 @@ function pg_state_form_layout($cards, $buttons)
  */
 function pg_state_form_delete_counts($state_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+
     $result = db_q("SELECT COUNT(*) FROM verified_shipping_addresses WHERE state_id = ?", array((int) $state_id));
     $row = $result ? mysqli_fetch_row($result) : null;
     $zones = pg_zone_form_member_delete_counts('state', $state_id);

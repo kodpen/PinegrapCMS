@@ -23,7 +23,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 
 ## How does it wait?
 - `ws_step_run()` fills the texts, then `ws_step_ai_wait()`: one conditional UPDATE from running to waiting, `wait_key`/`effect` `ai:<own step id>`, no `wait_event`, `wake_at` = next look (an hour, never past the deadline), the filled prompt and text kept in `result.data` (`ws_step_ai_kept()`: cut to fit); announced as waiting.
-- `ws_step_ai_queue()` registers `ws_step_ai_flush()` at shutdown: `fastcgi_finish_request()`, `ignore_user_abort()`, at most 3 calls a request; `ws_step_ai_call()` settles only from `waiting` with its own key (done, the outcome, the declared values; the kept prompt is dropped).
+- `ws_step_ai_queue()` registers `ws_step_ai_flush()` at shutdown: `pg_finish_request()`, `ignore_user_abort()`, at most 3 calls a request; `ws_step_ai_call()` settles only from `waiting` with its own key (done, the outcome, the declared values; the kept prompt is dropped).
 - A failed call or unreadable answer stays waiting, its sentence saying why; earlier ones: `workspace-flows-ai-box-tries.md`. `ws_flow_step_recheck()` → `ws_step_ai_recheck()`: run ended → skipped; past `claimed_at + closes_in` → `ws_flow_step_fail()` (`workspace-flows-retry-waiting.md`); else queued again.
 
 ## Who reads what?
