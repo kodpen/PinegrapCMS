@@ -33,7 +33,7 @@ function test_calendar_form_card_prints_the_name_field()
 
 	pg_assert_contains('name="name"', $card, 'the name input');
 	pg_assert_contains('maxlength="100"', $card, 'names keep their 100 character limit');
-	pg_assert_contains('required="required"', $card, 'the name is required in the browser on both screens');
+	pg_assert_contains(' required ', $card, 'the name is required in the browser on both screens');
 	pg_assert_contains('value="Events &amp; &quot;Talks&quot;"', $card, 'the value is escaped');
 	pg_assert_true(strpos($card, 'invalid-feedback') === false, 'no fixed message beside the one liveform prints for a refused name');
 	pg_assert_contains('<span id="calendar_summary_name">Events &amp; &quot;Talks&quot;</span>', $card, 'the Summary repeats the escaped name');

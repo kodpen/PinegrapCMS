@@ -25,12 +25,12 @@ function translate_mail_link_page($html)
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_true((bool) preg_match("~preg_match_all\\('(/<.*?mailto:.*?/is)', \\\$content, \\\$email_links~", $source, $m), 'the page protects its mail links');
-	pg_assert_contains('\'<script id="software_email_link_script">software.output_email_link(\\\'\' . base64_encode(str_rot13($email_link[0])) . \'\\\')</script><noscript>\' . lang(\'You may enable JavaScript to see this email address.\') . \'</noscript>\'', $source, 'the replacement');
+	pg_assert_contains('\'<script>software.output_email_link(\\\'\' . base64_encode(str_rot13($email_link[0])) . \'\\\')</script><noscript>\' . lang(\'You may enable JavaScript to see this email address.\') . \'</noscript>\'', $source, 'the replacement');
 
 	preg_match_all(stripslashes($m[1]) === $m[1] ? $m[1] : str_replace("\\'", "'", $m[1]), $html, $links, PREG_SET_ORDER);
 
 	foreach ($links as $link) {
-		$html = str_replace($link[0], '<script id="software_email_link_script">software.output_email_link(\'' . base64_encode(str_rot13($link[0])) . '\')</script><noscript>' . lang('You may enable JavaScript to see this email address.') . '</noscript>', $html);
+		$html = str_replace($link[0], '<script>software.output_email_link(\'' . base64_encode(str_rot13($link[0])) . '\')</script><noscript>' . lang('You may enable JavaScript to see this email address.') . '</noscript>', $html);
 	}
 
 	return $html;
@@ -39,7 +39,7 @@ function translate_mail_link_page($html)
 // What a visitor's browser makes of the page.
 function translate_mail_link_seen($html)
 {
-	return preg_replace_callback('~<script id="software_email_link_script">software\.output_email_link\(\'([^\']*)\'\)</script><noscript>[^<]*</noscript>~', function ($m) {
+	return preg_replace_callback('~<script>software\.output_email_link\(\'([^\']*)\'\)</script><noscript>[^<]*</noscript>~', function ($m) {
 		return str_rot13(base64_decode($m[1]));
 	}, $html);
 }
@@ -150,12 +150,17 @@ function test_translate_mail_link_untouched_page_is_the_same()
 	$late = $page . '<aside><a href="mailto:chat@example.com">Chat</a></aside>';
 	pg_assert_same($late, pg_tr_mail_links_pass($late, $same, true));
 
+	// A page drawn before the script lost its id is opened and protected anew.
+	$before = str_replace('<script>software.output', '<script id="software_email_link_script">software.output', $page);
+	pg_assert_same(2, substr_count($before, ' id="'), 'both links of the old page');
+	pg_assert_same($page, pg_tr_mail_links_pass($before, $same, true));
+
 	// The same link protected in one place is never opened there.
 	$both = $page . '<a href="mailto:ö@example.com">Ünal</a>';
 	pg_assert_true(strpos(pg_tr_mail_links_pass($both, $same, true), 'mailto:ö') === false);
 
 	// A script of the same name with something else in it is left alone.
-	$other = '<script id="software_email_link_script">software.output_email_link(\'' . base64_encode(str_rot13('<b>x</b>')) . '\')</script><noscript>x</noscript>';
+	$other = '<script>software.output_email_link(\'' . base64_encode(str_rot13('<b>x</b>')) . '\')</script><noscript>x</noscript>';
 	pg_assert_same($other, pg_tr_mail_links_pass($other, $same, true));
 }
 

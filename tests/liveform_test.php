@@ -486,3 +486,55 @@ function test_liveform_prepare_does_not_search_the_page_for_every_tag()
 
 	pg_assert_false(strpos($body, 'str_replace($old_tag'));
 }
+
+// required is printed as a bare attribute, whatever a caller gives, and not
+// at all for an empty value.
+function test_liveform_required_is_a_bare_attribute()
+{
+	_test_liveform_with_session(function ($form) {
+		foreach (array('text', 'number', 'password', 'textarea', 'select', 'checkbox', 'radio', 'file') as $type) {
+			foreach (array(array('true', true), array('required', true), array(true, true), array(1, true), array('', false), array(false, false), array(null, false)) as $case) {
+				$field = array('type' => $type, 'name' => 'a', 'value' => '1', 'options' => array('x' => 'x'), 'required' => $case[0]);
+				$html = $form->output_field($field);
+
+				pg_assert_same($case[1] ? 1 : 0, preg_match_all('/<[^>]*\srequired(?=[\s>])/', $html), $type . ', ' . var_export($case[0], true));
+				pg_assert_false(strpos($html, 'required='), $type . ': no value');
+			}
+		}
+	});
+}
+
+// maxlength and size are for text: a number or a date field takes neither,
+// neither from a caller nor from what was set for the field of a layout.
+function test_liveform_number_field_takes_no_text_length()
+{
+	_test_liveform_with_session(function ($form) {
+		$field = array('name' => 'a', 'maxlength' => '2', 'size' => '3', 'min' => '0', 'max' => '18');
+
+		pg_assert_contains(' maxlength="2"', $form->output_field(array('type' => 'text') + $field), 'a text field');
+		pg_assert_contains(' size="3"', $form->output_field(array('type' => 'text') + $field), 'a text field');
+		$number = $form->output_field(array('type' => 'number') + $field);
+		pg_assert_same(0, preg_match('/\s(?:maxlength|size)=/', $number), 'a number field: ' . $number);
+		pg_assert_contains(' min="0" max="18"', $number, 'its bounds stay');
+
+		$form->set('answer', 'maxlength', 2);
+		$form->set('answer', 'required', true);
+		pg_assert_same('<input type="number" name="answer" required>', $form->prepare('<input type="number" name="answer">'));
+		pg_assert_same('<input type="text" name="answer" maxlength="2" required>', $form->prepare('<input type="text" name="answer">'));
+		pg_assert_same('<input name="answer" maxlength="2" required>', $form->prepare('<input name="answer">'), 'without a type it is a text field');
+		pg_assert_same('<input type="number" maxlength="5" name="answer" required>', $form->prepare('<input type="number" maxlength="5" name="answer">'), 'the layout\'s own stays');
+	});
+}
+
+function test_liveform_captcha_answer_box_is_a_valid_number_field()
+{
+	_test_liveform_with_session(function ($form) {
+		$box = pg_captcha_answer_box($form, 'captcha_submitted_answer');
+
+		pg_assert_same(0, preg_match('/\s(?:maxlength|size)=|required=/', $box), $box);
+		pg_assert_same(1, preg_match('/ min="0" max="18".* required[ >]/', $box), $box);
+		$place = pg_captcha_place_box($box);
+		pg_assert_contains(' data-pg-required', $place, 'a kept page asks later');
+		pg_assert_same(0, preg_match('/\srequired/', $place), $place);
+	});
+}
