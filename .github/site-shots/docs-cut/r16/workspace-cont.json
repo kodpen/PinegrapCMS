@@ -1,0 +1,108 @@
+{
+"slug": "workspace-cont",
+"meta": "",
+"ops": [
+{
+"op": "lead",
+"arg": [],
+"text": "Discussions beside a channel, channel templates, personal notes, work on a schedule, the AI assistants, notifications, the background job and the API of the Workspace. Channels, messages, tasks, planning, guests and the Workspace settings are on the [Workspace](/workspace) page."
+},
+{
+"op": "text",
+"old": "The writer of the message is told in their Inbox.",
+"new": "The writer of the message gets a notification."
+},
+{
+"op": "text",
+"old": "- <strong>In the sidebar</strong>: <strong>Discussions</strong> lists the open discussions you are in, with their unread counts.",
+"new": "- <strong>In the channel list</strong>: the discussions you are in hang under their channel, with their unread counts. Click the arrow on the channel's row to fold them away."
+},
+{
+"op": "text",
+"old": "The writing box works as in the channel, without scheduled actions.",
+"new": "The writing box works as in the channel."
+},
+{
+"op": "text",
+"old": "<strong>My Notes</strong> (in the sidebar under <strong>Work and planning</strong>) is everyone's own notebook:",
+"new": "<strong>My Notes</strong> (<strong>Notes</strong> in the Tools dock of the Workspace menu) is everyone's own notebook:"
+},
+{
+"op": "part-replace",
+"arg": [
+"notes-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"notes-list\">The note list</h3><p>The list on the left has two sections, <strong>My notes</strong> and <strong>Shared with me</strong>; click a heading to fold it. <strong>New note</strong> is on the toolbar, together with the search box, and the arrows beside <strong>New group</strong> sort the list by the last change, the name or the day a note was made.</p><p>A dot and a bold time mark a note <strong>Changed since you last opened it</strong>. A note where an assistant answered shows <strong>Claude answered</strong>, or that it is working on it. The list refreshes itself.</p><p>Right-click a note, or use its <strong>⋯</strong> button, to open, pin, lock, share, copy its link, download, print or delete it, and to take it to a channel. <strong>Make a channel</strong> opens a new channel with the note in it; <strong>Bring to a channel</strong> puts it into one you have. A note somebody shared with you has <strong>Leave the note</strong> in place of <strong>Delete</strong>.</p>",
+"ids": [
+"notes-list"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"notes-writing"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"notes-writing\">Writing a note</h3><p>A note has a <strong>Title</strong> and a body written like a document, in the same formatted box as the channels. It saves itself as you type. The toolbar has text formatting, three sizes of heading, lists, a quote and a divider line, then <strong>Checklist</strong>, <strong>Table</strong>, <strong>Calculation</strong>, <strong>Link</strong>, <strong>Code block</strong>, <strong>From elsewhere</strong>, <strong>Tag a person or a record</strong> and, when an assistant is connected, a button to ask it. <strong>More tools</strong> adds <strong>Attach a file</strong>, <strong>New canvas</strong>, <strong>Record a voice note</strong> and <strong>Emoji</strong>.</p><ul><li><span>Tables, calculations, checklists and code show in the note as they will read, with their values worked out; click one to edit it in its window. A line that ends with <code>=</code> shows its result.</span></li><li><span><code>#</code> tags a person or a record (a person tagged in a note is not notified). <code>@</code> in a note is only for the assistants: a line with <code>@Claude</code> or <code>@ai</code> is sent when you finish it with <code>Enter</code>, and the answer is written into the note under your request.</span></li><li><span>Attach files with the button or by dropping them on the note. They are kept in the File Manager, in the <strong>Workspace</strong> folder under <strong>Notes</strong>, in the note's own private folder. The people who can read the note (its owner, the people it is shared with and the members of channels it is shared in; in a public channel everyone in the team) can view that folder, but not change it. When a share ends, somebody leaves a channel or the note is deleted, that access ends; the files stay in the folder.</span></li><li><span>A note saved from a message (<strong>Save to my notes</strong>) shows whose message it came from and where, with <strong>Go to the message</strong>.</span></li></ul>",
+"ids": [
+"notes-writing"
+]
+},
+{
+"op": "text",
+"old": "They find the note under <strong>Shared with me</strong> and are told in their Inbox.",
+"new": "They find the note under <strong>Shared with me</strong> and get a notification."
+},
+{
+"op": "text",
+"old": "When somebody else changes a note, its owner and the people it is shared with are told in their Inbox and bell (not on their phones).",
+"new": "When somebody else changes a note, its owner and the people it is shared with are told in the bell (not on their phones)."
+},
+{
+"op": "text",
+"old": "- Open <strong>Connections</strong> in the Site Settings sidebar and click <strong>GitHub</strong>.",
+"new": "- Open <strong>Connections</strong> and click <strong>GitHub</strong>."
+},
+{
+"op": "section-replace",
+"arg": [
+"scheduled-actions"
+],
+"id": "scheduled-actions",
+"title": "Scheduled Actions",
+"html": "<section id=\"scheduled-actions\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Scheduled Actions</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>Scheduled actions are flows now. A flow does everything they did, such as posting a checklist at nine, sending a Monday summary of overdue invoices or checking every 15 minutes that the site answers, and you can see the whole job drawn as boxes. <a href=\"/flows\">Automation Flows</a> explains how to draw one. This section tells where your old scheduled actions are and how to build what they used to do.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"scheduled-actions-where\">Where they are now</h3><p>The update turned each scheduled action into a flow. They keep running; there is nothing for you to do.</p><ul><li><span><strong>In the flow list</strong> they stand among the other flows, with their start and next run, for example <em>Every working day 09:00</em>. Any staff member can change them on the canvas. The conditions, the follow-ups and the chains of the old form are boxes and arrows there.</span></li><li><span><strong>In the channel or note</strong> they were written in, the card stays. Staff see what it does and its last run on it, with <strong>Edit</strong> (opens the flow), <strong>Duplicate</strong> (makes a draft copy), <strong>Pause</strong> / <strong>Resume</strong>, <strong>Run now</strong>, <strong>History</strong> (runs from before the update included) and <strong>Cancel it</strong>. Other members see its name, its time and its state.</span></li><li><span><strong>Not converted</strong>: a few could not become flows, for example because something they used no longer exists. They wait at the end of the flow list under this heading and run as before. <strong>Edit</strong> tries the conversion again.</span></li></ul><p>A message you wrote to be posted later isn't a flow. It is under <strong>Scheduled messages</strong> (<a href=\"/workspace#messages-scheduled\">Sending a message later</a>).</p><h3 class=\"text-xl mt-9 mb-3\" id=\"scheduled-actions-form\">Putting a job on a schedule</h3><ol><li><span>Open <strong>Flows</strong> in the Tools dock and click <strong>New flow</strong>, or choose <strong>New flow</strong> in the <strong>+</strong> menu of a channel's writing box; then the canvas opens over the channel.</span></li><li><span>Give it the start box <strong>At a time</strong> and set the <strong>First day</strong>, the <strong>Time</strong> and the <strong>Repeat</strong>: once, every few minutes, every hour, every day, every working day (weekends and holidays are skipped), every week, every month or every year. A last day is optional.</span></li><li><span>Add what it should do: <strong>Post a message</strong>, <strong>Send an e-mail</strong>, <strong>Let people know</strong>, <strong>Open a task without waiting</strong>, <strong>Change a record</strong>, <strong>Send a summary of counts</strong>, <strong>Check a web address</strong>, <strong>Ask for approval</strong> and the other boxes listed under <a href=\"/workspace-cont#flows-boxes\">Boxes</a>.</span></li><li><span>Draw an arrow from <strong>Failed</strong> to a box that tells you, if the job matters.</span></li><li><span>Press <strong>Publish</strong>. Nothing runs before that.</span></li></ol><p>The template <strong>Message to a channel at a time</strong> has the first two boxes ready. <strong>Run now</strong> on the canvas tries a published flow without waiting for its time.</p><p>Texts can hold values that are filled in when the flow runs: press <strong>Add value</strong> beside a field to choose one. Words of the old form such as <code>{{date}}</code>, <code>{{weekday}}</code>, <code>{{name}}</code> and <code>{{count:tasks_overdue}}</code> still work in flows that came from a scheduled action.</p><p>A flow runs with its owner's rights as they are at that moment. It can be started at most 60 times an hour.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"scheduled-actions-sentence\">In a sentence</h4><p>Write to <code>@ai</code> in a channel what should happen and when: <em>\"@ai every Monday at 9:00 e-mail each person their overdue tasks\"</em>. Pinegrap AI drafts the flow and leaves a card under its answer, with anything your sentence left open. Nothing runs until you press <strong>Open as a flow</strong> on the card, look it over and publish it. <strong>New flow › Draft it with the assistant</strong> does the same.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"scheduled-actions-stale\">Reminders for stale work</h4><p>The box <strong>E-mail people their tasks</strong> can be narrowed to tasks nobody has changed or written a note on for a week or more. Start it weekly and each person gets a list of their own stalled work. To ask a channel one question on a schedule, use the box <strong>Ask for a check-in</strong> (<a href=\"/workspace#channels-checkins\">Check-ins</a>).</p><h4 class=\"text-lg mt-7 mb-2\" id=\"scheduled-actions-morning\">Morning summary by e-mail</h4><p>The template <strong>Morning summary by e-mail</strong> sends you a mail at 08:30 every working day, with your tasks due this week and what you missed. Add other people to the box and each of them gets their own.</p><p>It is the box <strong>E-mail people their tasks</strong> with two switches on:</p><ul><li><span><strong>Also what each person has not read yet</strong>: unread messages, decisions and customer messages, channel by channel, and what waits for the person. Somebody with no tasks still gets the mail if they missed something. Muted channels are left out.</span></li><li><span><strong>Pinegrap AI puts what they missed into a few sentences</strong>: the mail opens with a short summary. Only channels open to Pinegrap AI are sent to it; the others stay in the counted list. The summary is written when the site's general job runs the flow. Started by hand, the mail goes without it.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"scheduled-actions-triggers\">When somebody joins, when something happens</h3><p>A clock isn't the only thing that can start a flow. The start box <strong>When somebody joins a channel</strong> runs once for each newcomer, and a welcome message is the usual use. <strong>When something happens</strong> listens to about 90 events of the shop, the forms, the contacts, the accounting and the Workspace: a new order, a product running low, a submitted form, a task moved to another status, an approval request settled, a message from a guest. Most can be narrowed to one channel, one form or one status.</p><p>A visitor's page never waits for this. The event is noted, and the flow starts within about a minute. It starts only for records its owner may see.</p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Note:</strong> A record tag shows each member only what they may see. Values written out as text, such as a customer's name, an amount or the fields of a form, can be read by everybody in the channel.</p></div><h3 class=\"text-xl mt-9 mb-3\" id=\"scheduled-actions-running\">When they run</h3><p>An open Workspace screen starts a due flow within seconds. Otherwise the general scheduled job (<code>job.php</code>) does, so for flows to start on the minute it has to run every minute on the server (<a href=\"/system#cron\">Scheduled Jobs</a>). If a flow fails, its owner gets a notification, by the bell and on the phone. A flow that came from a repeating scheduled action still writes to its channel only when its result changes, so a site check writes one line when the site goes down and one when it is back.</p></section>"
+},
+{
+"op": "text",
+"old": "<strong>New flow</strong> opens an empty canvas, with <strong>Start from a template</strong> and <strong>Describe it to AI</strong>, which drafts a flow from one sentence.",
+"new": "<strong>New flow</strong> asks how to begin: with an <strong>Empty canvas</strong>, with <strong>Draft it with the assistant</strong>, which draws a draft from one sentence, or with one of the <strong>Templates</strong>."
+},
+{
+"op": "text",
+"old": "A task handed to an assistant is answered in the task window, not in a channel",
+"new": "A task handed to an assistant is answered in the task, not in a channel"
+},
+{
+"op": "section-intro",
+"arg": [
+"workspace-notifications"
+],
+"html": "<p>What the Workspace tells a person is kept per person: nobody else sees it.</p><ul><li><span><strong>The bell</strong> at the top of the panel holds it all: mentions, replies, tasks given to you, your tasks finished by somebody else, a waiting task of yours that can start, being added to a channel, a discussion started about your message, notes written on your tasks, task reminders, overdue tasks, approval requests (asked, settled and reminded), read receipt reminders, notes shared with you or changed, answers of the assistants, guest messages, scheduled messages that could not be posted, and what your flows tell you. See <a href=\"/workspace#overview-inbox\">Notifications</a>.</span></li><li><span><strong>The place it happened</strong>: the same notification is counted on the channel's or discussion's row in the Workspace menu, or on the tile of the tool it is about. Open the channel or the task and it is read in both places, and a device notification still waiting for it is not sent.</span></li><li><span><strong>Your phone or browser</strong>: if you have allowed push notifications on a device (see <a href=\"/system\">System</a>), the items reach that device too. A mention waits a moment first: if you read it on screen as it arrives, no banner is sent. Changes to notes do not wake your phone, and <a href=\"/workspace#channels-quiet-hours\">quiet hours</a> hold everything back until they end.</span></li><li><span><strong>E-mail</strong>: the Workspace sends e-mail only for task reminders and for flows with an e-mail box. A task reminder also reaches the notifications, so somebody without an e-mail address still gets it.</span></li></ul><p>Reactions never notify anybody. <strong>Never</strong> in a channel's menu mutes that channel (see <a href=\"/workspace#channels-menu\">The channel menu</a>).</p><p>Team members can also write to each other in the panel's <a href=\"/chat\">live chat</a> (<strong>Send a direct message</strong> in a person's menu). Those conversations are listed under <strong>Chats</strong> in the Workspace menu.</p>",
+"ids": []
+},
+{
+"op": "text",
+"old": "- runs the scheduled actions whose time has come, posts the scheduled messages that are due and starts the actions waiting for a site event,",
+"new": "- starts the flows whose time has come and those waiting for an event, and posts the scheduled messages that are due,"
+},
+{
+"op": "text",
+"old": "Scheduled actions and task reminders do not depend on it:",
+"new": "Flows and task reminders do not depend on it:"
+},
+{
+"op": "text",
+"old": "open channels run due scheduled actions, and the general job runs due scheduled actions and sends task reminders on every one of its runs.",
+"new": "open channels start due flows, and the general job starts due flows and sends task reminders on every one of its runs."
+}
+]
+}

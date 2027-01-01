@@ -1,0 +1,21 @@
+{
+"slug": "flows",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "- <strong>Start from a template</strong> opens the gallery: about seventy ready flows for the team, the site and sales.",
+"new": "- <strong>Templates</strong>: about seventy ready flows for the team, the site and sales."
+},
+{
+"op": "text",
+"old": "- <strong>Describe it to AI</strong> drafts a flow from a sentence.",
+"new": "- <strong>Draft it with the assistant</strong> draws a flow from a sentence."
+},
+{
+"op": "text",
+"old": "- <strong>An empty canvas</strong>, with a start box waiting for a choice.",
+"new": "- <strong>Empty canvas</strong>: you add the boxes yourself."
+}
+]
+}

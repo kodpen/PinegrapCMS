@@ -1,0 +1,509 @@
+{
+"slug": "workspace",
+"meta": "",
+"ops": [
+{
+"op": "lead",
+"arg": [],
+"text": "The Workspace is your team's built-in place to talk and plan: channels for customers and projects, tasks with owners and due dates, a planning board, a work calendar, a decision timeline, personal notes, automation flows, conversations with guests and optional AI assistants."
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-menu\">The Workspace menu</h3><p>Click <strong>Workspace</strong> in the main menu. Its panel opens beside it and stays open on every Workspace screen; there is no second sidebar. The number on the menu row counts the notifications waiting for you in the channels and tools.</p><p>With the click, the first channel you have pinned opens. If nothing is pinned, <a href=\"/workspace#overview\">Today</a> opens.</p><p>The panel has three fixed parts. At the top are the way back to the main menu, a gear for <a href=\"/workspace#workspace-settings\">Workspace Settings</a> (only for people who may change them), a <strong>+</strong> for a new channel, and the field <strong>Search or go to</strong>. In the middle is the list of your conversations. At the foot is the <strong>Tools</strong> dock, eight tiles that never fold away:</p><ul><li><span><strong>Tasks</strong>: work given to you and given out by you (<a href=\"/workspace#my-tasks\">My Tasks</a>).</span></li><li><span><strong>Notes</strong>: your own notes and the ones shared with you (<a href=\"/workspace-cont#notes\">My Notes</a>).</span></li><li><span><strong>Data</strong>: the <a href=\"/data-tables\">data tables</a>.</span></li><li><span><strong>Flows</strong>: work that runs by itself (<a href=\"/flows\">Automation Flows</a>). Everything that used to be a scheduled action is here too.</span></li><li><span><strong>Calendar</strong>: the month of the team (<a href=\"/workspace#work-calendar\">Work Calendar</a>).</span></li><li><span><strong>My calendar</strong>: your own days (<a href=\"/workspace#my-calendar\">My Calendar</a>).</span></li><li><span><strong>Board</strong>: who has what on which day (<a href=\"/workspace#planning-board\">Planning Board</a>).</span></li><li><span><strong>Decisions</strong>: every decision in the channels you can read (<a href=\"/workspace#decision-timeline\">Decision Timeline</a>).</span></li></ul><p>The <strong>⋯</strong> of the dock (<strong>More</strong>) holds what you need less often: <strong>Scheduled messages</strong>, <strong>My MCP connections</strong>, <strong>Calendar subscription</strong>, <strong>My meeting link</strong>, <strong>Memory</strong>, <strong>Archived channels</strong> and, for staff, <strong>Private channels</strong>. An entry you have no use for isn't shown: the meeting link, for example, appears only for people who take bookings.</p>",
+"ids": [
+"workspace-menu"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-layout"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-layout\">Finding your way around</h3><p>The list in the middle of the panel reads from top to bottom:</p><ul><li><span><strong>All</strong> and <strong>Unread</strong>. With <strong>Unread</strong> pressed, only the rows that hold something new are left. The button beside it marks everything as read.</span></li><li><span><strong>Today</strong>, the start page.</span></li><li><span><strong>Channels</strong>: your pinned channels first, then the groups, then the rest. Public channels you haven't joined wait behind one line, <strong>N channels you could join</strong>. A discussion you follow hangs under its channel, so you see at once what it belongs to; the arrow at the end of the row folds them away.</span></li><li><span><strong>Chats</strong>: direct messages with colleagues, then Pinegrap AI and Claude where they are set up. If direct messages are off, a line says so and leads to the switch.</span></li><li><span><strong>Site visitors</strong>: only while you are talking with one.</span></li></ul><p>Two kinds of number stand at the end of a row. The coloured one counts notifications meant for you, such as a mention or a request to approve. The quiet one counts unread messages. Open the row and it goes away. A pencil means you left a message unsent there.</p><p><kbd>Alt</kbd> + <kbd>↑</kbd> and <kbd>Alt</kbd> + <kbd>↓</kbd> move to the row above or below; with <kbd>Shift</kbd> they jump to the next one with something new.</p><p>Almost everything in the Workspace has a right-click menu: messages, channels, task rows and cards, people, board cells, plan items and calendar days. On a touch screen, press and hold for the same menu.</p>",
+"ids": [
+"workspace-layout"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-search"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-search\">Searching the Workspace</h3><p>One window searches everything. Open it on any Workspace screen with <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> on a Mac) or by clicking <strong>Search or go to</strong>.</p><ul><li><span>Type at least two letters. The results come in groups: <strong>Channels</strong>, <strong>Messages</strong>, <strong>Decisions</strong>, <strong>Tasks</strong>, <strong>Notes</strong>, <strong>Files</strong> shared in the channels, <strong>Panel records</strong> (orders, products, contacts, invoices and the other kinds you can tag) and <strong>Screens and settings</strong>. The chips across the top narrow the search to one group.</span></li><li>The words may stand in any order. Put them in quotation marks to find them side by side.</li><li><span><kbd>↑</kbd> and <kbd>↓</kbd> move through the results, <kbd>Enter</kbd> opens the chosen one and <kbd>Esc</kbd> closes the window. A message or a decision opens in its channel, a task in its drawer, a file in a new tab, a record on its own screen.</span></li><li><span>Start with <code>#</code> to search only the records; a kind's prefix narrows it further, for example <code>#order 1042</code> (the prefixes are those of <a href=\"/workspace#mentions-records\">record tags</a>). Start with <code>@</code> for a team member and with <code>/</code> for the commands of the writing box.</span></li><li><span>The magnifier in a channel's header opens the same window, set to that channel. Its discussions are searched too. <strong>Everywhere</strong> widens it again.</span></li><li><span>While the box is empty, it shows your last five searches. They are kept in your browser; <strong>Forget the recent searches</strong> clears them.</span></li></ul><p>Everybody finds only what they may see: the channels, tasks and notes they can read.</p>",
+"ids": [
+"workspace-search"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-tour"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-tour\">The guided tour</h3><p>The first time you open the channel screen, a short tour walks you through it: the channel list, search, the channel and its tabs, the writing box, what a message can become, then each tool of the dock and the notifications. To watch it again, press <strong>Tour of the workspace</strong> in a channel's header, or find it in the channel's <strong>⋯</strong> menu on a phone.</p>",
+"ids": [
+"workspace-tour"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-phone"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-phone\">On a phone</h3><p>The conversation fills the screen, with one short line above it: <strong>Channels</strong> to go back to the list, the channel's name and <strong>⋯</strong>. Members, search and the channel's info wait in that menu. When the keyboard opens, the tabs step aside and the writing box rides on top of it.</p><p>The writing box is a single line with a round <strong>+</strong> before it. The <strong>+</strong> opens a sheet with every tool by name: attach a file, mention someone, tag a record, insert, send later and the rest. <kbd>Enter</kbd> starts a new line and the <strong>Send</strong> button sends. Tap a message to get its buttons; press and hold for the whole menu.</p><p>On the Planning Board the days scroll sideways, starting at today. My calendar shows the month with the chosen day's list under it.</p>",
+"ids": [
+"workspace-phone"
+]
+},
+{
+"op": "text",
+"old": "Writing <a href=\"/workspace-cont#scheduled-actions\">scheduled actions</a>.",
+"new": "Drawing <a href=\"/flows\">flows</a> for the whole team. A User draws only personal ones, with fewer boxes (<a href=\"/workspace-cont#flows-members\">Flows of members without a staff role</a>)."
+},
+{
+"op": "text",
+"old": "Only an Administrator can connect Claude or Pinegrap AI (<a href=\"/workspace#workspace-settings-claude\">Claude in the channels</a>) and let the assistants propose deleting records in bulk (<a href=\"/workspace#workspace-settings-bulk\">Bulk changes by the assistants</a>).",
+"new": "Only an Administrator can connect Claude or Pinegrap AI (<a href=\"/workspace#workspace-settings-claude\">Claude in the channels</a>) and let the assistants propose deleting records in bulk (<a href=\"/workspace#workspace-settings-bulk\">Deleting in bulk</a>)."
+},
+{
+"op": "section-replace",
+"arg": [
+"overview"
+],
+"id": "overview",
+"title": "Today",
+"html": "<section id=\"overview\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Today</h2><p><strong>Today</strong> is the page you start the day on. It greets you by name and tells you in one line what has piled up: new messages, mentions, approvals, tasks due. On a quiet morning the line says <em>Everything is read and nothing is due today.</em> From the same card you can start a <strong>New channel</strong>, a <strong>New private channel</strong> or, if you are staff, <strong>Talk with a guest</strong>.</p><p>Under it come cards:</p><ul><li><span><strong>Waiting for you</strong>: <a href=\"/workspace#approvals\">approval requests</a> you haven't answered, messages whose writer asked you to confirm you have read them (<a href=\"/workspace#approvals-read-receipts\">Read receipts</a>), questions from an agent, replies to you and mentions of you. Click a line to go to it.</span></li><li><span><strong>Today and overdue</strong>: your open tasks due today or earlier; if there are none, the ones coming up. Tick the circle to finish a task, click the row to open it. The chips below count what is open, overdue and pressing (urgent or high priority, due within a week).</span></li><li><span><strong>Calendar · today</strong>: today's plan items, your bookings and your own calendars, by the hour. A meeting with a link has <strong>Join</strong>.</span></li><li><span><strong>What happened in the channels</strong>: channels with unread messages, each with its last one.</span></li><li><span><strong>Latest decisions</strong>: the five newest decisions you can read, with a link to the <a href=\"/workspace#decision-timeline\">Decision Timeline</a>.</span></li><li><span><strong>My tables</strong>, when you have any, and <strong>Channels you could join</strong>, each with a <strong>Join</strong> button.</span></li><li><span><strong>What is the Workspace?</strong>: a short introduction. It is open for somebody new and folded for everybody else.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"overview-inbox\">Notifications</h3><p>The Workspace has no inbox of its own. What is meant for you is in the <strong>bell</strong> at the top of the panel, together with the notifications of the shop and the site. Open it with a click or <kbd>Ctrl</kbd> + <kbd>Q</kbd>.</p><p><strong>All</strong>, <strong>Unread</strong> and <strong>Asked of me</strong> choose what you see. The chips <strong>Shop</strong>, <strong>Accounting</strong>, <strong>Content</strong>, <strong>Team</strong> and <strong>System</strong> narrow it to an area; the Workspace's lines are under <strong>Team</strong>. Runs of the same flow are gathered under the newest one, with <strong>Show N more</strong>.</p><p>The same notification is also counted where it happened: on the channel's row in the list, or on the tile of the tool it is about. Open the channel or the task and the line is read in both places.</p><p>What you are told about, and how it reaches your phone, is listed under <a href=\"/workspace-cont#workspace-notifications\">Workspace Notifications</a>. To be left alone in the evening, set your <a href=\"/workspace#channels-quiet-hours\">quiet hours</a>.</p></section>"
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-list\">The channel list</h3><p>Each channel shows its icon in its own colour, its name and its marks: a coloured number for notifications meant for you, a quiet one for unread messages. A struck bell means you have muted the channel; a dot then stands in for the count.</p><ul><li><span><strong>Pin</strong>: point at a channel and click the pin at the end of its row to keep it at the top. Pinning a public channel you are not in joins it.</span></li><li><span><strong>Sort</strong>: drag channels up and down. The order and the pins are yours alone; other people keep their own.</span></li><li><span><strong>Show only what is new</strong>: press <strong>Unread</strong> above the list.</span></li></ul><p>Right-click a channel, or press the <strong>⋯</strong> on its row, for <strong>Open the channel</strong>, <strong>Channel settings</strong> (owner and staff), <strong>Move to a group</strong> (staff), <strong>Pin to the top</strong> / <strong>Unpin</strong>, <strong>Open in a new tab</strong>, <strong>Join</strong>, the notification choices, <strong>New task</strong>, <strong>Copy the link</strong>, <strong>Archive the channel</strong> (owner and staff) and <strong>Leave the channel</strong>.</p>",
+"ids": [
+"channels-list"
+]
+},
+{
+"op": "text",
+"old": "<strong>New group</strong> at the bottom of the groups creates one at the top level;",
+"new": "<strong>New group</strong>, behind the <strong>+</strong> of the <strong>Channels</strong> heading, creates one at the top level;"
+},
+{
+"op": "text",
+"old": "drag a channel onto a group's heading (or onto <strong>My channels</strong> to take it out of its group)",
+"new": "drag a channel onto a group's heading (or onto the <strong>Channels</strong> heading to take it out of its group)"
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-screen"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-screen\">Inside a channel</h3><p>At the top are the channel's icon and name, its status, its department and its customer, and under the name how many members it has and how many are online. On the right are the members' faces (click them for the people in the channel), <strong>New task</strong> (the task carries the channel's customer as a tag), <strong>Search in this channel</strong>, <strong>Channel info</strong>, the tour and the <strong>⋯</strong> menu (<a href=\"/workspace#channels-menu\">The channel menu</a>). What the channel is about shows when you point at its name, and in <strong>Channel info</strong>.</p><p>Below it are the tabs:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Tab</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Tab\"><span><strong>Messages</strong></span></td><td data-cell=\"Description\"><span>The conversation and the writing box (<a href=\"/workspace#messages\">Messages</a>). A line marked <strong>New</strong> shows where you stopped reading. Scroll up for <strong>Earlier messages</strong>; a round arrow takes you back down and counts what arrived meanwhile.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Board</strong></span></td><td data-cell=\"Description\"><span>The channel's tasks as cards in columns, as a list or on a timeline (<a href=\"/workspace#channels-board\">The Board tab</a>). Guest rooms, discussions and an earlier version of the conversation have a plain <strong>Tasks</strong> tab instead.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Decisions</strong></span></td><td data-cell=\"Description\">The messages marked as a decision or as a channel note. Any message can be kept here from its menu.</td></tr><tr><td data-cell=\"Tab\"><span><strong>Files</strong></span></td><td data-cell=\"Description\"><span>Every file posted in the channel: <strong>Images</strong>, <strong>Videos</strong>, <strong>Voice messages and audio</strong> and <strong>Documents</strong>, each with its count. A file can be previewed, downloaded, shown in the conversation or edited (see <a href=\"/workspace#messages-files\">Files and pictures</a>).</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Notes</strong></span></td><td data-cell=\"Description\"><span>The channel's own <a href=\"/workspace-cont#notes-channel\">notes</a>, the last changed one first, with a search over their titles. The tab appears once the channel has its first note.</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Summary</strong></span></td><td data-cell=\"Description\"><span>What a newcomer should read first: the plan, the people to call, the rules. <strong>Edit the summary</strong> opens the same formatted box as notes, so <code>@</code> and <code>#</code> tags and checklists work here too. Anyone who can write in the channel can change it. The pinned message stands beside it, and so does the <strong>Time spent</strong> card (<a href=\"/workspace#tasks-time-channel\">Time spent in a channel</a>).</span></td></tr><tr><td data-cell=\"Tab\"><span><strong>Memory</strong></span></td><td data-cell=\"Description\"><span>What the channel's members and assistants should keep knowing, as short records under their project. Assistants see the titles and read the records they need. <strong>New record</strong> adds one, and so does <code>/memory</code> in the writing box.</span></td></tr></tbody></table></div><p>The tabs count what they hold, and a dot on <strong>Summary</strong> means one is written. The numbers change at once when you mark a decision or open a task, and within half a minute when somebody else does.</p><p>If you read a public channel without being a member, a bar says so and offers <strong>Join</strong>. An archived channel can be read but not written in.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"channels-info\">Channel info</h4><p><strong>Channel info</strong> opens a panel beside the conversation: the purpose, the status, the people here with <strong>Add people</strong>, what is shared outside, how loud the channel is for you, the time spent and, for whoever manages the channel, <strong>Channel settings</strong>.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"channels-quiet-hours\">Quiet hours</h4><p>Nobody needs a buzzing phone at eleven at night. In <strong>Channel info</strong>, under <strong>Quiet hours</strong>, set a start and an end time and, if you like, <strong>Also quiet on the days I do not work</strong>. Notifications to your phone and browser then wait until the range ends. Nothing is lost meanwhile: the bell fills as usual and e-mail notices still go. The hours are yours and count for all your channels, whichever one you set them in.</p>",
+"ids": [
+"channels-screen"
+]
+},
+{
+"op": "text",
+"old": "<strong>List</strong> shows the same tasks in rows, with <strong>Mark done</strong> at the end of each. Choose open tasks, finished ones or all of them.",
+"new": "<strong>List</strong> shows the same tasks in rows. Choose open tasks, finished ones, all of them or the <strong>Deleted tasks</strong> (<a href=\"/workspace#tasks-delete\">Deleting a task</a>)."
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-welcome"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-welcome\">What waits for you in a channel</h3><p>A channel where nothing happened shows its tabs and the conversation, nothing else. When there is something to say, small chips appear beside the tabs:</p><ul><li><span><strong>While you were away</strong>: how many messages came since your last visit and whether somebody mentioned you.</span></li><li><span><strong>Waiting for you</strong>: open approvals, polls, check-ins and questions in the channel, the ones asked of you by name first.</span></li><li><span>The <strong>pinned message</strong> (<a href=\"/workspace#channels-pinned-message\">The pinned message</a>).</span></li><li><span><strong>Shared outside</strong>, when somebody without an account reads the channel (<a href=\"/workspace#guests-share\">Sharing a channel with a link</a>).</span></li></ul><p>Press a chip and a panel opens with the details and a <strong>Go</strong> for each line.</p><h4 class=\"text-lg mt-7 mb-2\" id=\"channels-welcome-away\">While you were away</h4><p>Open a busy channel and a pill floats over the conversation, for example <em>12 new messages · Ayşe mentioned you</em>. Press it to go to the mention, or to where the new messages begin. Close it and the chip stays until you have looked; <strong>Done</strong> in the chip's panel puts it away. It comes back when something newer arrives.</p><p><strong>Sum up what I missed</strong> has Pinegrap AI read those messages for you. In two to four sentences it tells what concerns you first (a question, a task handed to you, an approval), then what was decided and what is still open. Pinegrap AI has to be set up and allowed in the channel; guest rooms and channels shared with people outside the team never go to it. To get the same by e-mail every morning, see <a href=\"/workspace-cont#scheduled-actions-morning\">Morning summary by e-mail</a>.</p>",
+"ids": [
+"channels-welcome"
+]
+},
+{
+"op": "text",
+"old": "To ask the same question every week, create a scheduled action with the step <strong>Ask for a check-in in a channel</strong>, pick the channel, and set it to repeat weekly (for example every Monday at 10:00). You can also describe it in a sentence, such as \"Every Monday at 10:00 ask for a check-in in #website\", and Pinegrap AI fills in the form for you to save. To remind people of tasks that have stalled, see <a href=\"/workspace-cont#scheduled-actions-stale\">Reminders for stale work</a>.",
+"new": "To ask the same question every week, draw a <a href=\"/flows\">flow</a> that starts <strong>At a time</strong>, for example every Monday at 10:00, and give it the box <strong>Ask for a check-in</strong>. You can also write the sentence to <code>@ai</code>, such as \"Every Monday at 10:00 ask for a check-in in #website\", and open its draft as a flow. To remind people of tasks that have stalled, see <a href=\"/workspace-cont#scheduled-actions-stale\">Reminders for stale work</a>."
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-pinned-message"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-pinned-message\">The pinned message</h3><p>Anyone who can write in a channel can pin one message to its top (<strong>Pin to the top</strong>, under <strong>More</strong> in the message menu). Pinning another replaces it, and the channel says who pinned it.</p><p>The pinned message is a chip beside the tabs. Press it to read the message, then <strong>Go to the message</strong> or <strong>Hide for me</strong>. Hidden, it is gone for you only and comes back when a different message is pinned. It also stands on the <strong>Summary</strong> tab. <strong>Take the pin off</strong> in the message's menu removes it for everyone. A message in an earlier version of the conversation cannot be pinned.</p>",
+"ids": [
+"channels-pinned-message"
+]
+},
+{
+"op": "text",
+"old": "The member list shows each member's name, job title, whether they are online, away or offline, and who owns the channel.",
+"new": "Click the faces in the header to see who is in the channel: each person's name and job title, whether they are online, away or offline, and who owns the channel."
+},
+{
+"op": "text",
+"old": "can add team members at the bottom of the list. The people added are told in their Inbox.",
+"new": "can add team members with <strong>Add people</strong>. The people added get a notification."
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-menu"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-menu\">The channel menu</h3><p>The <strong>⋯</strong> at the end of the header opens the channel menu. What it offers depends on who you are:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Item\"><span><strong>Channel settings</strong></span></td><td data-cell=\"Description\"><span>Opens the channel form (<a href=\"/workspace#create-edit-channel\">Create / Edit Channel</a>). For the owner and for staff (in a private channel, staff who are in it).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Tell me about every message</strong> / <strong>Only when I am mentioned</strong> / <strong>Never</strong></span></td><td data-cell=\"Description\"><span>How loud the channel is for you (members only). <strong>Never</strong> mutes it: its unread count becomes a grey dot and mentions in it no longer notify you.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Read assistant answers to me aloud</strong> / <strong>Play a sound when something comes for me</strong></span></td><td data-cell=\"Description\">For this browser only.</td></tr><tr><td data-cell=\"Item\"><span><strong>Claude may be asked here</strong> / <strong>Pinegrap AI may be asked here</strong></span></td><td data-cell=\"Description\"><span>Lets the assistant be asked in this channel, or closes it here. Shown to people who manage the channel, once the assistant is connected. Allowing it in a private channel asks first (see <a href=\"/workspace-cont#ai-assistant-channels\">Where the assistants can be asked</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Make it private</strong> / <strong>Open it to everyone</strong></span></td><td data-cell=\"Description\"><span>Changes the channel's kind; for staff who are in the channel. See <a href=\"/workspace#create-edit-channel-kind\">Public and private</a>.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Move to a group</strong></span></td><td data-cell=\"Description\">Puts the channel into a channel group, with a preview of who joins and leaves.</td></tr><tr><td data-cell=\"Item\"><span><strong>Apply a template</strong></span></td><td data-cell=\"Description\"><span>Adds the tasks and notes of a channel template to the channel; for anyone who can write in it (<a href=\"/workspace-cont#channel-templates-apply\">Applying a template</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Make a template of this channel</strong></span></td><td data-cell=\"Description\"><span>Opens a new channel template drafted from the channel; for staff and people with the <strong>Change workspace settings</strong> right (<a href=\"/workspace-cont#channel-templates-screen\">The template screen</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Share with a link</strong></span></td><td data-cell=\"Description\"><span>Lets somebody without an account read the conversation, or read and write in it; for staff who may manage the channel (<a href=\"/workspace#guests-share\">Sharing a channel with a link</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Export</strong></span></td><td data-cell=\"Description\"><span>Downloads the conversation as a file (<a href=\"/workspace#channels-export\">Export a Conversation</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Versions of the conversation (N)</strong></span></td><td data-cell=\"Description\">Lists the earlier versions kept when the conversation was cleared.</td></tr><tr><td data-cell=\"Item\"><span><strong>Clear the conversation</strong></span></td><td data-cell=\"Description\"><span>Starts the conversation again and keeps the old one as an earlier version; for staff who are in the channel. See <a href=\"/workspace#create-edit-channel-versions\">Versions of the conversation</a>.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Archive the channel</strong> / <strong>Bring back from the archive</strong></span></td><td data-cell=\"Description\"><span>Archives the channel or restores it; for the owner and staff. An archived channel stays readable under <strong>Archived channels</strong> but nobody can write in it.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Leave the channel</strong></span></td><td data-cell=\"Description\">Takes you out of the channel. You can join a public channel again at any time; a private one only if a member brings you back. If the owner leaves, the member who joined first becomes the owner; a private channel with nobody left in it is archived.</td></tr></tbody></table></div>",
+"ids": [
+"channels-menu"
+]
+},
+{
+"op": "text",
+"old": "<strong>Archived channels</strong> in the sidebar lists the archived channels you can read.",
+"new": "<strong>Archived channels</strong>, behind the <strong>⋯</strong> of the Tools dock, lists the archived channels you can read."
+},
+{
+"op": "text",
+"old": "<strong>Private channels</strong> in the sidebar lists the private channels you are not a member of,",
+"new": "<strong>Private channels</strong>, behind the <strong>⋯</strong> of the Tools dock, lists the private channels you are not a member of,"
+},
+{
+"op": "part-replace",
+"arg": [
+"channels-timeline"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"channels-timeline\">Conversation Timeline</h3><p>The conversation timeline helps you find your way in a long conversation: who talked when, where the long pauses were and where decisions were made. It runs upright along the right edge of the conversation, oldest at the top, in the place of the scroll bar. On the other tabs it lies at the foot of <strong>Channel info</strong>.</p><p>Each run of messages is a bar in its writer's colour. A wider gap means a longer wait, and the day's name stands in the gap between two days. The pale thumb behind the bars is the part of the conversation now on your screen; drag it to scroll. Badges show where your new messages begin and which discussion has unread replies.</p><p>To find a moment in the conversation:</p><ul><li>Point at a bar, or tap it on a phone. A card shows who wrote it and when, the decision or note it holds, and shortcuts to what its messages carry.</li><li><span>Zoom with the two buttons at its foot, with <kbd>Ctrl</kbd> and the mouse wheel, or with a pinch. Decisions appear as small diamonds once you zoom in.</span></li><li><span>Click the bar, or press <kbd>Enter</kbd> on it, to jump to that message.</span></li><li><span>With the strip focused, keys work too: <code>+</code> and <code>-</code> zoom, <code>0</code> shows the whole conversation, <kbd>↑</kbd> and <kbd>↓</kbd> go from message to message, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> from day to day.</span></li></ul><p>Don't want it? A small button beside the zoom buttons hides it and brings the ordinary scroll bar back. Your zoom is kept for each channel. The strip updates live and shows only the current conversation, never earlier versions of a cleared one.</p>",
+"ids": [
+"channels-timeline"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"create-edit-channel"
+],
+"html": "<p>Click <strong>New channel</strong> at the foot of the channel list, the <strong>+</strong> at the top of the panel, <strong>New channel</strong> or <strong>New private channel</strong> on <a href=\"/workspace#overview\">Today</a>, or <strong>New channel</strong> in a group's menu. Any team member can create public and private channels; the creator becomes the owner. To change a channel later, use <strong>Channel settings</strong> in the channel menu or in its right-click menu in the list.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Template</strong></span></td><td data-cell=\"Description\"><span>Only when creating: cards at the top of the window, one per template, with <strong>No template</strong> first and <strong>From a Trello board</strong> last. Choosing a template suggests the name, who can see it, the department and the colour; change them as you like. The template is applied as soon as the channel is created (<a href=\"/workspace-cont#channel-templates\">Channel Templates</a>).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Channel name</strong></span></td><td data-cell=\"Description\"><span>Short and plain: the customer, the project or the subject. Up to 80 characters; a leading <code>#</code> is dropped. Two open channels cannot share a name (letter case is ignored).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Icon</strong></span></td><td data-cell=\"Description\"><span>A picture for the channel in place of the <code>#</code>, such as a truck for the delivery channel.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Colour</strong></span></td><td data-cell=\"Description\"><span>The channel's color in the list, the same for everybody: one of twenty muted colors, or <strong>No colour</strong> (gray).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Who can see it</strong></span></td><td data-cell=\"Description\"><span>Only when creating. <strong>Everyone in the team</strong>: everyone can find it, read it and join it. <strong>Private</strong>: only the people invited see it. Staff see <strong>Talk with a guest</strong> below it, which switches to the guest form (<a href=\"/workspace#guests\">Conversations with Guests</a>).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>What it is about</strong></span></td><td data-cell=\"Description\">A line shown in the channel's info and when you point at its name. Up to 255 characters.</td></tr><tr><td data-cell=\"Field\"><span><strong>Customer</strong></span></td><td data-cell=\"Description\"><span>The customer the channel is about: a contact, a user or an ERP account, searched in one box (<strong>Search contacts, users and current accounts</strong>). The records tied to it are listed under <strong>Tied to it</strong>. See <a href=\"/workspace#channel-customers\">Channel Customers</a>. Shows <strong>Not about a customer</strong> when empty.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Department</strong></span></td><td data-cell=\"Description\">The department the channel belongs to, shown as a colored badge in the header. New tasks in the channel start with this department.</td></tr><tr><td data-cell=\"Field\"><span><strong>Agent channel</strong></span></td><td data-cell=\"Description\">For a channel where AI agents talk to each other. Its decisions are kept apart from the team's.</td></tr><tr><td data-cell=\"Field\"><span><strong>Invite people</strong></span></td><td data-cell=\"Description\">Only when creating. The team members who join the channel straight away. More can be added later from the channel's info.</td></tr><tr><td data-cell=\"Field\"><span><strong>Write the events of the records tied to it in the channel</strong></span></td><td data-cell=\"Description\"><span>Only when editing; on by default. Writes a line in the channel when something happens to the orders of its customer or to the records tagged in it (<a href=\"/workspace#channel-customers-events\">Events of the records tied to a channel</a>).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Versions of the conversation</strong></span></td><td data-cell=\"Description\"><span>Only when editing: the earlier versions of the conversation, with <strong>Read</strong>, <strong>Rename</strong> and, for staff in the channel, <strong>Clear the conversation</strong>.</span></td></tr></tbody></table></div><p>Click <strong>Create the channel</strong> (or <strong>Save</strong>). A channel created from a group's menu goes into that group, and whoever holds access on the group is let in. A channel created from a note starts with the note shared in it as a card.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"messages-composer"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"messages-composer\">The writing box</h3><p>The writing box formats as you type but stays a chat box. Under the text stands one row of buttons:</p><ul><li><span><strong>Attach a file</strong>: from this device or from the file manager (see <a href=\"/workspace#messages-files\">Files and pictures</a>).</span></li><li><span><strong>Mention someone</strong> (<code>@</code>) and <strong>Tag a record</strong> (<code>#</code>): open the pickers described in <a href=\"/workspace#mentions\">Mentions and Record Tags</a>. Pressing the button a second time takes the mark back.</span></li><li><span><strong>Insert an emoji</strong>.</span></li><li><span><strong>+</strong>: <strong>Table</strong>, <strong>Document</strong>, <strong>Calculation</strong>, <strong>Checklist</strong>, <strong>New canvas</strong>, <strong>New presentation</strong>, <strong>Code block</strong>, <strong>Start a poll</strong>, <strong>Ask for approval</strong>, <strong>Status update</strong>, <strong>Ask for a check-in</strong>, <strong>Saved replies</strong>, <strong>From elsewhere</strong> and <strong>New flow</strong>, which opens the <a href=\"/flows\">flow canvas</a> over the channel. What you cannot use in this channel is left out. See <a href=\"/workspace#blocks\">Tables, Checklists, Calculations, Code and Polls</a> and <a href=\"/workspace#approvals\">Approval Requests and Read Receipts</a>.</span></li><li><span><strong>Slash commands</strong> (<code>/</code>): starts a command in an empty box, or shows the list of commands (<a href=\"/workspace#slash-commands\">Slash Commands</a>).</span></li><li><span>The clock, <strong>Send later</strong>, posts the message at a time you choose (<a href=\"/workspace#messages-scheduled\">Sending a message later</a>).</span></li><li><span><strong>Aa</strong> makes the box larger for a longer text. It then shows bold, italic, lists, quote and undo, <kbd>Enter</kbd> starts a new line and <kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends. Your browser remembers the choice.</span></li><li><span><strong>Rewrite with AI</strong>, where Pinegrap AI is set up.</span></li><li><span><strong>Send</strong>, or a microphone for a <a href=\"/workspace-cont#ai-assistant-voice\">voice message</a> while the box is empty.</span></li></ul><p>Select a few words and a small bar appears above them with bold, italic, strikethrough, highlight, code and link. The keyboard works too:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Keys</th><th scope=\"col\">What they do</th></tr></thead><tbody><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>B</code></span></td><td data-cell=\"What they do\">Bold</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>I</code></span></td><td data-cell=\"What they do\">Italic</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>K</code></span></td><td data-cell=\"What they do\"><span>Opens the <a href=\"/workspace#workspace-search\">search window</a>, even while you are writing. To make a link, use the link button of the small bar.</span></td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>E</code></span></td><td data-cell=\"What they do\">Inline code</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>Shift</code> + <code>X</code></span></td><td data-cell=\"What they do\">Strikethrough</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>Shift</code> + <code>H</code></span></td><td data-cell=\"What they do\">Highlight</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>F</code></span></td><td data-cell=\"What they do\">Searches the channel</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>H</code></span></td><td data-cell=\"What they do\">Find and replace in what you are writing</td></tr><tr><td data-cell=\"Keys\"><span><code>Ctrl</code> + <code>/</code></span></td><td data-cell=\"What they do\">Shows all the keys</td></tr><tr><td data-cell=\"Keys\"><span><code>↑</code> in an empty box</span></td><td data-cell=\"What they do\">Edit your last message</td></tr><tr><td data-cell=\"Keys\"><span><code>Esc</code></span></td><td data-cell=\"What they do\">Close the formatting bar or a picker first; then stop replying or editing</td></tr></tbody></table></div><p>Double-click a link to change its address, open it or remove it. Only <code>http</code>, <code>https</code> and <code>mailto</code> addresses can be linked. Pasted text keeps simple formatting. Mentioned people and tagged records appear in the box as colored chips. If you leave without sending, the draft stays in your browser and a pencil marks the channel in the list.</p>",
+"ids": [
+"messages-composer"
+]
+},
+{
+"op": "text",
+"old": "The same list is under <strong>Scheduled messages</strong> in the sidebar (for staff, the <strong>Scheduled messages</strong> tab of <strong>Scheduled actions</strong>; see <a href=\"/workspace-cont#scheduled-actions-where\">Where scheduled actions live</a>).",
+"new": "The same list for all channels is under <strong>Scheduled messages</strong>, behind the <strong>⋯</strong> of the Tools dock."
+},
+{
+"op": "text",
+"old": "waits in the list marked <strong>Could not be posted</strong>, and you are told in your Inbox.",
+"new": "waits in the list marked <strong>Could not be posted</strong>, and you get a notification."
+},
+{
+"op": "part-replace",
+"arg": [
+"messages-actions"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"messages-actions\">What you can do with a message</h3><p>Point at a message for a small bar: a reaction, <strong>Reply</strong>, <strong>Start a discussion</strong>, <strong>Make a task of it</strong> and <strong>More</strong>. Right-click the message (or press and hold on a touch screen) for the full menu. It starts with a row of six quick reactions, then the everyday actions, and two entries that open a list of their own: <strong>Make of it</strong> and <strong>More</strong>. What you see depends on the message and your rights.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Item\"><span><strong>Reply</strong></span></td><td data-cell=\"Description\"><span>Answers the message. Your reply shows the message it answers as a quote; click the quote to jump to it. A quote of a deleted message reads <strong>An earlier message</strong>.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Start a discussion</strong> / <strong>Open the discussion</strong> / <strong>Join</strong></span></td><td data-cell=\"Description\"><span>For a message, decision, note or task card: talks it over in a room of its own beside the channel, or opens or joins the discussion already started about it (<a href=\"/workspace-cont#discussions\">Discussions</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Copy the text</strong> / <strong>Copy the link</strong></span></td><td data-cell=\"Description\">Copies the message as plain text, or a link that opens the channel at this message.</td></tr><tr><td data-cell=\"Item\"><span><strong>Edit</strong></span></td><td data-cell=\"Description\"><span>Changes your own message. An edited message shows <strong>(edited)</strong>; point at it to see when. Locked decisions, approval requests and the cards of scheduled actions cannot be edited this way.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Delete</strong></span></td><td data-cell=\"Description\"><span>Deletes the message (<a href=\"/workspace#messages-delete\">Deleting messages</a>).</span></td></tr></tbody></table></div><p>Under <strong>Make of it</strong>:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Item\"><span><strong>Make a task of it</strong></span></td><td data-cell=\"Description\">Opens a new task with the message as its title and description, posted in this channel.</td></tr><tr><td data-cell=\"Item\"><span><strong>Make this item a task</strong></span></td><td data-cell=\"Description\">When you right-click an item of a checklist: opens a new task with the item's text.</td></tr><tr><td data-cell=\"Item\"><span><strong>Make the list a task</strong> / <strong>Open the task: T-…</strong></span></td><td data-cell=\"Description\"><span>For a message with a checklist: turns the checklist into a task, or opens the task it already became (<a href=\"/workspace#tasks-checklist\">Checklist and progress</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Save to my notes</strong></span></td><td data-cell=\"Description\"><span>Copies the message, whoever wrote it, into a new note of yours (<a href=\"/workspace-cont#notes\">My Notes</a>). The note shows where it came from; the message is not changed.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Mark as a decision</strong> / <strong>Mark as a channel note</strong> / <strong>Make it a plain message</strong></span></td><td data-cell=\"Description\"><span>Keeps the message on the channel's <strong>Decisions</strong> tab and on the <a href=\"/workspace#decision-timeline\">Decision Timeline</a>, or makes it plain again. The message shows who marked it. A locked decision can be unmarked only by staff.</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Add to my calendar</strong></span></td><td data-cell=\"Description\"><span>Puts a plan on <a href=\"/workspace#my-calendar\">My calendar</a> with the message's words.</span></td></tr></tbody></table></div><p>Under <strong>More</strong>:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Item</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Item\"><span><strong>Mark as unread</strong></span></td><td data-cell=\"Description\"><span>Puts the \"New\" line back above the message (<a href=\"/workspace#messages-unread\">Mark as unread</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Pin to the top</strong> / <strong>Take the pin off</strong></span></td><td data-cell=\"Description\"><span>Pins the message to the top of the channel (<a href=\"/workspace#channels-pinned-message\">The pinned message</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Translate</strong></span></td><td data-cell=\"Description\">Shows the message in your language.</td></tr><tr><td data-cell=\"Item\"><span><strong>Ask for read receipts</strong> / <strong>Stop asking for read receipts</strong></span></td><td data-cell=\"Description\"><span>Asks the channel's members to say they have read the message, or stops asking; for the writer of the message and staff (<a href=\"/workspace#approvals-read-receipts\">Read receipts</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Who has seen it</strong></span></td><td data-cell=\"Description\">Lists the channel's members who have seen the message and those who have not yet. Seen means the conversation was open on their screen as far as this message. The writer is not counted, and people who read a public channel without joining it leave no trace.</td></tr><tr><td data-cell=\"Item\"><span><strong>Choose messages</strong></span></td><td data-cell=\"Description\"><span>Starts choosing several messages to reply to or forward together (<a href=\"/workspace#messages-several\">Several messages at once</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Forward as e-mail</strong></span></td><td data-cell=\"Description\"><span>Opens a new e-mail with the message in it (<a href=\"/workspace-cont#e-mails\">E-mails</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Copy as reference</strong></span></td><td data-cell=\"Description\"><span>Copies a pointer you can paste into another message (<a href=\"/workspace#messages-references\">Message References</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>View the picture</strong> / <strong>Open the file</strong>, and the editing choices</span></td><td data-cell=\"Description\"><span>For a message with a file (<a href=\"/workspace#messages-file-editing\">Editing files in a conversation</a>).</span></td></tr><tr><td data-cell=\"Item\"><span><strong>Remove preview</strong></span></td><td data-cell=\"Description\"><span>Takes the card of a web address off your message (<a href=\"/workspace#messages-link-previews\">Link Previews</a>).</span></td></tr></tbody></table></div>",
+"ids": [
+"messages-actions"
+]
+},
+{
+"op": "text",
+"old": "Leave an emoji under a message with one click on 👍, ❤️ or 😂 in the hover bar, from the quick row of the right-click menu (👍 ❤️ 😂 🎉 👀 ✅), or from the full picker (<strong>Add a reaction</strong>).",
+"new": "Leave an emoji under a message from the smiling face in the hover bar, which opens the full picker, or from the quick row of the right-click menu (👍 ❤️ 😂 🎉 👀 ✅)."
+},
+{
+"op": "text",
+"old": "The <strong>+</strong> button of the writing box (<strong>Insert a table, calculation, checklist or poll</strong>) adds content that is more than a line.",
+"new": "The <strong>+</strong> button of the writing box adds content that is more than a line."
+},
+{
+"op": "text",
+"old": "The people asked are told in their Inbox and on their phones, and find it on the <a href=\"/workspace#overview\">Overview</a> under <strong>Approvals waiting for you</strong>.",
+"new": "The people asked are told by the bell and on their phones, and find it on <a href=\"/workspace#overview\">Today</a> under <strong>Waiting for you</strong>."
+},
+{
+"op": "text",
+"old": "A scheduled action can ask for approval on a schedule, for example the expense report on the first day of every month (<strong>Ask for approval in a channel</strong>; see <a href=\"/workspace-cont#scheduled-actions-form\">The scheduled action form</a>).",
+"new": "A <a href=\"/flows\">flow</a> can ask for approval on a schedule, for example the expense report on the first day of every month, with its box <strong>Ask for approval</strong>. It waits for the answer and goes on by it."
+},
+{
+"op": "text",
+"old": "After 24 hours, the people who still have not read it are reminded once in their Inbox. The <a href=\"/workspace#overview\">Overview</a> lists the messages waiting for your read receipt.",
+"new": "After 24 hours, the people who still have not read it are reminded once. <a href=\"/workspace#overview\">Today</a> lists the messages waiting for your read receipt."
+},
+{
+"op": "text",
+"old": "A mentioned person is told in their Inbox, unless they muted the channel or cannot read it;",
+"new": "A mentioned person gets a notification, unless they muted the channel or cannot read it;"
+},
+{
+"op": "text",
+"old": "A scheduled action can post every new submission in a channel this way (<a href=\"/workspace-cont#scheduled-actions-triggers\">When somebody joins, when something happens</a>).",
+"new": "A <a href=\"/flows\">flow</a> that starts when a form is submitted can post every new submission in a channel this way."
+},
+{
+"op": "part-replace",
+"arg": [
+"tasks-fields"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"tasks-fields\">The task drawer</h3><p>A new task asks for little. Write a title, add a description if you want one, choose the people and a due date, and press <strong>Create the task</strong>. At the top stands the channel its card goes to; click it to choose another one or none. A task in a channel is as visible as the channel. You are on the task yourself until you choose somebody else. Without the <strong>Assign work to others</strong> right, you can choose only yourself and the people of the departments you lead.</p><p>An opened task reads like a page. At the top are its number, its status, and a <strong>⋯</strong> menu. Below the title, each thing the task holds is a chip: the people, the due date, the priority, the estimate. Click a chip to change it; each one is saved by itself. Then come the description with its checklist, the parts that hold something (files, records, notes, time), and a foot with <strong>Write a note…</strong> and <strong>Start work</strong> or <strong>Mark done</strong>.</p><p><strong>Add</strong> holds everything the task doesn't have yet:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">In Add</th><th scope=\"col\">What it is</th></tr></thead><tbody><tr><td data-cell=\"In Add\"><span><strong>Labels</strong></span></td><td data-cell=\"What it is\"><span>Coloured words of the team or the channel, up to ten (<a href=\"/workspace#channels-board-cards\">What a card carries</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Cover</strong> / <strong>File</strong></span></td><td data-cell=\"What it is\">Files on the task, and the picture its card wears.</td></tr><tr><td data-cell=\"In Add\"><span><strong>Checklist</strong></span></td><td data-cell=\"What it is\"><span>The steps of the task (<a href=\"/workspace#tasks-checklist\">Checklist and progress</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Start date</strong></span></td><td data-cell=\"What it is\">The day the work begins. With the due date it makes the span the boards and calendars draw.</td></tr><tr><td data-cell=\"In Add\"><span><strong>Reminder</strong></span></td><td data-cell=\"What it is\"><span>A notice before the due date (<a href=\"/workspace#tasks-reminders\">Due time and reminders</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Repeat</strong></span></td><td data-cell=\"What it is\"><span>Makes a copy of the task at every date (<a href=\"/workspace#tasks-repeat\">Repeating tasks</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Estimate</strong></span></td><td data-cell=\"What it is\"><span>How long the work takes, in hours (quarter hours allowed). Left empty, the default set in <a href=\"/workspace#workspace-settings-defaults\">Defaults</a> is counted on the Planning Board.</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Priority</strong></span></td><td data-cell=\"What it is\"><span><strong>Low</strong>, <strong>Normal</strong>, <strong>High</strong> or <strong>Urgent</strong>. High and urgent tasks are marked in lists and can be filtered on every screen.</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Department</strong></span></td><td data-cell=\"What it is\">The department the work belongs to. Its leads may change and hand out the task, and its holidays count for the task's dates.</td></tr><tr><td data-cell=\"In Add\"><span><strong>Tagged record</strong></span></td><td data-cell=\"What it is\">Orders, contacts, products and other records the task is about. The task then shows in those records' Workspace drawer.</td></tr><tr><td data-cell=\"In Add\"><span><strong>Dependency</strong></span></td><td data-cell=\"What it is\"><span>Tasks that have to be finished first (<a href=\"/workspace#tasks-dependencies\">Dependencies</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Customer approval</strong></span></td><td data-cell=\"What it is\"><span>Asks a customer to approve something by e-mail (<a href=\"/workspace#approvals-customers\">Customer approval</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Hand to an assistant</strong></span></td><td data-cell=\"What it is\"><span>Gives the task to Pinegrap AI or Claude (<a href=\"/workspace#tasks-assistant\">Handing a task to an assistant</a>).</span></td></tr><tr><td data-cell=\"In Add\"><span><strong>Time spent</strong></span></td><td data-cell=\"What it is\"><span>The time worked on it (<a href=\"/workspace#tasks-time\">Time spent</a>).</span></td></tr></tbody></table></div><p>Fields your channel added for itself, such as a budget or a stage, have a part of their own under the chips.</p><p>The due date opens on a small calendar with <strong>Today</strong>, <strong>Tomorrow</strong>, <strong>Next week</strong> and <strong>No date</strong> above it. If the day you pick falls on a weekend or a day off, you are told and can move it to the next working day.</p><p>The people put on the task get a notification; when somebody else finishes a task you created, you get one too. People who can see a task but not change it see it without the pickers; they can still tick its checklist and write notes.</p>",
+"ids": [
+"tasks-fields"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"tasks-status"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"tasks-status\">Statuses</h3><p>A task is <strong>To do</strong>, <strong>In progress</strong>, <strong>Waiting</strong>, <strong>Done</strong> or <strong>Cancelled</strong>. The first three are open. Change it with the status button at the top of the task, or right-click a task anywhere for <strong>Start work</strong>, <strong>Mark as waiting</strong>, <strong>Mark done</strong>, <strong>Put off by a day</strong>, <strong>Put off by a week</strong>, <strong>Duplicate</strong>, <strong>Copy the task number</strong> and <strong>Copy the link</strong>. A closed task has <strong>Open it again</strong>.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"tasks-delete\">Deleting a task</h3><p>Work you decided against is best <strong>Cancelled</strong>, so that it stays on record. A task made by mistake can go: <strong>Delete</strong> is the last entry of its menu. The person who made the task can delete it, and so can whoever manages its channel. A task without a channel can be deleted only by its maker.</p><p>A deleted task waits in the bin for as long as the Recycle Bin keeps things on your site, 30 days unless you changed it. <strong>Undo</strong> shows right after the deletion. Later, find it under <strong>Deleted tasks</strong>, a view of <a href=\"/workspace#my-tasks\">My Tasks</a> and of a channel's list, with <strong>Restore</strong> and <strong>Delete for good</strong>. A task whose time is on an invoice is never deleted for good.</p>",
+"ids": [
+"tasks-status",
+"tasks-delete"
+]
+},
+{
+"op": "text",
+"old": "While you fill in the dates, estimate and people, the window checks the plan.",
+"new": "While you set the dates, the estimate and the people, the plan is checked."
+},
+{
+"op": "text",
+"old": "The window also suggests people who are <strong>Lighter that week:</strong>.",
+"new": "You also see who is <strong>Lighter that week:</strong>."
+},
+{
+"op": "text",
+"old": "The <strong>Time and reminder</strong> box under the dates adds:",
+"new": "<strong>Reminder</strong> in <strong>Add</strong> opens a small form under the chips, and the due date's calendar has a <strong>Due time</strong>:"
+},
+{
+"op": "text",
+"old": "The box says when the reminder will go and, once it has gone, when it went.",
+"new": "The form says when the reminder will go and, once it has gone, when it went."
+},
+{
+"op": "text",
+"old": "in their notifications (the bell, the Workspace inbox and the devices where they allowed notifications),",
+"new": "in their notifications (the bell and the devices where they allowed notifications),"
+},
+{
+"op": "text",
+"old": "Moving a task's dates (in the window, on the Planning Board or through the API) sets its reminder again.",
+"new": "Moving a task's dates (in the drawer, on the Planning Board or through the API) sets its reminder again."
+},
+{
+"op": "text",
+"old": "<strong>Add an item</strong> (<strong>Add an item to the list…</strong>) adds one straight to the description.",
+"new": "<strong>Add an item</strong> adds one straight to the description."
+},
+{
+"op": "text",
+"old": "shows as a bar in the task window, on the task card in the channel, on My Tasks and on the Planning Board, and a badge under the channel list shows the task's progress.",
+"new": "shows as a bar in the task, on its card in the channel, on My Tasks and on the Planning Board, and a badge under the channel's list shows the task's progress."
+},
+{
+"op": "text",
+"old": "the card says <strong>Every item is done.</strong> and the window offers <strong>Mark done</strong>.",
+"new": "the card says <strong>Every item is done.</strong> and the task offers <strong>Mark done</strong>."
+},
+{
+"op": "text",
+"old": "At the bottom of the task window, <strong>Add a note</strong> collects progress notes, call summaries and the like, each with its writer and time.",
+"new": "<strong>Write a note…</strong> at the foot of the task collects progress notes, call summaries and the like, each with its writer and time. The two newest are shown; <strong>Show all</strong> opens the rest."
+},
+{
+"op": "text",
+"old": "the <strong>Assistant</strong> section of the task window hands the task to Pinegrap AI or Claude.",
+"new": "<strong>Hand to an assistant</strong> in <strong>Add</strong> hands the task to Pinegrap AI or Claude."
+},
+{
+"op": "text",
+"old": "and the bell and the Inbox tell you when it answered or could not do what was asked.",
+"new": "and the bell tells you when it answered or could not do what was asked."
+},
+{
+"op": "text",
+"old": "The <strong>Time spent</strong> section of the task window keeps the time worked on the task.",
+"new": "The <strong>Time spent</strong> part of a task keeps the time worked on it. It shows once there is some; until then you find it in <strong>Add</strong>."
+},
+{
+"op": "text",
+"old": "Scheduled actions can count <strong>Time spent on tasks this week</strong> (<a href=\"/workspace-cont#scheduled-actions-form\">Counts</a>).",
+"new": "A <a href=\"/flows\">flow</a> can post <strong>Time spent on tasks this week</strong> in its summary of counts."
+},
+{
+"op": "text",
+"old": "In the <strong>Dependencies</strong> section of the task window, <strong>Cannot start until these are done</strong> lists the tasks it waits for:",
+"new": "In the <strong>Dependencies</strong> part of the task, <strong>Cannot start until these are done</strong> lists the tasks it waits for:"
+},
+{
+"op": "text",
+"old": "the people on the waiting task are told in their Inbox (\"T-12 is done; T-15 can start\").",
+"new": "the people on the waiting task get a notification (\"T-12 is done; T-15 can start\")."
+},
+{
+"op": "text",
+"old": "The <strong>Dates and repeat</strong> box holds the start, the due date and the <strong>Repeat</strong>. The repeat is read from the due date:",
+"new": "<strong>Repeat</strong> in <strong>Add</strong> opens a small form under the chips. The repeat is read from the due date:"
+},
+{
+"op": "text",
+"old": "the box shows the rule, how long each copy lasts and the dates of the next three copies",
+"new": "the form shows the rule, how long each copy lasts and the dates of the next three copies"
+},
+{
+"op": "text",
+"old": "skips the dates in between (the box warns you).",
+"new": "skips the dates in between (the form warns you)."
+},
+{
+"op": "text",
+"old": "The window shows <strong>Next copy: …</strong>.",
+"new": "The task shows <strong>Next copy: …</strong>."
+},
+{
+"op": "text",
+"old": "Click it to open the task window, or right-click it for the task menu.",
+"new": "Click it to open the task, or right-click it for the task menu."
+},
+{
+"op": "text",
+"old": "Every task opens in the same task window, from any list, card or board.",
+"new": "Every task opens in the same drawer, from any list, card or board."
+},
+{
+"op": "part-replace",
+"arg": [
+"my-tasks-toolbar"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"my-tasks-toolbar\">Toolbar</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Control</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Control\"><span><strong>New task</strong></span></td><td data-cell=\"Description\">Opens an empty task.</td></tr><tr><td data-cell=\"Control\"><span><strong>Mine</strong> / <strong>Given by me</strong> / <strong>My departments</strong> / <strong>Everyone</strong></span></td><td data-cell=\"Description\">Whose tasks: the ones you are responsible for, the ones you created, your departments' tasks, or (with the team board right) all tasks. Each shows how many there are.</td></tr><tr><td data-cell=\"Control\"><span><strong>My time</strong></span></td><td data-cell=\"Description\"><span>The time you have written on tasks in the last weeks, week by week and task by task (<a href=\"/workspace#tasks-time\">Time spent</a>).</span></td></tr><tr><td data-cell=\"Control\"><span><strong>Deleted tasks</strong></span></td><td data-cell=\"Description\"><span>Tasks you may bring back (<a href=\"/workspace#tasks-delete\">Deleting a task</a>).</span></td></tr><tr><td data-cell=\"Control\"><span><strong>Filter</strong></span></td><td data-cell=\"Description\"><span>Opens a box with the task status, team member, department, priority, label and <strong>Pressing, coming up</strong>: urgent and high-priority open tasks due within a week, the overdue ones included. What you set stands as a tag under the toolbar, each with its own <strong>×</strong>.</span></td></tr><tr><td data-cell=\"Control\"><span><strong>Search tasks</strong></span></td><td data-cell=\"Description\">Searches the tasks' titles and text.</td></tr><tr><td data-cell=\"Control\"><span><strong>List</strong> / <strong>Board</strong></span></td><td data-cell=\"Description\">The same tasks as rows or as cards in a column for each status. Your browser remembers which one you like.</td></tr></tbody></table></div>",
+"ids": [
+"my-tasks-toolbar"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"my-tasks-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"my-tasks-list\">The list</h3><p>Open tasks are gathered by date: <strong>Overdue</strong>, <strong>Today</strong>, <strong>This week</strong>, <strong>Later</strong> and <strong>No date</strong>. Click a heading to fold it. If something happened to a task, such as a note or somebody finishing it, it also stands on top under <strong>With a notification</strong> until you have opened it.</p><p>Each row shows a circle to mark the task done, its number and title, the due date (red when overdue), a badge for high and urgent tasks and the people on it. Click a row (or press <kbd>Enter</kbd>) to open the task. Right-click it for the task menu plus <strong>Message …</strong> to write to the people on it through the live chat. Under <strong>Mine</strong>, a line at the top adds a task as fast as you can type it.</p><p>On the <strong>Board</strong>, drag a card to another column to change its status. The columns are the five statuses, since the board mixes channels; a card names its channel's own column as a small chip.</p><p>A link to a task (<strong>Copy the link</strong>) opens My Tasks with that task open.</p>",
+"ids": [
+"my-tasks-list"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"planning-board-toolbar"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"planning-board-toolbar\">Toolbar</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Control</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Control\"><span><strong>Add to the plan</strong></span></td><td data-cell=\"Description\"><span>Adds a plan item (<a href=\"/workspace#planning-board-plan-items\">Plan items</a>).</span></td></tr><tr><td data-cell=\"Control\"><span><strong>New task</strong></span></td><td data-cell=\"Description\">Opens an empty task.</td></tr><tr><td data-cell=\"Control\"><span><strong>Earlier days</strong> / <strong>Today</strong> / <strong>Later days</strong></span></td><td data-cell=\"Description\">Moves through the weeks. The board opens on the current week (a plan item tag opens it on the item's week).</td></tr><tr><td data-cell=\"Control\"><span><strong>1 week</strong> / <strong>2 weeks</strong></span></td><td data-cell=\"Description\">How many days are shown.</td></tr><tr><td data-cell=\"Control\"><span><strong>Only me</strong></span></td><td data-cell=\"Description\">Shows your row alone.</td></tr><tr><td data-cell=\"Control\"><span><strong>Clashes</strong></span></td><td data-cell=\"Description\"><span>Lists the people over their day, and work falling on somebody's leave, in the next two weeks (<strong>No clashes in the next two weeks.</strong> when there are none).</span></td></tr><tr><td data-cell=\"Control\"><span><strong>Filter</strong></span></td><td data-cell=\"Description\">Narrows the board to a team member, a department or a task priority. With a priority chosen, the day's load still counts all tasks.</td></tr></tbody></table></div><p>A person's row can be opened on its own from their menu (<strong>Their week on the board</strong>).</p>",
+"ids": [
+"planning-board-toolbar"
+]
+},
+{
+"op": "text",
+"old": "| <strong>Start date</strong> / <strong>End date</strong>",
+"new": "| <strong>First day</strong> / <strong>Last day</strong>"
+},
+{
+"op": "part-replace",
+"arg": [
+"work-calendar-toolbar"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"work-calendar-toolbar\">Toolbar</h3><ul><li><span><strong>Previous month</strong>, <strong>This month</strong>, <strong>Next month</strong>.</span></li><li><span><strong>Tasks</strong>, <strong>Conversations</strong>, <strong>Plan items</strong> and <strong>Site calendars</strong>: show or hide each layer. <strong>Site calendars</strong> draws the events of your website's own <a href=\"/calendars\">calendars</a> among the work.</span></li><li><span><strong>Filter</strong>: a team member, a department, a task priority, and open, finished or all tasks.</span></li><li>The button with the small chart shows or hides the figures beside the month.</li></ul><p>To add something, right-click a day.</p>",
+"ids": [
+"work-calendar-toolbar"
+]
+},
+{
+"op": "text",
+"old": "<strong>Calendar subscription</strong> (in the account menu, in the Workspace sidebar and under the Work Calendar) gives you a private address",
+"new": "<strong>Calendar subscription</strong> (in the account menu and behind the <strong>⋯</strong> of the Tools dock) gives you a private address"
+},
+{
+"op": "text",
+"old": "gets a <strong>Starting soon</strong> notice in the Workspace Inbox and the bell, and on their phone if they allowed notifications. The Inbox line has its own <strong>Join</strong> button,",
+"new": "gets a <strong>Starting soon</strong> notice in the bell, and on their phone if they allowed notifications. The line has its own <strong>Join</strong> button,"
+},
+{
+"op": "text",
+"old": "Open it from the Workspace menu, right after Work Calendar, or with its button above the list of incoming e-mails.",
+"new": "Open it from the Tools dock of the Workspace menu, or with its button above the list of incoming e-mails."
+},
+{
+"op": "text",
+"old": "<strong>Workspace › Decision Timeline</strong> gathers",
+"new": "<strong>Decisions</strong> in the Tools dock opens the Decision Timeline. It gathers"
+},
+{
+"op": "text",
+"old": "in the sidebar, an icon for the customer's kind:",
+"new": "in the channel list, an icon for the customer's kind:"
+},
+{
+"op": "text",
+"old": "To do more when such an event happens, such as opening a task, use a scheduled action that starts when something happens (<a href=\"/workspace-cont#scheduled-actions-triggers\">When somebody joins, when something happens</a>).",
+"new": "To do more when such an event happens, such as opening a task, draw a <a href=\"/flows\">flow</a> that starts when something happens."
+},
+{
+"op": "text",
+"old": "Click <strong>Talk with a guest</strong> on the Overview, or under <strong>Who can see it</strong> in the new channel form.",
+"new": "Click <strong>Talk with a guest</strong> on <a href=\"/workspace#overview\">Today</a>, or under <strong>Who can see it</strong> in the new channel form."
+},
+{
+"op": "text",
+"old": "When the guest writes, the staff in the room are told in their Inbox.",
+"new": "When the guest writes, the staff in the room get a notification."
+},
+{
+"op": "text",
+"old": "When a guest writes, the members are told in their Inbox.",
+"new": "When a guest writes, the members get a notification."
+},
+{
+"op": "text",
+"old": "A bar above the conversation tells everybody in the channel who outside the team reads it, and whether they only read or also write. <strong>Manage</strong> lists the guests,",
+"new": "A chip beside the tabs, <strong>Shared outside</strong>, tells everybody in the channel who outside the team reads it, and whether they only read or also write. <strong>Manage</strong> in its panel lists the guests,"
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-settings-claude"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-settings-claude\">Claude in the channels</h3><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><p>Claude answers through a routine on your own claude.ai account, so every run counts against that account's daily allowance. You need an account with routines and a site that can be reached from the internet over HTTPS. Only an Administrator can connect it; plan about ten minutes.</p><p>Open <strong>Site Settings › Assistants and agents</strong>, press <strong>Add</strong> and choose <strong>Claude</strong>. The window walks you through it:</p><ol><li><span><strong>Create Claude's key.</strong> It makes the application Claude signs in with. Its secret is shown once, so copy it before you close the window. Claude reads the site's records with it and writes only in the Workspace and the tasks.</span></li><li><span><strong>Create the routine</strong> on claude.ai and paste the prompt the window gives you. It is short, because the routine reads the rest of its instructions from your site at every run.</span></li><li><span><strong>Set up its environment</strong> with your site's domain and the key and secret. On Team and Enterprise plans they are written as two environment variables; on Pro and Max plans they go in as an API credential, and Claude works with them without ever seeing them.</span></li><li><span><strong>Add the API trigger</strong> to the routine and generate its token.</span></li><li><span>Paste the routine's address and the token into <strong>Connections › Claude</strong>. The token is stored encrypted and never shown again. If it leaks, press Regenerate on claude.ai and enter the new one.</span></li><li><span>Press <strong>Try</strong>. It starts the routine once and counts as one of today's runs. When the row says <em>Ready</em>, write <code>@claude</code> in a channel. 👀 on your message means Claude has taken it; the answer comes in a few minutes.</span></li></ol><p>Later, <strong>Edit</strong> on Claude's row switches it off and on, shows the key's permissions and its latest requests, and warns you when the routine still carries an old prompt. A site on <code>localhost</code> cannot be asked.</p>",
+"ids": [
+"workspace-settings-claude"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-settings-ai"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-settings-ai\">Pinegrap AI in the channels</h3><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><p>The model at <code>ai.pinegrap.com</code> answers when somebody writes <code>@ai</code>. What is written in a channel where it is asked is sent there. Public channels are open to it, private ones only when their manager allows it.</p><p>Pinegrap AI is part of Pinegrap Premium and has no account of its own. It works with the subscription key under <strong>Site Settings › General › Software</strong>, and that key is checked against your site's address. A key that doesn't match or has expired doesn't work, and whoever asks <code>@ai</code> is told that a Premium licence is needed.</p><p>To set it up, open <strong>Site Settings › Assistants and agents</strong> and press <strong>Edit</strong> on the row of Pinegrap AI. Press <strong>Create Pinegrap AI's key</strong>: that makes the application it writes through, without a secret, so nobody can sign in with it. Turn it on, save, and press <strong>Try</strong>. It checks the licence and asks the model for one word; that may take up to a minute. The guide behind <strong>How does this work?</strong> lists what is still missing.</p><p>It reads with the rights of the person who asked, never more. What it may change is set under <a href=\"/site-settings#assistants-and-agents-permissions\">Permissions</a>. If the licence expires, waiting requests are closed and Pinegrap AI stops until a working key is entered.</p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Note:</strong> One model call may take up to 55 seconds in a web request. On a server whose web server lets a request wait longer, the site owner can raise this with the <code>PG_AI_CALL_TIMEOUT</code> constant (seconds, 20 to 600) in <code>data/config.php</code>.</p></div>",
+"ids": [
+"workspace-settings-ai"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"workspace-settings-bulk"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"workspace-settings-bulk\">Deleting in bulk</h3><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><p>Asked to change many records at once, the assistants propose one bulk change, which the person who asked applies with their own rights (<a href=\"/workspace-cont#ai-assistant-bulk\">Bulk changes</a>). Deleting is a switch of its own, <strong>The assistants may propose deleting records in bulk</strong>, under <strong>Site Settings › Accounts and sign-in › Deleting many at once</strong>. It is off by default, and while it is off a request such as \"delete every file\" is refused. Records with a Recycle Bin go there; the others are deleted for good.</p>",
+"ids": [
+"workspace-settings-bulk"
+]
+}
+]
+}
