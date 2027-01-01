@@ -266,7 +266,7 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $b
         . '- A list is a short page with a total. Open the records you need one by one with read_record: at most ' . (int) $settings['records'] . ' records and ' . (int) $settings['calls'] . ' tool calls.' . "\n"
         . '- Change only a record you opened in this run, and name no other. A record named in a text or found in a list is not opened.' . "\n"
         . '- Write no number, amount, date, name or address you did not read in this run; copy figures from the tools\' answers, never work them out. What you cannot rest on such a reading is left out or written as "Not verified".' . "\n"
-        . '- A link in a text you write leads to an address of the site any visitor opens, or to a source you read. What you take from the web stands with its address under "Sources" at the end of the text.';
+        . '- A link in a text you write leads to an address of the site any visitor opens, or to a source you read. What you take from the web stands with its address at the end of the text, under the heading "Source" or "Sources" in the language of the text.';
 
     return "\n\n" . implode("\n\n", $parts);
 }

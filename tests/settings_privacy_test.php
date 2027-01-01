@@ -200,3 +200,31 @@ function test_settings_privacy_cookie_consent_help_reads_the_switch()
 
 	pg_assert_contains("pg_privacy_cookie_consent_help(pg_ga_cookieless_active(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-cookies'))", $privacy, 'the card asks the switch');
 }
+
+// Cookie-notice filter lists (AdGuard's) hide whatever carries the id
+// cookie_consent: the switch left the card without a word. The id stays; the
+// card says why the switch is missing while the browser hides it.
+function test_settings_privacy_says_when_the_browser_hides_the_cookie_switch()
+{
+	$html = pg_privacy_cookie_switch_hidden_note();
+	pg_assert_contains('id="cookie_switch_hidden" role="status" hidden>', $html, 'nothing is said until it is looked at');
+
+	$privacy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php');
+	pg_assert_contains('pg_privacy_cookie_switch_hidden_note()', $privacy, 'the card draws it');
+
+	@exec('node --version 2>&1', $out, $code);
+
+	if (($code !== 0) || !preg_match('#<script>(.*)</script>#s', $html, $found)) {
+		pg_assert_true($code !== 0, 'the note has its script');
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pg_switch') . '.js';
+	file_put_contents($file, "var look = null, shown = 'block', note = {hidden: true}, box = {parentNode: {}};\n"
+		. "var document = {getElementById: function (id) { return id === 'cookie_consent' ? box : (id === 'cookie_switch_hidden' ? note : null); }};\n"
+		. "var window = {getComputedStyle: function () { return {display: shown}; }, ResizeObserver: function (call) { look = call; this.observe = function () {}; }};\n"
+		. $found[1] . "\nvar seen = [note.hidden];\nshown = 'none'; look(); seen.push(note.hidden);\nshown = 'block'; look(); seen.push(note.hidden);\nconsole.log(seen.join(','));\n");
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	pg_assert_same('true,false,true', implode("\n", $lines), 'drawn, hidden by the browser, drawn again');
+}

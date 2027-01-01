@@ -7385,7 +7385,7 @@ function license_check($properties = false)
                 // store diagnostic info for admin display
                 $_SESSION['software']['settings']['license']['diag_errno'] = $curl_errno;
                 $_SESSION['software']['settings']['license']['diag_error'] = $curl_error;
-                $_SESSION['software']['settings']['license']['diag_response'] = is_string($response) ? substr($response, 0, 300) : '';
+                $_SESSION['software']['settings']['license']['diag_response'] = is_string($response) ? mb_substr($response, 0, 300, 'UTF-8') : '';
             }
 
             // No answer: a licence confirmed before stays until its last day.

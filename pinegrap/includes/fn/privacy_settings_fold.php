@@ -92,6 +92,43 @@ function pg_privacy_cookie_consent_help($ga_cookieless, $ga_url)
 }
 
 /**
+ * The line that says why the "Ask visitors for cookie consent" switch is
+ * missing: the cookie-notice lists of content blockers hide an element with
+ * its id. Shown while the browser draws no switch; its box is looked at when
+ * the card is drawn and each time the row opens or the box changes. HTML;
+ * pure but for lang().
+ *
+ * @return string
+ */
+function pg_privacy_cookie_switch_hidden_note()
+{
+    return '<div class="alert theme-warning mt-3 mb-0 py-3 small" id="cookie_switch_hidden" role="status" hidden>'
+        . h(lang('Your browser hides this switch: an ad blocker, for example, takes it for a cookie notice. Allow this site in it, then reload the page.'))
+        . '</div>
+<script>(function () {
+    var box = document.getElementById("cookie_consent");
+    var note = document.getElementById("cookie_switch_hidden");
+
+    if (!box || !note) {
+        return;
+    }
+
+    function look() {
+        note.hidden = (window.getComputedStyle(box).display !== "none");
+    }
+
+    look();
+
+    if (window.ResizeObserver) {
+        var watch = new window.ResizeObserver(look);
+
+        watch.observe(box);
+        watch.observe(box.parentNode);
+    }
+})();</script>';
+}
+
+/**
  * The help under "Hold video players until consent": what the switch does,
  * and while it is off beside the notice, that players do not wait. HTML;
  * pure but for lang().

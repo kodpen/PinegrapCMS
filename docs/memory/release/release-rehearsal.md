@@ -29,7 +29,7 @@ description: Rehearsal of a release with its two built packages (2026.11.0, #234
 - jQuery, Bootstrap and other libraries come from outside addresses; serve them from local copies or the page's scripts fail.
 
 ## What was not tried?
-- IIS, nginx, PHP-FPM, a subfolder install, a real mail server or payment gateway, the integrity check against GitHub's tag (compared by hand: no file missing or changed).
-- A large shop and a full disk: `release-rehearsal-large-shop.md`.
+- IIS, a real mail server or payment gateway, the integrity check against GitHub's tag (compared by hand: no file missing or changed).
+- A large shop and a full disk: `release-rehearsal-large-shop.md`. nginx, PHP-FPM and a subfolder, from the source tree: `platform/site-on-nginx-fpm-hunt.md`.
 
 Related: docs/memory/release/release-packages.md, docs/memory/release/upgrade-test-from-tag.md, docs/memory/release/update-package-size.md

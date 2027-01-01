@@ -4,7 +4,7 @@ description: The daily digest on the dashboard's Assistant card (DD3): its state
 ---
 
 ## Where is it drawn?
-- First on the Assistant card, whether Claude is connected or not: `pg_dashboard_v2_ai_digest()` gathers, `pg_dashboard_v2_ai_digest_data()` (pure) builds, `digest()` in `assets/js/pg_dash_cards_assistant.js` draws. Data key `digest` (the old `summary` key and `pg_dashboard_v2_ai_summary()` are gone).
+- First on the Assistant card while any assistant works, whoever writes it (`dashboard-v2-ai-card-states.md`): `pg_dashboard_v2_ai_digest()` gathers, `pg_dashboard_v2_ai_digest_data()` (pure) builds, `digest()` in `assets/js/pg_dash_cards_assistant.js` draws. Data key `digest` (the old `summary` key and `pg_dashboard_v2_ai_summary()` are gone).
 - Why: plan `assistant-daily-digest` step DD3 (owner 2026-12-10, `workflow/decisions-made-product-201.md`).
 
 ## What does it show?
@@ -24,7 +24,6 @@ description: The daily digest on the dashboard's Assistant card (DD3): its state
 - Pinegrap AI: `assets/images/pinegrap-ai.svg` (animated) as it is, 2rem, `.pg-dash-ai-picture`, no gradient or tile behind it (plan `pinegrap-ai-icon` PA2). Claude its mark, a model assistant its own picture cut to the hexagon or its provider's mark; the server names the file (`ui/agent-marks-drawn.md`).
 
 ## What did the step change beside it?
-- Claude not connected with a written digest: the notice, not the pitch, and its text "No jobs for Claude until it is connected." The off line alone keeps the pitch.
 - An agent question chip is cut at 140 characters (`PG_DASHBOARD_V2_AI_QUESTION_TEXT`), so its two-line clamp shows two lines.
 
 ## Tests

@@ -1511,18 +1511,44 @@ function ws_assist_rn_refused_keep($job_id, $type)
 
 /**
  * The line of a job whose last new record or product was refused and never
- * proposed again, '' for none. Pure but for lang().
+ * proposed again, '' for none. Where one of the same kind stands beside it
+ * the refusal is of that proposal alone, whether it was for one more record
+ * or for the same one again. Pure but for lang().
  *
  * @param mixed $type ws_assist_rn_refused_keep()
+ * @param bool  $made ws_assist_rn_made()
  * @return string
  */
-function ws_assist_rn_refused_said($type)
+function ws_assist_rn_refused_said($type, $made = false)
 {
     if (!is_string($type) || ($type === '')) {
         return '';
     }
 
+    if ($made) {
+        return ($type === 'product_new') ? lang('One more proposal for a new product was not accepted.') : lang('One more proposal for a new record was not accepted.');
+    }
+
     return ($type === 'product_new') ? lang('A new product could not be made.') : lang('A new record could not be made.');
+}
+
+/**
+ * Whether a job has a new record or product that waits, was made or was
+ * taken back since; no query where none was refused. A trial keeps its
+ * proposals as "stale" (ws_assist_trial_keep()).
+ *
+ * @param array $job  ws_assist_jobs
+ * @param mixed $type ws_assist_rn_refused_keep()
+ * @return bool
+ */
+function ws_assist_rn_made($job, $type)
+{
+    if (!in_array($type, array('record_new', 'product_new'), true)) {
+        return false;
+    }
+
+    return (bool) db_items("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = '" . $type . "'
+        AND status IN ('pending', 'applying', 'applied', 'undone'" . (empty($job['trial']) ? '' : ", 'stale'") . ") LIMIT 1");
 }
 
 /**

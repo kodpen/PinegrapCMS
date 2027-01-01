@@ -73,6 +73,7 @@ function test_ws_api_mail_routes()
 		'workspace.mail_blocks.create'        => array('POST', '/workspace/mail/items/{id}/block', 'workspace:write'),
 		'workspace.mail_signature.get'        => array('GET', '/workspace/mail/signature', 'workspace:read'),
 		'workspace.mail_signature.set'        => array('POST', '/workspace/mail/signature', 'workspace:write'),
+		'workspace.mail_mailboxes.list'       => array('GET', '/workspace/mail/mailboxes', 'workspace:read'),
 	);
 
 	pg_assert_same(array_keys($expected), array_keys($routes), 'the routes, in order');

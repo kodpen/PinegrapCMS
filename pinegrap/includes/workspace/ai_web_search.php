@@ -372,7 +372,7 @@ function ws_ai_web_addresses_in($texts)
 
     foreach ((array) $texts as $text) {
         foreach ((array) preg_split('/[\s<>"“”«»`|\\\\\[\]{}]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-            $word = rtrim(ltrim($word, '(\'’*_'), '.,;:!?\'’*_');
+            $word = pg_trim_letters(pg_trim_letters($word, '(\'’*_', 'start'), '.,;:!?\'’*_', 'end');
             // The closing bracket belongs to an address that has its opening one.
             $word = ((substr($word, -1) === ')') && (strpos($word, '(') === false)) ? rtrim($word, ').,;:!?') : $word;
 
