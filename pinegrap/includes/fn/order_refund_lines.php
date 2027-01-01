@@ -205,6 +205,44 @@ function pg_order_refund_lines_chosen($posted)
 }
 
 /**
+ * What the chosen units come to after the ones given back before: all of them
+ * together less the earlier ones. So the refunds of an order's lines add up to
+ * the lines, however the units were divided; priced one by one each rounds its
+ * tax alone, and a cent of an order given back whole stayed on it.
+ *
+ * @param array $source erp_order_refund_lines()
+ * @param array $refund erp_order_refund_amount() of the chosen units, no error
+ * @return array the same with amount and lines
+ */
+function pg_order_refund_lines_worth(array $source, array $refund)
+{
+    $before = array_filter(array_map('floatval', array_column($source['lines'], 'returned_qty', 'id')));
+
+    if (!$before) {
+        return $refund;
+    }
+
+    $whole = array('lines' => array_map(function ($line) {
+        return array('returned_qty' => 0, 'remaining_qty' => (float) $line['quantity'], 'returned_line_total' => 0, 'returned_discount' => 0,
+            'returned_tax' => 0, 'returned_tax2' => 0, 'returned_withholding' => 0) + $line;
+    }, $source['lines'])) + $source;
+    $was = erp_order_refund_amount($whole, $before);
+    $now = erp_order_refund_amount($whole, erp_order_refund_add_quantities($before, $refund['quantities']));
+
+    if (($was['error'] !== '') || ($now['error'] !== '')) {
+        return $refund;
+    }
+
+    foreach (array_keys($refund['lines']) as $id) {
+        $refund['lines'][$id] = (int) ($now['lines'][$id] ?? 0) - (int) ($was['lines'][$id] ?? 0);
+    }
+
+    $refund['amount'] = max(0, (int) $now['amount'] - (int) $was['amount']);
+
+    return $refund;
+}
+
+/**
  * The refusal of a part of a unit. An order sells whole units and counts them
  * so: the money of half a unit went back and the whole unit still waited, and
  * what it gave stayed. Shipping and a surcharge are no units, and a line that

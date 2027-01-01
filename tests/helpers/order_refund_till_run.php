@@ -318,6 +318,16 @@ if (!ERP_ENABLED) {
 		$id = sale(array(), array('total' => 9500, 'shipping' => 1000) + $order);
 		$story['half_the_shipping'] = refund($id, 0, array('quantities' => array(-1 => '0.5')) + $ask);
 
+		// Units at a price whose tax does not come out even, one by one.
+		$id = sale(array('quantity' => 2, 'price' => 9799, 'tax_total' => 1617, 'tax_rate' => '8.25'), array('subtotal' => 20598, 'tax' => 1700, 'total' => 22298) + $order);
+		db("UPDATE order_items SET tax_total = 83, tax_rate = '8.25' WHERE id = " . ($id * 10 + 1));
+		$story['to_the_cent'] = array();
+		foreach (array(array(2 => 1), array(1 => 1), array(2 => 1)) as $units) {
+			$quantities = array();
+			foreach ($units as $at => $count) { $quantities[$id * 10 + $at] = $count; }
+			$story['to_the_cent'][] = refund($id, 0, array('quantities' => $quantities) + $ask);
+		}
+
 		$out[$way] = $story;
 	}
 

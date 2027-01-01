@@ -114,6 +114,20 @@ function test_order_refund_lines_are_counted_in_whole_units()
 	}
 }
 
+function test_order_refund_lines_one_by_one_come_to_the_whole()
+{
+	if (!($run = order_refund_lines_test_run())) {
+		return;
+	}
+
+	foreach (array('service', 'till') as $way) {
+		$steps = $run[$way]['to_the_cent'];
+
+		pg_assert_same(22298, array_sum(array_column($steps, 'cents')), $way . ': no cent is left behind');
+		pg_assert_same(array('complete', 'complete', 'cancelled'), array_column($steps, 'status'), $way . ': and the last unit closes the sale');
+	}
+}
+
 function test_order_refund_lines_who_and_which_order()
 {
 	if (!($run = order_refund_lines_test_run())) {

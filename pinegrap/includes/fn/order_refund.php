@@ -207,6 +207,11 @@ function pg_order_refund_plan($order_id, array $ask)
             return $refuse('lines_refused', $part, 'lines');
         }
 
+        // With the ERP on the sum is the return invoice's.
+        if ($lines_free) {
+            $plan['by_lines'] = pg_order_refund_lines_worth($plan['source'], $plan['by_lines']);
+        }
+
         // The gift cards these lines sold stop with the refund; one that
         // was used keeps its line from being refunded.
         $plan['units'] = pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']);
