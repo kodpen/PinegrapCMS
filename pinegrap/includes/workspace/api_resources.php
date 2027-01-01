@@ -1353,13 +1353,16 @@ function ws_api_message_app_sender($app)
 /**
  * Who changed a note last, as the API names them: the application whose key
  * saved (user_id null, its app_id), else the person (updated_by keeps the
- * person an application's key acts for). Null when nobody is known. Pure.
+ * person an application's key acts for), whose name goes on with the
+ * connection they wrote through ("Ada via ChatGPT"). Null when nobody is
+ * known. Pure.
  *
  * @param array|null $person ws_people() entry
  * @param array|null $app    ws_app_sender() entry, null when a person saved
+ * @param string     $via    ws_note_via_name()
  * @return array|null WorkspaceMessageSender
  */
-function ws_api_note_changer($person, $app)
+function ws_api_note_changer($person, $app, $via = '')
 {
     if (is_array($app)) {
         return ws_api_message_app_sender($app);
@@ -1371,7 +1374,7 @@ function ws_api_note_changer($person, $app)
 
     return array(
         'user_id' => (int) $person['id'],
-        'name'    => (string) ($person['name'] ?? ''),
+        'name'    => ws_note_changer_name(ws_note_changer($person, null, $via)),
         'app_id'  => null,
         'agent'   => false,
         'claude'  => false,
@@ -1639,7 +1642,7 @@ function ws_api_message_note_card($row, $note_cards)
         'updated_at' => api_time((int) ($card['updated_at'] ?? 0)),
         'can_edit'   => in_array((string) ($card['access'] ?? ''), array('owner', 'edit'), true),
         // The application whose key made the last change, else the person.
-        'changed_by' => ws_api_note_changer($card['updated_by'] ?? null, $card['updated_app'] ?? null),
+        'changed_by' => ws_api_note_changer($card['updated_by'] ?? null, $card['updated_app'] ?? null, (string) ($card['updated_via'] ?? '')),
     );
 }
 
@@ -2248,7 +2251,7 @@ function ws_api_messages_forward_into_note($params)
         }
 
         if ($checked['conflict']) {
-            api_fail(409, 'changed_meanwhile', $checked['error'], 'note_id');
+            ws_api_note_changed_meanwhile($checked['error'], 'note_id');
         }
 
         api_fail_validation($checked['error'], $checked['field']);
@@ -2264,9 +2267,13 @@ function ws_api_messages_forward_into_note($params)
         'forwards'          => count($checked['copies']),
     ));
 
-    $result = ws_forward_to_note($viewer, (array) $params['message_ids'], $note_id, $text);
+    $result = ws_forward_to_note($viewer, (array) $params['message_ids'], $note_id, $text, ws_api_message_writer());
 
     if (!$result['ok']) {
+        if ($result['conflict']) {
+            ws_api_note_changed_meanwhile($result['error'], 'note_id');
+        }
+
         api_fail_validation($result['error'], 'note_id');
     }
 
@@ -8999,7 +9006,7 @@ function ws_api_note_present($viewer, $note)
         'unread'      => !empty($note['unread']),
         'owner'       => ws_api_person_brief_ref($note['owner'] ?? null),
         'updated_by'  => ws_api_person_brief_ref($note['updated_by'] ?? null),
-        'changed_by'  => ws_api_note_changer($note['updated_by'] ?? null, $note['updated_app'] ?? null),
+        'changed_by'  => ws_api_note_changer($note['updated_by'] ?? null, $note['updated_app'] ?? null, (string) ($note['updated_via'] ?? '')),
         'source'      => ws_api_note_source_present($note['source'] ?? null),
         'shared_with' => ws_api_note_people_present($note['with'] ?? array()),
         'shared_in'   => ws_api_note_channels_present($note['in'] ?? array()),
@@ -9161,16 +9168,29 @@ function ws_api_notes_create($params)
 
     api_dry_run_stop('created', 'workspace_note', array('title' => (string) $checked['sets']['title'], 'pinned' => ((int) $checked['pin'] === 1)));
 
-    // The application whose key writes is kept on the note (0 for a
-    // person's own device or an OAuth client, as for messages).
-    $data['app_id'] = (int) ws_api_message_writer()['app_id'];
-    $result = ws_note_save($viewer, $data);
+    // The application whose key writes, or the connection the person writes
+    // through, is kept on the note, as for messages.
+    $result = ws_note_save($viewer, $data + ws_api_message_writer());
 
     if (!$result['ok']) {
         api_fail_validation($result['error']);
     }
 
     api_ok(ws_api_note_present($viewer, ws_note_present($viewer, ws_note_for($viewer, $result['note_id'], 'view'))), 201);
+}
+
+/**
+ * Answers a change to a note somebody changed after it was read: who did,
+ * and what to do.
+ *
+ * @param string $error who changed it, as the save says it
+ * @param string $field the field the conflict names
+ */
+function ws_api_note_changed_meanwhile($error, $field)
+{
+    api_fail(409, 'changed_meanwhile', $error . ' ' . (($field === 'note_id')
+        ? lang('Send the request again.')
+        : lang('Read the note again and send your change with its new revision.')), $field);
 }
 
 /**
@@ -9182,7 +9202,7 @@ function ws_api_notes_create($params)
 function ws_api_note_refused($result, $field = 'base')
 {
     if ($result['conflict']) {
-        api_fail(409, 'changed_meanwhile', $result['error'], $field);
+        ws_api_note_changed_meanwhile($result['error'], $field);
     }
 
     api_fail_validation($result['error'], 'body');
@@ -9264,8 +9284,7 @@ function ws_api_notes_update($params)
         'fields' => array_merge(array_keys($checked['sets']), ($checked['pin'] !== null) ? array('pinned') : array()),
     ));
 
-    $data['app_id'] = (int) ws_api_message_writer()['app_id'];
-    $result = ws_note_save($viewer, $data);
+    $result = ws_note_save($viewer, $data + ws_api_message_writer());
 
     if (!$result['ok']) {
         ws_api_note_refused($result, isset($data['revision']) ? 'revision' : 'base');

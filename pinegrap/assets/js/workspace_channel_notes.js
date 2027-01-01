@@ -1303,10 +1303,10 @@
         }
 
         // The foot: one small muted line, cut short with an ellipsis where
-        // it is too long, and Versions at its end.
+        // it is too long (on a phone it wraps), and Versions at its end.
         var foot = kit.el('div', 'ws-cn-foot pg-text-meta');
         var line = footLine(card, kit.t);
-        var words = kit.el('span', 'ws-cn-foot-words text-truncate', line);
+        var words = kit.el('span', 'ws-cn-foot-words', line);
 
         words.title = line;
         foot.appendChild(words);

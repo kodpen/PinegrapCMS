@@ -254,8 +254,7 @@ function ws_record_ai_note_read($asker, &$state, $id)
     $out = ws_record_ai_note_line($present, ws_person_name((int) $note['user_id']));
     // Its card names an application where one made the last save. Behind the
     // lock nobody is named.
-    $by = $present['updated_app'] ?? ($present['updated_by'] ?? null);
-    $out['last_changed'] = ws_ai_changed_told(array('__changed_at' => $note['updated_at'] ?? 0, '__changed_by' => (string) ($by['name'] ?? '')), !$out['locked']);
+    $out['last_changed'] = ws_ai_changed_told(array('__changed_at' => $note['updated_at'] ?? 0, '__changed_by' => (string) ($present['changer'] ?? '')), !$out['locked']);
 
     if ($out['locked']) {
         $out['text'] = null;

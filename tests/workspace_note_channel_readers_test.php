@@ -175,7 +175,7 @@ function test_workspace_note_channel_writers_and_delete()
 	$notes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 
 	pg_assert_contains("'body' => \$body), (int) \$channel['id']);", $notes, 'the write check counts the channel\'s notes');
-	pg_assert_contains("(int) (\$data['app_id'] ?? 0)), (int) \$channel['id']);", $notes, 'the write saves the channel\'s note');
+	pg_assert_contains("'via_client_id' => (int) (\$data['via_client_id'] ?? 0),\n    ), (int) \$channel['id']);", $notes, 'the write saves the channel\'s note');
 	pg_assert_contains("'can_edit'      => false,", $notes, 'the card\'s share row gives no edit');
 	pg_assert_contains('WS_NOTE_CHANNEL_LIMIT', $notes, 'the channel\'s limit');
 	pg_assert_contains('ws_note_channel_write(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_notes.php'), 'the API writes through it');
