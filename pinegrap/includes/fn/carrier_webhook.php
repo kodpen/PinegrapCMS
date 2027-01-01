@@ -565,8 +565,11 @@ function pg_carrier_webhook_receive()
         pg_carrier_webhook_answer(401, array('status' => 'wrong_signature'));
     }
 
+    // After the signature, which is over the bytes as they were sent.
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+
     try {
-        $events = call_user_func($read, (string) $body);
+        $events = call_user_func($read, pg_outside_answer($body));
     } catch (\Throwable $exception) {
         $events = false;
     }

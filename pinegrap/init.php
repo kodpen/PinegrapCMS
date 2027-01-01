@@ -1092,6 +1092,12 @@ if (!empty($_POST) && !(defined('USER_ROLE') && ((int) USER_ROLE < 3) && USER_LO
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/post_vars.php');
 pg_post_vars_restore();
 
+// Letters an old program sent in its country's code page. The external API
+// (integration.php, mcp.php, oauth.php) answers such a field itself.
+if (!defined('PG_API_ENTRY')) {
+    pg_request_fields_utf8();
+}
+
 // ── Web Application Firewall (second pass) ───────────────────────────────
 // Runs after initialize_user() so a "remember me" administrator is already
 // recognised. Anything the router pass already did is latched and skipped;

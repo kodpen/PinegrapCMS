@@ -1002,8 +1002,9 @@ function pg_whatsapp_webhook_receive()
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php');
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
 
-    pg_whatsapp_webhook_apply(pg_whatsapp_webhook_events(json_decode($body, true), $app['phone_number_id']), $app);
+    pg_whatsapp_webhook_apply(pg_whatsapp_webhook_events(pg_outside_json($body), $app['phone_number_id']), $app);
 
     pg_whatsapp_webhook_answer(200, json_encode(array('ok' => true)));
 }

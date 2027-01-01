@@ -301,6 +301,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             pg_time_limit(60);
         }
 
+        // One broken letter would end an XML export there, and a CSV saved by
+        // Excel in the country's code page would lose its letters.
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+
+        if (pg_outside_file(pg_import_source_path($new_id, $new_import['file_name'])) !== '') {
+            pg_import_discard($new_id);
+            $liveform->mark_error('file', h(lang('The file could not be kept on the server; check that the data folder is writable.')));
+            go($screen_url);
+        }
+
         pg_import_dry_run($new_id, 20);
 
         $liveform->remove_form();
