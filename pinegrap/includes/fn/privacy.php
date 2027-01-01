@@ -1611,6 +1611,10 @@ function pg_privacy_erase_tables()
         // With the notices about the person's submissions and orders that
         // went to the staff.
         'mail_outbox'                  => array('last' => 1, 'find' => array('recipient' => 'emails', 'id' => 'mail_ids'), 'action' => 'delete', 'fields' => array()),
+        // The bell's lines of messages to the person that could not be sent
+        // (pg_mail_given_up_notices()): the queue drops a message sooner than
+        // the bell, so they are found by the address they show.
+        'mail_failed_bells'            => array('table' => 'notifications', 'find' => array('order_total' => 'emails'), 'where' => "(action = 'mail_failed')", 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
         'sms_outbox'                   => array('last' => 1, 'find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1919,6 +1923,7 @@ function pg_privacy_erase_labels()
         'lead_browsers'                => lang('Browsers tied to the contact'),
         'email_recipients'             => lang('E-mail campaigns'),
         'mail_outbox'                  => lang('E-mail messages'),
+        'mail_failed_bells'            => lang('Notices of e-mails that could not be sent'),
         'mail_bounces'                 => lang('E-mail bounces and complaints'),
         'sms_outbox'                   => lang('Text messages'),
         'whatsapp_outbox'              => lang('WhatsApp messages'),
@@ -3870,6 +3875,68 @@ function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $na
     }
 
     _pg_privacy_erase_write('orders', $where, $fields, $name);
+}
+
+/**
+ * Bell lines whose title is the title of the person's customer account get
+ * the name their account has from now on. The line stays with its receipt or
+ * quote, which stay too.
+ *
+ * @param string[] $actions
+ * @param string   $table the table the lines' form_id names
+ * @param string   $where the rows of it that are the person's
+ * @param string   $name
+ */
+function _pg_privacy_erase_bell_titles(array $actions, $table, $where, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM `" . $table . "` WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET title = '" . e($name) . "' WHERE (action IN ('" . implode("', '", $actions) . "')) AND " . _pg_privacy_export_in('form_id', array_map('strval', $chunk)));
+    }
+}
+
+/**
+ * A receipt keeps its row under another name; so does the bell line that
+ * told the staff whose money came in.
+ */
+function _pg_privacy_erase_apply_erp_cash_transactions($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_bell_titles(array('erp_money'), 'erp_cash_transactions', $where, $name);
+    _pg_privacy_erase_write('erp_cash_transactions', $where, $fields, $name);
+}
+
+/**
+ * A quote stays; the bell lines that say who signed or declined it, or asked
+ * for a change, lose the name.
+ */
+function _pg_privacy_erase_apply_erp_quotes($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_bell_titles(array('erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), 'erp_quotes', $where, $name);
+    _pg_privacy_erase_write('erp_quotes', $where, $fields, $name);
+}
+
+/**
+ * A received message goes with the bell line that repeats its words and its
+ * sender.
+ */
+function _pg_privacy_erase_apply_whatsapp_inbox($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk((array) db_values("SELECT id FROM whatsapp_inbox WHERE " . $where), 500) as $chunk) {
+        pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE (action = 'whatsapp_message') AND " . _pg_privacy_export_in('form_id', array_map('strval', $chunk))));
+    }
+
+    _pg_privacy_erase_write('whatsapp_inbox', $where, $fields, $name);
+}
+
+/**
+ * The lines go with everybody's read marks of them.
+ */
+function _pg_privacy_erase_apply_mail_failed_bells($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE " . $where));
 }
 
 /**
