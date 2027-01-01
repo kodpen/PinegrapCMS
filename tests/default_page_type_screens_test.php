@@ -126,7 +126,7 @@ function test_default_membership_entrance_in_the_look()
 	foreach (array('name="login" value="true"', 'name="register" value="true"', 'name="u"', 'name="p"',
 		'name="member_id"', 'name="first_name"', 'name="last_name"', 'name="username"', 'name="email_address"',
 		'name="opt_in"', 'name="submit_register"',
-		'<label class="pg-field-label" for="member_id">Member ID</label>') as $needle) {
+		'<label class="pg-field-label" for="member_id">Member ID' . pg_secure_required_mark() . '</label>') as $needle) {
 		pg_assert_contains($needle, $html, 'membership entrance keeps ' . $needle);
 	}
 
