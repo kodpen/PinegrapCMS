@@ -40,7 +40,7 @@ function ws_agent_tier_allows($allowed, $tier) { return true; }
 function ws_channel_agent_tier_of($channel, $agent) { return 3; }
 function ws_bulk_work_row_is($row) { return false; }
 function ws_talk_leave_may() { return true; }
-function ws_assist_job($id) { return array('id' => $id, 'actor_id' => 1, 'channel_id' => 3, 'message_id' => 9, 'config' => '{}', 'log' => ''); }
+function ws_assist_job($id) { return array('id' => $id, 'status' => 'waiting', 'actor_id' => 1, 'channel_id' => 3, 'message_id' => 9, 'config' => '{}', 'log' => ''); }
 function ws_assist_job_settings($job) { return array('on_close' => 'apply', 'partial' => 'some', 'deciders' => array()); }
 function ws_assist_change_fields($change) { return array('title'); }
 function ws_assist_change_tier($type, $action, $fields) { return 1; }
@@ -55,6 +55,7 @@ function ws_assist_design_rows($ids) { return array(); }
 function ws_assist_second_aside_ids($config) { return array(); }
 function ws_assist_applying($on = null) { return false; }
 function ws_assist_deciding($on = null) { return false; }
+function ws_assist_decide_written($on) { }
 function ws_assist_job_settle($id) { }
 function ws_assist_log($id, $kind, $more = array()) { $GLOBALS['job_log'][] = $kind; }
 function ws_assist_decide_all_text() { return ''; }

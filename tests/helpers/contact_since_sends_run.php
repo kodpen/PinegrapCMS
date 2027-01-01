@@ -106,7 +106,7 @@ function pg_whatsapp_enqueue($number, $template, $more) { $GLOBALS['queued'] = $
 // Flows.
 function ws_flow_run_context($run) { return array(); }
 function ws_flow_mail_person_source($type, $id, $context) { return array($type, $id); }
-function ws_flow_reservation_over_line($context, $id) { return ''; }
+function ws_flow_reservation_over_line($context, $run = array()) { return ''; }
 function ws_flow_address_held_line($context) { return ''; }
 function ws_rights_for_id($id) { return array(); }
 function ws_can_read_channel($rights, $channel) { return true; }
@@ -130,6 +130,9 @@ function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick) { $GLOB
 // automatic e-mails.
 function pg_email_campaign_follow_up_action($profile_id, $recipient) { return $recipient + array('action' => 'email_campaign_sent', 'action_item_id' => 9); }
 function create_auto_email_campaigns($properties) { pg_auto_campaigns_write($properties); }
+
+// No record here is one a message may come too late for.
+function ws_flow_record_not_due($owner, $run) { return ''; }
 
 function pg_email_address_sql($column, $address) { return "LOWER(" . $column . ") = '" . strtolower($address) . "'"; }
 

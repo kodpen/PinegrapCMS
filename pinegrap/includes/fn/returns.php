@@ -7104,7 +7104,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'), 'busy');
     }
 
-    $release = function () use ($lock, $payment_lock, $return, &$erp_lock) {
+    $unlock_rights = function () {};
+    $release = function () use ($lock, $payment_lock, $return, &$erp_lock, &$unlock_rights) {
+        $unlock_rights();
+
         if ($erp_lock === 1) {
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             erp_order_invoice_lock((int) $return['order_id'], false);
@@ -7262,6 +7265,19 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $given = $freed ? (int) ($before['refund_amount'] ?? 0) : 0;
     $moved = array('ok' => true, 'error' => '', 'return' => $return);
 
+    // A cancellation at this moment finds the return either not marked yet,
+    // or with its refund written down or booked.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock((int) $return['order_id']);
+
+    // One that held the lock until now took everything back, this return's
+    // units with it, and no money was asked for yet.
+    if (!pg_return_refund_order_open(db_value("SELECT status FROM orders WHERE id = '" . (int) $return['order_id'] . "'"))) {
+        $release();
+
+        return $fail(lang('The order was cancelled: its money goes back with the cancellation, not with the return.'), 'order_cancelled');
+    }
+
     if (!$freed) {
         // Counted before the return itself counts as refunded.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
@@ -7371,6 +7387,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             }
         }
 
+        // Nobody waits for the service's answer.
+        $unlock_rights();
+
         // While the service is asked, the return reads as a driver refund of
         // this amount that is not confirmed yet: a reader in between, or a
         // request that dies during the call, sees an unclear refund rather
@@ -7416,6 +7435,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
             log_activity($unclear['log'], $log_user);
         } elseif (!$answer['success']) {
+            // A cancellation under way takes its steps first.
+            $unlock_rights = pg_order_rights_lock((int) $return['order_id']);
+
             db($freed ? "UPDATE order_returns SET refund_amount = '" . $given . "', refund_method = '" . e($before['refund_method']) . "',
                     refund_reference = '" . e($before['refund_reference']) . "', refund_unclear = 0" . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $return['id'] . "') AND (refunded_at > 0)"
@@ -7543,13 +7565,22 @@ function pg_return_refund_book(array $c)
     $attempt = $c['attempt'];
     $erp_on = $c['erp_on'];
     $unmove = $c['unmove'];
-    $release = $c['release'];
     $log_user = $c['log_user'];
     $user_id = (int) $c['user_id'];
     $kept = pg_schema_has('order_returns', 'refund_method');
     $fail = function ($error, $code) {
         return array('ok' => false, 'error' => $error, 'code' => $code, 'amount' => 0, 'method' => '', 'mailed' => false, 'erp' => null, 'unclear' => false);
     };
+
+    // Whether the order stands is read under the lock of its access: a
+    // cancellation that came first took what these lines gave.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock((int) $return['order_id']);
+    $release = function () use ($c, $unlock_rights) {
+        $unlock_rights();
+        call_user_func($c['release']);
+    };
+    $rights_stay = ((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $return['order_id'] . "'") !== 'cancelled');
 
     // Payment money grows refunded_amount and keeps the method's row; the
     // gift card part is its own row of type return_gift_card, which
@@ -7680,13 +7711,13 @@ function pg_return_refund_book(array $c)
 
     // And the folder access and the membership days those lines gave.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
-    if ($stays && !$freed) {
+    if ($rights_stay && !$freed) {
         pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
     }
 
     // The returned units' event tickets become void and their places come
     // back; a return reopened later does not give them back.
-    if ($stays && !$freed) {
+    if ($rights_stay && !$freed) {
         pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
     }
 

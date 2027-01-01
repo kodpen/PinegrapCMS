@@ -3813,15 +3813,21 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
  * with its day as availabilityStarts, as the shopping feed gives it
  * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
  * one, pg_product_jsonld_availability(): a product with stock in hand, or one
- * whose day has come, is no longer on pre-order.
+ * whose day has come, is no longer on pre-order. A pre-order whose limit is
+ * reached cannot be ordered, so it is out of stock, as in the feed.
  *
- * @param array  $product inventory, inventory_quantity, backorder and the
- *                        columns of pg_preorder_select_sql()
- * @param string $today   Y-m-d
+ * @param array     $product inventory, inventory_quantity, backorder and the
+ *                           columns of pg_preorder_select_sql()
+ * @param string    $today   Y-m-d
+ * @param bool|null $full    null reads pg_preorder_full()
  * @return array availability and, on pre-order, availabilityStarts
  */
-function pg_product_jsonld_stock($product, $today)
+function pg_product_jsonld_stock($product, $today, $full = null)
 {
+    if (($full === null) ? pg_preorder_full($product, $today) : $full) {
+        return array('availability' => 'https://schema.org/OutOfStock');
+    }
+
     $date = pg_preorder_active_date($product, $today);
 
     if ($date !== '') {

@@ -28,6 +28,6 @@ module: payment_unanswered, payment_unanswered_panel
 - Deleting such an order warns and alerts, as for any payment nobody can ask about (`payment-asked-before-close.md`).
 
 ## Where is it not shown?
-- `pg_payment_unanswered_shown()` empties it wherever a transaction number is printed: View Order, its print, the export, the API, the buyer's order page and invoice. A new screen that prints `transaction_id` calls it.
+- `pg_payment_unanswered_shown()` empties it wherever a transaction number is printed: View Order, its print, the export, the API, the buyer's order page and invoice. A new screen that prints `transaction_id` calls it. The API keeps null where there is no number.
 
 Tests: `tests/payment_unanswered_charge_test.php`. Related: commerce/payment-unanswered-mark-gateways.md, commerce/payment-lost-answers.md, commerce/payment-unclear-alert.md, commerce/stock-holds.md

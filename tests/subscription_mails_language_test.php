@@ -87,7 +87,7 @@ function db_item($sql)
 			? array('text' => 'Becher', 'engine' => 'manual', 'status' => 'reviewed') : null;
 	}
 
-	if (preg_match("/FROM subscriptions WHERE id = '(\d+)'/", $sql, $found)) {
+	if (preg_match("/^SELECT s\.\*.*WHERE s.id = '(\d+)'/s", $sql, $found)) {
 		return array('id' => $found[1], 'order_id' => $found[1], 'order_item_id' => '5', 'product_id' => '7', 'user_id' => '0', 'status' => 'active', 'amount' => (string) $GLOBALS['amount'],
 			'currency' => $GLOBALS['currency'], 'next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2027), 'card_ref' => 'secret', 'driver' => 'stripe', 'quantity' => '1');
 	}

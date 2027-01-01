@@ -23,8 +23,7 @@ description: Bug hunt of a flow's assistant job that waits for days while its de
 - A paused flow's open run goes on; a cancelled run and a deleted flow stop the job (`workspace-flows-assist-stop.md`).
 
 ## What was left?
-- "Apply none" and proposals made after the first ones were written: #24084.
-- Proposals of a job whose run was cancelled never close by time: #24085.
+- "Apply none" and proposals made after the first ones were written (#24084), and the proposals of a cancelled run without an end (#24085): decided and fixed in #24106, `assist-apply-none-whole-job.md`, `assist-stopped-job-closes.md`.
 - In an archived channel the line in the bell stays unread until the time ends.
 
 Tests: `tests/workspace_assist_deciders_days_test.php`.

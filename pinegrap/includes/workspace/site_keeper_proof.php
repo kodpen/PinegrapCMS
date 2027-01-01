@@ -1415,6 +1415,14 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
         $change += array('id' => 0);
         // Words the run is not given would be replaced unread.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
+        $none = ws_keeper_field_refused($change, $opened, (string) ($job['node_id'] ?? ''));
+
+        if ($none) {
+            ws_keeper_unread_log($job, array('about' => 'field', 'what' => $none['what']), $change['type']);
+
+            return $none['said'];
+        }
+
         $hidden = ws_keeper_change_not_given($change['type'], $change['action'], (int) $change['id'], (array) $change['fields'], false, (string) ($job['node_id'] ?? ''));
 
         if ($hidden) {

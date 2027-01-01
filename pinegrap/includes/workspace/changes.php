@@ -5391,13 +5391,17 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
 {
     $ids = array();
     $chain = array_filter($rows, 'ws_change_row_of_chain');
+    // A job's are the person's it runs for, whoever answered its question; a
+    // chain stays with who asked for it (assist_answers.php).
+    $asked = $request;
+    $request = function_exists('ws_assist_followup_owned') ? ws_assist_followup_owned($request) : $request;
 
     foreach ($rows as $index => $row) {
         // The steps of a chain are written together or not at all.
         if (isset($chain[$index])) {
             if ($index === key($chain)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
-                $ids = array_merge($ids, ws_change_chain_store($request, $message_id, array_values($chain), $made));
+                $ids = array_merge($ids, ws_change_chain_store($asked, $message_id, array_values($chain), $made));
             }
 
             continue;

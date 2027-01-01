@@ -12,7 +12,8 @@
  *   cancel        an active, past_due or paused row, at the end of the
  *                 period already paid: the row is cancelled at once (no
  *                 charge is due for a cancelled row) and keeps
- *                 next_charge_at; the renewal job ends it on that date
+ *                 next_charge_at; the renewal job ends it when the paid
+ *                 period is over (pg_subscription_paid_until())
  *                 (pg_subscription_cancelled_ends_run()). No refund or
  *                 proration.
  *   update_card   a running row: the payment service's own card page
@@ -128,7 +129,8 @@ function pg_subscription_customer_action_check($row, $user_id, $action)
 }
 
 /**
- * Whether a cancelled row's paid period is over, so the renewal job ends it.
+ * Whether a cancelled row's paid period (pg_subscription_paid_until()) is
+ * over, so the renewal job ends it.
  * A row cancelled while past_due (retry_count above 0) or held
  * (next_charge_at 0) has no paid period left.
  *
@@ -142,16 +144,14 @@ function pg_subscription_cancelled_is_over($row, $now)
         return false;
     }
 
-    $next = (int) ($row['next_charge_at'] ?? 0);
-
-    return ($next <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
+    return (pg_subscription_paid_until($row) <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
 }
 
 /**
  * Whether a subscription cancelled now ends at the next run, as nothing of
  * it is paid for any more: a payment is due or being settled, or the charge
- * day went by while it was paused. Any other runs until its next charge day.
- * Pure.
+ * day went by while it was paused or after it was skipped. Any other runs
+ * until the end of the paid period. Pure.
  *
  * @param array    $row the row before the cancel
  * @param int|null $now null is the current time
@@ -385,9 +385,12 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
         return 0;
     }
 
-    $rows = (array) db_items("SELECT id, status, next_charge_at, retry_count FROM subscriptions
-        WHERE (status = 'cancelled') AND ((next_charge_at <= '" . e((int) $now) . "') OR (retry_count > 0))
-        ORDER BY id ASC
+    $rows = (array) db_items("SELECT s.id, s.status, s.next_charge_at, s.retry_count, s.created_at, s.period, " . pg_subscription_skip_facts_sql() . "
+        FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        WHERE (s.status = 'cancelled')
+            AND ((s.next_charge_at <= '" . e((int) $now) . "') OR (s.retry_count > 0) OR " . pg_subscription_skip_day_come_sql($now) . ")
+        ORDER BY s.id ASC
         LIMIT " . (int) $limit);
     $ended = 0;
 
@@ -450,7 +453,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
- * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
+ * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()),
+ * resume_ends what a resume does (pg_subscription_resume_ends()).
  * A check of the VAT id and a folder closed with a renewal are the shop's own
  * matter and no last event.
  * The number of queries does not grow with the rows.
@@ -492,6 +496,7 @@ function pg_subscription_customer_rows($user_id)
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);
     $ends = pg_subscription_skip_ends($rows);
+    $resumed = pg_subscription_resume_ends($rows);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -504,6 +509,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
         $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['skip_ends'] = $ends[$id] ?? array();
+        $rows[$index]['resume_ends'] = $resumed[$id] ?? array();
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -600,7 +606,7 @@ function pg_subscription_customer_event_label($kind)
 /**
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
- * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip leaves without access after it),
+ * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip or a resume leaves without access after it),
  * price (a price change told), card, event ("Last event: …"), address
  * ("Delivery address: …") and address_note (why it is not the one chosen),
  * both '' for a row that delivers nothing, confirm_url,
@@ -695,8 +701,9 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
 /**
  * A row's action forms (subscription_action.php, the form token): pause,
- * resume and update card as one button each, the others asked twice; the
- * section puts them in a row of buttons. '' when the row offers none.
+ * resume and update card as one button each, the others asked twice, and so a
+ * resume that leaves days without access; the section puts them in a row of
+ * buttons. '' when the row offers none.
  *
  * @param array  $row        a pg_subscription_customer_rows() row
  * @param string $action_url subscription_action.php
@@ -717,6 +724,16 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
         'resume'      => lang('Resume'),
         'update_card' => lang('Update card'),
     );
+    $date = function ($time) {
+        return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
+    };
+    $resume = '';
+
+    if (in_array('resume', $actions, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+        $resume = pg_subscription_resume_question($row, $date);
+    }
+
     $html = '';
 
     foreach ($actions as $action) {
@@ -738,9 +755,6 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
         } elseif (($action === 'skip') || ($action === 'unskip')) {
             // Opened first as well: it says which day is meant, and sends it.
             $skip = ($action === 'skip');
-            $date = function ($time) {
-                return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
-            };
             $html .= '<details class="pg-sw-subscription-' . $action . '"><summary class="btn btn-sm btn-outline-secondary">' . h($skip ? lang('Skip next delivery') : lang('Take back the skip')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
                 . '<input type="hidden" name="day" value="' . h(pg_subscription_skip_shown_day($row, $action)) . '">'
@@ -748,6 +762,12 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                     ? pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.')
                     : pg_subscription_skip_back_question($row, $date)) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-secondary">' . h($skip ? lang('Yes, skip it') : lang('Yes, take it back')) . '</button>'
+                . '</form></details>';
+        } elseif (($action === 'resume') && ($resume !== '')) {
+            $html .= '<details class="pg-sw-subscription-resume"><summary class="btn btn-sm btn-outline-secondary">' . h($button_labels[$action]) . '</summary>'
+                . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
+                . '<p class="small mb-2">' . h($resume) . '</p>'
+                . '<button type="submit" class="btn btn-sm btn-secondary">' . h(lang('Yes, resume it')) . '</button>'
                 . '</form></details>';
         } else {
             $html .= '<form method="post" action="' . h($action_url) . '">' . $fields

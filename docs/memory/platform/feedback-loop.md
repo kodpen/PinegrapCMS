@@ -12,7 +12,7 @@ description: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235)
 - A mail scanner opening a link never counts: the GET shows the page, the page's own request writes the score (`feedback-answer.md`).
 - The review invitation is the same for every score (Google's rule against review gating, `workflow/decisions-made-product-89.md`).
 - A cancelled booking, refunded order or reopened conversation cancels a pending survey (`pg_feedback_cancel_record()`).
-- The product review request stays as it is; a delivery survey is off by default and skips an order whose review request went in the last 30 days.
+- The product review request stays as it is; a delivery survey is off by default and skips an order whose review request, a campaign profile's or a flow's, went in the last 30 days.
 - A staff member's figures from 5 answers on, only to role 2 and up (`feedback-report.md`).
 - Consent (owner, poll 198, `workflow/decisions-made-product-91.md`): touchpoint surveys are service messages with no consent check unless switched to commercial; the periodic NPS is always commercial (`feedback-send-pass.md`).
 - Erase blanks the person and comment and keeps the score; export lists the answers (`feedback-store.md`).

@@ -409,6 +409,17 @@ function ws_assist_tools_api_run($params)
             return array('unknown' => true);
         }
 
+        // A form's fields by their own names go under answers before any
+        // check reads the call (ai_form_answers.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_form_answers.php');
+        $put = ws_ai_form_answers_call($row, $state, $name, (array) ($params['arguments'] ?? array()));
+
+        if ($put['error'] !== '') {
+            return array('error' => $put['error']);
+        }
+
+        $params['arguments'] = $put['args'];
+
         // Without the contact values where a guest reads the answer.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
         $told = ws_contact_values_read($row, $name, ws_assist_tool_run($row, $state, $name, (array) ($params['arguments'] ?? array())));

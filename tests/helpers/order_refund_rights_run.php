@@ -271,7 +271,7 @@ real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_
 	'pg_credit_points_units_taken', 'pg_credit_points_units_to_take', 'pg_credit_points_lines_marker', 'pg_credit_points_screen_noted', 'pg_credit_points_lines_counted', 'pg_credit_points_orders_counted',
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
-	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back',
+	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back', 'pg_order_folder_access_back_from',
 	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
@@ -298,7 +298,7 @@ function pg_order_cancel_lock($order_id)
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);
@@ -624,5 +624,27 @@ foreach (array('exchanged' => 6, 'recorded' => 0) as $kind => $exchange_order_id
 	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1), array('id' => 9, 'amount' => 0));
 	$out['returned'][$kind] = held() + array('counted' => pg_credit_points_lines_counted(5));
 }
+
+// A return of a unit of each, marked refunded, whose refund has no answer
+// yet: what the order still holds, and what its cancel and the close of the
+// refund leave. The same for a refund that was booked before.
+foreach (array('none' => null, 'first' => array(), 'booked' => array('order_refund_id' => 3), 'rest' => array('details' => '{"freed":{"given":100}}')) as $kind => $attempt) {
+	shop();
+	db("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount) VALUES (9, 5, 1, 100)");
+	db("INSERT INTO order_return_items VALUES (9, 12, 1), (9, 13, 1), (9, 14, 1)");
+
+	if ($attempt !== null) {
+		$attempt += array('order_id' => 5, 'return_id' => 9, 'status' => 'unclear', 'attempt_key' => 'k');
+		db_q('INSERT INTO order_refund_attempts (' . implode(', ', array_keys($attempt)) . ') VALUES (' . implode(', ', array_fill(0, count($attempt), '?')) . ')', array_values($attempt));
+	}
+
+	$out['waiting'][$kind] = array('units' => array_map('intval', array_column(pg_order_folder_access_lines(5), 'quantity')), 'points' => pg_credit_points_lines_counted(5), 'cancelled' => cancel(5));
+	db("UPDATE order_refund_attempts SET status = 'done'");
+	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1, 14 => 1), array('id' => 9, 'amount' => 100));
+	$out['waiting'][$kind]['closed'] = held();
+}
+
+shop();
+$out['waiting']['plain_cancel'] = cancel(5);
 
 echo '@@RESULT@@' . json_encode($out);

@@ -142,6 +142,20 @@ function test_return_exchange_a_members_agreed_price_sets_the_difference()
 	);
 }
 
+// A contact group with a price of its own pays the difference of its prices.
+function test_return_exchange_a_contact_groups_offer_sets_the_difference()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'in the group' => 100, 'its offer is over' => 500, 'in none' => 500, 'guest' => 500,
+		'asked as' => array(array(11, false)),
+		'left' => array(false, array('order_id' => 900), array('at the screen')),
+	), return_exchange_test_run()['group'], 'and whoever is at the screen keeps their own cart and prices');
+}
+
 // The price of a subscription is for goods that come again: a piece bought
 // once is not exchanged for it, a shade of the subscription for another is.
 function test_return_exchange_offers_no_subscription_for_a_piece_bought_once()
