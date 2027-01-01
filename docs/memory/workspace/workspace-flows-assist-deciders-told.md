@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-deciders-told
-description: The people a flow's assistant box names to decide ("Chosen people") are told that a job waits for them: one bell line a job (inbox kind assist_decide), and the job counted on the Assistant card and in my-day
+description: The "Chosen people" of a flow's assistant box are told that a job waits for them: one bell line a job (inbox kind assist_decide), and the Assistant card and my-day count it
 ---
 
 ## How do the chosen people learn that a job waits for them?

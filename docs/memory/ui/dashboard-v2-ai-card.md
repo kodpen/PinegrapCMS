@@ -15,7 +15,8 @@ description: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js)
 
 ## Which proposals are counted?
 - Agent questions sit above them: `workspace/poll-agent-question-reach.md`.
-- Record changes `ws_ai_changes` pending with `requested_by` the person (only they apply them, `ws_change_apply_check()`), in a channel they may post in, or on a task they still see; task drafts `ws_ai_drafts` pending from the person's own `ws_ai_requests`, in a channel they may post in. Any agent's, not only Claude's. A job's change that the box gives others to decide, or that the person approved already, is left out (`ws_assist_decide_mine()`, #24000); GET /workspace/my-day does the same. A job that names the person to decide is counted too, until they gave their own approval (`workspace/workspace-flows-assist-deciders-told.md`).
+- Record changes `ws_ai_changes` pending with `requested_by` the person (only they apply them, `ws_change_apply_check()`), in a channel they may post in, or on a task they still see; task drafts `ws_ai_drafts` pending from the person's own `ws_ai_requests`, in a channel they may post in. Any agent's, not only Claude's.
+- A job's change that the box gives others to decide, or that the person approved already, is left out (`ws_assist_decide_mine()`, #24000); GET /workspace/my-day does the same. A job that names the person to decide is counted too, until they gave their own approval (`workspace/workspace-flows-assist-deciders-told.md`).
 - None waiting (Claude ready): one line, no heading (DD3).
 - Chips "Task: …" / "Change: …" (a change's reason, else "Update/New/Delete <kind>"), newest four, cut to 60 characters, each opening its card (`workspace.php?channel=&message=`, or `workspace_tasks.php?task=`). The title carries the full count, "n more in the Workspace" below.
 
