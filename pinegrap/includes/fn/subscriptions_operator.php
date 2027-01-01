@@ -646,6 +646,7 @@ function pg_subscription_operator_event_label($kind, $detail = '')
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
         'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
+        'folder_closed'   => lang('Folder access of the earlier product ended'),
         'staff_check'         => lang('Payment service asked by the staff'),
         'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
         'staff_paid'          => lang('Recorded by the staff: the money arrived'),

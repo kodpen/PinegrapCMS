@@ -6,7 +6,7 @@ module: subscription_folder_access
 
 ## What happens to a subscription's folder access when it ends?
 - A product with "Grant Private Access to Customer" and a blank "Access duration" gives its folder while the subscription runs. The write that moves the row to `ended` calls `pg_subscription_folder_access_end()`, which closes the folders of its line and its renewal orders with `pg_order_folder_access_profile_ended()` (`order-cancel-folder-access.md`): rights 0, unless another bought line gives the folder; then it ends with that one.
-- Owner (2026-12-28): the counterpart of the legacy profile's rule and nothing more, in 2026.11.0. The move to `ended` alone calls it; no job reads ended rows.
+- Owner (2026-12-28): the counterpart of the legacy profile's rule and nothing more, in 2026.11.0. The move to `ended` alone calls it, and since 2027-01-01 a charge after a change of product; no job reads ended rows.
 - Owner (2027-01-01): a product changed for another closes its folder too, at the first charge with the new one: until then the period is paid. Not when something else bought or the new product gives the folder. `subscription-change-closes-folder.md`.
 
 ## Which writes end a subscription?

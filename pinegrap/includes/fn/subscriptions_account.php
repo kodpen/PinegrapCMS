@@ -435,7 +435,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
  * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
- * A check of the VAT id is the shop's own matter and no last event.
+ * A check of the VAT id and a folder closed with a renewal are the shop's own
+ * matter and no last event.
  * The number of queries does not grow with the rows.
  *
  * @param int $user_id
@@ -468,7 +469,7 @@ function pg_subscription_customer_rows($user_id)
     }
 
     $ids = array_column($rows, 'id');
-    $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
+    $last = pg_subscription_last_events($ids, "kind NOT IN ('vat_check', 'folder_closed')");
     $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);

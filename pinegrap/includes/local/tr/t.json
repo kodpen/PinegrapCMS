@@ -2534,6 +2534,8 @@
     "The access or the order that gave it is no longer there, so nothing was sent.": "Erişim ya da onu veren sipariş artık yok, bu yüzden hiçbir şey gönderilmedi.",
     "The access that comes with this subscription ended on {var:1} and opens again with the next delivery.": "Bu abonelikle gelen erişim {var:1} tarihinde sona erdi; sonraki teslimatla yeniden açılır.",
     "The access that comes with this subscription ends on {var:1} and opens again with the next delivery.": "Bu abonelikle gelen erişim {var:1} tarihinde sona erer ve sonraki teslimatla yeniden açılır.",
+    "The access that comes with {var:1} ends with each one's next payment, unless something else the customer bought gives it.": "{var:1} ile gelen erişim, müşterinin satın aldığı başka bir şey onu vermiyorsa, her birinin sonraki ödemesiyle sona erer.",
+    "The access that comes with {var:1} ends with the next payment.": "{var:1} ile gelen erişim sonraki ödemeyle sona erer.",
     "The access to folders that hold files you may not open was left as it is.": "Açamayacağınız dosyaların bulunduğu klasörlerin erişimi olduğu gibi bırakıldı.",
     "The access to these private folders has already expired: {var:1}": "Şu özel klasörlere verilen erişimin süresi zaten dolmuş: {var:1}",
     "The access to {var:1} cannot end on the last day of the year 9999 or later. For an access without end, leave the end date empty.": "{var:1} için erişim, 9999 yılının son gününde veya daha sonra bitemez. Süresiz erişim için bitiş tarihini boş bırakın.",
