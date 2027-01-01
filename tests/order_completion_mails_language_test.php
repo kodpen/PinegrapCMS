@@ -67,6 +67,7 @@ function pg_cf_mail_link_values() { return array(); }
 function pg_cf_mail_links_in() { return false; }
 function pg_cf_fill_mail_links($text) { return $text; }
 function pg_cf_email_body_or_default($page_id, $body) { return $body; }
+function pg_cf_is_field_list() { return false; }
 function get_variable_submitted_form_data_for_content($page_id, $form_id, $content) { return $content; }
 function pg_cf_new_account_email() { return 'ada@example.com'; }
 function pg_cf_new_account_link() { return 'https://shop.example/set'; }

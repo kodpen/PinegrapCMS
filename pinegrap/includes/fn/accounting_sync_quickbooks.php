@@ -739,7 +739,7 @@ function pg_accounting_sync_quickbooks_void(array $context, $entity, $id, $key)
 
     $body = array('Id' => (string) $id, 'SyncToken' => $read['record']['sync_token']);
     $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete',
-        'RefundReceipt' => 'operation=delete', 'Purchase' => 'operation=delete');
+        'RefundReceipt' => 'operation=delete', 'SalesReceipt' => 'operation=delete', 'Purchase' => 'operation=delete');
 
     if ($entity === 'Payment') {
         $body['sparse'] = true;
@@ -1213,11 +1213,15 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
         return pg_accounting_sync_quickbooks_erp_document($context, $row, 'Invoice');
     }
 
+    $sale = pg_accounting_sync_xero_order($row['local_id']);
+
+    if (($sale !== null) && pg_accounting_sync_order_unpaid($sale['order'])) {
+        return pg_accounting_sync_sale_taken_back($context, $row, $sale['order'], 'quickbooks');
+    }
+
     if (pg_accounting_sync_quickbooks_id_valid($row['remote_id'])) {
         return array('ok' => true);
     }
-
-    $sale = pg_accounting_sync_xero_order($row['local_id']);
 
     if ($sale === null) {
         return pg_accounting_sync_xero_refused(lang('The order is gone.'));
@@ -1249,6 +1253,7 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
         'account_id'         => $account,
         'gift_card_products' => $sale['gift_card_products'],
         'gift_cards'         => $sale['paid']['cards'],
+        'operation'          => pg_accounting_sync_operation('create', $row['sync_token']),
     ));
 }
 
@@ -1341,15 +1346,20 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         return $sent ? pg_accounting_sync_quickbooks_void($context, 'Payment', $row['remote_id'], pg_accounting_sync_key($row, 'void')) : array('ok' => true);
     }
 
-    if ($sent) {
+    if ($sent && ($receipt['direction'] === 'out')) {
         return array('ok' => true);
     }
 
     // Every invoice the receipt settled, and how much of each: all must be in
-    // QuickBooks, as one Payment pays them together.
+    // QuickBooks, as one Payment pays them together. One issued before the
+    // connection has no row and never will be.
     $invoices = array();
 
     foreach (pg_accounting_sync_receipt_settlements((int) $receipt['id']) as $settled) {
+        if (pg_accounting_sync_invoice_row($context['target'], $settled['invoice_id']) === null) {
+            continue;
+        }
+
         $paired = pg_accounting_sync_pair($context['target'], 'sale', 'erp_invoices', $settled['invoice_id']);
 
         if (!is_array($paired) && is_array(pg_accounting_sync_pair($context['target'], 'refund', 'erp_invoices', $settled['invoice_id']))) {
@@ -1368,8 +1378,22 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         return pg_accounting_sync_quickbooks_payout($context, $row, $receipt);
     }
 
+    // A receipt that is sent is back in the queue only when its allocations
+    // changed (pg_accounting_sync_receipt_changed()).
+    if ($sent) {
+        $undone = pg_accounting_sync_quickbooks_void($context, 'Payment', $row['remote_id'], pg_accounting_sync_key($row, 'void-' . $row['remote_id']));
+
+        // 610: QuickBooks has no such record any more.
+        if (empty($undone['ok']) && (strpos((string) ($undone['error'] ?? ''), '(610)') === false)) {
+            return $undone;
+        }
+
+        $row = pg_accounting_sync_taken_back($row, $row['remote_id']);
+    }
+
     if ($invoices === array()) {
-        return pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
+        return ($receipt['direction'] === 'in') ? array('ok' => true)
+            : pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
     }
 
     $account = pg_accounting_sync_quickbooks_account($context, $receipt['payment_method']);
@@ -1390,7 +1414,7 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         (string) ($invoice['record']['record']['CustomerRef']['value'] ?? ''), $invoices, $account,
         pg_accounting_sync_xero_date($receipt['doc_date']),
         (string) ($invoice['record']['record']['CurrencyRef']['value'] ?? ''), (string) $receipt['description']
-    ), pg_accounting_sync_key($row, 'create'));
+    ), pg_accounting_sync_key($row, pg_accounting_sync_operation('create', $row['sync_token'])));
 
     return $made['ok'] ? array('ok' => true, 'remote_id' => $made['id'], 'sync_token' => $made['sync_token']) : $made['outcome'];
 }
@@ -1413,18 +1437,24 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
         return pg_accounting_sync_exchange_send($context, $row, 'quickbooks');
     }
 
-    if ($row['local_table'] !== 'order_refunds') {
+    if ($row['local_table'] === 'erp_invoices') {
         return pg_accounting_sync_quickbooks_erp_document($context, $row, 'CreditMemo');
+    }
+
+    $refund = pg_accounting_sync_refund_of($row);
+
+    if ($refund === null) {
+        return pg_accounting_sync_xero_refused(lang('The refund is gone.'));
+    }
+
+    $undone = pg_accounting_sync_refund_taken_back($context, $row, $refund, 'quickbooks');
+
+    if ($undone !== null) {
+        return $undone;
     }
 
     if (pg_accounting_sync_quickbooks_id_valid($row['remote_id'])) {
         return array('ok' => true);
-    }
-
-    $refund = db_item("SELECT * FROM order_refunds WHERE id = '" . (int) $row['local_id'] . "' LIMIT 1");
-
-    if (!is_array($refund)) {
-        return pg_accounting_sync_xero_refused(lang('The refund is gone.'));
     }
 
     $waits = pg_accounting_sync_refund_waits_for_sale(pg_accounting_sync_pair($context['target'], 'sale', 'orders', (int) $refund['order_id']),
@@ -1476,6 +1506,7 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
             'note'               => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'account_id'         => $account,
             'gift_card_products' => $order['gift_card_products'],
+            'operation'          => pg_accounting_sync_operation('create', $row['sync_token']),
         ));
 }
 

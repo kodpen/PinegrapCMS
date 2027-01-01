@@ -154,6 +154,11 @@ require_once(__DIR__ . '/function_text.php');
 	'includes/fn/order_completion.php' => array('pg_order_auto_register_none', 'pg_order_auto_register_action', 'pg_order_auto_register'),
 ), 'PgAccountOpening', function ($code) { return preg_replace('/^\s*require_once.*$/m', '', $code); });
 
+function pg_form_part_confirmation($page_id, $widget_id)
+{
+	return array();
+}
+
 function form_block($html)
 {
 	return $html
@@ -183,6 +188,7 @@ if ($case['door'] === 'form') {
 	$confirmation_type = ($case['next'] > 0) ? 'page' : 'message';
 	$confirmation_page_id = $case['next'];
 	$send_to = '/form';
+	$sent_form = array('widget' => 0);
 	$reference_code = 'AB12';
 
 	eval('namespace PgAccountOpening; ' . between($form, '    // What the page asked for, whatever', "    if (\$form_address_outcome !== '') {"));

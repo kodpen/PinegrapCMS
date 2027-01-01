@@ -155,7 +155,7 @@ function pg_order_paid_on_arrival($order) { return !empty($order['booking_deposi
 function pg_order_is_cod($method, $on_account, $on) { return $on && ($method === 'Offline Payment'); }
 function pg_order_gift_card_redeemed_sql($id) { return "(SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = " . $id . ")"; }
 function pg_order_erp_returned($id) { return 0; }
-function pg_accounting_sync_erp_event($event, $payload) { $GLOBALS['synced'][] = $payload['id'] . ':' . $payload['invoice_id']; }
+function erp_event_receipt_allocated($id) { $GLOBALS['synced'][] = $id; }
 function erp_base_currency() { return 'GBP'; }
 function erp_fx_enabled() { return true; }
 function erp_fx_rate_for($code, $date) { return false; }
@@ -266,7 +266,7 @@ function test_erp_auto_receipt_is_tied_to_the_invoice_issued_later()
 		$pdo->exec("INSERT INTO erp_invoices (id, order_id, account_id, grand_total) VALUES (5, 9, 40, 4990)");
 		$tied = erp_auto_receipt_tie(9, 5, 7);
 		$out = array($tied, erp_invoice_open_amount(5), erp_txn_unallocated(1), erp_auto_receipt_tie(9, 5, 7), $synced, erp_auto_receipt_for_order(9)["skipped"]);',
-		array(4990, 0, 10, 0, array('1:5'), 'receipted'),
+		array(4990, 0, 10, 0, array(1), 'receipted'),
 		'no more than the invoice asks for, once, and the accounting service hears of the payment');
 }
 

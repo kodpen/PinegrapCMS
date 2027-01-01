@@ -97,6 +97,7 @@ function lang($text)
 function pg_log_lang($text) { return lang($text); }
 function escape($text) { return addslashes((string) $text); }
 function log_activity($what) { $GLOBALS['calls'][] = 'log ' . $what; }
+function erp_event_receipt_allocated($id) { $GLOBALS['calls'][] = 'allocated ' . $id; }
 
 function api_current_app() { return array('name' => 'Bank feed', 'api_key' => 'k', 'owner' => array('id' => 9, 'username' => 'ada', 'role' => 3, 'manage_erp_cash' => $GLOBALS['l']['cash_right'] ? 1 : 0)); }
 function api_fail($status, $code, $message, $field = null) { answer($status, null, $code, $field, $message); }

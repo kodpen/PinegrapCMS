@@ -1033,5 +1033,9 @@ function erp_cheque_step($id, $step, $options, $user_id)
         return $fail($error);
     }
 
+    if (is_array($opened)) {
+        erp_event_receipt_allocated((int) $cheque['open_cash_id']);
+    }
+
     return array('success' => true, 'error' => '', 'reopened' => $reopened);
 }

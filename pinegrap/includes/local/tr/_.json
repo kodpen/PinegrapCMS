@@ -3011,6 +3011,7 @@
     "{var:1} proposal": "{var:1} öneri",
     "{var:1} proposals": "{var:1} öneri",
     "{var:1} proposal{suffix:1}": "{var:1} öneri",
+    "{var:1} proposal{suffix:1} in {var:2}": "{var:2} kanalında {var:1} öneri",
     "{var:1} proposal{suffix:1} not applied": "uygulanmayan {var:1} öneri",
     "{var:1} proposed change(s) wait for approval": "Önerilen {var:1} değişiklik onay bekliyor",
     "{var:1} proposed changes on {var:2}": "{var:1}, {var:2} görevinde değişiklik önerdi",

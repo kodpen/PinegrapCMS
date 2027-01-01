@@ -22,6 +22,6 @@ module: subscription_bulk, subscription_change_account, subscriptions_operator
 
 ## What was left?
 - `test_subscription_bulk_sweep_keeps_a_month` sweeps the real `data/subscription_runs`: the unit tests remove the kept runs of the machine they run on.
-- Not tried: a real card payment, a sent e-mail, the API and the assistant over HTTP.
+- Not tried: a real card payment, a sent e-mail. The API and the assistant over HTTP: `subscriptions-api-change-hunt.md`.
 
 Related: docs/memory/commerce/subscriptions-bulk.md, docs/memory/commerce/subscriptions-skip.md, docs/memory/commerce/subscriptions-change.md

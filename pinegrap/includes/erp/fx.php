@@ -436,6 +436,27 @@ function erp_order_flow_money_currency($row)
 }
 
 /**
+ * Home money in another currency: whole units of one without decimals, as
+ * nobody can send a part of a yen. Pure.
+ *
+ * @param int    $base home minor units
+ * @param float  $rate home units per unit, above 0
+ * @param string $code
+ * @return array amount, slack (what the rounding of a home cent hides in a
+ *               currency worth less than the home one)
+ */
+function erp_fx_units_of_home($base, $rate, $code)
+{
+    $step = pg_currency_minor_step($code);
+    $slack = ((float) $rate < 1) ? (int) ceil(0.5 / (float) $rate) : 0;
+
+    return array(
+        'amount' => (int) pg_round_to_step((int) round((int) $base / (float) $rate), $step),
+        'slack'  => ($step > 1) ? intdiv($slack + intdiv($step, 2), $step) * $step : $slack,
+    );
+}
+
+/**
  * An order's money summed in one currency: a row in it at its own amount, any
  * other at the rate of the day it moved. Pure.
  *
@@ -459,14 +480,12 @@ function erp_fx_money_sum(array $rows, $code, $rate_of, $received_rate = 0.0)
 
         $rate = (float) call_user_func($rate_of, $code, (string) $row['doc_date']);
         $rate = ($rate > 0) ? $rate : (($received_rate > 0) ? $received_rate : 1.0);
-        $sum['amount'] += (int) round((int) $row['amount_base'] / $rate);
-        $sum['exact'] += (int) $row['amount_base'] / $rate;
-
         // A home cent is worth more than one unit of a small currency: what
         // its rounding hides is not owed.
-        if ($rate < 1) {
-            $sum['slack'] += (int) ceil(0.5 / $rate);
-        }
+        $units = erp_fx_units_of_home($row['amount_base'], $rate, $code);
+        $sum['amount'] += $units['amount'];
+        $sum['slack'] += $units['slack'];
+        $sum['exact'] += (int) $row['amount_base'] / $rate;
     }
 
     return $sum;

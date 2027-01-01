@@ -319,7 +319,7 @@ if (!$_POST) {
     // the record's values in the fields.
     $prefill = $liveform->prefill();
 
-    $form_fields = db_items("SELECT id, type, office_use_only, multiple, default_value FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
+    $form_fields = db_items("SELECT id, name, type, office_use_only, multiple, default_value FROM form_fields WHERE page_id = '" . (int) $page_id . "'");
 
     // if edit submitted form screen has not been submitted already, pre-populate fields with form data
     if ($prefill) {
@@ -367,8 +367,10 @@ if (!$_POST) {
             $liveform->assign_field_value($field['form_field_id'] . '_was', pg_submitted_form_was_value($shown_answer));
         }
 
-        // A field added to the form after this submission was sent.
-        foreach (pg_submitted_form_unanswered_ids($form_fields, array_column($fields, 'form_field_id')) as $unanswered_id) {
+        // A field added to the form after this submission was sent, or one of
+        // another form widget of the page.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
+        foreach (pg_submitted_form_unanswered_ids($form_fields, array_column($fields, 'form_field_id'), pg_form_part_not_asked($page_id, $id, $form_fields)) as $unanswered_id) {
             $liveform->assign_field_value($unanswered_id, '');
             $liveform->assign_field_value($unanswered_id . '_was', pg_submitted_form_was_value(array()));
         }

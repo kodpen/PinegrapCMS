@@ -115,6 +115,7 @@ if ($_POST) {
         $result = erp_settlement_remove($settlement_id, (int) $user['id'], array('account_txn_id' => $ledger_id));
 
         if ($result['success']) {
+            erp_event_receipt_allocated($cash_id);
             log_activity(lang(array('string' => $is_collection ? 'erp allocation was removed from receipt (#{var:1})' : 'erp allocation was removed from payment (#{var:1})', 'vars' => $cash_id)), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The allocation has been removed.'));
 
@@ -259,6 +260,10 @@ if ($_POST) {
                     : (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
                 $errors[] = (($number !== '') ? ($number . ': ') : '') . $result['error'];
             }
+        }
+
+        if ($done > 0) {
+            erp_event_receipt_allocated($cash_id);
         }
 
         if (($done > 0) && ($action === 'deposit_set')) {

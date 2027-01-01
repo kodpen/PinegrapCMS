@@ -59,6 +59,7 @@ function api_storefront_cart_open($required = true)
 	return array('order_id' => 5, 'user_id' => 0, 'contact_id' => 0);
 }
 function api_storefront_shopper() { return array('kind' => 'customer', 'user_id' => 2, 'contact_id' => 0, 'order_id' => 0); }
+function api_storefront_cart_starts_beside($shopper) { return false; }
 function api_storefront_cart_start($shopper, $country = '') { return asked('write', $shopper); }
 function api_header($name) { return ''; }
 function pg_encryption_key_own() { return 'key'; }
