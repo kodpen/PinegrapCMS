@@ -372,6 +372,11 @@ function ws_assist_record_sentence($line, $context)
 
             // Its source's own words (site_keeper_own_words.php).
             if ((string) ($values['why'] ?? '') === 'own_words') {
+                // Its title alone was the source's.
+                if (empty($values['words'])) {
+                    return array('text' => lang('Sent back once: its title is the title of a source'), 'detail' => array());
+                }
+
                 return array('text' => lang('Sent back once: it repeated a source word for word'), 'detail' => array(lang(array('string' => '{var:1} words in a row', 'vars' => (int) ($values['words'] ?? 0)))));
             }
 

@@ -341,34 +341,85 @@ function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = 
 }
 
 /**
- * What of its sources a writer was shown, word for word: the quotes, and the
- * descriptions of their pictures. The whole sentence of a quote is not shown,
- * but the fact beside it may say more of it than the quote does, so it is
- * compared with too. Pure.
+ * What of its sources a writer may have copied: the quotes of each address, the
+ * whole sentences they stand in, and the descriptions of its pictures. The
+ * reader splits a long sentence into several quotes, so those of one address
+ * are one text, in the order of the list; its sentences are another, as quotes
+ * that overlap would hide a run. Pure.
  *
  * @param array[] $configs of the jobs that wrote it
  * @return string[]
  */
 function ws_keeper_own_words_sources($configs)
 {
-    $out = array();
+    $quotes = array();
+    $sentences = array();
+    $pictures = array();
 
     foreach ($configs as $config) {
         foreach ((array) ($config['read_facts'] ?? array()) as $fact) {
-            $out[] = (string) ($fact['quote'] ?? '');
+            $url = (string) ($fact['url'] ?? '');
+            $quote = (string) ($fact['quote'] ?? '');
+            $quotes[$url][$quote] = $quote;
 
-            // A line for each place it stands at.
-            foreach (explode("\n", (string) ($fact['sentence'] ?? '')) as $sentence) {
-                $out[] = $sentence;
+            // A line for each place it stands at; none where the quote is the whole sentence.
+            foreach (explode("\n", (string) ($fact['sentence'] ?? '') ?: $quote) as $sentence) {
+                $sentences[$url][$sentence] = $sentence;
             }
         }
 
         foreach ((array) ($config['source_pictures'] ?? array()) as $picture) {
-            $out[] = (string) ($picture['alt'] ?? '');
+            $pictures[] = (string) ($picture['alt'] ?? '');
         }
     }
 
-    return array_values(array_unique(array_filter($out, 'strlen')));
+    $joined = array_map(function ($texts) {
+        return trim(implode(' ', $texts));
+    }, array_merge(array_values($quotes), array_values($sentences)));
+
+    return array_values(array_unique(array_filter(array_merge($joined, $pictures), 'strlen')));
+}
+
+/**
+ * Keeps the titles of what a run read: a page's own
+ * (ws_assist_outside_titles()), or the first line of a feed's entry. They are compared with an article's alone (ws_keeper_own_words_title_same())
+ * and go to no assistant and on no card. Pure.
+ *
+ * @param array    $config the job's config
+ * @param string[] $texts  each title, or a text that begins with it
+ * @return array the config
+ */
+function ws_keeper_own_words_titles_kept($config, $texts)
+{
+    $titles = (array) ($config['read_titles'] ?? array());
+
+    foreach ($texts as $text) {
+        $titles[] = mb_substr(trim(explode("\n", trim((string) $text), 2)[0]), 0, 300);
+    }
+
+    return array('read_titles' => array_values(array_unique(array_filter($titles, 'strlen')))) + $config;
+}
+
+/**
+ * Is one of an article's texts the title of a source? Letter case, spaces at
+ * the ends or in a row and punctuation at the end do not count. Pure.
+ *
+ * @param string[] $texts
+ * @param string[] $titles
+ * @return bool
+ */
+function ws_keeper_own_words_title_same($texts, $titles)
+{
+    $read = true;
+    $plain = function ($text) use (&$read) {
+        // A whole article is no title.
+        $text = (strlen($text) > 2000) ? '' : html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = ws_keeper_reading('replace', '/[\s\x{00A0}]++/u', $text, $read, ' ');
+
+        return str_replace("\u{0307}", '', mb_strtolower(str_replace(array('I', 'İ', 'ı'), 'i', trim(ws_keeper_reading('replace', '/[\p{P}\s]++\z/u', $text, $read, ''))), 'UTF-8'));
+    };
+
+    return (bool) array_filter(array_intersect(array_map($plain, $texts), array_map($plain, $titles)), 'strlen');
 }
 
 /**
@@ -522,7 +573,17 @@ function ws_keeper_own_words_told($job, $change, $why, $item)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
-    $runs = (ws_keeper_held_act($change) === 'publish') ? array() : ws_keeper_own_words_found($job, $change);
+    $puts = (ws_keeper_held_act($change) === 'publish');
+    $runs = $puts ? array() : ws_keeper_own_words_found($job, $change);
+    $titles = (array) (json_decode((string) $job['config'], true)['read_titles'] ?? array());
+    $read = true;
+
+    // Counted only: a title alone is no reason to wait.
+    if (!$puts && $titles && ws_keeper_own_words_title_same(ws_keeper_own_words_texts(array_column((array) json_decode((string) $change['fields'], true), 'to', 'name'), $read), $titles)) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($change) {
+            return array('own_words_titles' => array_values(array_unique(array_merge((array) ($config['own_words_titles'] ?? array()), array((int) $change['id']))))) + $config;
+        });
+    }
 
     if ($runs === array()) {
         return;
@@ -569,9 +630,10 @@ function ws_keeper_own_words_room($job, $state)
 
 /**
  * Sends an article back to its writer where it has a run of its source's words
- * (from ws_keeper_call_refused(), once nothing else refused it): once in a job
+ * or a source's title (from ws_keeper_call_refused(), once nothing else refused
+ * it): with all of it named, as it goes back for this only once in a job
  * for its new article, and once for each record. Without room to write it
- * again the call goes on, and what it proposes waits for a person.
+ * again the call goes on, and a run of words waits for a person; a title does not.
  *
  * @param array  $job
  * @param array  $state
@@ -591,8 +653,9 @@ function ws_keeper_own_words_refused($job, $state, $name, $args)
     $job = ws_assist_job((int) ($job['id'] ?? 0));
     $config = $job ? (json_decode((string) $job['config'], true) ?: array()) : array();
     $sources = ws_keeper_own_words_sources(array($config));
+    $titles = (array) ($config['read_titles'] ?? array());
 
-    if (!$sources) {
+    if (!$sources && !$titles) {
         return '';
     }
 
@@ -613,12 +676,16 @@ function ws_keeper_own_words_refused($job, $state, $name, $args)
         $texts = ws_keeper_own_words_texts($change['fields'], $read);
         $runs = ws_keeper_own_words_runs($texts, $sources, array(), $read);
 
+        $title = ws_keeper_own_words_title_same($texts, $titles);
+
         // What the record holds already is read only where it may matter.
-        if ($runs && ($id > 0)) {
-            $runs = ws_keeper_own_words_runs($texts, $sources, ws_keeper_own_words_texts(ws_keeper_own_words_stored($kind, $id), $read), $read);
+        if (($runs || $title) && ($id > 0)) {
+            $stored = ws_keeper_own_words_texts(ws_keeper_own_words_stored($kind, $id), $read);
+            $runs = ws_keeper_own_words_runs($texts, $sources, $stored, $read);
+            $title = $title && !ws_keeper_own_words_title_same($stored, $titles);
         }
 
-        if (!$runs || !ws_keeper_own_words_room($job, $state)) {
+        if ((!$runs && !$title) || !ws_keeper_own_words_room($job, $state)) {
             continue;
         }
 
@@ -633,11 +700,19 @@ function ws_keeper_own_words_refused($job, $state, $name, $args)
             continue;
         }
 
-        ws_assist_log((int) $job['id'], 'refused', array('why' => 'own_words', 'record_type' => (string) $change['type'], 'record_id' => $id, 'words' => $runs[0]['words']));
+        ws_assist_log((int) $job['id'], 'refused', array('why' => 'own_words', 'record_type' => (string) $change['type'], 'record_id' => $id, 'words' => (int) ($runs[0]['words'] ?? 0), 'title' => (int) $title));
 
-        return 'Refused, nothing was proposed: these words stand in a source just so, one after the other, outside quotation marks: ' . implode(' ', array_map(function ($run) {
-            return '"' . str_replace('"', '', mb_substr($run['text'], 0, 400)) . '"';
-        }, array_slice($runs, 0, 8))) . '. Write these sentences in your own words, or put the source\'s words in quotation marks and name the source beside them. Change nothing else, and propose it again whole. It is sent back for this once; after that it waits for a person.';
+        // Every passage, a long one by its beginning and its end: there is no second time.
+        $said = implode("\n", array_map(function ($run) {
+            $text = str_replace('"', '', $run['text']);
+
+            return '- "' . ((mb_strlen($text) > 400) ? mb_substr($text, 0, 200) . ' … ' . mb_substr($text, -150) : $text) . '"';
+        }, (array) $runs));
+
+        return 'Refused, nothing was proposed.' . ($runs ? " These words stand in a source just so, one after the other, outside quotation marks:\n" . $said
+                . "\nWrite each of these passages in your own words, or put the source's words in quotation marks and name the source beside them." : '')
+            . ($title ? ' The title is the same as the title of a source: write one of your own.' : '')
+            . ' Change nothing else, and propose it again whole. It is sent back for this once' . ($runs ? '; after that such an article waits for a person.' : '.');
     }
 
     return '';

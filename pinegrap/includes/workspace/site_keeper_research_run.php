@@ -244,7 +244,7 @@ function ws_keeper_research_none($row, $mute)
  */
 function ws_keeper_research_handed($job, $state, $sheet)
 {
-    $kept = array('sheet' => array_values($sheet), 'searches' => array_values($state['research']['searches']), 'pages' => array_values($state['research']['pages']));
+    $kept = array('sheet' => array_values($sheet), 'searches' => array_values($state['research']['searches']), 'pages' => array_values($state['research']['pages']), 'titles' => (array) ($state['research']['titles'] ?? array()));
     unset($state['research']);
 
     ws_assist_config_change((int) $job['id'], function ($config) use ($kept) {
@@ -375,8 +375,9 @@ function ws_keeper_research_told($job, $address, $item = 0)
     ws_assist_config_change((int) $job['id'], function ($config) use ($items) {
         $config['read_apart'] = 1;
         $config['read_addresses'] = array_values(array_unique(array_merge((array) ($config['read_addresses'] ?? array()), array($items[0]['url']))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
 
-        return ws_keeper_facts_keep($config, $items);
+        return ws_keeper_facts_keep(ws_keeper_own_words_titles_kept($config, (array) ($config['research']['titles'][$items[0]['url']] ?? array())), $items);
     });
     ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => ws_assist_outside_address_label($all[0]['url']), 'bytes' => strlen($told['data']), 'cut' => $told['cut']), $item);
 

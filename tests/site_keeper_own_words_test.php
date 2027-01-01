@@ -167,7 +167,7 @@ function test_site_keeper_own_words_what_the_writer_was_shown()
 	$sources = ws_keeper_own_words_sources(array(array('read_facts' => array(
 		array('fact' => 'The reader\'s words.', 'quote' => 'the fare rises', 'sentence' => "Today the fare rises.\nAgain the fare rises.", 'before' => 'Not shown.'),
 		array('fact' => 'x', 'quote' => 'whole', 'sentence' => '')), 'source_pictures' => array('s1' => array('url' => 'u', 'alt' => 'A ferry at the pier'), 's2' => array('url' => 'v'))), null));
-	pg_assert_same(array('the fare rises', 'Today the fare rises.', 'Again the fare rises.', 'whole', 'A ferry at the pier'), $sources);
+	pg_assert_same(array('the fare rises whole', "Today the fare rises. Again the fare rises. whole", 'A ferry at the pier'), $sources);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
 	$list = ws_source_pictures_add(array(), array(array('url' => 'u', 'alt' => 'A ferry'), array('url' => 'v', 'alt' => str_repeat('a ferry ', 10))), 'p')['list'];
@@ -175,6 +175,54 @@ function test_site_keeper_own_words_what_the_writer_was_shown()
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 	pg_assert_contains('Never take 15 words or more in a row from a source', ws_keeper_source_short(), 'the writer is told the rule');
+}
+
+// The reader splits a long sentence into several quotes: a copy that goes over their border is one run.
+function test_site_keeper_own_words_quotes_of_one_address_are_joined()
+{
+	$fact = function ($from, $to, $url = 'a', $sentence = '') { return array('url' => $url, 'quote' => site_keeper_own_words_test_words($from, $to), 'sentence' => $sentence); };
+	$longest = function ($facts, $from, $to, $more = array()) { return site_keeper_own_words_test_longest(site_keeper_own_words_test_words($from, $to), ws_keeper_own_words_sources(array_merge(array(array('read_facts' => $facts)), $more))); };
+	pg_assert_same(30, $longest(array($fact(1, 10), $fact(11, 20), $fact(21, 30)), 1, 30));
+	pg_assert_same(20, $longest(array($fact(1, 10), $fact(90, 99, 'b'), $fact(11, 20)), 1, 20), 'another address between them parts nothing');
+	pg_assert_same(20, $longest(array($fact(1, 10)), 1, 20, array(array('read_facts' => array($fact(11, 20))))), 'read by two runs');
+	pg_assert_same(0, $longest(array($fact(1, 10), $fact(11, 20, 'b')), 1, 20), 'two addresses are not joined');
+	$whole = site_keeper_own_words_test_words(1, 30);
+	pg_assert_same(30, $longest(array($fact(1, 14, 'a', $whole), $fact(10, 24, 'a', $whole)), 1, 30), 'quotes that overlap hide no run of their sentence');
+	pg_assert_same(40, $longest(array($fact(1, 14, 'a', $whole), $fact(31, 40)), 1, 40), 'a sentence and the quote after it');
+}
+
+function test_site_keeper_own_words_a_title_is_the_same()
+{
+	$same = function ($title, $of) { return ws_keeper_own_words_title_same(array('Something else', $title), array($of)); };
+
+	foreach (array(array('New Ferry From June', 'new ferry from june'), array('  New  ferry', "New ferry\u{00A0} "), array('New ferry!', 'New ferry'), array('IŞIKLI İSKELE AÇILDI', 'ışıklı iskele açıldı.'), array('Ports &amp; boats', 'Ports & boats'), array('“New ferry”…', '“New ferry')) as $two) {
+		pg_assert_same(true, $same($two[0], $two[1]), $two[0]);
+	}
+
+	foreach (array(array('New ferry', 'New ferry | The Port'), array('New, ferry', 'New ferry'), array('New ferries', 'New ferry'), array('...', '!'), array('', '')) as $two) {
+		pg_assert_same(false, $same($two[0], $two[1]), $two[0]);
+	}
+
+	$kept = ws_keeper_own_words_titles_kept(array('read_titles' => array('Old')), array("  The port opens \nMore text", '', 'Old', "The port opens\n"));
+	pg_assert_same(array('Old', 'The port opens'), $kept['read_titles']);
+}
+
+function test_site_keeper_own_words_a_pages_titles()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
+	$page = "<html><head><meta charset=\"windows-1254\"><title>A\xFE\xE7\xFD | The Port</title></head><body><h1 class=\"x\">A <b>new</b><br>ferry &amp; pier</h1><h2>More</h2><h1> </h1></body></html>";
+	pg_assert_same(array('Aşçı | The Port', 'A new ferry & pier'), ws_assist_outside_titles($page, 'text/html'));
+	pg_assert_same(array(), ws_assist_outside_titles($page, 'text/plain'));
+	pg_assert_same(array(), ws_assist_outside_titles('<p>No title</p>', 'text/html'));
+}
+
+function test_site_keeper_own_words_the_titles_read_are_kept_on_both_ways()
+{
+	pg_assert_contains("'titles' => ws_assist_outside_titles(\$body, \$type)", pg_test_function_text('includes/workspace/assist_outside.php', 'ws_assist_outside_fetch'));
+
+	foreach (array('site_keeper_news_read.php' => 'ws_keeper_source_read', 'site_keeper_research_run.php' => 'ws_keeper_research_told') as $file => $function) {
+		pg_assert_contains('ws_keeper_own_words_titles_kept($config, ', pg_test_function_text('includes/workspace/' . $file, $function));
+	}
 }
 
 function test_site_keeper_own_words_reads_the_texts_of_a_change()
@@ -197,7 +245,7 @@ function site_keeper_own_words_test_run($script)
 		$w = array("config" => array(), "steps" => 4, "left" => 100000, "stored" => null, "row" => array("status" => "pending", "error" => ""), "log" => array());
 		function ws_assist_job($id) { return array("id" => $id, "config" => json_encode($GLOBALS["w"]["config"])); }
 		function ws_assist_config_change($id, $change) { $GLOBALS["w"]["config"] = $change($GLOBALS["w"]["config"]); return empty($GLOBALS["w"]["stuck"]); }
-		function ws_assist_log($id, $kind, $values) { $GLOBALS["w"]["log"][] = array($kind, $values["why"], $values["words"] ?? ($values["own_words"] ?? null)); }
+		function ws_assist_log($id, $kind, $values) { $GLOBALS["w"]["log"][] = array($kind, $values["why"], $values["words"] ?? ($values["own_words"] ?? null)) + (isset($values["title"]) ? array(3 => $values["title"]) : array()); }
 		function db_item($sql) { return (strpos($sql, "ws_ai_requests") !== false) ? array("ai_steps" => $GLOBALS["w"]["steps"], "tokens_in" => 30000, "tokens_out" => 10000) : $GLOBALS["w"]["row"]; }
 		function db_items($sql) { return array_map(function ($text) { return array("data" => $text); }, (array) $GLOBALS["w"]["stored"]); }
 		function db_q($sql, $values) { $GLOBALS["w"]["row"]["error"] = $values[0]; }
@@ -231,6 +279,10 @@ function test_site_keeper_own_words_the_writer_is_sent_back_once()
 		$out["first"] = $call("Here " . $words(3, 20) . "."); $out["second"] = $call($words(1, 30)); $out["log"] = $w["log"];
 		$w["stored"] = array($words(1, 30)); $out["stood there"] = $call($words(1, 30) . " more", "form", 9);
 		$w["stored"] = array("other"); $out["a record"] = $call($words(1, 30), "form", 9) !== ""; $out["once more"] = $call($words(1, 30), "form", 9);
+		$titled = array("read_titles" => array("The Port Opens"));
+		$w["config"] = $titled; $w["log"] = array(); $out["title"] = $call("the port opens."); $out["title again"] = $call("the port opens."); $out["title log"] = $w["log"];
+		$w["config"] = $facts + $titled; $w["log"] = array(); $out["both"] = ws_keeper_own_words_refused(array("id" => 1), array(), "propose_change", array("type" => "record_new", "fields" => array("name" => "The port opens", "body" => $words(1, 20) . ". Then " . $words(25, 40)))); $out["both log"] = $w["log"]; $out["both again"] = $call($words(1, 30));
+		$w["config"] = $facts; $call($words(1, 30)); $w["stored"] = array("other"); $call($words(1, 30), "form", 9);
 		$out["a task"] = $call($words(1, 30), "task");
 		$out["marks"] = $w["config"]["own_words_back"];');
 
@@ -238,13 +290,19 @@ function test_site_keeper_own_words_the_writer_is_sent_back_once()
 		return;
 	}
 
-	foreach (array('no source', 'own', 'no turn', 'no tokens', 'not kept', 'second', 'stood there', 'once more', 'a task') as $goes) {
+	foreach (array('no source', 'own', 'no turn', 'no tokens', 'not kept', 'second', 'stood there', 'once more', 'a task', 'title again', 'both again') as $goes) {
 		pg_assert_same('', $out[$goes] ?? $out, $goes);
 	}
 
 	pg_assert_contains('"' . site_keeper_own_words_test_words(3, 20) . '"', $out['first'], 'the sentences are named');
 	pg_assert_contains('quotation marks', $out['first']);
-	pg_assert_same(array(array('refused', 'own_words', 18)), $out['log']);
+	pg_assert_same(array(array('refused', 'own_words', 18, 0)), $out['log']);
+	pg_assert_contains('title', $out['title']);
+	pg_assert_same(array(array('refused', 'own_words', 0, 1)), $out['title log'], 'the title alone sends it back too');
+	pg_assert_contains('title', $out['both']);
+	pg_assert_contains('"' . site_keeper_own_words_test_words(1, 20) . '"', $out['both'], 'all is said at once');
+	pg_assert_contains('"' . site_keeper_own_words_test_words(25, 40) . '"', $out['both'], 'the second passage too');
+	pg_assert_same(array(array('refused', 'own_words', 20, 1)), $out['both log']);
 	pg_assert_same(true, $out['a record']);
 	pg_assert_same(array('new', 'form:9'), $out['marks']);
 }
@@ -277,10 +335,12 @@ function test_site_keeper_own_words_a_draft_says_so_on_its_card()
 {
 	$out = site_keeper_own_words_test_run('
 		$w["config"] = $facts; $job = array("id" => 1, "config" => json_encode($facts));
-		$tell = function ($change, $why, $status, $error = "") use ($job) { $GLOBALS["w"]["row"] = array("status" => $status, "error" => $error); $GLOBALS["w"]["log"] = array(); ws_keeper_own_words_told($job, $change, $why, 0); return array($GLOBALS["w"]["row"]["error"], $GLOBALS["w"]["log"]); };
+		$tell = function ($change, $why, $status, $error = "") use (&$job) { $GLOBALS["w"]["row"] = array("status" => $status, "error" => $error); $GLOBALS["w"]["log"] = array(); ws_keeper_own_words_told($job, $change, $why, 0); return array($GLOBALS["w"]["row"]["error"], $GLOBALS["w"]["log"]); };
 		$copy = $change($words(1, 20));
 		$out["written"] = $tell($copy, "", "applied"); $out["other reason"] = $tell($copy, "trial", "pending", "Trial week.");
-		$out["told"] = $tell($copy, "trial", "pending", "own_words. And more."); $out["asked later"] = $tell($copy, "second_waits", "pending"); $out["own"] = $tell($change("Its own."), "", "applied"); $out["undone"] = $tell($copy, "", "undone");');
+		$out["told"] = $tell($copy, "trial", "pending", "own_words. And more."); $out["asked later"] = $tell($copy, "second_waits", "pending"); $out["own"] = $tell($change("Its own."), "", "applied"); $out["undone"] = $tell($copy, "", "undone");
+		$w["config"] = array("read_titles" => array("The Port Opens")); $job["config"] = json_encode($w["config"]); $out["title"] = $tell($change("The port opens"), "", "applied"); $out["counted"] = $w["config"]["own_words_titles"];
+		$w["stored"] = array("The port opens"); $out["title published"] = ws_keeper_own_words_why($job, array("fields" => "[{\"name\":\"complete\",\"to\":true}]") + $change("", "form", "update"));');
 
 	if ($out === null) {
 		return;
@@ -289,6 +349,7 @@ function test_site_keeper_own_words_a_draft_says_so_on_its_card()
 	$named = 'own_words. “' . mb_substr(site_keeper_own_words_test_words(1, 20), 0, 60) . '…”';
 	pg_assert_same(array($named, array(array('not_applied', 'draft', 20))), $out['written'] ?? $out);
 	pg_assert_same(array($named . ' Trial week.', array(array('not_applied', 'keeper_own_words', 20))), $out['other reason']);
+	pg_assert_same(array(array('', array()), array(7), ''), array($out['title'], $out['counted'], $out['title published']), 'a title is counted, never a reason to wait');
 	pg_assert_same(array(array('own_words. And more.', array()), array('', array()), array('', array()), array('', array())), array($out['told'], $out['asked later'], $out['own'], $out['undone']));
 }
 

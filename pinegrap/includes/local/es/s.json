@@ -2806,6 +2806,7 @@
     "Sent as {var:1}, once a day. It is changed under {var:2}.": "Se envía como {var:1}, una vez al día. Se cambia en {var:2}.",
     "Sent back": "Devuelto",
     "Sent back once: it repeated a source word for word": "Devuelto una vez: repetía una fuente palabra por palabra",
+    "Sent back once: its title is the title of a source": "Devuelto una vez: su título es el título de una fuente",
     "Sent back to Legacy": "Devuelta al diseño heredado",
     "Sent back to committee": "Devuelto a la comisión",
     "Sent before a confirmed booking starts, at the reminder hours of the booking settings.": "Se envía antes de que empiece una reserva confirmada, a las horas de recordatorio de la configuración de reservas.",
