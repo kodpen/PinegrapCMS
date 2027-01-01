@@ -205,6 +205,30 @@ function pg_order_refund_lines_chosen($posted)
 }
 
 /**
+ * The refusal of a part of a unit. An order sells whole units and counts them
+ * so: the money of half a unit went back and the whole unit still waited, and
+ * what it gave stayed. Shipping and a surcharge are no units, and a line that
+ * has a part of a unit left gives that part. Pure.
+ *
+ * @param array $source     erp_order_refund_lines()
+ * @param array $quantities refund line id => quantity (erp_order_refund_amount())
+ * @return string plain text, '' for whole units; an invoice's lines are
+ *                counted as the invoice sells them
+ */
+function pg_order_refund_lines_part_refusal(array $source, array $quantities)
+{
+    foreach (((string) $source['source'] === 'order') ? $source['lines'] : array() as $line) {
+        $quantity = (float) ($quantities[(int) $line['id']] ?? 0);
+
+        if (((int) $line['id'] > 0) && (abs($quantity - round($quantity)) > 0.00005) && (abs($quantity - (float) $line['remaining_qty']) > 0.00005)) {
+            return lang(array('string' => '{var:1}: enter the number of pieces as a whole number.', 'vars' => array((string) $line['description'])));
+        }
+    }
+
+    return '';
+}
+
+/**
  * What of the chosen lines' worth is given back where the sum may be lowered:
  * all of it unless less was typed. Pure.
  *

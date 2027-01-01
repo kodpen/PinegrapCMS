@@ -201,6 +201,12 @@ function pg_order_refund_plan($order_id, array $ask)
             return $refuse('lines_refused', $plan['by_lines']['error'], 'lines');
         }
 
+        $part = pg_order_refund_lines_part_refusal($plan['source'], (array) $plan['by_lines']['quantities']);
+
+        if ($part !== '') {
+            return $refuse('lines_refused', $part, 'lines');
+        }
+
         // The gift cards these lines sold stop with the refund; one that
         // was used keeps its line from being refunded.
         $plan['units'] = pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']);

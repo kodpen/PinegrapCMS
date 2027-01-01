@@ -114,6 +114,7 @@ function pg_order_money($order, $cents) { return number_format($cents / 100, 2);
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_order_currency_code($code) { return strtoupper((string) $code); }
 function pg_order_money_step($order_id) { return 1; }
+function erp_shipping_taxed() { return false; }
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
 function pg_config_text($name) { return ''; }
@@ -310,6 +311,12 @@ if (!ERP_ENABLED) {
 		$story['nothing_for_them'] = refund($id, 1, array('cents' => 0, 'typed' => '0') + $ask)['code'];
 		$story['no_amount'] = refund($id, 1, array('typed' => 'abc') + $ask)['code'];
 		$story['lowered'] = refund($id, 1, array('cents' => 2000, 'typed' => '20.00') + $ask);
+
+		// A part of a unit, and of the shipping, which is no unit.
+		$id = sale(array(), $order);
+		$story['half_a_unit'] = refund($id, '1.5', $ask);
+		$id = sale(array(), array('total' => 9500, 'shipping' => 1000) + $order);
+		$story['half_the_shipping'] = refund($id, 0, array('quantities' => array(-1 => '0.5')) + $ask);
 
 		$out[$way] = $story;
 	}
