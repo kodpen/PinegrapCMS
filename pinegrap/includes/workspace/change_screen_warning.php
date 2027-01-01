@@ -4,9 +4,10 @@
  *
  * Workspace - what the screen of an action asks before it is done, said on
  * the card of a proposed change that does the same: a campaign released, a
- * flow run, an e-mail answered, a cart quote's link ended, a page put on the
- * site or taken off it, and what goes with a deletion. Each sentence is the
- * screen's own where it has one. Loaded by change_card_warning.php.
+ * flow run, an e-mail or a product question answered, a cart quote's link
+ * ended, a page put on the site or taken off it, and what goes with a
+ * deletion. Each sentence is the screen's own where it has one. Loaded by
+ * change_card_warning.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -61,6 +62,9 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
 
         case 'flow_state':
             return !empty($values['run']) ? ws_change_flow_run_asks(ws_flow($id)) : '';
+
+        case 'comment':
+            return ws_change_comment_mails($viewer, $id, $values) ? lang('Who asked is e-mailed the answer.') . ' ' . lang('An e-mail that was sent is not taken back.') : '';
 
         case 'cart_quote':
             return (($values['status'] ?? '') === 'cancelled') ? lang('The link of this cart quote stops working. This cannot be undone.') : '';
@@ -131,6 +135,41 @@ function ws_change_flow_run_asks($flow)
     $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
 
     return $version ? lang(array('string' => 'Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 'vars' => array((string) $flow['name'], (int) $version['n']))) : '';
+}
+
+/**
+ * Whether a change of a product question e-mails who asked it: its first
+ * answer does, and so does publishing a question that has one
+ * (ws_change_write_comment()).
+ *
+ * @param array $viewer
+ * @param int   $id
+ * @param array $values
+ * @return bool
+ */
+function ws_change_comment_mails($viewer, $id, $values)
+{
+    if (!pg_product_questions_ready()) {
+        return false;
+    }
+
+    $question = db_item("SELECT published, created_user_id FROM comments WHERE id = '" . (int) $id . "' AND kind = 'question'");
+
+    if (!is_array($question)) {
+        return false;
+    }
+
+    $publishes = !empty($values['published']) && ((int) $question['published'] !== 1);
+    $question['published'] = (string) (int) ($values['published'] ?? $question['published']);
+    $answer = db_item("SELECT published, created_user_id FROM comments WHERE answer_of = '" . (int) $id . "' AND kind = 'answer' ORDER BY published DESC, id DESC LIMIT 1");
+
+    if (!is_array($answer)) {
+        $answer = (pg_product_question_answer_text($values['reply'] ?? '') !== '') ? array('published' => '1', 'created_user_id' => (int) $viewer['id']) : null;
+    } elseif (!$publishes) {
+        return false;
+    }
+
+    return pg_product_question_answer_mail_due($question, $answer, (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $question['created_user_id'] . "'"));
 }
 
 /**

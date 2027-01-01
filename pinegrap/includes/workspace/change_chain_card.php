@@ -226,6 +226,13 @@ function ws_change_chain_marks($row, $types)
         if (ws_booking_chain_mails($action, (int) $row['record_id'], $values)) {
             $keys[] = 'mail';
         }
+    } elseif (($type === 'comment') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
+        // The answer to a product question.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_screen_warning.php');
+
+        if (ws_change_comment_mails(array('id' => (int) ($row['requested_by'] ?? 0)), (int) $row['record_id'], $values)) {
+            $keys[] = 'mail';
+        }
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
         // Completing a submission may write to its visitor.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
