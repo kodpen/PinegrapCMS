@@ -216,6 +216,8 @@ function pg_order_refund_lines_chosen($posted)
  */
 function pg_order_refund_lines_worth(array $source, array $refund)
 {
+    pg_order_refund_lines_load();
+
     $before = array_filter(array_map('floatval', array_column($source['lines'], 'returned_qty', 'id')));
 
     if (!$before) {
