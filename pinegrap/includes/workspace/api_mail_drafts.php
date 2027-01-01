@@ -37,6 +37,20 @@ function ws_mail_draft_api_routes()
     );
 
     return array(
+        // What a new mail or its draft takes as box_id.
+        array(
+            'id'          => 'workspace.mail_mailboxes.list',
+            'method'      => 'GET',
+            'path'        => '/workspace/mail/mailboxes',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_mail_mailboxes_list',
+            'returns'     => array('list' => 'WorkspaceMailbox'),
+            'summary'     => 'List the mailboxes you may send from',
+            'description' => 'The mailboxes the owner of the application may send from, as New e-mail offers them: id, name and address. Take box_id for a new draft or mail from here, never a guessed number. Empty when there is none; keeping a draft then says whether the site has no mailbox or none is open to the owner.',
+            'details'     => 'A mailbox that is switched off, cannot send or is kept in channels the owner may not write in is not listed. An application key keeps drafts from any mailbox listed; which ones it may send from by itself is in GET /auth/me (mail_send). 503 before the database is updated.',
+            'params'      => array(),
+        ),
+
         array(
             'id'          => 'workspace.mail_drafts.list',
             'method'      => 'GET',
@@ -80,7 +94,7 @@ function ws_mail_draft_api_routes()
             'description' => 'Keeps a draft for the person to send. conversation_id makes it an answer to that conversation, by whoever may write in its channel (403 otherwise, 404 on conversation_id for one the owner does not read). Without it, box_id makes it a new mail from a mailbox the owner may send from (422 on box_id otherwise), seen by the owner alone. A draft may be unfinished, but not empty; a person keeps at most ' . WS_MAIL_DRAFTS_MAX . ' (422). Send an Idempotency-Key so a retry does not keep it twice.' . $never,
             'params'      => array_merge(array(
                 array('name' => 'conversation_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The conversation the draft answers (GET /workspace/mail/conversations).'),
-                array('name' => 'box_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'For a new mail: the mailbox it is to be sent from.'),
+                array('name' => 'box_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'For a new mail: the mailbox it is to be sent from (GET /workspace/mail/mailboxes).'),
             ), $fields),
         ),
 
@@ -256,6 +270,53 @@ function ws_api_mail_draft_or_404($viewer, $id, $write = false)
     return $draft;
 }
 
+/**
+ * A mailbox as the list of those to send from gives it. Pure.
+ *
+ * @param array $box ws_mail_boxes row
+ * @return array
+ */
+function ws_api_mail_mailbox_present($box)
+{
+    return array('id' => (int) $box['id'], 'name' => (string) $box['name'], 'address' => (string) $box['address']);
+}
+
+// What ws_api_mail_mailbox_present() returns.
+function ws_api_mail_mailbox_schema()
+{
+    return array('id' => 'integer', 'name' => 'string', 'address' => 'string');
+}
+
+function ws_api_mail_mailboxes_list($params)
+{
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_drafts_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $boxes = array_map('ws_api_mail_mailbox_present', array_column(ws_mail_send_boxes_within($viewer, ws_api_mail_draft_reach()), 'box'));
+
+    api_ok_list($boxes, count($boxes));
+}
+
+/**
+ * Why a mailbox cannot be sent from, for an application: with another one
+ * open to it, where the list is read.
+ *
+ * @param array         $viewer
+ * @param callable|null $reached as ws_mail_send_boxes_within()
+ * @return string
+ */
+function ws_api_mail_box_refused_text($viewer, $reached = null)
+{
+    $case = ws_mail_box_refused_for($viewer, ws_mail_send_boxes_within($viewer, $reached));
+
+    return ($case === 'not_own')
+        ? lang('You cannot send from this mailbox; GET /workspace/mail/mailboxes (the tool workspace_mail_mailboxes_list) lists the ones you may send from.')
+        : ws_mail_box_refused_text($case, !empty($viewer['settings']));
+}
+
 function ws_api_mail_drafts_list($params)
 {
     $viewer = ws_api_viewer();
@@ -304,7 +365,8 @@ function ws_api_mail_drafts_create($params)
 
     if (!$checked['ok']) {
         $refusal = ws_api_mail_draft_refusal($checked['error']);
-        api_fail($refusal['status'], $refusal['code'], ws_mail_draft_error_text($checked['error'], $checked['detail']), $checked['field']);
+        api_fail($refusal['status'], $refusal['code'], ($checked['error'] === 'box_id') ? ws_api_mail_box_refused_text($viewer, ws_api_mail_draft_reach())
+            : ws_mail_draft_error_text($checked['error'], $checked['detail']), $checked['field']);
     }
 
     api_dry_run_stop('created', 'workspace_mail_draft', array('kind' => $checked['kind'], 'box_id' => (int) $checked['box']['id'],

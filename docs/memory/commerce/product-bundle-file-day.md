@@ -17,6 +17,6 @@ module: bundle_parts, preorder_access
 - The Bundle card, under "The bundle ships from …": the file opens when the last product is out, and the offer is the way to another day (`pg_bundle_file_note()`). Only for a bundle that grants private access to a folder and holds a product on pre-order now. Drawn from what is stored, like its neighbours: it follows a save.
 
 ## What does the buyer read while waiting?
-- The day, as [[preorder-file-opens-on-its-day]] says.
+- The day, as [[preorder-file-opens-on-its-day]] says. Also once the bundle sold out or takes no more orders: it then names no day for sale, so the line asks for the parts it was sold with (`pg_preorder_line_waits_for()`, `preorder_set`; #24231). Before, its buyers read "Opens when it is released", and a day moved later was not followed.
 
 Related: [[product-bundle-parts-told]], [[product-bundles]], [[product-preorder]]

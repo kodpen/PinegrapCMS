@@ -20,8 +20,8 @@ description: Agents draw Workspace canvases from SVG (POST channels/{id}/canvase
 - `by` is read only on versions whose source is `agent`: the editor opens the whole document and a person's save carries `by` along, but that version is theirs (`saved`/`new`).
 
 ## Who may make one?
-- `ws_api_canvas_agent()`: Claude's application while it works on a request in the channel (`channel-tools-list.md`), or an active app agent reaching the channel (`ws_agent_reach_rows()`), in a channel the owner may post in. A person's own device (team devices session) is refused 403: people draw in the panel's editor. Before the versions table exists the route answers 503.
-- The message is written as the application (`ws_api_writer_app_id()`); optional `text`, `name`, `parent_id`, `layers`; a dry run makes every check.
+- `ws_api_canvas_agent()`: Claude's application while it works on a request in the channel (`channel-tools-list.md`), or an active app agent reaching the channel (`ws_agent_reach_rows()`), in a channel the owner may post in; else a person's sign-in connection (`api/connection-draws-canvas.md`). A person's own device is 403: people draw in the panel's editor. Before the versions table exists the route answers 503.
+- The message is written as the application (`ws_api_writer_app_id()`); optional `text`, `name`, `parent_id`, `layers`.
 
 ## What does the read give?
 - `GET /workspace/messages/{id}/canvas` (scope `workspace:read`, any reader of the message): artboard, `url`/`api_url` of the picture, `picture` pending or drawn, `version` (newest version_no), `versions` (source, user_id, agent_id and agent handle for an agent's version, created_at), `layers` bottom up (id, type, kind, name, box, locked; a text layer's text and colour; an svg layer's markup). 404 when the picture is no canvas or changed outside the editor since (`ws_canvas_open_doc()`).

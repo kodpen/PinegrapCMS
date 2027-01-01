@@ -144,6 +144,7 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function pg_date_input_iso($date) { return $date; }
 function prepare_form_data_for_output($date, $type, $html = true) { return date('n/j/Y', strtotime($date)); }
+function pg_tr_day_text($day) { return prepare_form_data_for_output($day, 'date', false); }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_my_account_url($url, $path) { return $url ? $url : $path . '/my_account.php'; }
 function db_value($sql) { return (strpos($sql, "page_id = '6'") !== false) ? '10' : '30'; }

@@ -164,7 +164,9 @@ function ws_poll_picture_send($viewer, $channel, $question, $picture, $options =
         return array('ok' => false, 'error' => $kept['error'], 'message_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, $question, array_merge($options, array('file_id' => $kept['file_id'], 'file_name' => $kept['file_name'])));
+    $options = array_merge($options, array('file_id' => $kept['file_id'], 'file_name' => $kept['file_name']));
+    // A picture kept before belongs to another message, which carries it.
+    $sent = $kept['stored'] ? ws_message_send_kept($viewer, $channel, $question, $options) : ws_message_send($viewer, $channel, $question, $options);
 
     if (!$sent['ok'] && $kept['stored']) {
         ws_upload_discard($kept['file_id']);

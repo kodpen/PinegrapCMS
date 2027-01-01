@@ -353,3 +353,33 @@ function test_preorder_limit_copy_and_order_form()
 	pg_assert_same(3, substr_count(preorder_limit_test_source('order_form.php'), 'pg_preorder_add_refusal('));
 	pg_assert_contains("'preorder_product_id' => $" . "_vr['preorder_product_id']", preorder_limit_test_source('includes/fn/widgets_catalog.php'));
 }
+
+// What a cancelled order takes again when it is restored: the units that were
+// not given back, by the same count as the limit's.
+function test_preorder_limit_sold_of_one_order_alone()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec('CREATE TABLE products (id INT, bundle INT)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT)');
+	$db->exec('CREATE TABLE order_returns (id INT, received_at INT, refunded_at INT, status TEXT)');
+	$db->exec('CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)');
+	$db->exec('INSERT INTO products VALUES (12, 0), (14, 1)');
+	$db->exec("INSERT INTO orders VALUES (1, 'cancelled'), (2, 'complete')");
+	// Two sets of two and one alone, a set of them given back before the cancellation.
+	$db->exec("INSERT INTO order_items VALUES (1, 1, 14, 2, 0, '2026-11-20'), (2, 1, 12, 1, 0, '2026-11-20'), (3, 2, 12, 9, 0, '2026-11-20')");
+	$db->exec('INSERT INTO order_item_components VALUES (1, 12, 2)');
+	$db->exec("INSERT INTO order_returns VALUES (1, 0, 5, 'refunded')");
+	$db->exec('INSERT INTO order_return_items VALUES (1, 1, 1)');
+
+	$sold = function ($order_id) use ($db) {
+		return array_map(function ($query) use ($db) {
+			return (int) $db->query(str_replace(array('GREATEST(', ' AS SIGNED'), array('MAX(', ' AS INT'), $query))->fetchColumn();
+		}, pg_preorder_sold_sql(12, '2026-11-10', array('returns' => true, 'parts' => true), $order_id));
+	};
+
+	pg_assert_same(array(9, 0), $sold(0), 'a cancelled order holds no place');
+	pg_assert_same(array(1, 2), $sold(1), 'restored it takes the set that is left and the one alone');
+}

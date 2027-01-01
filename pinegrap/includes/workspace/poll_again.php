@@ -365,9 +365,10 @@ function ws_poll_again_check($viewer, $poll, $sent, $as_app = 0)
  * @param array $poll
  * @param array $sent as ws_poll_again_check() takes it
  * @param int   $as_app the asking application, 0 for a person
+ * @param int   $via_client_id the OAuth client the person asks again through
  * @return array ok, error, field, message_id, poll_id
  */
-function ws_poll_ask_again($viewer, $poll, $sent, $as_app = 0)
+function ws_poll_ask_again($viewer, $poll, $sent, $as_app = 0, $via_client_id = 0)
 {
     $checked = ws_poll_again_check($viewer, $poll, $sent, $as_app);
 
@@ -375,7 +376,7 @@ function ws_poll_ask_again($viewer, $poll, $sent, $as_app = 0)
         return array('ok' => false, 'error' => $checked['error'], 'field' => $checked['field'], 'message_id' => 0, 'poll_id' => 0);
     }
 
-    $made = ws_poll_create($viewer, $checked['channel'], $checked['data'], $as_app);
+    $made = ws_poll_create($viewer, $checked['channel'], $checked['data'], ((int) $via_client_id > 0) ? 0 : $as_app, $via_client_id);
 
     if (!$made['ok']) {
         return $made;

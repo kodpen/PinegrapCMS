@@ -11,6 +11,7 @@ module: returns
 ## What if the return invoice is not written at once?
 - View Order's "Return or cancellation" step asks for it until the goods stand on a return invoice, and the form opens with them alone (`erp_order_returned_unpaid()`, `erp_order_credit_open()`, `includes/erp/refund_cover.php`, #23361). Before, once the form was left the card said "Every document is done." and the customer still owed the goods they had sent back.
 
+- A return invoice for a part of a unit (nine wet bags of a pallet, 0.1364) settles that unit: staff typed what the customer is given (`erp_order_credit_units()`, #24240). Before, the step went on asking, said that no return invoice had been issued and opened the form with the other 0.8636, which would have credited the whole pallet. A second whole unit that came back is still asked for.
 - Units taken off an unpaid counter sale by a refund of 0 are asked for the same way (`counter-sale-refund-by-lines.md`).
 
 ## What is read afterwards?

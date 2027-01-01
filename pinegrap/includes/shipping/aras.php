@@ -266,7 +266,8 @@ function pg_label_aras_parse($body, $operation)
 
     $previous = libxml_use_internal_errors(true);
     $dom = new DOMDocument();
-    $loaded = $dom->loadXML($body, LIBXML_NONET | LIBXML_COMPACT);
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+    $loaded = $dom->loadXML(pg_outside_xml($body), LIBXML_NONET | LIBXML_COMPACT);
     libxml_clear_errors();
     libxml_use_internal_errors($previous);
 

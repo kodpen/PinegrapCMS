@@ -181,3 +181,41 @@ function test_api_field_errors_json_body_without_its_content_type()
 	pg_assert_false(api_json_body_untyped('{"name":"Pen"}', 'multipart/form-data; boundary=x'), 'a file form is left alone');
 	pg_assert_false(api_json_body_untyped('', ''), 'no body');
 }
+
+// Text in another character set (a form field typed in a Windows shell) went
+// on to the handlers: a 500 where a pattern read it, "?" where it was stored.
+function test_api_field_errors_text_that_is_not_utf8()
+{
+	$turkish = "\xFE\xFD\xF0";
+	$errors = api_validate_collect(api_field_errors_test_route(), array('name' => $turkish, 'quantity' => 1, 'tags' => array('a', $turkish)), array('name', 'quantity', 'tags'))['errors'];
+
+	pg_assert_same(array('name:not_utf8', 'tags:not_utf8'), api_field_errors_test_pairs($errors));
+
+	$route = array('path_values' => array('code' => $turkish), 'params' => array(
+		array('name' => 'code', 'in' => 'path', 'type' => 'string', 'required' => true),
+		array('name' => 'q', 'in' => 'query', 'type' => 'string'),
+		array('name' => 'note', 'in' => 'body', 'type' => 'string', 'nullable' => true),
+	));
+	$errors = api_validate_collect($route, array('q' => "\xFD", 'note' => "a\xFE"), array('note'))['errors'];
+
+	pg_assert_same(array('code:not_utf8', 'q:not_utf8', 'note:not_utf8'), api_field_errors_test_pairs($errors), 'the address, the query and the body');
+
+	$right = api_validate_collect(api_field_errors_test_route(), array('name' => 'şığ', 'tags' => array('ş' => '漢')), array('name', 'tags'));
+
+	pg_assert_same(array(), $right['errors'], 'UTF-8 goes through');
+	pg_assert_same('şığ', $right['values']['name']);
+}
+
+// The form part's own file name, which is no declared parameter.
+function test_api_field_errors_file_name_that_is_not_utf8()
+{
+	$route = array('form_file' => 'file');
+	$files = array('file' => array('name' => "\xFE.png"));
+	$error = api_form_part_name_error($route, $files, array());
+
+	pg_assert_same('file:not_utf8', $error['field'] . ':' . $error['code']);
+	pg_assert_same(null, api_form_part_name_error($route, $files, array('name' => 'a.png')), 'the name sent beside it is the one used');
+	pg_assert_same(null, api_form_part_name_error($route, array('file' => array('name' => 'ş.png')), array()));
+	pg_assert_same(null, api_form_part_name_error($route, array(), array()), 'no part');
+	pg_assert_same(null, api_form_part_name_error(array(), $files, array()), 'a route that takes none');
+}

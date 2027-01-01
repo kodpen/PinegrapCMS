@@ -200,6 +200,7 @@
 - file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
 - file-copy-chat-attachments.md: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index [decision: here]
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
+- file-manager-address-refused.md: A .log, .sql, .bak, .env, .dist or .orig file is accepted by the File Manager, which says it does not open at its own address (the server answers 403); the one list behind rule and notice [decision: here]
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
 - file-manager-page-where-used.md: The File Manager's "Where used" for a page (explorer_page_usage): when it is asked, which ways of writing a link to the page count and which do not, when a hit links
 - file-manager-where-used-by-id.md: "Where used" counts form, comment and contact attachments by file id, only those the viewer may open; Edit Submitted Form marks a binned or deleted attachment
@@ -284,6 +285,8 @@
 - import-design-fetch.md: How the design importer fetches a page (import_design.php): each hop one api_http_request() with opt-in options, the 5-hop walk and the stream fallback kept, what changed with the move
 - import-design-packet-reconnect.md: Import My Site after a page larger than max_allowed_packet: reconnect, report it as too large, go on (#16704)
 - import-design-summary.md: What Import My Site's final Import says about the items it left out (name, download, size, write, disk, save, packet) and where the message shows
+- import-file-links.md: Content import, files after the run: links in imported texts turned to the files brought in, which files Undo keeps because something outside the import shows them, how long a large undo takes
+- import-file-redirects.md: Content import, 301s from the old addresses of files that are not pictures: which files get one, whether such an address reaches the router on Apache, nginx and IIS, the report
 - import-folder-rows.md: Import screen's folder rows (Folder for pages, Folder for files, Folder for pictures): what the first choice does, the real leave-out choice, what happens to redirects, comments and pictures
 - import-framework.md: Content import framework (2026.11.0, 11.0.156): imports/import_items tables, reader and writer contract, cursor file, run lock, dry run, mapping rows, report, 30-day undo, import.php [decision: decisions-made-product-19.md, decisions-made-product-23.md]
 - import-measures.md: Weight, length, width and height of products imported from WooCommerce, Shopify, Squarespace, Webflow and Wix: which file carries them, whose unit is read or asked, what a variation keeps
@@ -731,6 +734,8 @@
 - site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - site-new-domain-hunt.md: Bug hunt of a running site that takes a new domain name on the same installation while the old name still answers (2026-12-28): what was fixed, what read clean, what was not walked
+- site-on-nginx-fpm-hunt.md: The site on nginx with PHP-FPM and on Apache with PHP-FPM, at the root and in a subfolder (2027-01-01, #24237): what was fixed, what read clean, what was left, how to set the servers up again
+- site-user-root-runs.md: A cron line, an installation or an upgrade run by root leaves no file the web server cannot change (includes/site_user.php, #24237): who changes user, who hands over, what stays
 - small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
@@ -817,6 +822,7 @@
 - upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
+- upload-web-server-limit.md: A file the web server refuses before PHP sees it (nginx client_max_body_size, 1 MB by default, a 413 that is not ours): what the uploaders say, where the setting is named (#24237)
 - vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left
 - vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums [decision: decisions-made-product-220.md, decisions-made-product-45.md, decisions-made-product-5.md]
 - vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-285.md, decisions-made-product-5.md]
@@ -833,6 +839,7 @@
 - video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload [decision: decisions-made-product-196.md]
 - video-gallery-site-hunt.md: Bug hunt of a site full of videos and galleries (2026-12-23, #18889): phone films, players, sliders, picture viewer, cookie answer; pg_carousel_calm.js; fixed, read clean, left
 - visitor-blocks-cookies-hunt.md: Bug hunt with cookies or browser storage refused: which sentence a refusal gives, why navigator.cookieEnabled is no test, what read clean, what was left in held files
+- visitor-content-blocker-hunt.md: Bug hunt of a browser that blocks ads and trackers (uBlock Origin, AdGuard, Brave; #24236): which of our names the filter lists meet, what was fixed, what read clean, what was left
 - visitor-keyboard-reader-hunt.md: Bug hunt of the public pages by keyboard and screen reader (2026-12-22): cookie notice over the focus, focus lost with a removed control, names; what is clean, what was left
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms

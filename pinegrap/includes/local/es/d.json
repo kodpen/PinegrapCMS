@@ -2348,6 +2348,7 @@
     "docs-section": "seccion-de-documentacion",
     "doctors": "medicos",
     "doctors, nurses and lab staff": "médicos, enfermeros y personal de laboratorio",
+    "document ({var:1}) went to {var:2} at 1 {var:3} = {var:4} TRY, the rate of {var:5}": "el documento ({var:1}) se envió a {var:2} a 1 {var:3} = {var:4} TRY, el tipo del {var:5}",
     "document, attach, file, upload": "documento, adjuntar, archivo, subir",
     "document, birth certificate, report, file, upload": "documento, partida de nacimiento, informe, archivo, subir",
     "documentaries": "documentales",

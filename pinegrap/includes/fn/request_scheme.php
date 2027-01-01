@@ -317,6 +317,31 @@ function pg_request_uri_from_server($server)
 }
 
 /**
+ * The query string a rewrite dropped on its way to the router, or '' when
+ * none was. nginx's try_files hands the request to its last address without
+ * the query unless the rule names $args, and the rules this software gave
+ * out before 2026.11.0 did not: PHP then sees an empty QUERY_STRING and an
+ * empty $_GET while REQUEST_URI still carries what the visitor asked for.
+ *
+ * Pure.
+ *
+ * @param array $server $_SERVER, or an array shaped like it
+ * @param array $get    $_GET as PHP filled it
+ * @return string without the question mark
+ */
+function pg_request_query_dropped($server, $get)
+{
+    if ($get || (isset($server['QUERY_STRING']) && ((string) $server['QUERY_STRING'] !== ''))) {
+        return '';
+    }
+
+    $uri = isset($server['REQUEST_URI']) ? (string) $server['REQUEST_URI'] : '';
+    $position = strpos($uri, '?');
+
+    return ($position === false) ? '' : (string) substr($uri, $position + 1);
+}
+
+/**
  * Whether X-Rewrite-URL names the request's address: SERVER_SOFTWARE
  * contains IIS, the header is not empty, and the request carries no address
  * of its own, that is the path of REQUEST_URI (query cut off) equals
@@ -415,6 +440,44 @@ function pg_request_text_utf8($text)
     $from = in_array('windows-1254', array_map('strtolower', mb_list_encodings()), true) ? 'Windows-1254' : 'ISO-8859-9';
 
     return (string) mb_convert_encoding($text, 'UTF-8', $from);
+}
+
+/**
+ * The fields and the uploaded files' names of a visitor's request as UTF-8.
+ * An old form program, a scanner or a typed address (%FC) sends letters in
+ * its country's code page; the database would store them as question marks or
+ * cut the text there, and a form shown again would show an empty box. The
+ * reader (includes/fn/outside_text.php) is loaded only for such a request.
+ *
+ * @return void
+ */
+function pg_request_fields_utf8()
+{
+    $broken = function ($fields) {
+        $found = false;
+
+        array_walk_recursive($fields, function ($value) use (&$found) {
+            $found = $found || (is_string($value) && !mb_check_encoding($value, 'UTF-8'));
+        });
+
+        return $found;
+    };
+
+    if ($broken(array($_GET, $_POST, $_REQUEST, $_COOKIE))) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+        $_GET = pg_outside_fields($_GET);
+        $_POST = pg_outside_fields($_POST);
+        $_REQUEST = pg_outside_fields($_REQUEST);
+        $_COOKIE = pg_outside_fields($_COOKIE);
+    }
+
+    foreach ($_FILES as $field => $file) {
+        if (isset($file['name']) && $broken(array($file['name']))) {
+            require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+            $names = pg_outside_fields(array($file['name']));
+            $_FILES[$field]['name'] = $names[0];
+        }
+    }
 }
 
 /**

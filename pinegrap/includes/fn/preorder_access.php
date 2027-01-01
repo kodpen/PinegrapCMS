@@ -588,16 +588,22 @@ function pg_preorder_open_mail_body(array $data)
 /**
  * When a waiting access opens, in words: the day the product's running
  * pre-order names, which follows a day that was moved; for a set, the day of
- * the products inside it. Plain text.
+ * the products inside it. A set that cannot be bought any more names no day
+ * (pg_preorder_parts_date_sql()): the line sold before asks its own. Plain text.
  *
  * @param  array  $product inventory, inventory_quantity and the columns of
- *                         pg_preorder_select_sql()
+ *                         pg_preorder_select_sql(), and the line's id as
+ *                         order_item_id
  * @param  string $today
  * @return string
  */
 function pg_preorder_opens_text($product, $today)
 {
     $date = pg_preorder_active_date($product, $today);
+
+    if (($date === '') && !empty($product['preorder_set']) && !empty($product['order_item_id'])) {
+        $date = pg_preorder_line_waits_for((int) $product['order_item_id'], $today);
+    }
 
     return ($date !== '')
         ? (string) lang(array('string' => 'Opens on {var:1}', 'vars' => array(pg_preorder_date_text($date))))

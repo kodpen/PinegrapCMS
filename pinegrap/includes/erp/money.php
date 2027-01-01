@@ -168,6 +168,32 @@ function erp_kurus($value, $currency = null)
 }
 
 /**
+ * How many characters a box for a whole amount holds: ERP_MAX_LINE_AMOUNT
+ * with a sign, both decimals and a thousands mark every three digits. A box of
+ * fifteen cut 1.250.000.000,35 to 1.250.000.000,3 while it was typed. Pure.
+ *
+ * @return int
+ */
+function erp_amount_box_width()
+{
+    return strlen('-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.'));
+}
+
+/**
+ * Why a typed amount is not booked: one past ERP_MAX_LINE_AMOUNT, either way.
+ * erp_kurus() returns a float for more digits than an integer holds, and
+ * an (int) cast of it is some other figure. '' when the amount fits. Plain
+ * text. Pure.
+ *
+ * @param int|float $kurus  What erp_kurus() read
+ * @return string
+ */
+function erp_amount_too_large_refusal($kurus)
+{
+    return (abs((float) $kurus) > ERP_MAX_LINE_AMOUNT) ? lang('The amount is too large.') : '';
+}
+
+/**
  * Whether three or more digits stand behind the last mark of a figure and
  * that mark is not the lone one of a figure such as 1.234, which groups
  * thousands. pg_amount_typed_figure() tells such a figure's decimals from

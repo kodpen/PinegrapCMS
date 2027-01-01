@@ -3616,6 +3616,7 @@ function pg_pb_picture_upload_labels()
         'pic_not_uploaded'   => lang('Not uploaded'),
         'pic_not_picture'    => lang('{file} is not a picture.'),
         'pic_too_big'        => lang('{file} is larger than {limit}, the biggest file this server accepts.'),
+        'too_large_server'   => lang('The upload is larger than this server accepts in one request.'),
         'pic_uploading'      => lang('Uploading {file}'),
         'Close'              => lang('Close'),
         'Try again'          => lang('Try again'),
@@ -6713,7 +6714,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'price_negative'     => lang(array('string' => '{var:1} cannot be negative.', 'vars' => array(lang('Unit Price')))),
         'price_not_number'   => lang(array('string' => '{var:1} must be a number.', 'vars' => array(lang('Unit Price')))),
         'price_too_fine'     => lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array(lang('Unit Price'), '{price}'))),
-        'price_too_large'    => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Unit Price')))),
+        'price_too_large'    => pg_product_price_too_large_text(lang('Unit Price')),
         'request_failed'     => lang('Sorry, we could not accept your request.'),
         'no_images_to_apply' => lang('There are no images to apply.'),
         'images_shrunk_in_browser' => lang('{count} photo(s) were too large for this server, so they were scaled down in your browser before uploading.'),
@@ -8851,11 +8852,11 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     // A unit price or an extra shipping cost the column cannot hold is
     // refused before anything is written, as the "was" price below.
     if (pg_pb_price_above_column_top(isset($_POST['price']) ? $_POST['price'] : '')) {
-        output_error(lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Unit Price')))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        output_error(pg_product_price_too_large_text(lang('Unit Price')) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
     if (pg_pb_price_above_column_top(isset($_POST['extra_shipping_cost']) ? $_POST['extra_shipping_cost'] : '')) {
-        output_error(lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Extra Shipping Cost')))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        output_error(pg_product_price_too_large_text(lang('Extra Shipping Cost')) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
     // A "was" price the column cannot hold is refused before anything is
@@ -8864,7 +8865,7 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     if (pg_compare_at_price_ready()
         && !empty($_POST['compare_at_price_enabled'])
         && (pg_pb_compare_at_price_from_input(isset($_POST['compare_at_price']) ? $_POST['compare_at_price'] : '') === false)) {
-        output_error(lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Compare-at Price')))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        output_error(pg_product_price_too_large_text(lang('Compare-at Price')) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
     // So is a fraction in a currency without decimals, unless the product
@@ -9711,7 +9712,7 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
 
         case 'money':
             if (pg_pb_price_above_column_top($value)) {
-                return $fail(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
+                return $fail(pg_product_price_too_large_text($label));
             }
 
             $typed = $value;
@@ -10112,7 +10113,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             $change['price'] = pg_pb_quick_price_cents($value);
 
             if ($change['price'] === false) {
-                return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['price']['label']))));
+                return array('ok' => false, 'code' => 'invalid', 'message' => pg_product_price_too_large_text($columns['price']['label']));
             }
 
             $refusal = pg_money_fraction_refusal($columns['price']['label'], $change['price'], pg_shop_currency_code(), $current['price'] ?? null, $value);
@@ -10133,7 +10134,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             $change['compare_at_price'] = pg_pb_compare_at_price_from_input($value);
 
             if ($change['compare_at_price'] === false) {
-                return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['compare_at_price']['label']))));
+                return array('ok' => false, 'code' => 'invalid', 'message' => pg_product_price_too_large_text($columns['compare_at_price']['label']));
             }
 
             $refusal = pg_money_fraction_refusal($columns['compare_at_price']['label'], (int) $change['compare_at_price'], pg_shop_currency_code(), $current['compare_at_price'] ?? null, $value);

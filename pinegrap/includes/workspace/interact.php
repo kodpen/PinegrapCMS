@@ -973,7 +973,7 @@ function ws_poll_input($data)
  * @return array ok, error, field, message_id, poll_id, everyone_rung (the people @herkes rang),
  *               apps_unread and apps_untold as ws_message_send() gives them
  */
-function ws_poll_create($viewer, $channel, $data, $app_id = 0)
+function ws_poll_create($viewer, $channel, $data, $app_id = 0, $via_client_id = 0)
 {
     $fail = function ($error, $field = '') {
         return array('ok' => false, 'error' => $error, 'field' => $field, 'message_id' => 0, 'poll_id' => 0);
@@ -1007,11 +1007,11 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
 
     // An application asking makes it an agent question (agent_question.php):
     // set here, never from the request, with no anonymous vote or closing time.
-    $flag = ws_agent_question_ready() ? ws_agent_question_flag($app_id) : 0;
+    $flag = ws_agent_question_ready() ? ws_agent_question_flag($app_id, $via_client_id) : 0;
     $data = ws_agent_question_settings(array('multiple' => $data['multiple'] ?? 0, 'anonymous' => $data['anonymous'] ?? 0, 'closes_at' => $closes_at), $flag === 1);
     $closes_at = (int) $data['closes_at'];
 
-    $sent = ws_poll_picture_send($viewer, $channel, $checked['question'], $picture, array('app_id' => $app_id));
+    $sent = ws_poll_picture_send($viewer, $channel, $checked['question'], $picture, array('app_id' => $app_id, 'via_client_id' => $via_client_id));
 
     if (!$sent['ok']) {
         return $fail($sent['error'], 'question');
@@ -1035,14 +1035,14 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
     ws_message_touch((int) $sent['message_id']);
 
     // An application's poll rings the people it asks.
-    if ((int) $app_id > 0) {
+    if (ws_message_by_app($app_id, $via_client_id)) {
         ws_question_ring($channel, (int) $sent['message_id'], ws_tokens($checked['question']));
     }
 
     // In an agent channel a tag in the question wakes as a message's does, one
     // in an option when a manager asked.
     require_once(dirname(__FILE__) . '/poll_agent_votes.php');
-    ws_poll_ask_tags($viewer, $channel, (int) $sent['message_id'], array(), array('question' => $checked['question'], 'options' => $options), ws_message_by_app($app_id));
+    ws_poll_ask_tags($viewer, $channel, (int) $sent['message_id'], array(), array('question' => $checked['question'], 'options' => $options), ws_message_by_app($app_id, $via_client_id));
 
     return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'poll_id' => $poll_id, 'everyone_rung' => (int) ($sent['everyone_rung'] ?? 0),
         'apps_unread' => $sent['apps_unread'] ?? array(), 'apps_untold' => $sent['apps_untold'] ?? array());
@@ -1060,9 +1060,10 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
  * @param array $poll
  * @param array $data question, options (list of {id, label} and an option's parts; id 0 for a new one), multiple, anonymous, closes_at (timestamp, 0 = open until closed)
  * @param int   $as_app the asking application changing its own poll, 0 for a person
+ * @param int   $via_client_id the OAuth client a person's own change comes through
  * @return array ok, error, field
  */
-function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
+function ws_poll_edit($viewer, $poll, $data, $as_app = 0, $via_client_id = 0)
 {
     // No vote and no other change comes between the check, which reads what was
     // voted for, and the options written.
@@ -1126,7 +1127,7 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
 
     // Only the tags the edit adds to the question or the options ask.
     require_once(dirname(__FILE__) . '/poll_agent_votes.php');
-    ws_poll_ask_tags($viewer, ws_channel($poll['channel_id']), (int) $message['id'], $before, array('question' => $question, 'options' => $options), ws_message_by_app($as_app));
+    ws_poll_ask_tags($viewer, ws_channel($poll['channel_id']), (int) $message['id'], $before, array('question' => $question, 'options' => $options), ws_message_by_app($as_app, $via_client_id));
 
     return array('ok' => true, 'error' => '', 'field' => '');
 }

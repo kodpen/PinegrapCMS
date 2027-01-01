@@ -457,7 +457,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
             $return = pg_return_load((int) $record['id']);
             $plan = $return ? pg_return_refund_plan($return) : null;
             $refusal = is_array($plan) ? pg_return_refund_fraction_refusal($plan, (int) round((float) $values['amount'])) : '';
-            $refusal = (($refusal === '') && is_array($plan)) ? pg_return_rest_refusal($plan, (int) round((float) $values['amount'])) : $refusal;
+            $refusal = (($refusal === '') && is_array($plan)) ? pg_return_rest_refusal($plan, (int) round((float) $values['amount']), (string) ($values['method'] ?? '')) : $refusal;
 
             if ($refusal !== '') {
                 return $refusal;

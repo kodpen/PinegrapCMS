@@ -35,7 +35,7 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
 {
     $opening_attributes = array(
         'type' => 'text', 'id' => 'opening_balance', 'name' => 'opening_balance',
-        'class' => 'form-ghost text-end', 'maxlength' => '15',
+        'class' => 'form-ghost text-end', 'maxlength' => (string) erp_amount_box_width(),
         'inputmode' => 'decimal', 'autocomplete' => 'off');
     if ($opening_lock_note !== '') {
         $opening_attributes['readonly'] = 'readonly';
@@ -257,7 +257,8 @@ function erp_till_bank_sql($liveform)
  *
  * erp_kurus() reads anything without digits as 0, so a typo ("abc",
  * "1O0,00") would silently replace the figure; only a number, with an
- * optional leading minus and its thousands and decimal marks, passes.
+ * optional leading minus and its thousands and decimal marks, passes, and
+ * none larger than the ERP books (erp_amount_too_large_refusal()).
  *
  * @param string $value
  * @return string
@@ -267,7 +268,7 @@ function erp_till_opening_refusal($value)
     $value = trim((string) $value);
 
     if (($value === '') || preg_match('/^-?\s*[0-9][0-9., ]*$/', $value)) {
-        return '';
+        return erp_amount_too_large_refusal(erp_kurus($value));
     }
 
     return lang('Enter the opening balance as a number.');

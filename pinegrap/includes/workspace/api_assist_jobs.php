@@ -665,6 +665,7 @@ function ws_assist_api_routes()
         ),
         array(
             'id'          => WS_ASSIST_API_PROPOSE_ROUTE,
+            'agents_only' => true,
             'method'      => 'POST',
             'path'        => '/workspace/assist-jobs/{id}/changes',
             'scope'       => 'workspace:write',
@@ -683,6 +684,7 @@ function ws_assist_api_routes()
         ),
         array(
             'id'          => WS_ASSIST_API_TOOLS_ROUTES . 'list',
+            'agents_only' => true,
             'method'      => 'GET',
             'path'        => '/workspace/assist-jobs/{id}/tools',
             'scope'       => 'workspace:read',
@@ -698,6 +700,7 @@ function ws_assist_api_routes()
         ),
         array(
             'id'          => WS_ASSIST_API_TOOLS_ROUTES . 'run',
+            'agents_only' => true,
             'method'      => 'POST',
             'path'        => '/workspace/assist-jobs/{id}/tools',
             'scope'       => 'workspace:write',

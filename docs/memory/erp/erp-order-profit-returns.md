@@ -11,10 +11,10 @@ description: A return invoice lowers the revenue and product cost of the order's
 - A unit refunded before it was sent (`unsent:`) and then put on a return invoice loses its cost once (`erp_order_profit_returned_units()`).
 
 ## How do a refund and a return invoice of the same money count once?
-- `erp_order_profit_given_back()` (pure). A refund that names its lines (`lines:` notes, `erp-order-refund-lines-noted.md`, or "Return request #<id>") is tied to the return invoice by them: units both name count as the return says, the rest of the refund beside them.
-- What nothing ties: the larger of the two sums. They are compared with their tax, as paid, and only the refund's excess loses the order's share of tax. Compared without tax, a refund and a return of the same 5,500.00 differed by 18.43 where shipping has no tax.
+- `erp_order_profit_given_back()` (pure). A refund that names its lines (`lines:` notes, `erp-order-refund-lines-noted.md`, or "Return request #<id>") is tied to the return invoice by them: units both name count as the return says, and beside them no more of the refund than it has more than they credited (#24240: nine bags of a pallet, €40.77 refunded for one unit and credited as 0.1364 of it, came off twice).
+- What nothing ties: the larger of the two sums. They are compared with their tax, as paid, and only the refund's excess loses the order's share of tax.
 - Every invoice line returned in full: revenue 0, whatever was refunded. So is every cent paid given back (#22906).
-- The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn; when the order changed since the last pass it says so instead.
+- The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn.
 
 ## What does a refund take off when a gift card was sold beside goods?
 - `erp_profit_order_lines()` gives a refund that names its lines to those lines: the card's refund leaves the goods' revenue whole, the goods' refund takes the goods alone. One that names none (a typed amount) is shared by what is left of each, and the Profit card says so.

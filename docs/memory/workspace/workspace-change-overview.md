@@ -21,6 +21,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 - What a card warns of, and how the assistant is told it: `workspace-change-card-warning-told.md`.
 - What the person who applied it is told beside the change: `workspace-change-applied-said.md`; who reads each of its sentences: `workspace-change-said-by-right.md`.
 - A submitted form marked complete: `workspace-change-form-complete.md`.
+- An order cancelled or restored, a return refunded: what the card says before the press: `change-order-state-card.md`.
 
 ## Where is the code?
 - `includes/workspace/changes.php` (kinds, check, write, card), `change_names.php` (people), `change_scopes.php` (applications), `proposals.php`, `api_proposals.php`, `bulk.php`.

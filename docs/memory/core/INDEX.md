@@ -92,6 +92,7 @@
 - auto-registration-set-password-link.md: Accounts a form auto-registers or an administrator creates (add user, import) get a single-use set password link, not the password; who sees it, what $auto_registration_password holds.
 - blood-donor-centre-hunt.md: Bug hunt: three months of a blood donor centre without a shop (booking a place, health questions, put off, urgent call, reminder, cancelled visit, erasure), read at the seams
 - boxpacker-embedding.md: The bundled BoxPacker (includes/boxpacker, 1.x): which code loads it, and the local patch that keeps it quiet on PHP 8.5 (#10323)
+- broken-letters-from-outside-hunt.md: Bug hunt of texts that are not UTF-8 when they reach the site (2027-01-01): forms, webhooks, feeds, imports, calendars, mails; the one reader, what was fixed, clean and left
 - browser-prints-right-to-left.md: Papers the browser prints (order summary, signature receipt, posters, certificates, slips) in Arabic or Hebrew - which take dir, how a Latin address keeps its order, what is left
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
 - built-in-text-settings-save.md: A settings form that draws a built-in text (SMS Messages, Type Label) and stores it empty while untouched - what the save compares with after the panel changed its language
@@ -566,12 +567,13 @@
 - privacy-request-walk-hunt.md: Bug hunt of one personal data request from its form to the last copy (2027-01-01, #24051), over records that changed hands: what was fixed, what read clean, what was left
 - privacy-request-words.md: The words of a privacy request on the Privacy centre (PC2): one Turkish word, "başvuru"; the English texts of its own, "Data requests" and "The request", beside the shared "Requests"
 - privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer [decision: decisions-made-product-142.md, decisions-made-product-143.md, decisions-made-product-481.md]
-- privacy-retention-rules.md: Privacy centre retention rules (P6-P9): bounds, settings, dry run and yes, the nightly pass through the erase entries, skips and activity, privacy_rule audit lines
+- privacy-retention-rules.md: Privacy centre retention rules (P6-P9): bounds, settings, dry run and yes, the nightly pass, skips and activity, privacy_rule audit lines
 - privacy-rule-customer-conversations.md: The retention rule "Customer conversations" (off, 2 years; e-mail, SMS, WhatsApp to tick), what it picks, deletes and leaves, its dry run and Site Log line
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
 - privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
 - privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
 - privacy-running-subscription.md: What the retention rules and another person's erasure leave alone while a subscription runs: its first order, its customer and the recipient its next order is sent to
+- privacy-still-running.md: What a retention rule leaves alone because it still runs: the skip reasons of an order, a person, a form and a conversation, when each ends, where a new kind is added
 - privacy-waiting-events.md: An erasure and the events that wait, for a webhook or a flow: the one rule that says whether an event is about the person, the sender that reads after its claim, measured time
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - professional-chamber-hunt.md: Bug hunt along a professional chamber of 900 members (2026-12-29): the register from Excel, the application, the yearly certificate, dues, credits, the public register, an objection, an erasure
@@ -605,6 +607,7 @@
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
 - reset-link-revoked-on-change.md: A pending password reset or set password link (user.token) is cleared when the password or the e-mail address changes, on the site, Edit User, the users list or the Workspace.
+- retention-running-things-hunt.md: Bug hunt (2027-01-01, #24243) of the retention rules met by things that still run: what was taken too early, a skip that never ended, one rule starving the others; clean, left
 - right-to-left-pages.md: How a page in Arabic, Hebrew, Persian or Urdu is drawn from right to left: dir, Bootstrap's own file, direction marks before phones and signed amounts, pg_rtl_isolate(), posted Arabic digits
 - right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail [decision: here]
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail

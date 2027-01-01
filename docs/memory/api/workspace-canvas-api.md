@@ -22,7 +22,7 @@ description: The canvas as one thing in the API and MCP (CO7, #9231): GET /works
 - Reading: any reader of the channel, as `GET /workspace/messages/{id}/canvas` is.
 - Binding and taking off: the owner may write in the channel and may change the table, for a read binding too (`ws_canvas_table_bind_check()`, `ws_canvas_table_unbind_check()`, shared with the panel's actions). Refusals: 404 `not_found` for a table out of reach or a binding that is not there, 403 `forbidden`, 409 `too_many_tables` over the 20 a canvas, 409 `part_missing` for a canvas with no page (a drawing reads no table; add the page first), 422 on `access`.
 - A key's binding is kept as `bound_by_kind` `app` with the application's id (`ws_api_canvas_table_binder()`, pure); from a team devices session the person binds in their own name.
-- Writing a part: an agent of the channel (`ws_api_canvas_agent()`), as the create routes ask; a person's device 403. A stale `version` is 409 `conflict`.
+- Writing a part: an agent of the channel; the drawing also a sign-in connection (`connection-draws-canvas.md`); a person's device 403. A stale `version` is 409 `conflict`.
 - `version` 0 on the page or drawing route adds that part beside the first (#9258); any other version on a missing part, or a part another call added first, is 409 `conflict`. How parts are kept: `workspace/canvas-parts.md`.
 
 ## Where is the write itself done?

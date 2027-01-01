@@ -124,7 +124,10 @@ function ws_keeper_try_of($job)
 
     // Asked first without a line in the run's record: a run that made its
     // proposal was not cut short by a try it does not get.
-    if ((ws_keeper_job_stop($job, null, time(), false) !== '') || !ws_keeper_look_mends($job)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+
+    if ((ws_keeper_job_stop($job, null, time(), false) !== '') || ws_keeper_try_no_room($job, ws_keeper_job_duty($job), time()) || !ws_keeper_look_mends($job)) {
         return null;
     }
 

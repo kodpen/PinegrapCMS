@@ -643,6 +643,20 @@ function pg_import_record_author_id($item, $related)
 }
 
 /**
+ * Whether a post names its author and no account these imports made for them
+ * is known, so that its record belongs to nobody: the row that leads to the
+ * account goes 30 days after its import (pg_import_swept_kinds()).
+ *
+ * @param array $item
+ * @param int[] $related
+ * @return bool
+ */
+function pg_import_record_ownerless($item, $related)
+{
+    return (pg_import_record_author_key($item) !== '') && (pg_import_record_author_id($item, $related) === 0);
+}
+
+/**
  * Why a post is not made a record, asked by the check and by the writer
  * (pg_import_refusal()). The form is chosen after the check, which so says
  * nothing of a form that is gone by the time of the run.

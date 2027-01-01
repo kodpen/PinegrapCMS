@@ -473,7 +473,9 @@ function pg_mail_webhook_receive()
         }
     }
 
-    $events = call_user_func('pg_mail_' . $key . '_webhook', $body, $headers);
+    // After the signature, which is over the bytes as they were sent.
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+    $events = call_user_func('pg_mail_' . $key . '_webhook', pg_outside_answer($body), $headers);
 
     if (!is_array($events)) {
         pg_mail_webhook_answer(400, array('status' => 'unreadable'));

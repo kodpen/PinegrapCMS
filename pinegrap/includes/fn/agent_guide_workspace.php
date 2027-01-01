@@ -48,15 +48,15 @@ function pg_agent_guide_workspace_sections() {
 			'id'      => 'jobs',
 			'heading' => 'Which tools do which job',
 			'lines'   => array(
-				'Before answering in a channel, read its summary, decisions, latest messages and open tasks in one call: {tool:workspace.channels.context}.',
+				'Before answering in a channel, read its summary, decisions, messages and open tasks in one call: {tool:workspace.channels.context}.',
 				'Follow a channel: {tool:workspace.messages.list} with since_id the last id read.',
 				'Find anything: {tool:workspace.search}.',
 				'Write a message: {tool:workspace.messages.create}; a task: {tool:workspace.tasks.create}, a note on it: {tool:workspace.tasks.notes.create}, done: {tool:workspace.tasks.complete}.',
-				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Its recipes: workspace/<name>, listed in start.',
+				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Recipes: workspace/<name>, listed in start.',
 				'Ask people to decide: {tool:workspace.approvals.create}.',
-				'E-mail: {tool:workspace.mail_messages.send}, or when refused a draft: {tool:workspace.mail_drafts.create}.',
-				'A row in a table: {tool:workspace.table_rows.create}; read the columns first with {tool:workspace.tables.get}.',
-				'Draw a chart or picture: read {tool:workspace.canvas.guide} first, then {tool:workspace.channels.canvases.create}. A live HTML page: {tool:workspace.channels.pages.create}.'
+				'E-mail: {tool:workspace.mail_messages.send}, if refused a draft: {tool:workspace.mail_drafts.create}; box_id: {tool:workspace.mail_mailboxes.list}.',
+				'Table row: {tool:workspace.table_rows.create}; columns first: {tool:workspace.tables.get}.',
+				'Draw a chart or picture: {tool:workspace.canvas.guide}, then {tool:workspace.channels.canvases.create}. Live HTML page: {tool:workspace.channels.pages.create}.'
 			)
 		),
 
@@ -65,10 +65,10 @@ function pg_agent_guide_workspace_sections() {
 			'heading' => 'Before a write',
 			'lines'   => array(
 				'Every write takes dry_run: true first, then without it.',
-				'Readers see what a key or a connection writes as the application\'s; tell the person before writing in their name.',
+				'Readers see a key\'s writes as the application\'s, a connection\'s as the person\'s through it; tell the person first.',
 				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it at the answer\'s url unless an agent key\'s channel tier covers every change: then it is applied at once.',
 				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told; a record\'s name needs its read scope.',
-				'A canvas or a live page is posted only by an agent of the channel; anyone else is refused.'
+				'A canvas: an agent of the channel, or a connection, which changes only its person\'s. A live page: only an agent.'
 			)
 		),
 
@@ -94,7 +94,7 @@ function pg_agent_guide_workspace_sections() {
 			'lines'   => array(
 				'Polling a channel: pass since_id, read context once.',
 				'Writing a record when the person should see it first: propose it.',
-				'Drawing from memory: the canvas guide gives the boards, type, palettes and chart rules; without them it is redrawn.',
+				'Drawing from memory: the canvas guide gives the boards, type, palettes and chart rules.',
 				'A table cell in the wrong form: money is minor units and dates are YYYY-MM-DD; a refused cell names its column in field.'
 			)
 		)

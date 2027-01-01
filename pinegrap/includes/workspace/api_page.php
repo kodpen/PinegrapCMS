@@ -40,6 +40,7 @@ function ws_page_api_routes()
     return array(
         array(
             'id'          => 'workspace.channels.pages.create',
+            'agents_only' => true,
             'method'      => 'POST',
             'path'        => '/workspace/channels/{id}/pages',
             'scope'       => 'workspace:write',
@@ -76,6 +77,7 @@ function ws_page_api_routes()
 
         array(
             'id'           => 'workspace.messages.page.edit',
+            'agents_only'  => true,
             'method'       => 'PATCH',
             'also_accepts' => array('POST'),
             'path'         => '/workspace/messages/{id}/page',
@@ -190,6 +192,16 @@ function ws_api_page_html($params)
     return $html;
 }
 
+/**
+ * The refusal of a live page to a caller that is no agent of the channel.
+ *
+ * @return string
+ */
+function ws_api_page_refused_text()
+{
+    return lang('A live page is made here only by an agent of the channel. Add this application to the channel as an agent, or draw a canvas instead.');
+}
+
 function ws_api_pages_create($params)
 {
     $viewer = ws_api_viewer();
@@ -199,7 +211,7 @@ function ws_api_pages_create($params)
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
 
-    $agent = ws_api_canvas_agent($channel, lang('A live page is made here only by an agent of the channel.'));
+    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
 
     pg_picture_load();
 
@@ -342,7 +354,7 @@ function ws_api_page_edit($params)
  */
 function ws_api_page_new_version($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel, lang('A live page is made here only by an agent of the channel.'));
+    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
     $rows = ws_page_versions((int) $message['file_id']);
 
     if (!$rows) {

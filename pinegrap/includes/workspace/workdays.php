@@ -1109,6 +1109,10 @@ function ws_ical_vevents($text)
     // Long lines are folded: a line that starts with a space or a tab goes on
     // the one before it.
     $text = preg_replace("/\r\n[ \t]|\n[ \t]|\r[ \t]/", '', str_replace("\r\n", "\n", (string) $text));
+
+    // After the lines are joined: a line may end inside a letter.
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+    $text = pg_outside_text($text);
     $events = array();
     $current = null;
     $depth = 0;

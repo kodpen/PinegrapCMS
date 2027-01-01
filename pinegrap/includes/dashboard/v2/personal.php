@@ -28,6 +28,13 @@ if (!defined('PG_DASHBOARD_V2_MAX_GOALS')) {
     define('PG_DASHBOARD_V2_MAX_GOALS', 12);
 }
 
+// The highest target of a goal, in whole units: a year's sales pass a billion
+// in lira. target.max in pg_dash_cards_personal.js and PG_BASE_MOVE_GOAL_MAX
+// (includes/fn/base_move_settings.php) hold the same figure.
+if (!defined('PG_DASHBOARD_V2_GOAL_MAX')) {
+    define('PG_DASHBOARD_V2_GOAL_MAX', 1000000000000);
+}
+
 if (!defined('PG_DASHBOARD_V2_MAX_PINS')) {
     define('PG_DASHBOARD_V2_MAX_PINS', 8);
 }
@@ -189,7 +196,7 @@ function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
         $target = $goal['target'] ?? 0;
         $target = (is_int($target) || (is_string($target) && ctype_digit($target)) || (is_float($target) && (floor($target) === $target))) ? (int) $target : 0;
 
-        if (($name === '') || !is_string($metric) || !in_array($metric, $metrics, true) || ($target < 1) || ($target > 1000000000)) {
+        if (($name === '') || !is_string($metric) || !in_array($metric, $metrics, true) || ($target < 1) || ($target > PG_DASHBOARD_V2_GOAL_MAX)) {
             continue;
         }
 

@@ -6,7 +6,7 @@ module: importers
 
 ## Where does an import keep its state?
 - `imports`: one row per uploaded export (kind, file name, status uploaded → dry_run → running → done/failed → undone, mapping, counts per writer kind and report as JSON, `cursor` = items read). `import_items`: every row a run made (kind, item id, source key); no column on the target tables (#5034).
-- The upload is `data/temp/import_<id>_source.<ext>`, a run's place `data/temp/import_<id>.json`, written after every item; a lost one restarts the reader, written keys skipped.
+- The upload is `data/temp/import_<id>_source.<ext>`, a run's place `data/temp/import_<id>.json`, written after every item; a lost one restarts the reader.
 - `pg_import_ready()` is asked first.
 
 ## What does a reader provide?
@@ -31,7 +31,7 @@ module: importers
 - A run's lines live in its cursor file until it finishes; a run stopped by Undo or ended by a lost upload saves them to the row (`pg_import_stopped_report()`).
 
 ## How does undo work?
-- Open for 30 days after `finished_at` (`pg_import_undo_open()`), at once for a stopped run; a running one is stopped first. Rows are removed newest first, 8 s per request. An unwrite answering `array('kept' => name)` keeps its row; its `import_items` row goes, the report gets a Kept line. A kind without an unwrite keeps its rows and the run its status, so Undo can finish later.
+- Open for 30 days after `finished_at` (`pg_import_undo_open()`), at once for a stopped run; a running one is stopped first. Newest first, files last (`import-file-links.md`), 8 s a request. An unwrite answering `array('kept' => name)` keeps its row; its `import_items` row goes, the report gets a Kept line. A kind without an unwrite keeps its rows and the run its status, so Undo can finish later.
 - 30 days after the end the job sweeps the source file and some `import_items` (`import-skipped-rows.md`). Never-started uploads: `import-screen.md`.
 
 ## How is the kind told?
