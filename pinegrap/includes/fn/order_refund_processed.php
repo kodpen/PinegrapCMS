@@ -167,17 +167,32 @@ function pg_order_refund_dialog_html($fields_html, $amount_html, $credit = '', $
  *                        (pg_refund_elsewhere_asks())
  * @return array ok, code ('' or not_ready, not_found, not_waiting, changed,
  *               refund_unclear: 'attempt' is the id of the open attempt,
- *               money_elsewhere: 'elsewhere' holds pg_refund_elsewhere()),
+ *               money_elsewhere: 'elsewhere' holds pg_refund_elsewhere(),
+ *               order_busy: the order is being restored),
  *               error (plain text the caller escapes)
  */
 function pg_order_refund_mark_processed($order_id, $reference = '', $shown = null, $money_elsewhere = null)
 {
-    $order_id = (int) $order_id;
-
     if (!pg_schema_has('orders', 'refund_status')) {
         return array('ok' => false, 'code' => 'not_ready', 'error' => lang('The refund columns do not exist yet. Please run the software upgrade to create them.'));
     }
 
+    // A restore that had looked before the record would take the order back
+    // as if its money were still here.
+    if (!pg_order_cancel_lock((int) $order_id)) {
+        return array('ok' => false, 'code' => 'order_busy', 'error' => pg_order_cancel_busy_message());
+    }
+
+    try {
+        return pg_order_refund_mark_processed_locked((int) $order_id, $reference, $shown, $money_elsewhere);
+    } finally {
+        pg_order_cancel_unlock((int) $order_id);
+    }
+}
+
+// pg_order_refund_mark_processed()'s work, the order's cancel lock held.
+function pg_order_refund_mark_processed_locked($order_id, $reference, $shown, $money_elsewhere)
+{
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
 
     if (!$order) {

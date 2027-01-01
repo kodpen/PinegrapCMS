@@ -318,6 +318,53 @@ $out['void_paid'] = settle(true) + array('order' => the_order());
 void_shop('unclear');
 $out['void_not_paid'] = settle(false) + array('order' => the_order());
 
+// Beside 4,000 that gift cards paid: the order goes on owing that part.
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_paid'] = settle(true) + array('order' => the_order(), 'row' => last_attempt());
+$out['void_cards_back'] = came_back(array('key' => last_attempt()['attempt_key'])) + array('order' => the_order());
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_not_paid'] = settle(false) + array('order' => the_order());
+// The cancellation's own void, answered at once; asked twice it is one.
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+db::$card_owed = 4000;
+$out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), pg_order_void_beside_cards(5, 9000, 're_void'))
+	+ array('order' => the_order(), 'refunds' => db_items("SELECT amount_cents, refund_type, transaction_id FROM order_refunds"));
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+$out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
+
+// The order is cancelled while the service is asked for its money, which the
+// cancellation then leaves to staff: what was all it owed, and a part.
+foreach (array('all' => 9000, 'part' => 100) as $name => $cents) {
+	shop();
+	db::$during = function () {
+		db("UPDATE orders SET status = 'cancelled'");
+		// Its refund status comes last, once the refund is booked.
+		db::$restoring = function () { db("UPDATE orders SET refund_status = 'manual_required'"); };
+	};
+	$done = pg_order_refund_send(5, ask(array('cents' => $cents)));
+	pg_order_refund_follow($done, array('send' => false, 'message' => ''), 9, array());
+	$out['cancelled_while_sent'][$name] = array((int) the_order()['refunded_amount'], the_order()['refund_status'], the_order()['refund_reference']);
+}
+
+// A refund recorded by hand beside a restore of the order.
+function marked($lock, $restoring = null)
+{
+	shop(array('status' => 'cancelled', 'refund_status' => 'manual_required'));
+	db::$cancel_lock = $lock;
+	db::$restoring = $restoring;
+	$done = pg_order_refund_mark_processed(5, 'by hand');
+
+	return array($done['code'], the_order()['status'], the_order()['refund_status']);
+}
+
+$out['marked'] = array(
+	'alone' => marked(true),
+	'restored_first' => marked(true, function () { db("UPDATE orders SET status = 'complete', refund_status = ''"); }),
+	'busy' => marked(false),
+);
+
 // The order is deleted, and one whose upgrade has not run.
 unclear_shop();
 pg_refund_attempts_delete_for_order(6);

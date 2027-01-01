@@ -530,7 +530,13 @@ function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $
     }
 
     if ($kind === 'return') {
-        pg_return_refund_undone((int) $attempt['return_id'], pg_refund_attempt_details($attempt)['freed']);
+        $freed = pg_refund_attempt_details($attempt)['freed'];
+        pg_return_refund_undone((int) $attempt['return_id'], $freed);
+
+        if (!$freed && ((string) $order['status'] === 'cancelled')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
+            pg_credit_points_return_undone($order, (int) $attempt['return_id']);
+        }
     }
 
     pg_refund_attempt_log_settled($attempt, $order, false, $how);
@@ -565,7 +571,8 @@ function pg_refund_attempt_log_settled(array $attempt, array $order, $paid, arra
 }
 
 // A cancellation's void went through: the order says so as after a clear
-// answer. The void writes no refunded amount.
+// answer. The void writes no refunded amount, unless cards paid a part
+// (pg_order_void_beside_cards()).
 function pg_refund_attempt_book_cancel(array $attempt, array $how)
 {
     if (!pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(true, $how), pg_refund_attempt_settled_fields($how))) {
@@ -574,6 +581,9 @@ function pg_refund_attempt_book_cancel(array $attempt, array $how)
 
     $reference = ((string) $how['reference'] !== '') ? (string) $how['reference'] : (string) db_value("SELECT transaction_id FROM orders WHERE id = '" . (int) $attempt['order_id'] . "'");
     pg_refund_attempt_order_refunded((int) $attempt['order_id'], $reference);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+    pg_order_void_beside_cards((int) $attempt['order_id'], (int) $attempt['amount'], $reference, $attempt);
 
     return true;
 }

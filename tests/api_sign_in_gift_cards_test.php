@@ -74,7 +74,7 @@ function api_sign_in_gift_cards_test_functions()
 // function => the function it calls on its shortest way to one that makes gift
 // cards ('' for those), for every function at most $steps calls away from it.
 // The lists of routes name every handler, so no way goes through them.
-function api_sign_in_gift_cards_test_ways($steps = 10)
+function api_sign_in_gift_cards_test_ways($steps = 11)
 {
 	$ways = array_fill_keys(array('pg_order_mark_paid', 'pg_order_gift_card_short_paid', 'pg_order_paid_access_open', 'pg_order_gift_cards_send', 'pg_order_gift_cards_make'), '');
 	$callers = array();

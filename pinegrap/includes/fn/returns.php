@@ -7356,6 +7356,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             if (!$freed) {
                 pg_return_unsent_clear($return['id']);
                 pg_return_later_paid_clear($return['id']);
+
+                // An order cancelled while the service was asked.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
+                pg_credit_points_return_undone($order_row, $return['id']);
             }
 
             if (is_array($attempt)) {
@@ -7560,8 +7564,8 @@ function pg_return_refund_book(array $c)
 
     // The returned lines' reward points go back with the refund, once: only
     // the request that moved the return to refunded, or the one that settled
-    // its attempt, gets here. An order cancelled meanwhile gave everything
-    // back with the cancellation.
+    // its attempt, gets here. An order cancelled meanwhile gave the rest back
+    // with the cancellation, which left this return's points to its refund.
     $stays = ((string) $plan['order']['status'] !== 'cancelled');
     $returned_quantities = array();
 
@@ -7569,9 +7573,11 @@ function pg_return_refund_book(array $c)
         $returned_quantities[(int) $item['order_item_id']] = ($returned_quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
     }
 
-    if ($stays && !$freed) {
+    if (!$freed) {
         pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
-    } elseif (!$stays) {
+    }
+
+    if (!$stays) {
         pg_refund_attempt_order_paid_back($return['order_id'], $reference);
     }
 
@@ -7615,6 +7621,12 @@ function pg_return_refund_book(array $c)
     }
 
     $release();
+
+    // The order was cancelled while this refund was on its way.
+    if ($unclear === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_cancelled_paid_back($return['order_id'], $reference);
+    }
 
     // The units that never left go back on sale.
     $stock_put_back = 0;
