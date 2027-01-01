@@ -15,8 +15,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
-
 // The software's wording of a button label, in the language the page is drawn
 // in and in the site's source language: a cart saved in the designer carries
 // the source wording, and a page served in another language still has to
@@ -1738,6 +1736,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // design puts its own: the form starts with an Update of its own, so
     // Enter saves the quantities and the offer code and stays on the cart.
     // Out of sight rather than display:none, which some browsers skip.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
     $update_form_html = '<form id="' . $cart_form_id . '" method="post" action="'
                       . h($cart_action_url)
                       . '" enctype="multipart/form-data" class="pg-cart-update-form" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">'
@@ -4073,6 +4072,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // .modal out of the EO form to <body> so Bootstrap's backdrop manager
     // works. All helpers guard themselves with one-shot constants so multiple
     // express_order widgets on the same page emit the script ONCE total.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
     $widget_js = _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients, $base_path, array(
                    'shipping_drawn' => $_eo_shipping_drawn,
                    'shipping'       => $ship_cents,
