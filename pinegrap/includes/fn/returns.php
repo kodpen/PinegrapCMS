@@ -6652,7 +6652,8 @@ function pg_return_refund_plan($return)
     // Pieces the order screen's refund by lines gave the money of already: a
     // refund of this return would give it a second time.
     $went = 0;
-    $open = pg_return_units_open($quantities, array_column($figures['lines'], 'quantity', 'id'),
+    $freed = pg_order_return_freed_worth($return);
+    $open = ($freed !== null) ? $quantities : pg_return_units_open($quantities, array_column($figures['lines'], 'quantity', 'id'),
         pg_credit_points_lines_counted((int) $order['id'], (int) $return['id']));
 
     if ($open !== $quantities) {
@@ -6723,6 +6724,7 @@ function pg_return_refund_plan($return)
     // what an earlier refund of it gave already.
     $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
     $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
+    $went = ($freed !== null) ? max(0, (int) $estimate - $freed - $given) : $went;
     $rest = max(0, (int) $estimate - $went - $exchanged - $given);
 
     return array(
