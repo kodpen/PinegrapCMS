@@ -2253,7 +2253,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 
                                 " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity,
 
-                                backorder
+                                backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
 
                             FROM products
 
@@ -2276,6 +2276,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					$product['inventory'] = $row['inventory'];
 					$product['inventory_quantity'] = $row['inventory_quantity'];
 					$product['backorder'] = $row['backorder'];
+					// What decides whether its pre-order runs.
+					$product += $row;
 					// if the product is not a donation, then continue to prepare RSS for product
 					// Google does not allow products that have variable prices
 					if ($product['selection_type'] != 'donation')
@@ -2427,38 +2429,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						{
 							$output_mpn = '<g:mpn>' . h(trim($product['mpn'])) . '</g:mpn>';
 						}
-						$output_availability = '';
-						// If inventory is tracked for this product, then determine what the availability should be set to.
-						if ($product['inventory'] == 1)
-						{
-							// If the inventory quantity is greater than zero then the product is in stock.
-							if ($product['inventory_quantity'] > 0)
-							{
-								$output_availability = 'in stock';
-								// Otherwise the inventory quantity is zero, so determine if product can be backordered or not.
-								
-							}
-							else
-							{
-								// If the product can be backordered, then prepare availability for that.
-								if ($product['backorder'] == 1)
-								{
-									$output_availability = 'in stock';
-									// Otherwise the product cannot be backordered, so prepare availability for that.
-									
-								}
-								else
-								{
-									$output_availability = 'out of stock';
-								}
-							}
-							// Otherwise the inventory is not tracked for this product, so just assume it is available.
-							
-						}
-						else
-						{
-							$output_availability = 'in stock';
-						}
+						// The stock as the designed page's feed says it, a running
+						// pre-order with its day.
+						$output_availability = _pg_product_rss_stock_xml($product, pg_preorder_today());
 						// prepare rss content for product
 						$output_rss_items .= '<item>
             <title>' . $output_title . '</title>
@@ -2474,7 +2447,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             ' . $output_brand . '
             ' . $output_mpn . '
             <g:product_type>' . h($product['path']) . '</g:product_type>
-            <g:availability>' . $output_availability . '</g:availability>
+            ' . $output_availability . '
         </item>';
 					}
 				}

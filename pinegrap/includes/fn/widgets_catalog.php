@@ -9131,10 +9131,6 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
         );
     }
-    // A pre-order goes out with its day, as in the shopping feeds.
-    $preorder_date = pg_preorder_active_date($product, pg_preorder_today());
-    $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
-    if ($preorder_date !== '') $availability = 'preorder';
     $category = '';
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
@@ -9161,9 +9157,30 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $brand . '
             ' . $mpn . '
             ' . $product_type . '
-            <g:availability>' . $availability . '</g:availability>
-            ' . (($preorder_date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($preorder_date)) . '</g:availability_date>' : '') . '
+            ' . _pg_product_rss_stock_xml($product, pg_preorder_today()) . '
         </item>';
+}
+
+// What a catalog page's feed, designed or classic, says of a product's stock:
+// a running pre-order with its day, as in the shopping feeds, out of stock
+// once its limit is reached. $product: inventory, inventory_quantity,
+// backorder and the columns of pg_preorder_select_sql(); $full null reads
+// pg_preorder_full().
+function _pg_product_rss_stock_xml($product, $today, $full = null)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if (($full === null) ? pg_preorder_full($product, $today) : $full) {
+        $availability = 'out of stock';
+        $date = '';
+    } elseif ($date !== '') {
+        $availability = 'preorder';
+    } else {
+        $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
+    }
+
+    return '<g:availability>' . $availability . '</g:availability>'
+        . (($date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($date)) . '</g:availability_date>' : '');
 }
 
 // The <g:additional_image_link> elements of a product feed item: the

@@ -41,3 +41,22 @@ function test_publisher_every_product_block_and_feed_reads_the_number_as_the_sho
 	pg_assert_contains("\$jsonld_gtin = pg_product_feed_gtin(\$item['gtin'])", pg_test_read_source($root . 'get_page_content.php'), 'the classic page\'s block');
 	pg_assert_contains("\$product_gtin = pg_product_feed_gtin(\$product['gtin'])", pg_test_read_source($root . 'get_page.php'), 'the classic page\'s feed');
 }
+
+// The feed of a classic catalog page names a pre-order and its day, as the
+// designed page's and the shopping feed do.
+function test_publisher_classic_page_feed_names_a_preorder()
+{
+	$today = pg_preorder_today();
+	$day = date('Y-m-d', strtotime($today . ' +20 days'));
+	$stock = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '0');
+
+	pg_assert_same('<g:availability>preorder</g:availability><g:availability_date>' . pg_preorder_moment($day) . '</g:availability_date>',
+		_pg_product_rss_stock_xml(array('inventory' => '0', 'preorder' => '1', 'preorder_date' => $day) + $stock, $today, false));
+	pg_assert_same('<g:availability>out of stock</g:availability>', _pg_product_rss_stock_xml($stock, $today, false));
+	pg_assert_same('<g:availability>in stock</g:availability>', _pg_product_rss_stock_xml(array('backorder' => '1') + $stock, $today, false), 'a back order without a day');
+	pg_assert_same('<g:availability>in stock</g:availability>', _pg_product_rss_stock_xml(array('inventory_quantity' => '4') + $stock, $today, false));
+
+	$classic = pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page.php');
+	pg_assert_contains("_pg_product_rss_stock_xml(\$product, pg_preorder_today())", $classic);
+	pg_assert_contains("backorder\" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . \"", $classic, 'the columns are read with the product');
+}
