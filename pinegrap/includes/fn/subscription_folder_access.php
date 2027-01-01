@@ -88,7 +88,9 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
         $renewals[(int) $event['subscription_id']][] = (int) $event['order_id'];
     }
 
-    $rows = (array) db_items(pg_subscription_folder_access_sql("(s.order_item_id IN (" . implode(', ', $items) . "))"
+    // By the line's order, which has an index: by the line alone every
+    // subscription of the shop is read.
+    $rows = (array) db_items(pg_subscription_folder_access_sql("((s.order_id IN (" . implode(', ', array_keys($orders)) . ")) AND (s.order_item_id IN (" . implode(', ', $items) . ")))"
         . ($renewals ? " OR (s.id IN (" . implode(', ', array_keys($renewals)) . "))" : '')));
     $ended = array();
 

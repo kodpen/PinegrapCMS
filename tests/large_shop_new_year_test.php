@@ -29,6 +29,16 @@ function test_large_shop_a_line_finds_its_subscription_by_the_order()
 	pg_assert_same(2, preg_match_all('/FROM subscriptions\b.*?WHERE subscriptions\.order_id = order_items\.order_id AND subscriptions\.order_item_id = order_items\.id\)/s', $sql), 'whether it has one, and whether that was charged');
 }
 
+// The access an order's lines give asks whether their subscription ended, for each
+// order completed, cancelled or opened as a pre-order.
+function test_large_shop_ended_access_finds_the_subscription_by_the_order()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
+	pg_assert_contains('((s.order_id IN (" . implode(\', \', array_keys($orders)) . ")) AND (s.order_item_id IN (" . implode(\', \', $items) . ")))',
+		pg_test_function_source('pg_subscription_folder_access_ended_lines'));
+}
+
 // A name two products of an order share is looked for once an order. The
 // products table has a column "title" of its own, which a GROUP BY of that
 // name would take.
