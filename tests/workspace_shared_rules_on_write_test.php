@@ -146,10 +146,10 @@ function test_workspace_shared_rules_contact_held_is_not_deleted()
 }
 
 // The event writer, by an account that may not publish ($publishes false).
-function workspace_shared_rules_on_write_event($action, $values, $clears = false, $commits = true, $published = 0)
+function workspace_shared_rules_on_write_event($action, $values, $clears = false, $commits = true, $published = 0, $orders = array())
 {
 	return workspace_shared_rules_on_write_run(array('ws_change_write_calendar_event', 'ws_change_event_saver', 'ws_change_event_published_refusal'),
-		'$clears = ' . var_export($clears, true) . '; $commits = ' . var_export($commits, true) . '; $published = ' . (int) $published . ";\n" . <<<'PHP'
+		'$clears = ' . var_export($clears, true) . '; $commits = ' . var_export($commits, true) . '; $published = ' . (int) $published . '; $orders = ' . var_export($orders, true) . ";\n" . <<<'PHP'
 function db_value($sql) { return $GLOBALS['published']; }
 function ws_change_types() { return array('calendar_event' => array('fields' => array('name' => array('text', 100, 'Name', 'name'), 'start_time' => array('datetime', 0, 'Start', 'start_time')))); }
 function ws_change_person($id) { return array('role' => 3, 'delete_pages' => false, 'publish_events' => false, 'username' => 'jane'); }
@@ -165,8 +165,8 @@ function pg_event_checkins_follow($id, array $before) {}
 function pg_stock_notify_forget_event($id) {}
 function pg_event_ticket_kinds_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}
-function pg_calendar_event_orders_reserved($id) { return array(); }
-function pg_calendar_event_orders_kept($name, array $numbers, $user) { return ''; }
+function pg_calendar_event_orders_reserved($id) { return $GLOBALS['orders']; }
+function pg_calendar_event_orders_kept($name, array $numbers, $user) { return $numbers ? $name . ' #' . implode(', #', $numbers) : ''; }
 function pg_calendar_event_back_forget($id) { $GLOBALS['asked'][] = 'BACK ' . $id; }
 function pg_calendar_event_waits_saved($id, array $user) { $GLOBALS['asked'][] = 'WAITS ' . $id; $GLOBALS['saver'] = $user; }
 $saver = null;
@@ -197,6 +197,21 @@ function test_workspace_shared_rules_event_is_told_in_the_bell()
 	pg_assert_same(array('COMMIT', 'BACK 9', 'WAITS 9'), workspace_shared_rules_on_write_told(workspace_shared_rules_on_write_event('update', array('start_time' => '2027-02-09 10:00:00'), true)), 'the cancelled dates are cleared');
 	pg_assert_same(array(), workspace_shared_rules_on_write_told(workspace_shared_rules_on_write_event('update', array('start_time' => '2027-02-09 10:00:00'), true, false)), 'nothing was saved');
 	pg_assert_same(array('BACK 9', 'WAITS 9'), workspace_shared_rules_on_write_told(workspace_shared_rules_on_write_event('delete', array())), 'deleted');
+}
+
+// Edit Event names the orders that held places on a deleted event: whoever
+// deletes it from a card reads them too, others by their right to orders.
+function test_workspace_shared_rules_deleted_event_names_its_orders()
+{
+	$result = workspace_shared_rules_on_write_event('delete', array(), false, true, 0, array('1005', '1006'));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Class #1005, #1006', $result['done']['notice'] ?? '');
+	pg_assert_same(array('Class #1005, #1006' => array('calendar_event' => 0, 'order' => 0)), $result['done']['kinds'] ?? null);
+	pg_assert_same('', workspace_shared_rules_on_write_event('delete', array())['done']['notice'] ?? null, 'nobody held a place');
 }
 
 // Edit Event's rule for a published event, when a change is checked and again

@@ -16,7 +16,8 @@ module: order_view, calendar_event_changed, calendar_event_orders
 
 ## How does staff find the orders of a deleted event? (#20278)
 - The delete names them: "Orders that held places on the deleted event: #1005, #1006." on the Calendars screen (30 at most) and all of them in the Site Log, with or without the e-mail to the holders.
-- `pg_calendar_event_orders_reserved()` reads the numbers before the event goes, `pg_calendar_event_orders_kept()` writes them. Edit Event, the API and a change approved in the Workspace all do so; the last two only in the log. Only dates still to come count.
+- `pg_calendar_event_orders_reserved()` reads the numbers before the event goes, `pg_calendar_event_orders_kept()` writes them. Edit Event, the API and a change approved in the Workspace all do so, the API only in the log. Only dates still to come count.
+- On a card in the Workspace who pressed Apply reads the sentence, others by their right to orders (`workspace/workspace-change-said-by-right.md`, #24323). Before, the card asked to refund the orders and named none.
 - Before, the screen asked to refund their orders and no list, search or guest list could find them any more.
 - A single date removed from a series keeps its guest list on Ticket check-in.
 

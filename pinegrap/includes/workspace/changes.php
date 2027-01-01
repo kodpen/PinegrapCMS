@@ -10984,9 +10984,10 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
-        pg_calendar_event_orders_kept((string) $record['name'], $reserved_orders, (string) ($_SESSION['sessionusername'] ?? ''));
+        // Whom to refund, as the event screen names them after its Delete.
+        $notice = pg_calendar_event_orders_kept((string) $record['name'], $reserved_orders, (string) ($_SESSION['sessionusername'] ?? ''));
 
-        return array('ok' => true, 'error' => '', 'id' => $id);
+        return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice, 'kinds' => ws_change_said_kinds($notice, array('calendar_event' => 0, 'order' => 0)));
     }
 
     $fields = ws_change_types()['calendar_event']['fields'];
