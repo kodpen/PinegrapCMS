@@ -166,6 +166,7 @@
 	// What the form posts and step 2's head say of the picked card.
 	function take(card) {
 		byId('n_kind').value = card.kind;
+		if (root.pgAppAccess && root.pgAppAccess.setKind) { root.pgAppAccess.setKind(win, card.kind); }
 		byId('n_chosen_title').textContent = card.title;
 		byId('n_start_note').classList.toggle('d-none', card.id !== 'automation');
 		picked = card.id;

@@ -156,7 +156,7 @@ if (isset($_POST['test_credential'])) {
 			'" . escape(api_secret_hash($secret)) . "',
 			'" . escape(api_secret_hint($secret)) . "',
 			'" . (int)$user['id'] . "',
-			'" . escape(json_encode($scopes)) . "',
+			'" . escape(json_encode(api_scopes_for_kind($scopes, 'server'))) . "',
 			'active',
 			UNIX_TIMESTAMP() + 900,
 			'240',

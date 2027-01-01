@@ -319,7 +319,7 @@ function api_app_create($name, $description, array $scopes, $owner_id, $with_sec
 			'" . escape(($secret !== '') ? api_secret_hash($secret) : '') . "',
 			'" . escape(($secret !== '') ? api_secret_hint($secret) : '') . "',
 			'" . (int)$owner_id . "',
-			'" . escape(json_encode(api_scopes_normalise($scopes))) . "',
+			'" . escape(json_encode(api_scopes_for_kind(api_scopes_normalise($scopes), $kind))) . "',
 			'active',
 			'120',
 			'" . $kind . "',

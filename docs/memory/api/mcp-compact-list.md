@@ -6,7 +6,7 @@ description: The MCP server's compact list (mcp_compact.php, AG7): guide_read, t
 ## What is the compact list?
 - A second address of the MCP server, `mcp_compact.php` (site root via `router.php`, and the file in the software folder). `PG_MCP_COMPACT` is set by the file, which then runs `mcp.php`.
 - Its `tools/list` (`pg_mcp_compact_tools_list()`, `includes/mcp/tools.php`): `guide_read`, `tools_find`, `tools_describe`, `tools_read`, `tools_write`, then every route marked `'moves_money' => true` the caller holds, under its own name: an application key's or a team devices session's, never an OAuth connection's, which is offered none (`api-plugin-scopes.md`). Resources and prompts are the full address's; a prompt adds how a tool it names is run here.
-- Why: the full list is 766,202 bytes with every module and scope (measured 2026-11-24, `agent-guide-overview.md`); the compact one 4,225 bytes without money tools, 29,632 with the 16 money tools (test limit 8 KB, `tests/mcp_compact_test.php`). Built in plan ai-guide step AG7 (features G13, G14).
+- Why: the full list is 766,202 bytes with every module and scope (measured 2026-11-24, `agent-guide-overview.md`); the compact one 4,225 bytes without money tools, 29,632 with the 16 money tools (test limit 8 KB, `tests/mcp_compact_test.php`).
 
 ## What do the four tools do?
 - `tools_find` (words, area): at most 20 names, best match first, with the description's first sentence (200 characters); `more` true when others match. Area = the route id's first part; the enum lists the caller's areas. Ranking: words matched, then name > summary > description; a plural's s is dropped.
@@ -25,7 +25,7 @@ description: The MCP server's compact list (mcp_compact.php, AG7): guide_read, t
 
 ## What do the opening instructions say there?
 - `pg_mcp_instructions_tools(true)` swaps the "Each tool is an endpoint" sentence for how the four tools are used: 3,042 bytes in the test setup, limit 3,072.
-- For an OAuth connection (`pg_mcp_money_open()` false) its last clause says moving money is left to the person, in the panel, rather than that money tools are listed by name, which that caller never gets (fixed in the hunt of the skills over MCP).
+- For an OAuth connection (`pg_mcp_money_open()` false) its last clause says moving money is left to the person, in the panel, rather than that money tools are listed by name, which that caller never gets.
 
 ## Where does a person find it?
 - On Application Access, the MCP with sign-in guide's second step, "Or the compact address, for AI assistants" (the file address, `pg_oauth_mcp_compact_addresses()[1]`), since AA3.

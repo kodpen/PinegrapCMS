@@ -30,7 +30,7 @@ require_once(dirname(__FILE__) . '/scopes.php');
 function api_missing_never($kind) {
 
 	return ($kind === 'server')
-		? array('workspace:personal_plans', 'workspace:screen', 'forms:reply')
+		? array('workspace:personal_plans', 'workspace:screen', 'forms:reply', 'records:delete_permanently')
 		: array('webhooks:manage');
 
 }

@@ -23,13 +23,15 @@
 	// The settings dialog brings the tag again with its pane.
 	if (root.pgAppAccess) { return; }
 
-	// groups: key => {read: bool, write: bool}; which: none, read, write.
-	// Returns key => '', 'read' or 'write'.
+	// groups: key => {read: bool, write: bool, by_hand: bool}; which: none,
+	// read, write. Returns key => '', 'read' or 'write'; for write a group
+	// given by hand alone is left out, so it stays as it is.
 	function bulkChoice(groups, which) {
 		var choices = {};
 		Object.keys(groups).forEach(function (key) {
 			var read = !!groups[key].read;
 			var write = !!groups[key].write;
+			if (which === 'write' && groups[key].by_hand) { return; }
 			if (which === 'read') {
 				choices[key] = read ? 'read' : '';
 			} else if (which === 'write') {
@@ -80,8 +82,28 @@
 		return input ? input.value : '';
 	}
 
+	// The rows of a part, without those for another kind of application than
+	// the one its picker stands for: they count nowhere and nothing sets them.
 	function rowsOf(part) {
-		return Array.prototype.slice.call(part.querySelectorAll('.api-perm'));
+		var kind = part.closest('[data-pg-app-access]').dataset.kind || '';
+		return Array.prototype.filter.call(part.querySelectorAll('.api-perm'), function (row) {
+			return !row.dataset.onlyKind || row.dataset.onlyKind === kind;
+		});
+	}
+
+	// The kind of application ('server', 'device', 'oauth') the pickers inside
+	// box stand for now. A row marked for one kind (data-only-kind, from the
+	// permission list) is shown and posted for that kind alone.
+	function setKind(box, kind) {
+		box.querySelectorAll('[data-pg-app-access]').forEach(function (picker) {
+			picker.dataset.kind = kind;
+			picker.querySelectorAll('.api-perm[data-only-kind]').forEach(function (row) {
+				var on = (row.dataset.onlyKind === kind);
+				row.hidden = !on;
+				row.querySelectorAll('input[type="radio"]').forEach(function (input) { input.disabled = !on; });
+			});
+			if (picker.pgReady) { refresh(picker); }
+		});
 	}
 
 	// The rows a bulk button or an area's rail acts on: those of the part,
@@ -95,7 +117,7 @@
 		var out = { groups: {}, choices: {}, money: {} };
 		rows.forEach(function (row) {
 			var key = row.dataset.group;
-			out.groups[key] = { read: row.dataset.read === '1', write: row.dataset.write === '1' };
+			out.groups[key] = { read: row.dataset.read === '1', write: row.dataset.write === '1', by_hand: row.dataset.byHand !== undefined };
 			out.choices[key] = chosen(row);
 			out.money[key] = row.dataset.money || '';
 		});
@@ -365,6 +387,7 @@
 		var later = function () { window.setTimeout(function () { pickers().forEach(refresh); }, 0); };
 		// The same on request, for a script that sets the radios with no
 		// click or key around it (the drawer opened again on page load).
+		root.pgAppAccess.setKind = setKind;
 		root.pgAppAccess.refreshAll = function () { pickers().forEach(refresh); rateNotes(); };
 		document.addEventListener('input', rateNotes);
 		document.addEventListener('change', rateNotes);

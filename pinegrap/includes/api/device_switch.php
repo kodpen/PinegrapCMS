@@ -240,7 +240,7 @@ function api_device_switch_save($on, $user, $username) {
 
 		db("UPDATE api_apps SET
 				status = '" . (($step['status'] === 'active') ? 'active' : 'disabled') . "',
-				scopes = '" . escape(json_encode($step['scopes'])) . "',"
+				scopes = '" . escape(json_encode(api_scopes_for_kind($step['scopes'], 'device'))) . "',"
 				. ($step['clear_expiry'] ? " expires_at = '0'," : '') . "
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "' AND kind = 'device'");

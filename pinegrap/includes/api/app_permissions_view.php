@@ -129,7 +129,8 @@ function api_app_permission_area_keys() {
 		'users'              => 'site',
 		'site_log'           => 'site',
 		'privacy'            => 'site',
-		'account'            => 'site'
+		'account'            => 'site',
+		'delete_permanently' => 'site'
 	);
 
 }
@@ -176,7 +177,8 @@ function api_settings_group_text($key, $group = array()) {
 		'storefront_read'     => array(lang('Storefront catalogue'), lang('For a shop front of your own: the public catalogue, shipping and payment methods, as a visitor sees them'), 'bi-shop-window'),
 		'storefront_cart'     => array(lang('Storefront cart'), lang('For a shop front of your own: a shopper\'s own cart, its products and its shipping choice'), 'bi-basket'),
 		'storefront_checkout' => array(lang('Storefront checkout'), lang('For a shop front of your own: placing a shopper\'s own order and paying for it') . '. ' . lang('The Pre-Save and Post-Save Hook Code of a checkout page does not run for these orders.') . ' ' . lang('After a payment the shopper comes back only to a host listed for the application.'), 'bi-credit-card'),
-		'storefront_customer' => array(lang('Storefront customers'), lang('For a shop front of your own: signing customers in and up, and what each may see and change on their own account. The site\'s CAPTCHA is not asked at this sign-up: the application answers for telling people from bots'), 'bi-person-check')
+		'storefront_customer' => array(lang('Storefront customers'), lang('For a shop front of your own: signing customers in and up, and what each may see and change on their own account. The site\'s CAPTCHA is not asked at this sign-up: the application answers for telling people from bots'), 'bi-person-check'),
+		'delete_permanently' => array(lang('Delete for good'), lang('Deletes records for good, beyond recovery, where it may write them. Without it what it deletes goes to the Recycle Bin'), 'bi-trash3')
 	);
 
 	if (isset($text[$key])) {
@@ -314,7 +316,9 @@ function api_app_permission_rail_html($name, $id, $levels, $labels, $labelledby,
 
 // One permission row. The posted name is $prefix[group]; the element ids
 // start with $id_prefix, so the two copies on the page never share an id.
-// $money is api_app_permission_money() of the row.
+// $money is api_app_permission_money() of the row. A row for one kind of
+// application (the group's 'kind') is hidden until the script hears that the
+// picker stands for that kind (pgAppAccess.setKind()).
 function api_app_permission_row_html($key, $group, $prefix, $id_prefix, $money) {
 
 	$text = api_settings_group_text($key, $group);
@@ -328,7 +332,7 @@ function api_app_permission_row_html($key, $group, $prefix, $id_prefix, $money) 
 		: '';
 
 	return '
-			<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '">
+			<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '"' . (isset($group['kind']) ? ' data-only-kind="' . h($group['kind']) . '" hidden' : '') . (!empty($group['by_hand']) ? ' data-by-hand' : '') . '>
 				<i class="bi ' . h($text[2]) . '" aria-hidden="true"></i>
 				<div class="api-perm-text"><b id="' . $id . '_label"><span data-perm-name>' . h($text[0]) . '</span>' . $pill . '</b><span>' . h($text[1]) . '</span></div>
 				' . api_app_permission_rail_html($prefix . '[' . $key . ']', $id, $group, $labels, $id . '_label') . '

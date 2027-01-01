@@ -153,7 +153,7 @@ function ws_permission_window_write($viewer, $app, $moved, $groups, $username)
             return true;
         }
 
-        $done = db("UPDATE api_apps SET scopes = '" . e(json_encode($scopes)) . "', updated_timestamp = UNIX_TIMESTAMP()
+        $done = db("UPDATE api_apps SET scopes = '" . e(json_encode(api_scopes_for_kind($scopes, 'server'))) . "', updated_timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . $id . "' AND COALESCE(scopes, '') = '" . e((string) $stored) . "'");
         $written = ($done !== false) && (mysqli_affected_rows(db::$con) > 0);
     }

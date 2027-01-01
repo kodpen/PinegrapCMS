@@ -457,11 +457,11 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'warnings' => 'string[]'),
 			'summary' => 'Delete a product',
-			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. permanent=true deletes it outright, which cannot be undone. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
-			'details' => 'permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
+			'description' => 'Moves the product to the catalogue\'s Recycle Bin, where an operator can put it back: it is switched off, leaves the listing and stays readable by id with recycled=true. 409 recycle_bin_unavailable on a site without the bin, 409 already_recycled for a product already in it. On IIS use POST /products/{id}/delete, which does the same.',
+			'details' => 'permanent from an application connected by sign-in needs the permission records:delete_permanently; without it the record goes to the recycle bin and warnings says so. permanent=true runs the whole cleanup the product screen performs. Both send product.deleted, with recycled saying which it was. A default IIS install answers DELETE itself before PHP is reached; POST /products/{id}/delete always arrives.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin.')
+				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin; it cannot be undone.')
 			)
 		),
 
@@ -477,7 +477,7 @@ function api_schema() {
 			'description' => 'The same deletion as DELETE /products/{id}, for clients and servers that cannot send DELETE. It has an address of its own because POST /products/{id} is already the update.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin.')
+				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin; it cannot be undone.')
 			)
 		),
 
@@ -1063,11 +1063,11 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
 			'summary' => 'Delete a product group',
-			'description' => 'Moves the group to the catalogue\'s Recycle Bin, where an operator can put it back. permanent=true deletes it outright, which cannot be undone. Its products are never deleted with it. The root group is refused (409 root_group_protected), and so is a group that still has groups inside it (409 group_not_empty; with permanent=true, groups of it in the Recycle Bin count too). POST /product-groups/{id}/delete does the same for servers that refuse DELETE.',
-			'details' => 'The group\'s products stay wherever else they are filed. A branch of the navigation is not removed from outside in one call, which is why a group with groups inside it is refused.',
+			'description' => 'Moves the group to the catalogue\'s Recycle Bin, where an operator can put it back. Its products are never deleted with it. The root group is refused (409 root_group_protected), and so is a group that still has groups inside it (409 group_not_empty). POST /product-groups/{id}/delete does the same for servers that refuse DELETE.',
+			'details' => 'permanent from an application connected by sign-in needs the permission records:delete_permanently; without it the record goes to the recycle bin and warnings says so. The group\'s products stay wherever else they are filed. A branch of the navigation is not removed from outside in one call, which is why a group with groups inside it is refused.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin.')
+				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin; it cannot be undone. Groups of it in the Recycle Bin count as groups inside it too.')
 			)
 		),
 
@@ -1083,7 +1083,7 @@ function api_schema() {
 			'description' => 'The same deletion as DELETE /product-groups/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin.')
+				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the Recycle Bin; it cannot be undone. Groups of it in the Recycle Bin count as groups inside it too.')
 			)
 		),
 
@@ -6127,11 +6127,11 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean', 'folder_id' => 'integer?'),
 			'summary' => 'Delete a page',
-			'description' => 'Moves the page to the recycle bin, where it can be put back; permanent=true deletes it outright with the pages screen\'s full cleanup, which cannot be undone. Refused either way: the home page, the storefront and account area pages, the variant draft of an experiment not ended (409 experiment_variant_held), and a draft in an open release bundle (409 release_bundle_held: publish or delete the bundle, or remove the page from it, first). A dry run counts and names the live flows that mail the page (mail_flows). On IIS use POST /pages/{id}/delete.',
-			'details' => 'detail.mail_flows of a dry run: count, and names, the first five; names is empty for a key without workspace:read. Their e-mail is no longer sent once the page is deleted outright. The permanent cleanup removes regions, form tables, comments, short links and the stored findings. A default IIS install answers DELETE itself before PHP is reached: POST /pages/{id}/delete does the same thing and always arrives.',
+			'description' => 'Moves the page to the recycle bin, where it can be put back. Refused: the home page, the storefront and account area pages, the variant draft of an experiment not ended (409 experiment_variant_held), and a draft in an open release bundle (409 release_bundle_held: publish or delete the bundle, or remove the page from it, first). A dry run counts and names the live flows that mail the page (mail_flows). On IIS use POST /pages/{id}/delete.',
+			'details' => 'permanent from an application connected by sign-in needs the permission records:delete_permanently; without it the record goes to the recycle bin and warnings says so. detail.mail_flows of a dry run: count, and names, the first five; names is empty for a key without workspace:read. Their e-mail is no longer sent once the page is deleted outright. The permanent cleanup removes regions, form tables, comments, short links and the stored findings. A default IIS install answers DELETE itself before PHP is reached: POST /pages/{id}/delete does the same thing and always arrives.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin.')
+				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin; it cannot be undone.')
 			)
 		),
 
@@ -6147,7 +6147,7 @@ function api_schema() {
 			'description' => 'The same deletion as DELETE /pages/{id}, for clients that cannot send DELETE. It has an address of its own rather than sharing the one above, because POST /pages/{id} is already the update - a verb alias there would have made the update and the deletion the same request. The same refusals apply, 409 experiment_variant_held and release_bundle_held among them.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin.')
+				array('name' => 'permanent', 'in' => 'body', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin; it cannot be undone.')
 			)
 		),
 
@@ -6702,10 +6702,11 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'recycled' => 'boolean'),
 			'summary' => 'Delete a short link',
-			'description' => 'Moves it to the recycle bin, where an operator can put it back; its address stops answering at once. Send permanent=true to delete it outright, which cannot be undone.',
+			'description' => 'Moves it to the recycle bin, where an operator can put it back; its address stops answering at once.',
+			'details' => 'permanent from an application connected by sign-in needs the permission records:delete_permanently; without it the record goes to the recycle bin and warnings says so.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin.')
+				array('name' => 'permanent', 'in' => 'query', 'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin; it cannot be undone.')
 			)
 		),
 
@@ -6721,7 +6722,7 @@ function api_schema() {
 			'description' => 'The same delete as DELETE /short-links/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'permanent', 'in' => 'body',  'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin.')
+				array('name' => 'permanent', 'in' => 'body',  'type' => 'bool', 'description' => 'Delete outright instead of moving to the recycle bin; it cannot be undone.')
 			)
 		),
 
