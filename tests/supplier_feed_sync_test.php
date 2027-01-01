@@ -299,6 +299,62 @@ function test_supplier_feed_sync_closing_and_reopening()
 	pg_assert_same(null, $closed_again['stock'], 'nothing written');
 }
 
+// 5 at the default location and 3 at another one: what the feed says, a sale
+// at the other location, and the same figure again.
+function test_supplier_feed_sync_stock_is_the_default_locations()
+{
+	$main = 5;
+	$store = 3;
+	$closed = 0;
+	$pull = function ($says) use (&$main, &$store, &$closed) {
+		$plan = supplier_feed_sync_test_plan(array('closed_by_feed' => $closed), array('inventory_quantity' => $main + $store, 'default_stock' => $main), 1000, $says);
+		$main = ($plan['stock'] === null) ? $main : $plan['stock'];
+		$closed = isset($plan['item']['closed_by_feed']) ? $plan['item']['closed_by_feed'] : $closed;
+
+		return array($plan['outcome'], $main, $store, $closed);
+	};
+
+	pg_assert_same(array('changed', 8, 3, 0), $pull(8), 'the figure is the default location\'s');
+	$store = 2;
+	pg_assert_same(array('', 8, 2, 0), $pull(8), 'a sale elsewhere: the same figure changes nothing');
+	pg_assert_same(array('changed', 0, 2, 0), $pull(0), 'goods elsewhere: on sale, not closed');
+	pg_assert_same(array('', 0, 2, 0), $pull(0), 'said again: nothing counted');
+	pg_assert_same(array('changed', 4, 2, 0), $pull(4), 'never closed, so not reopened');
+
+	$store = 0;
+	pg_assert_same(array('closed', 0, 0, 1), $pull(0), 'nothing left anywhere: closed');
+	pg_assert_same(array('', 0, 0, 1), $pull(0), 'said again: nothing counted');
+	pg_assert_same(array('reopened', 6, 0, 0), $pull(6), 'the feed closed it, so it reopens');
+
+	$main = 0;
+	$store = 2;
+	$closed = 1;
+	pg_assert_same(array('', 0, 2, 1), $pull(0), 'closed before the goods elsewhere came');
+	pg_assert_same(array('changed', 7, 2, 0), $pull(7), 'on sale meanwhile: changed, no longer the feed\'s closed one');
+}
+
+function test_supplier_feed_sync_default_stock_of_the_products()
+{
+	$products = array(
+		1 => array('inventory' => 1, 'inventory_quantity' => 8),
+		2 => array('inventory' => 1, 'inventory_quantity' => 3),
+		3 => array('inventory' => 1, 'inventory_quantity' => 6),
+		4 => array('inventory' => 0, 'inventory_quantity' => 9),
+	);
+	$rows = array(
+		array('product_id' => '1', 'location_id' => '10', 'quantity' => '5'),
+		array('product_id' => '1', 'location_id' => '11', 'quantity' => '3'),
+		array('product_id' => '2', 'location_id' => '11', 'quantity' => '3'),
+	);
+
+	$with = pg_supplier_feed_default_stock_add($products, $rows, 10);
+
+	pg_assert_same(5, $with[1]['default_stock'], 'its row at the default location');
+	pg_assert_same(0, $with[2]['default_stock'], 'rows, none at the default location');
+	pg_assert_same(6, $with[3]['default_stock'], 'no row yet: the writer puts the total there first');
+	pg_assert_same(8, $with[1]['inventory_quantity'], 'the total stays');
+}
+
 function test_supplier_feed_sync_person_off_stays_off()
 {
 	$untracked = supplier_feed_sync_test_plan(array('closed_by_feed' => 0), array('inventory' => 0, 'enabled' => 0), 1000, 7);

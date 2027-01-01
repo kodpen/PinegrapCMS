@@ -436,8 +436,10 @@ function pg_supplier_feed_state($feed, $run)
  * matched by its code to a product's code, else by its barcode. Added: no
  * product. Closed: stock 0 on an open product, or a product this feed
  * follows missing from the records. Reopened: stock back on a product the
- * feed itself closed. Changed: a tracked product whose stock differs, or a
- * product following the feed's price whose selling price would differ.
+ * feed itself closed. Changed: a tracked product whose stock at the default
+ * location differs, or a product following the feed's price whose selling
+ * price would differ. Goods at another location keep a product on sale: at
+ * stock 0, or missing, it is changed, not closed.
  * The match is the pull's (pg_supplier_feed_match_pick()): a code two
  * products hold matches none unless the barcode settles it, and such a
  * record, like one whose barcode belongs to a product not live, is skipped:
@@ -459,7 +461,7 @@ function pg_supplier_feed_state($feed, $run)
  * @param array      $by_barcode barcode => product id, or the list of
  *                               products holding it
  * @param array      $products   live products: id => id, name, enabled, inventory,
- *                               inventory_quantity, price, taxable,
+ *                               inventory_quantity, default_stock, price, taxable,
  *                               tax_rate, selection_type, tax_class
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
@@ -602,8 +604,8 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         $seen[$id] = true;
         $product = $products[$id];
         $tracked = !empty($product['inventory']);
-        $quantity = (int) $product['inventory_quantity'];
-        $open = $tracked ? ($quantity > 0) : !empty($product['enabled']);
+        $places = pg_supplier_feed_stock_places($product);
+        $open = $tracked ? ((int) $product['inventory_quantity'] > 0) : !empty($product['enabled']);
         $name = ($name !== '') ? $name : (string) $product['name'];
         $priced = $price_of($record, $product);
 
@@ -613,17 +615,17 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
             $priced['held'] = true;
         }
 
-        if ($stock === 0) {
+        if (($stock === 0) && (!$tracked || ($places['elsewhere'] === 0))) {
             if ($open) {
                 $add('closed', $product['name'], $name, lang('Stock 0 in the feed'), $priced);
             }
-        } elseif (!$open && !empty($closed_by_feed[$id])) {
+        } elseif (($stock > 0) && !$open && !empty($closed_by_feed[$id])) {
             $add('reopened', $product['name'], $name, lang(array('string' => 'Stock {var:1}', 'vars' => array($stock))), $priced);
         } else {
             $notes = array();
 
-            if ($tracked && ($quantity !== $stock)) {
-                $notes[] = lang(array('string' => 'Stock {var:1} → {var:2}', 'vars' => array($quantity, $stock)));
+            if ($tracked && ($places['here'] !== $stock)) {
+                $notes[] = lang(array('string' => 'Stock {var:1} → {var:2}', 'vars' => array($places['here'], $stock)));
             }
 
             if (($priced['price'] !== null) && (!isset($follow[$id]) || $follow[$id]) && ($priced['price'] !== (int) $product['price'])) {
@@ -642,9 +644,15 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
         }
 
         $product = $products[$id];
-        $open = !empty($product['inventory']) ? ((int) $product['inventory_quantity'] > 0) : !empty($product['enabled']);
+        $places = pg_supplier_feed_stock_places($product);
+        $tracked = !empty($product['inventory']);
 
-        if ($open) {
+        if ($tracked && ($places['elsewhere'] > 0)) {
+            // Goods at another location: it stays on sale.
+            if ($places['here'] > 0) {
+                $add('changed', $product['name'], $product['name'], lang('Not in the feed') . ' · ' . lang(array('string' => 'Stock {var:1} → {var:2}', 'vars' => array($places['here'], 0))), $unpriced);
+            }
+        } elseif ($tracked ? ($places['here'] > 0) : !empty($product['enabled'])) {
             $add('closed', $product['name'], $product['name'], lang('Not in the feed'), $unpriced);
         }
     }
@@ -1753,6 +1761,7 @@ function pg_supplier_feed_test_pull($feed)
         $products[(int) $item['product_id']] = $item;
     }
 
+    $products = pg_supplier_feed_default_stock($products);
     $context = pg_supplier_feed_context($feed);
 
     return array(

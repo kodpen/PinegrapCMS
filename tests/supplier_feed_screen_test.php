@@ -207,6 +207,38 @@ function test_supplier_feed_screen_test_diff()
 	pg_assert_same(1, $diff['skipped'], 'a record with no code is skipped');
 }
 
+// The test pull reads the stock at the default location, as the pull does:
+// goods elsewhere keep a product on sale.
+function test_supplier_feed_screen_test_diff_default_location()
+{
+	$fields = array('supplier_key' => 'code', 'stock' => 'qty');
+	$product = function ($id, $here, $total) {
+		return array('id' => $id, 'name' => 'P-' . $id, 'enabled' => 1, 'inventory' => 1, 'inventory_quantity' => $total, 'default_stock' => $here);
+	};
+	$products = array(1 => $product(1, 5, 8), 2 => $product(2, 8, 10), 3 => $product(3, 5, 8), 4 => $product(4, 0, 2), 5 => $product(5, 5, 5), 6 => $product(6, 4, 6), 7 => $product(7, 0, 2));
+	$records = array(
+		array('code' => 'P-1', 'qty' => '8'),
+		array('code' => 'P-2', 'qty' => '8'),
+		array('code' => 'P-3', 'qty' => '0'),
+		array('code' => 'P-4', 'qty' => '0'),
+		array('code' => 'P-5', 'qty' => '0'),
+	);
+	$by_code = array('p-1' => 1, 'p-2' => 2, 'p-3' => 3, 'p-4' => 4, 'p-5' => 5);
+	$items = array(array('product_id' => 6, 'closed_by_feed' => 0), array('product_id' => 7, 'closed_by_feed' => 0));
+
+	$diff = pg_supplier_feed_test_diff($records, $fields, $by_code, array(), $products, $items);
+	$notes = array();
+
+	foreach ($diff['changed']['rows'] as $row) {
+		$notes[$row['code']] = $row['note'];
+	}
+
+	pg_assert_same(array('P-1', 'P-3', 'P-6'), array_keys($notes), 'what moves at the default location');
+	pg_assert_contains('5', $notes['P-1'], 'from the default location\'s stock');
+	pg_assert_same(1, $diff['closed']['count'], 'closed only with nothing elsewhere');
+	pg_assert_same('P-5', $diff['closed']['rows'][0]['code'], 'the one with no goods elsewhere');
+}
+
 // The test pull matches as the pull does: a code two products hold matches
 // none unless the barcode settles it (no draft either), and a record whose
 // barcode belongs to a product in the Recycle Bin writes nothing and makes

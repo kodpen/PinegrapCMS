@@ -318,6 +318,9 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		// The rows a make locks; what it can use is the default location's units,
 		// none while that one is closed.
 		'includes/erp/makes.php'                 => true,
+		// What a supplier feed's figure is compared with: the default location's
+		// units, which is never a closed one.
+		'includes/fn/supplier_feed_sync.php'     => true,
 		// The table's own step, its baseline list.
 		'includes/migrations/2026.11.0.php'      => true,
 		'install/index.php'                      => true,
