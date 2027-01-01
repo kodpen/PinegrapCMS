@@ -152,6 +152,7 @@
 - approval-guests-wait-send.md: An approval request an application makes to people outside the team is sent when a person of the staff presses Send; the card, the states of an e-mail, the API's fields, the bell (#21615)
 - approval-line-who-decided.md: The inbox and bell line of an approval request: what a reader who answered already sees, and the sentence naming who decided a closed one (#21088)
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
+- assist-deciders-days-hunt.md: Bug hunt of a flow's assistant job that waits for days while its deciders change: what each change does to the card, the bell line and the decision; fixed, tried, left
 - assist-diff-record-picture.md: The drawer ("See the difference") and the work card of a flow's job show the picture an upload field gets - site file, canvas, made picture, photo - by the reader's right on it
 - assist-form-new-hunt.md: Second bug hunt of the assistant job's "Creating forms and fields" area (form_new, propose_form, the new form's drawer): what was read, fixed and left
 - assist-job-api-hunt.md: Bug hunt of an assistant job on the external API and the MCP server (api_assist_jobs.php): two faults fixed, what read clean, what was left [decision: decisions-made-workspace-86.md]
