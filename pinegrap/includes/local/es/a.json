@@ -2172,7 +2172,7 @@
     "A management view, not the books: sales and returns by the date they were issued, the cost of the goods as the stock moves recorded it, costs and expenses by their date. Cancelled documents and expenses count for nothing.": "Una vista de gestión, no los libros: ventas y devoluciones por su fecha de emisión, el costo de los productos según lo registraron los movimientos de existencias, los costos y gastos por su fecha. Los documentos y gastos cancelados no cuentan.",
     "A manager can fix this.": "Un gestor puede arreglar esto.",
     "A manager can keep the old address working with a short link.": "Un gestor puede mantener la dirección antigua en funcionamiento con un enlace corto.",
-    "A manager can open one, or somebody who may change the ERP and has the right \"See cash and bank\".": "Puede abrirla un gestor, o alguien que pueda modificar el ERP y tenga el permiso «Ver caja y bancos».",
+    "A manager can open one, or somebody who may change the ERP and has the right \"See cash and bank\".": "Puede abrirla un gestor, o alguien que pueda modificar el ERP y tenga el permiso \"Ver caja y bancos\".",
     "A manager can turn it on in Site Settings, Features.": "Un gestor puede activarlo en Configuración del sitio, Funciones.",
     "A manager has to look for it on {var:1}'s own screen.": "Un gestor tiene que buscarlo en la propia pantalla de {var:1}.",
     "A manager or an administrator allows it here.": "Un gestor o un administrador lo permite aquí.",
