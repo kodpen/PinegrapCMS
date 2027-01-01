@@ -22,12 +22,13 @@ module: form_widget_settle, custom_form
 
 ## Where is the whole list of the forms made?
 - In the Site Log, every page by name, fifty a line; with more than five pages the note says so (architect 2026-12-31: on a site with the form in a shared component they can be hundreds, and their notices stay off).
-- A page is kept in the place as soon as its form is made, and the lines are written at the end. A line already in the log is not written again, so a pass cut there repeats none.
+- A page's form and its place in the list are written in one transaction, and the lines are written at the end. A line already in the log is not written again, so a pass cut there repeats none.
 
 ## How does it stop and go on?
-- The pages left, the counts and the pages for the note are in `config_text` `form_widget_fields`, kept every 100 pages and when the pass has used its 30 seconds; `done` at the end. Without the tables of the forms or the page designs: `install_undone()`.
+- The pages left, the counts and the pages for the note are in `config_text` `form_widget_fields`, kept with each page something was done on, every 100 pages and when the pass has used its 30 seconds; `done` at the end. Without the tables of the forms or the page designs: `install_undone()`.
+- One page is one transaction (#24194): cut within it, the next pass finds the page untouched. Before, a cut after a new field's row left the form's generated e-mail text without that field for good (it then passed for one the operator wrote), and a cut after the form's row left the page out of the Site Log.
 - Another note tells both numbers with the first five page names; nothing done, no note.
-- About 7 ms and 25 queries a page: 1,323 pages in 9.5 s, 1,008 of them short of a field (sandbox, measured 2026-12-31). A second run writes nothing.
+- About 7 ms and 25 queries a page: 1,323 pages in 9.5 s, 1,008 of them short of a field (sandbox, measured 2026-12-31). With 1,300 pages that get a form, the whole update took 11.0 s, 13.1 s before the transaction (one run each, 2027-01-01). A second run writes nothing.
 
 Tests: `tests/form_widget_settle_test.php` (`test_fws_update_*`).
 
