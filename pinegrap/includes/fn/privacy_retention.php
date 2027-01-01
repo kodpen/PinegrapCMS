@@ -486,11 +486,12 @@ function pg_privacy_rule_marketplaces()
  * pass works through its rows. Pure.
  *
  * @return array  default, min, max (days), slice (rows a query), check (rows
- *                a dry run looks at), sample, open_order_days, night_until
+ *                a dry run looks at), orders (orders it asks at once) and
+ *                seconds (how long it goes on with them), sample, open_order_days, night_until
  */
 function pg_privacy_rules_interval_limits()
 {
-    return array('default' => 1, 'min' => 1, 'max' => 183, 'slice' => 25, 'check' => 200, 'sample' => 5, 'open_order_days' => 60, 'night_until' => 6);
+    return array('default' => 1, 'min' => 1, 'max' => 183, 'slice' => 25, 'check' => 200, 'orders' => 500, 'seconds' => 5, 'sample' => 5, 'open_order_days' => 60, 'night_until' => 6);
 }
 
 /**
@@ -586,19 +587,24 @@ function pg_privacy_rules_labels()
             'access'      => lang('Membership or access still running'),
             'points'      => lang('Reward points'),
             'commission'  => lang('Commission not paid yet or still earned'),
+            'consent'     => lang('Newsletter or marketing consent in force'),
             'waiting'     => lang('Quote, approval, review or waiting list still open'),
             'judged'      => lang('Application still being judged'),
-            'shown'       => lang('Written by the team and shown on the site'),
+            'shown'       => lang('Shown on the site, or written by the team for it'),
             'request'     => lang('Open privacy request'),
             'link'        => lang('Download link not used yet'),
             'active'      => lang('Active within the period'),
         ),
-        // What the marketplace order rules count each order from.
-        // What stays of the customer conversations a run deletes.
+        // What stays of the customer conversations a run deletes, and whom
+        // the passive contacts rule never takes as they are.
         'kept' => array(
             'tasks'   => lang('Tasks made from them, which keep the text they were made with'),
             'answers' => lang('Assistant answers the team asked for, which may quote the customer'),
+            'consent' => lang('Kept in all for a newsletter or marketing consent in force'),
+            'consent_least' => lang('Kept in all for a newsletter or marketing consent in force, at least'),
+            'lifetime' => lang('Kept in all as members for life: a membership number without an end date'),
         ),
+        // What the marketplace order rules count each order from.
         'bases' => array(
             'delivery'     => lang('Counted from delivery'),
             'shipping'     => lang('Counted from shipping, no delivery recorded'),
@@ -1011,7 +1017,8 @@ function pg_privacy_rule_pending_where(array $fields)
 /**
  * The rows a rule looks at, before its skips. Pure.
  *
- * contacts: unchanged for the period, with no order, form submission or
+ * contacts: unchanged for the period, or since only by leaving the
+ *   newsletter, with no order, form submission or
  *   sign-in since (the pass checks the whole person again, consent answers
  *   included; there is no per-contact record of a campaign click).
  * forms: submitted before the period, or before the period of a form that
@@ -1028,7 +1035,8 @@ function pg_privacy_rule_pending_where(array $fields)
  * @param array  $rule  one rule of pg_privacy_rules_normalise()
  * @param int    $now
  * @param array  $has   pending (pg_privacy_rule_pending_where() of the field set, for carts and orders);
- *                      pg_privacy_mail_conversations_has() for conversations
+ *                      pg_privacy_mail_conversations_has() for conversations;
+ *                      left (pg_privacy_consent_left_sql()) for contacts
  * @return string  '' when the rule reaches nothing
  */
 function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
@@ -1042,7 +1050,7 @@ function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
     $at = "'" . (int) $cutoff . "'";
 
     if ($key === 'contacts') {
-        return "(COALESCE(contacts.timestamp, 0) < " . $at . ")"
+        return "((COALESCE(contacts.timestamp, 0) < " . $at . ")" . (isset($has['left']) ? " OR " . $has['left'] : '') . ")"
             . " AND NOT EXISTS (SELECT 1 FROM orders o WHERE (o.contact_id = contacts.id) AND (o.order_date >= " . $at . "))"
             . " AND NOT EXISTS (SELECT 1 FROM forms f WHERE (f.contact_id = contacts.id) AND (f.submitted_timestamp >= " . $at . "))"
             . " AND NOT EXISTS (SELECT 1 FROM user u WHERE (u.user_contact = contacts.id) AND (u.user_online_timestamp >= " . $at . "))";
@@ -1129,10 +1137,11 @@ function pg_privacy_rule_refund_open_statuses()
  * The SQL of a marketplace order rule over the orders table (Amazon's by
  * default, pg_privacy_rule_marketplaces()): which orders are the
  * provider's, and the day each is counted from. A cancelled order counts
- * from its cancellation; any other from its recorded delivery (the latest
+ * from its cancellation; any other from its recorded delivery (the last
  * parcel's delivered_at, else a ship_tos.delivery_date not after today),
  * and without one from its ship day (the latest parcel's shipped_at, else a
- * ship_tos.ship_date not after today). The import records no delivery for
+ * ship_tos.ship_date not after today). A parcel sent after the last
+ * delivery and not delivered itself counts from its own ship day. The import records no delivery for
  * Amazon, so the ship day is often the only day there is; an order with no
  * day at all is not taken. Pure.
  *
@@ -1155,9 +1164,10 @@ function pg_privacy_rule_amazon_sql($now, array $has, $provider = 'amazon')
     $date = function ($column) use ($today) {
         return "(SELECT UNIX_TIMESTAMP(MAX(s." . $column . ")) FROM ship_tos s WHERE (s.order_id = orders.id) AND (s." . $column . " > '0000-00-00') AND (s." . $column . " <= " . $today . "))";
     };
-    $parcel = function ($column) {
-        return "(SELECT MAX(t." . $column . ") FROM shipping_tracking_numbers t WHERE (t.order_id = orders.id) AND (t." . $column . " > 0))";
+    $parcel = function ($column, $and = '') {
+        return "(SELECT MAX(t." . $column . ") FROM shipping_tracking_numbers t WHERE (t.order_id = orders.id) AND (t." . $column . " > 0)" . $and . ")";
     };
+    $later = empty($has['parcel_dates']) ? "NULL" : $parcel('shipped_at', " AND (t.delivered_at = 0) AND (t.shipped_at > (SELECT MAX(d.delivered_at) FROM shipping_tracking_numbers d WHERE (d.order_id = orders.id) AND (d.delivered_at > 0)))");
 
     $delivery = empty($has['parcel_dates']) ? $date('delivery_date') : "COALESCE(" . $parcel('delivered_at') . ", " . $date('delivery_date') . ")";
     $shipping = empty($has['parcel_dates']) ? $date('ship_date') : "COALESCE(" . $parcel('shipped_at') . ", " . $date('ship_date') . ")";
@@ -1167,9 +1177,9 @@ function pg_privacy_rule_amazon_sql($now, array $has, $provider = 'amazon')
     return array(
         'scope' => "(orders.status IN ('complete', 'exported', 'cancelled'))"
             . " AND EXISTS (SELECT 1 FROM marketplace_order_map m INNER JOIN marketplace_accounts a ON (a.id = m.account_id) WHERE (m.order_id = orders.id) AND (a.provider = '" . preg_replace('/[^a-z0-9_]/', '', (string) $provider) . "'))",
-        'day'   => "(CASE WHEN " . $cancelled . " THEN " . $cancellation . " ELSE COALESCE(" . $delivery . ", " . $shipping . ") END)",
+        'day'   => "(CASE WHEN " . $cancelled . " THEN " . $cancellation . " ELSE COALESCE(" . $later . ", " . $delivery . ", " . $shipping . ") END)",
         'base'  => "(CASE WHEN " . $cancelled . " THEN (CASE WHEN " . $cancellation . " IS NULL THEN 'none' ELSE 'cancellation' END)"
-            . " WHEN " . $delivery . " IS NOT NULL THEN 'delivery' WHEN " . $shipping . " IS NOT NULL THEN 'shipping' ELSE 'none' END)",
+            . " WHEN " . $later . " IS NOT NULL THEN 'shipping' WHEN " . $delivery . " IS NOT NULL THEN 'delivery' WHEN " . $shipping . " IS NOT NULL THEN 'shipping' ELSE 'none' END)",
     );
 }
 
@@ -1231,7 +1241,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'waiting', 'judged', 'shown', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'consent', 'waiting', 'judged', 'shown', 'request', 'link', 'active');
 }
 
 /**
@@ -1406,11 +1416,12 @@ function pg_privacy_rule_counts()
  *                    address or number left out, as nobody is asked whose
  *                    they are);
  *                    a customer conversation's kind, counted under kinds
+ * @param int   $rows   how many rows the outcome is of
  * @return array
  */
-function pg_privacy_rule_counts_add(array $counts, array $one)
+function pg_privacy_rule_counts_add(array $counts, array $one, $rows = 1)
 {
-    $counts['checked']++;
+    $counts['checked'] += (int) $rows;
 
     if ((string) $one['skip'] !== '') {
         $counts['skipped'][$one['skip']] = (isset($counts['skipped'][$one['skip']]) ? $counts['skipped'][$one['skip']] : 0) + 1;
@@ -1418,7 +1429,7 @@ function pg_privacy_rule_counts_add(array $counts, array $one)
         return $counts;
     }
 
-    $counts['changed'] += $one['tables'] ? 1 : 0;
+    $counts['changed'] += $one['tables'] ? (int) $rows : 0;
 
     if ($one['tables'] && !empty($one['kind'])) {
         $counts['kinds'][$one['kind']] = (isset($counts['kinds'][$one['kind']]) ? $counts['kinds'][$one['kind']] : 0) + 1;
@@ -1512,6 +1523,11 @@ function _pg_privacy_rule_where($key, array $rule, $now)
 
     if (isset($marketplaces[$key])) {
         $has[$marketplaces[$key]] = _pg_privacy_rule_amazon_has();
+    }
+
+    if (($key === 'contacts') && pg_consent_log_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $has = array('left' => pg_privacy_consent_left_sql());
     }
 
     if ($key === 'requests') {
@@ -1700,10 +1716,13 @@ function pg_privacy_rule_activity_checks(array $scope)
  */
 function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+
     $at = "'" . (int) $cutoff . "'";
 
     foreach ($found['contacts'] as $row) {
-        if ((int) ($row['timestamp'] ?? 0) >= $cutoff) {
+        if (((int) ($row['timestamp'] ?? 0) >= $cutoff)
+            && !(pg_consent_log_ready() && db_value("SELECT 1 FROM contacts WHERE (id = '" . (int) $row['id'] . "') AND " . pg_privacy_consent_left_sql()))) {
             return true;
         }
     }
@@ -1732,8 +1751,8 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
         ));
 
         // The refusal an erasure left for the address is nothing they did
-        // since, nor is the line of the upgrade.
-        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source NOT IN ('erasure', 'upgrade'))");
+        // since, nor is the line of the upgrade or leaving the newsletter.
+        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source NOT IN ('erasure', 'upgrade')) AND NOT " . pg_privacy_consent_end_sql());
     }
 
     foreach ($checks as $check) {
@@ -1827,13 +1846,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     }
 
     // A TikTok Shop order is held back and anonymised as an Amazon one: the
-    // same entries, only its own return or refund holds it.
+    // same entries and the same holds.
     if ($key === 'tiktok_shop_orders') {
         return pg_privacy_rule_one('amazon_orders', $id, $cutoff, $now, $apply, $work);
     }
 
     // An Amazon order owes the shop nothing once delivered (Amazon took the
-    // payment): only its own open return or a refund not settled holds it.
+    // payment): only its own open return, a refund not settled or goods still
+    // to be sent hold it.
     // Only the order's fields are anonymised; the buyer's other orders, the
     // contact and a user account (staff too) stay as they are.
     if ($key === 'amazon_orders') {
@@ -1852,6 +1872,8 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
             $facts['refund'] = (int) db_value("SELECT COUNT(*) FROM orders WHERE (id = '" . $id . "') AND " . _pg_privacy_export_in('refund_status', pg_privacy_rule_refund_open_statuses()));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $facts['to_send'] = count(pg_privacy_marketplace_rest(pg_privacy_marketplace_orders(array($id)), $now));
         $skip = pg_privacy_rule_skip_reason($facts);
 
         if ($skip !== '') {
@@ -1859,6 +1881,17 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         }
 
         return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries($key)));
+    }
+
+    // An order is held by its own state alone: an open one does not keep the
+    // person's other orders. Only the order's fields are anonymised; the
+    // contact and the account stay as they are.
+    if ($key === 'orders') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $held = pg_privacy_orders_held(array($id), $now);
+
+        return $held ? array('skip' => $held[$id], 'tables' => array())
+            : array('skip' => '', 'tables' => pg_privacy_rule_orders_run(array($id), $apply, $work));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
@@ -1929,22 +1962,17 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
 
     // Each renewal copies the buyer and the address of its first order,
     // however old that is, and the erasure of a contact ends what runs.
-    if (in_array($key, array('orders', 'contacts'), true)) {
+    if ($key === 'contacts') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_first_orders.php');
-        $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
-        $facts += pg_privacy_running_orders(($key === 'orders') ? array($id) : $asked['order_ids'], $now);
-        $facts += ($key === 'contacts') ? pg_privacy_running_rights($found, $person, $now) + pg_privacy_running_waits($person, $now) : array();
+        $facts['subscription'] = pg_subscription_first_orders_running($asked['order_ids']);
+        $facts += pg_privacy_running_orders($asked['order_ids'], $now) + pg_privacy_running_rights($found, $person, $now)
+            + pg_privacy_running_consent($person) + pg_privacy_running_waits($person, $now) + pg_privacy_running_records($person['form_ids']);
     }
 
     if ($key === 'forms') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
         $facts += pg_privacy_running_form($id, pg_privacy_rule_form_cutoff(pg_privacy_rules()['forms']['pages'], $row['page_id'] ?? 0, $cutoff, $now), $now, $stays);
-    }
-
-    // Without its buyer an order that waits for its invoice gets none any more.
-    if ($key === 'orders') {
-        $facts['invoice'] = count(pg_contact_orders_to_invoice(array((int) ($row['contact_id'] ?? 0)), "(orders.id = '" . $id . "')"));
     }
 
     $skip = pg_privacy_rule_skip_reason($facts);
@@ -1976,6 +2004,62 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     }
 
     return array('skip' => '', 'tables' => $tables, 'wtables' => $scope['wtable_form_rows']) + (($key === 'contacts') ? array('left' => $left) : array());
+}
+
+/**
+ * What the orders rule does to orders nothing holds, with their returns.
+ *
+ * @param int[]         $ids
+ * @param bool          $apply
+ * @param stdClass|null $work
+ * @return array  pg_privacy_erase_run()
+ */
+function pg_privacy_rule_orders_run(array $ids, $apply, $work)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
+    $returns = pg_schema_has('order_returns', 'order_id') ? _pg_privacy_export_ids(db_values("SELECT id FROM order_returns WHERE order_id IN (" . implode(', ', array_map('intval', $ids)) . ")")) : array();
+
+    return pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => $ids, 'return_ids' => $returns)) + array('work' => $work), $apply, pg_privacy_rule_entries('orders'));
+}
+
+/**
+ * The count beforehand of the orders rule: many orders at once, for as long
+ * as a screen may wait. Each is asked what the nightly run asks of it
+ * (pg_privacy_orders_held()), so a shop sees how many go at the first run.
+ *
+ * @param string   $where   the rule's candidates
+ * @param array    $result  pg_privacy_rule_dry_run()'s, its counts and sample filled here
+ * @param int      $now
+ * @param stdClass $work
+ * @return array
+ */
+function pg_privacy_rule_orders_count($where, array $result, $now, $work)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+
+    $limits = pg_privacy_rules_interval_limits();
+    $deadline = microtime(true) + $limits['seconds'];
+    $after = 0;
+
+    do {
+        $ids = array_map('intval', (array) db_values("SELECT id FROM orders WHERE " . $where . " AND (id > " . $after . ") ORDER BY id LIMIT " . (int) $limits['orders']));
+        $held = $ids ? pg_privacy_orders_held($ids, $now) : array();
+        $go = array_values(array_diff($ids, array_keys($held)));
+
+        foreach ($held as $reason) {
+            $result['counts'] = pg_privacy_rule_counts_add($result['counts'], array('skip' => $reason, 'tables' => array()));
+        }
+
+        if ($go) {
+            $result['counts'] = pg_privacy_rule_counts_add($result['counts'], array('skip' => '', 'tables' => pg_privacy_rule_orders_run($go, false, $work)), count($go));
+            $result['sample'] = array_slice(array_merge($result['sample'], $go), 0, $limits['sample']);
+        }
+
+        $after = $ids ? end($ids) : $after;
+    } while ((count($ids) === $limits['orders']) && (microtime(true) < $deadline));
+
+    return $result;
 }
 
 /**
@@ -2044,7 +2128,7 @@ function pg_privacy_rule_failed_line($key, array $failed, $rows)
 
 /**
  * A rule's dry run: how many rows it looks at, and for the first of them
- * what it would do and who it would skip, with a few ids to look at.
+ * (pg_privacy_rule_orders_count() for the orders) what it would do and who it would skip, with a few ids to look at.
  * Nothing is written.
  *
  * @param string   $key
@@ -2055,7 +2139,9 @@ function pg_privacy_rule_failed_line($key, array $failed, $rows)
  *                the marketplace order rules also bases
  *                (pg_privacy_rule_amazon_bases()), the conversations rule
  *                its rows by ticked kind there and, under kept, what
- *                stays of them (pg_privacy_mail_conversations_kept())
+ *                stays of them (pg_privacy_mail_conversations_kept()); the
+ *                contacts rule, under kept, pg_privacy_consent_kept() and
+ *                lifetime
  */
 function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
 {
@@ -2089,9 +2175,20 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
         $result['kept'] = pg_privacy_mail_conversations_kept($where);
     }
 
+    // Neither a consent nor a membership number without an end date shows on
+    // the contact when it holds them, so the card says how many stay for it.
+    if ($key === 'contacts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $result['kept'] = pg_privacy_consent_kept($where, $limits['seconds']) + array('lifetime' => (int) db_value("SELECT COUNT(*) FROM contacts WHERE " . $where . " AND (contacts.member_id <> '') AND ((contacts.expiration_date IS NULL) OR (contacts.expiration_date = '0000-00-00'))"));
+    }
+
     $work = pg_privacy_erase_work();
 
-    foreach (db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id LIMIT " . (int) $limits['check']) as $id) {
+    if ($key === 'orders') {
+        $result = pg_privacy_rule_orders_count($where, $result, $now, $work);
+    }
+
+    foreach (($key === 'orders') ? array() : db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id LIMIT " . (int) $limits['check']) as $id) {
         $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false, $work);
         $result['counts'] = pg_privacy_rule_counts_add($result['counts'], $one);
 

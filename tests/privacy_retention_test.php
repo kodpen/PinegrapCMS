@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
 
 // 0 or a whole number within the bounds; anything else is refused.
 function test_audit_retention_years_from_input()
@@ -179,7 +180,7 @@ function test_privacy_rules_may_change()
 // a staff member are never removed.
 function test_privacy_rule_skips()
 {
-	pg_assert_same(array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'waiting', 'judged', 'shown', 'request', 'link', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
+	pg_assert_same(array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'consent', 'waiting', 'judged', 'shown', 'request', 'link', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
 	pg_assert_same(lang('Open privacy request'), pg_privacy_rules_labels()['skips']['request'], 'its label');
 	pg_assert_same('', pg_privacy_rule_skip_reason(array()), 'nothing holds the person');
 
@@ -372,6 +373,8 @@ function test_privacy_rule_customer_conversations()
 	$where = pg_privacy_rule_candidate_where('conversations', array('kinds' => array('mail')) + $rules['conversations'], $now, $has);
 	pg_assert_contains("< '" . mktime(12, 0, 0, 11, 20, 2024) . "'", $where, 'two years back');
 	pg_assert_contains("IN ('mail')", $where, 'the ticked kind');
+	pg_assert_contains('last_in_at', $where, 'counted from the last message');
+	pg_assert_false((bool) preg_match('/\bstatus\b[^)]*open/', $where), 'one still open is no exception');
 	pg_assert_contains("\$result['bases'] = pg_privacy_mail_conversation_counts(\$where, \$rule['kinds']);", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts by kind');
 }
 
@@ -440,11 +443,12 @@ function test_privacy_rule_amazon_orders()
 	pg_assert_same('', pg_privacy_rule_candidate_where('amazon_orders', $rules['amazon_orders'], $now, array('pending' => '', 'amazon' => $has)), 'no field set: nothing');
 
 	$sql = pg_privacy_rule_amazon_sql($now, $has);
-	pg_assert_contains("(CASE WHEN (orders.status = 'cancelled') THEN NULLIF(orders.cancelled_at, 0) ELSE COALESCE(COALESCE((SELECT MAX(t.delivered_at)", $sql['day'], 'a cancelled order from its cancellation, else the delivery first');
+	pg_assert_contains("(CASE WHEN (orders.status = 'cancelled') THEN NULLIF(orders.cancelled_at, 0) ELSE COALESCE((SELECT MAX(t.shipped_at)", $sql['day'], 'a cancelled order from its cancellation, else a parcel sent after the last delivery first');
+	pg_assert_contains("(t.delivered_at = 0) AND (t.shipped_at > (SELECT MAX(d.delivered_at)", $sql['day'], 'only one that is not delivered itself');
 	pg_assert_contains("(s.delivery_date > '0000-00-00') AND (s.delivery_date <= '2026-12-01')", $sql['day'], 'a delivery date not after today');
 	pg_assert_contains("(SELECT MAX(t.shipped_at) FROM shipping_tracking_numbers t WHERE (t.order_id = orders.id) AND (t.shipped_at > 0))", $sql['day'], 'then the parcel\'s ship day');
 	pg_assert_contains("(s.ship_date <= '2026-12-01')", $sql['day'], 'then a ship date not after today');
-	pg_assert_true(strpos($sql['day'], 'delivered_at') < strpos($sql['day'], 'shipped_at'), 'delivery before shipping');
+	pg_assert_true(strpos($sql['day'], 'COALESCE((SELECT MAX(t.delivered_at)') < strrpos($sql['day'], 'SELECT MAX(t.shipped_at)'), 'delivery before shipping');
 	pg_assert_contains("THEN 'delivery' WHEN ", $sql['base'], 'delivery base');
 	pg_assert_contains("THEN 'shipping' ELSE 'none' END)", $sql['base'], 'shipping base, else no day');
 	pg_assert_contains("IS NULL THEN 'none' ELSE 'cancellation' END)", $sql['base'], 'a cancelled order without its time has no day');
@@ -458,7 +462,7 @@ function test_privacy_rule_amazon_orders()
 	pg_assert_same(array('pending', 'failed', 'manual_required'), pg_privacy_rule_refund_open_statuses(), 'refund states owing money');
 
 	$one = pg_test_function_source('pg_privacy_rule_one');
-	$amazon = substr($one, strpos($one, "if (\$key === 'amazon_orders')"), strpos($one, "if (\$key === 'contacts')") - strpos($one, "if (\$key === 'amazon_orders')"));
+	$amazon = substr($one, strpos($one, "if (\$key === 'amazon_orders')"), strpos($one, "if (\$key === 'orders')") - strpos($one, "if (\$key === 'amazon_orders')"));
 	pg_assert_contains("SELECT COUNT(*) FROM order_returns WHERE (order_id = '\" . \$id . \"')", $amazon, 'the order\'s own returns');
 	pg_assert_contains("_pg_privacy_export_in('refund_status', pg_privacy_rule_refund_open_statuses())", $amazon, 'the order\'s own refund');
 	pg_assert_contains("array('order_ids' => array(\$id), 'return_ids' => \$returns)", $amazon, 'only the order and its returns');
@@ -523,11 +527,9 @@ function test_privacy_rule_facts_open_request()
 // and the passive contacts rule hold it, and so does the orders rule.
 function test_privacy_rule_orders_leaves_an_order_that_waits_for_its_invoice()
 {
-	$one = pg_test_function_source('pg_privacy_rule_one');
-	$asks = strpos($one, "\$facts['invoice'] = count(pg_contact_orders_to_invoice(array((int) (\$row['contact_id'] ?? 0)), \"(orders.id = '\" . \$id . \"')\"))");
-
-	pg_assert_true($asks !== false, 'asked of this one order, by the list of orders without an invoice');
-	pg_assert_true(($asks !== false) && ($asks < (int) strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'before the rule decides');
+	pg_assert_contains("\$facts['invoice'] = count(pg_contact_orders_to_invoice(", pg_test_function_source('pg_privacy_order_facts'), 'asked by the list of orders without an invoice');
+	pg_assert_contains('pg_privacy_orders_held(array($id), $now)', pg_test_function_source('pg_privacy_rule_one'), 'before the rule decides');
+	pg_assert_contains('pg_privacy_orders_held($ids, $now)', pg_test_function_source('pg_privacy_rule_orders_count'), 'and by the count beforehand, the same question');
 	pg_assert_same('invoice', pg_privacy_rule_skip_reason(array('invoice' => 1)), 'the reason staff read');
 }
 

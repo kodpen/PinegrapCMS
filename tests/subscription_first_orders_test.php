@@ -89,9 +89,11 @@ function test_subscription_first_order_is_left_by_the_orders_rule()
 	pg_assert_same('subscription', pg_privacy_rule_skip_reason(array('subscription' => 1)), 'it holds the rule back');
 	pg_assert_same(lang('Running subscription'), pg_privacy_rules_labels()['skips']['subscription'] ?? null, 'under its own words');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
 	$one = pg_test_function_source('pg_privacy_rule_one');
-	$asks = strpos($one, "\$facts['subscription'] = pg_subscription_first_orders_running((\$key === 'orders') ? array(\$id) : \$asked['order_ids'])");
-	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of the order, or of all orders of a passive contact, before the rule decides');
+	$asks = strpos($one, "\$facts['subscription'] = pg_subscription_first_orders_running(\$asked['order_ids'])");
+	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of all orders of a passive contact before the rule decides');
+	pg_assert_contains('pg_subscription_first_orders_running($order_ids)', pg_test_function_source('pg_privacy_order_facts'), 'and of the order alone by the orders rule');
 }
 
 function test_subscription_charged_by_paypal_holds_its_order()

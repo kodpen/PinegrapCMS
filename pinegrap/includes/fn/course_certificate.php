@@ -71,9 +71,10 @@ function pg_course_certificate_matches($parsed, $course, $completed_at)
 
 /**
  * Why a check of a code is refused, checked in this order: the switch and
- * tables, the address's rate, a code that matches a completion. Pure.
+ * tables, the address's rate, a code whose owner's record is gone, a code
+ * that matches a completion. Pure.
  *
- * @param array $c on, throttled, valid (booleans)
+ * @param array $c on, throttled, removed, valid (booleans)
  * @return array|null array(status, error)
  */
 function pg_course_check_refusal(array $c)
@@ -81,6 +82,7 @@ function pg_course_check_refusal(array $c)
     $checks = array(
         array(!empty($c['on']), 404, 'off'),
         array(empty($c['throttled']), 429, 'rate'),
+        array(empty($c['removed']), 410, 'removed'),
         array(!empty($c['valid']), 404, 'invalid'),
     );
 
@@ -157,6 +159,27 @@ function pg_course_certificate_lookup($code)
         'completed_at' => (int) $parsed['completed_at'],
         'code'         => pg_course_certificate_code($parsed['user_id'], $course['id'], $parsed['completed_at'], $key),
     );
+}
+
+/**
+ * Whether a code was issued here to somebody whose account is gone: the site
+ * signed it and no account has its number. Nothing is kept of the person or
+ * the certificate; the code itself says that it was issued.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_course_certificate_owner_removed($code)
+{
+    $parsed = pg_course_certificate_parse($code, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+
+    if ($parsed === null) {
+        return false;
+    }
+
+    $accounts = db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $parsed['user_id'] . "'");
+
+    return is_numeric($accounts) && ((int) $accounts === 0);
 }
 
 /**

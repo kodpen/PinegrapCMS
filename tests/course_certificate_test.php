@@ -83,6 +83,8 @@ function test_course_certificate_check_rate()
 	pg_assert_same(array(429, 'rate'), pg_course_check_refusal(array('on' => true, 'throttled' => true, 'valid' => false)), 'the rate before the code');
 	pg_assert_same(array(404, 'invalid'), pg_course_check_refusal(array('on' => true, 'throttled' => false, 'valid' => false)));
 	pg_assert_same(array(404, 'off'), pg_course_check_refusal(array('on' => false, 'throttled' => true, 'valid' => true)));
+	pg_assert_same(array(410, 'removed'), pg_course_check_refusal(array('on' => true, 'throttled' => false, 'removed' => true, 'valid' => false)), 'issued to somebody whose record is gone, not "no certificate"');
+	pg_assert_same(array(429, 'rate'), pg_course_check_refusal(array('on' => true, 'throttled' => true, 'removed' => true, 'valid' => false)), 'the rate before that too');
 
 	$rate = pg_course_rate('check');
 	pg_assert_same(20, $rate['limit']);
@@ -96,6 +98,10 @@ function test_course_certificate_check_rate()
 	pg_assert_true($throttle !== false, 'the check counts against its rate');
 	pg_assert_true($throttle < strpos($page, 'pg_course_certificate_lookup('), 'the rate is counted before a code is read');
 	pg_assert_contains('$throttled ? null : pg_course_certificate_lookup(', $page, 'over the rate no code is read');
+	pg_assert_contains("!\$throttled && (\$found === null) && pg_course_certificate_owner_removed(", $page, 'nor is its owner looked for');
+	$gone = pg_test_function_source('pg_course_certificate_owner_removed');
+	pg_assert_contains('pg_course_certificate_parse($code', $gone, 'only a code the site signed was issued');
+	pg_assert_contains('is_numeric($accounts) && ((int) $accounts === 0)', $gone, 'a failed read says nothing of its owner');
 }
 
 // (Z10) The completion is announced once, by the press that wrote it, for

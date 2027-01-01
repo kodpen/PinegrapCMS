@@ -17,7 +17,7 @@ module: privacy_still_running, privacy_retention
 - What holds each: `privacy-still-running.md`.
 
 ## How fast is it? (confirmed 1, 2027-01-01)
-- With 100,000 contacts and 100,000 orders: the new questions take 0.6 ms a contact and 3.3 ms an order; a call of 5 s does about 200 contacts and 140 orders side by side.
+- With 100,000 contacts and 100,000 orders: the questions of that hunt took 0.6 ms a contact and 3.3 ms an order. Later figures: `privacy-rule-order-alone.md`.
 
 ## What read clean?
 - On account or in instalments: an order without its invoice is held, and an invoice and its account are never touched. An order on a shared invoice: the same.
@@ -28,8 +28,7 @@ module: privacy_still_running, privacy_retention
 - Warranties, serial numbers, disputes, visit packages and licences: no record of these exists (a package is a gift card or store credit).
 
 ## What was left?
-- Decisions: a newsletter reader who never buys; a course certificate checked by its code; a member's public advert that is still listed; a customer with a new order every two months, none of whose old orders is ever cleared; a conversation still open.
-- An Amazon or TikTok Shop order sent in part is counted from its first parcels.
+- Answered and built since (#24282): `privacy-rule-newsletter-member.md`, `privacy-rule-course-certificate.md`, `privacy-rule-listed-record.md`, `privacy-rule-order-alone.md`, `commerce/privacy-rule-marketplace-parts.md`; an open conversation stays as it was.
 - A repeating plan counts from its first day only.
 - Not tried: which rows a pass locks beside a working shop, MySQL, the PayPal profile's own call, a real crash in the middle of a pass, a Workspace task that names a contact in its text.
 
