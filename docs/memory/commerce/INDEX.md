@@ -1503,6 +1503,7 @@
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
+- subscriber-months-hunt.md: The bug hunt of a subscriber's months with more than one thing at once (2027-01-01): changed and skipped, changed twice, paused past the end of the access, two subscriptions of one folder, refunds
 - subscription-change-closes-folder.md: The folder of the product a subscription was changed from closes at the first renewal charged with the new product; what counts as left, closed once, the sentence before the change
 - subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own [decision: decisions-made-product-497.md]
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
