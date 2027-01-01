@@ -13,6 +13,7 @@ module: preorder
 - Placed order lines that keep a pre-order date (`order_items.preorder_date`), and the units inside bundles sold that way; no counter is stored (`pg_preorder_sold()`). Edit Product shows the count.
 - A cancelled order, a returned unit and one refunded by lines before sending give their place back; a unit both returned and refunded counts once.
 - A line whose own day has passed AND that was sent (or whose access opened) belongs to an earlier pre-order: a date moved later keeps the unsent lines counted, and a second pre-order after everything was sent starts empty.
+- Open (#24160): goods that come in early for sets give their places back; those of a line sold alone do not.
 - Left as it is: a second pre-order started before the first one's day still counts the sent lines; a line sent after its old day, while the date was moved, stops counting.
 
 ## When does `order_items.access_from` say "handed over"?
