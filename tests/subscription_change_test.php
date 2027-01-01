@@ -468,6 +468,27 @@ function test_subscription_change_shop_answers_take_a_day_one_way()
 	}
 }
 
+// The rehearsal said "changed" of answers that already stood, and the real
+// call then that nothing had changed.
+function test_subscription_change_shop_answers_sent_again_change_nothing()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$answers = array(array('field_id' => 8, 'name' => 'grind', 'type' => 'standard', 'data' => 'bean', 'unit' => 1));
+	$row = subscription_change_test_row(array('line_answers' => json_encode($answers)));
+
+	pg_assert_same('same', pg_subscription_change_shop_result($row, true, $answers), 'the answers that stand');
+	pg_assert_same('same', pg_subscription_change_shop_result($row, true, null), 'none given');
+	pg_assert_same('', pg_subscription_change_shop_result($row, false, $answers), 'other goods');
+	pg_assert_same('', pg_subscription_change_shop_result($row, true, array(array('data' => 'fine') + $answers[0])), 'another answer');
+	pg_assert_same('', pg_subscription_change_shop_result(subscription_change_test_row(), true, $answers), 'the first order\'s are still read: the write keeps them on the subscription');
+
+	// As the write itself decides it.
+	$made = array();
+	$io = subscription_change_test_io($row, $made);
+	pg_assert_same('same', pg_subscription_change_set(7, null, array('product_id' => 44, 'quantity' => 1, 'answers' => $answers), subscription_change_test_shown($row, 1200, true, true), 'api: Shop (#5)', $io, SUBSCRIPTION_CHANGE_NOW)['result']);
+}
+
 
 // The row after a change written through the stand-ins, its events in told.
 function subscription_change_test_changed($row, $amount, $who = 'operator: ayse (#5)')

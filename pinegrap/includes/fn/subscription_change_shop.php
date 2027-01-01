@@ -241,7 +241,7 @@ function pg_subscription_change_shop_plan($id, $product_id, $quantity, $given = 
     $filled = pg_subscription_change_shop_answers($fields, pg_subscription_change_answers_dealt(pg_subscription_change_answers_now($row), $fields), (array) $given, $id, $pieces);
     $effect = pg_subscription_change_effect($row, (int) $quote['amount'], true, null, $same);
     $plan = array(
-        'result'   => ($same && !$given) ? 'same' : '',
+        'result'   => pg_subscription_change_shop_result($row, $same, $given ?: null),
         'errors'   => $filled['errors'],
         'row'      => $row,
         'product'  => $product,
@@ -253,12 +253,29 @@ function pg_subscription_change_shop_plan($id, $product_id, $quantity, $given = 
     );
 
     if (!$plan['errors'] && $fields && ($plan['result'] === '')) {
-        $plan['errors'] = pg_subscription_change_answers_posted($fields, pg_subscription_change_options($fields), $id, $pieces, $plan['post'])['errors'];
+        $posted = pg_subscription_change_answers_posted($fields, pg_subscription_change_options($fields), $id, $pieces, $plan['post']);
+        $plan['errors'] = $posted['errors'];
+        $plan['result'] = pg_subscription_change_shop_result($row, $same, $posted['answers']);
     }
 
     $plan['result'] = $plan['errors'] ? 'answers' : $plan['result'];
 
     return $plan;
+}
+
+/**
+ * Whether a change would be written, by the rule pg_subscription_change_set()
+ * has for it. Pure.
+ *
+ * @param array        $row     the row with its facts
+ * @param bool         $same    the product and the quantity stay
+ * @param array[]|null $answers the form answers it would carry, null for none
+ *                              given
+ * @return string same when nothing would be, else ''
+ */
+function pg_subscription_change_shop_result($row, $same, $answers)
+{
+    return ($same && (($answers === null) || ($answers === pg_subscription_line_answers($row['line_answers'] ?? null)))) ? 'same' : '';
 }
 
 /**
