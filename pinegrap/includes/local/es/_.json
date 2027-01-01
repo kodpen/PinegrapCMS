@@ -596,7 +596,7 @@
     "@{var:1} could not answer": "@{var:1} no pudo responder",
     "@{var:1} could not answer.": "@{var:1} no pudo responder.",
     "@{var:1} could not be reached: {var:2}": "No se pudo contactar con @{var:1}: {var:2}",
-    "@{var:1} did not answer in time.": "@{var:1} no respondió a tiempo.",
+    "@{var:1} did not answer in time. It may still be working on this: look on its own side before you ask again.": "@{var:1} no respondió a tiempo. Puede que siga trabajando en ello: mire en el propio agente antes de volver a preguntar.",
     "@{var:1} did not finish the work within a day.": "@{var:1} no terminó el trabajo en un día.",
     "@{var:1} edited your canvas in {var:2}": "@{var:1} editó su lienzo en {var:2}",
     "@{var:1} has no account connected for {var:2}. {var:3}": "@{var:1} no tiene ninguna cuenta conectada para {var:2}. {var:3}",
