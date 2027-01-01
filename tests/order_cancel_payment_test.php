@@ -199,6 +199,8 @@ function test_order_refund_left_takes_off_what_the_erp_card_paid_back()
 {
 	require_once(__DIR__ . '/helpers/php_run.php');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
 	$read = pg_test_php_run(pg_test_function_source('pg_credit_refund_sent_part') . pg_test_function_source('pg_order_refund_left') . '
 		function pg_credit_refund_cancel_owed($order, $owed) { return array("sent" => pg_credit_refund_sent_part($order["out"], $order["refunded_amount"], 0, $owed["payment"])); }
 		$left = function ($out, $refunded) { return array_values(pg_order_refund_left(array("id" => 5, "out" => $out, "refunded_amount" => $refunded), 9330 - $refunded)); };
