@@ -1167,6 +1167,10 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
 
     ws_task_taken_note((int) $viewer['id'], $task_id, $removed, $added);
 
+    if (!empty($removed)) {
+        ws_inbox_task_reach_lost($task_id);
+    }
+
     if (!empty($added) && !$is_new) {
         $task = ws_task($task_id);
 
@@ -1402,6 +1406,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         db("UPDATE ws_tasks SET " . implode(', ', $set) . ", updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
     } elseif (!empty($added) || array_key_exists('assignees', $clean)) {
         db("UPDATE ws_tasks SET updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
+    }
+
+    // Whoever saw it through the channel or the department it left.
+    if ((array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id']))
+        || (array_key_exists('department_id', $clean) && ((int) $clean['department_id'] !== (int) $task['department_id']))) {
+        ws_inbox_task_reach_lost($task['id']);
     }
 
     // The channel it left says where it went.

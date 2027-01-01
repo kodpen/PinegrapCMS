@@ -1,0 +1,118 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the numbers of the Workspace that say something waits, each from
+ * the shortest list of steps that left one standing with nothing to open, or
+ * rang somebody twice. The product's own functions run on an SQLite world.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+/**
+ * Runs a scenario with the named functions of the product beside a small
+ * world: person 1 writes, 2 and 3 are in the team, channel 7 holds 1 and 2,
+ * channel 8 holds 1 alone.
+ *
+ * @param array  $files    file under includes/ => the functions taken from it
+ * @param string $scenario PHP that prints JSON
+ * @return array|null null where SQLite or a second PHP is missing
+ */
+function workspace_unread_steps_run($files, $scenario)
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	$sources = '';
+
+	foreach ($files as $file => $names) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/' . $file);
+
+		foreach ($names as $name) {
+			pg_assert_same(1, preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $match), $name . ' is in ' . $file);
+			$sources .= ($match[0] ?? '') . "\n";
+		}
+	}
+
+	$sources = preg_replace('/^\s*(require|include)_once\(.*$/m', '', $sources);
+	$sources = str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS["affected"]', $sources);
+
+	$world = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('WORKSPACE_ENABLED', 1);
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$affected = 0;
+$told = array();
+class db { public static $con = null; }
+function db($sql) { $sql = str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $sql); $r = $GLOBALS['pdo']->query($sql); $GLOBALS['affected'] = $r->rowCount(); return $r; }
+function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
+function e($text) { return str_replace("'", "''", (string) $text); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function log_activity($text, $name = '') {}
+function ws_ready() { return true; }
+function ws_team_ids() { return array(1, 2, 3); }
+function ws_is_team_member($id) { return in_array((int) $id, ws_team_ids(), true); }
+function ws_person_name($id) { return 'person ' . $id; }
+function ws_rights_for_id($id) { return array('id' => (int) $id, 'role' => 3, 'member' => true); }
+function ws_channel($id) { return db_item('SELECT * FROM ws_channels WHERE id = ' . (int) $id); }
+function ws_channel_membership($channel_id, $user_id) { return db_item('SELECT * FROM ws_channel_members WHERE channel_id = ' . (int) $channel_id . ' AND user_id = ' . (int) $user_id); }
+function ws_can_read_channel($rights, $channel) { return is_array($channel) && (bool) ws_channel_membership($channel['id'], $rights['id']); }
+function ws_notice_thread_joinable($rights, $channel) { return false; }
+function ws_channel_membership_forget() {}
+$pdo->exec("CREATE TABLE ws_channels (id INTEGER PRIMARY KEY, name TEXT DEFAULT '', kind TEXT DEFAULT 'private', last_message_id INT DEFAULT 0);
+INSERT INTO ws_channels (id, last_message_id) VALUES (7, 40), (8, 50);
+CREATE TABLE ws_channel_members (channel_id INT, user_id INT, role TEXT, last_read_id INT DEFAULT 0, joined_at INT DEFAULT 0, notify TEXT DEFAULT 'all', PRIMARY KEY (channel_id, user_id));
+INSERT INTO ws_channel_members (channel_id, user_id) VALUES (7, 1), (7, 2), (8, 1);
+CREATE TABLE ws_inbox (id INTEGER PRIMARY KEY, user_id INT, kind TEXT, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, task_id INT DEFAULT 0, read_at INT DEFAULT 0);
+CREATE TABLE notifications (id INTEGER PRIMARY KEY, action TEXT, target_user_id INT, reference_id INT);
+CREATE TABLE notification_reads (notification_id INT, user_id INT, timestamp INT, PRIMARY KEY (notification_id, user_id));");
+function unread() { return array_map('intval', db_values('SELECT id FROM ws_inbox WHERE read_at = 0 ORDER BY id')); }
+PHP;
+
+	return pg_test_php_run($world . "\neval(" . var_export($sources, true) . ");\n" . $scenario);
+}
+
+// Given a task, then taken off it before they looked: "gave you a task" stood
+// on My Tasks and in the menu for good, as no list shows the task to them.
+function test_workspace_unread_a_task_out_of_reach_leaves_no_number()
+{
+	$run = workspace_unread_steps_run(array('workspace/notify.php' => array('ws_inbox_task_reach_lost')), <<<'PHP'
+function ws_task($id) { return ($id === 5) ? array('id' => 5, 'creator_id' => 1) : null; }
+function ws_task_assignee_ids($id) { return array(3); }
+function ws_can_see_task($rights, $task, $assignees) { return ($rights['id'] === 1) || in_array($rights['id'], $assignees, true); }
+function ws_bell_sync_read($id) { $GLOBALS['told'][] = (int) $id; }
+db("INSERT INTO ws_inbox (id, user_id, kind, task_id) VALUES (1, 2, 'assigned', 5), (2, 2, 'note', 5), (3, 3, 'assigned', 5), (4, 1, 'task_note', 5), (5, 2, 'assigned', 6)");
+ws_inbox_task_reach_lost(5);
+echo json_encode(array('unread' => unread(), 'bell' => $told));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(3, 4, 5), $run['unread'] ?? $run, 'whoever still sees the task, and another task, keep theirs');
+	pg_assert_same(array(2), $run['bell'], 'the bell follows');
+
+	// Where somebody can lose sight of a task.
+	$tasks = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+	pg_assert_contains("    if (!empty(\$removed)) {\n        ws_inbox_task_reach_lost(\$task_id);", $tasks, 'taken off it');
+	$update = substr($tasks, (int) strpos($tasks, "\nfunction ws_task_update("));
+	$written = strpos($update, 'db("UPDATE ws_tasks SET " . implode');
+	pg_assert_true($written < strpos($update, 'ws_inbox_task_reach_lost($task[\'id\'])'), 'its channel or department changed, once written');
+}

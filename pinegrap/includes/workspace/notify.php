@@ -1853,6 +1853,37 @@ function ws_inbox_reach_regained($channel, $user_ids = null)
 }
 
 /**
+ * A task's people, channel or department changed: whoever no longer sees it
+ * (taken off a task of their own, its channel one they do not read) has what
+ * their inbox said of it marked read, the lines read long before as well, as
+ * ws_inbox_reach_lost() marks a lost channel's. No list shows such a line, so
+ * without this My Tasks and the menu counted a task nobody could open.
+ * Whoever still sees the task keeps their lines as they are.
+ *
+ * @param int $task_id
+ */
+function ws_inbox_task_reach_lost($task_id)
+{
+    $task_id = (int) $task_id;
+    $task = (($task_id > 0) && ws_ready()) ? ws_task($task_id) : null;
+
+    if (!$task) {
+        return;
+    }
+
+    $assignees = ws_task_assignee_ids($task_id);
+
+    foreach ((array) db_values("SELECT DISTINCT user_id FROM ws_inbox WHERE task_id = '" . $task_id . "'") as $user_id) {
+        if (ws_can_see_task(ws_rights_for_id((int) $user_id), $task, $assignees)) {
+            continue;
+        }
+
+        db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE user_id = '" . (int) $user_id . "' AND task_id = '" . $task_id . "'");
+        ws_bell_sync_read((int) $user_id);
+    }
+}
+
+/**
  * A task went to the bin or was brought back. Gone, its lines are marked
  * read at once, the ones read long before as well, as ws_inbox_reach_lost()
  * marks a lost channel's: the badges stop counting what no list shows and
