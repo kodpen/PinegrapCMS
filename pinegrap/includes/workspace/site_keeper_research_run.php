@@ -208,11 +208,14 @@ function ws_keeper_research_step($row, $state, $steps)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
         $duty = ws_keeper_job_duty($job);
 
+        // Services of other servers answer with words nobody checked, so a run that has them stays as it was.
+        $listed = !$enough && !empty($duty['web']) && empty($duty['mcp']);
+
         if (!$enough && !$off && empty($duty['web']) && empty($duty['mcp'])) {
             return ws_keeper_research_none($row, (string) $state['research']['mute']);
         }
 
-        $state = ws_keeper_research_handed($job, $state, $enough ? $sheet : array());
+        $state = ws_keeper_research_handed($job, $state, $enough ? $sheet : array(), $listed);
     }
 
     ws_ai_save($row, $state, $steps + 1);
@@ -255,26 +258,123 @@ function ws_keeper_research_none($row, $mute)
  * @param array   $job   ws_assist_jobs row
  * @param array   $state the request's conversation
  * @param array[] $sheet the facts that passed the check, none where they were too few
+ * @param bool    $listed without a sheet: the run writes from the duty's own addresses alone
  * @return array the state
  */
-function ws_keeper_research_handed($job, $state, $sheet)
+function ws_keeper_research_handed($job, $state, $sheet, $listed = false)
 {
-    $kept = array('sheet' => array_values($sheet), 'searches' => array_values($state['research']['searches']), 'pages' => array_values($state['research']['pages']), 'titles' => (array) ($state['research']['titles'] ?? array()));
+    $kept = array('sheet' => array_values($sheet), 'searches' => array_values($state['research']['searches']), 'pages' => array_values($state['research']['pages']), 'titles' => (array) ($state['research']['titles'] ?? array())) + ($listed ? array('listed' => 1) : array());
     unset($state['research']);
 
     ws_assist_config_change((int) $job['id'], function ($config) use ($kept) {
-        // Its writer holds no word of a search, so it is a run that reads
-        // apart. One without a sheet stays what it was.
-        return array('research' => $kept) + ($kept['sheet'] ? array('web_search' => false) : array()) + $config;
+        // Its writer holds no word of a search and cannot make one, so it is
+        // a run that reads apart.
+        return array('research' => $kept) + (($kept['sheet'] || !empty($kept['listed'])) ? array('web_search' => false) : array()) + $config;
     });
     ws_assist_log((int) $job['id'], 'pass', array('part' => 'writing', 'facts' => count($kept['sheet'])));
 
     if ($sheet) {
         // A message of its own: the last one can be the brief's data (ws_keeper_brief_apart()).
         $state['messages'][] = array('role' => 'user', 'content' => 'The site has researched the web for this run and kept checked facts. Call read_outside_source with source list: the addresses under researched hold them. Read those first and write from their facts; this run cannot search the web.');
+    } elseif ($listed) {
+        $state['messages'][] = array('role' => 'user', 'content' => 'The site has researched the web for this run and found too few facts for an article; this run cannot search the web. Call read_outside_source with source list, read the addresses of the duty and write from the facts they give. Where they give none, write no article and say so in your closing words.');
     }
 
     return $state;
+}
+
+/**
+ * Is a run left without one checked fact: its research found too few, and the
+ * duty's own addresses gave none? Pure.
+ *
+ * @param array|null $config the job's config as it is kept now
+ * @return bool
+ */
+function ws_keeper_research_factless($config)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+
+    return !empty($config['research']['listed']) && ws_keeper_facts_empty($config);
+}
+
+/**
+ * Does a call make a new article or page, a step of a chain of changes too?
+ * Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @return bool
+ */
+function ws_keeper_research_writes($name, $args)
+{
+    if ((string) $name === 'propose_page') {
+        return true;
+    }
+
+    if (!in_array((string) $name, array('propose_record', 'propose_change'), true)) {
+        return false;
+    }
+
+    $steps = is_string($args['chain'] ?? null) ? json_decode($args['chain'], true) : ($args['chain'] ?? null);
+
+    foreach (array_merge(array($args), is_array($steps) ? array_values($steps) : array()) as $step) {
+        if (is_array($step) && in_array($step['type'] ?? '', array('record_new', 'page_new'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The refusal of a new article or page in such a run, with its line in the
+ * run's log; '' for any other call.
+ *
+ * @param array  $job  ws_assist_jobs row
+ * @param string $name
+ * @param array  $args
+ * @return string what the assistant is told
+ */
+function ws_keeper_research_refused($job, $name, $args)
+{
+    if (!ws_keeper_research_writes($name, $args) || !ws_keeper_research_factless(json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"), true))) {
+        return '';
+    }
+
+    ws_assist_log((int) $job['id'], 'refused', array('why' => 'factless'));
+
+    return 'Not written: this run holds no checked fact. Read the addresses of the duty with read_outside_source and write from the facts they give. Where they give none, write no article in this run and say so in your closing words.';
+}
+
+/**
+ * A run's closing words, with the site's own sentence on why no article was
+ * written where it was left without a fact. A run that was cut says why it
+ * stopped, and one that holds a new article is not said to have none.
+ *
+ * @param array   $row     ws_ai_requests
+ * @param string  $text
+ * @param array[] $changes the changes it proposes
+ * @return string
+ */
+function ws_keeper_research_closing($row, $text, $changes)
+{
+    if (((int) ($row['message_id'] ?? 0) > 0) || ws_assist_second_is($row)) {
+        return (string) $text;
+    }
+
+    foreach ((array) $changes as $change) {
+        if (ws_keeper_research_writes('propose_change', (array) $change)) {
+            return (string) $text;
+        }
+    }
+
+    $job = db_item("SELECT config, log FROM ws_assist_jobs WHERE id = '" . (int) $row['assist_job_id'] . "'");
+
+    if (!$job || !ws_keeper_research_factless(json_decode((string) $job['config'], true)) || in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true)) {
+        return (string) $text;
+    }
+
+    return trim((string) $text . "\n\n" . lang('The research found too few facts for an article, and the duty\'s own sources gave no checked fact, so none was written.'));
 }
 
 /**

@@ -47,8 +47,8 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
 
 ## How does it end without an article?
 
-- Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the duty goes on as one that did
-  not research (web search stays on, so it waits as before); without, it ends saying it found no source.
+- Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the run goes on from those alone
+  (`site-keeper-research-own-sources.md`); without, it ends saying it found no source.
 - No search was answered: the run is failed with the service's reason, never "no source found".
 - A model that fails: the run is failed and says whether the pass or the check did. The service's sentence ends that
   text, as `ws_keeper_server_cut()` reads the ending.

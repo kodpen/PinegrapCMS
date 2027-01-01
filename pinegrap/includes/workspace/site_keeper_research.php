@@ -281,9 +281,26 @@ function ws_keeper_research_go(&$state, $ways)
 }
 
 /**
- * The start of the conversation: the duty's words and the titles written
- * already, nothing of a person. The titles rest on what others wrote, so they
- * stand in a tool's answer (ws_keeper_brief_apart()). Pure.
+ * The sites a duty reads by itself, by their names alone: a path or a query
+ * can hold a key, and what the pass knows can go to a search service. Pure.
+ *
+ * @param string[] $web the duty's addresses
+ * @return string[]
+ */
+function ws_keeper_research_sites($web)
+{
+    $sites = array_map(function ($url) {
+        return strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+    }, array_values((array) $web));
+
+    return array_values(array_unique(array_filter($sites, 'strlen')));
+}
+
+/**
+ * The start of the conversation: the duty's words, the sites it reads by
+ * itself and the titles written already, nothing of a person. The titles rest
+ * on what others wrote, so they stand in a tool's answer
+ * (ws_keeper_brief_apart()). Pure.
  *
  * @param array    $duty
  * @param string[] $written
@@ -293,6 +310,7 @@ function ws_keeper_research_go(&$state, $ways)
 function ws_keeper_research_start($duty, $written, $today)
 {
     $words = array_values(array_unique(array_filter(array_map('trim', array((string) ($duty['name'] ?? ''), (string) ($duty['does'] ?? ''), (string) ($duty['text'] ?? ''))), 'strlen')));
+    $sites = ws_keeper_research_sites($duty['web'] ?? array());
     $titles = array();
 
     foreach (array_slice(array_values((array) $written), 0, WS_KEEPER_RESEARCH_WRITTEN) as $title) {
@@ -314,6 +332,7 @@ function ws_keeper_research_start($duty, $written, $today)
     $start = ws_keeper_brief_apart(array('state' => array('messages' => array(
         array('role' => 'system', 'content' => $system),
         array('role' => 'user', 'content' => 'Today is ' . $today . ".\n\nThe duty the article is for:\n" . pg_ai_data_block('duty', implode("\n", $words))
+            . ($sites ? "\n\nThe site reads the duty's own sources by itself in this run, and they cannot be read here. They stand on: " . implode(', ', $sites) . '. Search for other sources on the same subjects.' : '')
             . ($titles ? "\n\nWritten already, so no second one on such a matter:\n" . pg_ai_data_block('written already', implode("\n", $titles)) : '')),
     ))));
 
