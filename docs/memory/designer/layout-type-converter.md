@@ -21,7 +21,7 @@ module: layout_convert
 ## What do the form list pieces become?
 - Messages, `<form>` attributes and hidden fields, the pagination: nothing, the widget draws them. The browse and search form: the widget's search box; with browse on it is dropped (`browse`).
 - `$browse_or_search_required`: dropped. `elseif ($number_of_forms == 0)`: its words become `empty_message`; its `else`: shown under `has_records`. "Found N results" (`$browse_active or $search_active`): dropped when search or browse is on. `foreach ($forms …)`: the loop area, `$form['content']` the starter's row.
-- Starting sites: three texts; with search on only "Found N results" drops.
+- Starting sites: with search on only "Found N results" drops.
 
 ## And the form item view?
 - `$content`: the loop area with the row. `$auto_registration` → `has_new_account`, `$edit_button_url` → `can_edit` with `__edit_url`. `$auto_registration_for_submitter` and `$back_button_url` drop.
