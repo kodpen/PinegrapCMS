@@ -41,7 +41,7 @@
 - amazon-offers.md: Amazon offers on catalogue products: the barcode searched in the catalogue (GTIN-14 match), LISTING_OFFER_ONLY validated in preview then sent, refusals per item, the ASIN or the issues read back
 - amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window [decision: here]
 - amazon-orders.md: Amazon orders by the scheduled pull (searchOrders, seller-shipped, paced) into mp_import_order() in the order's currency; a parcel confirmed with carrier and tracking number
-- amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause [decision: here]
+- amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return, refund or goods to send hold it, the dry run's bases, Amazon's clause [decision: here]
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - amazon-stock-price.md: Amazon stock and price through the queue: one patchListingsItem a SKU, DEFAULT quantity and the price with tax in the marketplace's currency, paced by x-amzn-RateLimit-Limit
 - anniversary-prize-draw-hunt.md: Bug hunt of a toy shop's anniversary week (2026-12-25, #20733): a prize draw by form, a one-use code for every entrant, a gift over a sum that runs out, the lists, the report; fixed, read clean, left
@@ -226,6 +226,7 @@
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
 - cart-applied-offers-taken.md: Which offers the designed cart's "Applied Offers" names: those a line, the order or a delivery took, by the reader of the designed checkout; one mark a line, the gift taken from a discounted line
 - cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
+- cart-buttons-keep-quantities.md: Every button that sends the cart form, and the remove links of the cart and payment pages, save the quantities just typed first; which buttons send none, why an untouched box is skipped
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 - cart-code-conditions-not-met.md: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
@@ -1185,6 +1186,7 @@
 - print-views-hunt.md: Bug hunt of what the panel prints (2026-12-11, PR #15103): printed order, packing slip, customer's invoice, barcode label, printed lists; the faults fixed, what read clean, what went to an issue
 - printed-to-order-hunt.md: Bug hunt of a shop that prints each shirt, mug and poster after it is ordered (2026-12-28, #22702): variants, proof, blanks, exchange, sent again, parcels and papers walked as one; fixed, clean, left [decision: decisions-made-product-439.md]
 - privacy-erase-store-credit.md: What the personal data erasure does with a person's store credit: void with one retry, user_id cleared only on cards at 0, a card that lost the race keeps its owner (#10261)
+- privacy-rule-marketplace-parts.md: Amazon and TikTok Shop retention rules with an order sent in parts: it waits while goods are to be sent, the days count from the last parcel; a rest cancelled there counts as sent [decision: here]
 - private-page-notice.md: The notice on Edit Product and the product group form that names the page that keeps the record closed: when it shows, to whom, what it says of Drafts and the bin, what it costs
 - private-tutor-year-hunt.md: Bug hunt of a private tutor with two helpers over a school year (2026-12-28, #23053): a parent's bookings for two children, the changed meeting address; fixed, read clean, left
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
@@ -1278,6 +1280,7 @@
 - product-page-donation-amount.md: The product page asks for the amount of a donation without a price (#22732): the box on both product pages, what catalog_detail.php refuses, variants, old layouts
 - product-page-payment-ways.md: Which ways to pay the product page's Checkout Options table names: only what the checkout would offer a customer who buys now; several checkout pages, subscription, market, cost (#24280) [decision: here]
 - product-page-reads-once.md: The designed product page reads its offers, its product and its comments once a page: pg_page_drawing(), pg_page_read(), what drops a kept answer, queries before and after
+- product-page-refused-quantity.md: A refused quantity on the product page keeps the chosen options, recipient and typed fields; the cart's quantity notices name the product as the cart line does [decision: here]
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-picture-copy-into-files.md: The products list's view "Picture on another site" and its button "Copy into Files": how outside picture addresses go on the waiting list in portions, what a product shows meanwhile, failures
 - product-picture-deleted.md: Does a product picture count whose file was deleted from the File Manager? No: the SEO check, "On Sale Without a Picture" and the warnings say the file was deleted [decision: here]
