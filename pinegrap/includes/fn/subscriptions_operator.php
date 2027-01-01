@@ -661,7 +661,8 @@ function pg_subscription_operator_event_label($kind, $detail = '')
 
 /**
  * An event's stored detail as the history shows it: the operator's
- * "operator: <name> (#<id>)" as "Staff: <name>", the customer's "customer"
+ * "operator: <name> (#<id>)" as "Staff: <name>", an application's
+ * "api: <name> (#<id>)" as "Application: <name>", the customer's "customer"
  * as "Customer", a price notice's Y-m-d date in the panel's date format with
  * its reason, a VAT id check in words, and a skip's date before who made it;
  * any other text as stored. The stored value stays what it is.
@@ -704,6 +705,11 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
     if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
         return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
             . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
+    }
+
+    // A long name may be cut before its number in a change.
+    if (preg_match('/^api: (.*?)(?: \(#\d+\))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Application: {var:1}', 'vars' => array($match[1])));
     }
 
     $move = pg_subscription_card_move_detail($kind, $detail);
