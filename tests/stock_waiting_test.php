@@ -136,6 +136,7 @@ function test_stock_waiting_take_is_whole_or_not_at_all()
 
 	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/stock_waiting_take_run.php')), true);
 	pg_assert_same(array(2, 3, 2), $out['whole'], 'two of five units');
+	pg_assert_same(3, $out['still back'], 'they make up for units a cancel had put back');
 	pg_assert_same(array(0, 5, 0), $out['cancelled'], 'an order cancelled meanwhile');
 	pg_assert_same(array(0, 5, 0), $out['taken meanwhile'], 'a line another writer changed');
 	pg_assert_same(array(0, 0, 0), $out['none there'], 'nothing to give');

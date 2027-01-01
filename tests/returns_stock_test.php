@@ -248,7 +248,7 @@ function test_returns_stock_cancel_leaves_returned_units()
 	$back = returns_stock_test_source('includes/fn/stock_sales.php', 'pg_order_stock_put_back');
 	pg_assert_true(strpos($back, 'pg_return_stock_settled(array($order_id))') < strpos($back, 'pg_bundle_return_stock('), 'a set\'s parts too');
 	pg_assert_contains('pg_return_stock_settled(array($order_id))', returns_stock_test_source('includes/api/outbound/orders.php', 'mp_order_line_drop'));
-	pg_assert_contains("status != 'given_back'", returns_stock_test_source('includes/fn/returns_stock.php', 'pg_return_stock_settled'));
+	pg_assert_contains("status != 'given_back'", pg_return_stock_settled_rows_sql());
 }
 
 // Five sold, three came back: the cancel gives the other two, whichever comes

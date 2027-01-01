@@ -259,20 +259,19 @@ function pg_order_view_line_event($event, $gone)
  * that holds fewer units than it still needs (stock_taken recorded and below
  * them; a back order line too) while its product tracks stock; '' otherwise.
  * Units refunded before they were sent are neither asked nor missed, whether
- * a refund put them back or they had not come in. One that was put back is in
- * both figures, so the larger counts.
+ * a refund put them back or they had not come in. The row's stock_returned
+ * does not say them: it also holds units a restore could not take again.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
  * @param mixed $tracked  products.inventory (1 tracks stock)
- * @param mixed $returned the row's stock_returned
  * @param int   $refunded the units refunded before sending, as
  *                        pg_units_to_send() counts them
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0, $refunded = 0)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $refunded = 0)
 {
-    $quantity = max(0, (int) $quantity - max(0, (int) $returned, (int) $refunded));
+    $quantity = max(0, (int) $quantity - max(0, (int) $refunded));
 
     if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
@@ -304,7 +303,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
         $each = max(0, (int) ($component['quantity'] ?? 0));
         $units = $each * max(0, (int) $quantity);
         $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
-        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0, $each * max(0, (int) $refunded)) : '';
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $each * max(0, (int) $refunded)) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
 

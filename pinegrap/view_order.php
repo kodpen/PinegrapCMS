@@ -931,7 +931,6 @@ if (!$_POST) {
     // What each line's sale took from the stock, for its "Taken from stock"
     // note; NULL before the column's step.
     $stock_taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken,' : 'NULL AS stock_taken,';
-    $stock_taken_column .= pg_stock_returned_ready('order_items') ? ' order_items.stock_returned,' : ' NULL AS stock_returned,';
 
     // assume that there are no real ship tos until we find out that there is one
     $ship_to_exists = false;
@@ -1874,7 +1873,7 @@ if (!$_POST) {
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
                         pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
-                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                         pg_order_view_line_places($id, $order_item_id),
                         pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -2182,7 +2181,7 @@ if (!$_POST) {
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
-                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                     pg_order_view_line_places($id, $order_item_id),
                     pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',

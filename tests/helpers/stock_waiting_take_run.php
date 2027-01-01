@@ -35,6 +35,9 @@ function run_sql($sql)
 function db($sql) { run_sql($sql); }
 function db_value($sql) { $value = run_sql($sql)->fetchColumn(); return $value; }
 function pg_log_lang($text) { return ''; }
+// The line gave its units back before (pg_stock_put_back_record()).
+function pg_stock_returned_ready($table) { return true; }
+function pg_stock_returned_taken_sql($units) { return 'stock_returned = stock_returned - ' . $units; }
 function pg_stock_sale_amount($units, $at_location) { return min($units, $at_location); }
 
 // The writer, which leaves the transaction to its caller.
@@ -61,10 +64,10 @@ function fresh($status = 'complete', $stock = 5)
 	foreach (array(
 		'CREATE TABLE products (id INT, inventory_quantity INT)',
 		'CREATE TABLE orders (id INT, status TEXT)',
-		'CREATE TABLE order_items (id INT, order_id INT, stock_taken INT)',
+		'CREATE TABLE order_items (id INT, order_id INT, stock_taken INT, stock_returned INT)',
 		'INSERT INTO products VALUES (4, ' . $stock . ')',
 		"INSERT INTO orders VALUES (1, '" . $status . "')",
-		'INSERT INTO order_items VALUES (7, 1, 0)',
+		'INSERT INTO order_items VALUES (7, 1, 0, 5)',
 	) as $sql) {
 		S::$pdo->exec($sql);
 	}
@@ -86,6 +89,7 @@ function units()
 fresh();
 $out = array('whole' => take());
 $calls = S::$calls;
+$out['still back'] = (int) S::$pdo->query('SELECT stock_returned FROM order_items')->fetchColumn();
 fresh('cancelled');
 $out['cancelled'] = take();
 fresh();

@@ -250,7 +250,7 @@ function test_stock_taken_take_again()
 	pg_assert_contains('(order_items.stock_returned > 0)', $rows, 'only lines that gave units back');
 	pg_assert_contains('(order_item_components.stock_returned > 0)', $rows, 'the stored component rows');
 	pg_assert_false(strpos($again, 'pg_bundle_take_stock(') !== false, 'never through the bundle taker, which inserts new rows');
-	pg_assert_contains('SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = " . (($kept > 0) ? $kept : \'NULL\') . "', $again, 'taken raised, returned cleared but for refunded units');
+	pg_assert_contains('SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", " . pg_stock_returned_taken_sql($taken) . "', $again, 'taken raised and returned lowered by the same units');
 	pg_assert_contains("\$result['short'] += \$again - \$take['taken'];", $again, 'what the stock could not give is counted');
 }
 

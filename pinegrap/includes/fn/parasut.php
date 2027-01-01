@@ -2735,7 +2735,7 @@ function parasut_product_body_without_code($body, $result)
  * (the units that have not left, unless the person said otherwise) and
  * records the units on the lines: a cancelled order whose lines carry
  * stock_returned (parasut_order_stock_returned_sql()) holds no stock. A
- * restore takes it again and clears the record.
+ * restore takes it again and lowers the record by what it got.
  *
  * Orders cancelled before that record read as before: a cancel put nothing
  * back, but a marketplace's own cancel (mp_order_cancel(), no user,
