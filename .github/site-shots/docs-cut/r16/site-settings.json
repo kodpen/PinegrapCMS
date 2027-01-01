@@ -3,9 +3,9 @@
 "meta": "",
 "ops": [
 {
-"op": "text",
-"old": "and from the Dashboard's right-click menu.",
-"new": "."
+"op": "lead",
+"arg": [],
+"text": "Site Settings hold the site-wide settings and defaults of your website. They open in a dialog over whatever screen you are working on, with the categories grouped under five headings. This page also covers the neighbouring screens for e-mail delivery, the mail queue, software repair, backups and Cloudflare."
 }
 ]
 }
