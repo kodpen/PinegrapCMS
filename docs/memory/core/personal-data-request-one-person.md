@@ -18,6 +18,7 @@ module: privacy_people, privacy_own_forms
 - Architect (2026-12-24): a form submission that carries only the person's address follows the address-only tick, in the export and in the erasure alike.
 - The form's own field for the sender's address holds it, by the rule of `get_submitter_email_address()` (`pg_privacy_form_sender()`): the field filed with the contact's address, else the form's only e-mail field. No contact and no account that still exists is behind the record.
 - Ticked: whole, with uploads, signature and revisions. Not ticked: nothing of it is touched and it is counted. With one name at the address it is taken, as every record of the address.
+- One the person's account sent or saved for somebody else without a contact saying so (saved for later, or its address had used up its day) goes by the first name answered (`pg_privacy_forms_for_another()`): the other person is listed under "Who is meant?" and it goes only with them. Before, the account's erasure deleted it.
 - Any other e-mail field (a second parent, a referee) loses its value, and the export gives that field alone, with the form, the day and a `note` (`pg_privacy_export_named_in()`).
 - An answer given for a place of somebody else's order is ticked place by place: `privacy-order-places.md`.
 - One that answers a first or last name goes by the name. A record entered by staff for somebody counts; one under the person's own staff account is for staff to look at (`submission-sent-over-ipv6.md`). A row another record lists is that record's.
