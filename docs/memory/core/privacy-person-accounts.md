@@ -27,6 +27,7 @@ module: privacy_accounts
 ## What is said when accounts left out are all that was found?
 - The page of a personal data request says what happened (`tests/privacy_request_says_what_happened_test.php`, #23644).
 - The prepared answer (`pg_privacy_request_answer_text()`) says that no record was found that can be told to be theirs, and asks for another name or a company name they used. Where records were found and accounts left out, only that last sentence is added.
+- So it says where nothing was found and anything else was left out (`pg_privacy_request_unsure()`: records of the address, of an old number, of a phone number under another name or not ticked, a place): the letter never says "We keep no personal data about you" while the page says that something may be theirs.
 - The answer never carries the number or a detail of those accounts: they may be somebody else's.
 
 ## How is it held?

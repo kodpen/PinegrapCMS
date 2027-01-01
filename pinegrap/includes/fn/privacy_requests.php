@@ -1225,7 +1225,9 @@ function pg_privacy_request_unsure($gathered)
         }
     }
 
-    return false;
+    $number = $gathered['people']['number'] ?? null;
+
+    return is_array($number) && !$number['ticked'] && ((int) ($number['left'] ?? 0) > 0);
 }
 
 /**
@@ -1626,7 +1628,12 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
             $lists = pg_privacy_request_gather_lists($gathered['mode'], $gathered['raw'], (int) ($gathered['own'] ?? 0));
         }
 
-        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, (int) ($gathered['accounts_left'] ?? 0));
+        // Where nothing was found, whatever was left out counts: the letter
+        // never says that the site keeps nothing while the page says it may.
+        $left = (int) ($gathered['accounts_left'] ?? 0);
+        $left = (($left === 0) && !array_filter($lists) && pg_privacy_request_unsure($gathered)) ? 1 : $left;
+
+        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, $left);
     });
     $text = ((string) $draft !== '') ? (string) $draft : $made;
 
