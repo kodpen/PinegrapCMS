@@ -54,6 +54,7 @@
 - appliance-shop-installs-hunt.md: Business hunt of a shop that sells large appliances and installs them at home (#22670), quote to return to reports: what was walked, the three faults of a set with services, what was left [decision: decisions-made-product-309.md, decisions-made-product-325.md]
 - aras-sendcloud-drivers-hunt.md: Bug hunt of the Aras Kargo and Sendcloud label drivers (2026-12-20, #17120): three faults fixed, what was read clean, what was left
 - arrival-date-blank-as-soon-as-possible.md: A blank arrival date (stored 0000-00-00, the starter AT-ONCE row) means deliver as soon as possible; the arrival date screen, the list's quick edit and the API accept and keep it
+- arrival-date-counts-the-days.md: An order wanted for a later day (Requested Arrival Date) is counted from that day, not from its own date, by the pick waves, "still to come" and a shelf count; the question asked first, its speed [decision: here]
 - arrival-dates-hunt.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
 - arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced [decision: here]
 - assistant-product-cards-hunt.md: Bug hunt (2026-12-28) of products and variant sets an assistant's card makes or changes (single, set, bulk, API): what was looked at, what was fixed, what was left
@@ -952,6 +953,7 @@
 - order-returns-goods-into-stock.md: Goods received of a return: per line the units fit for sale and the stock location that takes them, the unfit ones to a location closed to sale, what is moved once and put right later [decision: decisions-made-product-386.md, decisions-made-schema-125.md]
 - order-returns-hunt.md: Bug hunt of order returns and refunds (2026-12-11): the fault fixed, the issue opened, what read clean
 - order-returns-in-parts-hunt.md: Bug hunt of a return in parts and its refund (2026-12-31, #23891): kept parts returned later, units that never left, a refund smaller than the goods; what was fixed, read clean and left
+- order-returns-never-left.md: "Of these, never left the shop" of a return staff record: closing the rest of a line sent in part; its own return, where the answer waits, what the refund makes of it, API never_left [decision: here]
 - order-returns-only-what-was-sent.md: How many of a line a customer may ask back while the order goes in parts: at most what was sent, less returns and refunds by lines; what staff are told instead; where nothing is recorded
 - order-returns-panel.md: Panel side of returns: list and bulk approve, one return's moves, pg_return_staff_move() (audit, log, mail), decision mails, suggested return carrier and code
 - order-returns-pieces.md: Which of several personalised pieces of a line a return means: order_return_items.pieces, who ticks it, who is asked, whose texts are shown and what an erased customer leaves [decision: decisions-made-schema-110.md]
