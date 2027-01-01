@@ -7,7 +7,7 @@ description: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), Ma
 - `Dockerfile`, two targets built from the repository root: `app` (php:8.3-fpm-alpine plus mysqli, pdo_mysql, gd with JPEG/PNG/WebP/AVIF, imagick, zip, intl, exif, opcache, ftp; `docker/php-settings.conf`, named .conf as `.gitignore` drops `*.ini`) and `web` (nginx:stable-alpine with `docker/nginx.conf` and a copy of the same files for static assets).
 - `docker-compose.yml`: app and web log every request and keep 3 × 10 MB of log, cron 3 × 1 MB (#14272; without a limit the json-file log filled the disk). `db` (mariadb:10.11, not published), `app`, `cron` (app image, `pinegrap-cron`), `install` (app image, `docker/install.sh` as www-data, after `app`; the unattended install, platform/install-command-line.md), `web` on `PG_HTTP_PORT` (8080). Volumes `data` (`pinegrap/data/`: config.php, uploads, layouts, backups) and `db`.
 - The folder ships in the release tree (release-status.md).
-- README "Try it with Docker" (EN, TR) repeats the compose header's commands, variables, URLs, volumes.
+- README "Try it with Docker" repeats its header.
 
 ## Why is imagick not from PECL?
 - pecl.php.net's 504s (2026-10-21) broke every build: `IMAGICK_VERSION` tag is fetched from GitHub, `@PACKAGE_VERSION@` filled in (#1080).
@@ -18,8 +18,8 @@ description: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), Ma
 - A new named volume is filled from the image on first start (starter sites included). Later images do not refresh the volume.
 
 ## How do nginx and the installer's rules stay the same?
-- The rules between the markers in `docker/nginx.conf` are `pg_server_config_default('nginx')` for a site at `/` in `pinegrap`; `tests/docker_nginx_test.php` fails when a directive is missing or out of order, and checks the deny rules come before the PHP location. The static location (gzip, expires) follows them.
-- `location ~ \.php(/|$)` falls back to `/pinegrap/router.php` for a missing script, as Apache and IIS do. It splits `integration.php/products` and `oauth.php/token` with `fastcgi_split_path_info` and passes PATH_INFO, kept in `$pinegrap_path_info` before `try_files` (which clears it). Before #14272 (`\.php$`) every API and OAuth call got the site's 404 page. `fastcgi_pass` takes a variable with `resolver 127.0.0.11`: a fixed `app:9000` kept a stale address (502).
+- The rules between the markers in `docker/nginx.conf` are `pg_server_config_default('nginx')` for a site at `/` in `pinegrap`; `tests/docker_nginx_test.php` fails when a directive is missing or out of order, and checks the deny rules come before the PHP location. The static location (gzip, expires) follows them. The sample shows the PHP location as comments.
+- `location ~ \.php(/|$)` falls back to `/pinegrap/router.php$is_args$args` for a missing script, as Apache and IIS do. It splits `integration.php/products` and `oauth.php/token` with `fastcgi_split_path_info` and passes PATH_INFO, kept in `$pinegrap_path_info` before `try_files` (which clears it). Before #14272 (`\.php$`) every API and OAuth call got the site's 404 page. `fastcgi_pass` takes a variable with `resolver 127.0.0.11`: a fixed `app:9000` kept a stale address (502).
 
 ## When does the cron service run job.php?
 - Every `PG_CRON_INTERVAL` seconds (60), one run at a time, only while `pinegrap-job-ready` (`docker/job-ready.php`) says the database `config.version` equals the last version of `versions.php`. The installer writes config.php before it runs the upgrade steps; a job started then would work on half-built tables. A database behind or ahead of the code waits too.

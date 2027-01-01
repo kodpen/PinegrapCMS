@@ -551,6 +551,33 @@ RewriteRule ^(' . $dir . '/)?includes/ - [F,L]',
 RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
         ),
 
+        // The hidden block's "^\." takes the name .well-known too: when the
+        // folder is not on disk, Apache matches <FilesMatch> against the first
+        // part of the address that is missing. The section that comes last
+        // answers, so this one stands below the hidden block, in a file that
+        // already has it as well.
+        array(
+            'key'    => 'well-known',
+            'label'  => 'Addresses under /.well-known/',
+            'why'    => 'Without this rule the one that hides dot files also refuses /.well-known/: an AI application cannot sign in to the site, a team device cannot find it and a certificate may not be renewed.',
+            'level'  => 'recommended',
+            'detect' => '/#\s*pg-well-known\b/i',
+            'anchor' => 'before-rewrite',
+            'snippet' =>
+'# pg-well-known
+# Not a hidden file: fixed addresses other software asks for, answered by the
+# router or, for a certificate, from the folder.
+<Files ".well-known">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Allow from all
+    </IfModule>
+</Files>',
+        ),
+
         array(
             'key'    => 'charset',
             'label'  => 'UTF-8 for static files',
@@ -560,6 +587,24 @@ RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
             'anchor' => 'top',
             'snippet' =>
 'AddCharset UTF-8 .css .js .json .svg',
+        ),
+
+        // mod_proxy_fcgi and mod_fcgid pass every header on but this one.
+        // mod_setenvif rather than CGIPassAuth, which a host that allows only
+        // FileInfo in this file answers with a 500, and rather than a rewrite
+        // flag, which renames the variable on the way to the router.
+        array(
+            'key'    => 'authorization',
+            'label'  => 'Authorization header',
+            'why'    => 'Apache keeps the Authorization header from PHP when PHP runs as FPM or FastCGI: an API call, an AI application or a webhook that sends its key there is answered as one without a key.',
+            'level'  => 'recommended',
+            'detect' => '/^[ \t]*[^#\s].*HTTP_AUTHORIZATION|^[ \t]*CGIPassAuth\s+On/mi',
+            'anchor' => 'top',
+            'snippet' =>
+'# pg-authorization
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase ^Authorization$ "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>',
         ),
 
         // No Referrer-Policy, for the reason given on the IIS block: PHP
@@ -695,18 +740,46 @@ location ~* ^' . $path . '.+\.(css|js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf
     gzip_min_length 1024;
     gzip_types text/css application/javascript text/javascript image/svg+xml font/ttf font/otf application/vnd.ms-fontobject;
     expires 7d;
-    try_files $uri ' . $path . $dir . '/router.php;
+    try_files $uri ' . $path . $dir . '/router.php$is_args$args;
 }
 
-# Everything that is not a real file goes to the router.
+# Everything that is not a real file goes to the router, with its query:
+# try_files drops what follows the question mark unless it is named.
 location ' . $path . ' {
-    try_files $uri $uri/ ' . $path . $dir . '/router.php;
+    try_files $uri $uri/ ' . $path . $dir . '/router.php$is_args$args;
 }
 
 # Referrer-Policy comes from the software, which narrows it to no-referrer
 # on the pages that must not pass their address on. add_header would be
 # appended after it and win.
 add_header X-Content-Type-Options "nosniff" always;
+# Uploads. nginx refuses a request over 1 MB before PHP sees it, whatever
+# post_max_size and upload_max_filesize are in php.ini. Set the larger of the
+# two here, unless the server block has the line already:
+#
+# client_max_body_size 64m;
+
+# PHP. The location that hands .php addresses to PHP-FPM is yours, with your
+# own fastcgi_pass, and stands below the rules above. The usual one, for
+# addresses that END in .php, is not enough: the API, the sign-in of other
+# applications and short links carry more after it
+# (integration.php/products, oauth.php/token) or name a file that is not there
+# (mcp.php), and they would be answered with a 404. Write it like this:
+#
+# location ~ \.php(/|$) {
+#     fastcgi_split_path_info ^(.+?\.php)(/.*)$;
+#     set $pinegrap_path_info $fastcgi_path_info;
+#     try_files $fastcgi_script_name ' . $path . $dir . '/router.php$is_args$args;
+#
+#     include fastcgi_params;
+#     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+#     fastcgi_param PATH_INFO $pinegrap_path_info;
+#     fastcgi_param HTTP_PROXY "";
+#     fastcgi_pass unix:/run/php/php-fpm.sock;
+#     fastcgi_read_timeout 300s;
+#     fastcgi_buffers 16 16k;
+#     fastcgi_buffer_size 32k;
+# }
 ';
     }
 
@@ -768,11 +841,15 @@ add_header X-Content-Type-Options "nosniff" always;
 
 ' . $blocks['headers'] . '
 
+' . $blocks['authorization'] . '
+
 ' . $blocks['compression'] . '
 
 ' . $blocks['cache'] . '
 
 ' . $blocks['hidden'] . '
+
+' . $blocks['well-known'] . '
 
 RewriteEngine on
 
