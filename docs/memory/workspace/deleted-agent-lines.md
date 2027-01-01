@@ -6,6 +6,7 @@ description: What a deleted agent wrote stays under its old name on the guest pa
 ## What happens to an agent's lines when it is deleted? (#24022)
 - They stay, for a guest and for the team, under the agent's old name with "AI agent" and "Deleted" beside it: text, files, pictures, live pages, polls. A person's reply to one keeps its quote, and a tag in an earlier message reads the old @handle.
 - Before, a guest lost them all and the team read them as the application's.
+- Owner decision: `workflow/decisions-made-schema-148.md`.
 - The delete's question says so: "What it wrote stays under its name."
 
 ## What is kept?
