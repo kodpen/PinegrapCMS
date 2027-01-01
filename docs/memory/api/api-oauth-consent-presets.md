@@ -1,6 +1,6 @@
 ---
 name: api-oauth-consent-presets
-description: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand
+description: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All, Change records too; #1716, #10709): what each ticks, and the one that ticks record writes
 ---
 
 ## What does the consent screen tick?
@@ -14,7 +14,11 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 - A group the site lacks (module switched off) adds nothing.
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 
-## Why is no record write ticked?
+## Which preset ticks the record writes too?
+- "Change records too" (key `writes`), beside All: what All ticks and every box that writes records. All stays as it was and stays the one the screen opens with.
+- Owner (2027-01-01), poll 709, message 14649: added to the decision of 2026-10-24 below, which stays. Why: a person who wanted to give full access ticked the boxes one by one and missed some.
+
+## Why does no other preset tick a record write?
 - Deleting for good is a permission of its own, ticked by hand alone (`api-permanent-delete-permission.md`).
 - Owner, 2026-10-24: direct record writes by AI apps stay possible, but presets leave them unticked; the person ticks one by hand. No OAuth ceiling or column against them.
 - A client asking for record writes only gets no box ticked: Allow refuses with `access_denied` until the person ticks one.
