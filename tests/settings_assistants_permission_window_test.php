@@ -189,6 +189,7 @@ function ws_change_standing_kinds() { return array('product' => array(), 'offer'
 function ws_change_allowed($viewer, $kind) { return in_array($kind, $viewer['can'], true); }
 function ws_permission_window_asked() { return $GLOBALS['asked']; }
 function ws_standing_site_follow($viewer, $app_id, $before) { return true; }
+function api_scopes_for_kind($scopes, $kind) { return $scopes; }
 function ws_standing_site_card_save($viewer, $was, $on) { $GLOBALS['cards'][] = array($was, $on); return true; }
 function check($viewer, $was, $choices, $more = array(), $subject = null) {
 	$done = ws_permission_window_check($viewer, $subject ?: $GLOBALS['subject'], $more + array('was' => $was, 'choices' => $choices, 'app_id' => 2, 'asked_was' => null, 'asked' => null), $GLOBALS['groups']);

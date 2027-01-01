@@ -272,6 +272,8 @@ if ($_POST) {
 				$kind = $start_cards[$start]['kind'];
 			}
 
+			$posted_scopes = api_scopes_for_kind($posted_scopes, $kind);
+
 			// The Advanced part: the same checks as the General tab of an
 			// application's window, before anything is written.
 			$too_long = api_app_text_too_long(array(
@@ -538,6 +540,8 @@ if ($_POST) {
 		}
 
 		// Send e-mail without approval: checked before anything is written.
+		$posted_scopes = api_scopes_for_kind($posted_scopes, $existing ? api_app_kind($existing['kind']) : 'server');
+
 		$mail_send = $existing ? api_app_mail_send_from_post($_POST, api_app_kind($existing['kind']), $posted_scopes) : null;
 
 		if (is_string($mail_send)) {
@@ -1607,7 +1611,7 @@ foreach ($apps as $app) {
 				' . (($app_kind !== 'server') ? '<small>' . h(lang('Acts as: the person who signs in')) . '</small>' : '') . '
 			</div>
 		</div>
-		<div class="api-reach">' . api_app_reach_html(api_app_reach($granted, $scope_groups, $money_scopes), $app_kind) . '</div>
+		<div class="api-reach">' . api_app_reach_html(api_app_reach($granted, api_scope_groups($app_kind), $money_scopes), $app_kind) . '</div>
 		<div class="api-state"><span class="api-status ' . $status_class . '">' . h($status_label) . '</span></div>
 		<div class="api-meta api-used">' . h(api_settings_ago($app['last_used_timestamp'])) . '
 			<small>' . ($app['last_used_ip'] !== '' ? h($app['last_used_ip']) : '&mdash;') . '</small></div>
@@ -2802,6 +2806,8 @@ echo '
 		resetHookForm();
 
 		document.getElementById("d_app_id").value = app.id;
+		// The permissions asked only of another kind are not shown.
+		if (window.pgAppAccess && window.pgAppAccess.setKind) { window.pgAppAccess.setKind(document.getElementById("d_perms"), app.kind); }
 		document.getElementById("d_title").textContent = saved.name;
 		// The head: the kind\'s icon, the kind, how it signs in and who it
 		// acts as, the state in the list\'s words.
@@ -2934,7 +2940,9 @@ echo '
 
 	// The Permissions tab\'s count, beside its name and in the summary.
 	function paintPermCount() {
-		var rows = document.querySelectorAll("#d_perms .api-perm");
+		var rows = Array.prototype.filter.call(document.querySelectorAll("#d_perms .api-perm"), function (row) {
+			return !row.dataset.onlyKind || (current && (row.dataset.onlyKind === current.kind));
+		});
 		var on = 0;
 		rows.forEach(function (row) {
 			var picked = row.querySelector("input[type=radio]:checked");

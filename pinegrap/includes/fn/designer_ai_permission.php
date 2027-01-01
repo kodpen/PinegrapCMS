@@ -271,7 +271,7 @@ function pg_design_ai_scope_groups()
         pg_api_panel_require('scopes');
     }
 
-    return api_scope_groups();
+    return api_scope_groups('server');
 }
 
 /**

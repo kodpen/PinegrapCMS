@@ -31,7 +31,13 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 // offer is a rule with a condition tree and a result set behind it, and the
 // editor that builds those is where the rules live. The endpoint descriptions
 // say so in as many words.
-function api_scope_groups() {
+//
+// 'kind' on a group means the permission is asked only of applications of that
+// kind (api_apps.kind). Here alone is it said: with $kind given the groups of
+// other kinds are left out, which is what a screen that draws or saves the
+// permissions of one kind of application asks for, and api_scopes_for_kind()
+// keeps such a permission off every other row.
+function api_scope_groups($kind = null) {
 
 	$groups = array(
 
@@ -202,7 +208,13 @@ function api_scope_groups() {
 		'storefront_read'     => array('label' => 'Storefront catalogue', 'read' => 'storefront:read', 'write' => ''),
 		'storefront_cart'     => array('label' => 'Storefront cart',      'read' => '',                'write' => 'storefront:cart'),
 		'storefront_checkout' => array('label' => 'Storefront checkout',  'read' => '',                'write' => 'storefront:checkout'),
-		'storefront_customer' => array('label' => 'Storefront customers', 'read' => '',                'write' => 'storefront:customer')
+		'storefront_customer' => array('label' => 'Storefront customers', 'read' => '',                'write' => 'storefront:customer'),
+
+		// Deleting past the Recycle Bin, for an application a person connects
+		// by sign-in (permanent_delete.php). It opens no endpoint: it goes with
+		// the write permission of the record. A key and a team devices session
+		// delete for good without it, so they are never shown it.
+		'delete_permanently' => array('label' => 'Delete for good', 'read' => '', 'write' => 'records:delete_permanently', 'kind' => 'oauth')
 
 	);
 
@@ -211,7 +223,31 @@ function api_scope_groups() {
 	// hold a permission for a module the site is not running.
 	require_once(dirname(__FILE__) . '/modules.php');
 
-	return $groups + api_module_contributions('scope_groups');
+	$groups += api_module_contributions('scope_groups');
+
+	return ($kind === null) ? $groups : array_filter($groups, function ($group) use ($kind) {
+
+		return !isset($group['kind']) || ($group['kind'] === $kind);
+
+	});
+
+}
+
+// $scopes without the permissions asked only of applications of another kind
+// than $kind (a group's 'kind'): what every place that stores an
+// application's permissions stores.
+function api_scopes_for_kind($scopes, $kind) {
+
+	$other = array();
+
+	foreach (array_diff_key(api_scope_groups(), api_scope_groups($kind)) as $group) {
+
+		$other[] = $group['read'];
+		$other[] = $group['write'];
+
+	}
+
+	return array_values(array_diff((array)$scopes, $other));
 
 }
 
@@ -634,6 +670,15 @@ function api_owner_scopes($owner) {
 			$scopes[] = $scope;
 
 		}
+
+	}
+
+	// Whoever may write a record that has a Recycle Bin may let a connected
+	// application delete it for good, as their own screens do. The write
+	// permission is still asked for the record itself.
+	if (array_intersect(array('products:write', 'pages:write'), $scopes)) {
+
+		$scopes[] = 'records:delete_permanently';
 
 	}
 

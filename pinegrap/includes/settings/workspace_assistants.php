@@ -304,7 +304,7 @@ if (!empty($ws_rows) || $ws_keeper || ws_bulk_ready()) {
         'apps'   => ws_assistants_permissions_apps(array_merge($ws_own, array_column($ws_agents, 'app_id')), $ws_now),
         'leaves' => ws_assistants_permissions_leaves(),
         'wide'   => $ws_wide_keys,
-        'groups' => api_scope_groups(),
+        'groups' => api_scope_groups('server'),
         'viewer' => $ws_viewer,
     ));
     $ws_card = ws_assistants_permissions_card_html($ws_may, array(

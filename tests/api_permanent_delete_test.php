@@ -34,6 +34,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/permanent_delete.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
@@ -221,4 +223,90 @@ function test_api_permanent_delete_the_tool_hides_the_field()
 
 		pg_assert_same(0, preg_match('/permanent|outright|cannot be undone/i', (string) pg_mcp_json_encode($hidden)), $id . ': not a word of it without the permission');
 	}
+}
+
+// A permission for one kind of application ('kind' in the list) is given to
+// no other kind: not by the groups a screen of that kind draws, nor by a save
+// that was sent it by hand.
+function test_api_permanent_delete_the_permission_is_the_sign_in_applications()
+{
+	$marked = array_filter(api_scope_groups(), function ($group) {
+		return isset($group['kind']);
+	});
+
+	pg_assert_same('records:delete_permanently', $marked['delete_permanently']['write'] ?? '', 'marked in the list');
+	pg_assert_true(in_array('records:delete_permanently', api_scopes_all(), true), 'a permission the site knows');
+
+	foreach ($marked as $key => $group) {
+		foreach (array('server', 'device', 'oauth') as $kind) {
+			$its = ($group['kind'] === $kind);
+			$scope = ($group['write'] !== '') ? $group['write'] : $group['read'];
+			$sent = api_app_posted_scopes(api_scope_groups(), array('pages' => 'write', $key => ($group['write'] !== '') ? 'write' : 'read'));
+
+			pg_assert_same($its, isset(api_scope_groups($kind)[$key]), $key . ' is drawn for ' . $group['kind'] . ' alone: ' . $kind);
+			pg_assert_same($its, in_array($scope, api_scopes_for_kind($sent, $kind), true), $key . ' is stored for ' . $group['kind'] . ' alone: ' . $kind);
+			pg_assert_true(in_array('pages:write', api_scopes_for_kind($sent, $kind), true), 'the others stay: ' . $kind);
+		}
+
+		$row = api_app_permission_row_html($key, $group, 'scope', 'd_scope', '');
+
+		pg_assert_contains('data-only-kind="' . $group['kind'] . '" hidden', $row, $key . ': hidden until the picker stands for the kind');
+	}
+
+	pg_assert_false(strpos(api_app_permission_row_html('pages', api_scope_groups()['pages'], 'scope', 'd_scope', ''), 'data-only-kind'), 'an unmarked row is for every kind');
+}
+
+// Every write of api_apps.scopes goes through the filter.
+function test_api_permanent_delete_every_save_drops_it_for_other_kinds()
+{
+	$writes = 0;
+
+	foreach (array('api_docs.php', 'api_settings.php', 'includes/api/keys.php', 'includes/api/device_switch.php', 'includes/workspace/assistants_permission_save.php', 'includes/fn/assistant_permission.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('api_scopes_for_kind(', $source, $file);
+
+		$writes += preg_match_all('/json_encode\((?:api_scopes_for_kind\(|\$posted_scopes\))/', $source);
+	}
+
+	pg_assert_true($writes >= 6, 'the six writes');
+
+	$settings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
+
+	pg_assert_same(2, substr_count($settings, '$posted_scopes = api_scopes_for_kind($posted_scopes, '), 'a new application and a changed one');
+}
+
+// Nobody is given it by itself: no write permission brings it, no assistant's
+// key or preset ticks it; whoever may write a record with a bin may hand it on.
+function test_api_permanent_delete_comes_only_by_hand()
+{
+	$groups = api_scope_groups();
+
+	foreach ($groups as $key => $group) {
+		if ($key !== 'delete_permanently') {
+			pg_assert_false(in_array('records:delete_permanently', api_scopes_expand(array_filter(array($group['read'], $group['write']))), true), $key . ' does not bring it');
+		}
+	}
+
+	pg_assert_false(in_array('records:delete_permanently', api_assistant_scopes($groups), true), 'nor an assistant\'s key');
+	pg_assert_false(in_array('records:delete_permanently', api_plugin_scopes($groups), true), 'nor the plugin\'s set');
+
+	$writes = array();
+
+	foreach (api_permanent_delete_test_routes() as $id => $route) {
+		$writes[$route['scope']] = $id;
+	}
+
+	$scopes = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+
+	foreach ($writes as $scope => $id) {
+		pg_assert_same(1, preg_match("/array_intersect\(array\([^)]*'" . preg_quote($scope, '/') . "'/", $scopes), $id . ': who may write it may hand on the permission');
+	}
+
+	$owner = function ($role, $commerce) {
+		return array('id' => 0, 'role' => $role, 'manage_ecommerce' => $commerce, 'manage_contacts' => '', 'manage_forms' => '', 'manage_calendars' => '', 'manage_visitors' => '', 'manage_campaigns' => '', 'manage_emails' => '');
+	};
+
+	pg_assert_true(in_array('records:delete_permanently', api_owner_scopes($owner(1, '')), true), 'a designer writes pages');
+	pg_assert_false(in_array('records:delete_permanently', api_owner_scopes($owner(3, '')), true), 'not a user who writes neither');
 }

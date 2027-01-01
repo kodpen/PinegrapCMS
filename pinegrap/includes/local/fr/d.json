@@ -714,6 +714,7 @@
     "Deleted user #{var:1}": "Utilisateur supprimé n° {var:1}",
     "Deleted workflow table rows naming the person": "Lignes de tableaux de scénario supprimées nommant la personne",
     "Deleted.": "Supprimé.",
+    "Deletes records for good, beyond recovery, where it may write them. Without it what it deletes goes to the Recycle Bin": "Supprime définitivement, sans récupération possible, les enregistrements qu’elle peut écrire. Sans cette autorisation, ce qu’elle supprime va dans la Corbeille",
     "Deletes these {var:1} records for good.": "Supprime définitivement ces {var:1} enregistrements.",
     "Deletes this record for good.": "Supprime définitivement cet enregistrement.",
     "Deletes this record.": "Supprime cet enregistrement.",

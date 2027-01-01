@@ -15,6 +15,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 
 ## Why is no record write ticked?
+- Deleting for good is a permission of its own, ticked by hand alone (`api-permanent-delete-permission.md`).
 - Owner, 2026-10-24: direct record writes by AI apps stay possible, but presets leave them unticked; the person ticks one by hand. No OAuth ceiling or column against them.
 - A client asking for record writes only gets no box ticked: Allow refuses with `access_denied` until the person ticks one.
 - tests/oauth_consent_presets_test.php guards: the propose writes in every preset, no other write, known scopes, the store, design and content groups existing with a read.
