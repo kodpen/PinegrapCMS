@@ -2958,6 +2958,7 @@
     "No receipt was written for this payment: the till named for {var:1} is not kept in {var:2} any more.": "Bu ödeme için tahsilat yazılmadı: {var:1} için seçilen kasa artık {var:2} ile tutulmuyor.",
     "No recent backup": "Yakın tarihli yedek yok",
     "No recipient is listed.": "Listelenen alıcı yok.",
+    "No recipient of this campaign waits for it, so nobody is e-mailed.": "Bu kampanyayı bekleyen alıcı yok, kimseye e-posta gitmez.",
     "No recipient yet": "Henüz alıcı yok",
     "No record": "Kayıt yok",
     "No record chosen": "Kayıt seçilmedi",

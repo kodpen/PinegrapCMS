@@ -2958,6 +2958,7 @@
     "No receipt was written for this payment: the till named for {var:1} is not kept in {var:2} any more.": "Aucun encaissement n’a été écrit pour ce paiement : la caisse désignée pour {var:1} n’est plus tenue en {var:2}.",
     "No recent backup": "Aucune sauvegarde récente",
     "No recipient is listed.": "Aucun destinataire n’est listé.",
+    "No recipient of this campaign waits for it, so nobody is e-mailed.": "Aucun destinataire de cette campagne ne l’attend, donc personne ne reçoit d’e-mail.",
     "No recipient yet": "Aucun destinataire pour l’instant",
     "No record": "Aucun enregistrement",
     "No record chosen": "Aucun enregistrement choisi",
