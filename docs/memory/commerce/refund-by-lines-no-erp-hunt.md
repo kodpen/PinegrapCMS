@@ -27,6 +27,6 @@ description: Bug hunt of a refund by its lines on a shop without the ERP module 
 ## What is left?
 - A return's refund books the asked sum where the service gave less: #24063.
 - After a lost answer, a service that lists another sum stays unclear; "I Checked: It Went Out" books the asked sum.
-- Not tried: a real payment service, iyzico, PayTR and PayPal over HTTP (Stripe alone), a product with a form or a proof, an app connected over MCP.
+- Not tried: a real payment service, a product with a form or a proof, an app connected over MCP. iyzico, PayTR and PayPal over HTTP: `shop-new-year-untried-hunt.md`.
 
 Related: [[payment-refunds]], [[counter-sale-refund-by-lines]]

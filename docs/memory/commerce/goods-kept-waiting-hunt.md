@@ -23,7 +23,7 @@ module: stock_waiting, stock_sales, preorder
 - View Order says "Taken from stock: 2 of 3" when the third was refunded before the goods came: #23994.
 - A counter sale of two with one in the stock keeps nothing for the second: #23995, needs a decision.
 - An order at a place without goods reads "on back order" once another place has some: the pre-order is over for the product, not for a place.
-- Not tried: the product feeds, a real marketplace, the ERP's purchase invoice, delivery note and stock count.
+- Not tried: the product feeds, a real marketplace, the delivery note. The ERP's purchase invoice and stock count: `shop-new-year-untried-hunt.md`.
 
 Tests: `tests/goods_kept_waiting_test.php`, `tests/preorder_address_left_test.php`.
 

@@ -25,7 +25,7 @@ module: lead_touch
 
 ## What was left?
 - The Tax Report keeps the tax of goods credited on an unpaid order, the VAT report takes it off: issue #24052.
-- Read in code only: ad conversions, the referral report. Not tried: a set with a kept part, the assistant asking by itself, a real payment service, MySQL.
+- Read in code only: ad conversions, the referral report. Not tried: a set with a kept part in the ERP reports (the Tax Report: `shop-new-year-untried-hunt.md`), the assistant asking by itself, a real payment service, MySQL.
 
 Tests: `tests/coffee_roaster_month_test.php`, `tests/erp_profit_unsent_units_test.php`, `tests/customer_values_return_invoice_test.php`.
 
