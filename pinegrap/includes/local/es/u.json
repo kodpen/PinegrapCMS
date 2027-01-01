@@ -434,6 +434,7 @@
     "Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent's own account.": "Hasta {var:1} tokens al día, contados según la estimación de cada función. Este sitio no puede contar lo que usa el agente; su costo va a la propia cuenta del agente.",
     "Up to {var:1} tokens a day.": "Hasta {var:1} tokens al día.",
     "Up to {var:1} tokens on a day it wakes, about {var:2} a month": "Hasta {var:1} tokens un día en que se despierta, unos {var:2} al mes",
+    "Up to {var:1}, for units that will never be sent. They are recorded as a return without goods.": "Hasta {var:1}, para unidades que nunca se enviarán. Se registran como una devolución sin mercancía.",
     "Up to {var} guests": "Hasta {var} huéspedes",
     "Up-sell Message": "Mensaje de venta adicional",
     "Up-sell message": "Mensaje de venta adicional",

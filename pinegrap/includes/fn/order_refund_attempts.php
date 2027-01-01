@@ -60,7 +60,9 @@ function pg_refund_attempts_ready()
  *                       'invoice': whose line ids they are), invoice (its id),
  *                       units (order item id => units), cards (gift card id =>
  *                       the date it had), tell (bool), message,
- *                       cancel_booking and put_stock_back (bool or null), freed
+ *                       cancel_booking and put_stock_back (bool or null),
+ *                       never_left (order line ids of a return:
+ *                       pg_return_never_left_lines()), freed
  *                       (pg_return_refund_stood() of a return that was
  *                       refunded before, empty for any other), asked (what
  *                       was asked for where the service gave back less: kept
@@ -100,6 +102,7 @@ function pg_refund_attempt_details(array $attempt)
         'message'        => is_string($read['message'] ?? null) ? $read['message'] : '',
         'cancel_booking' => isset($read['cancel_booking']) ? (bool) $read['cancel_booking'] : null,
         'put_stock_back' => isset($read['put_stock_back']) ? (bool) $read['put_stock_back'] : null,
+        'never_left'     => array_map('intval', $list('never_left')),
         'freed'          => $list('freed'),
         'asked'          => (int) ($read['asked'] ?? 0),
     );
@@ -541,8 +544,9 @@ function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $
     }
 
     if ($kind === 'return') {
-        $freed = pg_refund_attempt_details($attempt)['freed'];
-        pg_return_refund_undone((int) $attempt['return_id'], $freed);
+        $details = pg_refund_attempt_details($attempt);
+        $freed = $details['freed'];
+        pg_return_refund_undone((int) $attempt['return_id'], $freed, $details['never_left']);
         $unlock();
 
         if (!$freed && ((string) $order['status'] === 'cancelled')) {
@@ -1145,9 +1149,10 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
  *
  * @param int   $return_id
  * @param array $freed     pg_return_refund_stood(), empty for a first refund
+ * @param int[] $never_left pg_return_never_left_lines() before the refund
  * @return void
  */
-function pg_return_refund_undone($return_id, array $freed = array())
+function pg_return_refund_undone($return_id, array $freed = array(), array $never_left = array())
 {
     if ($freed) {
         db("UPDATE order_returns
@@ -1164,7 +1169,7 @@ function pg_return_refund_undone($return_id, array $freed = array())
         WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
-    pg_return_unsent_clear($return_id);
+    pg_return_unsent_clear($return_id, $never_left);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     pg_return_later_paid_clear($return_id);
 }

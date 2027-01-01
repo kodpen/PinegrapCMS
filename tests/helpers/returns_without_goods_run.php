@@ -202,7 +202,7 @@ function pg_audit_record($action, $table, $id, $before) {}
 
 // What the refund does with the units that never left: one of line 11 did not.
 require_once __DIR__ . '/function_text.php';
-\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear')), 'PgReturnsWithoutGoods');
+\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear'), 'includes/fn/return_never_left.php' => array('pg_return_never_left', 'pg_return_never_left_lines', 'pg_return_never_left_gone_text', 'pg_return_never_left_approval_refusal')), 'PgReturnsWithoutGoods');
 function pg_return_unsent_ready() { return true; }
 function pg_return_unsent_count($return)
 {
@@ -640,6 +640,32 @@ db::$unsent = array();
 db::$answer = array('success' => false, 'unclear' => false, 'log' => array(), 'refund_reference' => '', 'error' => 'No money', 'raw' => array());
 pg_return_refund(1, array('method' => 'driver') + $money, 3);
 $out['unsent']['refused'] = $unsent();
+
+// Staff said before that the two bulbs never left the shop.
+$said = function () { db_q("UPDATE order_return_items SET unsent_quantity = quantity WHERE order_item_id = 11"); };
+shop($back, $rows);
+$said();
+pg_return_refund(1, array('method' => 'driver') + $money, 3);
+$out['unsent']['said_refused'] = $unsent()[1];
+
+foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {
+	shop($back, $rows);
+	$said();
+	db::$answer = array('success' => false, 'unclear' => true, 'log' => array(), 'refund_reference' => '', 'error' => 'No answer', 'raw' => array());
+	pg_return_refund(1, array('method' => 'driver') + $money, 3);
+	$settle($paid);
+	$out['unsent']['said_' . $name] = $unsent()[1];
+}
+
+// And what the approval, and goods that come all the same, make of it.
+shop(array('status' => 'requested'));
+$said();
+$asked = pg_return_staff_move(1, 'approved', array('note' => 'Send it'), 3);
+$waived = pg_return_waive_goods(1, array(), 3);
+$told = end(db::$mails)['body'];
+$out['unsent']['said_moves'] = array($asked['code'], db_value("SELECT status FROM order_returns WHERE id = 1"), $waived['ok'], $unsent()[1], strpos($told, 'Never sent: nothing to send back') !== false);
+pg_return_staff_move(1, 'received', array(), 3);
+$out['unsent']['said_received'] = $unsent()[1];
 
 // Refunded again after its exchange order was cancelled: the figure stands.
 foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {

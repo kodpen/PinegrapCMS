@@ -208,7 +208,7 @@ function test_returns_staff_request_quantities_as_typed()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_return.php');
 	pg_assert_contains("array('type' => 'text', 'name' => 'qty_' . \$id,", $screen, 'a number box would drop the comma');
-	pg_assert_true(strpos($screen, 'pg_return_staff_quantity_errors(') < strpos($screen, '$recorded = pg_return_staff_record('), 'refused before anything is recorded');
+	pg_assert_true(strpos($screen, 'pg_return_staff_quantity_errors(') < strpos($screen, '$recorded = pg_return_never_left_record('), 'refused before anything is recorded');
 }
 
 // A liveform select takes label => value and prints both as they are: each
@@ -307,7 +307,7 @@ function test_returns_staff_request_screen_gate()
 	pg_assert_contains("validate_ecommerce_access(\$user);\n\npg_shop_part_refuse('orders');", $screen);
 	pg_assert_contains("\$order_id = is_scalar(\$_REQUEST['order_id'] ?? null) ? (int) \$_REQUEST['order_id'] : 0;", $screen);
 	pg_assert_contains('get_token_field()', $screen);
-	pg_assert_true(strpos($screen, 'validate_token_field();') < strpos($screen, '$recorded = pg_return_staff_record('), 'the token is checked before the write');
+	pg_assert_true(strpos($screen, 'validate_token_field();') < strpos($screen, '$recorded = pg_return_never_left_record('), 'the token is checked before the write');
 	pg_assert_false(strpos($screen, 'pg_return_create(') !== false, 'never the model directly');
 	pg_assert_contains("'options' => pg_return_reason_options(", $screen, 'the reason posts its code');
 	pg_assert_false(preg_match("/'options'\s*=>\s*pg_return_reasons\(\)/", $screen) === 1, 'never the reasons as they are');

@@ -2451,6 +2451,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 			// said, and the stock location that took them.
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
 			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
+			// How many of them had never left the shop, as the return said or
+			// its refund counted; null while nobody knows.
+			'unsent_quantity' => !empty($item['never_left']) ? (int)$item['quantity'] : (isset($item['unsent_quantity']) ? (int)$item['unsent_quantity'] : null),
 			// Which pieces of the line, null while it was not said.
 			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null,
 			// The variant the customer wants instead, null for money back.
@@ -3052,7 +3055,8 @@ function api_orders_returns_create($params) {
 		'exchange'       => $lines['exchange'],
 		'parts'          => $lines['parts'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
-		'no_delivery'    => $no_delivery
+		'no_delivery'    => $no_delivery,
+		'never_left'     => !empty($params['never_left'])
 	);
 
 	$checked = pg_return_create_check($id, $ship_to_id, $lines['quantities'], $params['reason'], $note, $options);
@@ -3086,6 +3090,12 @@ function api_orders_returns_create($params) {
 	);
 
 	$detail['items'] = api_order_returns_asked($checked);
+
+	if ($options['never_left']) {
+
+		$detail['never_left'] = true;
+
+	}
 
 	api_dry_run_stop('created', 'order_return', $detail);
 
@@ -3159,6 +3169,7 @@ function api_order_return_schema() {
 			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'kept_amount' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
+			'unsent_quantity' => 'integer?',
 			'pieces'          => 'integer[]?',
 			'exchange_product_id' => 'integer?'
 		)),

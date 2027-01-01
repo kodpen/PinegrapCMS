@@ -569,6 +569,15 @@ function api_return_action_check($row, $params, $context = array()) {
 
 		case 'approve':
 
+			// Units that never left the shop have no way back.
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+
+			if (pg_return_never_left($row)) {
+
+				return $refuse(409, 'return_not_movable', pg_return_never_left_approval_refusal($row), 'action');
+
+			}
+
 			// What the screen's form starts with; a carrier sent without its
 			// code takes that carrier's code from the earlier approvals, as
 			// the form swaps an untouched code when the carrier changes.
@@ -754,6 +763,7 @@ function api_return_write_refuse($code, $message) {
 		case 'stock':
 			api_fail(409, 'stock_refused', $message, 'items');
 
+		case 'never_left':
 		case 'not_received':
 			api_fail(409, 'return_not_movable', $message, 'action');
 

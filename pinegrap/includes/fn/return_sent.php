@@ -86,7 +86,8 @@ function pg_return_sent_left($quantity, $sent, $held, array $refunds)
  * @param bool  $staff true: returnable stays as it is, but for a counter line
  *                     that waits: its return is recorded as received at once,
  *                     and a unit never handed over cannot come back
- * @return array the lines, each with sent (null when not known), refunded
+ * @return array the lines, each with sent (null when not known), never_sent
+ *               (the units its returns hold that never left the shop), refunded
  *               (units a refund by lines gave back; 0 for staff) and limited
  *               (returnable is lower because units were not sent)
  */
@@ -105,12 +106,19 @@ function pg_return_sent_lines($order_id, array $lines, $staff)
     }
 
     $refunds = $staff ? array() : pg_credit_points_lines_counted($order_id);
+    $never = array();
+
+    if (array_filter(array_column($lines, 'held'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+        $never = pg_return_never_left_units($order_id);
+    }
 
     foreach (pg_return_sent_units($lines, $units) as $id => $sent) {
-        $line = array('sent' => $sent, 'refunded' => (int) ($refunds[$id]['screen'] ?? 0), 'limited' => false) + $lines[$id];
+        $never_sent = (int) ($never[$id]['units'] ?? 0);
+        $line = array('sent' => $sent, 'never_sent' => $never_sent, 'refunded' => (int) ($refunds[$id]['screen'] ?? 0), 'limited' => false) + $lines[$id];
 
         if (!$staff && !$line['gift_card']) {
-            $line['returnable'] = pg_return_sent_left($line['quantity'], $sent, $line['held'], $refunds[$id] ?? array());
+            $line['returnable'] = pg_return_sent_left($line['quantity'], $sent, max(0, $line['held'] - (($sent === null) ? 0 : $never_sent)), $refunds[$id] ?? array());
             $line['limited'] = ($sent !== null) && ($sent < $line['quantity']);
         } elseif (!empty($line['counter_waits'])) {
             $line['returnable'] = min($line['returnable'], max(0, $sent - $line['held']));
@@ -207,7 +215,7 @@ function pg_return_sent_beyond_text(array $lines, $on_order = true)
     }
 
     foreach ($lines as $line) {
-        if (isset($line['sent']) && ((int) $line['held'] > (int) $line['sent'])) {
+        if (isset($line['sent']) && ((int) $line['held'] - (int) ($line['never_sent'] ?? 0) > (int) $line['sent'])) {
             return lang('More items are in returns than were sent. What was not sent has nothing to send back and needs no return: it can be refunded on the order.');
         }
     }
