@@ -49,7 +49,7 @@ function test_order_refund_paid_back_tells_a_payment_from_a_refunds_record()
 	pg_assert_same(array(0, 0), $walk('refund 3995, person 3995, refund 1000, auto 1000'), 'and it stays that');
 	pg_assert_same(array(2000, 0), $walk('refund 3995, person 5995, refund 1000'), 'what is beyond the refund');
 	pg_assert_same(array(6000, 0), $walk('person 6000, refund 2165, auto 2165, refund 1000'), 'two refunds after it');
-	pg_assert_same(array(0, 0), $walk('person 3995, first 3995'), 'a return\'s first refund asked no ceiling');
+	pg_assert_same(array(0, 0), $walk('person 3995, first 3995'), 'a return\'s first refund recorded by hand asked no ceiling');
 	pg_assert_same(array(3995, 0), $walk('person 3995, refund 1000, auto 1000, first 3995'), 'told apart once, it is no later refund\'s record');
 	pg_assert_same(array(0, 0), $walk('person 3995, refund 1000, auto 1000, booked 3995'), 'the payment itself added to the refunded amount');
 	pg_assert_same(array(0, 3995), $walk('auto 3995'), 'a refund the order does not know');
@@ -71,14 +71,16 @@ function test_order_refund_paid_back_reads_the_refunds_in_time()
 		$row(8, 0, 'refund', 96),
 		$row(9, 0, 'points', 97, 'points'),
 		$row(10, 3995, 'refund', 98, 'Paid back from a till'),
+		$row(11, 400, 'return_manual', 99, 'Return request #10'),
 	), array(
+		array('order_refund_id' => 2, 'created_at' => 60, 'amount' => 2165, 'status' => 'paid', 'ceiling' => '1'),
 		array('order_refund_id' => 1, 'created_at' => 10, 'amount' => 1000, 'status' => 'paid'),
 		array('order_refund_id' => 8, 'created_at' => 90, 'amount' => 1200, 'status' => 'refused'),
 	));
 
-	pg_assert_same(array('refund 1000 10', 'first 2165 60', 'refund 2165 70', 'first 500 80', 'refund 300 95', 'booked 3995 98'),
-		array_map(function ($move) { return $move['kind'] . ' ' . $move['amount'] . ' ' . $move['at']; }, $read['moves']), 'answered late, it counts from the moment it was asked');
-	pg_assert_same(array(10125, 1200), array($read['counted'], $read['waits']));
+	pg_assert_same(array('refund 1000 10', 'refund 2165 60', 'refund 2165 70', 'first 500 80', 'refund 300 95', 'booked 3995 98', 'first 400 99'),
+		array_map(function ($move) { return $move['kind'] . ' ' . $move['amount'] . ' ' . $move['at']; }, $read['moves']), 'answered late, it counts from the moment it was asked; a first refund whose attempt says it asked what is left is none that did not');
+	pg_assert_same(array(10525, 1200), array($read['counted'], $read['waits']));
 }
 
 function test_order_refund_paid_back_measure()
@@ -87,6 +89,7 @@ function test_order_refund_paid_back_measure()
 
 	pg_assert_same(3995, pg_credit_refund_sent_part(3995, 3995, 0, 7990, $apart(3995)), 'the refund made after it is in no till yet');
 	pg_assert_same(3995, pg_credit_refund_sent_part(7990, 3995, 0, 7990, $apart(3995)), 'once it is');
+	pg_assert_same(2835, 5000 - pg_credit_refund_sent_part(2165, 4330, 0, 5000, $apart(order_refund_paid_back_test_walk('person 2165, refund 4330')[0])), '93.30 less 21.65 by hand and a return of 43.30 through the service');
 	pg_assert_same(0, pg_credit_refund_sent_part(3995, 3995, 0, 7990, $apart(0)), 'the record of that refund');
 	pg_assert_same(0, pg_credit_refund_sent_part(3995, 0, 0, 11985, $apart(0, 3995)), 'the till\'s payment for a refund that came back: the buyer has nothing');
 	pg_assert_same(2000, pg_credit_refund_sent_part(3995, 3995, 0, 2000, $apart(3995)), 'never above what is owed');

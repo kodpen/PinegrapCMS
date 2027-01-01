@@ -133,6 +133,27 @@ function ws_return_credit_read($record, $values)
 }
 
 /**
+ * What a person has to know before a card refunds a return through the
+ * payment service: money paid back by hand may be this refund already.
+ *
+ * @param int $id the return
+ * @return string plain text, '' when nothing was paid back by hand
+ */
+function ws_return_service_warning($id)
+{
+    $return = pg_return_load((int) $id);
+    $plan = $return ? pg_return_refund_plan($return) : null;
+
+    if ($plan === null) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+    return pg_return_service_warning($plan);
+}
+
+/**
  * Whether a change of a return gives its refund as store credit. Pure.
  *
  * @param string $action
