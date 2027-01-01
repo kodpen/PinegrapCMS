@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
 function _order_restore_missed_units_play(array $cases)
@@ -122,6 +123,8 @@ function test_order_restore_missed_units_the_sentence()
 	pg_assert_same(lang('These goods went back into stock when the order was cancelled. If other goods came back, correct the stock by hand on the product\'s own screen.'), pg_return_stock_state_text($line(2, 0)));
 	pg_assert_contains('1 × Lamp', pg_return_stock_state_text($line(1, 1)), 'how many may still go in');
 	pg_assert_false(pg_return_stock_check(array(5 => $line(1, 1)), array(5 => array('fit_quantity' => 1)), array())['ok'], 'a return of two is refused whole');
+	$card = pg_return_stock_card_html(array(5 => $line(2, 0)), array(), function ($name, $default) { return $default; }, '', false);
+	pg_assert_true((strpos($card, '<form') === false) && (strpos($card, 'Nobody has said') === false), 'the card says where they are, not that nobody did');
 	pg_assert_same('ask', $line(null, 0)['state'], 'sold past the stock, never cancelled');
 }
 

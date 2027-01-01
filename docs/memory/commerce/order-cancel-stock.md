@@ -25,11 +25,10 @@ module: order_cancel_stock, stock_sales, order_view
 ## What do the other screens say?
 - Orders list: the row's and the bulk "Cancel Selected" confirm add "Units that have not left the shop go back to the stock."
 - A cancelled order's Order Information: a row "Stock put back: N units" from `pg_order_stock_returned_units()` (the sum of `stock_returned`), none at 0.
-- A cancelled order's lines carry no "Taken from stock" note.
 - Restore Order's question and answer name the units and what is missing: `order-restore-says-missing.md`.
 
 ## What does a restore do?
-- `pg_order_restore_cancelled()` calls `pg_order_stock_take_again($order_id, 'panel')`: what was put back, less units refunded before sending (`order-refund-stock.md`), as far as the stock holds; logs `pg_order_restore_stock_line()` (taken, and units not in stock). Then what the order still waits for is given from the stock on sale (`arrived-goods-waiting-orders.md`).
+- `pg_order_restore_cancelled()` calls `pg_order_stock_take_again($order_id, 'panel')`: what was put back, less units refunded before sending (`order-refund-stock.md`), as far as the stock holds; logs `pg_order_restore_stock_line()` (taken, and units not in stock). The rest stays recorded: `order-restore-missed-units.md`. Then what the order still waits for is given from the stock on sale (`arrived-goods-waiting-orders.md`).
 
 ## How does Paraşüt read it?
 - `parasut_order_took_stock()`: a cancelled order with `stock_returned` on a line or component holds no stock; older cancels read by `cancelled_by` (`erp/erp-parasut-product-card-opening-stock.md`).
