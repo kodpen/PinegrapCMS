@@ -16,7 +16,7 @@ module: customer_order_cancel
 - The deposit of a booking never comes to it: `booking`, the first reason, closes its cancel before and after the booking is over, approved proof or not (#22891).
 
 ## What lifts it?
-- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` `false`, as it lifts `label_ready`, `shipped` and `handed_over`.
+- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` `false`, as it lifts `label_ready`, `shipped`, `handed_over` and `parcel_ready`.
 
 ## Who is not held to it?
 - Staff: the shop's own cancel and refund in the panel, the API with a staff key, the unpaid-order job, a marketplace.
