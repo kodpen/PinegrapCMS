@@ -12,7 +12,7 @@ priority: 6
 - The walks of assistants' real answers on the trial site after the next beta, by the lists in the PRs.
 
 ## Which plans are still to write?
-- Before the release unless the owner says otherwise (his word: nothing is put after the release unless he says so): classic page types converted without a change; a page with a form is kept at a conversion; a site's update carries its own languages; the shipping promise's markup; typed ERP documents take named taxes.
+- Before the release, by the owner (2027-01-01, polls 14727 and 14736): classic page types converted without a change, measured first (`designer/legacy-types-measured.md`), and a site's update carrying its own languages (`plans/update-own-languages.md`); both hold the release. The shipping promise's markup and typed ERP documents' named taxes were given out as one PR each.
 - Older, each a plan of its own: scheduled prices; a unit price with selling by weight or measure; booking plans 2 and 3; a shipping method's week for seven days; the Swiss QR bill; licence keys and seats; a booking place per hours; "move columns out of config"; thousandths for three-decimal currencies; an ERP account with several linked people. Multi-warehouse comes after the launch, by his word.
 - After the release, a step of its own: a job's write judged by its folder (no card for a canvas saved into a folder that is not public; a new page's folder).
 - Offered to the owner and not answered, never repeated unasked: a notice for a sign-in from a new device and a leaked-password check; the whiteboard; how long an erased customer's VAT number is kept.
