@@ -119,10 +119,10 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
     // what closing a day does (change_calendar_day.php).
     $warning = ($sees && $pending) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) . ws_change_calendar_day_warning($type, $viewer, $values) : '';
 
-    if ($sees && $pending && ($type === 'order') && ($action === 'update') && $cancels) {
+    if ($sees && $pending && ($type === 'order') && ($action === 'update') && isset($values['status'])) {
         // Once it is written the card says what became of the money and the rest.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
-        $warning = ws_order_cancel_warning($viewer, (int) $row['record_id'], $values, (int) ($row['chain_id'] ?? 0) > 0);
+        $warning = $cancels ? ws_order_cancel_warning($viewer, (int) $row['record_id'], $values, (int) ($row['chain_id'] ?? 0) > 0) : ws_order_restore_warning($viewer, (int) $row['record_id'], (string) $values['status']);
     } elseif ($sees && $pending && ($type === 'booking') && ($warning === '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
         $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values, $viewer);

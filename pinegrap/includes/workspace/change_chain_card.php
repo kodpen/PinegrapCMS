@@ -202,7 +202,8 @@ function ws_change_chain_marks($row, $types)
             $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"), $values);
         } else {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
-            $mails = (($values['status'] ?? '') === 'cancelled') && ws_order_cancel_mails($order);
+            $mails = (($values['status'] ?? '') === 'cancelled') ? ws_order_cancel_mails($order)
+                : (((string) ($order['status'] ?? '') === 'cancelled') && isset($values['status']) && ws_order_restore_mails($order));
         }
 
         if ($mails) {

@@ -2395,6 +2395,7 @@
     "Its header is an image, a video, a document or a location.": "Son en-tête est une image, une vidéo, un document ou un emplacement.",
     "Its home page becomes the site's home page. The earlier pages of the same name go to the Recycle Bin, where you can restore them.": "Sa page d’accueil devient celle du site. Les anciennes pages du même nom vont à la corbeille, où vous pouvez les restaurer.",
     "Its home page becomes the site's home page. The earlier pages stay on the site.": "Sa page d’accueil devient celle du site. Les anciennes pages restent sur le site.",
+    "Its invoice was returned in full, so the order needs a new invoice.": "Sa facture a été entièrement retournée, la commande a donc besoin d’une nouvelle facture.",
     "Its invoice was written outside Pinegrap, so it is not waiting for one here.": "Sa facture a été établie hors de Pinegrap, il n’en attend donc pas ici.",
     "Its key also works when nobody asks it, and then it changes things at once.": "Sa clé fonctionne aussi quand personne ne lui demande rien, et il modifie alors les choses aussitôt.",
     "Its key is missing or cannot be read on this server any more: paste it again.": "Sa clé manque ou n’est plus lisible sur ce serveur : collez-la à nouveau.",

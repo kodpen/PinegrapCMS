@@ -129,7 +129,7 @@ function test_order_state_warning_stands_only_while_the_card_waits()
 {
 	$card = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
-	pg_assert_contains("if (\$sees && \$pending && (\$type === 'order') && (\$action === 'update') && \$cancels) {", $card);
+	pg_assert_contains("if (\$sees && \$pending && (\$type === 'order') && (\$action === 'update') && isset(\$values['status'])) {", $card);
 	pg_assert_contains('ws_order_cancel_warning($viewer, (int) $row[\'record_id\'], $values, (int) ($row[\'chain_id\'] ?? 0) > 0)', $card);
 	pg_assert_contains('ws_order_cancel_mails($order)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php'), 'the mark of a step asks the same');
 }
@@ -159,4 +159,35 @@ function test_order_state_warning_cancel_says_afterwards_what_became_of_the_subs
 	pg_assert_true($told !== false, 'also one whose card is charged again');
 	pg_assert_true($told > strpos($write, 'process_order_cancellation('));
 	pg_assert_contains("array('subscription' => \$subscription_said['id'])", $write, 'read by the right to it');
+}
+
+/* ---- Restore ---- */
+
+function test_order_state_warning_of_a_restore_is_restore_orders_question()
+{
+	$out = _test_order_state_warning('
+$f["order"] = array("status" => "cancelled", "cancelled_at" => 100) + $f["order"];
+$f["restore"] = array(array("text" => "3 units are taken from the stock again.", "names" => array("product" => 0)), array("text" => "$50 was paid back.", "names" => array("receipt" => 0)));
+$out = array("all" => $restore());
+$f["names"][] = "receipt"; $out["books"] = $restore();
+$f["mail_refused"] = true; $f["restore"] = array(); $out["unheard"] = $restore();
+$f["refused"] = true; $out["refused"] = $restore();
+$f["refused"] = false; $f["order"]["status"] = "complete"; $out["set"] = $restore("exported");
+echo json_encode($out);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('The customer gets an e-mail. 3 units are taken from the stock again. Restore Order on the order\'s screen lists what else it cannot give back.', $out['all'] ?? null, json_encode($out));
+	pg_assert_same('The customer gets an e-mail. 3 units are taken from the stock again. $50 was paid back.', $out['books']);
+	pg_assert_same('No e-mail is sent.', $out['unheard'], 'who never heard of the cancel is not told that the order stands');
+	pg_assert_same('', $out['refused'], 'the press says why');
+	pg_assert_same('', $out['set'], 'no restore, no question');
+}
+
+function test_order_state_warning_of_a_restore_is_on_the_card()
+{
+	pg_assert_contains("ws_order_restore_warning(\$viewer, (int) \$row['record_id'], (string) \$values['status'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php'));
+	pg_assert_contains('ws_order_restore_mails(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php'), 'a step of a chain is marked as one that mails');
 }
