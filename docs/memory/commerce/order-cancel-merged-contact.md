@@ -12,10 +12,11 @@ module: contact_merged_orders
 
 ## And its membership days?
 - Given to the merged contact. That contact's membership stayed at the merge: the days are in it and go back as before. The other one stayed: the days fell away; not taken, not given, not counted as days another order paid for. It cannot be told: not taken.
-- Read from the merge line: it names `member_id` or `expiration_date` only when the joining contact's membership stayed. With several contacts merged at once, the card on each one's delete line (same request) says whose it was. Merges one after another: each has to have kept it.
+- Read from the merge line: `membership_from` names the contact whose end date stayed. The member number does not tell it: it may come from another contact (`core/contact-merge-member-id.md`). Merges one after another: each has to have kept it.
+- An older line has no `membership_from`: a changed `member_id` or `expiration_date` says the joining membership stayed, the card on the delete line whose.
 - The contact that stays loses its own membership when the merged one's runs longer. The days its own earlier orders sold, and those of orders an earlier merge brought, fell away with it: not taken, not given, not counted (`pg_contact_membership_dropped()`). Before, the cancel took them off the other membership.
 - An order that stood cancelled at the merge (`cancelled_orders` of the merge line) had no days to lose: its restore gives them to the contact that stayed, a later cancel takes them. Before, the restore gave nothing.
-- Two contacts on one member id with one end: the line shows no change, so nothing is taken.
+- Two contacts with one end date: the kept contact's membership stays, so nothing is taken.
 
 ## How is such an order known?
 - The `merge` line in the audit trail has `merged_orders` beside `merged_ids`: merged contact => its placed orders. No column. Carts are left out: what they give comes after the merge.

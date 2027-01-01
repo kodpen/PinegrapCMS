@@ -17,7 +17,7 @@ module: order_member_on_file
 ## What does such a pair do until staff merge it?
 - The member on file stays in My Expired Members and under the rule "membership expired", and the membership ending e-mail goes out for the old contact. Architect (2027-01-01): the lists and the e-mail stay as they are.
 - At an early renewal the days left are not added: the new contact counts from the day of the order. Staff write the end date by hand, on the old contact or on the merged one.
-- Merging keeps the number of the membership that runs longest (`core/contact-merge-columns.md`), usually the new one; the merge's question names both numbers before (`core/contact-merge-member-id.md`).
+- Merging keeps the number of the contact made first, usually the one on the member's card, with the longer end date; the merge's question names both numbers before (`core/contact-merge-member-id.md`).
 - Not built: asking for the member number at the checkout, or giving the days to the contact on file with one press.
 
 Related: docs/memory/commerce/membership-by-member-number.md, docs/memory/commerce/guest-becomes-member-hunt.md, docs/memory/core/contact-merge-member-id.md
