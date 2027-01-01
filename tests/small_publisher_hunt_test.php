@@ -42,6 +42,23 @@ function test_publisher_every_product_block_and_feed_reads_the_number_as_the_sho
 	pg_assert_contains("\$product_gtin = pg_product_feed_gtin(\$product['gtin'])", pg_test_read_source($root . 'get_page.php'), 'the classic page\'s feed');
 }
 
+// A pre-order whose limit is reached cannot be ordered: the product page says
+// "The pre-order is full", and so do its Product block and the page's feed.
+function test_publisher_full_preorder_is_not_offered_to_search_engines()
+{
+	$today = pg_preorder_today();
+	$day = date('Y-m-d', strtotime($today . ' +20 days'));
+	$book = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'preorder' => '1', 'preorder_date' => $day);
+
+	pg_assert_same(array('availability' => 'https://schema.org/OutOfStock'), pg_product_jsonld_stock($book, $today, true));
+	pg_assert_same('https://schema.org/PreOrder', pg_product_jsonld_stock($book, $today, false)['availability']);
+	pg_assert_same('<g:availability>out of stock</g:availability>', _pg_product_rss_stock_xml($book, $today, true));
+	pg_assert_contains('<g:availability>preorder</g:availability>', _pg_product_rss_stock_xml($book, $today, false));
+	pg_assert_contains('pg_preorder_full(', pg_test_function_source('pg_product_jsonld_stock'), 'left out, the limit is asked');
+	pg_assert_contains('pg_preorder_full(', pg_test_function_source('_pg_product_rss_stock_xml'), 'left out, the limit is asked');
+	pg_assert_contains("'preorder_limit' => 0, 'preorder_product_id' => 0", pg_test_function_source('get_catalog_item_from_url'), 'the classic page hands the limit on');
+}
+
 // The feed of a classic catalog page names a pre-order and its day, as the
 // designed page's and the shopping feed do.
 function test_publisher_classic_page_feed_names_a_preorder()
