@@ -1,6 +1,6 @@
 ---
 name: large-shop-new-year-hunt
-description: Bug hunt of a large shop over the queries of the new year (PR #24136): the code of 29 December 2026 beside that of 1 January 2027 on one database; what was slow or failed and is fixed, what reads clean, what was left
+description: Bug hunt of a large shop (PR #24136), the code of 29 December 2026 beside 1 January 2027: what was slow or failed and is fixed, what reads clean, what was left
 module: order_line_apart, pack_line_state, privacy_names_left, subscription_folder_access
 ---
 
