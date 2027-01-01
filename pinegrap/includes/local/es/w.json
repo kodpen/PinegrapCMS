@@ -1364,7 +1364,7 @@
     "Wells, classrooms, meals, clinics and relief, and the teams who run them.": "Pozos, aulas, comidas, clínicas y ayuda de emergencia, y los equipos que los llevan.",
     "Wells, rain tanks and filters that bring safe water within a short walk of home.": "Pozos, depósitos de lluvia y filtros que llevan agua segura a poca distancia a pie de casa.",
     "Went freelance": "Empecé como autónomo",
-    "Went through {var:1} item{suffix:1}: {var:2} done, {var:3} failed.": "Se recorrieron {var:1} elementos: {var:2} hechos, {var:3} fallidos.",
+    "Went through {var:1} item{suffix:1}: {var:2} done, {var:3} failed.": "Elementos recorridos: {var:1}; hechos: {var:2}; fallidos: {var:3}.",
     "Were some orders invoiced elsewhere?": "¿Se facturaron algunos pedidos en otro lugar?",
     "West African CFA Franc": "Franco CFA de África Occidental",
     "Western European languages": "Lenguas de Europa occidental",

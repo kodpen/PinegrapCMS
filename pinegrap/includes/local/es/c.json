@@ -1685,7 +1685,7 @@
     "Check mark": "Marca de verificación",
     "Check of the text": "Comprobación del texto",
     "Check out": "Registrar salida",
-    "Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left": "Comprobar que al certificado de {var:1} le queden al menos {var:2} días",
+    "Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left": "Comprobar que al certificado de {var:1} le quede al menos este número de días: {var:2}",
     "Check that the whole address from the e-mail was opened, or ask for a new link.": "Compruebe que se abrió la dirección completa del correo, o pida un enlace nuevo.",
     "Check that the whole address from the e-mail was opened, or ask the programme's managers for a new link.": "Compruebe que se abrió la dirección completa del correo, o pida un enlace nuevo a los responsables del programa.",
     "Check that the whole address from the message was opened, or ask for a new link.": "Compruebe que se abrió la dirección completa del mensaje, o pida un enlace nuevo.",

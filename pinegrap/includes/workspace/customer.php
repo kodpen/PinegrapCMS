@@ -636,7 +636,7 @@ function ws_customer_js_strings()
         'cust_roadmap_empty' => lang('Empty roadmap'),
         'cust_roadmap_copy'  => lang('Copy one of my plans'),
         'cust_roadmap_templates' => lang('Team templates'),
-        'cust_template_meta' => lang('{1} steps · {2}'),
+        'cust_template_meta' => ws_js_template('{var:1} step{suffix:1} · {var:2}', 2),
         'cust_template_delete' => lang('Delete the template'),
         'cust_template_delete_ask' => lang('Delete the template "{1}"? It is removed for the whole team; the roadmaps made from it stay.'),
         'cust_template_all' => lang('Show all ({1})'),
