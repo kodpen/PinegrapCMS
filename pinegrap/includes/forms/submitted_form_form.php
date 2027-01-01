@@ -2183,7 +2183,8 @@ function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
 /**
  * Why the file posted for a file upload field is refused, naming the file
  * and, for an oversize one, the biggest single file the server accepts; ''
- * for a file that arrived whole and for an empty box.
+ * for a file that arrived whole and for an empty box. A file of no bytes is
+ * refused too.
  *
  * @param array $upload  one entry of $_FILES
  * @param int|null $file_max  bytes; null reads pg_upload_limits()
@@ -2194,8 +2195,14 @@ function pg_submitted_form_upload_refusal($upload, $file_max = null)
     $error = (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE);
     $name = (string) ($upload['name'] ?? '');
 
-    if (($error === UPLOAD_ERR_OK) || ($error === UPLOAD_ERR_NO_FILE)) {
+    if ($error === UPLOAD_ERR_NO_FILE) {
         return '';
+    }
+
+    if ($error === UPLOAD_ERR_OK) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_empty.php');
+
+        return pg_form_upload_empty_refusal($upload);
     }
 
     if (in_array($error, array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true)) {

@@ -12,6 +12,7 @@ module: privacy_own_forms
 - The account (`includes/fn/privacy_own_forms.php`). `pg_privacy_member_accounts()`: an account that has no right to form records (User role, `user_manage_forms` no: `validate_forms_access()`) and never had one cannot have entered a record in the panel. What it sent without a contact is its own.
 - "Never had": no audit trail line of the account shows a role above User or the forms right on either side, and it is not the last editor of somebody else's record (its form editor apart). The second is for rights taken away before the trail began (2026.11.0) or trimmed from it. Rights older than both are not known.
 - A record naming a contact is that contact's, as before.
+- One sent or saved for somebody else can have no contact: a form saved for later, and one whose address had used up its day (`waf/form-limit-mail-held.md`). There the first name answered decides, against the account's contact (`pg_privacy_forms_for_another()`): the other person stands under "Who is meant?" and the record goes only with them. Before, erasing a parent's account deleted it with the files, and nobody was told.
 
 ## And an account that is or was staff?
 - Architect (2026-12-24): not decided for them. Their submissions without contact and address are counted (`pg_privacy_unsure_forms()`), named with a link to Submissions searched for the user name, and never erased by themselves.
