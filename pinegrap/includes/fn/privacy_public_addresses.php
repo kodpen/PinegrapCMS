@@ -253,6 +253,7 @@ function pg_privacy_coming_labels()
         'subscriptions' => lang('Subscription: it ends'),
         'bookings_now'  => lang('Booking under way: it stays without the name and the phone number, so settle first what the person still has to bring back'),
         'bookings_refund' => lang('Booking whose deposit waits for a refund: refund it first, afterwards nobody can tell whose money it is'),
+        'counter_goods' => lang('Goods sold at the counter and not handed over yet: afterwards nobody can tell whose they are, so hand them over or refund them first'),
         'visits'        => lang('Customer visits: they stay on the calendar, without the customer'),
         'invoice_repeats' => lang('Repeating invoice: it stops'),
     );
@@ -324,7 +325,8 @@ function pg_privacy_coming_label($kind)
 
 /**
  * The person's own orders with goods that still have to be sent, a product
- * sold on pre-order among them.
+ * sold on pre-order among them, and their counter sales with goods that wait
+ * to be handed over.
  *
  * @param array $scope  see pg_privacy_erase_scope()
  * @param int   $now
@@ -333,12 +335,14 @@ function pg_privacy_coming_label($kind)
 function pg_privacy_coming_orders(array $scope, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
 
     $coming = array();
 
     foreach (array_chunk($scope['order_ids'], 500) as $ids) {
         $orders = array();
         $lines = array();
+        $counter = array();
 
         foreach ((array) db_items("SELECT id, order_number FROM orders WHERE status NOT IN ('incomplete', 'cancelled', 'canceled') AND " . _pg_privacy_export_in('id', $ids) . " ORDER BY id") as $row) {
             $orders[(int) $row['id']] = (int) $row['order_number'];
@@ -348,8 +352,15 @@ function pg_privacy_coming_orders(array $scope, $now)
             $lines[(int) $row['order_id']][] = (int) $row['id'];
         }
 
-        $orders = array_intersect_key($orders, $lines);
-        $coming = array_merge($coming, pg_privacy_coming_orders_of($orders, $lines, $orders ? pg_orders_units_to_send(array_keys($orders), $now) : array()));
+        foreach ($orders ? (array) db_items("SELECT order_items.id, order_items.order_id FROM order_items INNER JOIN orders ON orders.id = order_items.order_id
+            WHERE " . pg_counter_line_waits_sql() . " AND " . _pg_privacy_export_in('order_items.order_id', array_keys($orders))) : array() as $row) {
+            $counter[(int) $row['order_id']][] = (int) $row['id'];
+        }
+
+        $orders = array_intersect_key($orders, $lines + $counter);
+        $units = $orders ? pg_orders_units_to_send(array_keys($orders), $now) : array();
+        $coming = array_merge($coming, pg_privacy_coming_orders_of(array_intersect_key($orders, $lines), $lines, $units),
+            pg_privacy_coming_orders_of(array_intersect_key($orders, $counter), $counter, $units, 'counter_goods'));
     }
 
     return $coming;
@@ -359,11 +370,12 @@ function pg_privacy_coming_orders(array $scope, $now)
  * The rows of pg_privacy_coming_orders(). Pure.
  *
  * @param array $orders  order id => order number
- * @param array $lines   order id => ids of its lines that go to an address
+ * @param array $lines   order id => ids of its lines that are counted
  * @param array $units   pg_orders_units_to_send() of these orders
+ * @param string $kind   orders | counter_goods
  * @return array[]
  */
-function pg_privacy_coming_orders_of(array $orders, array $lines, array $units)
+function pg_privacy_coming_orders_of(array $orders, array $lines, array $units, $kind = 'orders')
 {
     $coming = array();
 
@@ -371,7 +383,7 @@ function pg_privacy_coming_orders_of(array $orders, array $lines, array $units)
         $left = array_sum(array_column(array_intersect_key($units[$order_id] ?? array(), array_flip($lines[$order_id] ?? array())), 'to_send'));
 
         if ($left > 0) {
-            $coming[] = array('kind' => 'orders', 'text' => '#' . $number, 'count' => $left, 'url' => 'view_order.php?id=' . $order_id);
+            $coming[] = array('kind' => $kind, 'text' => '#' . $number, 'count' => $left, 'url' => 'view_order.php?id=' . $order_id);
         }
     }
 

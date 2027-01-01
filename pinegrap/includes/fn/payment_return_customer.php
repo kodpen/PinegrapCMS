@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param mixed $mode     the request's mode parameter
  * @param int   $order_id the session's order
- * @return array|null user_id ('' for a guest's order) and contact_id (0 when
+ * @return array|null user_id ('' for a guest's order, or one whose account is gone) and contact_id (0 when
  *                    neither the order's nor the account's contact exists);
  *                    null when the request is no payment return
  */
@@ -44,7 +44,8 @@ function pg_payment_return_customer($mode, $order_id)
         return null;
     }
 
-    $user_id = (int) $order['user_id'];
+    // An account deleted during the payment leaves a guest's order.
+    $user_id = ((int) $order['user_id'] > 0) ? (int) db_value("SELECT user_id FROM user WHERE user_id = '" . (int) $order['user_id'] . "'") : 0;
     $contact_id = (int) db_value("SELECT id FROM contacts WHERE id = '" . (int) $order['contact_id'] . "'");
 
     // The order's contact was deleted during the payment: the account's own.

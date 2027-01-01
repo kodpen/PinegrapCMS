@@ -16760,6 +16760,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
         return false;
     }
 
+    // A contact deleted while the order was cancelled: the sale has a buyer
+    // again, for its invoice and for what is given back below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+    pg_order_contact_there($order_id);
+
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
 
     // An invoice returned in full is no invoice of a sale that stands.
