@@ -7,7 +7,7 @@ description: Announcing webhook events: pg_announce() from any screen, contact h
 - `pg_announce('<event>', array(...))` (`includes/fn/events.php`, loaded everywhere): it hands the event to the Workspace (`pg_event_record()`, only for the names in `pg_event_workspace_events()`) and queues it for the subscribers (`api_webhook_enqueue($event, $data, true)`). With no subscription listening to the event it returns before the Workspace's files are read (50 MB; #22989).
 - One door: no product file but `pg_announce()` calls `api_webhook_enqueue()`; quiet callers pass `array('listeners' => false)` (`api-announce-door.md`).
 - A model that writes under a lock or in a transaction announces after COMMIT and the lock (`pg_return_create()`); a status set before an outside call that may undo it (a refund before the payment service answers) is announced where the outcome stands, not by the move (commerce/order-returns-events.md).
-- A new contact: `pg_announce_contact_created($id)`, which reads the e-mail address back unless it is passed second. Contacts put into or taken out of a contact group: `pg_announce_contact_group_members()`, one event per change, none when nobody moved.
+- A new contact: `pg_announce_contact_created($id)`, which reads the e-mail address back unless it is passed second. Contacts put into or taken out of a group: `pg_announce_contact_group_members()`, one event per change that moved somebody.
 
 ## What must the event name be?
 - A key of `api_webhook_events()` (`includes/api/outbound/webhooks.php`): an unknown name is dropped without a word (`api_webhook_event_is_valid()`). A module adds its own events through its seam; the core list wins a name it already has, so a module cannot redefine `order.created`.
