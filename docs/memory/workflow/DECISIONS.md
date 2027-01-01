@@ -1359,6 +1359,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-495.md: How does a refund name its lines on a site with the ERP off? (architect, 2026-12-31, issue #23931)
 - decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
 - decisions-made-product-497.md: When does the earlier product's folder close once a subscription is changed to another product? (owner, 2027-01-01, agent channel poll, message 14076)
+- decisions-made-product-498.md: Is an invoice sent with a lira rate fixed by hand long ago? (owner, 2027-01-01, agent channel message 14442)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -2640,6 +2641,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
 - core/contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it
+- core/contact-merge-member-id.md: Which member number stays when contacts are merged (that of the contact made first, the decision and its limit), and how the question of Merge Selected and Merge names it
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
 - core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed
 - core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
