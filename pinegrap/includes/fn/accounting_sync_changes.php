@@ -370,6 +370,8 @@ function pg_accounting_sync_sale_taken_back(array $context, array $row, array $o
     }
 
     if ($service === 'quickbooks') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_quickbooks.php');
+
         $undone = pg_accounting_sync_quickbooks_void($context, 'SalesReceipt', $remote_id, pg_accounting_sync_key($row, 'void-' . $remote_id));
 
         // 610: QuickBooks has no such record any more.
