@@ -24,7 +24,6 @@ module: assistant_panel
 - What the assistant is told of a written row leaves its words out (`ws_bulk_work_told_groups()`).
 
 ## What was left?
-- A chain's card loses what its steps said when the page is loaded again: #23959.
 - A bulk change keeps ten sentences; more are not counted anywhere.
 - A sentence is kept in the language of who applied the change and read in it by everybody.
 - `GET /workspace/changes` gives no sentences: only the answer of a press does.
