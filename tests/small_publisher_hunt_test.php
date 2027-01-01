@@ -77,3 +77,34 @@ function test_publisher_classic_page_feed_names_a_preorder()
 	pg_assert_contains("_pg_product_rss_stock_xml(\$product, pg_preorder_today())", $classic);
 	pg_assert_contains("backorder\" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . \"", $classic, 'the columns are read with the product');
 }
+
+function _small_publisher_set_run()
+{
+	static $result = null;
+
+	if ($result === null) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/preorder_set_access_run.php') . ' 2>&1');
+		$parts = explode('@@RESULT@@', $output);
+		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+		if (!is_array($result) || (trim($parts[0]) !== '')) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+	}
+
+	return $result;
+}
+
+// Print and e-book in one set, the print on pre-order: the set has no day of
+// its own, and its file opens on the print's. Until then the receipt e-mail
+// does not say "Download now", and every place names the day.
+function test_publisher_set_file_names_the_day_of_the_print()
+{
+	$run = _small_publisher_set_run();
+	$opens = 'Opens on ' . $run['day'];
+
+	pg_assert_same(array('81' => '<p>Print and e-book: ' . $opens . '</p>'), $run['mail'], 'the receipt e-mail');
+	pg_assert_same(array('81' => '<p>Print and e-book: ' . $opens . '</p>'), $run['page'], 'the order page');
+	pg_assert_same($opens, $run['bought'][0]['opens'], 'My Account');
+	pg_assert_same(array(), $run['mail out'], 'a set whose print is out keeps its own message');
+}

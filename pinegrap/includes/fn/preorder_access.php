@@ -560,9 +560,11 @@ function pg_preorder_open_mail_body(array $data)
 
 /**
  * When a waiting access opens, in words: the day the product's running
- * pre-order names, which follows a day that was moved. Plain text.
+ * pre-order names, which follows a day that was moved; for a set, the day of
+ * the products inside it. Plain text.
  *
- * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  array  $product inventory, inventory_quantity and the columns of
+ *                         pg_preorder_select_sql()
  * @param  string $today
  * @return string
  */
@@ -605,10 +607,8 @@ function pg_preorder_receipt_messages($order_id)
             order_items.preorder_date AS sold_date,
             order_items.access_from,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -624,7 +624,7 @@ function pg_preorder_receipt_messages($order_id)
     $texts = array();
 
     foreach (pg_order_folder_access_held($lines, $returned) as $line) {
-        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && pg_preorder_active($line, $today));
+        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && (pg_preorder_active_date($line, $today) !== ''));
 
         // Returned before its day: neither the sentence nor the product's own.
         if ($sold && ((int) $line['quantity'] <= 0)) {
@@ -659,10 +659,8 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.quantity,
             products.id,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
