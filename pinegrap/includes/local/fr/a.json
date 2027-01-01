@@ -873,7 +873,7 @@
     "A customer came back when they ordered within 14 days of a reorder reminder; counted in the reminder's month, so the last two weeks are still open.": "Un client est revenu s’il a commandé dans les 14 jours suivant un rappel de réapprovisionnement ; compté dans le mois du rappel, les deux dernières semaines sont donc encore ouvertes.",
     "A customer cancelled a booking.": "Un client a annulé une réservation.",
     "A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them": "Un client a donné ou retiré un consentement : sur une page d’inscription, de compte ou de désabonnement, à la validation de commande, sur un formulaire, ou par un refus récupéré d’İYS (ni imports ni réponses aux cookies) ; GET /customers/{id}/consents les liste",
-    "A customer gives back what reached them: only the shop can say that units never left it.": "Un client rend ce qu'il a reçu : seule la boutique peut dire que des unités ne l'ont jamais quittée.",
+    "A customer gives back what reached them: only the shop can say that units never left it.": "Un client rend ce qu’il a reçu : seule la boutique peut dire que des unités ne l’ont jamais quittée.",
     "A customer has not ordered for {var:1} day{suffix:1}": "Un client n’a pas commandé depuis {var:1} jour{suffix:1}",
     "A customer is asked in the channel of the task: you cannot post in it.": "Un client est interrogé dans le canal de la tâche : vous ne pouvez pas y publier.",
     "A customer made a booking.": "Un client a fait une réservation.",
