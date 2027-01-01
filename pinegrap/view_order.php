@@ -2396,13 +2396,13 @@ if (!$_POST) {
             !$refund_refused || ((string) $liveform->get_field_value('refund_tell_buyer') === '1'),
             is_scalar($refund_typed_message) ? (string) $refund_typed_message : '',
             $liveform->check_field_error('refund_message'),
-            $refund_cards_text !== ''
+            ($refund_cards_text !== '') || ($refund_open['paid_back'] > 0)
         );
 
         // The booking whose deposit is refunded: only the whole amount cancels
         // the order, and the booking with it.
         $output_refund_booking = pg_booking_deposit_cancel_html(pg_booking_deposit_cancel_offer($id, $user, time()), 'payment_refund', time(),
-            ($refund_cards_text !== '') ? lang('Only when the refund cancels the order.') : lang('Only when the whole amount goes back, which cancels the order.'),
+            (($refund_cards_text !== '') || ($refund_open['paid_back'] > 0)) ? lang('Only when the refund cancels the order.') : lang('Only when the whole amount goes back, which cancels the order.'),
             !$refund_refused || ((string) $liveform->get_field_value('cancel_booking') === '1'));
 
         // What the modal asks for: an amount, or - with the ERP - the lines

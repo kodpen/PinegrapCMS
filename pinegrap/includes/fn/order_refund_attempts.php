@@ -1042,7 +1042,9 @@ function pg_refund_attempt_cancel_whole(array $attempt)
     $by_lines = pg_schema_has('order_refunds', 'notes')
         && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE (id = '" . (int) $attempt['order_refund_id'] . "') AND (notes LIKE '%lines:%')") > 0);
 
-    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'by_lines' => $by_lines ? array() : null), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+
+    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'paid_back' => pg_order_refund_open($order)['paid_back'], 'by_lines' => $by_lines ? array() : null), true)) {
         // Worded when it is written: in the buyer's language for their e-mail.
         process_order_cancellation((int) $order['id'], function () {
             return lang('The full amount was refunded.');

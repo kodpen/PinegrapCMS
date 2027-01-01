@@ -263,16 +263,16 @@ function pg_order_refund_plan($order_id, array $ask)
             }
 
             if ($cents === null) {
-                return $refuse('amount_mismatch', lang(array(
+                return $refuse('amount_mismatch', trim(lang(array(
                     'string' => 'The chosen lines come to {var:1}, and no more than that is given back for them. Nothing was refunded.',
-                    'vars'   => array(pg_order_money($order, $plan['cents'])))), 'amount');
+                    'vars'   => array(pg_order_money($order, $plan['cents'])))) . ' ' . pg_order_refund_paid_back_text($order, $open, false)), 'amount');
             }
 
             $plan['cents'] = $cents;
         } elseif (isset($ask['cents']) && ((int) $ask['cents'] !== $plan['cents'])) {
-            return $refuse('amount_mismatch', lang(array(
+            return $refuse('amount_mismatch', trim(lang(array(
                 'string' => 'The chosen lines come to {var:1} ({var:2} in hundredths), another amount than the one sent. Nothing was refunded.',
-                'vars'   => array(pg_order_money($order, $plan['cents']), $plan['cents']))), 'amount');
+                'vars'   => array(pg_order_money($order, $plan['cents']), $plan['cents']))) . ' ' . pg_order_refund_paid_back_text($order, $open, false)), 'amount');
         }
     } elseif (!isset($ask['cents'])) {
         return $refuse('amount_refused', lang('Please enter a valid amount.'), 'amount');
@@ -597,7 +597,7 @@ function pg_order_refund_attempt_paid(array $attempt, array $order, array $how)
     $order_id = (int) $order['id'];
     $details = pg_refund_attempt_details($attempt);
     $plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'unclear' => false, 'order' => $order, 'cents' => (int) $attempt['amount'],
-        'remaining' => pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order), 'driver' => (string) $attempt['payment_service'],
+        'remaining' => pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order), 'paid_back' => pg_order_refund_open($order)['paid_back'], 'driver' => (string) $attempt['payment_service'],
         'elsewhere' => pg_refund_elsewhere($order_id, (int) $attempt['amount']), 'by_lines' => null, 'source' => null, 'cards' => array(),
         'units' => $details['units'], 'put_stock_back' => $details['put_stock_back'], 'attempt' => $attempt, 'reference' => '', 'refunded_total' => 0, 'stock_put_back' => 0);
 

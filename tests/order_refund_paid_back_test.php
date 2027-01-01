@@ -126,3 +126,18 @@ function test_order_refund_paid_back_is_asked_by_every_reader()
 	pg_assert_contains('pg_order_refund_remaining(', pg_test_function_source('pg_refund_attempt_to_send_again'));
 	pg_assert_contains('$refund_remaining_cents = $refund_open[\'left\'];', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'));
 }
+
+// 119.85 paid: a refund of what is left beside 39.95 from the ERP card gives
+// the last of the money back. Chosen lines end the order only with its goods.
+function test_order_refund_paid_back_with_the_rest_cancels_the_order()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$run = pg_test_php_run(pg_test_function_source('pg_order_refund_all_back') . pg_test_function_source('pg_order_refund_cancels') . '
+		function pg_order_gift_card_owed($id) { return 0; }
+		function pg_order_refund_goods_left($plan, $noted) { return $plan["goods"]; }
+		$is = function ($cents, $paid_back, $by_lines = null, $goods = false) { return pg_order_refund_cancels(array("order" => array("id" => 5, "status" => "complete", "total" => 11985, "refunded_amount" => 0), "cents" => $cents, "paid_back" => $paid_back, "by_lines" => $by_lines, "goods" => $goods)); };
+		echo json_encode(array($is(7990, 3995), $is(7989, 3995), $is(7990, 3995, array(), true), $is(7990, 3995, array(), false), $is(11985, 0, array(), true), $is(0, 11985, array(), true)));');
+
+	pg_assert_same(array(true, false, false, true, true, false), $run);
+}
