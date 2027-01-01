@@ -1,6 +1,6 @@
 ---
-name: decisions-made-product-502
-description: Decisions made, product part 502 (2027-01-01): an import's record of which author is which account is kept as long as the account stands, so a later import's articles have their owner
+name: decisions-made-product-501
+description: Decisions made, product part 501 (2027-01-01): an import's record of which author is which account is kept as long as the account stands, so a later import's articles have their owner
 ---
 
 ## Where are the rules and the earlier parts?
@@ -13,4 +13,4 @@ description: Decisions made, product part 502 (2027-01-01): an import's record o
 - Architect (2027-01-01, message 14672): the record goes with the account, at its deletion and at an erasure, and the clean-up takes one whose account is gone. Contacts, products and redirects go at 30 days as before. An account is never matched by its e-mail address. No schema change.
 - Running sites: the content import comes with 2026.11.0, so nothing changes for them.
 
-Related: docs/memory/platform/import-skipped-rows.md, docs/memory/core/erasure-imports.md
+Related: docs/memory/platform/import-author-row-kept.md, docs/memory/core/erasure-imports.md

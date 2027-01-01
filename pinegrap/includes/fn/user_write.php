@@ -826,6 +826,12 @@ function pg_user_delete($user_id, $editor_id = 0)
 
     db("DELETE FROM users_messages_xref WHERE user_id = '" . $user_id . "'");
 
+    // An import knows an author by this row: a later account given the same
+    // id must not own the articles of the next upload.
+    if (pg_schema_has('import_items', 'kind')) {
+        db("DELETE FROM import_items WHERE kind = 'user' AND item_id = '" . $user_id . "'");
+    }
+
     // A person's saved replies are theirs alone.
     if (pg_schema_has('ws_saved_replies')) {
         db("DELETE FROM ws_saved_replies WHERE user_id = '" . $user_id . "'");

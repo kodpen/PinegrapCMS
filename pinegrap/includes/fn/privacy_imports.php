@@ -369,11 +369,15 @@ function pg_privacy_import_files_kept()
 
 /**
  * The erasure's step for import_items: each source key becomes its hash on
- * the row itself.
+ * the row itself, until the import's 30 days are over. An author's row kept
+ * past them for the account goes at once.
  */
 function _pg_privacy_erase_apply_import_items($where, array $fields, array $scope, $name)
 {
     foreach (array_chunk($scope['import_item_ids'], 200) as $ids) {
+        db("DELETE FROM import_items WHERE kind = 'user' AND " . _pg_privacy_export_in('id', $ids) . "
+            AND import_id IN (SELECT id FROM imports WHERE finished_at > 0 AND finished_at < " . (time() - (PG_IMPORT_UNDO_DAYS * 86400)) . ")");
+
         foreach ((array) db_items("SELECT id, source_key FROM import_items WHERE " . _pg_privacy_export_in('id', $ids)) as $row) {
             // Hashed by an earlier run of the same erasure.
             if (strncmp((string) $row['source_key'], PG_IMPORT_ERASED_PREFIX, strlen(PG_IMPORT_ERASED_PREFIX)) === 0) {

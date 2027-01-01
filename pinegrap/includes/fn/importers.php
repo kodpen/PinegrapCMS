@@ -1923,7 +1923,8 @@ function pg_import_undo_files_ahead($ahead, $seconds)
  * address, a product's SKU, a link's name), and a contact's key holds an
  * address. A record, page, file or comment is known by its key alone, so its
  * row stays: without it a later upload of the same export made all of them
- * a second time. Pure.
+ * a second time. An author's row stays while its account stands
+ * (pg_import_sweep_sql()). Pure.
  *
  * @return string[]
  */
@@ -1932,9 +1933,20 @@ function pg_import_swept_kinds()
     return array('contact', 'product', 'redirect', 'user');
 }
 
+/**
+ * The statement that takes an old import's swept rows, so many a tick. An
+ * author's row stays while the account it names is on the site and was not
+ * erased (an erasure leaves a hash for its key): the articles of a later
+ * upload find their owner by it. Pure.
+ *
+ * @param int $import_id
+ * @return string
+ */
 function pg_import_sweep_sql($import_id)
 {
-    return "DELETE FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind IN ('" . implode("','", pg_import_swept_kinds()) . "') LIMIT 5000";
+    return "DELETE FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind IN ('" . implode("','", pg_import_swept_kinds()) . "')
+        AND (kind <> 'user' OR source_key LIKE 'erased:%' OR NOT EXISTS (SELECT 1 FROM user WHERE user.user_id = import_items.item_id))
+        LIMIT 5000";
 }
 
 /**

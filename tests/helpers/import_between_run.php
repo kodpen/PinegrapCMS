@@ -196,4 +196,27 @@ foreach (array('record', 'page', 'file', 'comment', 'contact', 'product', 'redir
 db(str_replace(' LIMIT 5000', '', pg_import_sweep_sql(20)));
 $out['kept_kinds'] = db_values("SELECT kind FROM import_items WHERE import_id = 20 ORDER BY id");
 
+// ---- The authors' rows after 30 days: who still has an account ----
+db("INSERT INTO imports VALUES (21, 'squarespace', 'x.xml', 'done', '', '', '', '', 1, $old, $old, $old)");
+db("INSERT INTO imports VALUES (22, 'squarespace', 'y.xml', 'running', '', '', '', '', 1, $old, $old, 0)");
+db("INSERT INTO user (user_id, user_contact) VALUES (601, 0), (603, 0), (605, 0)");
+db("INSERT INTO import_items VALUES (NULL, 21, 'user', 601, 'old.test:author:ada'), (NULL, 21, 'user', 602, 'old.test:author:gone'), (NULL, 21, 'user', 603, 'erased:" . str_repeat('a', 64) . "'), (NULL, 21, 'contact', 601, 'wix:line:1'), (NULL, 20, 'user', 605, 'other.test:author:eve')");
+db(str_replace(' LIMIT 5000', '', pg_import_sweep_sql(21)));
+$out['kept_authors'] = db_values("SELECT source_key FROM import_items WHERE import_id = 21 ORDER BY id");
+$out['sweep_limit'] = substr(pg_import_sweep_sql(21), -11);
+
+require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+$related = pg_import_related_ids(pg_import_get(22));
+
+foreach (array('ada', 'gone', 'eve') as $login) {
+    $item = array('kind' => 'record', 'source_key' => 'old.test:post:9', 'data' => array('author' => array('login' => $login)));
+    $out['author_of'][$login] = array(pg_import_record_author_id($item, $related), pg_import_record_ownerless($item, $related));
+}
+
+// ---- The account deleted: the statement of pg_user_delete() ----
+preg_match('/db\(("DELETE FROM import_items .*?)\);/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), $forget);
+$user_id = 601;
+db(eval('return ' . $forget[1] . ';'));
+$out['after_delete'] = array_map('intval', db_values("SELECT item_id FROM import_items WHERE kind = 'user' ORDER BY id"));
+
 echo json_encode($out);

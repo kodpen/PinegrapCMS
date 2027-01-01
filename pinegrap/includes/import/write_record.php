@@ -645,7 +645,7 @@ function pg_import_record_author_id($item, $related)
 /**
  * Whether a post names its author and no account these imports made for them
  * is known, so that its record belongs to nobody: the row that leads to the
- * account goes 30 days after its import (pg_import_swept_kinds()).
+ * account goes with the account (pg_import_sweep_sql()).
  *
  * @param array $item
  * @param int[] $related
