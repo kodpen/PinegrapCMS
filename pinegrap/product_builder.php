@@ -8514,6 +8514,13 @@ function pg_pb_update_product($product_id)
             $stock_kept = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
             $product['inventory_quantity'] = (string) $stock_kept;
         }
+
+        // One box up and another down by as much or more: a transfer typed
+        // as two figures, which the total below does not show.
+        if ($stock_applied['raised'] && ((int) $stock_applied['total'] <= (int) $stock_applied['total_before']) && $stock_was && ((string) $stock_was['inventory'] === '1')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+            $product['inventory_quantity'] = (string) pg_stock_moved_between($product_id, $stock_applied['total_before']);
+        }
     }
 
     // The shelf addresses the stock card drew (a bundle has none): a box

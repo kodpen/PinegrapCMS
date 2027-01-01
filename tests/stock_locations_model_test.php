@@ -176,3 +176,22 @@ function test_product_delete_forgets_stock_rows()
 	pg_assert_contains("pg_schema_has('product_stock')", $delete, 'guarded for a site before the upgrade');
 	pg_assert_contains("DELETE FROM product_stock WHERE product_id = '\$product_id'", $delete);
 }
+
+// Who a move is written for when the writer names nobody. Each case is a
+// process of its own, as the signed-in person is a constant.
+function test_stock_locations_move_names_who_made_it()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
+	preg_match('/^function pg_stock_moved_by\(.*?^}/ms', $source, $found);
+	$who = function ($setup) use ($found) {
+		return trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($setup . ($found[0] ?? '') . ' echo pg_stock_moved_by();') . ' 2>&1'));
+	};
+	$app = "define('PG_API_ENTRY', true); function api_current_app() { return array('owner' => array('id' => '5')); } ";
+
+	pg_assert_same('7', $who("define('USER_ID', 7); "), 'the person signed in');
+	pg_assert_same('0', $who(''), 'a guest or a job');
+	pg_assert_same('5', $who($app), 'the owner of the application');
+	pg_assert_same('0', $who($app . "function pg_buyer() { return array('named' => true, 'id' => 0); } "), 'a shop front\'s guest is not the owner');
+	pg_assert_same('9', $who($app . "function pg_buyer() { return array('named' => true, 'id' => 9); } "), 'nor is its customer');
+	pg_assert_contains(': pg_stock_moved_by();', $source, 'the writer asks it');
+}

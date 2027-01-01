@@ -752,12 +752,37 @@ function pg_stock_closed_forgotten_text()
 }
 
 /**
+ * Who a stock move is written for when its writer names nobody: the person
+ * signed in, over the API the owner of the application, as in the audit trail
+ * (pg_audit_actor()) and for a transfer. A shopper's own call through a shop
+ * front is the shopper's, never the owner's; 0 for a guest or a job.
+ *
+ * @return int
+ */
+function pg_stock_moved_by()
+{
+    $buyer = function_exists('pg_buyer') ? pg_buyer() : array('named' => false);
+
+    if (!empty($buyer['named'])) {
+        return (int) $buyer['id'];
+    }
+
+    if (defined('USER_ID') && ((int) USER_ID > 0)) {
+        return (int) USER_ID;
+    }
+
+    $app = (defined('PG_API_ENTRY') && function_exists('api_current_app')) ? api_current_app() : null;
+
+    return is_array($app) ? (int) ($app['owner']['id'] ?? ($app['owner_user_id'] ?? 0)) : 0;
+}
+
+/**
  * Change a product's stock at one location by $delta: the guarded row
  * update, the move, then the sum into products.inventory_quantity, in one
  * transaction. Without locations the product's total is changed by the
  * same guarded shape and no move is written.
  *
- * Options: user_id (default USER_ID), note, transaction (false when the
+ * Options: user_id (default pg_stock_moved_by()), note, transaction (false when the
  * caller holds one, as a transfer's two changes do), sells (the units go to
  * an order whatever the reason: none from a location closed to sale).
  *
@@ -893,7 +918,7 @@ function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', 
 
     $user_id = isset($options['user_id'])
         ? (int) $options['user_id']
-        : (defined('USER_ID') ? (int) USER_ID : 0);
+        : pg_stock_moved_by();
 
     db_q(
         "INSERT INTO stock_moves (product_id, location_id, delta, quantity_after, reason, ref, note, user_id, created_at)

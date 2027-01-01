@@ -1227,6 +1227,7 @@ if (!$_POST) {
                     // MySQL counts a row here only when a column took another
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
+                    $row_raised = false;
 
                     pg_products_on_behalf_untax(array($product_id));
 
@@ -1250,7 +1251,7 @@ if (!$_POST) {
                     }
 
                     if ($stock_locations && ($stock_positions || ($row_quantity !== null))) {
-                        pg_stock_import_write($product_id, $row_stock, $row_quantity);
+                        $row_raised = pg_stock_import_write($product_id, $row_stock, $row_quantity);
                     }
 
                     if ($row_bins && !pg_bundle_ids_among(array((int) $product_id))) {
@@ -1318,7 +1319,7 @@ if (!$_POST) {
                     // A higher count is goods that came in: the orders that
                     // already wait take their units first.
                     pg_product_run_commit($run, $run_kept, $product_id,
-                        ($stock_before && ((string) $stock_before['inventory'] === '1')) ? $stock_before['inventory_quantity'] : null, $row_changed);
+                        ($stock_before && ((string) $stock_before['inventory'] === '1')) ? $stock_before['inventory_quantity'] : null, $row_changed, $row_raised);
 
                 // A product an earlier row of this file created is not one the
                 // shop had: the row says so.
