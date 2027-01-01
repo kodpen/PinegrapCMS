@@ -316,6 +316,7 @@
 - import-undone-products.md: Content import: products of an undone import lie in the Recycle Bin and give their SKU, barcode and address to the same item of the next import; a product a person deleted keeps them and is named
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
+- import-woocommerce-any-value.md: WooCommerce import: a variation with an empty attribute ("Any size") becomes one variant for each value the parent lists; which row wins, codes and source keys, limit, stock [decision: here]
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
 - import-woocommerce-stock.md: WooCommerce import: a stock count with a part of a unit is rounded down and a negative one is 0, each named in the product's report line
 - import-woocommerce-type-and-sale.md: WooCommerce import: the Type cell's virtual and downloadable flags, and a sale price counted only on its Date sale price starts/ends days (#13340)
