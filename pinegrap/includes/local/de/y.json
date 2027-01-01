@@ -446,6 +446,7 @@
     "You cannot see that table.": "Sie können diese Tabelle nicht sehen.",
     "You cannot see this message.": "Sie können diese Nachricht nicht sehen.",
     "You cannot send from this mailbox.": "Sie können aus diesem Postfach nicht senden.",
+    "You cannot send from this mailbox; GET /workspace/mail/mailboxes (the tool workspace_mail_mailboxes_list) lists the ones you may send from.": "Sie können aus diesem Postfach nicht senden; GET /workspace/mail/mailboxes (das Werkzeug workspace_mail_mailboxes_list) listet die Postfächer auf, aus denen Sie senden dürfen.",
     "You cannot set the automations of this board.": "Sie können die Automatisierungen dieses Boards nicht festlegen.",
     "You cannot write in that channel.": "Sie können in diesem Kanal nicht schreiben.",
     "You cannot write in this channel.": "Sie können in diesem Kanal nicht schreiben.",

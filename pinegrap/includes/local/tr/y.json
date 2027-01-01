@@ -446,6 +446,7 @@
     "You cannot see that table.": "O tabloyu göremezsiniz.",
     "You cannot see this message.": "Bu mesajı göremezsiniz.",
     "You cannot send from this mailbox.": "Bu posta kutusundan gönderemezsiniz.",
+    "You cannot send from this mailbox; GET /workspace/mail/mailboxes (the tool workspace_mail_mailboxes_list) lists the ones you may send from.": "Bu posta kutusundan gönderemezsiniz; GET /workspace/mail/mailboxes (workspace_mail_mailboxes_list aracı) gönderebileceğiniz kutuları listeler.",
     "You cannot set the automations of this board.": "Bu panonun otomasyonlarını ayarlayamazsınız.",
     "You cannot write in that channel.": "O kanala yazamazsınız.",
     "You cannot write in this channel.": "Bu kanala yazamazsınız.",

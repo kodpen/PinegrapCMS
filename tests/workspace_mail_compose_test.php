@@ -133,7 +133,7 @@ function test_workspace_mail_compose_who_may_send()
 
 	$check = workspace_mail_compose_test_source('includes/workspace/mail_send.php');
 	pg_assert_contains("\$check = ws_mail_send_check(\$viewer, \$mail);", $check, 'ws_mail_send() checks first');
-	pg_assert_contains("foreach (ws_mail_send_boxes(\$viewer) as \$entry) {", $check, 'the box comes from the person\'s boxes');
+	pg_assert_contains("\$entries = ws_mail_send_boxes(\$viewer);\n\n        foreach (\$entries as \$entry) {", $check, 'the box comes from the person\'s boxes');
 
 	pg_assert_true(strpos(workspace_mail_compose_test_source('includes/workspace/mcp.php'), 'ws_mail_new') === false, 'no MCP tool');
 }

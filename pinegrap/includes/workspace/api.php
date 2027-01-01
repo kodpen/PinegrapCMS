@@ -551,6 +551,7 @@ function ws_openapi_objects()
         'WorkspaceMailMissed'       => 'ws_api_mail_missed_schema',
         'WorkspaceFileContent'      => 'ws_api_file_content_schema',
         'WorkspaceOfficeFile'       => 'ws_api_office_file_schema',
+        'WorkspaceMailbox'          => 'ws_api_mail_mailbox_schema',
         'WorkspaceMailDraft'        => 'ws_api_mail_draft_schema',
         'WorkspaceMailAway'         => 'ws_api_mail_away_schema',
         'WorkspaceMailBlock'        => 'ws_api_mail_block_schema',

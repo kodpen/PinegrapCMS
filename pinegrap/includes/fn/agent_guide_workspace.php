@@ -52,11 +52,11 @@ function pg_agent_guide_workspace_sections() {
 				'Follow a channel: {tool:workspace.messages.list} with since_id the last id read.',
 				'Find anything: {tool:workspace.search}.',
 				'Write a message: {tool:workspace.messages.create}; a task: {tool:workspace.tasks.create}, a note on it: {tool:workspace.tasks.notes.create}, done: {tool:workspace.tasks.complete}.',
-				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Its recipes: workspace/<name>, listed in start.',
+				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task. Recipes: workspace/<name>, listed in start.',
 				'Ask people to decide: {tool:workspace.approvals.create}.',
-				'E-mail: {tool:workspace.mail_messages.send}, or when refused a draft: {tool:workspace.mail_drafts.create}.',
-				'A row in a table: {tool:workspace.table_rows.create}; read the columns first with {tool:workspace.tables.get}.',
-				'Draw a chart or picture: read {tool:workspace.canvas.guide} first, then {tool:workspace.channels.canvases.create}. A live HTML page: {tool:workspace.channels.pages.create}.'
+				'E-mail: {tool:workspace.mail_messages.send}, if refused a draft: {tool:workspace.mail_drafts.create}; box_id: {tool:workspace.mail_mailboxes.list}.',
+				'Table row: {tool:workspace.table_rows.create}; columns first: {tool:workspace.tables.get}.',
+				'Draw a chart or picture: {tool:workspace.canvas.guide}, then {tool:workspace.channels.canvases.create}. Live HTML page: {tool:workspace.channels.pages.create}.'
 			)
 		),
 
