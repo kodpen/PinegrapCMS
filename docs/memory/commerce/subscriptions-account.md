@@ -19,11 +19,11 @@ module: subscriptions_account
 
 ## How does cancel at period end work? (#3183: no proration)
 - Cancel moves the row to `cancelled` at once and keeps `next_charge_at`; a cancelled row is never due (`pg_subscription_renewal_due_sql()`), so nothing is charged again. The stored card is forgotten (`subscription_cancel`) unless another live row is charged to it (`subscriptions-iyzico-replaced-card.md`); a refusal is logged, the cancel stands.
-- `recurring_payment_job.php` runs `pg_subscription_cancelled_ends_run()` after the renewals: rows with `pg_subscription_cancelled_is_over()` (next_charge_at reached or 0, or cancelled while past_due: `retry_count` > 0) move to `ended`; `status_ended` after a cancel mails nothing.
+- `recurring_payment_job.php` runs `pg_subscription_cancelled_ends_run()` after the renewals: rows with `pg_subscription_cancelled_is_over()` (next_charge_at reached or 0, a skipped day reached (`subscriptions-skip-then-cancel.md`), or cancelled while past_due: `retry_count` > 0) move to `ended`; `status_ended` after a cancel mails nothing.
 - The question before a cancel says it ends when nothing paid is left (`pg_subscription_cancel_ends_now()`), else when the paid period ends.
 - Membership and folder days run out on their own; a folder without days closes with the subscription (`subscription-folder-access.md`).
 
-## Tested?
-- `tests/subscriptions_account_test.php` (stand-in io: ownership, moves, events, card, period end, forms).
+## Tests?
+- `tests/subscriptions_account_test.php`.
 
 Related: commerce/subscriptions.md, commerce/subscriptions-renewal.md, commerce/subscriptions-stripe.md, api/api-customer-subscriptions.md, commerce/subscriptions-decisions.md

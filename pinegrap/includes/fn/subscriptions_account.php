@@ -12,7 +12,8 @@
  *   cancel        an active, past_due or paused row, at the end of the
  *                 period already paid: the row is cancelled at once (no
  *                 charge is due for a cancelled row) and keeps
- *                 next_charge_at; the renewal job ends it on that date
+ *                 next_charge_at; the renewal job ends it when the paid
+ *                 period is over (pg_subscription_paid_until())
  *                 (pg_subscription_cancelled_ends_run()). No refund or
  *                 proration.
  *   update_card   a running row: the payment service's own card page
@@ -128,7 +129,8 @@ function pg_subscription_customer_action_check($row, $user_id, $action)
 }
 
 /**
- * Whether a cancelled row's paid period is over, so the renewal job ends it.
+ * Whether a cancelled row's paid period (pg_subscription_paid_until()) is
+ * over, so the renewal job ends it.
  * A row cancelled while past_due (retry_count above 0) or held
  * (next_charge_at 0) has no paid period left.
  *
@@ -142,16 +144,14 @@ function pg_subscription_cancelled_is_over($row, $now)
         return false;
     }
 
-    $next = (int) ($row['next_charge_at'] ?? 0);
-
-    return ($next <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
+    return (pg_subscription_paid_until($row) <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
 }
 
 /**
  * Whether a subscription cancelled now ends at the next run, as nothing of
  * it is paid for any more: a payment is due or being settled, or the charge
- * day went by while it was paused. Any other runs until its next charge day.
- * Pure.
+ * day went by while it was paused or after it was skipped. Any other runs
+ * until the end of the paid period. Pure.
  *
  * @param array    $row the row before the cancel
  * @param int|null $now null is the current time
@@ -385,9 +385,12 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
         return 0;
     }
 
-    $rows = (array) db_items("SELECT id, status, next_charge_at, retry_count FROM subscriptions
-        WHERE (status = 'cancelled') AND ((next_charge_at <= '" . e((int) $now) . "') OR (retry_count > 0))
-        ORDER BY id ASC
+    $rows = (array) db_items("SELECT s.id, s.status, s.next_charge_at, s.retry_count, s.created_at, s.period, " . pg_subscription_skip_facts_sql() . "
+        FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        WHERE (s.status = 'cancelled')
+            AND ((s.next_charge_at <= '" . e((int) $now) . "') OR (s.retry_count > 0) OR " . pg_subscription_skip_day_come_sql($now) . ")
+        ORDER BY s.id ASC
         LIMIT " . (int) $limit);
     $ended = 0;
 
