@@ -2869,6 +2869,7 @@
     "Pre-order in this order: {var:1}.": "Vorbestellung in dieser Bestellung: {var:1}.",
     "Pre-order note": "Vorbestellungshinweis",
     "Pre-order ships from (date)": "Vorbestellung versandbereit ab (Datum)",
+    "Pre-order, available from {var:1}": "Vorbestellung, verfügbar ab {var:1}",
     "Pre-order, ships from {var:1}": "Vorbestellung, Versand ab {var:1}",
     "Pre-ordered products and the day each is delivered from (empty without one)": "Vorbestellte Produkte und der Tag, ab dem jedes geliefert wird (leer, wenn es keine gibt)",
     "Pre-ordered so far: {var:1}.": "Bisher vorbestellt: {var:1}.",
