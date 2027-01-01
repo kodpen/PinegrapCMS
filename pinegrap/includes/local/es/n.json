@@ -4940,6 +4940,7 @@
     "Number of Notes": "Cantidad de notas",
     "Number of Payments": "Cantidad de pagos",
     "Number of Payments is required.": "Cantidad de pagos es obligatorio.",
+    "Number of Payments may not be 0. Leave it empty for no limit.": "Cantidad de pagos no puede ser 0. Déjelo vacío para que no haya límite.",
     "Number of Payments must be a whole number.": "Cantidad de pagos debe ser un número entero.",
     "Number of Payments requires a value from 1-99.": "Cantidad de pagos requiere un valor de 1 a 99.",
     "Number of Payments requires a value from 2-999.": "Cantidad de pagos requiere un valor de 2 a 999.",
