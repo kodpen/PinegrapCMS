@@ -6,7 +6,9 @@
  * proposal of its own that waits, a draft it made, a page it made. A new
  * article on the subject of one is refused, as one the site has is
  * (site_keeper_articles.php). A draft of somebody else stops nothing; the run
- * is told that it is there. The titles a run may be told stand here too.
+ * is told that it is there. A new post whose sources all stand under one post
+ * it wrote before is refused too, a published one included. The titles a run
+ * may be told stand here too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -75,10 +77,11 @@ function ws_keeper_change_words($change)
  * refused or took back is not among them, nor what the run itself still has
  * waiting: its corrected proposal takes that one's place.
  *
- * @param int $job_id the run that asks
- * @return array[] id, record_type, record_id, status, fields
+ * @param int  $job_id the run that asks
+ * @param bool $all    the published ones too
+ * @return array[] id, record_type, record_id, status, fields, complete (of a record)
  */
-function ws_keeper_own_unseen($job_id)
+function ws_keeper_own_unseen($job_id, $all = false)
 {
     $rows = (array) db_items("SELECT c.id, c.record_type, c.record_id, c.status, c.fields, f.id AS form_there, f.complete, p.page_folder FROM ws_ai_changes c
         INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
@@ -86,7 +89,7 @@ function ws_keeper_own_unseen($job_id)
         LEFT JOIN page p ON c.record_type = 'page_new' AND p.page_id = c.record_id
         WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND c.action = 'create' AND c.record_type IN ('record_new', 'page_new')
             AND (c.status = 'applied' OR (c.status IN ('pending', 'applying') AND c.assist_job_id <> '" . (int) $job_id . "'))
-            AND (c.record_type = 'page_new' OR c.status <> 'applied' OR f.complete = 0)
+            " . ($all ? '' : "AND (c.record_type = 'page_new' OR c.status <> 'applied' OR f.complete = 0)") . "
         ORDER BY c.id DESC LIMIT " . WS_KEEPER_TWINS_BACK);
     $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
 
@@ -160,6 +163,82 @@ function ws_keeper_own_twin_refused($job, $name, $args)
 
     return $made ? 'Not written: an earlier run of yours made ' . $record . ' on this subject. Go on with that one where it needs it, or choose another subject.'
         : 'Not written: a proposal of an earlier run of yours on this subject waits for a person. Choose another subject.';
+}
+
+// ----------------------------------------------------------------------------
+// From the same news
+// ----------------------------------------------------------------------------
+
+/**
+ * The addresses outside the site under "Sources" of an article's texts, each
+ * with its key. Null where they could not be read to their end.
+ *
+ * @param array $values
+ * @return array|null key => address
+ */
+function ws_keeper_change_sources($values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $read = true;
+    $part = ws_keeper_sources_part(ws_keeper_change_texts($values), $read);
+    $out = array();
+
+    foreach (ws_keeper_links_in($part, $whole) as $link) {
+        if (ws_keeper_link_read($link)[1]['result'] !== null) {
+            $out[ws_keeper_link_key($link, $read)] = $link;
+        }
+    }
+
+    return ($read && $whole) ? $out : null;
+}
+
+/**
+ * The refusal of a new article whose sources all stand under one article the
+ * keeper wrote before, with its line in the run's log; '' for any other call.
+ * Only addresses a feed gave its entries as their own say so: a list, a listed
+ * page and the front page of a site are shared by all that stands there.
+ *
+ * @param array  $job
+ * @param array  $state keeper_told
+ * @param string $name
+ * @param array  $args
+ * @return string what the assistant is told
+ */
+function ws_keeper_source_twin_refused($job, $state, $name, $args)
+{
+    $new = ws_keeper_article_new($name, $args);
+    $sources = $new ? ws_keeper_change_sources($new['values']) : null;
+
+    if (!$sources) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news.php');
+    $duty = ws_keeper_job_duty($job);
+    $shared = array_flip(array_map('ws_keeper_link_key', (array) ($duty['web'] ?? array())));
+
+    foreach ($sources as $key => $link) {
+        if (isset($shared[$key]) || (strpos((string) $key, '/') === false) || (!isset($state['keeper_told']['items'][$key]) && (ws_keeper_news_named_by($duty, $link) === ''))) {
+            return '';
+        }
+    }
+
+    foreach (ws_keeper_own_unseen((int) $job['id'], true) as $row) {
+        $before = ws_keeper_change_sources(array_column((array) json_decode((string) $row['fields'], true), 'to', 'name'));
+
+        if (($before === null) || array_diff_key($sources, $before)) {
+            continue;
+        }
+
+        $made = ((string) $row['status'] === 'applied');
+        $record = $made ? '<#' . (((string) $row['record_type'] === 'page_new') ? 'page' : 'form') . ':' . (int) $row['record_id'] . '>' : '';
+        ws_assist_log((int) $job['id'], 'refused', array('why' => ($made && ((int) ($row['complete'] ?? 0) === 1)) ? 'twin' : 'own_twin', 'what' => trim($record, '<>')));
+
+        return $made ? 'Not written: you wrote ' . $record . ' from this same news before. Renew that one where it needs it, or choose other news.'
+            : 'Not written: a proposal of an earlier run of yours from this same news waits for a person. Choose other news.';
+    }
+
+    return '';
 }
 
 // ----------------------------------------------------------------------------
