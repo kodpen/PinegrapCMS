@@ -1058,6 +1058,13 @@ function ws_api_wtable_message($code)
 
         case 'name_formula_too_long':
             return lang(array('string' => 'With this name a formula of the table would be longer than {var:1} characters.', 'vars' => ws_wtable_limits()['formula']));
+
+        // The card's own refusals, in the words of ws_wtable_card_refusal_text().
+        case 'card_exists':
+            return lang('This table has its card in the channel already.') . ' (card_exists)';
+
+        case 'not_channel_table':
+            return lang('Only a channel\'s table has a card in the channel.') . ' (not_channel_table)';
     }
 
     // The table screen's sentences (wtable_screen.php) cover most codes; its
