@@ -165,14 +165,14 @@ function pg_site_user_hand_over_site($path)
  */
 function pg_site_user_take($path)
 {
-    foreach (array('posix_geteuid', 'posix_setuid', 'posix_setgid', 'posix_getpwuid', 'posix_initgroups', 'lchown', 'lchgrp') as $function) {
+    foreach (array('posix_setuid', 'posix_setgid', 'posix_getpwuid', 'posix_initgroups', 'lchown', 'lchgrp') as $function) {
         if (!function_exists($function)) {
             return false;
         }
     }
 
     $data = $path . '/data';
-    $owner = pg_site_user_for(PHP_SAPI, posix_geteuid(), @fileowner($data . '/temp'));
+    $owner = pg_site_user_for(PHP_SAPI, function_exists('posix_geteuid') ? posix_geteuid() : null, @fileowner($data . '/temp'));
 
     if ($owner === null) {
         return false;

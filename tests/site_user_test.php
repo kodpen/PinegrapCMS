@@ -39,7 +39,8 @@ function test_site_user_job_of_root_hands_over_what_it_left()
 		return;
 	}
 
-	$base = sys_get_temp_dir() . '/pg_cron_user_' . getmypid();
+	// Not the run's own temporary folder, which only root may enter.
+	$base = '/tmp/pg_cron_user_' . getmypid();
 
 	foreach (array('temp', 'cache/img/7', 'own') as $folder) {
 		mkdir($base . '/data/' . $folder, 0755, true);
