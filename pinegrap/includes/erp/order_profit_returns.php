@@ -519,7 +519,8 @@ function erp_order_profit_return_amounts($order, $document, $lines, $amount)
  * A refund that names its lines is tied to the return invoices by them: the
  * units both name count as the return invoice says, the rest of the refund
  * beside them. A refund that names none, and returned units no refund names,
- * may be the same money: the larger of the two sums counts. They are compared
+ * may be the same money: the larger of the two sums counts. So may what a tied
+ * refund left unpaid of its units' credit, which the shop still owes. They are compared
  * with their tax, as they were paid, and only what the refund has more loses the
  * order's share of tax: two equal amounts never differ by how the tax of one is
  * worked out. An invoice given back whole leaves nothing.
@@ -575,6 +576,8 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $card_gone = 0.0;
     $free = $refunded;
     $ties = false;
+    // What is still owed of the credit of units whose own refund gave less.
+    $owed = 0.0;
 
     foreach ((array) ($returns['refunds'] ?? array()) as $refund) {
         $amount = min((int) $refund['amount'], $free);
@@ -609,6 +612,7 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         }
 
         $tied_gross += $credited;
+        $owed += $credited;
 
         if (($amount <= 0) || ($value <= 0)) {
             continue;
@@ -624,11 +628,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         $share = ($over > 0) ? min($over, max(0, $named - $credited)) / $over : 0;
         $beside += $share * $named * $other / $value;
         $card_gone += $share * $named * $other_card / $value;
+        $owed -= min($credited, $named - $share * $over);
     }
 
     $rest = array_sum(array_column($lines, 'net')) - (int) round($tied);
     $rest_gross = array_sum(array_column($lines, 'gross')) - (int) round($tied_gross);
-    $more = max(0, $free - $rest_gross);
+    $more = max(0, $free - $rest_gross - (int) round($owed));
     $split = false;
 
     if (($cards > 0) && ($more > 0)) {
