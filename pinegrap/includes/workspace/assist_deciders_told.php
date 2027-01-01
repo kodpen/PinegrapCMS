@@ -302,8 +302,8 @@ function ws_assist_decide_describe($viewer, $row, $channel, $base)
 
     if ($mine > 0) {
         return $out + array(
-            'title' => lang(array('string' => '{var:1} waits for your decision', 'vars' => $flow)),
-            'body'  => lang(array('string' => '{var:1} proposal{suffix:1} in {var:2}', 'vars' => array($mine, $channel), 'suffix' => array(($mine === 1) ? '' : 's'))),
+            'title' => lang('A flow waits for your decision'),
+            'body'  => $flow . ' · ' . lang(array('string' => '{var:1} proposal{suffix:1} in {var:2}', 'vars' => array($mine, $channel), 'suffix' => array(($mine === 1) ? '' : 's'))),
             'icon'  => 'bi-patch-question',
         );
     }
@@ -325,10 +325,11 @@ function ws_assist_decide_describe($viewer, $row, $channel, $base)
     }
 
     $left = array_filter(array_map('ws_person_name', array_unique($left)), 'strlen');
+    $left = $left ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $left))) : lang('The others still have to answer.');
 
     return $out + array(
-        'title'   => lang(array('string' => $approved ? 'You approved: {var:1}' : '{var:1} waits for a decision', 'vars' => $flow)),
-        'body'    => $left ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $left))) : lang('The others still have to answer.'),
+        'title'   => $approved ? lang(array('string' => 'You approved: {var:1}', 'vars' => $flow)) : lang('A flow waits for a decision'),
+        'body'    => $approved ? $left : $flow . ' · ' . $left,
         'icon'    => $approved ? 'bi-patch-check' : 'bi-patch-question',
         'settled' => true,
     );

@@ -152,11 +152,11 @@ echo json_encode(array(
 		return;
 	}
 
-	pg_assert_same(array('Price check waits for your decision', '2 proposals in #reports', false), $ran['two'] ?? $ran);
-	pg_assert_same(array('Price check waits for your decision', '1 proposal in #reports', false), $ran['one left']);
+	pg_assert_same(array('A flow waits for your decision', 'Price check · 2 proposals in #reports', false), $ran['two'] ?? $ran);
+	pg_assert_same(array('A flow waits for your decision', 'Price check · 1 proposal in #reports', false), $ran['one left']);
 	pg_assert_same(array('You approved: Price check', 'Still waiting for: Cem', true), $ran['own given']);
-	pg_assert_same(array('Price check waits for a decision', 'Still waiting for: Bo', true), $ran['may not write']);
-	pg_assert_same(array('Price check waits for your decision', '1 proposal in #reports', false), $ran['stopped'], 'the card of a stopped job is still decided on');
+	pg_assert_same(array('A flow waits for a decision', 'Price check · Still waiting for: Bo', true), $ran['may not write']);
+	pg_assert_same(array('A flow waits for your decision', 'Price check · 1 proposal in #reports', false), $ran['stopped'], 'the card of a stopped job is still decided on');
 }
 
 function test_workspace_assist_deciders_told_line_once_decided()
