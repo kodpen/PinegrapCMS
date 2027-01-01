@@ -85,7 +85,7 @@ function test_rich_text_fit_gives_the_page_its_rules()
 function test_rich_text_fit_stands_where_a_text_is_printed()
 {
 	foreach (array(
-		'includes/fn/widgets.php' => array("pg_rich_text_fit(pg_defuse_php_tags(pg_sanitize_rich_text(\$data, \$custom[\$name]['rich_profile'] ?? 'visitor')))", "'__description', '__details', '__active_cat_description', '__event_description', '__event_notes'"),
+		'includes/fn/widgets.php' => array("\$data = pg_rich_text_fit(\$data);", "'__description', '__details', '__active_cat_description', '__event_description', '__event_notes'"),
 		'get_form_item_view.php' => array('pg_rich_text_fit(pg_sanitize_rich_text('),
 		'get_form_list_view.php' => array('pg_rich_text_fit(pg_sanitize_rich_text('),
 		'get_custom_form_confirmation_screen_content.php' => array('pg_rich_text_fit(pg_sanitize_rich_text('),

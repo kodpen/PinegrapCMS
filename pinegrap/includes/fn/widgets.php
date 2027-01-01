@@ -501,8 +501,9 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
             // tags are defused before the page's PHP_REGIONS eval.
             if (!empty($custom[$name]['wysiwyg'])) {
                 $prepare_for_html = false;
+                $data = pg_defuse_php_tags(pg_sanitize_rich_text($data, $custom[$name]['rich_profile'] ?? 'visitor'));
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
-                $data = pg_rich_text_fit(pg_defuse_php_tags(pg_sanitize_rich_text($data, $custom[$name]['rich_profile'] ?? 'visitor')));
+                $data = pg_rich_text_fit($data);
             }
         } else {
             // Not a field of this form. Left in place here and swept by the
