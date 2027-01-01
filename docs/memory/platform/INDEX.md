@@ -297,6 +297,7 @@
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
 - import-page-heading.md: Content import: a page whose text has no h1 gets its name as the first heading (write_page.php); what counts as an h1, entities in a name, the design's header, an empty body [decision: here]
 - import-pages-without-design.md: Import from another platform: pages it will refuse (no design on the site, or a manager's import), how the check says it, and what happens when a design is made afterwards
+- import-pictures-left.md: Content import: how large a fetched file may be (its own limit, not PHP's upload limit), a text with more pictures than one step holds, what the report says of pictures left at the old address [decision: here]
 - import-plain-field.md: The line under a field of the import's mapping step when a formatted text (a post's Body, a collection column with HTML) goes to a plain text field: when it shows, for which sources
 - import-prices-and-tax.md: Shop import: no export says whether its prices hold their tax; what the check says by the shop's setting "Prices include tax" before the import starts
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
