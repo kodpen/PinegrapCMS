@@ -40726,8 +40726,8 @@
             var footer = node.querySelector('.dialog-footer');
             footer.appendChild(noteFaces(note, 6));
 
-            if (note.updated_by) {
-                footer.appendChild(el('span', '', t('notes_last_change', note.updated_by.name, note.updated)));
+            if (note.changer) {
+                footer.appendChild(el('span', '', t('notes_last_change', note.changer, note.updated)));
             }
 
             if (note.access === 'owner' || note.access === 'edit') {
@@ -41586,7 +41586,7 @@
 
         function drawLastChange() {
             if (head) {
-                head.setMeta((current && current.updated_by) ? t('notes_last_change', current.updated_by.name, current.updated) : '');
+                head.setMeta((current && current.changer) ? t('notes_last_change', current.changer, current.updated) : '');
             }
         }
 
@@ -41632,7 +41632,7 @@
         function noteSaved(note, data) {
             var wasNew = !note.id;
 
-            ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
+            ['id', 'name', 'updated', 'updated_at', 'revision', 'updated_by', 'changer', 'created', 'created_at', 'versions', 'access', 'owner', 'with', 'in', 'pinned', 'excerpt'].forEach(function (key) {
                 note[key] = data.note[key];
             });
 
@@ -41826,7 +41826,7 @@
                 var fresh = data.note;
 
                 if (newer(fresh, note)) {
-                    var who = fresh.updated_by ? fresh.updated_by.name : '';
+                    var who = fresh.changer || '';
 
                     current = fresh;
                     listed(fresh);

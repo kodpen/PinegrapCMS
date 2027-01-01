@@ -118,6 +118,25 @@ function ws_note_app_ready()
 }
 
 /**
+ * Does a note keep the connection (OAuth client) it was changed through
+ * (2026.11.0, 11.0.472)? The columns are named only once the step has added
+ * them.
+ *
+ * @return bool
+ */
+function ws_note_via_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = function_exists('pg_schema_has') && pg_schema_has('ws_notes', 'updated_via_client_id')
+            && pg_schema_has('ws_note_versions', 'via_client_id');
+    }
+
+    return $ready;
+}
+
+/**
  * Does a note know the channel it belongs to (2026.11.0, 11.0.273)? The
  * column is named only once the step has added it.
  *
@@ -176,38 +195,84 @@ function ws_note_saver_app($data)
 }
 
 /**
+ * The connection (OAuth client) a save comes through: it writes in the
+ * person's name, 0 for none. Pure.
+ *
+ * @param array $data what ws_note_save() takes; via_client_id from the API only
+ * @return int
+ */
+function ws_note_saver_via($data)
+{
+    return max(0, (int) ($data['via_client_id'] ?? 0));
+}
+
+/**
+ * The name of the connection a note was changed through, as the notices of
+ * messages name one (ws_message_person_writer()).
+ *
+ * @param int $client_id oauth_clients id
+ * @return string '' for none
+ */
+function ws_note_via_name($client_id)
+{
+    return ((int) $client_id > 0) ? (ws_proposal_own_name('oauth:' . (int) $client_id) ?: lang('OAuth connection')) : '';
+}
+
+/**
  * Who changed a note or saved one of its versions, as the card, the versions
  * and the API name them: the application when its key saved, else the
- * person. Pure.
+ * person, with the connection they wrote through. Pure.
  *
  * @param array|null $person ws_people() entry
  * @param array|null $app    ws_app_sender() entry, null when a person saved
+ * @param string     $via    ws_note_via_name()
  * @return array|null
  */
-function ws_note_changer($person, $app)
+function ws_note_changer($person, $app, $via = '')
 {
     if (is_array($app)) {
         return $app;
     }
 
-    return is_array($person) ? $person : null;
+    if (!is_array($person)) {
+        return null;
+    }
+
+    return ((string) $via !== '') ? array('via' => (string) $via) + $person : $person;
+}
+
+/**
+ * The name of who changed a note: a person's with the connection they wrote
+ * through ("Ada via ChatGPT"). Pure.
+ *
+ * @param array|null $changer ws_note_changer()
+ * @param bool       $handle  a person by their @username
+ * @return string '' when nobody is known
+ */
+function ws_note_changer_name($changer, $handle = false)
+{
+    if (!is_array($changer)) {
+        return '';
+    }
+
+    $username = $handle ? trim((string) ($changer['username'] ?? '')) : '';
+    $name = ($username !== '') ? '@' . $username : trim((string) ($changer['name'] ?? ''));
+    $via = (string) ($changer['via'] ?? '');
+
+    return (($name !== '') && ($via !== '')) ? lang(array('string' => '{var:1} via {var:2}', 'vars' => array($name, $via))) : $name;
 }
 
 /**
  * The words under a note card: "Changed by @handle", the application by its
- * name. Empty when nobody is known. Pure.
+ * name, "Changed by @handle via <name>" through a connection. Empty when
+ * nobody is known. Pure.
  *
  * @param array|null $changer ws_note_changer()
  * @return string
  */
 function ws_note_changed_by_words($changer)
 {
-    if (!is_array($changer)) {
-        return '';
-    }
-
-    $handle = trim((string) ($changer['username'] ?? ''));
-    $name = ($handle !== '') ? '@' . $handle : trim((string) ($changer['name'] ?? ''));
+    $name = ws_note_changer_name($changer, true);
 
     return ($name !== '') ? lang(array('string' => 'Changed by {var:1}', 'vars' => $name)) : '';
 }
@@ -894,7 +959,8 @@ function ws_notes_present($viewer, $rows, $full = false)
         $app_id = (int) ($row['updated_app_id'] ?? 0);
         $changer = ws_note_changer(
             ((int) ($row['updated_by'] ?? 0) > 0) ? ($people[(int) $row['updated_by']] ?? null) : null,
-            ($app_id > 0) ? ws_app_sender($app_id) : null
+            ($app_id > 0) ? ws_app_sender($app_id) : null,
+            ws_note_via_name($row['updated_via_client_id'] ?? 0)
         );
         $excerpt = ws_plain_text($viewer, $body, $refs, true);
 
@@ -914,7 +980,10 @@ function ws_notes_present($viewer, $rows, $full = false)
             // The application whose key made the last save (null: a person
             // did), and the words the card writes under the note.
             'updated_app' => ($app_id > 0) ? ws_app_sender($app_id) : null,
+            // The connection the person's last save came through, '' for none.
+            'updated_via' => ws_note_via_name($row['updated_via_client_id'] ?? 0),
             'changed_by' => ws_note_changed_by_words($changer),
+            'changer'    => ws_note_changer_name($changer),
             'updated'    => ws_time_label($row['updated_at']),
             'updated_at' => (int) $row['updated_at'],
             'created'    => ws_time_label($row['created_at'] ?? 0),
@@ -991,15 +1060,17 @@ function ws_note_body_view($viewer, $body)
  * @param bool       $whole     an earlier version put back, or a text written
  *                              over one the person did not type on
  * @param int        $now
+ * @param int        $via       the connection this save comes through, 0 for none
  * @return bool
  */
-function ws_note_version_worth($note, $sets, $last, $viewer_id, $app_id, $whole, $now)
+function ws_note_version_worth($note, $sets, $last, $viewer_id, $app_id, $whole, $now, $via = 0)
 {
     if ($whole || !is_array($last) || (($now - (int) $last['created_at']) >= WS_NOTE_VERSION_GAP)) {
         return true;
     }
 
-    if (((int) $note['updated_by'] !== (int) $viewer_id) || ((int) ($note['updated_app_id'] ?? 0) !== (int) $app_id)) {
+    if (((int) $note['updated_by'] !== (int) $viewer_id) || ((int) ($note['updated_app_id'] ?? 0) !== (int) $app_id)
+        || ((int) ($note['updated_via_client_id'] ?? 0) !== (int) $via)) {
         return true;
     }
 
@@ -1066,9 +1137,10 @@ function ws_note_version_holding($note_id, $title, $body, $title_too)
  * @param int   $version the version a screen puts back, 0 for none (the
  *                       writing box may spell its text differently)
  * @param bool  $whole   the save replaces a text the person did not type on
+ * @param int   $via     the connection this save comes through, 0 for none
  * @return void
  */
-function ws_note_version_keep($viewer, $note, $sets, $app_id = 0, $version = 0, $whole = false)
+function ws_note_version_keep($viewer, $note, $sets, $app_id = 0, $version = 0, $whole = false, $via = 0)
 {
     if (!ws_note_versions_ready()) {
         return;
@@ -1103,7 +1175,7 @@ function ws_note_version_keep($viewer, $note, $sets, $app_id = 0, $version = 0, 
         );
     }
 
-    if (!ws_note_version_worth($note, $sets, is_array($last) ? $last : null, (int) $viewer['id'], $app_id, $whole || ($back > 0), time())) {
+    if (!ws_note_version_worth($note, $sets, is_array($last) ? $last : null, (int) $viewer['id'], $app_id, $whole || ($back > 0), time(), $via)) {
         return;
     }
 
@@ -1113,12 +1185,13 @@ function ws_note_version_keep($viewer, $note, $sets, $app_id = 0, $version = 0, 
     }
 
     // The state is kept with whoever saved it: the person, and the
-    // application when its key did.
+    // application when its key did or the connection they wrote through.
     $app = ws_note_app_ready();
+    $by_via = ws_note_via_ready();
 
-    db("INSERT INTO ws_note_versions (note_id, title, body, saved_by, " . ($app ? 'app_id, ' : '') . "saved_at, created_at)
+    db("INSERT INTO ws_note_versions (note_id, title, body, saved_by, " . ($app ? 'app_id, ' : '') . ($by_via ? 'via_client_id, ' : '') . "saved_at, created_at)
         VALUES ('" . $note_id . "', '" . e($old_title) . "', '" . e($old_body) . "',
-            '" . (int) $note['updated_by'] . "', " . ($app ? "'" . (int) ($note['updated_app_id'] ?? 0) . "', " : '') . "'" . (int) $note['updated_at'] . "', '" . time() . "')");
+            '" . (int) $note['updated_by'] . "', " . ($app ? "'" . (int) ($note['updated_app_id'] ?? 0) . "', " : '') . ($by_via ? "'" . (int) ($note['updated_via_client_id'] ?? 0) . "', " : '') . "'" . (int) $note['updated_at'] . "', '" . time() . "')");
 
     $over = ws_note_versions_over(
         (array) db_values("SELECT id FROM ws_note_versions WHERE note_id = '" . $note_id . "' ORDER BY id DESC"),
@@ -1145,7 +1218,7 @@ function ws_note_versions($viewer, $note)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, title, saved_by, " . (ws_note_app_ready() ? 'app_id, ' : '') . "saved_at, CHAR_LENGTH(body) AS size FROM ws_note_versions
+    $rows = (array) db_items("SELECT id, title, saved_by, " . (ws_note_app_ready() ? 'app_id, ' : '') . (ws_note_via_ready() ? 'via_client_id, ' : '') . "saved_at, CHAR_LENGTH(body) AS size FROM ws_note_versions
         WHERE note_id = '" . (int) $note['id'] . "' ORDER BY id DESC LIMIT " . (int) WS_NOTE_VERSIONS_KEEP);
 
     $people = ws_people(array_unique(array_filter(array_map(function ($row) { return (int) $row['saved_by']; }, $rows))));
@@ -1163,7 +1236,7 @@ function ws_note_versions($viewer, $note)
             'by'         => $people[(int) $row['saved_by']] ?? null,
             // The application whose key saved this state; null: the person.
             'app'        => $app,
-            'changed_by' => ws_note_changed_by_words(ws_note_changer($people[(int) $row['saved_by']] ?? null, $app)),
+            'changed_by' => ws_note_changed_by_words(ws_note_changer($people[(int) $row['saved_by']] ?? null, $app, ws_note_via_name($row['via_client_id'] ?? 0))),
             'size'       => (int) $row['size'],
         );
     }
@@ -1224,7 +1297,7 @@ function ws_notes_list_columns()
     return "n.id, n.user_id, n.title, LEFT(n.body, " . WS_NOTE_LIST_BODY . ") AS body, n.pinned,
         n.source_message_id, n.source_channel_id, n.source_user_id, n.channel_id, n.updated_by, n.folder_id,
         n.created_at, n.updated_at" . (ws_note_revision_ready() ? ', n.revision' : '') . (ws_note_lock_ready() ? ', n.locked' : '')
-        . (ws_note_app_ready() ? ', n.updated_app_id' : '') . (ws_note_channel_owner_ready() ? ', n.owner_channel_id' : '');
+        . (ws_note_app_ready() ? ', n.updated_app_id' : '') . (ws_note_via_ready() ? ', n.updated_via_client_id' : '') . (ws_note_channel_owner_ready() ? ', n.owner_channel_id' : '');
 }
 
 /**
@@ -1780,13 +1853,16 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
     // The application whose key saves, written beside the person it acts for.
     $app_id = ws_note_saver_app($data);
     $app_ready = ws_note_app_ready();
+    // The connection the person writes through; 0 until it can be kept.
+    $via_ready = ws_note_via_ready();
+    $via = $via_ready ? ws_note_saver_via($data) : 0;
 
     if ($note === null) {
         $owned = ((int) $owner_channel_id > 0);
 
-        db("INSERT INTO ws_notes (user_id, title, body, pinned, updated_by, " . ($app_ready ? 'updated_app_id, ' : '') . ($owned ? 'owner_channel_id, ' : '') . "created_at, updated_at)
+        db("INSERT INTO ws_notes (user_id, title, body, pinned, updated_by, " . ($app_ready ? 'updated_app_id, ' : '') . ($via_ready ? 'updated_via_client_id, ' : '') . ($owned ? 'owner_channel_id, ' : '') . "created_at, updated_at)
             VALUES ('" . (int) $viewer['id'] . "', '" . e($sets['title']) . "', '" . e($sets['body']) . "',
-                '" . (int) $pin . "', '" . (int) $viewer['id'] . "', " . ($app_ready ? "'" . $app_id . "', " : '') . ($owned ? "'" . (int) $owner_channel_id . "', " : '') . "'" . $now . "', '" . $now . "')");
+                '" . (int) $pin . "', '" . (int) $viewer['id'] . "', " . ($app_ready ? "'" . $app_id . "', " : '') . ($via_ready ? "'" . $via . "', " : '') . ($owned ? "'" . (int) $owner_channel_id . "', " : '') . "'" . $now . "', '" . $now . "')");
 
         $note_id = (int) mysqli_insert_id(db::$con);
 
@@ -1815,6 +1891,10 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
 
         if ($app_ready) {
             $parts[] = "updated_app_id = '" . $app_id . "'";
+        }
+
+        if ($via_ready) {
+            $parts[] = "updated_via_client_id = '" . $via . "'";
         }
     }
 
@@ -1848,7 +1928,7 @@ function ws_note_save($viewer, $data, $owner_channel_id = 0)
 
         // The state before this save, when it is worth keeping: only once
         // the save took its place.
-        ws_note_version_keep($viewer, $note, $sets, $app_id, (int) ($data['version'] ?? 0), !empty($data['keep_before']));
+        ws_note_version_keep($viewer, $note, $sets, $app_id, (int) ($data['version'] ?? 0), !empty($data['keep_before']), $via);
         ws_note_cards_touch($note_id);
     }
 
@@ -2670,8 +2750,8 @@ function ws_note_channel_write_check($viewer, $channel, $data)
  * writer: who may post in the channel changes it, and it is on nobody's own
  * notes nor in their limit. Its card is tied to it by a channel share row
  * that gives no access (ws_note_access_of() reads none for a channel's
- * note), so channel_edit has no effect on it. The card's message is written
- * as $data's app_id / via_client_id say.
+ * note), so channel_edit has no effect on it. The note and its card's message
+ * are written as $data's app_id / via_client_id say.
  *
  * @param array $viewer
  * @param array $channel
@@ -2686,7 +2766,13 @@ function ws_note_channel_write($viewer, $channel, $data)
         return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'note_id' => 0, 'message_id' => 0, 'revision' => 0);
     }
 
-    $saved = ws_note_save($viewer, array('note_id' => 0, 'title' => $check['title'], 'body' => $check['body'], 'app_id' => (int) ($data['app_id'] ?? 0)), (int) $channel['id']);
+    $saved = ws_note_save($viewer, array(
+        'note_id'       => 0,
+        'title'         => $check['title'],
+        'body'          => $check['body'],
+        'app_id'        => (int) ($data['app_id'] ?? 0),
+        'via_client_id' => (int) ($data['via_client_id'] ?? 0),
+    ), (int) $channel['id']);
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'field' => '', 'note_id' => 0, 'message_id' => 0, 'revision' => 0);
@@ -3144,7 +3230,7 @@ function ws_note_copy_mine_check($viewer, $note)
  *
  * @param array $viewer
  * @param array $note    a channel's note they may read (ws_note_for() view)
- * @param array $options app_id (the application whose key writes it)
+ * @param array $options app_id, via_client_id (the API's writer)
  * @return array ok, error, note_id (the copy)
  */
 function ws_note_copy_mine($viewer, $note, $options = array())
@@ -3155,7 +3241,10 @@ function ws_note_copy_mine($viewer, $note, $options = array())
         return array('ok' => false, 'error' => $checked['error'], 'note_id' => 0);
     }
 
-    $saved = ws_note_save($viewer, $checked['data'] + array('app_id' => (int) ($options['app_id'] ?? 0)));
+    $saved = ws_note_save($viewer, $checked['data'] + array(
+        'app_id'        => (int) ($options['app_id'] ?? 0),
+        'via_client_id' => (int) ($options['via_client_id'] ?? 0),
+    ));
 
     return $saved['ok']
         ? array('ok' => true, 'error' => '', 'note_id' => (int) $saved['note_id'])
@@ -3215,6 +3304,7 @@ function ws_note_cards_map($viewer, $message_ids)
             'owner'      => $card['owner'],
             'updated_by' => $card['updated_by'],
             'updated_app' => $card['updated_app'],
+            'updated_via' => $card['updated_via'],
             'changed_by' => $card['changed_by'],
             'updated'    => $card['updated'],
             'revision'   => (int) ($note['revision'] ?? 0),
@@ -4007,9 +4097,10 @@ function ws_note_claude_deliver($viewer, $note, $request_id)
     // so what the assistant wrote under the line can be undone.
     ws_note_version_keep($viewer, $note, $sets, 0, 0, true);
 
-    // The person's screen writes the answer in, so no application is named.
+    // The person's screen writes the answer in, so no application and no
+    // connection is named.
     db("UPDATE ws_notes SET body = '" . e($body) . "', updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'"
-        . (ws_note_app_ready() ? ", updated_app_id = 0" : '') . ws_note_revision_sql() . "
+        . (ws_note_app_ready() ? ", updated_app_id = 0" : '') . (ws_note_via_ready() ? ", updated_via_client_id = 0" : '') . ws_note_revision_sql() . "
         WHERE id = '" . (int) $note['id'] . "'");
 
     ws_note_cards_touch((int) $note['id']);
