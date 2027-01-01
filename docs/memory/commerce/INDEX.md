@@ -227,6 +227,7 @@
 - cart-applied-offers-taken.md: Which offers the designed cart's "Applied Offers" names: those a line, the order or a delivery took, by the reader of the designed checkout; one mark a line, the gift taken from a discounted line
 - cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
 - cart-buttons-keep-quantities.md: Every button that sends the cart form, and the remove links of the cart and payment pages, save the quantities just typed first; which buttons send none, why an untouched box is skipped
+- cart-charged-today.md: The cart's "Charged Today" and "Each Period" figures: what the order really charges (discount, tax, shipping), what they leave out, and when the line says "Tax is added at the payment step" [decision: here]
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 - cart-code-conditions-not-met.md: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
