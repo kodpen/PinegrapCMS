@@ -789,6 +789,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_auto_receipt`: [[erp-auto-receipt-on-payment]], [[erp-auto-receipt-taken-back]]
 - `order_billing`: [[api-storefront-checkout]], [[order-preview-asks-billing-hunt]], [[order-without-billing-page-hunt]]
 - `order_bulk`: [[many-rows-one-action-hunt]], [[order-delete]]
+- `order_cancel_box`: [[order-cancel-box-effects]], [[order-cancel-box-money]]
 - `order_cancel_parts`: [[change-order-cancel-money]], [[customer-cancel-refund-sentence]], [[order-cancel-card-parts]]
 - `order_cancel_stock`: [[order-cancel-stock]]
 - `order_cancel_subscriptions`: [[order-cancel-subscriptions]]
