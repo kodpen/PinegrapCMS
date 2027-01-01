@@ -244,7 +244,20 @@ function ws_change_form_complete_warning($action, $record, $values)
         $lines[] = lang('The form\'s automatic campaigns start.');
     }
 
-    $said = $lines ? lang('Completing it writes to people.') . ' ' . implode(' ', $lines) : '';
+    if ($sends['flow'] === 'sure') {
+        $lines[] = lang('An automation flow e-mails the visitor.');
+    }
+
+    if ($lines) {
+        array_unshift($lines, lang('Completing it writes to people.'));
+    }
+
+    // Its boxes decide at the run, so nothing is promised.
+    if ($sends['flow'] === 'maybe') {
+        $lines[] = lang('An automation flow may e-mail the visitor.');
+    }
+
+    $said = implode(' ', $lines);
     $left = ws_change_form_left($record, $values);
 
     // The box nobody ticks for another person, before the change is applied.
