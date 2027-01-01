@@ -1490,6 +1490,13 @@ function ws_change_reader_name($viewer, $type, $id)
         return ws_change_allowed($viewer, 'erp_make', $id) ? ws_change_record_name('erp_make', array('id' => $id)) : '';
     }
 
+    // A comment by its words, an address not found by its path.
+    if (in_array((string) $type, array('comment', 'redirect'), true)) {
+        $name = ws_change_allowed($viewer, $type, $id) ? ws_assist_up_record_label($type, $id) : '';
+
+        return ($name === '/') ? '' : $name;
+    }
+
     $record = ws_change_reader_record($viewer, $type, $id);
 
     if ($record === null) {
