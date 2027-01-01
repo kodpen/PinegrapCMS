@@ -1037,7 +1037,7 @@ function ws_approval_guest_decide($token, $decision, $note)
     // The person who asked hears of an answer that did not settle it; a
     // settled request tells everybody concerned (ws_approval_settle()).
     if (ws_approval_guest_evaluate($approval) === 'open') {
-        ws_notify((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => 0));
+        ws_notify_reader((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => 0));
     }
 
     return array('ok' => true, 'error' => '', 'field' => '');

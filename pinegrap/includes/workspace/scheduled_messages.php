@@ -628,7 +628,10 @@ function ws_scheduled_message_failed($row, $error)
     }
 
     $channel = ws_scheduled_message_channel($row);
-    ws_notify((int) $row['created_by'], 'scheduled_message', array('channel_id' => $channel ? (int) $channel['id'] : 0, 'message_id' => 0, 'actor_id' => 0));
+    // Not posted because its writer is out of the channel now: a line about
+    // the channel would be hidden from them, so theirs names none.
+    $reads = $channel && ws_can_read_channel(ws_rights_for_id((int) $row['created_by']), $channel);
+    ws_notify((int) $row['created_by'], 'scheduled_message', array('channel_id' => $reads ? (int) $channel['id'] : 0, 'message_id' => 0, 'actor_id' => 0));
     log_activity(lang(array('string' => 'a scheduled workspace message of {var:1} could not be posted: {var:2}', 'vars' => array(ws_person_name($row['created_by']), $error))), ws_person_name($row['created_by']));
 
     return true;

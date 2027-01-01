@@ -192,6 +192,37 @@ function ws_notify($user_id, $kind, $data)
 }
 
 /**
+ * ws_notify() for somebody who once had a part in a message of a channel -
+ * asked for an approval, wrote the canvas, sent the mail - and may have gone
+ * out of the channel's reach since. Out of reach nothing is written: no list
+ * shows the line, so nothing would ever read it, while the counts of the
+ * inbox keep it. Not for somebody being brought in just now, whose membership
+ * the request may not have read again yet.
+ *
+ * @param int    $user_id
+ * @param string $kind
+ * @param array  $data    as ws_notify()'s, channel_id among them
+ * @return int the inbox row, 0 when nothing was written
+ */
+function ws_notify_reader($user_id, $kind, $data)
+{
+    $channel = ws_channel((int) ($data['channel_id'] ?? 0));
+
+    if (!$channel) {
+        return 0;
+    }
+
+    $rights = ws_rights_for_id((int) $user_id);
+
+    // A discussion staff may join is theirs to open (ws_inbox_row_visible()).
+    if (!ws_can_read_channel($rights, $channel) && !ws_notice_thread_joinable($rights, $channel)) {
+        return 0;
+    }
+
+    return ws_notify($user_id, $kind, $data);
+}
+
+/**
  * How long the devices of a person wait for a line of this kind, in seconds:
  * the chat's minute for what they may be reading on the screen just now, or
  * to the end of their quiet hours; a line read meanwhile is dropped by the

@@ -192,3 +192,58 @@ PHP
 		pg_assert_same(array(50, 50), $run, 'read up to the newest line then; joining twice moves nothing');
 	}
 }
+
+// Asked for an approval, out of the channel when it was decided: the line was
+// written for them, shown nowhere and counted by the inbox for good.
+function test_workspace_unread_nobody_is_told_of_a_channel_out_of_reach()
+{
+	$run = workspace_unread_steps_run(array('workspace/notify.php' => array('ws_notify_reader')), <<<'PHP'
+function ws_notify($user_id, $kind, $data) { $GLOBALS['told'][] = array($user_id, $kind, $data['channel_id']); return 5; }
+$out = array();
+foreach (array(array(2, 7), array(2, 8), array(2, 99), array(2, 0)) as $of) { $out[] = ws_notify_reader($of[0], 'approval_decided', array('channel_id' => $of[1])); }
+echo json_encode(array('ids' => $out, 'told' => $told));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(5, 0, 0, 0), $run['ids'] ?? $run, 'their channel, one they left, one that is gone, none');
+		pg_assert_same(array(array(2, 'approval_decided', 7)), $run['told']);
+	}
+
+	// The writers whose person may have left since.
+	foreach (array(
+		'workspace/approvals.php'         => 'approval_decided',
+		'workspace/approval_guests.php'   => 'approval_answered',
+		'workspace/gone_work.php'         => 'approval_answered',
+		'workspace/canvas_ai.php'         => 'canvas_edited',
+		'workspace/api_canvas.php'        => 'canvas_edited',
+		'workspace/api_canvas_starts.php' => 'canvas_edited',
+		'workspace/mcp_agent.php'         => 'agent_answer',
+		'workspace/mail_send.php'         => 'mail_unsent',
+		'workspace/mail_missed.php'       => 'mail_unsent',
+		'workspace/mail_later.php'        => 'mail_held',
+		'fn/whatsapp_reply.php'           => 'mail_unsent',
+	) as $file => $kind) {
+		pg_assert_same(0, preg_match("/ws_notify\([^\n]*'" . $kind . "'/", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/' . $file)), $file);
+	}
+}
+
+// A scheduled message not posted because its writer left the channel: the
+// line named that channel, so the bell hid it and they never heard.
+function test_workspace_unread_a_message_not_posted_is_told_to_who_left()
+{
+	$run = workspace_unread_steps_run(array('workspace/scheduled_messages.php' => array('ws_scheduled_message_failed')), <<<'PHP'
+function ws_scheduled_message_channel($row) { return ws_channel($row['channel_id']); }
+function ws_notify($user_id, $kind, $data) { $GLOBALS['told'][] = array($user_id, $data['channel_id']); return 5; }
+db('CREATE TABLE ws_scheduled_actions (id INT, status TEXT, running_at INT, last_run_at INT, run_count INT)');
+db("INSERT INTO ws_scheduled_actions VALUES (1, 'active', 3, 0, 0), (2, 'active', 3, 0, 0)");
+ws_scheduled_message_failed(array('id' => 1, 'running_at' => 3, 'created_by' => 2, 'channel_id' => 7), 'no');
+ws_scheduled_message_failed(array('id' => 2, 'running_at' => 3, 'created_by' => 2, 'channel_id' => 8), 'no');
+echo json_encode($told);
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array(2, 7), array(2, 0)), $run, 'a channel they read is named, another is not');
+	}
+}

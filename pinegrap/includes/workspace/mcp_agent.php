@@ -1332,7 +1332,7 @@ function ws_mcp_agent_post($row, $tool, $answer, $call_id, $conversation = '')
     // The answer is in the asker's own name, which tells them nothing: they
     // are told it came, as somebody who mentioned them would.
     if (function_exists('ws_notify')) {
-        ws_notify((int) $asker['id'], 'agent_answer', array('channel_id' => (int) $channel['id'], 'message_id' => $reply_id, 'actor_id' => 0));
+        ws_notify_reader((int) $asker['id'], 'agent_answer', array('channel_id' => (int) $channel['id'], 'message_id' => $reply_id, 'actor_id' => 0));
     }
 
     log_activity(lang(array('string' => 'the MCP agent @{var:1} answered a message in #{var:2}', 'vars' => array($server['alias'], $channel['name']))), (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $asker['id'] . "'"));
