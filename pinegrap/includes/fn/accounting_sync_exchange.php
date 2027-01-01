@@ -370,6 +370,12 @@ function pg_accounting_sync_refund_return_id(array $refund)
  */
 function pg_accounting_sync_refund_shares(array $refund, array $order)
 {
+    // What a cancellation gave back is the rest of the sale, its tax to the
+    // last cent.
+    if ((string) $refund['refund_type'] === 'cancel') {
+        return pg_accounting_sync_exchange_sale_back($order, (int) $refund['amount_cents']);
+    }
+
     if (pg_accounting_sync_refund_return_id($refund) > 0) {
         $parts = pg_accounting_sync_exchange_parts($order)['refund:' . (int) $refund['id']] ?? array();
 

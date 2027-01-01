@@ -71,7 +71,8 @@ function pg_accounting_sync_payout_stands_sql($alias)
 
 /**
  * Whether a cash movement is money paid back on an order whose invoice of
- * the same account the service has a row for.
+ * the same account stands and the service has a row for. A cancelled invoice's
+ * payment was taken back there, so giving the money back changes nothing.
  *
  * @param array $target service, company
  * @param array $cash   erp_cash_transactions row
@@ -86,7 +87,7 @@ function pg_accounting_sync_payout_is(array $target, array $cash)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     foreach ((array) db_items("SELECT id FROM erp_invoices WHERE " . erp_invoice_of_orders_sql((int) $cash['order_id'], 'erp_invoices') . " AND account_id = '" . (int) $cash['account_id'] . "'
-        AND direction = 'sales' AND doc_type = 'invoice'") as $invoice) {
+        AND direction = 'sales' AND doc_type = 'invoice' AND status <> 'cancelled'") as $invoice) {
         if (pg_accounting_sync_pair($target, 'sale', 'erp_invoices', (int) $invoice['id']) !== null) {
             return true;
         }
