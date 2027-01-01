@@ -2250,7 +2250,7 @@ function submit_order($type) {
         };
 
         if (($payment_way !== '') && (($payment_way !== 'express') || pg_payment_is_current($payment_order, $payment_express_token))
-            && !pg_payment_unanswered_begin($payment_order, $payment_way, $payment_express_token, array('leave' => $payment_sent_back))) {
+            && !pg_payment_unanswered_begin($payment_order, $payment_way, $payment_express_token, array('leave' => $payment_sent_back, 'total' => $total))) {
             $payment_sent_back(pg_payment_wait_busy_sentence());
         }
 

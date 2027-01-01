@@ -6239,7 +6239,6 @@
     "Staff sign in on the team app with their own user name and password, and each gets at most what their own account may do. While this is on, saving adds the Workspace, tasks, orders, contacts and products to the Team devices application; off, it is disabled and its devices are kept.": "Mitarbeiter melden sich in der Team-App mit ihrem eigenen Benutzernamen und Passwort an, und jede Person erhält höchstens, was ihr eigenes Konto darf. Solange dies eingeschaltet ist, fügt Speichern der Anwendung Team-Geräte den Workspace, Aufgaben, Bestellungen, Kontakte und Produkte hinzu; ausgeschaltet ist sie deaktiviert und ihre Geräte bleiben erhalten.",
     "Staff sign in with their own account": "Mitarbeiter melden sich mit ihrem eigenen Konto an",
     "Staff sign in with their own panel account. The permissions are the most a device may reach.": "Mitarbeiter melden sich mit ihrem eigenen Panel-Konto an. Die Berechtigungen sind das Höchste, was ein Gerät erreichen darf.",
-    "Staff who open the page in edit mode see and fill this; on a visitor's submission the field's default value is saved (Input → Value).": "Mitarbeiter, die die Seite im Bearbeitungsmodus öffnen, sehen und füllen dies; bei der Einsendung eines Besuchers wird der Standardwert des Feldes gespeichert (Eingabe → Wert).",
     "Staff, from the buyer's online withdrawal": "Mitarbeiter, aus dem Online-Widerruf des Käufers",
     "Staff, from the panel": "Mitarbeiter, aus dem Panel",
     "Staff: you": "Mitarbeiter: Sie",

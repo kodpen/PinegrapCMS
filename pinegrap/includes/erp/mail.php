@@ -184,13 +184,15 @@ function erp_mail_invoice_orders($row, $has_language)
  * (erp_overdue_unpaid_documents()): an order paid through a service leaves the
  * invoice open until its receipt is written, and is asked for no more. Pure.
  *
- * @param array $row     erp_invoices row (id, order_id, grand_total)
+ * @param array $row     erp_invoices row (id, order_id, grand_total,
+ *                       paid_total) with returned_total when there is one
  * @param array $orders  erp_overdue_orders() of it
  * @return array  the row with order_paid (none is left to pay) and orders_asked
  */
 function erp_mail_invoice_orders_asked($row, $orders)
 {
-    $asked = erp_overdue_unpaid_documents(array(array('open' => (int) $row['grand_total']) + $row), $orders);
+    $open = max(0, (int) $row['grand_total'] - (int) $row['paid_total'] - (int) ($row['returned_total'] ?? 0));
+    $asked = erp_overdue_unpaid_documents(array(array('open' => $open) + $row), $orders);
 
     return array('order_paid' => !$asked, 'orders_asked' => $asked ? (int) $asked[0]['open'] : 0) + $row;
 }

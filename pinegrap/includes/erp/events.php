@@ -206,6 +206,22 @@ function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 }
 
 /**
+ * The connected accounting service follows a receipt whose allocations
+ * changed after it was written: put on an invoice, taken off it or moved.
+ * Nothing else is announced. Called once the change is committed.
+ *
+ * @param int $cash_id
+ * @return void
+ */
+function erp_event_receipt_allocated($cash_id)
+{
+    if (defined('PG_INIT_LOADED') && defined('PG_FUNCTIONS_DIR')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
+        pg_accounting_sync_receipt_changed((int) $cash_id);
+    }
+}
+
+/**
  * Announce an account that was just opened.
  *
  * @param int $account_id

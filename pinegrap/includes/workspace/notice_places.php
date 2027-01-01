@@ -124,6 +124,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'approval_decided'   => '',
         'approval_reminder'  => '',
         'approval_requested' => '',
+        'assist_decide'      => '',
         'call'               => '',
         'canvas_edited'      => '',
         'change_said'        => '',

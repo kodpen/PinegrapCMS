@@ -517,8 +517,8 @@ function ws_channel_clear_open($channel_id)
             INNER JOIN ws_messages m ON m.id = r.message_id AND m.channel_id = '" . $channel_id . "' AND m.deleted_at = 0
             WHERE r.message_id > '" . (int) ws_channel_floor($channel_id) . "'
                 AND EXISTS (SELECT 1 FROM ws_channel_members cm
-                    LEFT JOIN ws_acks a ON a.message_id = r.message_id AND a.user_id = cm.user_id
-                    WHERE cm.channel_id = m.channel_id AND cm.user_id IN (" . implode(',', $team) . ") AND a.user_id IS NULL
+                    WHERE cm.channel_id = m.channel_id AND cm.user_id IN (" . implode(',', $team) . ")
+                        AND NOT EXISTS (SELECT 1 FROM ws_acks a WHERE a.message_id = r.message_id AND a.user_id = cm.user_id)
                         AND NOT (m.sender_kind = 'user' AND m.sender_id = cm.user_id))");
     }
 

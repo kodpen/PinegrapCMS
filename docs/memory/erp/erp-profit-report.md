@@ -21,7 +21,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are uninvoiced orders counted?
 - Optional revenue rows: `$options['orders']`. The screen keeps the choice a year in the cookie `pg_erp_profit_orders` (`erp_profit_orders_choice()`); the dashboard card reads the same choice.
-- A refund comes off by its share without tax, over the lines (`erp_profit_order_refunded()`; `commerce/one-sale-same-figures-hunt.md`). Units refunded before sending cost nothing (`erp_order_profit_with_unsent()`, the order profit's reader).
+- A refund comes off by its share without tax (`erp_profit_order_refunded()`), by line: `erp-profit-report-rows.md`. Units refunded before sending cost nothing (`erp_order_profit_with_unsent()`, the order profit's reader).
 - Only billable orders with `orders.erp_invoice_id = 0`, none sent again, placed since the day the books start, outside-invoiced ones too (`erp-books-start-date.md`), by order date (`erp_profit_orders_where()`), costed at today's average: never beside its invoice; cancelling that empties the link and the order counts again.
 
 ## How does order profit count revenue?

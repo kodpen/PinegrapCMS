@@ -956,8 +956,9 @@ function pg_html_ids($html)
 
 // A drawn component whose ids the page already holds ($taken), as a slider
 // or a tab list placed twice: its buttons name their target by id, and an id
-// found twice opens the first one. An id the component's own markup names (a
-// "#id" value, aria-controls, aria-labelledby, aria-describedby) takes a
+// found twice opens the first one; the label of a form's second copy would
+// choose in the first. An id the component's own markup names (a "#id" value,
+// for, list, aria-controls, aria-labelledby, aria-describedby) takes a
 // free one and every such name follows; any other id (a section's anchor)
 // stays, and so does one the component's own style or script names. The
 // editor's twin for a copied element is _sdCopyFreshIds().
@@ -967,7 +968,7 @@ function pg_shared_fresh_ids($html, $taken)
     if (empty($ids)) return $html;
 
     $own_code = preg_match_all('/<(script|style)\b.*?<\/\1\s*>/is', $html, $m) ? implode("\n", $m[0]) : '';
-    $refs = '/(\s(?:aria-(?:controls|labelledby|describedby)="|(?:href|data-[a-z-]+)="#))([^"]+)"/i';
+    $refs = '/(\s(?:(?:aria-(?:controls|labelledby|describedby)|for|list)="|(?:href|data-[a-z-]+)="#))([^"]+)"/i';
     $named = array();
     if (preg_match_all($refs, $html, $m)) {
         $named = array_fill_keys(preg_split('/\s+/', implode(' ', $m[2])), true);
@@ -1483,9 +1484,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
     // Each render runs inside its widget's scope, in which a node with a
     // value condition is drawn between markers; the finish pass resolves
     // them on the widget's own output (widgets_finish.php).
+    // $form_ids: the element ids of the forms drawn so far. A form widget
+    // placed twice, or a copy of it, gets ids of its own in the later place.
+    $form_ids = array();
     $html = preg_replace_callback(
         '/(?:<!--pg-placement:([A-Za-z0-9_-]*)-->)?<!--pg-system-widget:(\d+)-->/',
-        function ($m) use ($render, $email, $configs, $away, &$away_spans) {
+        function ($m) use ($render, $email, $configs, $away, &$away_spans, &$form_ids) {
             $sid       = (int)$m[2];
             $placement = ($m[1] !== '') ? pg_sw_placement_decode($m[1]) : array();
             $m         = array($m[0], $sid);
@@ -1498,6 +1502,10 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             }
             $out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));
             if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));
+            if ($kind === 'custom_form') {
+                $out = pg_shared_fresh_ids($out, $form_ids);
+                $form_ids += pg_html_ids($out);
+            }
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
             return pg_sw_drawn_mark($out, pg_sw_drawn_name(isset($configs[$sid]['_name']) ? $configs[$sid]['_name'] : '', $kind));
         },

@@ -5,6 +5,7 @@
 - access-ending-mails.md: "Access Ends Soon" campaign profile action (access_ending): the e-mail before the last day of folder access an order gave, who gets it, when, once per end date, its fields and link [decision: here]
 - access-opens-when-paid.md: When the folder access and membership days of a product open for an unpaid order (bank transfer, gift card short): how a line waits, who opens it, what the buyer reads [decision: decisions-made-product-361.md]
 - account-cart-before-sign-in.md: An account's cart that the pg_cart cookie opens shows products, quantities and prices before the sign-in; recipients, addresses, form answers and billing wait for that account's sign-in [decision: here]
+- accounting-after-december-hunt.md: Bug hunt (2027-01-01) of what QuickBooks, Xero, Paraşüt and İşbaşı are sent after December's changes: shared invoices, restored orders, deposits, currencies; fixed, clean, left
 - accounting-sync-hunt.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - added-product-arrival-cutoff.md: A product added to a recipient whose shipping step is done (from the cart or by an offer): how validate_order_item_for_arrival_date() decides whether the requested arrival date still holds
 - address-autocomplete-hunt.md: Bug hunt of address autocomplete (2026-12-17, PR #16113): İl written as İlçe, picks past a box's maxlength, a malformed provider field ending the list; what read clean
@@ -249,6 +250,7 @@
 - cart-recovery-emails-hunt.md: Bug hunt of the cart recovery e-mails (2026-12-18): the reminder mail's pass, schedule, send and return link; two faults fixed, what read clean, what is left
 - cart-recovery-figures-hunt.md: Bug hunt of the Recovered carts counting side (2026-11-20): the two faults fixed, the three decision issues opened, what was read clean [decision: here]
 - cart-recovery-figures.md: Recovered carts figures (PR #9796): what left, reached, came back, recovered and revenue count; the Visitors section, the dashboard card, GET /reports/cart-recovery [decision: decisions-made-product-57.md]
+- cart-recovery-flow.md: Recovered carts: the touch an automation flow's reminder of a left cart leaves (source flow): when it is written, what keeps it once a message, the known limit
 - cart-recovery-touches.md: Recovered carts record (cart_recovery_touch, PR #9778): the touch row, its writers, the 6-hour left and 7-day recovered rule, the no-touch row, readiness, what was left out [decision: decisions-made-product-56.md, decisions-made-schema-21.md]
 - cart-recovery-weak.md: What weakens cart recovery (CR3): the five rules over a period's left carts, their shares and minimums, where the facts come from, the block in the Recovered carts section
 - cart-recovery-whatsapp-page.md: Recovered carts: a WhatsApp single-use offer key as a touch and its use as clicked/restored, a pop-up taken up on a page (channel page, source popup), the left-cart test of 6 hours to 30 days [decision: here]
@@ -625,6 +627,7 @@
 - market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped [decision: decisions-made-product-125.md]
 - market-currency-whole-units.md: A cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths [decision: here]
 - market-gift-card-credit.md: Gift cards and store credit in an order charged in another currency: the base balance spent at the order's rate, a refund as credit at the order's own rate, an unknown rate refused [decision: here]
+- market-order-money-hunt.md: Bug hunt of an order charged in another currency than the shop's base (2027-01-01, #24033) through cancel, ERP refunds, shared invoice, receipts, store credit: what was fixed, read clean and left
 - market-payment-gateways.md: How PayPal Checkout, PayTR and iyzico charge and refund a market's order in its own currency (MK8): the order settings, the webhook amount, iyzico's protected currency left out of such an order
 - market-payment-methods.md: A market's order at the checkout (MK7, MK8): Stripe, PayPal, PayTR, iyzico in its own currency; the methods it is offered (order_currency, each driver's list)
 - market-price-designed-pages.md: How the designed Catalog List and Catalog Item View print, sort and filter by the price the cart charges in the visitor's market, a product's fixed price first
@@ -769,6 +772,7 @@
 - order-cancel-card-parts.md: What the Cancel Order box, the notice after it and the cancellation e-mail say of the gift card and store credit part, in the order's currency; one function, pg_order_cancel_parts()
 - order-cancel-commissions.md: Affiliate commissions on order cancel and restore (#4174): voided to ineligible with status_before_cancel, profiles stopped with disabled_by_cancel, hand edit clears it, list badge [decision: decisions-made-product-15.md, decisions-made-product-315.md]
 - order-cancel-deposit-owed.md: An order cancelled with a deposit on it owes the deposit back in full, marked paid or not: which receipts count, who reads the figure, what the cancel box says (#20688) [decision: decisions-made-product-373.md]
+- order-cancel-erp-paid-back.md: "An order's cancel counts what the ERP card's Refund of the money already paid back: no void over it, the rest left to staff by amount, nothing asked for once all went back (#24020)"
 - order-cancel-folder-access.md: Private folder access an order granted, taken back on cancel and on a refunded return, given again on restore (#7204); no order reference on aclfolder, so it goes by user and folder [decision: decisions-made-product-34.md]
 - order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched [decision: here]
 - order-cancel-gift-cards.md: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards that paid; what a cancelled order still owes (0 payment when paid_at = 0); log lines name the order number [decision: decisions-made-product-267.md, decisions-made-schema-69.md]
@@ -1079,6 +1083,7 @@
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
 - payment-stripe-two-calls.md: A Stripe payment is opened, kept on the order, then confirmed; a lost confirm is read by its id and never repeated, what an earlier payment's state leads to, one open payment per order
+- payment-unanswered-mark-gateways.md: How the six frozen card gateways of submit_order.php tell the unanswered-payment mark what came back; what of them is outside it
 - payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked [decision: here]
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
@@ -1318,6 +1323,7 @@
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - removal-firm-hunt.md: Bug hunt of a removal firm (2026-12-25, #20537), from the price request to the signed quote, the hired boxes and an office move billed in three parts: what was fixed, clean, left [decision: decisions-made-product-361.md]
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
+- reports-late-december-orders-hunt.md: Bug hunt (2027-01-01) of the sums the reports make of orders refunded by lines, cancelled and restored, or standing on one shared invoice: how it was tried, what was fixed, clean, left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
 - return-fit-for-sale-boxes.md: The "Fit for sale" boxes of a return and of a counter sale's return are read as typed: "1,5" is refused and its box marked, "1.250" is 1250 where the site groups that way
 - return-mail-tick.md: "Tell the customer by e-mail" on a return, the line when the goods went to somebody else, "The money did not go to the buyer" on a refund by hand, the API's fields, which refund e-mail names its sum [decision: decisions-made-product-379.md]
@@ -1493,7 +1499,8 @@
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
-- subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own [decision: here]
+- subscription-change-closes-folder.md: The folder of the product a subscription was changed from closes at the first renewal charged with the new product; what counts as left, closed once, the sentence before the change
+- subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own [decision: decisions-made-product-497.md]
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account: the section, pause/resume/skip/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
 - subscriptions-address-hunt.md: The bug hunt of a subscription's delivery address (2026-12-28), from the choice in My Account, the panel, the API and the assistant to the renewal order: what was fixed, what read clean, what was left
@@ -1501,6 +1508,7 @@
 - subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it [decision: here]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
 - subscriptions-answers.md: The product form answers a subscription's next order carries, as the shop sees them: the subscription's page, GET /subscriptions/{id}, and the notice after a corrected order
+- subscriptions-api-change-hunt.md: The bug hunt of a subscription changed from outside the panel (2027-01-01): the Site API, MCP, a proposed change, a customer's token; what was fixed, what read clean, what was left
 - subscriptions-bulk.md: Skip one delivery or change the product for all subscriptions of a product (#20546): the screen, the run in pieces, how it is taken up again, what a refused subscription says [decision: decisions-made-schema-136.md]
 - subscriptions-card-moves-service.md: "Update card" after the shop changed its payment service saves the card at the new one and moves the subscription there: the switch, held renewals, the old card, what each driver can do
 - subscriptions-card-of-earlier-account.md: A subscription whose card belongs to an earlier account of the same service (a shop changed its Stripe or iyzico account): the renewal waits, the customer saves a new card, the shop sees it

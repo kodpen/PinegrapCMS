@@ -73,6 +73,20 @@ function test_dashboard_v2_ai_chips()
 	pg_assert_same(array(300, 200), array_column($ordered, 'time'), 'newest first, cut to the limit');
 }
 
+// A job that asks the person by name: a chip a change, in the words of its
+// card. Of a record they may not read only the kind is said.
+function test_dashboard_v2_ai_asked_by_a_job()
+{
+	$types = array('contact' => array('label' => 'Contact'));
+	$entry = array('id' => 11, 'type' => 'contact', 'action' => 'update', 'hidden' => false, 'reason' => 'Ada Lovelace moved');
+	$asked = array(array('job' => array('channel_id' => 3, 'message_id' => 30, 'updated_at' => 500), 'changes' => array(11, 12, 13), 'pages' => 1));
+	$chips = pg_dashboard_v2_ai_asked_chips($asked, array(30 => array($entry, array('id' => 12, 'hidden' => true) + $entry)), $types);
+
+	pg_assert_same(array('Change: Ada Lovelace moved', 'Change: Update Contact', 'Change: Update A record', 'Change: Page design'), array_column($chips, 'text'));
+	pg_assert_same(array(pg_dashboard_v2_ai_proposal_url(3, 30, 0)), array_values(array_unique(array_column($chips, 'url'))), 'each opens the card');
+	pg_assert_same(array(), pg_dashboard_v2_ai_asked_chips(array(), array(), $types));
+}
+
 function test_dashboard_v2_ai_offline()
 {
 	$all = pg_dashboard_v2_ai_offline(true, true);

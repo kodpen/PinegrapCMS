@@ -11530,11 +11530,14 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // submits a second time. Same branch, same query parameter and same
     // wrapper class as the legacy screen, so existing CSS still applies; a
     // next page that was never chosen or no longer exists shows it too.
+    // The thanks of the page's other form widget leave this form as it is.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
     if ($form_page_id > 0
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
         && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
-            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0), $form_page_id))) {
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0), $form_page_id))
+        && !pg_form_part_other_confirmed($_GET, $form_page_id, $widget_id)) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
         return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }
@@ -11608,7 +11611,6 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         // other, so a rule that names a field of the page's second form
         // widget is skipped here as custom_form.php skips it.
         if ($form_page_id === (int)$rendered_page_id) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
             $cf_drawn = array_flip(pg_form_part_drawn($tree_decoded, $form_page_id, array_values($cf_field_map)));
             if ($cf_drawn) {
                 $cf_field_map = array_filter($cf_field_map, function ($row) use ($cf_drawn) { return isset($cf_drawn[(int)$row['id']]); });

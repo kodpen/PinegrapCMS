@@ -404,6 +404,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     $page_id = (int) $page_id;
     $form_id = (int) $form_id;
     $plan = pg_cf_form_mails_plan($settings, $mail);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
 
     // The form's WhatsApp message to its sender goes when its e-mails do:
     // not while a fee is owed, once the record is paid. So does the support
@@ -510,7 +511,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // Check the body for variable data and replace any variables with content from the submitted form.
                 // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
                 // The link fields go into the template first (see the subject).
-                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $submitter_email_body, true), $mail_link_values, 'plain_text'), $prepare_for_html = FALSE);
+                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_form_part_mail_list(pg_cf_email_body_or_default($page_id, $submitter_email_body, true), $page_id, $form_id), $mail_link_values, 'plain_text'), $prepare_for_html = FALSE);
 
                 // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
                 // with the key code that was created, or a blank value if no key code was created.
@@ -626,7 +627,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             if ($administrator_email_format == 'plain_text') {
                 // Check the body for variable data and replace any variables with content from the submitted form.
                 // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $administrator_email_body), array(), 'plain_text'), $prepare_for_html = FALSE);
+                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_form_part_mail_list(pg_cf_email_body_or_default($page_id, $administrator_email_body), $page_id, $form_id), array(), 'plain_text'), $prepare_for_html = FALSE);
 
                 // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
                 // with the key code that was created, or a blank value if no key code was created.

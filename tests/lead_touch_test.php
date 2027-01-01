@@ -257,7 +257,7 @@ function test_lead_touch_report_judges_the_customer_rows_at_read()
 	$body = substr($source, strpos($source, 'function pg_lead_sources_read('));
 
 	pg_assert_contains('pg_lead_customer_read(', $body, 'each customer row is judged by its order');
-	pg_assert_contains('pg_product_insights_counted_sql(', $body, 'a row before the period is read when a counting order of the period may take it over');
+	pg_assert_contains('$counted = pg_lead_order_counts_sql();', $body, 'a row before the period is read when a counting order of the period may take it over');
 }
 
 function test_lead_touch_a_deposit_booking_paid_makes_a_lead()

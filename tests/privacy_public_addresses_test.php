@@ -176,3 +176,17 @@ function test_privacy_coming_orders()
 	pg_assert_contains(h(lang('Order not sent yet: its name and delivery address go, so send it or refund it first')), pg_privacy_coming_card($rows, false), 'and what to do first');
 	pg_assert_contains('pg_privacy_coming_orders($scope, $now)', pg_test_function_source('pg_privacy_coming'), 'asked with the rest');
 }
+
+// Goods sold at the counter go to no address, so they are counted by the
+// lines that wait for their hand-over.
+function test_privacy_goods_to_hand_over_are_still_to_come()
+{
+	$rows = pg_privacy_coming_orders_of(array(12 => 1005, 13 => 1006), array(12 => array(6), 13 => array(8)), array(12 => array(6 => array('to_send' => 2), 7 => array('to_send' => 1)), 13 => array(8 => array('to_send' => 0))), 'counter_goods');
+
+	pg_assert_same(array(array('kind' => 'counter_goods', 'text' => '#1005', 'count' => 2, 'url' => 'view_order.php?id=12')), $rows, 'not a sale handed over');
+	pg_assert_contains(h(lang('Goods sold at the counter and not handed over yet: afterwards nobody can tell whose they are, so hand them over or refund them first')), pg_privacy_coming_card($rows, false), 'and what to do first');
+
+	$source = pg_test_function_source('pg_privacy_coming_orders');
+	pg_assert_contains('pg_counter_line_waits_sql()', $source, 'the lines View Order offers to hand over');
+	pg_assert_contains("\$units, 'counter_goods')", $source);
+}

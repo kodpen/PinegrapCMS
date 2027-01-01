@@ -667,6 +667,7 @@ function ws_assist_design_set_aside($job, $why, $page_id = 0, $but = 0, $id = 0,
  */
 function ws_assist_design_may($user, $row, $job_id, $undo = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     $job = ws_assist_job((int) $job_id);
     $viewer = ($job && empty($user['app_id'])) ? ws_ai_viewer((int) $user['id']) : null;
 

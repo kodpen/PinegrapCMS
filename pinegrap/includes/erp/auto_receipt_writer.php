@@ -496,10 +496,9 @@ function erp_auto_receipt_tie($order_id, $invoice_id, $created_by = 0)
 
         $tied += $amount;
 
-        // Announced without an invoice when it was written, so the connected
-        // accounting service has not heard of this payment.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
-        pg_accounting_sync_erp_event('erp.receipt.created', array('id' => (int) $receipt['id'], 'invoice_id' => (int) $invoice_id));
+        // The connected accounting service has not heard of this payment, or
+        // heard of it on an invoice that was cancelled since.
+        erp_event_receipt_allocated((int) $receipt['id']);
     }
 
     return $tied;
@@ -667,6 +666,86 @@ function erp_auto_receipt_shared_waits($order_id, array $paid, array $receipts)
 }
 
 /**
+ * The paid orders of an invoice of several whose payment has no receipt on it
+ * yet (erp_auto_receipt_shared_waits()). The order's ERP card and everything
+ * that asks the customer for money read it here, so an order is paid for the
+ * customer as long as its card says that the receipt is missing. A cancelled
+ * order has no such note and comes after the others: what is said of them does
+ * not hang on it. Pure.
+ *
+ * @param array $orders    the invoice's orders: id, status, paid_at, total
+ * @param int[] $receipts  what each receipt pays on the invoice
+ * @return array  order id => true
+ */
+function erp_auto_receipt_shared_waiting(array $orders, array $receipts)
+{
+    usort($orders, function ($a, $b) {
+        return ((int) $a['paid_at'] - (int) $b['paid_at']) ?: ((int) $a['id'] - (int) $b['id']);
+    });
+
+    $paid = array();
+    $cancelled = array();
+
+    foreach ($orders as $order) {
+        if (((int) $order['paid_at'] > 0) && ((string) $order['status'] === 'cancelled')) {
+            $cancelled[(int) $order['id']] = (int) $order['total'];
+        } elseif ((int) $order['paid_at'] > 0) {
+            $paid[(int) $order['id']] = (int) $order['total'];
+        }
+    }
+
+    $waiting = array();
+
+    foreach ($paid + $cancelled as $order_id => $total) {
+        if (erp_auto_receipt_shared_waits($order_id, isset($paid[$order_id]) ? $paid : $paid + $cancelled, $receipts)) {
+            $waiting[$order_id] = true;
+        }
+    }
+
+    return $waiting;
+}
+
+/**
+ * What each receipt put on these invoices and took off them, by day.
+ *
+ * @param int[] $invoice_ids
+ * @return array  invoice id => [[receipt, date, amount], ...]
+ */
+function erp_auto_receipt_shared_moves(array $invoice_ids)
+{
+    $moves = array();
+
+    foreach ($invoice_ids ? (array) db_items("SELECT s.invoice_id, s.account_txn_id, s.doc_date, s.amount
+        FROM " . pg_erp_settlement_days_sql('e.invoice_id IN (' . implode(',', array_map('intval', $invoice_ids)) . ')') . " s
+        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'") : array() as $row) {
+        $moves[(int) $row['invoice_id']][] = array('receipt' => (int) $row['account_txn_id'], 'date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
+    }
+
+    return $moves;
+}
+
+/**
+ * What each receipt pays on an invoice; one taken back whole pays nothing.
+ * Pure.
+ *
+ * @param array  $moves  of erp_auto_receipt_shared_moves(), one invoice's
+ * @param string $day    Y-m-d, as it stood that day; '' for now
+ * @return int[]
+ */
+function erp_auto_receipt_shared_receipts(array $moves, $day = '')
+{
+    $receipts = array();
+
+    foreach ($moves as $move) {
+        if (($day === '') || ($move['date'] <= $day)) {
+            $receipts[$move['receipt']] = ($receipts[$move['receipt']] ?? 0) + $move['amount'];
+        }
+    }
+
+    return array_values(array_filter($receipts));
+}
+
+/**
  * The note of an order paid through a service while the invoice it shares with
  * other orders is open: the invoice has no receipt of that money yet.
  *
@@ -681,24 +760,22 @@ function erp_auto_receipt_shared_note($order_id)
         return '';
     }
 
-    $paid = array_map('intval', array_column((array) db_items("SELECT id, total FROM orders
-        WHERE id IN (" . implode(', ', $shared['orders']) . ") AND paid_at > 0 AND status <> 'cancelled'
-        ORDER BY paid_at ASC, id ASC"), 'total', 'id'));
+    $paid = array_column((array) db_items("SELECT id, status, paid_at, total FROM orders
+        WHERE id IN (" . implode(', ', $shared['orders']) . ") AND paid_at > 0 AND status <> 'cancelled'"), null, 'id');
 
     if (!isset($paid[(int) $order_id])) {
         return '';
     }
 
-    $receipts = array_column((array) db_items("SELECT s.amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $shared['id'] . "'") . " s
-        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'"), 'amount');
+    $moves = erp_auto_receipt_shared_moves(array((int) $shared['id']));
 
-    if (!erp_auto_receipt_shared_waits((int) $order_id, $paid, $receipts)) {
+    if (!isset(erp_auto_receipt_shared_waiting($paid, erp_auto_receipt_shared_receipts($moves[(int) $shared['id']] ?? array()))[(int) $order_id])) {
         return '';
     }
 
     return erp_auto_receipt_note_html(
         lang(array('string' => 'This order was paid on its own, but invoice {var:1}, which it shares with other orders, has no receipt of that payment. Record it on the invoice, or the invoice stays open.', 'vars' => array($shared['full_number']))),
-        erp_can_record_receipt() ? array(array('label' => lang('Record a Receipt'), 'url' => 'add_erp_receipt.php?direction=collection&invoice_id=' . (int) $shared['id'] . '&back_order=' . (int) $order_id)) : array()
+        erp_can_record_receipt() ? array(array('label' => lang('Record a Receipt'), 'url' => 'add_erp_receipt.php?direction=collection&invoice_id=' . (int) $shared['id'] . '&amount=' . (int) $paid[(int) $order_id]['total'] . '&back_order=' . (int) $order_id)) : array()
     );
 }
 

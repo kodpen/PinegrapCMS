@@ -14,7 +14,10 @@ module: payment_return_customer
 - A guest's order still goes through it on a return: the account found or opened by the billing e-mail gets the order.
 
 ## What if the order's contact was deleted during the payment?
-- The account's own contact is taken; an account without one, or a guest's order, gets a new contact.
+- The account's own contact is taken; an account without one, or a guest's order, gets a new contact. Since #24034 the service's message does the same (`core/order-contact-gone.md`).
+
+## What if the account was deleted during the payment?
+- It is a guest's order on both ways, and a line that grants private access opens an account as for any guest.
 
 ## When does this not apply?
 - A plain submit: a posted form never binds an order to an account nobody is signed in to. Only a return `pg_payment_return_gate()` let through counts.

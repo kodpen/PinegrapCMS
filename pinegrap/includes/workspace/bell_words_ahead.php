@@ -46,6 +46,12 @@ function ws_bell_words_ahead($of)
     ws_bell_words_approvals($of);
     ws_bell_words_runs($of(array('flow_finished')));
 
+    $decide = ws_rows_ahead_ids(array_column($of(array('assist_decide')), 'message_id'));
+
+    if ($decide && function_exists('ws_assist_ready') && ws_assist_ready()) {
+        ws_rows_ahead_read('assist_card_job', "SELECT * FROM ws_assist_jobs", 'message_id', $decide, '', 'message_id');
+    }
+
     $away = $of(array('stand_in_named', 'stand_in_moved'));
 
     if ($away && function_exists('ws_mail_away_ready') && ws_mail_away_ready()) {

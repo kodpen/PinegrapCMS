@@ -14,7 +14,7 @@ module: cart_recovery_figures
 - Untouched: the `channel = ''` rows completed in the period plus open carts (`pg_cart_recovery_open_untouched_sql()`: incomplete, an active line, no touch, not a counter sale `type = 'local'`, PR #13876) started in the period and at least 6 hours old. Left = reached + untouched.
 - Late cart, architect (2026-11-15, agent channel message 5284): completed more than 7 days after its last touch, it counts as left, reached and came back when clicked or restored, never as recovered, and its total stays out of the revenue.
 - By channel (email, whatsapp, sms, page) and by message (`pg_cart_recovery_message_source()`, `sent` counts every send): a cart counts once each; recovery goes to the taking touch's channel and message.
-- The abandoned-order mail makes one campaign per cart, so a campaign from a profile counts as `profile:<id>`, named by the profile (PR #13876; before, a row per cart). Else the campaign's subject or "E-mail campaign / Message template / Pop-up #id".
+- The abandoned-order mail makes one campaign per cart, so a campaign from a profile counts as `profile:<id>`, named by the profile. A flow has a row a channel (`flow:<id>:<channel>`), named by the flow. Else the subject, or the kind and "#id".
 
 ## Where is it shown?
 - Section `cart_recovery` ("Recovered carts") of the Visitors overview (`includes/visitors/cart_recovery.php`), after Conversions: five figure cards with the change against the earlier period, the funnel as bars, the channel table, the message table (most recovered revenue first, 5 rows then Show all), the rule line. Drawn only with commerce on and the table there; so is the Visitors menu anchor.

@@ -1614,6 +1614,41 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
 }
 
 /**
+ * A refund over the lines of an order: the units given back before they were
+ * sent are no sale, so it comes off their worth first, and what is more off
+ * what is left of every line. Pure.
+ *
+ * @param int   $refunded  the refund without tax, at most the sum of $nets
+ * @param int[] $nets      line => its amount without tax
+ * @param array $gone      line => the part of its units given back unsent, 0 to 1
+ * @return int[] line => what comes off it
+ */
+function erp_profit_refund_over_lines($refunded, array $nets, array $gone)
+{
+    $worth = array();
+
+    foreach (array_intersect_key($gone, $nets) as $index => $part) {
+        $worth[$index] = (int) round(max(0, $nets[$index]) * max(0, min(1, $part)));
+    }
+
+    $named = max(0, min((int) $refunded, array_sum($worth)));
+    $back = ($named > 0) ? erp_allocate($named, $worth) : array();
+    $left = array();
+
+    foreach ($nets as $index => $net) {
+        $left[$index] = $net - ($back[$index] ?? 0);
+    }
+
+    $rest = erp_allocate((int) $refunded - $named, $left);
+
+    foreach ($rest as $index => $amount) {
+        $rest[$index] = $amount + ($back[$index] ?? 0);
+    }
+
+    return $rest;
+}
+
+/**
  * The lines the uninvoiced orders of a period would be invoiced with, one
  * entry per line: order, month, product, quantity, whether it is a gift card
  * (which the report leaves out), whether it was paid on the customer's behalf
@@ -1621,8 +1656,9 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
  * base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
- * later took no money, and a refund comes off the lines by their amounts
- * (charged_refund), except that one which names its lines is told apart between
+ * later took no money, and a refund comes off the lines whose units went back
+ * unsent, then off all by their amounts (charged_refund,
+ * erp_profit_refund_over_lines()), except that one which names its lines is told apart between
  * a gift card, what was paid on and the goods (erp_order_profit_given_back()),
  * so the sum without the first two meets erp_profit_uninvoiced_orders(). The net
  * of a line paid on takes its refund whole: it was charged without a tax, so
@@ -1695,11 +1731,18 @@ function erp_profit_order_lines($from, $to, $ids = null)
 
         $nets = array();
 
+        $gone = array();
+
         foreach ($built['lines'] as $index => $line) {
             $nets[$index] = (int) $line['line_total'] - (int) $line['discount_amount'];
+            $unsent = (int) ($order['unsent'][(int) ($line['order_item_id'] ?? 0)] ?? 0);
+
+            if (($unsent > 0) && ((float) $line['quantity'] > 0)) {
+                $gone[$index] = $unsent / (float) $line['quantity'];
+            }
         }
 
-        $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
+        $refunds = erp_profit_refund_over_lines(erp_profit_order_refunded(array_sum($nets), $order), $nets, $gone);
         $refunded = array_sum($refunds);
 
         // What is no sale: gift cards, and what was paid on.
@@ -1755,7 +1798,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
                 $taken += $part;
             }
 
-            $refunds = $back + erp_allocate($refunded - $taken, array_diff_key($nets, $so_far_nets));
+            $refunds = $back + erp_profit_refund_over_lines($refunded - $taken, array_diff_key($nets, $so_far_nets), $gone);
         }
 
         foreach ($built['lines'] as $index => $line) {

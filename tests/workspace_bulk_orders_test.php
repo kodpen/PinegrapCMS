@@ -250,3 +250,27 @@ function test_ws_bulk_orders_one_row_is_asked_about_too()
 	pg_assert_same('', ws_bulk_work_present($spec, array('rows' => array(1 => array('done', ''), 2 => array('done', ''))))['confirm'], 'nothing waits');
 	pg_assert_same('', ws_bulk_work_present(array('type' => 'task', 'action' => 'create', 'rows' => array(1 => array('id' => 0, 'fields' => array()))), array())['confirm'], 'one task, which Undo takes back');
 }
+
+function pg_test_bulk_orders_found($sql)
+{
+	$order = array('id' => 7, 'order_number' => '1007', 'billing_first_name' => 'Ana', 'billing_last_name' => '', 'billing_company' => '', 'total' => 2495, 'base_total' => 2745, 'charged_currency' => 'EUR');
+
+	return array($order, array('id' => 8, 'total' => 4995, 'base_total' => 4995, 'charged_currency' => '') + $order);
+}
+
+// The invoice of an order charged in euros is in euros; the heading adds the
+// orders up in the shop's currency.
+function test_ws_bulk_orders_row_names_the_orders_own_money()
+{
+	eval(str_replace(array('function ws_bulk_orders_find(', 'db_items(', 'ws_order_money_out($row,'), array('function pg_test_bulk_orders_find(', 'pg_test_bulk_orders_found(', 'pg_test_bulk_orders_money($row,'), pg_test_function_source('ws_bulk_orders_find')));
+	$orders = pg_test_bulk_orders_find(array('ids' => array(7, 8)), 50)['orders'];
+
+	pg_assert_same(array(2745, 4995), array_column($orders, 'total'));
+	pg_assert_contains('EUR 2495', ws_bulk_orders_does('invoice', $orders[7], array()));
+	pg_assert_contains('base 4995', ws_bulk_orders_does('invoice', $orders[8], array()));
+}
+
+function pg_test_bulk_orders_money($row, $minor)
+{
+	return (($row['charged_currency'] === '') ? 'base' : $row['charged_currency']) . ' ' . $minor;
+}

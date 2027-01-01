@@ -1,6 +1,6 @@
 ---
 name: site-keeper-research-writer
-description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed research ends, why the article waits
+description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed one ends
 ---
 
 # The writer after the research
@@ -44,11 +44,6 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
   answers with its kept facts: no fetch, no call. They count as facts of the run for the second check.
 - Another address of the web is refused as "not listed".
 
-## When does the article wait?
-
-A publication written from a research waits with the reason `research`, also with "Publishes after reading the web" and
-two yeses of the second check; one press publishes it. The draft is saved by itself.
-
 ## How does it end without an article?
 
 - Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the duty goes on as one that did
@@ -63,4 +58,4 @@ two yeses of the second check; one press publishes it. The draft is saved by its
 2026-12-31: median 4,192 in and 1,080 out a page, rounded up). A plan kept before has its old figure.
 
 Tests: `tests/site_keeper_research_run_test.php`.
-Related: docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md
+Related: docs/memory/workspace/site-keeper-research-published.md, docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md

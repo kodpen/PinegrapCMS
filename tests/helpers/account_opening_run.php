@@ -151,8 +151,14 @@ require_once(__DIR__ . '/function_text.php');
 		'pg_cf_new_account_link_mailed', 'pg_cf_new_account_link', 'pg_cf_new_account_plain_text', 'pg_cf_new_account_html', 'pg_cf_confirmation_shows_message'),
 	'includes/fn/auth.php' => array('pg_order_receipt_audience', 'pg_order_new_account_for_customer', 'pg_order_receipt_new_account', 'pg_order_new_account_entry', 'pg_order_new_account_link_mailed',
 		'pg_order_new_account_email', 'pg_order_new_account_drawn_for_customer', 'pg_order_new_account_link', 'pg_order_new_account_block'),
+	'includes/fn/privacy.php' => array('pg_privacy_is_person_token'),
 	'includes/fn/order_completion.php' => array('pg_order_auto_register_none', 'pg_order_auto_register_action', 'pg_order_auto_register'),
 ), 'PgAccountOpening', function ($code) { return preg_replace('/^\s*require_once.*$/m', '', $code); });
+
+function pg_form_part_confirmation($page_id, $widget_id)
+{
+	return array();
+}
 
 function form_block($html)
 {
@@ -183,6 +189,7 @@ if ($case['door'] === 'form') {
 	$confirmation_type = ($case['next'] > 0) ? 'page' : 'message';
 	$confirmation_page_id = $case['next'];
 	$send_to = '/form';
+	$sent_form = array('widget' => 0);
 	$reference_code = 'AB12';
 
 	eval('namespace PgAccountOpening; ' . between($form, '    // What the page asked for, whatever', "    if (\$form_address_outcome !== '') {"));

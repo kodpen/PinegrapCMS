@@ -3385,8 +3385,8 @@ function pg_picture_tr_queue_sql($languages, $limit, $animations = true)
         WHERE ft.state IN (0, 2) AND ft.language IN (" . implode(', ', $codes) . ")
           AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id)
           AND NOT EXISTS (SELECT 1 FROM translation_uses u
-              LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = ft.language
-              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id AND (t.id IS NULL OR t.text = ''))" . (($animations === true) ? '' : "
+              WHERE u.owner_type = 'file' AND u.owner_id = ft.file_id
+                AND NOT EXISTS (SELECT 1 FROM translations t WHERE t.string_id = u.string_id AND t.language = ft.language AND t.text <> ''))" . (($animations === true) ? '' : "
           AND (NOT EXISTS (SELECT 1 FROM file_versions v
               WHERE v.file_id = ft.file_id AND v.source = '" . pg_image_editor_animation_source() . "'
                 AND v.version_no = (SELECT MAX(n.version_no) FROM file_versions n WHERE n.file_id = ft.file_id))"

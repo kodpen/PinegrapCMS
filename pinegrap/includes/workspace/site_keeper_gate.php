@@ -480,6 +480,12 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+    $same = ws_keeper_source_twin_refused($job, $state, $name, $args);
+
+    if ($same !== '') {
+        return $same;
+    }
+
     $own = ws_keeper_own_twin_refused($job, $name, $args);
 
     if ($own !== '') {

@@ -132,7 +132,7 @@ function test_erp_profit_order_refund_in_both_reads()
 	pg_assert_contains('GREATEST(0, COALESCE(orders.refunded_amount, 0) + (SELECT 5))', erp_profit_order_left_sql('orders.tax', true, '(SELECT 5)'), 'goods exchanged for others come off as a refund does');
 	pg_assert_contains('pg_order_exchanged_away_sql()', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/vat_report.php'), 'the VAT report takes the exchanged goods off');
 	pg_assert_contains('erp_profit_order_left_sql(', erp_profit_lines_test_function_body('erp_profit_uninvoiced_orders'));
-	pg_assert_contains('erp_allocate(erp_profit_order_refunded(', erp_profit_lines_test_function_body('erp_profit_order_lines'));
+	pg_assert_contains('erp_profit_refund_over_lines(erp_profit_order_refunded(', erp_profit_lines_test_function_body('erp_profit_order_lines'));
 }
 
 // A tenant's heir takes the account over and it is renamed: the row that adds

@@ -10,7 +10,8 @@
  * addresses beside its sources, and a read of one answers with the facts
  * kept, with no fetch and no call.
  *
- * What it writes waits for a person (ws_keeper_facts_why()).
+ * What it writes goes on the site by itself only by the right "Publishes after
+ * reading the web" (ws_keeper_facts_why()); otherwise it waits for a person.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

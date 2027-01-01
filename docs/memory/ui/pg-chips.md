@@ -25,5 +25,10 @@ description: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208)
 - Chips' data API reads only `[data-bs-chips]` on DOMContentLoaded: never put that attribute on a field. `pgFields.init()` draws on DOMContentLoaded (the bridge module has run by then); a field met before `window.bootstrap` is set waits for `pgUI.ready()`. Injected markup: `pgInitInjected()` calls `pgFields.init(scope)`.
 - The ghost input is never disabled for `readOnly`: the settings dialog latches every text field read-only until someone reaches it, the hidden input too.
 
-## What went with tagin?
-- `tagin()` left `backend.src.js`, its CSS left `backend.src.css`; the add/edit menu's `<ul class="…">` preview uses a plain `.chip`. Tests: `tests/pg_fields_test.php` (`test_pg_fields_chips_on_bootstrap_6`).
+## Why did a typed chip vanish on Save in Site Settings?
+- The key lands in the ghost input, so the guard against password managers took the write into the hidden input for a fill, put it back and warned; the chip stayed in the box. Architect (2027-01-01): `drawChips()` calls `pgSettingsAdopt([el])` for a person's chip, in every chips field.
+- A person's: the change comes while a trusted key, paste, click or typed `input` is under way in the box. Leaving the box counts only for typed text, as a script's `blur()` is trusted too. Test: `tests/pg_fields_typed_chips_test.php`.
+- Several pasted lines are a chip each (`watchPerson()`); a one-line box glued them together.
+
+## Where is it tested?
+- `tests/pg_fields_test.php` (`test_pg_fields_chips_on_bootstrap_6`).

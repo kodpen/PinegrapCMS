@@ -421,8 +421,9 @@ function ws_step_whatsapp_fallback($action, $context, $email, $why, $email_error
     $subject = ws_scheduled_fill_cut(ws_scheduled_fill((string) $action['fallback_subject'], $context), $limits['email_subject']);
     $body = ws_scheduled_fill_cut(ws_scheduled_fill((string) $action['fallback_body'], $context), $limits['email_body']);
     $source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';
-    $sent = ws_flow_mail_in_language($action, function () use ($to, $subject, $body, $source) {
-        return ws_scheduled_mail($to['to'], $subject, $body, 'plain_text', $to['marketing'], $source);
+    $recovery = (array) ($action['recovery'] ?? array());
+    $sent = ws_flow_mail_in_language($action, function () use ($to, $subject, $body, $source, $recovery) {
+        return ws_scheduled_mail($to['to'], $subject, $body, 'plain_text', $to['marketing'], $source, $recovery);
     });
 
     if ($sent === 0) {
