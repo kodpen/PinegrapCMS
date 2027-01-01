@@ -17,6 +17,7 @@ description: What the ERP till pickers say when no usable till is set up (erp_no
 - Who may open a till: `erp_can_record_receipt()` asks what `add_erp_till.php` asks (the ERP right with "See cash and bank", and not the read-only accountant, whom that screen refuses on arrival even with the cash right).
 - Anybody else reads, in place of the link, who can open one: a manager, or somebody with the right "See cash and bank" whose ERP right is not read only.
 - `erp_till_open_way($url)` is the one place that draws either. `erp_no_till_hint()`, `erp_receipt_no_till_hint()` and the Automatic receipts card (`includes/erp/auto_receipts.php`, which ERP Settings draws for a person with the settings right alone) end in it; a new empty state does too, and no caller asks the right itself.
+- Where such a person meets the sentence: the Automatic receipts card of ERP Settings. Add Expense keeps the till row in its page but hidden for them; the other callers refuse them, draw no form for the read-only accountant, or ask for no till (the bulk Payment Received window).
 - Before (#24146) the link stood there for every reader and ended in "Access denied." for a person without the cash right.
 
 ## Why are the refusals unchanged?
