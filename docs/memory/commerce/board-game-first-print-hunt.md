@@ -19,7 +19,7 @@ module: preorder, order_bulk
 - `GET /reports/sales` over the year's end equals the orders. A Workspace card moves a product's day; its order card names the units that go back.
 
 ## What was left?
-- #24264: the order page goes back to the first day once the goods are in. #24265: the Shipping Report and `GET /orders/{id}` keep the dates of the sale.
+- The day on the order page once the goods are in (#24264), in the Shipping Report and in `GET /orders/{id}` (#24265): both since follow a moved day, [[preorder-moved-day]].
 
 ## What does the software not have (no fault)?
 - `GET /orders` has no product filter and ignores an unknown name (`api-endpoint-rules.md`).

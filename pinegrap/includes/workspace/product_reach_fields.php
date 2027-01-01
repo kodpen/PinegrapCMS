@@ -752,7 +752,15 @@ function ws_pf_write($record, $values)
     }
 
     if ($set) {
-        db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . $id . "' LIMIT 1");
+        // A pre-order's new day goes to the lines that wait for it, or neither
+        // is written.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_day_move.php');
+
+        if (pg_preorder_day_save($id, $preorder, function () use ($set, $id) {
+            db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . $id . "' LIMIT 1");
+        }) === false) {
+            return pg_preorder_day_refused_text();
+        }
     }
 
     if ($barcode !== null) {

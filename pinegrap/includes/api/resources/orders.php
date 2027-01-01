@@ -470,6 +470,8 @@ function api_order_shipments($order_id, $states = null) {
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
+		$state = api_order_shipping_state($states[$key] ?? null);
+		$dates = api_order_shipment_dates($row, $state);
 
 		$shipments[] = array(
 			'id'   => $key,
@@ -489,13 +491,14 @@ function api_order_shipments($order_id, $states = null) {
 			),
 			'shipping'         => api_money($row['shipping_cost']),
 			'requested_arrival' => api_order_date($row['arrival_date']),
-			'ship_date'        => api_order_date($row['ship_date']),
-			'delivery_date'    => api_order_date($row['delivery_date']),
+			'ship_date'        => api_order_date($dates['ship_date']),
+			'delivery_date'    => api_order_date($dates['delivery_date'])
+		) + ($dates['estimated'] ? array('dates_estimated' => true) : array()) + array(
 			// The time the address's last goods arrived and order.delivered
 			// was announced; null while a part is still to come.
 			'delivered_at'     => (pg_delivery_told($row) > 0) ? api_time(pg_delivery_told($row)) : null,
 			'complete'         => ((int)$row['complete'] === 1),
-			'shipping_state'   => api_order_shipping_state($states[$key] ?? null),
+			'shipping_state'   => $state,
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
 			// screen shows for it; tracking_numbers stays for older clients.
@@ -508,6 +511,24 @@ function api_order_shipments($order_id, $states = null) {
 	}
 
 	return $shipments;
+
+}
+
+// The ship and delivery date of an address. While something of it waits for a
+// pre-order they are estimates by the day the product has now
+// (pg_preorder_address_dates()); the stored ones stay as they are. An address
+// that was sent, a parcel standing for all of it, waits for nothing.
+function api_order_shipment_dates($row, $state) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_address_day.php');
+
+	if (!in_array($state, array('not_shipped', 'partially_shipped'), true)) {
+
+		return array('ship_date' => $row['ship_date'], 'delivery_date' => $row['delivery_date'], 'estimated' => false);
+
+	}
+
+	return pg_preorder_address_dates($row['ship_date'], $row['delivery_date'], pg_preorder_address_wait($row['id'], pg_preorder_today()));
 
 }
 
@@ -3398,6 +3419,8 @@ function api_order_schema() {
 			'requested_arrival' => 'string?',
 			'ship_date'         => 'date?',
 			'delivery_date'     => 'date?',
+			// Only on an address that waits for a pre-order.
+			'dates_estimated'   => 'boolean',
 			'delivered_at'      => 'datetime?',
 			'complete'          => 'boolean',
 			'shipping_state'    => 'string?',

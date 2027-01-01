@@ -14,7 +14,7 @@ module: shipping, widgets_lists_order
 - Not the day of a parcel's number: a parcel that follows late keeps the estimate (`tests/parcel_not_collected_test.php`).
 
 ## What keeps the dates of the sale?
-- The stored `ship_date` and `delivery_date`, so the Shipping Report and `GET /orders/{id}`: #24265. The line's own note once its goods are in: #24264.
+- The stored `ship_date` and `delivery_date`. The Shipping Report, `GET /orders/{id}` and the line's note follow the moved day: [[preorder-moved-day]].
 
 Tests: `tests/preorder_moved_estimate_test.php`.
 
