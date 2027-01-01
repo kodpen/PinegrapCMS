@@ -4,7 +4,7 @@
  *
  * How tools/test.php finds what to run: which test files a filter matches,
  * read as text, and which functions a test file has just declared, read from
- * the end of PHP's own list.
+ * the end of PHP's own list. And that no test file is left out unsaid.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -96,7 +96,7 @@ function test_runner_parts_share_out_every_file_once()
 function test_runner_parts_are_red_where_one_run_would_be()
 {
 	$told = function ($files, $passed, $failed = 0, $red = array()) {
-		return array('passed' => $passed, 'failed' => $failed, 'errors' => 0, 'assertions' => 10, 'red' => $red, 'slow' => array(), 'files' => $files);
+		return array('passed' => $passed, 'failed' => $failed, 'errors' => 0, 'assertions' => 10, 'red' => $red, 'slow' => array(), 'empty' => array(), 'files' => $files);
 	};
 	$answer = function ($code, $told) {
 		return array('code' => $code, 'told' => $told);
@@ -125,6 +125,60 @@ function test_runner_parts_are_red_where_one_run_would_be()
 	pg_assert_same(array('No tests matched: nothing'), $total['problems'], 'a filter that matches nothing');
 }
 
+// The runner itself, in a repository of a few test files and an empty product:
+// what it says and its exit code, in one process and in parts.
+function test_runner_leaves_no_test_file_out_unsaid()
+{
+	$base = sys_get_temp_dir() . '/pg_runner_scope_' . uniqid('', true);
+	$gate = "<?php\nif (!defined('PG_TEST_RUNNER')) { exit; }\n";
+
+	foreach (array('tools', 'tests', 'pinegrap/includes/erp') as $folder) {
+		mkdir($base . '/' . $folder, 0777, true);
+	}
+
+	copy(dirname(__DIR__) . '/tools/test.php', $base . '/tools/test.php');
+	file_put_contents($base . '/pinegrap/includes/erp/money.php', '<?php');
+	file_put_contents($base . '/pinegrap/functions.php', "<?php\ndefine('PG_FUNCTIONS_DIR', __DIR__);\nfunction pg_office_load() {}\nfunction pg_picture_load() {}\nfunction pg_widget_load(\$family) {}\n");
+
+	// Every name the runner uses for itself, as a test file may use it too.
+	preg_match_all('/\$([a-z_]+)\b/', (string) file_get_contents(dirname(__DIR__) . '/tools/test.php'), $matches);
+	$names = array_values(array_diff(array_unique($matches[1]), array('this')));
+	pg_assert_true(in_array('file', $names, true) && in_array('wanted_files', $names, true), 'the names are read');
+
+	file_put_contents($base . '/tests/a_test.php', $gate . 'foreach (array(\'x\', \'y\') as $file) {}' . "\n" . 'foreach (' . var_export($names, true) . ' as $taken) { $$taken = \'taken\'; }'
+		. "\nfunction test_a_one() { pg_assert_true(true); }\nfunction test_a_two() { pg_assert_true(true); }\n");
+	file_put_contents($base . '/tests/b_test.php', $gate . "function test_b_one() { pg_assert_true(true); }\n");
+
+	$run = function ($arguments) use ($base) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($base . '/tools/test.php') . ' ' . $arguments . ' 2>&1', $lines, $code);
+
+		return array($code, implode("\n", $lines));
+	};
+
+	foreach (array('', '--parts=2') as $arguments) {
+		$answer = $run($arguments);
+		pg_assert_same(0, $answer[0], 'every test ran: ' . $arguments);
+		pg_assert_contains('3 passed, 0 failed, 0 errors', $answer[1], 'every test is counted: ' . $arguments);
+	}
+
+	file_put_contents($base . '/tests/c_test.php', $gate . "function tset_c_one() {}\n");
+
+	foreach (array('' => '3 passed', '--parts=2' => '3 passed', 'c_test' => '0 passed', '--parts=2 c_test' => '0 passed') as $arguments => $passed) {
+		$answer = $run($arguments);
+		pg_assert_same(1, $answer[0], 'a file without a test is red: ' . $arguments);
+		pg_assert_contains('STOPPED: c_test.php declares no test.', $answer[1], 'and named: ' . $arguments);
+		pg_assert_contains($passed . ', 0 failed, 0 errors', $answer[1], 'beside the tests that ran: ' . $arguments);
+		pg_assert_false(strpos($answer[1], 'exit code'), 'which is all there is to say: ' . $arguments);
+	}
+
+	$answer = $run('b_one');
+	pg_assert_same(0, $answer[0], 'a filter that leaves the file out');
+	pg_assert_contains('1 passed, 0 failed, 0 errors', $answer[1], 'runs what it matches');
+
+	pg_test_folder_remove($base);
+}
+
 // A repository of three parts whose tools/test.php says where it ran, and
 // makes and removes folders under pinegrap/data/ while it walks pinegrap/.
 function test_runner_parts_side_by_side_work_in_trees_of_their_own()
@@ -145,7 +199,7 @@ function test_runner_parts_side_by_side_work_in_trees_of_their_own()
 			foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . "/pinegrap", FilesystemIterator::SKIP_DOTS)) as $file) {}
 		}
 		file_put_contents(sys_get_temp_dir() . ".json", json_encode(array("passed" => 1, "failed" => $meets, "errors" => 0, "assertions" => 1,
-			"red" => array($root), "slow" => array(), "files" => json_decode(file_get_contents($root . "/files.json"))[$part])));');
+			"red" => array($root), "slow" => array(), "empty" => array(), "files" => json_decode(file_get_contents($root . "/files.json"))[$part])));');
 
 	$files = array();
 
