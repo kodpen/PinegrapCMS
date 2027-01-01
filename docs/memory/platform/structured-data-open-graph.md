@@ -19,7 +19,7 @@ description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json
 ## Which rules apply to OG images and merchant data?
 - In the `media` field the value decides (`pg_resolve_submitted_form_og_image`): a video address is NOT og:image; in rich text the first http(s) `<img>`, a pasted `data:` one is skipped (#4870).
 - Offer price and availability: `pg_product_jsonld_price_cents()`, `pg_product_jsonld_stock()` in both builders (#11459; a pre-order: [[preorder-said-everywhere]]).
-- Merchant parts (`pg_product_merchant_jsonld_parts`) only when `shippable = 1` and `pg_merchant_country()` names one (typed, else General's; [[shop-country]]); both production paths (legacy block, `_pg_build_product_jsonld`) go through the same helper.
+- Merchant parts (`pg_product_merchant_jsonld_parts`) only when `shippable = 1`: typed ([[shop-country]]), else from the methods ([[shipping-markup-from-methods]]); both production paths (legacy block, `_pg_build_product_jsonld`) go through the same helper.
 - OG image resolvers use `SELECT *`: `files.image_width/height` came in 4.4, naming the columns breaks the query on an old DB.
 - Every resolved image address passes `pg_normalize_url_slashes()`. A stored address can carry a double slash (`http://host//x.jpg`). A new OG / JSON-LD address source too.
 

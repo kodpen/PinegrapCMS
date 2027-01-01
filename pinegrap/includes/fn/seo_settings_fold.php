@@ -183,20 +183,23 @@ function pg_seo_fold_social($card, $image, $drawn = true)
  * Which Google Merchant blocks the site prints on a physical product: each
  * needs the country, the shipping block a shipping rate and the return block
  * a return window, one without the other (pg_product_merchant_jsonld_parts()).
+ * Without a rate the shipping methods answer, for their zones' countries.
  *
  * @param string $country       the Merchant Country, '' for none
  * @param int    $shipping_rate minor units, -1 for none
  * @param int    $return_days   -1 for none
- * @return string both, shipping, returns or '' for none
+ * @param bool   $methods       a shipping method may be told (pg_shipping_markup_methods())
+ * @return string both, shipping, returns, methods, methods_returns or '' for none
  */
-function pg_seo_fold_merchant_told($country, $shipping_rate, $return_days)
+function pg_seo_fold_merchant_told($country, $shipping_rate, $return_days, $methods = false)
 {
-    if (trim((string) $country) === '') {
-        return '';
-    }
+    $named = (trim((string) $country) !== '');
+    $shipping = $named && ((int) $shipping_rate >= 0);
+    $returns = $named && ((int) $return_days >= 0);
 
-    $shipping = ((int) $shipping_rate >= 0);
-    $returns = ((int) $return_days >= 0);
+    if ($methods && ((int) $shipping_rate < 0)) {
+        return $returns ? 'methods_returns' : 'methods';
+    }
 
     if ($shipping && $returns) {
         return 'both';
@@ -223,6 +226,8 @@ function pg_seo_fold_structured($on, $merchant)
         'both'     => lang('shipping and returns told to Google Merchant'),
         'shipping' => lang('shipping told to Google Merchant'),
         'returns'  => lang('returns told to Google Merchant'),
+        'methods'  => lang('shipping told from the shipping methods'),
+        'methods_returns' => lang('shipping told from the shipping methods, returns told too'),
     );
 
     return array(

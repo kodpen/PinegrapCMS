@@ -8095,6 +8095,8 @@
     "shipping method ({var:1}) was created": "se creó el método de envío ({var:1})",
     "shipping method ({var:1}) was deleted": "se eliminó el método de envío ({var:1})",
     "shipping method ({var:1}) was modified": "se modificó el método de envío ({var:1})",
+    "shipping told from the shipping methods": "envío informado desde los métodos de envío",
+    "shipping told from the shipping methods, returns told too": "envío informado desde los métodos de envío, devoluciones también",
     "shipping told to Google Merchant": "envío comunicado a Google Merchant",
     "shipping zone ({var:1}) was created": "se creó la zona de envío ({var:1})",
     "shipping zone ({var:1}) was deleted": "se eliminó la zona de envío ({var:1})",

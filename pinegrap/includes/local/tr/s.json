@@ -8095,6 +8095,8 @@
     "shipping method ({var:1}) was created": "nakliye yöntemi ({var:1}) oluşturuldu",
     "shipping method ({var:1}) was deleted": "nakliye yöntemi ({var:1}) silindi",
     "shipping method ({var:1}) was modified": "nakliye yöntemi ({var:1}) düzenlendi",
+    "shipping told from the shipping methods": "kargo, nakliye yöntemlerinden bildiriliyor",
+    "shipping told from the shipping methods, returns told too": "kargo, nakliye yöntemlerinden bildiriliyor; iade de",
     "shipping told to Google Merchant": "kargo Google Merchant'a bildiriliyor",
     "shipping zone ({var:1}) was created": "nakliye bölgesi ({var:1}) oluşturuldu",
     "shipping zone ({var:1}) was deleted": "nakliye bölgesi ({var:1}) silindi",
