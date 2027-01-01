@@ -670,13 +670,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // The page's own feed is looked up only where an element asks for it: the
     // RSS icon a page keeps when its System region became a widget.
     $pg_own_feed = '';
+    if (pg_page_fact_named($content, '__page_feed')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+        $pg_own_feed = pg_page_own_feed_address(
+            array('page_id' => $page_id, 'page_name' => $page_name, 'page_type' => $page_type, 'page_folder' => $page_folder),
+            !$email && pg_sw_item_missing());
+    }
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
-        if (pg_page_fact_named($content, '__page_feed')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
-            $pg_own_feed = pg_page_own_feed_address(
-                array('page_id' => $page_id, 'page_name' => $page_name, 'page_type' => $page_type, 'page_folder' => $page_folder),
-                !$email && pg_sw_item_missing());
-        }
         $content = pg_page_facts_apply($content, $email, array('__page_feed' => $pg_own_feed));
     }
     // Where content is shown to returning visitors, a page drawn for a visit
