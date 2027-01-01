@@ -1,8 +1,13 @@
 ---
 name: contact-merge-member-id
-description: The question of Merge Selected and of Merge (All Duplicate Contacts) says which member number stays and which go (#24118); read from the function that decides, its limits and cost
+description: Which member number stays when contacts are merged (that of the contact made first, the decision and its limit), and how the question of Merge Selected and Merge names it
 module: contact_merge_member_id
 ---
+
+## Which member number stays?
+- Owner (2027-01-01): the number of the contact made first (the smaller contact number), whichever contact is kept; the end date comes from the membership that runs longest. Reason: the number on the member's card does not change.
+- Its limit, accepted with it: when the member first got a number on the site and the office wrote its own later, the site's number stays. The question of the merge names both, and the office corrects it by hand.
+- Not chosen: the office picks the number in the question; the number of the membership that runs longest, as before.
 
 ## What does the question say?
 - Merge Selected: a line for each contact that stays where two different member numbers meet: the number that stays with the end of its membership, and the ones that go; ten lines, then how many more (`pg_contact_merge_member_ids_text()`).
