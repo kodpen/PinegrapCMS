@@ -423,3 +423,17 @@ function test_refund_recorded_beside_a_restore_waits_for_it()
 	pg_assert_true(($lock !== false) && ($lock < strpos($source, 'pg_payment_refund_locks_take(')), 'the cancel lock first, then the refund lock');
 	pg_assert_same(2, substr_count((string) substr($source, 0, (int) strpos($source, "\n}")), 'pg_order_cancel_unlock('), 'let go on both ways out');
 }
+
+function test_refund_of_all_that_was_owed_ends_the_wait_of_an_order_cancelled_meanwhile()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run !== null) {
+		pg_assert_same(array(9000, 'refunded', 're'), $run['cancelled_while_sent']['all'], 'nothing is owed any more');
+		pg_assert_same(array(100, 'manual_required', ''), $run['cancelled_while_sent']['part'], 'the rest still is');
+	}
+
+	$book = pg_test_function_source('pg_return_refund_book');
+	$release = strpos($book, '$release();' . "\n\n    // The order was cancelled while");
+	pg_assert_true(($release !== false) && (strpos($book, 'pg_order_cancelled_paid_back(', $release) !== false), 'a return\'s refund asks it too, its locks let go');
+}

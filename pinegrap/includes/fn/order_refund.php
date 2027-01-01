@@ -627,6 +627,12 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
         }, true, (int) $user_id, false, $done['put_stock_back'] ?? null, null, null, $cancel_booking);
     }
 
+    // Somebody cancelled the order while this refund was on its way.
+    if (is_array($cancelled) && ($cancelled['status'] === 'already')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_cancelled_paid_back($order_id, (string) ($done['reference'] ?? ''));
+    }
+
     // One line for the refund, the cancellation it caused included.
     pg_audit_record('refund', 'orders', $order_id, $audit_before);
 

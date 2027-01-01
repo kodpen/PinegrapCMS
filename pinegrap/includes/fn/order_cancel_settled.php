@@ -4,7 +4,7 @@
  *
  * How a cancelled order reads once its payment went back: by the
  * cancellation's void while gift cards or store credit paid the rest, or by
- * another refund that was made while the order was being cancelled.
+ * another refund that was under way when the order was cancelled.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -68,6 +68,35 @@ function pg_order_void_beside_cards($order_id, $amount, $reference, $attempt = n
     }
 
     return true;
+}
+
+/**
+ * Marks an order as refunded that was cancelled while its last money was on
+ * its way back: the cancellation found that refund under way and left the
+ * payment to staff, and nothing is owed any more. Waits until the
+ * cancellation has written its own refund status. Asked once the refund is
+ * booked and its locks are let go; any other order stays as it is.
+ *
+ * @param int    $order_id
+ * @param string $reference the refund's
+ * @return void
+ */
+function pg_order_cancelled_paid_back($order_id, $reference)
+{
+    $order_id = (int) $order_id;
+
+    if ((string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") !== 'cancelled') {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $locked = pg_order_cancel_lock($order_id);
+
+    pg_refund_attempt_order_paid_back($order_id, $reference);
+
+    if ($locked) {
+        pg_order_cancel_unlock($order_id);
+    }
 }
 
 /**

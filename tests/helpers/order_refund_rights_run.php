@@ -147,10 +147,11 @@ function pg_order_refund_mail_lines($lines, $quantities) { return array_keys($qu
 function pg_order_refund_mail_send($order, $cents, $lines, $message) { db::$mails[] = array($cents, $lines, $message); return array('mailed' => true, 'error' => ''); }
 function process_order_cancellation($order_id, $reason, $admin, $user, $void, $a, $b, $c, $booking)
 {
+	$already = (db_value("SELECT status FROM orders WHERE id = " . (int) $order_id) === 'cancelled');
 	db("UPDATE orders SET status = 'cancelled'");
 	db::$cancels[] = array($user, $booking);
 
-	return array('status' => 'success');
+	return array('status' => $already ? 'already' : 'success');
 }
 function pg_order_refund_erp_on() { return true; }
 function pg_order_refund_lines_load() {}

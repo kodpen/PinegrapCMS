@@ -55,6 +55,8 @@ class db
 	public static $refund_locks = false;
 }
 
+// Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
+function pg_order_cancelled_paid_back($order_id, $reference) {}
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 

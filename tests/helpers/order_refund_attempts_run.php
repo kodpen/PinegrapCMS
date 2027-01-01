@@ -331,6 +331,16 @@ $out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'
 shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
 $out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
 
+// The order is cancelled while the service is asked for its money, which the
+// cancellation then leaves to staff: what was all it owed, and a part.
+foreach (array('all' => 9000, 'part' => 100) as $name => $cents) {
+	shop();
+	db::$during = function () { db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'"); };
+	$done = pg_order_refund_send(5, ask(array('cents' => $cents)));
+	pg_order_refund_follow($done, array('send' => false, 'message' => ''), 9, array());
+	$out['cancelled_while_sent'][$name] = array((int) the_order()['refunded_amount'], the_order()['refund_status'], the_order()['refund_reference']);
+}
+
 // A refund recorded by hand beside a restore of the order.
 function marked($lock, $restoring = null)
 {

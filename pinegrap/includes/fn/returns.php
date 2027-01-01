@@ -7604,6 +7604,12 @@ function pg_return_refund_book(array $c)
 
     $release();
 
+    // The order was cancelled while this refund was on its way.
+    if ($unclear === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_cancelled_paid_back($return['order_id'], $reference);
+    }
+
     // The units that never left go back on sale.
     $stock_put_back = 0;
 
