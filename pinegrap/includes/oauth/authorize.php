@@ -409,7 +409,19 @@ function pg_oauth_authorize_left_out_html(array $groups, array $left) {
 
 	foreach ($left as $scope => $reason) {
 
-		$reason = ($reason !== '') ? lang($reason) : lang('Reads data outside everyday work, such as logs, codes or system details.');
+		if ($reason !== '') {
+
+			$reason = lang($reason);
+
+		} elseif (substr($scope, -5) === ':read') {
+
+			$reason = lang('Reads data outside everyday work, such as logs, codes or system details.');
+
+		} else {
+
+			$reason = lang('Also reads data that "All" leaves out.');
+
+		}
 
 		$label = api_missing_label($groups, $scope);
 

@@ -192,10 +192,22 @@ function test_oauth_consent_writes_preset_holds_every_write()
 	$presets = pg_oauth_consent_presets($groups, api_assistant_scopes($groups, api_assistant_scopes_left_out()), $never);
 	$ticked = $presets['writes']['scopes'];
 
-	// The mark alone keeps a write out, and it says why.
+	// The mark keeps a write out and says why; so does a read it brings that
+	// All leaves out. Nothing else does.
 	foreach ($groups as $group) {
+		$read = isset($group['brings']) ? $group['brings'] : $group['read'];
+		$tied = ($read !== '') && !in_array($read, $presets['all']['scopes'], true);
+
 		if (!in_array($group['write'], array_merge(array(''), $never), true)) {
-			pg_assert_same(!isset($group['no_preset']), in_array($group['write'], $ticked, true), $group['write']);
+			pg_assert_same(!isset($group['no_preset']) && !$tied, in_array($group['write'], $ticked, true), $group['write']);
+		}
+
+		if (($read !== '') && in_array($group['write'], $ticked, true)) {
+			pg_assert_contains($read, $presets['all']['scopes'], $group['write'] . ' brings a read of All');
+		}
+
+		if (($group['write'] !== '') && $tied) {
+			pg_assert_true(!empty($group['no_preset']) || !empty($group['read_note']), $group['write'] . ' says why it is left out');
 		}
 
 		if (isset($group['no_preset']) || !empty($group['by_hand'])) {
@@ -203,7 +215,7 @@ function test_oauth_consent_writes_preset_holds_every_write()
 		}
 	}
 
-	$left_out = array('customers:addresses', 'campaigns:sms', 'forms:reply', 'privacy:write', 'records:delete_permanently', 'users:write', 'webhooks:manage', 'workspace:mail_send', 'workspace:screen');
+	$left_out = array('account:write', 'customers:addresses', 'campaigns:sms', 'forms:reply', 'gift_cards:write', 'key_codes:write', 'memory:write', 'privacy:write', 'records:delete_permanently', 'users:write', 'webhooks:manage', 'workspace:mail_send', 'workspace:screen');
 	$missing = array();
 
 	foreach ($groups as $group) {
@@ -218,6 +230,12 @@ function test_oauth_consent_writes_preset_holds_every_write()
 	pg_assert_contains('later:write', $ticked, 'a write added later');
 	pg_assert_same(array(), array_values(array_diff($presets['all']['scopes'], $ticked)), 'all that All ticks');
 	pg_assert_same(count($ticked), count(array_unique($ticked)), 'each once');
+
+	// The tie follows All's list: with a read added to it the write enters.
+	$wider = pg_oauth_consent_presets($groups, array_merge($presets['all']['scopes'], array('gift_cards:read', 'memory:read')), $never);
+	pg_assert_contains('gift_cards:write', $wider['writes']['scopes'], 'All reads the gift cards');
+	pg_assert_contains('memory:write', $wider['writes']['scopes'], 'All reads the memory');
+	pg_assert_false(in_array('key_codes:write', $wider['writes']['scopes'], true), 'All still leaves out the key codes');
 
 	// It brings no read All leaves out.
 	$reads = function ($scopes) {
@@ -438,6 +456,7 @@ function test_oauth_consent_left_out_names_the_unticked()
 
 	pg_assert_same(array('system:read', 'users:write', 'site_log:read', 'records:delete_permanently'), array_keys($left), 'the unticked boxes, one a group');
 	pg_assert_same($groups['users']['no_preset'], $left['users:write'], 'the reason of its row');
+	pg_assert_same(array('gift_cards:write' => $groups['gift_cards']['read_note']), pg_oauth_consent_left_out($groups, array('gift_cards:read', 'gift_cards:write'), array()), 'the read it brings');
 	pg_assert_same(array('users:read' => ''), pg_oauth_consent_left_out($groups, array('users:read'), array()), 'the write cannot be given');
 	pg_assert_same(array(), pg_oauth_consent_left_out($groups, array('orders:write'), array('orders:write')), 'nothing left out');
 

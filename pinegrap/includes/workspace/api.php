@@ -161,6 +161,8 @@ function ws_scope_groups()
             'icon'        => 'bi-journal-plus',
             'read'        => '',
             'write'       => 'memory:write',
+            'brings'      => 'memory:read',
+            'read_note'   => lang('Also reads the general memory and your own.'),
         ),
     );
 }

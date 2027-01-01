@@ -15,14 +15,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 
 ## Which preset ticks the record writes too?
-- "Change records too" (key `writes`, #24319), beside All: what All ticks and every write of `api_scope_groups()` (`pg_oauth_consent_record_writes()`), so a write added later enters by itself. The screen still opens with All.
-- Owner (2027-01-01), poll 709, message 14649: added to the decision of 2026-10-24 below, which stays. Why: a person who wanted to give full access ticked the boxes one by one and missed some.
-- While it is chosen and a record write is ticked, a warning before Allow says that the application changes records without an approval card; under another preset the line on ticking a write by hand stands there.
-
-## Which writes does it leave to the person?
-- Architect (2027-01-01), message 14689: a row with `'no_preset'` in its group, whose value is the reason in one sentence.
-- `customers:addresses` (only reads), `forms:reply` and `workspace:mail_send` (send in the person's name), `campaigns:sms` (costs money), `users:write` (gives authority, not a record), `privacy:write` (opens erasure requests), `workspace:screen` (reads the open screen), and `records:delete_permanently`. `webhooks:manage` is never given by sign-in.
-- The screen lists every box this preset left unticked, by name with its reason, each a link to its box (`pg_oauth_consent_left_out()`): only boxes on the screen, the reads All leaves out in one line.
+- "Change records too", beside All: `api-oauth-consent-writes-preset.md` (owner, 2027-01-01, poll 709, message 14649). It is added to the decision of 2026-10-24 below, which stays.
 
 ## Why does no other preset tick a record write?
 - Deleting for good is a permission of its own, ticked by hand alone (`api-permanent-delete-permission.md`).

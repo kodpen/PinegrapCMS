@@ -41,7 +41,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 // 'no_preset' keeps a write out of the consent screen's preset that ticks the
 // writes; its value is the reason, one sentence the screen shows beside the
 // permission's name (English, lang() at the screen). A write without it is
-// ticked by that preset.
+// ticked by that preset, but for one that brings a read the preset "All"
+// leaves out: the group's own, or the one 'brings' names when the read is a
+// row of its own. 'read_note' is the sentence shown then.
 function api_scope_groups($kind = null) {
 
 	$groups = array(
@@ -104,13 +106,13 @@ function api_scope_groups($kind = null) {
 		// minting one is handing out a discount, and reading them is holding
 		// codes a shopper could redeem: neither rides on offers. Writing makes
 		// codes for an existing offer, changes or removes one.
-		'key_codes' => array('label' => 'Key Codes',  'read' => 'key_codes:read', 'write' => 'key_codes:write'),
+		'key_codes' => array('label' => 'Key Codes',  'read' => 'key_codes:read', 'write' => 'key_codes:write', 'read_note' => 'Also reads the discount codes a shopper can redeem.'),
 
 		// A gift card's code is spendable money, so it is not read under
 		// orders: an integration reporting sales has no business holding the
 		// codes. Writing issues a card, changes its balance or expiry, or
 		// removes it.
-		'gift_cards' => array('label' => 'Gift Cards', 'read' => 'gift_cards:read', 'write' => 'gift_cards:write'),
+		'gift_cards' => array('label' => 'Gift Cards', 'read' => 'gift_cards:read', 'write' => 'gift_cards:write', 'read_note' => 'Also reads the gift card codes, which are spent like money.'),
 
 		// What the affiliate program owes its affiliates. Writing moves a
 		// commission's status as the commissions screen does (pending,
@@ -202,7 +204,7 @@ function api_scope_groups($kind = null) {
 		// in on and its push registration. A device signed in by a person always
 		// holds it; an application only when the operator gives it, because an
 		// integration syncing stock has no business reading its owner's bell.
-		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write'),
+		'account'   => array('label' => 'Own account', 'read' => 'account:read', 'write' => 'account:write', 'read_note' => 'Also reads your notifications and the devices you are signed in on.'),
 
 		// The storefront API: a headless shop or an agent platform that sells
 		// on the site's behalf, for a shopper it signs in itself

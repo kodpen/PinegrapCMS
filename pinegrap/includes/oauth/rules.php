@@ -473,7 +473,7 @@ function pg_oauth_consent_presets(array $groups, array $all, array $never = arra
 
 	$all = array_values(array_unique(array_merge($base, $all)));
 
-	$writes = array_diff(pg_oauth_consent_record_writes($groups), $never);
+	$writes = array_diff(pg_oauth_consent_record_writes($groups, $all), $never);
 
 	return array(
 		'workspace'  => array('label' => 'Workspace', 'scopes' => $base),
@@ -490,14 +490,18 @@ function pg_oauth_consent_presets(array $groups, array $all, array $never = arra
 // The writes of the site's permission list a preset may tick beside the
 // Workspace's and the Tasks': every one, so a permission added to the list
 // enters by itself, but for a row that says a person ticks it ('no_preset'
-// with its reason, or 'by_hand', api_scope_groups()).
-function pg_oauth_consent_record_writes(array $groups) {
+// with its reason, or 'by_hand', api_scope_groups()) and for a write that
+// brings a read which is not among $all, the scopes "All" ticks.
+function pg_oauth_consent_record_writes(array $groups, array $all) {
 
 	$writes = array();
 
 	foreach (array_diff_key($groups, array_flip(pg_oauth_consent_base_groups())) as $group) {
 
-		if (((string)$group['write'] !== '') && empty($group['by_hand']) && empty($group['no_preset'])) {
+		$read = isset($group['brings']) ? (string)$group['brings'] : (string)$group['read'];
+
+		if (((string)$group['write'] !== '') && empty($group['by_hand']) && empty($group['no_preset'])
+			&& (($read === '') || in_array($read, $all, true))) {
 
 			$writes[] = (string)$group['write'];
 
@@ -511,7 +515,7 @@ function pg_oauth_consent_record_writes(array $groups) {
 
 // The boxes on the screen ($asked) the preset that ticks the writes left
 // unticked ($ticked), for naming them: scope => the reason on its row, '' for
-// a read, which has none. One a group, its write before its read; a read whose
+// a read or a row without one. One a group, its write before its read; a read whose
 // write is ticked comes with it and is left out.
 function pg_oauth_consent_left_out(array $groups, array $asked, array $ticked) {
 
@@ -531,7 +535,9 @@ function pg_oauth_consent_left_out(array $groups, array $asked, array $ticked) {
 
 			if (!in_array($scope, $ticked, true)) {
 
-				$left[$scope] = (($half === 'write') && isset($group['no_preset'])) ? (string)$group['no_preset'] : '';
+				$reason = isset($group['no_preset']) ? $group['no_preset'] : (isset($group['read_note']) ? $group['read_note'] : '');
+
+				$left[$scope] = ($half === 'write') ? (string)$reason : '';
 
 			}
 
@@ -550,7 +556,9 @@ function pg_oauth_consent_left_out(array $groups, array $asked, array $ticked) {
 // none to tick, and then nothing is changed without a card.
 function pg_oauth_consent_writes_records($preset, array $ticked, array $groups) {
 
-	return ($preset === 'writes') && (count(array_intersect($ticked, pg_oauth_consent_record_writes($groups))) > 0);
+	$writes = array_column(array_diff_key($groups, array_flip(pg_oauth_consent_base_groups())), 'write');
+
+	return ($preset === 'writes') && (count(array_intersect($ticked, array_filter($writes))) > 0);
 
 }
 
