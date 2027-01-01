@@ -357,6 +357,7 @@
 - connect-google-client-refused.md: Google's invalid_client / unauthorized_client read as the place on Connections › Google to correct the application: the helper, the connect message, the screen (#14788)
 - connected-apps-hunt.md: Bug hunt of the Connected applications screen (connected_apps.php, 2026-12-19): the turned-off card, End all connections and unexchanged codes, what read clean
 - connection-draws-canvas.md: An application connected by sign-in (OAuth, MCP) draws and edits canvases and asks polls in the person's name: who may, what it is refused, which tools its list leaves out [decision: decisions-made-workspace-96.md]
+- connection-makes-live-page.md: An application connected by sign-in (OAuth, MCP) makes and edits live pages in the person's name: who may, which pages, how versions and cards name the application [decision: decisions-made-workspace-96.md]
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
 - connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
