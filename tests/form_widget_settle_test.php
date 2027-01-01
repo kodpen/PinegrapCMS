@@ -67,6 +67,11 @@ function _test_fws_run($script)
 		}
 		function db($sql) {
 			global $pdo, $writes, $tables;
+			if (in_array($sql, array("START TRANSACTION", "COMMIT", "ROLLBACK"), true)) {
+				if ($sql === "START TRANSACTION") $pdo->beginTransaction();
+				elseif ($pdo->inTransaction()) ($sql === "COMMIT") ? $pdo->commit() : $pdo->rollBack();
+				return true;
+			}
 			$sql = str_replace("UNIX_TIMESTAMP()", (string) time(), $sql);
 			if (!preg_match("/^\s*SELECT/i", $sql)) {
 				$writes[] = trim(preg_replace("/\s+/", " ", $sql));
@@ -74,10 +79,16 @@ function _test_fws_run($script)
 			}
 			// Of the other tables a deleted or renamed field is looked up in, none has a row.
 			if (preg_match_all("/(?:FROM|UPDATE|INTO|JOIN)\s+`?([a-z_]+)/", $sql, $found) && array_diff($found[1], $tables)) $sql = "SELECT 1 WHERE 0";
-			return $pdo->query($sql);
+			$result = $pdo->query($sql);
+			if (!empty($GLOBALS["cut_after"]) && preg_match($GLOBALS["cut_after"], ltrim($sql))) {
+				if ($pdo->inTransaction()) $pdo->rollBack();
+				throw new TestPause("cut");
+			}
+			return $result;
 		}
 		function db_q($sql, $values = array()) {
 			global $pdo, $writes;
+			if ($sql === "ROLLBACK") return db($sql);
 			if (strpos($sql, "SHOW") === 0) return false;
 			$writes[] = $sql;
 			$q = $pdo->prepare($sql); $q->execute($values);
@@ -724,6 +735,29 @@ function test_fws_update_remembers_a_form_made_before_a_cut()
 		eval(str_replace(array("upgrade_2026_11_0_form_widget_fields(", "install_place_keep("), array("test_step_kept(", "test_keep("), $step));
 		test_step_kept();
 		echo json_encode(array($states[0]["new"], count($states[0]["left"])));'), 'kept with the form, not a hundred pages later');
+}
+
+// The update cut after the field of a page is made, before its e-mail names it,
+// and cut after the form of a page is made: each page is written whole or not
+// at all, so the next pass finds it as it was.
+function test_fws_update_cut_within_a_page_completes_it()
+{
+	_test_fws_update_same(array('name: ^^name^^ phone: ^^phone^^ city: ^^city^^', 'name phone* city*', 'page-7', true), '
+		test_stale(array("name" => $name, "phone" => $phone, "city" => $city));
+		test_component(20, test_places(array(9)));
+		db("INSERT INTO page (page_id, page_name, page_folder, page_style, page_tree_json) VALUES (7, \'page-7\', 7, 2, \'" . test_places(array(20)) . "\')");
+		$cut_after = "/^INSERT INTO form_fields/";
+		test_step();
+		$cut_after = "/^INSERT INTO custom_form_pages/";
+		test_step(false);
+		$cut_after = "";
+		$said = test_step(false)["said"];
+		$note = end($said);
+		echo json_encode(array(
+			trim(preg_replace("/\s+/", " ", db_value("SELECT administrator_email_body FROM custom_form_pages WHERE page_id = 1"))),
+			test_fields()[7], db_value("SELECT page_name FROM page WHERE page_id = 7 AND (SELECT COUNT(*) FROM log WHERE log_description LIKE \'%page-7%\') = 1"),
+			strpos($note[1], "page-7") !== false));',
+		'the e-mail names the new field, the new form is in the log and the note');
 }
 
 function test_fws_update_says_when_it_could_not()

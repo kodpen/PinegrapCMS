@@ -17005,8 +17005,8 @@ function upgrade_2026_11_0_form_widget_fields() {
 
 	while ($place['left']) {
 
-		// Kept now and then too: a pass cut by the server would lose the names
-		// the note tells.
+		// Kept now and then too, for the pages nothing was done on: a pass cut
+		// by the server would read them all again.
 		if (($read > 0) && (($spent = install_slice_spent($since)) || (($read % 100) === 0))) {
 
 			install_place_keep('form_widget_fields', json_encode($place));
@@ -17021,29 +17021,48 @@ function upgrade_2026_11_0_form_widget_fields() {
 
 		$page_id = (int) array_shift($place['left']);
 
-		$done = pg_cf_reconcile_page_form($page_id, 0, array('__fields_only' => true, '__add_only' => true));
+		// A page whole, its place in the list with it, or not at all: cut
+		// after a new field's row, the form's e-mail text would never name
+		// the field, and cut after the form's, no note would name the page.
+		db('START TRANSACTION');
 
-		if (!empty($done['created'])) {
+		try {
 
-			$place['made'][] = $page_id;
+			$done = pg_cf_reconcile_page_form($page_id, 0, array('__fields_only' => true, '__add_only' => true));
 
-			// A form made here has no notice address yet.
-			if (!empty($done['form_made'])) {
+			if (!empty($done['created'])) {
 
-				$place['new'][] = $page_id;
+				$place['made'][] = $page_id;
 
-				// Kept at once: the next pass finds the form there and
-				// would not name the page.
+				// A form made here has no notice address yet.
+				if (!empty($done['form_made'])) {
+
+					$place['new'][] = $page_id;
+
+				}
+
+			}
+
+			if (!empty($done['eased'])) {
+
+				$place['eased'][] = $page_id;
+				$place['fields'] += (int) $done['eased'];
+
+			}
+
+			if (!empty($done['created']) || !empty($done['eased'])) {
+
 				install_place_keep('form_widget_fields', json_encode($place));
 
 			}
 
-		}
+			db('COMMIT');
 
-		if (!empty($done['eased'])) {
+		} catch (Throwable $stopped) {
 
-			$place['eased'][] = $page_id;
-			$place['fields'] += (int) $done['eased'];
+			db_q('ROLLBACK');
+
+			throw $stopped;
 
 		}
 
