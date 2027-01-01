@@ -43,6 +43,7 @@ function server_config_long_scripts_test_doors()
 		'includes/migrations/runner.php'                     => 'install',
 		'includes/panel/software.php'                        => 'api',
 		'includes/workspace/ai.php'                          => 'api integration job',
+		'includes/workspace/ai_later.php'                    => '',
 		'includes/workspace/assist_jobs.php'                 => '',
 		'includes/workspace/assist_notes.php'                => '',
 		'includes/workspace/assistant_conversation_delete.php' => 'api workspace_recurring_job',
