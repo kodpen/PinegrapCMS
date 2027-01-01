@@ -1043,9 +1043,12 @@ function pg_privacy_request_shared_tables()
  * knew nothing else about. Pure but for lang().
  *
  * @param string $mode  export | erase
- * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
+ * @param array  $raw   counts (section => rows), cut (the sections with more
+ *                      rows than the pack holds) | tables
+ *                      (pg_privacy_erase_run())
  * @param int    $own   rows of privacy_requests that are the request answered
- * @return array  found | deleted, kept, shared, answered: name => rows
+ * @return array  found | deleted, kept, shared, answered: name => rows; cut
+ *                where a section is: name => true
  */
 function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
@@ -1086,14 +1089,34 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
     $counts = (isset($raw['counts']) && is_array($raw['counts'])) ? $raw['counts'] : array();
     $found = array();
+    $cut = array();
 
     foreach (pg_privacy_export_sections() as $key => $label) {
         if ((int) ($counts[$key] ?? 0) > 0) {
             $add($found, (string) $label, $counts[$key]);
         }
+
+        if (in_array($key, (array) ($raw['cut'] ?? array()), true)) {
+            $cut[(string) $label] = true;
+        }
     }
 
-    return array('found' => $found);
+    return array('found' => $found) + ($cut ? array('cut' => $cut) : array());
+}
+
+/**
+ * How many rows a section has, as text: of one the pack is cut at only that
+ * there are more. Pure but for lang().
+ *
+ * @param int  $rows
+ * @param bool $cut
+ * @return string
+ */
+function pg_privacy_request_rows_text($rows, $cut)
+{
+    $rows = pg_format_number((int) $rows, 0);
+
+    return $cut ? lang(array('string' => 'more than {var:1}', 'vars' => array($rows))) : $rows;
 }
 
 /**
@@ -1201,7 +1224,9 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
         $out['number_talks'] = pg_privacy_talks_said($found);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
-        $out['raw'] = array('counts' => pg_privacy_export_counts($document));
+        $out['raw'] = array('counts' => pg_privacy_export_counts($document), 'cut' => array_keys(array_filter((array) ($document['sections'] ?? array()), function ($section) {
+            return !empty($section['truncated']);
+        })));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);
         $out['status'] = $out['lists']['found'] ? 'ok' : 'not_found';
         $out['left'] = pg_privacy_address_left();
@@ -1267,7 +1292,7 @@ function pg_privacy_request_gather_line($gathered)
         return ($records === 1) ? lang('1 record in 1 section') : lang(array('string' => '{var:1} records in 1 section', 'vars' => array(pg_format_number($records, 0))));
     }
 
-    return lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array(pg_format_number($records, 0), pg_format_number($sections, 0))));
+    return lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array(pg_format_number($records, 0) . (!empty($gathered['lists']['cut']) ? '+' : ''), pg_format_number($sections, 0))));
 }
 
 /**
@@ -1344,11 +1369,11 @@ function pg_privacy_request_link_links(array $rows, $now)
  */
 function pg_privacy_request_answer_text($kind, $name, $site, array $lists, $left = 0)
 {
-    $lines = function ($list) {
+    $lines = function ($list) use ($lists) {
         $out = array();
 
         foreach ((array) $list as $label => $rows) {
-            $out[] = '- ' . $label . ': ' . pg_format_number($rows, 0);
+            $out[] = '- ' . $label . ': ' . pg_privacy_request_rows_text($rows, isset($lists['cut'][$label]));
         }
 
         return implode("\n", $out);
@@ -1495,14 +1520,15 @@ function _pg_privacy_request_gather_notes(array $gathered)
  * A label and value list of the gather step.
  *
  * @param array $list  name => rows
+ * @param array $cut   names of sections with more rows than that
  * @return string
  */
-function _pg_privacy_request_gather_kv(array $list)
+function _pg_privacy_request_gather_kv(array $list, array $cut = array())
 {
     $html = '<dl class="pg-kv mb-5">';
 
     foreach ($list as $label => $rows) {
-        $html .= '<dt>' . h($label) . '</dt><dd>' . pg_format_number($rows, 0) . '</dd>';
+        $html .= '<dt>' . h($label) . '</dt><dd>' . h(pg_privacy_request_rows_text($rows, isset($cut[$label]))) . '</dd>';
     }
 
     return $html . '</dl>';
@@ -1814,7 +1840,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
         $contact_id = pg_privacy_request_contact($request);
         $ids = ($contact_id > 0) ? 'contact_id=' . $contact_id : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
-        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h($nothing) . '</p>')
+        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found'], $lists['cut'] ?? array()) : '<p class="pg-text-2">' . h($nothing) . '</p>')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
 

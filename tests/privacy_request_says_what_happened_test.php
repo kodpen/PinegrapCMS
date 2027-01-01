@@ -77,6 +77,19 @@ function test_privacy_request_letter_says_nothing_only_when_nothing()
 	pg_assert_same(false, strpos($found, h(lang('We found no record that we can tell is yours.'))), 'records were found');
 }
 
+// A section the copy is cut at is not told as its whole number.
+function test_privacy_request_cut_section_says_more_than()
+{
+	$lists = pg_privacy_request_gather_lists('export', array('counts' => array('orders' => 5000, 'contact' => 1), 'cut' => array('orders')));
+	$text = pg_privacy_request_answer_text('information', '', 'Site', $lists);
+	$more = lang(array('string' => 'more than {var:1}', 'vars' => array(pg_format_number(5000, 0))));
+
+	pg_assert_contains('- ' . lang('Orders') . ': ' . $more, $text, 'the letter');
+	pg_assert_contains('- ' . lang('Contact') . ': 1', $text, 'a whole one');
+	pg_assert_contains(h($more), _privacy_request_said_pane('information', array('status' => 'ok', 'lists' => $lists)), 'and the Gather step');
+	pg_assert_same(array('found' => array(lang('Contact') => 1)), pg_privacy_request_gather_lists('export', array('counts' => array('contact' => 1), 'cut' => array())), 'none cut');
+}
+
 // An erasure that waits for the address did not search.
 function test_privacy_request_erasure_waiting_for_the_address()
 {
