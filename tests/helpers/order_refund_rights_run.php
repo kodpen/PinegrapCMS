@@ -62,8 +62,11 @@ class db
 	public static $broken = '';
 	public static $exchanges = false;
 	public static $card_owed = 0;
+	public static $cancel_lock = false;
+	public static $restoring = null;
 }
 
+function escape($value) { return e($value); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 
 function lang($text)
@@ -133,7 +136,7 @@ function pg_order_cancel_refund_owed($order)
 
 	return array('payment' => $payment, 'gift_card' => db::$card_owed, 'total' => $payment + db::$card_owed);
 }
-function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
+function pg_refund_elsewhere_log($number, $elsewhere, $user = '') {}
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
 function pg_order_refund_mail_refusal($order, $to) { return ''; }
@@ -277,9 +280,21 @@ function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
 // The stock has stories of its own (order_refund_stock_run.php).
-function pg_order_cancel_lock($order_id) { return false; }
+function pg_order_cancel_lock($order_id)
+{
+	// A restore that held it while this one waited.
+	if (db::$restoring) {
+		$then = db::$restoring;
+		db::$restoring = null;
+		$then();
+	}
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund') as $module) {
+	return db::$cancel_lock;
+}
+function pg_order_cancel_unlock($order_id) {}
+function pg_order_cancel_busy_message() { return 'busy'; }
+
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);
@@ -313,6 +328,8 @@ function shop(array $order = array())
 	db::$busy = '';
 	db::$meanwhile = null;
 	db::$card_owed = 0;
+	db::$cancel_lock = false;
+	db::$restoring = null;
 
 	foreach (array(
 		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0,

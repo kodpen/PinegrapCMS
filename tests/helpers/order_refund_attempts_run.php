@@ -331,6 +331,23 @@ $out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'
 shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
 $out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
 
+// A refund recorded by hand beside a restore of the order.
+function marked($lock, $restoring = null)
+{
+	shop(array('status' => 'cancelled', 'refund_status' => 'manual_required'));
+	db::$cancel_lock = $lock;
+	db::$restoring = $restoring;
+	$done = pg_order_refund_mark_processed(5, 'by hand');
+
+	return array($done['code'], the_order()['status'], the_order()['refund_status']);
+}
+
+$out['marked'] = array(
+	'alone' => marked(true),
+	'restored_first' => marked(true, function () { db("UPDATE orders SET status = 'complete', refund_status = ''"); }),
+	'busy' => marked(false),
+);
+
 // The order is cancelled while the service is asked for a sold gift card's
 // money, which finds the cards expired; the money does not go out.
 function card_notes() { return db_values("SELECT notes FROM gift_cards ORDER BY id"); }

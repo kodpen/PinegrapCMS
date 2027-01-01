@@ -246,7 +246,7 @@ function test_refund_attempt_is_asked_for_at_every_door()
 		pg_assert_contains('pg_refund_attempt_open(', pg_test_function_source($function), $door);
 	}
 
-	foreach (array('order_refund_processed' => 'pg_order_refund_mark_processed', 'store_credit_refunds' => 'pg_credit_refund_cancelled_order_locked') as $file => $function) {
+	foreach (array('order_refund_processed' => 'pg_order_refund_mark_processed_locked', 'store_credit_refunds' => 'pg_credit_refund_cancelled_order_locked') as $file => $function) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 		pg_assert_same(1, preg_match('/^function ' . $function . '\(.*?^}$/ms', $source, $found), $function);
 		pg_assert_contains('pg_refund_attempt_open(', $found[0], $function);
@@ -405,4 +405,21 @@ function test_refund_that_did_not_go_out_revives_no_card_of_an_order_cancelled_m
 		pg_assert_same(array(-1, -1), array_slice($story['cards'], 1), $name . ': the cards of the cancelled order stay stopped');
 		pg_assert_same(array('', $dated, $none), $story['card_notes'], $name . ': with the note a restore reads');
 	}
+}
+
+function test_refund_recorded_beside_a_restore_waits_for_it()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run !== null) {
+		pg_assert_same(array('', 'cancelled', 'refunded'), $run['marked']['alone']);
+		pg_assert_same(array('not_waiting', 'complete', ''), $run['marked']['restored_first'], 'the order was taken back: nothing is recorded');
+		pg_assert_same(array('order_busy', 'cancelled', 'manual_required'), $run['marked']['busy'], 'a restore still under way');
+	}
+
+	// The same for a refund given as store credit, before any card is written.
+	$source = (string) strstr(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_refunds.php'), 'function pg_credit_refund_cancelled_order(');
+	$lock = strpos($source, 'pg_order_cancel_lock(');
+	pg_assert_true(($lock !== false) && ($lock < strpos($source, 'pg_payment_refund_locks_take(')), 'the cancel lock first, then the refund lock');
+	pg_assert_same(2, substr_count((string) substr($source, 0, (int) strpos($source, "\n}")), 'pg_order_cancel_unlock('), 'let go on both ways out');
 }
