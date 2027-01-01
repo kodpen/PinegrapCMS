@@ -1,0 +1,26 @@
+{
+"slug": "artifact-canvas",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "or press the same button in the file window. <strong>New › New Image</strong> starts",
+"new": "or press the same button in the file window, which design files have too. <strong>New › New Image</strong> starts"
+},
+{
+"op": "text",
+"old": "<strong>Edit File</strong> and <strong>Edit Design File</strong>: <strong>Edit this image in the Artifact Canvas</strong> under the picture.",
+"new": "The picture of a product or a contact: <strong>Edit in Artifact Canvas</strong> in the picture's menu. An image in an assistant's answer has the same button."
+},
+{
+"op": "text",
+"old": "or right-click an Image element and choose <strong>Edit Image</strong>.",
+"new": "or right-click an Image element and choose <strong>Edit in Artifact Canvas</strong>."
+},
+{
+"op": "text",
+"old": "Import offers <strong>Free photos (Openverse)</strong>,",
+"new": "Import offers <strong>Free photos</strong> from Openverse,"
+}
+]
+}

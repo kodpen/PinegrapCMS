@@ -1,0 +1,11 @@
+{
+"slug": "assistant",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "if the site has a speech service (<a href=\"/workspace#workspace-settings\">Voice messages</a>).",
+"new": "if the site has a speech service, which an administrator connects in <a href=\"/site-settings#assistants-and-agents-tools\">Site Settings</a>."
+}
+]
+}

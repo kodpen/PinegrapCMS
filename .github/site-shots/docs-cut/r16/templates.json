@@ -1,0 +1,86 @@
+{
+"slug": "templates",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Open <strong>Choose a Template</strong> from the Page Design Studio menu, or click the <strong>Choose a Template</strong> card under <strong>Start a new design</strong> on the Page Design Studio home. A window lists every template as a card with a live picture of its home page. As the window says, the template's pages open in the editor ready to change, and nothing is added to the site until you publish.",
+"new": "Press <strong>New design</strong> on the Page Design Studio home and pick <strong>Template</strong>, or open <strong>Choose a Template</strong> from the Page Design Studio row of the menu. The <a href=\"/visual-page-editor#create-design\">New design window</a> lists every template as a card with a live picture of its home page. Click a card to choose it and press <strong>Use this template</strong>; a double-click does both. The template's pages open in the editor ready to change, and nothing is added to the site until you publish."
+},
+{
+"op": "text",
+"old": "<strong>Use This Template</strong> opens the template in the editor (see",
+"new": "<strong>Use this template</strong>, at the foot of the window, opens the chosen template in the editor (see"
+},
+{
+"op": "text",
+"old": "with <strong>Turn this design into a template</strong>, in a design's menu on the Page Design Studio home or in the editor's settings.",
+"new": "with <strong>Turn into a template</strong>, in a design's menu on the Page Design Studio home or in the editor's settings."
+},
+{
+"op": "text",
+"old": "and is listed under Choose a Template with the badge",
+"new": "and is listed among the templates with the badge"
+},
+{
+"op": "part-replace",
+"arg": [
+"choose-a-template-theme"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"choose-a-template-theme\">Look and colour palette</h3><p>The <strong>Theme</strong> row above the cards decides what the templates wear when they open. At first it reads <em>each template in its own</em>: every template keeps the look and the palette it was made for. A look sets corners, shadows, type and buttons; a palette sets the colours.</p><p>Press <strong>Change</strong> to dress them all in something else. Ready themes come first. Under them, <strong>Choose the look and the colours one by one</strong> lets you pair any look with any palette, and there is a plain <strong>Bootstrap</strong> too. The pictures on the cards are drawn again in your choice, and <strong>Preview</strong> and <strong>Use this template</strong> carry it along. Nothing is fixed here: you can change both later in the editor, under <strong>Settings › Theme</strong>.</p>",
+"ids": [
+"choose-a-template-theme"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"choose-a-template-ready-themes"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"choose-a-template-ready-themes\">Ready themes</h3><p>Not everybody wants to match a look with a palette. A ready theme is both, chosen to go together, and its card is a small page drawn in the real thing. There are twelve of them; <strong>Show all 12</strong> opens the rest.</p><p>You meet the same picker in the installer and behind the <strong>Theme</strong> button of the editor's top bar, so a site can change its theme on any day without rebuilding a page.</p>",
+"ids": [
+"choose-a-template-ready-themes"
+]
+},
+{
+"op": "text",
+"old": "the installer's <strong>Site Design</strong> step asks how the site should look after the installation (see <a href=\"/installation\">Installation</a>).",
+"new": "the installer's <strong>Design</strong> step asks how the site should look after the installation (see <a href=\"/installation\">Installation</a>)."
+},
+{
+"op": "text",
+"old": "It lists the templates as tiles, each with a live picture of its home page; the first is marked <strong>Recommended</strong>. Below them, <strong>Standard installation</strong> installs the starter site with its own classic pages, which are not built in the Page Design Studio.",
+"new": "Tell it what the site is for, and it shows the templates made for that; a search box narrows them further. Each tile is a live picture of the template's home page, and the first is marked <strong>Recommended</strong>. Two more choices stand with them: <strong>I will choose the design later in the panel</strong>, and the small button <strong>Install with the classic sample site (advanced)</strong>, which installs classic pages that are not built in the Page Design Studio."
+},
+{
+"op": "text",
+"old": "The <strong>Look</strong> and <strong>Colour palette</strong> choices are set to the template's own; change them if you like.",
+"new": "Under <strong>Theme</strong> the template wears its own look and palette; four other cards are ready to press, and <strong>All themes</strong> opens the whole picker."
+},
+{
+"op": "text",
+"old": "choose <strong>Standard installation</strong>, or try again in another browser.",
+"new": "choose the classic sample site, or try again in another browser."
+},
+{
+"op": "text",
+"old": "<strong>Use This Template</strong> opens the editor with the template's pages as tabs,",
+"new": "<strong>Use this template</strong> opens the editor with the template's pages as tabs,"
+},
+{
+"op": "text",
+"old": "In the editor, open <strong>Settings</strong>, <strong>Design</strong>, <strong>Theme</strong>. The look sets corners, shadows, lines and type; the palette sets the colours.",
+"new": "In the editor, press <strong>Theme</strong> in the top bar. A drawer opens beside your page with the themes made for this template, the other ready themes, and every look and palette one by one; the page wears each one you press, and <strong>Undo</strong> goes back to where you started. The look sets corners, shadows, lines and type; the palette sets the colours."
+},
+{
+"op": "text",
+"old": "A look or palette you make in the editor can be worn by your other designs too.",
+"new": "<strong>Make your own look</strong> and <strong>Your own colours</strong>, in the same drawer, save one of your own, and your other designs can wear it too."
+},
+{
+"op": "text",
+"old": "The same pane has <strong>Colour mode</strong>:",
+"new": "<strong>Settings › Theme</strong> also has <strong>Colour mode</strong>:"
+}
+]
+}

@@ -1,0 +1,11 @@
+{
+"slug": "installation",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "and PHP code in Page Designer regions",
+"new": "and PHP code written into regions and form hooks"
+}
+]
+}

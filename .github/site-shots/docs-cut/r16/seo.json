@@ -1,0 +1,11 @@
+{
+"slug": "seo",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "With <strong>Structured Data (Google Merchant)</strong> filled in,",
+"new": "With the <strong>Google Merchant</strong> fields under <strong>Structured Data</strong> filled in,"
+}
+]
+}

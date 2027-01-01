@@ -1,0 +1,11 @@
+{
+"slug": "collections",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Slug",
+"new": "Address name (slug)"
+}
+]
+}
