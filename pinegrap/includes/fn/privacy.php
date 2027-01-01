@@ -1101,7 +1101,8 @@ function pg_privacy_erase_tables()
         'order_refund_attempts' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'message' => '',
         )),
-        'order_refunds' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+        // A payment's record row holds its amount there and names nobody.
+        'order_refunds' => array('find' => array('order_id' => 'order_ids'), 'where' => "(refund_type <> 'gift_card_rest_paid')", 'action' => 'anonymise', 'fields' => array(
             'notes' => '',
         )),
         // A label's document holds the recipient's address: the files go

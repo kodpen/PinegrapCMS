@@ -110,7 +110,7 @@ function _order_refund_state_db()
 	}, 2);
 	$columns = array_keys(_order_refund_state_row(1, array(array())));
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
-	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT)');
+	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, notes TEXT DEFAULT NULL)');
 	$db->exec('CREATE TABLE forms (id INT, order_id INT, paid_at INT)');
 	$db->exec('CREATE TABLE config_text (name TEXT, value TEXT)');
 	$text = array('status', 'type', 'payment_method', 'transaction_id', 'refund_status', 'charged_currency');
@@ -130,11 +130,11 @@ function _order_refund_state_db()
 			$db->exec('INSERT INTO applied_gift_cards VALUES (' . $id . ', ' . $amount . ')');
 		}
 		foreach ($sample[2] as $amount) {
-			$db->exec('INSERT INTO order_refunds VALUES (' . $id . ', ' . $amount . ", 'return_gift_card')");
+			$db->exec('INSERT INTO order_refunds (order_id, amount_cents, refund_type) VALUES (' . $id . ', ' . $amount . ", 'return_gift_card')");
 		}
 		// The payment's own refund rows are no part of the cards' money.
 		if ($row['refunded_amount'] > 0) {
-			$db->exec('INSERT INTO order_refunds VALUES (' . $id . ', ' . $row['refunded_amount'] . ", 'return_manual')");
+			$db->exec('INSERT INTO order_refunds (order_id, amount_cents, refund_type) VALUES (' . $id . ', ' . $row['refunded_amount'] . ", 'return_manual')");
 		}
 	}
 

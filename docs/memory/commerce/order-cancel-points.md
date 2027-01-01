@@ -23,7 +23,7 @@ module: store_credit_points
 
 ## Where is the record?
 - An `order_refunds` row with `refund_type = 'points'` and `amount_cents = 0`; its `notes` read `Reward points taken by the cancellation: N user:ID` while open, `Reward points given back by the restore: N user:ID` once closed. No schema change; without the `notes` column nothing is recorded.
-- It is no refund: `pg_order_has_return()` leaves the type out. New code that counts `order_refunds` rows must do the same; code that sums amounts is not affected.
+- It is no refund: `pg_order_has_return()` leaves the type out. New code that counts `order_refunds` rows must do the same, for `gift_card_rest_paid` too (`gift-card-rest-paid-record.md`); code that sums amounts is not affected.
 
 ## What of points already turned into store credit?
 - The card that was cut stays cut. Its worth comes back as points: all the missing points when the cards gave their full value, the part they gave at the conversion rate otherwise (`pg_credit_points_of_cut()`), none when the credit was already spent.

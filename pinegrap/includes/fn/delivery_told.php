@@ -179,7 +179,7 @@ function pg_delivery_told_closed($order_id)
     $refunds = pg_schema_has('order_refunds', 'refund_type');
     $order = db_item(
         "SELECT " . implode(', ', $columns) . ",
-            " . pg_order_gift_card_redeemed_sql('orders.id') . " AS gift_card_redeemed,
+            " . pg_order_gift_card_came_sql('orders.id', $refunds) . " AS gift_card_redeemed,
             " . pg_order_gift_card_owed_sql('orders.id', $refunds) . " AS gift_card_owed
         FROM orders
         WHERE id = '" . (int) $order_id . "'");

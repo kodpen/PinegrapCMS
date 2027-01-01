@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a cancelled order's money is made of beside its payment: the part
- * gift cards paid, the part store credit paid and what was given back before
- * the cancellation.
+ * gift cards paid, the part store credit paid, what the customer paid
+ * afterwards in their place and what was given back before the cancellation.
  *
  * A cancellation puts nothing back on a card by itself
  * (process_order_cancellation()): the operator returns the amounts, or gives
@@ -38,19 +38,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int    $refunded orders.refunded_amount, the payment money given back
  * @param string $today    Y-m-d
  * @param int    $now      unix time
+ * @param int    $rest     what the customer paid afterwards for the part the
+ *                         cards left short (pg_order_gift_card_rest()); what
+ *                         went back came off it first
  * @return array 'payment'      payment money left,
  *               'refunded'     given back before, payment and card money,
  *               'gift_card'    owed for gift cards,
  *               'store_credit' owed for the customer's store credit,
  *               'cards'        both,
  *               'closed'       of it, on cards that expired or were deleted,
- *               'provider'     of it, on cards of an outside provider
+ *               'provider'     of it, on cards of an outside provider,
+ *               'rest'         owed of what was paid in the cards' place
  */
-function pg_order_cancel_parts(array $owed, array $cards, $refunded, $today, $now)
+function pg_order_cancel_parts(array $owed, array $cards, $refunded, $today, $now, $rest = 0)
 {
     $left = max(0, (int) ($owed['gift_card'] ?? 0));
     $gave = 0;
-    $parts = array('payment' => max(0, (int) ($owed['payment'] ?? 0)), 'refunded' => 0, 'gift_card' => 0, 'store_credit' => 0, 'cards' => 0, 'closed' => 0, 'provider' => 0);
+    $parts = array('payment' => max(0, (int) ($owed['payment'] ?? 0)), 'refunded' => 0, 'gift_card' => 0, 'store_credit' => 0, 'cards' => 0, 'closed' => 0, 'provider' => 0, 'rest' => 0);
 
     foreach ($cards as $card) {
         $amount = max(0, (int) round((float) $card['amount']));
@@ -80,7 +84,8 @@ function pg_order_cancel_parts(array $owed, array $cards, $refunded, $today, $no
         }
     }
 
-    $parts['refunded'] = max(0, (int) round((float) $refunded)) + ($gave - $parts['cards']);
+    $parts['rest'] = min($left, max(0, (int) $rest));
+    $parts['refunded'] = max(0, (int) round((float) $refunded)) + ($gave - $parts['cards']) + (max(0, (int) $rest) - $parts['rest']);
 
     return $parts;
 }
@@ -108,7 +113,8 @@ function pg_order_cancel_parts_of(array $order)
          WHERE applied_gift_cards.order_id = '" . (int) ($order['id'] ?? 0) . "'
          ORDER BY applied_gift_cards.id");
 
-    return pg_order_cancel_parts(pg_order_cancel_refund_owed($order), is_array($cards) ? $cards : array(), $order['refunded_amount'] ?? 0, date('Y-m-d'), time());
+    return pg_order_cancel_parts(pg_order_cancel_refund_owed($order), is_array($cards) ? $cards : array(), $order['refunded_amount'] ?? 0, date('Y-m-d'), time(),
+        pg_order_gift_card_rest((int) ($order['id'] ?? 0)));
 }
 
 /**
@@ -153,6 +159,14 @@ function pg_order_cancel_parts_lines(array $parts, $money, $before)
             'vars'   => array($money($parts['provider'])));
     }
 
+    if (($parts['rest'] ?? 0) > 0) {
+        $lines[] = array(
+            'string' => $before
+                ? '{var:1} the customer paid for the part the gift cards did not cover will NOT be returned automatically. Give it back by hand or as store credit after the cancellation.'
+                : '{var:1} the customer paid for the part the gift cards did not cover was NOT returned automatically. Give it back by hand or as store credit.',
+            'vars'   => array($money($parts['rest'])));
+    }
+
     return $lines;
 }
 
@@ -162,10 +176,14 @@ function pg_order_cancel_parts_lines(array $parts, $money, $before)
  * e-mail after it say the same. Pure but for the translation.
  *
  * @param array $parts pg_order_cancel_parts()
- * @return string plain text, '' when the order owes the cards nothing
+ * @return string plain text, '' when the order owes neither
  */
 function pg_order_cancel_cards_text(array $parts)
 {
+    if (($parts['rest'] ?? 0) > 0) {
+        return lang('What was paid by gift card or store credit, and what you paid for the part they did not cover, is returned separately, by hand. Please contact us about it.');
+    }
+
     return ($parts['cards'] > 0)
         ? lang('What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.')
         : '';
@@ -187,6 +205,7 @@ function pg_order_cancel_parts_mail_html(array $parts, $money)
         array(lang('Refunded before the cancellation'), $parts['refunded']),
         array(lang('Gift card part still to be returned'), $parts['gift_card']),
         array(lang('Store credit part still to be returned'), $parts['store_credit']),
+        array(lang('Paid for the part the gift cards did not cover, still to be returned'), $parts['rest'] ?? 0),
     );
 
     foreach ($rows as $row) {

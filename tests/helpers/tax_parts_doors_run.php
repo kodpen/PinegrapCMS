@@ -58,7 +58,7 @@ $tables = array(
 	'products' => 'id INTEGER, taxable INTEGER, tax_rate, tax_class, selection_type, recurring INTEGER, start INTEGER',
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate, tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '', saved_for_later INTEGER DEFAULT 0",
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
-	'order_refunds' => 'order_id INTEGER, amount_cents INTEGER, refund_type',
+	'order_refunds' => 'order_id INTEGER, amount_cents INTEGER, refund_type, notes',
 	'order_returns' => 'id INTEGER, order_id INTEGER, refunded_at INTEGER',
 	'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 );

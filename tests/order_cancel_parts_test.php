@@ -44,7 +44,7 @@ function test_order_cancel_parts_tells_the_kinds_apart()
 		array(order_cancel_parts_card('3000'), order_cancel_parts_card('1950', array('user_id' => 12))),
 		0, '2026-12-23', 1793000000);
 
-	pg_assert_same(array('payment' => 4000, 'refunded' => 0, 'gift_card' => 3000, 'store_credit' => 1950, 'cards' => 4950, 'closed' => 0, 'provider' => 0), $parts);
+	pg_assert_same(array('payment' => 4000, 'refunded' => 0, 'gift_card' => 3000, 'store_credit' => 1950, 'cards' => 4950, 'closed' => 0, 'provider' => 0, 'rest' => 0), $parts);
 }
 
 // A return gives card money back first from the last cards, as the site log

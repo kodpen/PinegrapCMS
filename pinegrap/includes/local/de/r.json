@@ -8,6 +8,7 @@
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.": "ERSTATTUNG ERFORDERLICH — Bestellung Nr. {var:1} wurde storniert. Zahlungsart: {var:2}. Betrag: {var:3}. Geben Sie dem Kunden den Betrag zurück.",
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.": "RÜCKERSTATTUNG ERFORDERLICH — Bestellung #{var:1} wurde storniert. Zahlungsart: {var:2}. Betrag: {var:3}. Führen Sie die Erstattung im Dashboard des Zahlungsanbieters durch.",
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.": "RÜCKERSTATTUNG ERFORDERLICH — Bestellung #{var:1} wurde storniert. Zahlungsart: {var:2}. Betrag: {var:3}. Überweisen Sie den Betrag per Banküberweisung an den Kunden zurück.",
+    "REFUND ACTION REQUIRED — order #{var:1} was cancelled. The customer paid {var:2} for the part the gift cards did not cover. Give it back by hand or as store credit.": "RÜCKERSTATTUNG ERFORDERLICH — Bestellung #{var:1} wurde storniert. Der Kunde hat {var:2} für den Teil bezahlt, den die Geschenkkarten nicht gedeckt haben. Geben Sie den Betrag von Hand oder als Shop-Guthaben zurück.",
     "RETURN INVOICE": "RETOURENRECHNUNG",
     "RIB": "RIB",
     "RR": "RR",

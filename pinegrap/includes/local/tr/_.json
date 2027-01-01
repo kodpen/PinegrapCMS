@@ -3462,6 +3462,8 @@
     "{var:1} text{suffix:1}": "{var:1} metin",
     "{var:1} text{suffix:1} part of the drawing: not translated into the site's other languages. Ask the assistant to make them text layers.": "{var:1} yazı çizimin parçası: sitenin diğer dillerine çevrilmez. Asistandan bunları yazı katmanı yapmasını isteyin.",
     "{var:1} that accounts already hold, not yet matched to an invoice, is taken off their oldest open invoices.": "Cari hesaplarda duran ve henüz bir faturaya tahsis edilmemiş {var:1}, en eski açık faturalardan düşülür.",
+    "{var:1} the customer paid for the part the gift cards did not cover was NOT returned automatically. Give it back by hand or as store credit.": "Müşterinin, hediye kartlarının karşılamadığı kısım için ödediği {var:1} otomatik olarak geri VERİLMEDİ. Elle ya da mağaza kredisi olarak geri verin.",
+    "{var:1} the customer paid for the part the gift cards did not cover will NOT be returned automatically. Give it back by hand or as store credit after the cancellation.": "Müşterinin, hediye kartlarının karşılamadığı kısım için ödediği {var:1} otomatik olarak geri VERİLMEZ. İptalden sonra elle ya da mağaza kredisi olarak geri verin.",
     "{var:1} things to look at": "Bakılacak {var:1} şey var",
     "{var:1} ticked · {var:2} lighter.": "{var:1} işaretli · {var:2} daha hafif.",
     "{var:1} tickets": "{var:1} bilet",

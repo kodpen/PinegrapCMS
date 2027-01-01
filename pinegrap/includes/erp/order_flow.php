@@ -1164,7 +1164,7 @@ function erp_order_flow_money($order, $invoice)
     // what gift cards and store credit still pay of it is no payment money's.
     if (($worth > 0) && ((int) ($invoice['gift_card_total'] ?? 0) > 0)) {
         $worth = erp_order_flow_money_worth($worth, (int) $invoice['gift_card_total'],
-            (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
+            (int) db_value('SELECT ' . pg_order_gift_card_came_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
     }
 
     $base = erp_base_currency();

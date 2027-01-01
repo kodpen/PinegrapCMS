@@ -114,7 +114,7 @@ function pg_form_fee_delete_orders(array $order_ids)
                 " . (pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0 AS refunded_amount') . ",
                 " . (pg_schema_has('orders', 'type') ? 'orders.type' : "'' AS type") . ",
                 " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
-                " . pg_order_gift_card_redeemed_sql() . (pg_order_erp_received_ready() ? ' + ' . pg_order_erp_received_amount_sql() : '') . " AS received
+                " . pg_order_gift_card_came_sql('orders.id', pg_schema_has('order_refunds', 'refund_type')) . (pg_order_erp_received_ready() ? ' + ' . pg_order_erp_received_amount_sql() : '') . " AS received
             FROM orders
             WHERE orders.id IN (" . implode(',', $chunk) . ")");
 

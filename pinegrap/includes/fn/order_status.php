@@ -392,7 +392,8 @@ function pg_order_payment_undo_refusal(array $order, $returned = false)
  * Whether money or goods of an order went back: a refund row (payment money
  * or a gift card's part), or an ERP return invoice that stands: of an invoice
  * of several orders, for the order whose line went back alone. A row of type
- * 'points' is a cancellation's reward points record, not a refund.
+ * 'points' is a cancellation's reward points record and one of type
+ * 'gift_card_rest_paid' a payment's (pg_order_gift_card_rest_note()): no refunds.
  *
  * @param int $order_id
  * @return bool
@@ -402,7 +403,7 @@ function pg_order_has_return($order_id)
     $order_id = (int) $order_id;
 
     if (pg_schema_has('order_refunds', 'order_id')
-        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type <> 'points'") > 0)) {
+        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type NOT IN ('points', 'gift_card_rest_paid')") > 0)) {
         return true;
     }
 

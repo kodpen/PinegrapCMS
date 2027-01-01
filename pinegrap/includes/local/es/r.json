@@ -8,6 +8,7 @@
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.": "REEMBOLSO PENDIENTE — se canceló el pedido n.º {var:1}. Método de pago: {var:2}. Importe: {var:3}. Devuelva el importe al cliente.",
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.": "SE REQUIERE REEMBOLSO: se canceló el pedido #{var:1}. Método de pago: {var:2}. Importe: {var:3}. Procese el reembolso en el panel de la pasarela.",
     "REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.": "SE REQUIERE REEMBOLSO: se canceló el pedido #{var:1}. Método de pago: {var:2}. Importe: {var:3}. Devuelva el importe al cliente por transferencia bancaria.",
+    "REFUND ACTION REQUIRED — order #{var:1} was cancelled. The customer paid {var:2} for the part the gift cards did not cover. Give it back by hand or as store credit.": "REEMBOLSO PENDIENTE — el pedido n.º {var:1} se canceló. El cliente pagó {var:2} por la parte que las tarjetas de regalo no cubrieron. Devuélvalo a mano o como crédito de la tienda.",
     "RETURN INVOICE": "FACTURA DE DEVOLUCIÓN",
     "RIB": "RIB",
     "RR": "RR",

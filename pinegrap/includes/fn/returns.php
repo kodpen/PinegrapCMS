@@ -6458,7 +6458,10 @@ function pg_return_received(array $order)
     $moved = (($returned > 0) && ($settled < (int) $order['total']) && pg_schema_has('erp_cash_transactions', 'order_id'))
         ? (int) db_value(pg_return_moved_money_sql($order_id, $invoice_id, pg_schema_has('erp_account_transactions', 'held_deposit'))) : 0;
 
-    return array('received' => $settled - $closed + min($returned, max(0, $moved)), 'closed' => $closed, 'returned' => $returned);
+    // The customer's payment in the gift cards' place is counted with theirs.
+    $rest = ((int) ($order['paid_at'] ?? 0) === 0) ? pg_order_gift_card_rest($order_id) : 0;
+
+    return array('received' => max(0, $settled - $closed + min($returned, max(0, $moved)) - $rest), 'closed' => $closed, 'returned' => $returned);
 }
 
 /**
@@ -6535,7 +6538,7 @@ function pg_return_part_received(array $order)
     $asked = (int) $order['total'] + ((!$counter && ((int) ($order['paid_at'] ?? 0) === 0)) ? pg_order_short_beside_total($order) : 0);
 
     return (($money['received'] < $asked) && ($counter || ($money['received'] > 0)
-        || pg_return_gift_card_alone($order, (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'"))))) ? $money : null;
+        || pg_return_gift_card_alone($order, (int) db_value('SELECT ' . pg_order_gift_card_came_sql("'" . (int) $order['id'] . "'"))))) ? $money : null;
 }
 
 /**
@@ -6795,7 +6798,7 @@ function pg_return_refund_plan($return)
             $value += pg_return_later_uncredited((int) $order['id'], $source, $step, (int) $return['id']);
 
             $money += array(
-                'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'")),
+                'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_came_sql("'" . (int) $order['id'] . "'")),
                 'gift_card_owed' => pg_order_gift_card_owed((int) $order['id']),
             );
             $part = pg_return_refund_most($order, $money, max($value, $money['returned']));
