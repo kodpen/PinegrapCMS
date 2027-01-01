@@ -435,7 +435,7 @@ function pg_design_ai_talk_decide($viewer, $talk, $proposal_id, $decision)
 
     $done = pg_design_ai_ws_action($viewer, $actions[$decision], (int) $proposal_id);
 
-    if (!$done['ok']) {
+    if (!$done['ok'] && !ws_talk_decision_over($decision, (string) db_value("SELECT status FROM design_proposals WHERE id = '" . (int) $proposal_id . "'"))) {
         return array('ok' => false, 'error' => $done['error'], 'card' => null);
     }
 

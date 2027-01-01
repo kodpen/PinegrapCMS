@@ -96,17 +96,28 @@ function ws_order_booking_unasked($list, $written)
 
 /**
  * The card's sentence of the booking that rests on the order, '' for none.
+ * The booking is named to those who may read it; the others read what
+ * becomes of it.
  *
  * @param array $viewer
  * @param int   $order_id
+ * @param array $values the change's fields: cancel_booking
  * @return string plain text
  */
-function ws_order_booking_warning($viewer, $order_id)
+function ws_order_booking_warning($viewer, $order_id, $values)
 {
     $offer = pg_booking_deposit_cancel_offer((int) $order_id, $viewer, time());
 
     if ($offer === null) {
         return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
+    if (!ws_change_warning_names($viewer, 'booking', (int) ($offer['facts']['id'] ?? 0))) {
+        return (!empty($values['cancel_booking']) && pg_booking_deposit_cancels($offer['facts'], time()))
+            ? lang('A linked booking will be cancelled too.')
+            : lang('A linked booking stays as it is.');
     }
 
     return trim(lang(array('string' => 'The order is the deposit of a booking: {var:1}.', 'vars' => array(pg_booking_deposit_name($offer['facts']))))

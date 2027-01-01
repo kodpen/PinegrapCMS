@@ -449,6 +449,7 @@ function erp_openings_page($liveform, array $page)
         </div>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             ' . ($page['tabs'] ?? '') . (isset($page['search']) ? erp_openings_search($page['file'], $page['view'], $page['search'], $page['placeholder'], $page['search_hidden'] ?? array()) : '') . '
+            ' . ($page['before'] ?? '') . '
             <form method="post" action="' . h($page['action'] ?? ($page['file'] . '?view=' . $page['view'])) . '">
                 ' . get_token_field() . $hidden . '
                 ' . $page['card'] . '

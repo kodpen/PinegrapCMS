@@ -243,7 +243,8 @@ function test_designer_versions_save_says_what_goes_live()
 {
 	$out = designer_versions_core_node("var _state = null, _design = { styleId: 5 };
 		var _pages = [{ page_id: 1, page_draft: 0 }, { page_id: 2, page_draft: 1 }];
-		function _pgExperimentOf(p) { return _state; }", "
+		function _pgExperimentOf(p) { return _state; }
+		function _pgScheduleDue(p) { return !!p.due; }", "
 		var tips = [], said = [];
 		var take = function () { tips.push(_pgDraftSaveTip(_pages[1], '')); };
 		take();
@@ -255,6 +256,7 @@ function test_designer_versions_save_says_what_goes_live()
 		tips.push(_pgDraftSaveTip(_pages[1], 'Goes on Friday.'));
 		_pages[0].page_draft = 1; take();
 		_pages[0].page_draft = 0; _design.styleId = 0; take();
+		_pages[1].due = true; take();
 		out = { tips: tips, said: said };");
 
 	if ($out === null) {
@@ -264,7 +266,8 @@ function test_designer_versions_save_says_what_goes_live()
 	$styles = ' Changed pages on the site wait for Publish; the design\'s styles go on the site at once.';
 	$draft = 'Saves the design. This page stays a draft, off the site.';
 	$running = 'Saves the design. Visitors who get this variant see the change at once.';
-	pg_assert_same(array($draft . $styles, $draft . $styles, $running . $styles, 'Saves the design. Goes on Friday.' . $styles, $draft, $draft), $out['tips'], 'the button\'s tip');
+	pg_assert_same(array($draft . $styles, $draft . $styles, $running . $styles, 'Saves the design. Goes on Friday.' . $styles, $draft, $draft,
+		'Saves the design. The publish time of this page has passed: it goes on the site with this save.'), $out['tips'], 'the button\'s tip');
 
 	$changed = ' The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.';
 	$kept = 'Saved. This page is a draft, off the site.';

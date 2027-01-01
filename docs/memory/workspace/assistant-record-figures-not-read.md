@@ -5,6 +5,7 @@ description: read_record names an order's subtotal, discount, shipping, tax and 
 
 ## Which amounts does an assistant read of an order?
 - Those of View Order's Payment card, in its currency, beside `fields`: `subtotal`, `discount`, `shipping`, `tax`, `total` and `refunded_amount` always, also at zero; `surcharge`, `gift_card_discount` and `installment_charges` where the order has them. `ws_ai_money_record()` in `includes/workspace/ai_money.php` reads the stored columns, those of `api_order_money_fields()`; nothing is worked out again.
+- An order refunded by a void or "Mark refund as processed" keeps no amount: `refund` says "refunded in full" there and `refunded_amount` is left out, as "$0.00" read as not refunded (PR #23985).
 - An order whose prices hold their tax says it as its screen does: `tax` is written by `pg_order_tax_words()` ("$8.80 included") and `prices_include_tax` is true.
 - Before #21780 only the total and the refund came along, and the assistant told a shipping price of 24.90 as "the order keeps no shipping".
 

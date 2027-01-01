@@ -414,6 +414,81 @@ function test_subscription_change_shop_answers_keep_what_is_not_given()
 	pg_assert_same(3, count(pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 10, 'value' => 'x'), array('field_id' => 8, 'unit' => 3, 'value' => 'x'), array('field_id' => 99, 'value' => 'x')), 7, 2)['errors']), 'no field of the product, or no such piece');
 }
 
+// An answer that does not say what it is changes nothing: a list was kept as
+// the word Array, one without a value emptied the answer, and of two for a
+// field that takes one the first was dropped without a word.
+function test_subscription_change_shop_answers_refuse_what_is_no_answer()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$fields = array(
+		array('id' => 8, 'name' => 'engraving', 'label' => 'Engraving', 'type' => 'text box', 'multiple' => 0),
+		array('id' => 9, 'name' => 'extras', 'label' => 'Extras', 'type' => 'check box', 'multiple' => 0),
+	);
+	$dealt = array(array('form_field_id' => 8, 'data' => 'Deniz', 'quantity_number' => 1));
+	$name = 'order_item_7_quantity_number_1_form_field_';
+
+	foreach (array('a list' => array('field_id' => 8, 'value' => array('Ada')), 'no value' => array('field_id' => 8), 'yes or no' => array('field_id' => 8, 'value' => true),
+		'a text' => 'Ada', 'a list as the field' => array('field_id' => array(8), 'value' => 'Ada'), 'a list as the piece' => array('field_id' => 8, 'unit' => array(1), 'value' => 'Ada')) as $what => $answer) {
+		$got = pg_subscription_change_shop_answers($fields, $dealt, array($answer), 7, 1);
+		pg_assert_same(array(lang('Each answer must be an object of {field_id, value}.')), $got['errors'], $what);
+		pg_assert_same('Deniz', $got['post'][$name . '8'], $what . ': the stored answer stays');
+	}
+
+	$twice = pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 8, 'value' => 'Ada'), array('field_id' => 8, 'value' => 'Can')), 7, 1);
+	pg_assert_same(array(lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => 'Engraving'))), $twice['errors']);
+
+	$fine = pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 8, 'value' => null), array('field_id' => 9, 'value' => 'a'), array('field_id' => 9, 'value' => 5)), 7, 1);
+	pg_assert_same(array(array(), '', array('a', '5')), array($fine['errors'], $fine['post'][$name . '8'], $fine['post'][$name . '9']), 'null empties it, several choices are several');
+}
+
+// A day is written one way, whatever order the site shows dates in: 03.02.2027
+// was read as 2 March where the site writes the month first.
+function test_subscription_change_shop_answers_take_a_day_one_way()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$fields = array(
+		array('id' => 8, 'name' => 'until', 'label' => 'Until', 'type' => 'date', 'multiple' => 0),
+		array('id' => 9, 'name' => 'when', 'label' => 'When', 'type' => 'date and time', 'multiple' => 0),
+	);
+	$errors = function ($field_id, $value) use ($fields) {
+		return pg_subscription_change_shop_answers($fields, array(array('form_field_id' => 9, 'data' => '2027-02-03 14:30:00', 'quantity_number' => 1)), array(array('field_id' => $field_id, 'value' => $value)), 7, 1)['errors'];
+	};
+
+	foreach (array('2027-02-03', '', null) as $value) {
+		pg_assert_same(array(), $errors(8, $value), var_export($value, true));
+	}
+
+	pg_assert_same(array(), $errors(9, '2027-02-03 14:30'));
+
+	foreach (array('03.02.2027', '02/03/2027', '3 February 2027') as $value) {
+		pg_assert_same(array(lang(array('string' => '{var:1} must be a day in YYYY-MM-DD form.', 'vars' => array('Until')))), $errors(8, $value), $value);
+		pg_assert_same(1, count($errors(9, $value . ' 14:30')), $value . ' with a time');
+	}
+}
+
+// The rehearsal said "changed" of answers that already stood, and the real
+// call then that nothing had changed.
+function test_subscription_change_shop_answers_sent_again_change_nothing()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$answers = array(array('field_id' => 8, 'name' => 'grind', 'type' => 'standard', 'data' => 'bean', 'unit' => 1));
+	$row = subscription_change_test_row(array('line_answers' => json_encode($answers)));
+
+	pg_assert_same('same', pg_subscription_change_shop_result($row, true, $answers), 'the answers that stand');
+	pg_assert_same('same', pg_subscription_change_shop_result($row, true, null), 'none given');
+	pg_assert_same('', pg_subscription_change_shop_result($row, false, $answers), 'other goods');
+	pg_assert_same('', pg_subscription_change_shop_result($row, true, array(array('data' => 'fine') + $answers[0])), 'another answer');
+	pg_assert_same('', pg_subscription_change_shop_result(subscription_change_test_row(), true, $answers), 'the first order\'s are still read: the write keeps them on the subscription');
+
+	// As the write itself decides it.
+	$made = array();
+	$io = subscription_change_test_io($row, $made);
+	pg_assert_same('same', pg_subscription_change_set(7, null, array('product_id' => 44, 'quantity' => 1, 'answers' => $answers), subscription_change_test_shown($row, 1200, true, true), 'api: Shop (#5)', $io, SUBSCRIPTION_CHANGE_NOW)['result']);
+}
+
 
 // The row after a change written through the stand-ins, its events in told.
 function subscription_change_test_changed($row, $amount, $who = 'operator: ayse (#5)')

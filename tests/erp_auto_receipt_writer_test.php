@@ -125,10 +125,10 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', contact_id INTEGER, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', contact_id INTEGER, erp_invoice_id INTEGER DEFAULT 0, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE applied_gift_cards (order_id INTEGER, amount INTEGER)");
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
-$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', full_number TEXT DEFAULT '', status TEXT DEFAULT 'issued', grand_total INTEGER)");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', full_number TEXT DEFAULT '', status TEXT DEFAULT 'issued', grand_total INTEGER, parent_invoice_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER, invoice_id INTEGER, order_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT, kind TEXT, currency TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
@@ -155,7 +155,7 @@ function pg_order_paid_on_arrival($order) { return !empty($order['booking_deposi
 function pg_order_is_cod($method, $on_account, $on) { return $on && ($method === 'Offline Payment'); }
 function pg_order_gift_card_redeemed_sql($id) { return "(SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = " . $id . ")"; }
 function pg_order_erp_returned($id) { return 0; }
-function pg_accounting_sync_erp_event($event, $payload) { $GLOBALS['synced'][] = $payload['id'] . ':' . $payload['invoice_id']; }
+function erp_event_receipt_allocated($id) { $GLOBALS['synced'][] = $id; }
 function erp_base_currency() { return 'GBP'; }
 function erp_fx_enabled() { return true; }
 function erp_fx_rate_for($code, $date) { return false; }
@@ -266,7 +266,7 @@ function test_erp_auto_receipt_is_tied_to_the_invoice_issued_later()
 		$pdo->exec("INSERT INTO erp_invoices (id, order_id, account_id, grand_total) VALUES (5, 9, 40, 4990)");
 		$tied = erp_auto_receipt_tie(9, 5, 7);
 		$out = array($tied, erp_invoice_open_amount(5), erp_txn_unallocated(1), erp_auto_receipt_tie(9, 5, 7), $synced, erp_auto_receipt_for_order(9)["skipped"]);',
-		array(4990, 0, 10, 0, array('1:5'), 'receipted'),
+		array(4990, 0, 10, 0, array(1), 'receipted'),
 		'no more than the invoice asks for, once, and the accounting service hears of the payment');
 }
 

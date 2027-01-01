@@ -1043,13 +1043,21 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
     }
 
     // What the assistants proposed at the owner's request and only the
-    // owner may apply: in the channels they read and on the tasks they see.
+    // owner may apply, and what a job asks them to decide on by name: in the
+    // channels they read and on the tasks they see.
     if (function_exists('ws_changes_ready') && ws_changes_ready() && !ws_viewer_answers_others($viewer)) {
-        $day['proposed_changes'] = ws_api_changes_present($viewer, ws_api_changes_rows(array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+        $asked = array_merge(array(0), ...array_column(ws_assist_asked($viewer), 'changes'));
+        // Without a job's changes that others decide.
+        $waiting = array_filter(ws_api_changes_rows(array(
             ws_api_changes_reach_sql($viewer),
             "c.status = 'pending'",
-            "c.requested_by = '" . $me . "'",
-        ), 20));
+            "(c.requested_by = '" . $me . "' OR c.id IN (" . implode(',', $asked) . "))",
+        ), 50), function ($change) use ($viewer, $me) {
+            return ((int) $change['requested_by'] !== $me) || ws_assist_decide_mine($viewer, $change);
+        });
+        $day['proposed_changes'] = ws_api_changes_present($viewer, array_slice($waiting, 0, 20));
     }
 
     $acks = array();

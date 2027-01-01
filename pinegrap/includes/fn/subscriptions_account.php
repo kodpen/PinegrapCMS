@@ -434,7 +434,9 @@ function pg_subscription_last_events(array $ids, $kinds)
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
- * A check of the VAT id is the shop's own matter and no last event.
+ * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
+ * A check of the VAT id and a folder closed with a renewal are the shop's own
+ * matter and no last event.
  * The number of queries does not grow with the rows.
  *
  * @param int $user_id
@@ -447,6 +449,7 @@ function pg_subscription_customer_rows($user_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -466,10 +469,11 @@ function pg_subscription_customer_rows($user_id)
     }
 
     $ids = array_column($rows, 'id');
-    $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
+    $last = pg_subscription_last_events($ids, "kind NOT IN ('vat_check', 'folder_closed')");
     $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);
+    $ends = pg_subscription_skip_ends($rows);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -481,6 +485,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['renewal_kind'] = (string) ($renewals[$id]['kind'] ?? '');
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
         $rows[$index]['card_unknown'] = isset($unknown[$id]);
+        $rows[$index]['skip_ends'] = $ends[$id] ?? array();
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -577,7 +582,7 @@ function pg_subscription_customer_event_label($kind)
 /**
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
- * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …"),
+ * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip leaves without access after it),
  * price (a price change told), card, event ("Last event: …"), address
  * ("Delivery address: …") and address_note (why it is not the one chosen),
  * both '' for a row that delivers nothing, confirm_url,
@@ -594,8 +599,12 @@ function pg_subscription_customer_event_label($kind)
 function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
 
     $date_format = pg_sw_default_date_format('date');
+    $short_date = function ($time) use ($date_format) {
+        return _pg_sw_short_date($time, $date_format);
+    };
     $view = array();
 
     foreach ((array) $rows as $row) {
@@ -628,6 +637,8 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         if (($next > 0) && $running) {
             // Nothing is charged while the row is paused.
             $line['next'] = (($status === 'paused') ? lang('Next charge if resumed') . ':' : lang('Next charge:')) . ' ' . _pg_sw_short_date($next, $date_format);
+            $ends = pg_subscription_skip_ends_beside($row, $short_date);
+            $line['next'] .= ($ends !== '') ? '. ' . $ends : '';
         } elseif (($status === 'cancelled') && ($next > 0)) {
             $line['next'] = lang('Runs until:') . ' ' . _pg_sw_short_date($next, $date_format);
         }

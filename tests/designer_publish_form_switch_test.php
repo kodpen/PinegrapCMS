@@ -59,7 +59,7 @@ function _test_form_switch_node($code)
 		. 'function _sdT(s) { return s; }'
 		. 'function _sdComponentOnly() { return false; } function _sdSharedCatchEdits() {} function _pgTabsRender() {} function _pgTabsPersistActive() {}'
 		. 'function _pgReadFieldsIntoPage() {} function _pgStyleJSON() { return ""; } function _pgVariantRunning() { return false; }'
-		. 'function _pgVersionDraft() { return false; } function _pgExperimentHeld() { return false; } function _pgScheduleAhead() { return false; }'
+		. 'function _pgVersionDraft() { return false; } function _pgExperimentHeld() { return false; } function _pgScheduleAhead() { return false; } function _pgScheduleDue() { return false; }'
 		. 'function createDefaultTree() { return {}; } function collectSharedIds() {}'
 		. 'function _cfPageHasOwnForm(t) { return !!(t && t.form); }'
 		. 'function _cfPageSettings(p) { return p.formSettings; }'

@@ -10,7 +10,9 @@
  * (order_items.show_shipped_quantity), beside the day it was sold with. From
  * then on it reads like a site's line: its units are still to send, goods
  * that come in are kept for it, and "Hand over the goods" on the order
- * raises the shipped quantity. A counter line without that mark was handed over with
+ * raises the shipped quantity. One sold past the pieces in the shop before its
+ * day waits for the rest alone: the units its sale took are written as handed
+ * over. A counter line without that mark was handed over with
  * its sale, one sold before the mark was written too.
  *
  * Loaded with require_once where it is needed.
@@ -138,9 +140,166 @@ function pg_counter_line_wait($order_item_id)
         WHERE order_items.id = '" . (int) $order_item_id . "'
             AND orders.type = 'local'
             AND order_items.ship_to_id = 0
-            AND order_items.calendar_event_id = 0
             AND order_items.preorder_date IS NOT NULL
-            AND " . pg_return_counter_goods_sql(defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)));
+            AND " . pg_counter_line_goods_sql());
+}
+
+/**
+ * The day a counter line waits for because it is a pre-order that fell short,
+ * and how many of its units are in the buyer's hands: those it took. Of a
+ * set, one is handed over when every tracked part of it was taken. Pure.
+ *
+ * @param array  $line  quantity, taken (units it took, null for not
+ *                      recorded), and its product's inventory, preorder,
+ *                      preorder_date
+ * @param array  $parts what a set is made of: per_unit (units in one set),
+ *                      taken and the part's product columns; none for a
+ *                      plain product
+ * @param string $today YYYY-MM-DD
+ * @return array day (YYYY-MM-DD, '' when no unit on pre-order is missing),
+ *               handed
+ */
+function pg_counter_line_short(array $line, array $parts, $today)
+{
+    $quantity = max(0, (int) $line['quantity']);
+    $handed = $quantity;
+    $missing = array();
+
+    foreach ($parts ?: array(array('per_unit' => 1) + $line) as $row) {
+        $per_unit = max(1, (int) $row['per_unit']);
+
+        if (pg_stock_taken_short($row['taken'], $per_unit * $quantity, $row['inventory'])) {
+            $handed = min($handed, intdiv(max(0, (int) $row['taken']), $per_unit));
+            $missing[] = $row;
+        }
+    }
+
+    // A set on pre-order itself waits with any part that is missing.
+    $day = '';
+
+    foreach ($missing ? array_merge($missing, array($line)) : array() as $row) {
+        // What was missing is known: the stock left now says nothing.
+        $day = max($day, pg_preorder_active_date(array('inventory' => 0, 'preorder' => $row['preorder'], 'preorder_date' => $row['preorder_date']), $today));
+    }
+
+    return array('day' => $day, 'handed' => $handed);
+}
+
+/** The goods a counter line can wait for, as a condition on order_items and products. */
+function pg_counter_line_goods_sql()
+{
+    return "order_items.calendar_event_id = 0 AND " . pg_return_counter_goods_sql(defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true));
+}
+
+/**
+ * Lets a counter sale's line wait for the units that were not in the shop,
+ * when its product is on pre-order until a day ahead: with a piece in stock
+ * the pre-order does not run, so the line was stored without a day. Called
+ * once the line took its stock; what it took is the measure, not the stock
+ * there now, which another location may hold.
+ *
+ * @param int    $order_item_id
+ * @param string $today YYYY-MM-DD in the site's time zone
+ * @return string the day the line waits for, '' when it does not wait
+ */
+function pg_counter_line_wait_short($order_item_id, $today)
+{
+    if (!pg_preorder_address_ready() || !pg_stock_taken_ready('order_items')) {
+        return '';
+    }
+
+    $order_item_id = (int) $order_item_id;
+    $line = db_item(
+        "SELECT order_items.quantity, order_items.stock_taken AS taken, products.inventory, products.preorder, products.preorder_date
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE order_items.id = '" . $order_item_id . "'
+            AND orders.type = 'local'
+            AND order_items.ship_to_id = 0
+            AND order_items.preorder_date IS NULL
+            AND " . pg_counter_line_goods_sql());
+
+    if (!$line) {
+        return '';
+    }
+
+    $parts = (pg_bundles_ready() && pg_stock_taken_ready('order_item_components')) ? (array) db_items(
+        "SELECT order_item_components.quantity AS per_unit, order_item_components.stock_taken AS taken,
+            products.inventory, products.preorder, products.preorder_date
+        FROM order_item_components
+        INNER JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_item_id = '" . $order_item_id . "'") : array();
+    $short = pg_counter_line_short($line, $parts, $today);
+
+    if ($short['day'] === '') {
+        return '';
+    }
+
+    db("UPDATE order_items
+        SET preorder_date = '" . e($short['day']) . "', show_shipped_quantity = 1, shipped_quantity = " . $short['handed'] . "
+        WHERE order_items.id = '" . $order_item_id . "'");
+    pg_preorder_out_forget();
+
+    return $short['day'];
+}
+
+/**
+ * The pre-order notes of a counter cart's lines that ask more than the shop
+ * has, as pg_counter_line_wait_short() will find them at the sale:
+ * pg_preorder_labels() says nothing while a piece is in stock. A cart met
+ * from the shelf reads nothing.
+ *
+ * @param array  $lines  cart lines: product_id, quantity, inventory
+ * @param int[]  $stocks the same keys => units the counter can sell
+ * @param string $today  YYYY-MM-DD in the site's time zone
+ * @return array product id => plain text
+ */
+function pg_counter_cart_labels(array $lines, array $stocks, $today)
+{
+    $asked = array();
+    $parts = array();
+    $labels = array();
+
+    foreach ($lines as $key => $line) {
+        if (pg_stock_taken_short($stocks[$key] ?? null, $line['quantity'], $line['inventory'])) {
+            $asked[(int) $line['product_id']] = array('quantity' => (int) $line['quantity'], 'taken' => (int) $stocks[$key], 'inventory' => 1);
+        }
+    }
+
+    if (!$asked || !pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $ids = implode(', ', array_keys($asked));
+
+    if (pg_bundles_ready()) {
+        $rows = (array) db_items(
+            "SELECT product_bundle_items.bundle_id, product_bundle_items.product_id, product_bundle_items.quantity AS per_unit,
+                products.inventory, products.inventory_quantity, products.preorder, products.preorder_date
+            FROM product_bundle_items
+            INNER JOIN products ON products.id = product_bundle_items.product_id
+            WHERE product_bundle_items.bundle_id IN (" . $ids . ")");
+        $here = pg_stock_quantities_at(array_column($rows, 'inventory_quantity', 'product_id'), pg_stock_default_location());
+
+        foreach ($rows as $row) {
+            $parts[(int) $row['bundle_id']][] = array('taken' => $here[(int) $row['product_id']] ?? (int) $row['inventory_quantity']) + $row;
+        }
+    }
+
+    foreach ((array) db_items(
+        "SELECT products.id, products.preorder, products.preorder_date
+        FROM products
+        WHERE products.id IN (" . $ids . ") AND " . pg_return_counter_goods_sql(defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true))) as $product) {
+        $id = (int) $product['id'];
+        $day = pg_counter_line_short($asked[$id] + $product, $parts[$id] ?? array(), $today)['day'];
+
+        if ($day !== '') {
+            $labels[$id] = pg_preorder_label(array('preorder' => 1, 'preorder_date' => $day), $today);
+        }
+    }
+
+    return $labels;
 }
 
 /**

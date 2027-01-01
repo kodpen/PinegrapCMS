@@ -60,7 +60,8 @@ function ws_bulk_orders_asked($bulk)
  *
  * @param array $bulk  ids, or filter: status, from, to (days), paid
  * @param int   $limit
- * @return array error, orders: id => id, number, name, total (base minor units)
+ * @return array error, orders: id => id, number, name, total (base
+ *               minor units, for a sum), money (in the order's own currency)
  */
 function ws_bulk_orders_find($bulk, $limit)
 {
@@ -115,14 +116,15 @@ function ws_bulk_orders_find($bulk, $limit)
         }
     }
 
-    $rows = db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company, " . pg_order_base_sql('orders.total') . " AS base_total
+    $rows = db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.total, " . (pg_order_charged_ready() ? 'orders.charged_currency, ' : '') . pg_order_base_sql('orders.total') . " AS base_total
         FROM orders WHERE " . implode(' AND ', $where) . " ORDER BY orders.order_date, orders.id LIMIT " . ((int) $limit + 1));
     $orders = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         $name = trim($row['billing_first_name'] . ' ' . $row['billing_last_name']);
         $orders[(int) $row['id']] = array('id' => (int) $row['id'], 'number' => (string) $row['order_number'],
-            'name' => ($name !== '') ? $name : trim((string) $row['billing_company']), 'total' => (int) round((float) $row['base_total']));
+            'name' => ($name !== '') ? $name : trim((string) $row['billing_company']), 'total' => (int) round((float) $row['base_total']),
+            'money' => ws_order_money_out($row, (int) $row['total']));
     }
 
     $gone = array_diff($ids, array_keys($orders));
@@ -214,7 +216,7 @@ function ws_bulk_orders_does($action, $order, $fields)
     }
 
     if ($action === 'invoice') {
-        $parts[] = ws_money_out($order['total']);
+        $parts[] = (string) $order['money'];
     } elseif ($action === 'label') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
         $driver = (string) ws_order_label_read($order['id'], $values)['facts']['driver'];
@@ -383,7 +385,8 @@ function ws_bulk_orders_warning($spec, $state)
 /**
  * The rows one reader sees, those left out with them: whoever may see orders,
  * the asker all of them and anybody else the first few. A waiting row brings
- * the question its press asks.
+ * the question its press asks, a written one what it made to who may read that
+ * (ws_change_said_row()).
  *
  * @return array rows
  */
@@ -396,9 +399,14 @@ function ws_bulk_orders_rows_for($viewer, $row, $spec, $rows, $asker)
     }
 
     $rows = array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE));
+    $went = (array) (json_decode((string) ($row['snapshot'] ?? ''), true)['rows'] ?? array());
 
     // What a row's own press asks first.
     foreach ($rows as &$shown) {
+        if (!ws_change_said_row($viewer, (array) ($went[(int) ($shown['row'] ?? 0)] ?? array()), $asker)) {
+            $shown['why'] = '';
+        }
+
         if ((($shown['state'] ?? '') === '') && isset($spec['rows'][(int) ($shown['row'] ?? 0)])) {
             $shown['asks'] = ws_bulk_orders_warning(array('rows' => array(1 => $spec['rows'][(int) $shown['row']])), array());
         }
@@ -430,7 +438,7 @@ function ws_bulk_orders_settle($viewer, $spec, &$state)
         }
 
         if (ws_order_documents_already($viewer, $row['action'], (int) $row['id'], array_column($row['fields'], 'to', 'name'))) {
-            $state['rows'][$key] = array('done', lang('The work stopped at this row, and the order has the document.'));
+            $state['rows'][$key] = array('done', lang('The work stopped at this row, and the order has the document.'), array('order' => (int) $row['id']));
         } elseif ($row['action'] !== 'label') {
             $state['rows'][$key] = array('failed', lang('The work stopped at this row before the document was written. Ask for it again.'));
         }

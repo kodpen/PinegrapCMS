@@ -177,7 +177,13 @@ function pg_return_exchange_labels(array $rows)
     $labels = array();
 
     foreach ($rows as $id => $row) {
-        $label = implode(', ', pg_product_option_texts($options[$id] ?? array()));
+        // Translated before they are joined: "Color: Green" is no stored text.
+        $label = implode(', ', pg_product_option_texts(array_map(function ($option) {
+            return array(
+                'label'        => (string) pg_tr_data_text(pg_product_attribute_title($option['label'], $option['name']), 'text', 'option'),
+                'option_label' => (string) pg_tr_data_text((string) $option['option_label'], 'text', 'option'),
+            ) + $option;
+        }, $options[$id] ?? array())));
 
         if ($label === '') {
             $label = trim((string) pg_tr_data_text((string) $row['short_description']));

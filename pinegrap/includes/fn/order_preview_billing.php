@@ -197,6 +197,23 @@ function pg_order_preview_billing_open($order_id, $form)
 }
 
 /**
+ * The tax-exempt box of a page that asks the billing details itself: it has
+ * none, so the certificate of the signed-in buyer answers for it, as on a
+ * billing page whose layout has no box.
+ *
+ * Called after pg_checkout_exempt_settle(), which says why a certificate no
+ * longer holds, and before the page takes the tax.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_order_preview_billing_exempt($order_id)
+{
+    pg_checkout_exempt_open((int) $order_id);
+    pg_checkout_exempt_drawn((int) $order_id, false);
+}
+
+/**
  * The fields as HTML, with the labels, marks and widths of the billing page.
  *
  * @param string[] $asked  pg_order_preview_billing_open()
@@ -435,7 +452,7 @@ function pg_order_preview_billing_take($order_id, $liveform)
     }
 
     $values = $read();
-    pg_order_billing_write($order_id, $values + $verified);
+    pg_order_billing_write($order_id, $values + $verified + pg_order_preview_billing_shipping_person($values, $_SESSION['ecommerce']['billing_from_shipping'] ?? null, (int) $order_id));
     $whole = !$liveform->check_form_errors();
 
     if ($whole && !$address) {
@@ -451,24 +468,36 @@ function pg_order_preview_billing_take($order_id, $liveform)
 /**
  * The address an order is billed to where none was asked: its one
  * recipient's, on an order that holds none, or holds the one taken here
- * before the recipient's was changed. Pure.
+ * before the recipient's was changed. One the buyer named as their own (the
+ * box of the shipping step) is followed alone, whoever else is in the cart.
+ * Pure.
  *
  * @param array $order      the address columns of the order
- * @param array $recipients rows of ship_tos: address_1, address_2, city, state, zip_code, country
+ * @param array $recipients rows of ship_tos: id, address_1, address_2, city, state, zip_code, country
  * @param mixed $taken      what an earlier call took, null for none
+ * @param int   $named      the recipient the box took it from, 0 for none
  * @return array column => value, empty when nothing is taken
  */
-function pg_order_preview_billing_recipient_address(array $order, array $recipients, $taken)
+function pg_order_preview_billing_recipient_address(array $order, array $recipients, $taken, $named = 0)
 {
-    if (count($recipients) !== 1) {
-        return array();
-    }
-
     $held = array();
     $address = array();
 
     foreach (pg_order_preview_billing_address_columns() as $column) {
         $held[$column] = (string) ($order[$column] ?? '');
+    }
+
+    if (($named > 0) && ($held === $taken)) {
+        $recipients = array_filter($recipients, function ($recipient) use ($named) {
+            return (int) $recipient['id'] === (int) $named;
+        });
+    }
+
+    if (count($recipients) !== 1) {
+        return array();
+    }
+
+    foreach (pg_order_preview_billing_address_columns() as $column) {
         $address[$column] = (string) (reset($recipients)[substr($column, 8)] ?? '');
     }
 
@@ -478,7 +507,24 @@ function pg_order_preview_billing_recipient_address(array $order, array $recipie
 }
 
 /**
- * pg_order_preview_billing_recipient_address() written on the order.
+ * The country and state to take off an order that is sent without an address:
+ * the page wrote them while it was drawn, for the tax of a line that is not in
+ * the cart any more, and the buyer never saw them. Pure.
+ *
+ * @param array $order the address columns of the order
+ * @return array column => '', empty when an address stands beside them
+ */
+function pg_order_preview_billing_drawn_place(array $order)
+{
+    $typed = trim(($order['billing_address_1'] ?? '') . ($order['billing_address_2'] ?? '') . ($order['billing_city'] ?? '') . ($order['billing_zip_code'] ?? ''));
+    $place = trim(($order['billing_country'] ?? '') . ($order['billing_state'] ?? ''));
+
+    return (($typed === '') && ($place !== '')) ? array('billing_country' => '', 'billing_state' => '') : array();
+}
+
+/**
+ * pg_order_preview_billing_recipient_address() written on the order, else
+ * what pg_order_preview_billing_drawn_place() takes off it.
  *
  * @param int $order_id
  * @return void
@@ -486,20 +532,85 @@ function pg_order_preview_billing_recipient_address(array $order, array $recipie
 function pg_order_preview_billing_from_recipient($order_id)
 {
     $kept = $_SESSION['ecommerce']['billing_from_recipient'] ?? null;
+    $kept = (is_array($kept) && ($kept['order_id'] === (int) $order_id)) ? $kept : array();
+    $named = (int) ($kept['ship_to_id'] ?? 0);
+    $order = (array) db_item("SELECT " . implode(', ', pg_order_preview_billing_address_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'");
     $address = pg_order_preview_billing_recipient_address(
-        (array) db_item("SELECT " . implode(', ', pg_order_preview_billing_address_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'"),
-        $recipients = (array) db_items("SELECT address_1, address_2, city, state, zip_code, country, address_verified FROM ship_tos WHERE order_id = '" . (int) $order_id . "'" . pg_ship_to_active_sql()),
-        (is_array($kept) && ($kept['order_id'] === (int) $order_id)) ? $kept['address'] : null);
+        $order,
+        $recipients = (array) db_items("SELECT id, address_1, address_2, city, state, zip_code, country, address_verified FROM ship_tos WHERE order_id = '" . (int) $order_id . "'" . pg_ship_to_active_sql()),
+        $kept['address'] ?? null,
+        $named);
 
     if ($address) {
-        pg_order_billing_write($order_id, $address + array('billing_address_verified' => reset($recipients)['address_verified']));
-        $_SESSION['ecommerce']['billing_from_recipient'] = array('order_id' => (int) $order_id, 'address' => $address);
+        $verified = array_column($recipients, 'address_verified', 'id');
+        pg_order_billing_write($order_id, $address + array('billing_address_verified' => $verified[$named] ?? reset($verified)));
+        $_SESSION['ecommerce']['billing_from_recipient'] = array('order_id' => (int) $order_id, 'address' => $address, 'ship_to_id' => isset($verified[$named]) ? $named : 0);
+    } elseif ($place = pg_order_preview_billing_drawn_place($order)) {
+        pg_order_billing_write($order_id, $place);
     }
 }
 
 /**
+ * Remembers what the box "My billing address is the same as this shipping
+ * address." of the shipping step wrote on the order. The Order Preview that
+ * asks the billing details shows neither the title nor the company, and an
+ * address only where it asks one, so the buyer could not correct them there:
+ * the first two go with the recipient's name, the address with the
+ * recipient's address (pg_order_preview_billing_recipient_address()).
+ *
+ * @param int $order_id
+ * @param int $ship_to_id the recipient the box was ticked for
+ * @return void
+ */
+function pg_order_preview_billing_same_as_shipping($order_id, $ship_to_id)
+{
+    $order = db_item("SELECT " . implode(', ', pg_order_billing_columns()) . " FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!is_array($order)) {
+        return;
+    }
+
+    $_SESSION['ecommerce']['billing_from_shipping'] = array('order_id' => (int) $order_id)
+        + array_map('strval', array_intersect_key($order, array_flip(array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company'))));
+
+    $address = array();
+
+    foreach (pg_order_preview_billing_address_columns() as $column) {
+        $address[$column] = (string) $order[$column];
+    }
+
+    $_SESSION['ecommerce']['billing_from_recipient'] = array('order_id' => (int) $order_id, 'address' => $address, 'ship_to_id' => (int) $ship_to_id);
+}
+
+/**
+ * The title and the company of an order whose billing details the shipping
+ * step took from a recipient: the recipient's while the buyer keeps that name
+ * on the page, none for another person. Pure.
+ *
+ * @param array $values   the posted columns
+ * @param mixed $kept     what pg_order_preview_billing_same_as_shipping() kept
+ * @param int   $order_id
+ * @return array column => value, empty when nothing was taken for this order
+ */
+function pg_order_preview_billing_shipping_person(array $values, $kept, $order_id)
+{
+    if (!is_array($kept) || ((int) ($kept['order_id'] ?? 0) !== (int) $order_id)) {
+        return array();
+    }
+
+    $same = pg_order_billing_name_key($values['billing_first_name'] ?? '', $values['billing_last_name'] ?? '')
+        === pg_order_billing_name_key($kept['billing_first_name'], $kept['billing_last_name']);
+
+    return array(
+        'billing_salutation' => $same ? $kept['billing_salutation'] : '',
+        'billing_company'    => $same ? $kept['billing_company'] : '',
+    );
+}
+
+/**
  * Keeps what was typed when another button of the page is pressed (a gift
- * card, the store credit), unchecked: the purchase checks it.
+ * card, the store credit), or when a purchase comes back before
+ * pg_order_preview_billing_take() reads it. Unchecked: the purchase checks it.
  *
  * @param int $order_id
  * @return void

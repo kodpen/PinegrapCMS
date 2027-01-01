@@ -19,7 +19,7 @@ description: Site Settings › Assistants and agents, an agent changed in its dr
 - Both changed it to the same value: no clash. The drawer's own "Save" follows the same rule.
 
 ## What of a new agent that was started?
-- "Add an assistant" shut with its X keeps the text, and the window's "Save" then adds the agent as "Add and try" does, or refuses it in the same words. A kind chosen and nothing written adds nothing.
+- The Add window ("+ Add") shut with its X keeps the text, and the window's "Save" then adds the agent as "Add and try" does, or refuses it in the same words. A kind chosen and nothing written adds nothing.
 - "Cancel" in that window empties the form (`data-ws-add-cancel`, `model_setup.php`), so nothing is added.
 
 ## Which part is the panel script's?

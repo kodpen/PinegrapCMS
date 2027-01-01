@@ -8,7 +8,7 @@ description: Decisions made, product part 477 (2026-12-30, owner's card in the a
 
 ## Do panel screens tell a browser agent of the guide and of features easy to miss? (owner, 2026-12-30, card in the architect's window)
 - Yes, in 2026.11.0. Asked "İpucu planı bu sürümde işçilere çıksın mı?", Owner (2026-12-30): "Evet, bu sürümde çıksın". Not chosen: a plan that is written and waits for his word; no plan.
-- What the card promised: the plan enters the repository, its first step is given out the same evening, three small steps, no schema change. Plan: `plans/easy-to-miss-lines.md`.
+- What the card promised: the plan enters the repository, its first step is given out the same evening, three small steps, no schema change. Built by #23755, #23795 and #23769; the rules every line keeps: `api/agent-guide-seen-lines.md`.
 - What he met: an agent on a panel session in the browser did not know the Artifact Canvas or how a picture's words are translated; the guide was offered, and nothing on a screen led to such a feature.
 
 ## How are the lines worded, and who reads them? (owner, 2026-12-30)
@@ -19,6 +19,6 @@ description: Decisions made, product part 477 (2026-12-30, owner's card in the a
 - The recipe's shape. Owner, of `https://pinegrap.com/agent-translated-picture.txt`: "bu skill de güzel kurgulanmış belki planda işe yarar". A line is the one sentence of when, the recipe stands behind it.
 
 ## What does the yes not cover?
-- The guide's link as an icon in the button box over a site page (the plan's ETM3): proposed beside the card, it waits for a yes of its own.
+- The guide's link as an icon in the button box over a site page: proposed beside the card, it was asked by itself and got its yes the same day (`decisions-made-product-483.md`).
 
-Related: docs/memory/plans/easy-to-miss-lines.md, docs/memory/workflow/decisions-made-product-85.md
+Related: docs/memory/api/agent-guide-seen-lines.md, docs/memory/workflow/decisions-made-product-85.md

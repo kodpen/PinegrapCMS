@@ -752,6 +752,23 @@ function pg_lead_customer_orders(array $rows)
 }
 
 /**
+ * pg_customer_value_order_counts() of the orders table in SQL, on the amount
+ * pg_lead_customer_orders() reads: an order credited in full on its return
+ * invoices counts as little as one refunded in full.
+ *
+ * @param bool|null $has_returned as pg_customer_value_order_back_sql() takes it
+ * @return string
+ */
+function pg_lead_order_counts_sql($has_returned = null)
+{
+    $back = pg_customer_value_order_back_sql('orders', pg_schema_has('orders', 'refunded_amount'), $has_returned);
+
+    return "orders.status IN ('complete', 'exported')"
+        . (pg_schema_has('orders', 'cancelled_at') ? " AND COALESCE(orders.cancelled_at, 0) = 0" : '')
+        . ' AND (' . $back . ' <= 0 OR ' . $back . ' < orders.total)';
+}
+
+/**
  * The lead and customer rows of a period with the touch's visit, each
  * contact's earliest row of a kind only (a merge moves both contacts' rows
  * to the one kept, and a contact becomes a lead or a customer once): its
@@ -788,9 +805,8 @@ function pg_lead_sources_read($from, $to, $touch)
     $another = $given ? " AND NOT ((" . pg_contact_since_older('e.contact_id', 'e.at', $given) . ") AND NOT (" . pg_contact_since_older('j.contact_id', 'j.at', $given) . "))" : '';
 
     if ($commerce) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
-        $counted = pg_product_insights_counted_sql(pg_schema_has('orders', 'cancelled_at'), pg_schema_has('orders', 'refunded_amount'));
+        $counted = pg_lead_order_counts_sql();
         $earlier = " OR (j.kind = " . $customer . " AND j.detail = 'order' AND j.at < '" . $from . "'
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = j.ref_id AND NOT (" . $counted . "))
                 AND EXISTS (SELECT 1 FROM orders WHERE orders.contact_id = j.contact_id AND orders.id <> j.ref_id AND " . $counted . pg_order_own_sale_sql() . "

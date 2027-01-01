@@ -1035,7 +1035,7 @@ function test_subscription_renewal_confirmed_flags_a_payment_no_order_holds()
 	// The callback alerts staff about it.
 	$callback = file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 	$unrecorded = substr($callback, strpos($callback, "} elseif (\$result === 'unrecorded') {"), 600);
-	pg_assert_contains("pg_ops_alert('payment_notice', \$line);", $unrecorded);
+	pg_assert_contains("pg_ops_alert('payment_notice', \$line, \$subject);", $unrecorded);
 
 	$io = pg_subscription_renewal_io();
 	pg_assert_true(is_callable($io['recorded']), 'the real io looks the payment up');
@@ -1189,7 +1189,7 @@ function test_subscription_renewal_order_keeps_the_first_order_currency()
 	$first_read = substr($source, strpos($source, 'function pg_subscription_renewal_first_order('), 1200);
 	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first_read);
 	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first_read);
-	$write = substr($source, strpos($source, 'function pg_subscription_renewal_order_write('), 1200);
+	$write = pg_test_function_source('pg_subscription_renewal_order_write');
 	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for(pg_subscription_renewal_charged_code(\$row, \$order), \$now));", $write);
 }
 

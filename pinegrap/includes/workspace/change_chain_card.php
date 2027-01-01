@@ -56,6 +56,46 @@ function ws_change_chain_made($row)
 }
 
 /**
+ * Whether a chain was about a contact whose number is somebody else's: given
+ * again since the proposal, or older on a step's record that alone brought
+ * the contact in.
+ *
+ * @param array[] $rows  the chain's, in order
+ * @param string  $about "kind:id"
+ * @param array   $types ws_change_types()
+ * @return bool
+ */
+function ws_change_chain_about_moved($rows, $about, $types)
+{
+    list($kind, $id) = explode(':', $about) + array('', 0);
+
+    if (($kind !== 'contact') || (pg_contact_since((int) $id) === 0)) {
+        return false;
+    }
+
+    if (!ws_change_contacts_meant($rows[0], (int) $id)) {
+        return true;
+    }
+
+    foreach ($rows as $row) {
+        if (((string) $row['record_type'] === 'contact') && ((int) $row['record_id'] === (int) $id)) {
+            return false;
+        }
+    }
+
+    foreach ($rows as $row) {
+        $type = $types[(string) $row['record_type']] ?? array();
+
+        if (isset($type['hangs']['contact']) && ((int) $row['record_id'] > 0)
+            && (pg_contact_since_of((string) $type['table'], (int) $row['record_id'], (int) $id) !== (int) $id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The steps of a chain among the changes of an answer: each a plain line
  * that says the chain is applied as one, with none of a change's own
  * buttons. Undo stays where the kind has one and no later step stands on it.
@@ -211,8 +251,9 @@ function ws_change_chain_marks($row, $types)
 }
 
 /**
- * The money a step gives back, for the confirm that names it: how much and
- * where it goes; null for a step that gives none.
+ * The money a refund step gives back, for the confirm that names it: how much
+ * and where it goes; null for a step that gives none. A cancelled order's is
+ * ws_order_money_ahead()'s.
  *
  * @param array $row ws_ai_changes
  * @return array|null amount, where
@@ -229,23 +270,42 @@ function ws_change_chain_money($row)
     }
 
     if (((string) $row['record_type'] === 'order') && in_array((string) $row['action'], array('credit', 'refund'), true)) {
+        $amount = (int) ($values['amount'] ?? 0);
+
+        // What a till paid back already is no part of the store credit.
+        if ((string) $row['action'] === 'credit') {
+            $order = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
+            $amount = max(0, $amount - (int) pg_credit_refund_cancel_owed($order, pg_order_cancel_refund_owed($order))['sent']);
+        }
+
         return array(
-            'amount' => ws_change_show('order', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
+            'amount' => ws_change_show('order', 'amount', $amount, 60, (int) $row['record_id']),
             'where'  => ((string) $row['action'] === 'credit') ? lang('As store credit on the customer\'s account') : lang('Back the way it was paid, through the payment service.'),
         );
     }
 
-    if (((string) $row['record_type'] === 'order') && (($values['status'] ?? '') === 'cancelled')) {
-        $order = (array) db_item("SELECT total" . (pg_schema_has('orders', 'refunded_amount') ? ', refunded_amount' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . "
-            FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
-        $left = (int) ($order['total'] ?? 0) - (int) ($order['refunded_amount'] ?? 0);
+    return null;
+}
 
-        if ($left > 0) {
-            return array('amount' => ws_order_money_out($order, $left), 'where' => lang('Back the way it was paid, where the payment service can send it.'));
-        }
+/**
+ * What the confirm says of a step's money, a line each.
+ *
+ * @param array   $row  ws_ai_changes, the step
+ * @param array[] $rows the chain's
+ * @return array[] amount, where, with, instead (ws_order_money_ahead_lines())
+ */
+function ws_change_chain_money_lines($row, $rows)
+{
+    if (((string) $row['record_type'] === 'order') && ((string) $row['action'] === 'update')
+        && ((array_column((array) json_decode((string) $row['fields'], true), 'to', 'name')['status'] ?? '') === 'cancelled')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_ahead.php');
+
+        return ws_order_money_ahead_lines($row, $rows);
     }
 
-    return null;
+    $gives = ws_change_chain_money($row);
+
+    return $gives ? array($gives + array('with' => 0, 'instead' => 0)) : array();
 }
 
 /**
@@ -262,8 +322,8 @@ function ws_change_chain_money($row)
  *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, found
  *   (ws_after_look_found(), null where there is nothing to look at), file
  *   (ws_change_chain_paper_shown(), null for none)
- * - money: position, amount and where of each step that gives money back,
- *   for the person who asked
+ * - money: position, amount, where, with and instead of each step that gives
+ *   money back (ws_change_chain_money_lines()), for the person who asked
  * - files: ws_change_chain_files_offer()
  * - can_apply, can_try, can_leave: which presses ws_change_chain_act() takes
  *   from this reader now
@@ -330,7 +390,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     if (ws_change_chain_ref($about) > 0) {
         $about = $made[ws_change_chain_ref($about)] ?? '';
     } else {
-        $about = ($about !== '') ? '<#' . $about . '>' : '';
+        $about = (($about !== '') && !ws_change_chain_about_moved($rows, $about, $types)) ? '<#' . $about . '>' : '';
     }
 
     foreach (array_merge(array($about), $made) as $token) {
@@ -366,10 +426,10 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             }
         }
 
-        $gives = ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) ? ws_change_chain_money($row) : null;
-
-        if ($gives) {
-            $money[] = array('position' => $position) + $gives;
+        if ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) {
+            foreach (ws_change_chain_money_lines($row, $rows) as $line) {
+                $money[] = array('position' => $position) + $line;
+            }
         }
 
         if (($stands['id'] ?? 0) === $row['id']) {
@@ -410,6 +470,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'made_html'    => ($token !== '') && !$entry['hidden'] ? ws_render_inline($token, $refs) : '',
             'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
+            // What applying it said, or undoing it, as this reader reads it.
+            'beside'       => $entry['beside'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
             'found'        => $entry['found'] ?? null,
             'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),

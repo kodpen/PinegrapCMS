@@ -18,12 +18,17 @@ module: order_placing
 
 ## What does it write? (`includes/fn/order_placing.php`)
 - `pg_order_placing_contact()`: the contact by the checkout's own functions ([[submit-order-checks-split]]). A customer's card is filled only where it names nobody.
-- `orders.opt_in` is 1 by default: it is written as answered, 0 when nobody was asked.
+- `orders.opt_in` is 1 by default: it is written as answered; when nobody was asked, 1 for a customer who is subscribed already, else 0 (`pg_order_opt_in_unasked_write()`).
+- Where the shop asks no billing address (`api-storefront-checkout.md`), an order with one recipient takes the recipient's.
 - `pg_order_placing_complete()`: the figures shown, no page, no payment id, then `pg_order_complete_from_payment()` with driver `''`. The figures alone are `pg_order_placing_figures()`, which an order paid at a service writes before it asks the service.
 - `Pinegrap-Shopper-Address` is kept with the accepted documents and as the order's address.
 
 ## What if two calls come at once?
 - The second waits at the cart's lock and is 410 `cart_closed` with the order number, or 409 `idempotency_in_progress` with the same key. 25 rounds of three calls at once left one order and one receipt each (confirmed 1, 2026-12-27).
+
+## What if the first confirm's charge got no answer?
+- The confirm alone asks the payment service anew (`api_storefront_cart_hold()` with `$places`) and completes an order whose payment was taken: 410 `cart_closed` with the order number. Nothing taken: it goes on and charges once. Still unknown: 409 `cart_being_paid`.
+- Not in a rehearsal, and not with a gift card among the lines, which no call of an application makes.
 
 ## Held against the website?
 - Nine kinds of order placed both ways left the same rows of order, lines, recipients, contact, groups and events, but for the account the page opens (confirmed 1, 2026-12-27).

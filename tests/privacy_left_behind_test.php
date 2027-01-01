@@ -104,6 +104,18 @@ function test_privacy_left_behind_a_number()
 	pg_assert_same(array(array(21, 22), array(32, 33)), array($got['changed_number_ticked']['sms'], $got['changed_number_ticked']['chats']), 'and takes them with the tick');
 }
 
+// A Workspace conversation without a living owner carries the number alone; one
+// of a contact that is there does not make the number shared.
+function test_privacy_left_behind_a_conversation()
+{
+	if (($got = _privacy_left_behind_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(array('491711234567')), array()), array($got['talk_of_nobody'], $got['talk_of_a_contact']));
+	pg_assert_same($got['talk_of_nobody'], $got['talk_of_the_gone'], 'one whose contact is gone is one of nobody');
+}
+
 function test_privacy_number_two_living_people()
 {
 	$got = _privacy_left_behind_run();
@@ -131,7 +143,7 @@ function test_privacy_left_behind_a_batch_asks_once()
 	pg_assert_same(0, $got['batch_open'], 'nothing is asked while sixty contacts go');
 	pg_assert_same(array(array('home@example.com', '491711234567')), $got['batch'], 'one line');
 	pg_assert_same(3, $got['batch_reads'], 'what they are now, who has the address, who has the number');
-	pg_assert_true($got['batch_all'] <= 12, 'one read a table');
+	pg_assert_true($got['batch_all'] <= 14, 'one read a table, and one of the mailboxes');
 }
 
 function test_privacy_left_behind_a_failure_is_said()

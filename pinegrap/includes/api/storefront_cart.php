@@ -22,6 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_saved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+require_once(dirname(__FILE__) . '/storefront_cart_waiting.php');
 
 function api_storefront_cart_lifetime() {
 
@@ -171,9 +172,17 @@ function api_storefront_cart_closed($order) {
 
 // The customer's open cart: the one the website would open for the account
 // (pg_cart_saved_of_account()), else one that waits for its first product.
+// One whose payment is left to the store gives way to the cart used since.
 function api_storefront_cart_of_customer($user_id) {
 
 	$cart = pg_cart_saved_of_account((int)$user_id);
+	$waiting = ($cart !== null) ? api_storefront_cart_waiting($user_id) : array();
+
+	if (($cart !== null) && isset($waiting[(int)$cart['id']])) {
+
+		$cart = api_storefront_cart_since($user_id, $waiting) ?: $cart;
+
+	}
 
 	if ($cart === null) {
 
@@ -205,8 +214,9 @@ function api_storefront_cart_rehearsed() {
 // The cart is held for the call, so that two calls on one cart follow each
 // other, and is closed while it is being paid for, as it is on the website. A
 // guest's cart sent beside a customer token becomes the customer's
-// (api_storefront_cart_join()), but not in a rehearsal.
-function api_storefront_cart_open($required = true) {
+// (api_storefront_cart_join()), but not in a rehearsal. $places: the call
+// places the order (api_storefront_cart_hold()).
+function api_storefront_cart_open($required = true, $places = false) {
 
 	$shopper = api_storefront_shopper();
 	$order = api_storefront_cart_of_token();
@@ -220,8 +230,7 @@ function api_storefront_cart_open($required = true) {
 
 	if ($shopper['kind'] === 'customer') {
 
-		// Two first calls of one customer make one cart.
-		api_storefront_cart_lock("SELECT GET_LOCK(CONCAT('pg_sfc_', MD5(CONCAT(DATABASE(), ':', " . $shopper['user_id'] . "))), 10)");
+		api_storefront_cart_customer_lock($shopper['user_id']);
 		$own = api_storefront_cart_of_customer($shopper['user_id']);
 
 		// A guest's cart without a product gives way to the customer's own.
@@ -246,7 +255,7 @@ function api_storefront_cart_open($required = true) {
 
 	}
 
-	$order = api_storefront_cart_hold($order);
+	$order = api_storefront_cart_hold($order, $places, (int)$shopper['user_id']);
 	$joined = false;
 
 	if ($guest && ($shopper['kind'] === 'customer') && !api_storefront_cart_rehearsed()) {
@@ -263,6 +272,13 @@ function api_storefront_cart_open($required = true) {
 function api_storefront_cart_filled($order_id) {
 
 	return (bool)api_value("SELECT id FROM order_items WHERE order_id = '" . (int)$order_id . "' LIMIT 1");
+
+}
+
+// Two first calls of one customer make one cart.
+function api_storefront_cart_customer_lock($user_id) {
+
+	api_storefront_cart_lock("SELECT GET_LOCK(CONCAT('pg_sfc_', MD5(CONCAT(DATABASE(), ':', " . (int)$user_id . "))), 10)");
 
 }
 
@@ -294,13 +310,28 @@ function api_storefront_cart_payment_look() {
 
 // Holds the cart until the call ends and reads it again: what was read before
 // the wait may have been ordered, or have changed hands, in it.
-function api_storefront_cart_hold($order) {
+//
+// The call that places the order asks the payment service itself, and an
+// earlier payment found taken completes the order, as a second press does on
+// the website: the first confirm may have got no answer. Not in a rehearsal,
+// and not with a gift card among the lines, which no application makes.
+//
+// The refusal says what the website says of such a cart: $user_id is the
+// customer who asks, 0 for a guest.
+function api_storefront_cart_hold($order, $places = false, $user_id = 0) {
 
 	$order_id = (int)$order['id'];
 
+	if ($places) {
+
+		require_once(dirname(__FILE__) . '/resources/storefront_checkout.php');
+		$places = !api_storefront_cart_rehearsed() && (api_storefront_checkout_unsupported($order_id) === array());
+
+	}
+
 	api_storefront_cart_lock('SELECT GET_LOCK(' . pg_payment_order_lock_name($order_id) . ', 10)');
 
-	$state = pg_order_under_payment($order_id, api_storefront_cart_payment_look());
+	$state = pg_order_under_payment($order_id, $places ? array() : api_storefront_cart_payment_look(), $places);
 	$held = api_storefront_cart_row($order_id);
 
 	if (($state === 'taken') || !api_storefront_cart_is_open($held)) {
@@ -311,7 +342,9 @@ function api_storefront_cart_hold($order) {
 
 	if ($state !== 'free') {
 
-		api_fail(409, 'cart_being_paid', lang('This cart is being paid for right now, so it cannot be opened. Please try again later.'));
+		$own = ($user_id > 0) && ($user_id === (int)$held['user_id']);
+
+		api_fail(409, 'cart_being_paid', pg_order_under_payment_sentence($own, api_value("SELECT transaction_id FROM orders WHERE id = '" . $order_id . "'"), time()));
 
 	}
 
@@ -560,6 +593,47 @@ function api_storefront_cart_schedules($order_id) {
 
 }
 
+// The lines on pre-order as messages, with the note the cart page writes beside
+// them. $rows: id, name, preorder_label. Pure.
+function api_storefront_cart_preorder_messages($rows) {
+
+	$messages = array();
+
+	foreach ($rows as $row) {
+
+		if ((string)$row['preorder_label'] !== '') {
+
+			$messages[] = api_storefront_cart_message('info', 'preorder', h($row['name'] . ': ' . $row['preorder_label']), 'lines.' . (int)$row['id']);
+
+		}
+
+	}
+
+	return $messages;
+
+}
+
+// The active lines of a cart with their pre-order note.
+function api_storefront_cart_preorder_lines($order_id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
+	$rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
+		FROM order_items
+		LEFT JOIN products ON products.id = order_items.product_id
+		WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql('order_items') . "
+		ORDER BY order_items.id");
+
+	foreach ($rows as $key => $row) {
+
+		$rows[$key]['name'] = pg_tr_data_text(pg_product_store_name($row['short_description'], $row['product_name']));
+
+	}
+
+	return pg_preorder_label_rows($rows, 'product_id');
+
+}
+
 // Brings the cart up to date with the steps of the cart page, in their order,
 // and gives what the page would tell the shopper as messages. Under
 // pg_storefront_with_cart().
@@ -633,6 +707,6 @@ function api_storefront_cart_refresh($order_id) {
 	update_order_item_prices();
 	apply_offers_to_cart();
 
-	return $messages;
+	return array_merge($messages, api_storefront_cart_preorder_messages(api_storefront_cart_preorder_lines($order_id)));
 
 }

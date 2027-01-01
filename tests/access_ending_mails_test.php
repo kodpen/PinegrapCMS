@@ -164,6 +164,7 @@ function pg_tr_data_text($t) { return $t; }
 function get_absolute_time($p) { return date("d.m.Y", $p["timestamp"]); }
 function pg_customer_rhythm_product_available($r) { return $r["enabled"] === "1"; }
 function pg_customer_rhythm_link_url($p, $now) { return "https://shop.example/reorder.php?p=" . $p[0]["product_id"] . "-" . $p[0]["quantity"]; }
+function pg_subscription_running_names($u, $ids) { return array(); }
 function pg_order_access_last_order($u, $sql) { return $GLOBALS["last_order"] ?? array("", ""); }
 define("URL_SCHEME", "https://");
 define("HOSTNAME_SETTING", "shop.example");

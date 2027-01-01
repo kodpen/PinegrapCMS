@@ -131,7 +131,7 @@ function test_site_keeper_research_the_sheet_holds_checked_facts_alone()
 	), $seen);
 
 	pg_assert_same('done', $ran['ended']);
-	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.')), $ran['sheet']);
+	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.', 'sentence' => '', 'before' => '')), $ran['sheet']);
 	pg_assert_same(array(array('query' => 'harbour hours PASS QUERY')), $seen['searched'], 'the search is sent the words alone');
 
 	foreach (array('PASS', 'READER TITLE', 'SNIPPET') as $words) {
@@ -375,7 +375,7 @@ function test_site_keeper_research_a_long_sheet_is_kept_within_its_room()
 	}), $seen);
 
 	pg_assert_same(WS_KEEPER_SOURCE_RUN, WS_KEEPER_RESEARCH_SHEET);
-	pg_assert_true(ws_keeper_facts_size($ran['sheet']) <= WS_KEEPER_RESEARCH_SHEET);
+	pg_assert_true(ws_keeper_facts_size(ws_keeper_sentence_less($ran['sheet'])) <= WS_KEEPER_RESEARCH_SHEET, 'as the writer is told it');
 	pg_assert_same(array_keys($found), array_values(array_unique(array_column($ran['sheet'], 'url'))), 'every page read has its part of it');
 }
 

@@ -606,7 +606,7 @@ function test_widget_finish_edit_chip_marker_leftovers()
 function test_widget_finish_hooks_in_source()
 {
 	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains('function ($m) use ($render, $email, $configs, $away, &$away_spans) {', $designer);
+	pg_assert_contains('function ($m) use ($render, $email, $configs, $away, &$away_spans, &$form_ids) {', $designer);
 	pg_assert_contains('$out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));', $designer, 'an e-mail and a page');
 	pg_assert_contains('if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));', $designer, 'a page alone');
 	pg_assert_same(1, preg_match('/pg_sw_finish_open\([^;]*;\s*try \{\s*\$out = \$render\(\$m(, \$placement)?\);\s*\} finally \{\s*pg_sw_finish_close\(\);/', $designer), 'scope around the render');

@@ -17,7 +17,7 @@ module: tax_exemption, tax_exemption_box
 - A box drawn unticked and left so is no answer (mark `by` `open`): the address may be typed after it was drawn. The settle ticks it when a certificate holds at the address posted, and says so where the layout has a box.
 - A box a certificate had ticked is never read as one ticked by hand the day after.
 - Back from a payment service the certificates are asked for the day the order was sent, so the total stays the paid one. A box ticked by hand stays so there, whatever certificate or setting came since.
-- A layout without the box asks nobody: the certificate answers.
+- A layout without the box asks nobody: the certificate answers. So on an Order Preview that asks the billing details.
 
 ## What is the setting?
 - Site Settings › Commerce, "Only for customers with a certificate": `config_text` `ecommerce_tax_exempt_needs_certificate` ('1' on). A yes then needs a certificate behind it, at every door (`pg_contact_tax_exempt()`).

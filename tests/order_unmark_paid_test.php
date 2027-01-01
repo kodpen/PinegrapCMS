@@ -88,7 +88,7 @@ function erp_event_invoice($id, $event) {}
 $line_orders = false;
 function pg_schema_has($table, $column = '') { return $GLOBALS['line_orders'] && ($table === 'erp_invoice_items') && ($column === 'order_id'); }
 function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
-$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER, order_id INTEGER)");
+$pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER, order_id INTEGER, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0)");
 function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
 function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
@@ -284,6 +284,61 @@ function test_order_unmark_paid_invoice_of_several_orders()
 		'put back' => array('1010', '1011'),
 		'first' => array('paid', 1000),
 	), 'an invoice of several orders');
+}
+
+// Orders 10 (6.00), 11 (4.00) and 12 (0.00) on one invoice. All of order 11
+// went back before the rest was paid: no money came for it, so it is not
+// paid, until its return is cancelled and the invoice paid in full.
+function test_order_unmark_paid_an_order_given_back_is_not_paid_by_the_others()
+{
+	order_unmark_paid_test_check('
+		$line_orders = true;
+		$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status) VALUES (10, \'1010\', \'Offline Payment\', 0, \'complete\'), (11, \'1011\', \'Offline Payment\', 0, \'cancelled\'), (12, \'1012\', \'Offline Payment\', 0, \'complete\')");
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, parent_invoice_id, order_id, grand_total, paid_total, status, currency, payment_date) VALUES
+			(6, \'A-6\', \'invoice\', \'sales\', 0, 0, 1000, 0, \'issued\', \'TRY\', \'0000-00-00\'), (7, \'R-7\', \'return\', \'sales\', 6, 0, 500, 0, \'issued\', \'TRY\', \'0000-00-00\')");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id, line_total, discount_amount, tax_total) VALUES (6, 1, 10, 600, 0, 0), (6, 2, 11, 450, 100, 50), (6, 3, 12, 0, 0, 0),
+			(7, 1, 11, 450, 100, 50), (7, 2, 10, 100, 0, 0)");
+		function all_paid() { return array_map("intval", db_values("SELECT paid_at FROM orders WHERE id > 9 ORDER BY id")); }
+		function pay_shared($id, $amount) { $GLOBALS["pdo"]->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (" . $id . ", 6, 80, " . $amount . ", " . $amount . ", \'2026-11-05\')"); erp_invoice_refresh_paid(6); }
+		pay_shared(8, 500);
+		$out["rest"] = all_paid();
+		$pdo->exec("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 7");
+		erp_invoice_refresh_paid(6);
+		$out["return cancelled"] = all_paid();
+		pay_shared(9, 500);
+		$out["whole"] = all_paid();
+	', array('rest' => array(1000, 0, 1000), 'return cancelled' => array(0, 0, 0), 'whole' => array(1000, 1000, 1000)), 'only money makes an order paid');
+}
+
+// A receipt taken back after one of the orders was given back: that order was
+// paid and its goods are back, so it waits for no payment, as its own invoice
+// would leave it. Once the return is cancelled it stands with the others again.
+function test_order_unmark_paid_an_order_given_back_does_not_wait_again()
+{
+	order_unmark_paid_test_check('
+		$GLOBALS["line_orders"] = true;
+		$pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status) VALUES (11, \'1011\', \'Offline Payment\', 0, \'complete\'), (12, \'1012\', \'Offline Payment\', 0, \'complete\')");
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (6, \'A-6\', \'invoice\', \'sales\', 0, 1000, 0, \'issued\', \'TRY\', \'0000-00-00\')");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id, line_total) VALUES (6, 1, 11, 400), (6, 2, 12, 600)");
+		$pdo->exec("INSERT INTO erp_account_transactions (id, doc_type, doc_id) VALUES (80, \'collection\', 50)");
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (10, 6, 80, 1000, 1000, \'2026-11-05\')");
+		function all_paid() { return array_map("intval", db_values("SELECT paid_at FROM orders WHERE id > 9 ORDER BY id")); }
+		erp_invoice_refresh_paid(6);
+		$out["paid"] = all_paid();
+		$pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, parent_invoice_id) VALUES (7, \'R-7\', \'return\', \'sales\', 0, 400, 0, \'issued\', \'TRY\', 6)");
+		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no, order_id, line_total) VALUES (7, 1, 11, 400)");
+		$out["named"] = array_values(array_column(erp_txn_orders_to_wait(80), "id"));
+		$pdo->exec("DELETE FROM erp_settlements WHERE id = 10");
+		erp_invoice_refresh_paid(6);
+		$out["back"] = all_paid();
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (11, 6, 80, 600, 600, \'2026-11-06\')");
+		erp_invoice_refresh_paid(6);
+		$out["again"] = all_paid();
+		$pdo->exec("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 7");
+		erp_invoice_refresh_paid(6);
+		$out["return cancelled"] = all_paid();',
+		array('paid' => array(1000, 1000), 'named' => array(12), 'back' => array(1000, 0), 'again' => array(1000, 1000), 'return cancelled' => array(0, 0)),
+		'the order given back keeps its payment while its return stands');
 }
 
 function test_order_unmark_paid_status_rule()

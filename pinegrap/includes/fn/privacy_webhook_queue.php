@@ -6,8 +6,9 @@
  * or a chat service, or to be tried again (api_webhook_queue): each keeps
  * what it said and is sent without their name, address and number, as the
  * record it was made from now reads. An event is theirs by a record or an
- * address it names, never by the name alone. One already delivered is gone
- * from the queue.
+ * address it names, never by the name alone; one of somebody else's record
+ * is sent as it is (includes/fn/privacy_waiting.php). One already delivered
+ * is gone from the queue.
  *
  * pg_privacy_webhook_names_person() is the one rule that says whether an
  * event is about a person, wherever it waits: here, or as what a flow heard,
@@ -26,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_copied_texts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting.php');
 
 /**
  * What an event about the person says of them, by the start of its name:
@@ -68,7 +70,7 @@ function pg_privacy_webhook_fields($event)
 /**
  * Whether a record is one of the person's, or what an event carries names one
  * of their contacts or orders under its own name, a contact, an order or a
- * submission linked in a table row's cell, or is one of their addresses. Pure.
+ * submission linked in a table row's cell. Pure.
  *
  * @param array $data
  * @param array $scope   see pg_privacy_erase_scope()
@@ -96,14 +98,11 @@ function pg_privacy_event_names_record(array $data, array $scope, array $record 
         }
     }
 
-    $emails = pg_email_spellings((array) ($scope['plain_emails'] ?? array()));
     $keys = array('contact_id' => 'contact_ids', 'customer_id' => 'contact_ids', 'order_id' => 'order_ids');
     $found = false;
 
-    array_walk_recursive($data, function ($value, $key) use ($holds, $keys, $emails, &$found) {
+    array_walk_recursive($data, function ($value, $key) use ($holds, $keys, &$found) {
         if ((is_int($value) || (is_string($value) && ctype_digit($value))) && isset($keys[(string) $key]) && $holds($keys[(string) $key], $value)) {
-            $found = true;
-        } elseif (is_string($value) && ($value !== '') && in_array(mb_strtolower(trim($value)), $emails, true)) {
             $found = true;
         }
     });
@@ -112,9 +111,10 @@ function pg_privacy_event_names_record(array $data, array $scope, array $record 
 }
 
 /**
- * Whether an event is about the person: the record it is about or names is
- * theirs, or one of its values is or holds their address or is their number.
- * Pure.
+ * Whether an event is about the person: it goes as the record it was made
+ * from (pg_privacy_waiting_verdict()), or its words mention an address only
+ * they have. Without who is meant (a scope of lists alone) whatever touches
+ * them is theirs.
  *
  * @param string $event
  * @param array  $data   the event's data
@@ -122,9 +122,78 @@ function pg_privacy_event_names_record(array $data, array $scope, array $record 
  * @param bool   $theirs  only one that is theirs: an address inside a longer
  *                        text does not count, as the event may be another
  *                        person's whose words mention them
+ * @param array|null $verdict  is set to pg_privacy_waiting_verdict(), null for
+ *                        an event that does not touch the person
  * @return bool
  */
-function pg_privacy_webhook_names_person($event, array $data, array $scope, $theirs = false)
+function pg_privacy_webhook_names_person($event, array $data, array $scope, $theirs = false, &$verdict = null)
+{
+    $verdict = null;
+
+    if (!isset($scope['waiting'])) {
+        return pg_privacy_webhook_touches_person($event, $data, $scope, $theirs);
+    }
+
+    if (!pg_privacy_webhook_touches_person($event, $data, $scope)) {
+        return false;
+    }
+
+    $verdict = pg_privacy_waiting_verdict($event, $data, $scope);
+
+    if (($verdict['is'] === 'theirs') || $theirs) {
+        return $verdict['is'] === 'theirs';
+    }
+
+    $address = pg_privacy_addresses_pattern(pg_privacy_waiting_said_emails($verdict['is'], $scope));
+
+    return ($address !== '') && (pg_privacy_waiting_replaced($data, array($address), '', $verdict['is'] !== '') !== $data);
+}
+
+/**
+ * Whether an event touches the person at all: the record it is about or
+ * names is theirs, or one of its values is or holds their address or is
+ * their number. Of an erasure every address and number of theirs, shared or
+ * not, and a record it leaves out in doubt. Pure.
+ *
+ * @param string $event
+ * @param array  $data
+ * @param array  $scope
+ * @param bool   $theirs  not by an address inside a longer text
+ * @return bool
+ */
+function pg_privacy_webhook_touches_person($event, array $data, array $scope, $theirs = false)
+{
+    $known = $scope['waiting'] ?? null;
+
+    if ((($known !== null) && (pg_privacy_waiting_record_is($event, $data, $scope) !== '')) || pg_privacy_webhook_names_record($event, $data, $scope)) {
+        return true;
+    }
+
+    // An address, also inside a longer text, and a number.
+    $emails = ($known !== null) ? $known->emails : array_flip(pg_email_spellings((array) ($scope['plain_emails'] ?? array())));
+    $address = $theirs ? '' : (($known !== null) ? $known->pattern : pg_privacy_addresses_pattern((array) ($scope['plain_emails'] ?? array())));
+    $meant = ($known !== null) ? null : ($scope['number_meant'] ?? null);
+    $phones = (is_array($meant) && empty($meant['address_only'])) ? (array) $meant['own'] : (array) ($scope['phones'] ?? array());
+    $found = false;
+
+    array_walk_recursive($data, function ($value) use ($emails, $address, $phones, &$found) {
+        $found = $found || (is_string($value) && ($value !== '') && ((strpos($value, '@') === false) ? pg_privacy_webhook_is_phone($value, $phones)
+            : (isset($emails[mb_strtolower(trim($value))]) || (($address !== '') && (preg_match($address, $value) === 1)))));
+    });
+
+    return $found;
+}
+
+/**
+ * Whether the record an event is about, or one it names, is the person's.
+ * Pure.
+ *
+ * @param string $event
+ * @param array  $data
+ * @param array  $scope
+ * @return bool
+ */
+function pg_privacy_webhook_names_record($event, array $data, array $scope)
 {
     $records = array('customer.' => 'contact', 'affiliate.' => 'contact', 'order.' => 'order', 'marketplace.order.' => 'order', 'form.' => 'form', 'application.' => 'form');
     $id = (int) ($data['id'] ?? 0);
@@ -159,21 +228,7 @@ function pg_privacy_webhook_names_person($event, array $data, array $scope, $the
 
     $record = (((string) $event === 'content.review_due') && (($data['kind'] ?? '') === 'record')) ? array('form', $id) : array('', 0);
 
-    if (pg_privacy_event_names_record($data, $scope, $record)) {
-        return true;
-    }
-
-    // An address inside a longer text, and a number that is theirs alone.
-    $address = $theirs ? '' : pg_privacy_addresses_pattern((array) ($scope['plain_emails'] ?? array()));
-    $meant = $scope['number_meant'] ?? null;
-    $phones = (is_array($meant) && empty($meant['address_only'])) ? (array) $meant['own'] : (array) ($scope['phones'] ?? array());
-    $found = false;
-
-    array_walk_recursive($data, function ($value) use ($address, $phones, &$found) {
-        $found = $found || (is_string($value) && ((($address !== '') && (preg_match($address, $value) === 1)) || pg_privacy_webhook_is_phone($value, $phones)));
-    });
-
-    return $found;
+    return pg_privacy_event_names_record($data, $scope, $record);
 }
 
 /**
@@ -198,26 +253,36 @@ function pg_privacy_webhook_is_phone($value, array $phones)
  * A waiting event's text without the person; null when it is not about them
  * or nothing in it changes. A chat message has no fields: it is theirs by
  * their address alone, and an address in it becomes the name's replacement,
- * as the service it goes to takes no null. Pure.
+ * as the service it goes to takes no null. An event that is not theirs loses
+ * the mention of them alone.
  *
  * @param array    $row      webhook_id, event, payload
  * @param array    $scope    see pg_privacy_erase_scope(), with names
  * @param string   $pattern  pg_privacy_names_pattern() of the names
  * @param string   $name     what stands where the name was
+ * @param array|null $verdict  see pg_privacy_webhook_names_person()
  * @return string|null
  */
-function pg_privacy_webhook_payload(array $row, array $scope, $pattern, $name)
+function pg_privacy_webhook_payload(array $row, array $scope, $pattern, $name, &$verdict = null)
 {
     $chat = ((int) $row['webhook_id'] === 0);
     $part = $chat ? 'body' : 'data';
     $values = json_decode((string) $row['payload'], true);
 
-    if (!is_array($values) || !is_array($values[$part] ?? null) || !pg_privacy_webhook_names_person($chat ? '' : $row['event'], $values[$part], $scope)) {
+    if (!is_array($values) || !is_array($values[$part] ?? null) || !pg_privacy_webhook_names_person($chat ? '' : $row['event'], $values[$part], $scope, false, $verdict)) {
         return null;
     }
 
     // As objects from here on: an empty {} must not come back as [].
     $body = json_decode((string) $row['payload']);
+
+    if (($verdict !== null) && ($verdict['is'] !== 'theirs')) {
+        $address = pg_privacy_addresses_pattern(pg_privacy_waiting_said_emails($verdict['is'], $scope));
+        $body->$part = pg_privacy_waiting_replaced($body->$part, array($address, $pattern), $name, $verdict['is'] !== '');
+
+        return pg_json_encode_answer($body);
+    }
+
     $address = pg_privacy_addresses_pattern((array) ($scope['emails'] ?? array()));
     $phones = (array) ($scope['phones'] ?? array());
     $replace = function ($value) use (&$replace, $address, $phones, $pattern, $name, $chat) {
@@ -287,15 +352,37 @@ function _pg_privacy_webhook_queue_each(array $scope, $use)
     do {
         $rows = (array) db_items("SELECT id, webhook_id, event, payload FROM api_webhook_queue WHERE id > " . $last . " ORDER BY id LIMIT " . PG_PRIVACY_COPIED_PIECE);
 
+        $touched = array();
+
         foreach ($rows as $row) {
             $last = (int) $row['id'];
-            $new = pg_privacy_webhook_payload($row, $scope, $pattern, $name);
+            $values = json_decode((string) $row['payload'], true);
+            $chat = ((int) $row['webhook_id'] === 0);
+            $data = is_array($values) ? ($values[$chat ? 'body' : 'data'] ?? null) : null;
+
+            if (is_array($data) && pg_privacy_webhook_touches_person($chat ? '' : $row['event'], $data, $scope)) {
+                $touched[] = array($chat ? '' : (string) $row['event'], $data, $row);
+            }
+        }
+
+        if ($touched && isset($scope['waiting'])) {
+            pg_privacy_waiting_read($touched, $scope);
+        }
+
+        foreach ($touched as $one) {
+            $new = pg_privacy_webhook_payload($one[2], $scope, $pattern, $name, $verdict);
+
+            if ($verdict !== null) {
+                pg_privacy_waiting_count('api_webhook_queue', (int) $one[2]['id'], $verdict, $scope);
+            }
 
             if ($new !== null) {
-                $use($last, $new);
+                $use((int) $one[2]['id'], $new);
             }
         }
     } while (count($rows) === PG_PRIVACY_COPIED_PIECE);
+
+    pg_privacy_waiting_counted($scope);
 }
 
 /**

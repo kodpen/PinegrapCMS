@@ -1837,7 +1837,8 @@ if ($liveform->check_form_errors() == false) {
             'url' => $send_to,
             'scheme' => URL_SCHEME,
             'hostname' => HOSTNAME,
-            'parameters' => array($_POST['page_id'] . '_confirmation' => 'true')));
+            'parameters' => array($_POST['page_id'] . '_confirmation' => 'true')
+                + pg_form_part_confirmation((int) $_POST['page_id'], $sent_form['widget'])));
 
         // A form with a fee is recognised by its own check.
         if ($form_fee === null) {

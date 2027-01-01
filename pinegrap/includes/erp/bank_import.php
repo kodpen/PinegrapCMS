@@ -1870,9 +1870,11 @@ function erp_bank_line_currency($till_currency)
  * @param string $currency   The line's currency (erp_bank_line_currency())
  * @param bool   $fx_on      Whether foreign currencies are on (erp_fx_enabled())
  * @param int[]  $amounts    kurus, unsigned, at least one
+ * @param string $which      A condition over erp_invoices i that names the
+ *                           invoices in place of the amounts
  * @return string
  */
-function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
+function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts, $which = '')
 {
     $code = preg_replace('/[^A-Z]/', '', strtoupper((string) $currency));
     $currency_rule = "
@@ -1900,7 +1902,39 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
         WHERE i.direction = '" . (((string) $direction === 'purchase') ? 'purchase' : 'sales') . "'
           AND i.doc_type = 'invoice'
           AND i.status IN ('issued', 'partially_paid')" . $currency_rule . "
-          AND " . $open . " IN (" . implode(', ', array_map('intval', $amounts)) . ")";
+          AND " . (($which !== '') ? $which : $open . " IN (" . implode(', ', array_map('intval', $amounts)) . ")");
+}
+
+/**
+ * The open invoices of several orders of which some are paid through a
+ * service, by what the customer still has to pay of them
+ * (erp_overdue_unpaid_documents()): the sum the reminders ask for, and so the
+ * one that comes. What the whole invoice asks for is found by the amounts.
+ *
+ * @param string $currency  As erp_bank_open_invoice_query() takes it
+ * @param bool   $fx_on
+ * @return array  its rows, open_amount that sum
+ */
+function erp_bank_open_shared_invoices($currency, $fx_on)
+{
+    if (!pg_schema_has('orders', 'paid_at')) {
+        return array();
+    }
+
+    $rows = (array) db_items(erp_bank_open_invoice_query('sales', $currency, $fx_on, array(),
+        erp_invoice_shared_sql('i') . ' AND ' . erp_invoice_has_order_sql('i', 'its_order.paid_at > 0')));
+    $rows = array_map(function ($row) {
+        return array('order_id' => 0, 'open' => (int) $row['open_amount']) + $row;
+    }, $rows);
+    $asked = array();
+
+    foreach ($rows ? erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)) : array() as $row) {
+        if ((int) $row['open'] < (int) $row['open_amount']) {
+            $asked[] = array('id' => $row['id'], 'account_id' => $row['account_id'], 'open_amount' => (int) $row['open']);
+        }
+    }
+
+    return $asked;
 }
 
 /**
@@ -1909,7 +1943,9 @@ function erp_bank_open_invoice_query($direction, $currency, $fx_on, $amounts)
  * amounts of all the lines (erp_bank_open_invoice_query()).
  *
  * The answer stays what the first asking read, so one finder serves one
- * working out of the suggestions and is not kept past it.
+ * working out of the suggestions and is not kept past it. An invoice of
+ * several orders is found by what its unpaid ones come to as well
+ * (erp_bank_open_shared_invoices()).
  *
  * @param array $lines  erp_bank_statement_lines() rows
  * @return callable (direction, currency, fx_on, amount) => rows with id and account_id
@@ -1930,7 +1966,9 @@ function erp_bank_open_invoice_finder($lines)
         if (!isset($read[$key])) {
             $read[$key] = array();
 
-            foreach ((array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, array_keys($amounts[$direction] + array($amount => true)))) as $row) {
+            $rows = (array) db_items(erp_bank_open_invoice_query($direction, $currency, $fx_on, array_keys($amounts[$direction] + array($amount => true))));
+
+            foreach (array_merge($rows, ($direction === 'sales') ? erp_bank_open_shared_invoices($currency, $fx_on) : array()) as $row) {
                 $read[$key][(int) $row['open_amount']][] = $row;
             }
         }

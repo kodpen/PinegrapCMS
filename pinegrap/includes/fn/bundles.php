@@ -1618,9 +1618,11 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
  * @param array  $parts    which units go back (pg_order_stock_put_back())
  * @param array  $loose    product id => pieces that left without their bundle
  *                         (pg_pack_orders_loose())
+ * @param int    $keeps    bundles that stay on the order: their pieces do too
+ * @param bool   $serves   as pg_stock_put_back_units()
  * @return int|false the units put back; false when the line was not sold as a bundle
  */
-function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0, $settled = 0, array $parts = array('here' => true, 'sent' => false), array $loose = array())
+function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', $sent = 0, $settled = 0, array $parts = array('here' => true, 'sent' => false), array $loose = array(), $keeps = 0, $serves = false)
 {
     if (!pg_bundles_ready()) {
         return false;
@@ -1650,14 +1652,15 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source, $note = '', 
 
         // Only what the sale took goes back (stock_taken); nothing taken,
         // nothing written and nothing announced.
-        $held = pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity));
+        $each = max(1, (int) $component['quantity']);
+        $held = pg_stock_dropped_put_back($component['stock_taken'], $each * max(0, (int) $quantity), $each * max(0, (int) $keeps));
         $units = pg_stock_put_back_asked(pg_stock_put_back_parts($held, $component['quantity'], $sent, $settled, $loose[(int) $component['product_id']] ?? 0), $parts);
 
         if ($units === 0) {
             continue;
         }
 
-        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note, $held);
+        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref, $note, $held + $each * max(0, (int) $keeps), $serves);
     }
 
     return $put_back;

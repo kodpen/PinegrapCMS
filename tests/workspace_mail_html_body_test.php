@@ -114,5 +114,7 @@ function test_workspace_mail_html_body_files_field_is_the_panel_picker()
 	pg_assert_contains("var upload = h.button('pg-button pg-button-quiet pg-button-sm mt-2', h.t('mail_upload'), 'bi-upload');", $script, 'the computer\'s files through a quiet button');
 	pg_assert_contains('chooser.hidden = true;', $script, 'the browser\'s own control is never drawn');
 	pg_assert_false(strpos($script, "var picker = el('input', 'form-control form-control-sm');") !== false, 'no bare file input left');
-	pg_assert_contains("(\$mode === 'mail')) && function_exists('pg_picker_script')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the picker\'s script on Incoming e-mail');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	pg_assert_true(preg_match('~\(\$mode === \'mail\'\)\) \{\s+require_once\(PG_FUNCTIONS_DIR \. \'/includes/fn/picker\.php\'\);\s+\$lightbox \.= pg_picker_script\(\);~', $screen) === 1, 'the picker is loaded and its script printed on Incoming e-mail');
 }

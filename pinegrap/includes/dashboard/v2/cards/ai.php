@@ -214,8 +214,46 @@ function pg_dashboard_v2_ai_chips_order($chips, $limit = PG_DASHBOARD_V2_AI_CHIP
 }
 
 /**
+ * What jobs ask the person to decide on by name, as chips: each change in the
+ * words of its card for this reader, so one of a record they may not read says
+ * its kind alone, and a page's design by its kind. Pure but for lang().
+ *
+ * @param array[] $asked   ws_assist_asked()
+ * @param array[] $entries message id => ws_changes_map() entries
+ * @param array   $types   ws_change_types()
+ * @return array[]
+ */
+function pg_dashboard_v2_ai_asked_chips($asked, $entries, $types)
+{
+    $chips = array();
+
+    foreach ((array) $asked as $one) {
+        $message_id = (int) $one['job']['message_id'];
+        $url = pg_dashboard_v2_ai_proposal_url((int) $one['job']['channel_id'], $message_id, 0);
+        $time = (int) $one['job']['updated_at'];
+        $shown = array_column((array) ($entries[$message_id] ?? array()), null, 'id');
+
+        foreach ($one['changes'] as $id) {
+            $entry = (array) ($shown[$id] ?? array());
+            $title = pg_dashboard_v2_ai_change_title(array(
+                'reason'      => empty($entry['hidden']) ? (string) ($entry['reason'] ?? '') : '',
+                'record_type' => (string) ($entry['type'] ?? ''),
+                'action'      => (string) ($entry['action'] ?? 'update'),
+            ), $types + array('' => array('label' => lang('A record'))));
+            $chips[] = pg_dashboard_v2_ai_chip('change', $title, $url, $time);
+        }
+
+        for ($page = 0; $page < (int) $one['pages']; $page++) {
+            $chips[] = pg_dashboard_v2_ai_chip('change', lang('Page design'), $url, $time);
+        }
+    }
+
+    return $chips;
+}
+
+/**
  * The proposals waiting for the person: changes they asked for and may
- * apply, and task drafts from their own requests in channels where they may
+ * apply, those of a job whose box names them to decide, and task drafts from their own requests in channels where they may
  * decide. Read as the Workspace decides them (ws_change_apply_check(),
  * ws_claude_drafts_map()): an agent's change on a task the person no longer
  * sees, or in a channel they cannot post in, is left out.
@@ -240,6 +278,7 @@ function pg_dashboard_v2_ai_proposals($viewer)
     };
 
     if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
         $types = ws_change_types();
 
         foreach ((array) db_items("SELECT * FROM ws_ai_changes
@@ -255,8 +294,21 @@ function pg_dashboard_v2_ai_proposals($viewer)
                 continue;
             }
 
+            // A job's change that others decide does not wait for the person.
+            if (!ws_assist_decide_mine($viewer, $change)) {
+                continue;
+            }
+
             $chips[] = pg_dashboard_v2_ai_chip('change', pg_dashboard_v2_ai_change_title($change, $types),
                 pg_dashboard_v2_ai_proposal_url($channel_id, (int) $change['message_id'], $task_id), (int) $change['created_at']);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+        $asked = ws_assist_asked($viewer);
+
+        if ($asked) {
+            $entries = ws_changes_map($viewer, array_column(array_column($asked, 'job'), 'message_id'));
+            $chips = array_merge($chips, pg_dashboard_v2_ai_asked_chips($asked, $entries, $types));
         }
     }
 

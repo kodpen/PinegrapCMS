@@ -22,7 +22,6 @@ module: mail, mail_queue
 - PHP `mail()`: one hand-over for all, a malformed address left out. With no job running a 451 beside a sent mail is a log line only, as decided in `mail-one-bad-recipient.md`.
 
 ## What was left?
-- The writer of a Workspace mail is not told that one of several was refused: #23920.
 - Send again on a site without a job sends to those in Cc again: the failed mail has no queue row to read from.
 - A malformed address is logged once more when the row for the rest leaves.
 - A service that refuses the whole message for one address, or takes it and names inactive ones in its answer, was read in the code only: no live account.

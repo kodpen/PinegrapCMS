@@ -1411,7 +1411,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
         'notes_onenote' => function_exists('ws_note_onenote_offered') && ws_note_onenote_offered(),
         // The paperclip also picks from the file manager: the picker's kind
         // channel_file (library.php), for a member while the module is on.
-        'library'      => function_exists('ws_library_refusal') && function_exists('pg_picker_script'),
+        'library'      => function_exists('ws_library_refusal'),
         // Word and Excel files of a conversation, drawn by a script fetched
         // on first use (includes/fn/office.php).
         'office'       => array(
@@ -1513,7 +1513,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // manager" in a channel, the Files field of a mail's forms on Incoming
     // e-mail, and the page an e-mail box sends on the flow canvas (its name
     // is read through the picker's resolve).
-    if ((($mode === 'channels') || ($mode === 'flows') || ($mode === 'mail')) && function_exists('pg_picker_script')) {
+    if (($mode === 'channels') || ($mode === 'flows') || ($mode === 'mail')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
         $lightbox .= pg_picker_script();
     }
 

@@ -146,13 +146,15 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $fi
  * after it was sent, so never asked. Edit Submitted Form shows them empty; a
  * default value drawn there would be saved as an answer nobody gave. An
  * office use only field keeps its default: the site's form never writes one.
- * Uploads, signatures and information blocks are drawn from elsewhere. Pure.
+ * One of another form widget of the page does not: its default would make the
+ * record one of both forms. Uploads, signatures and information blocks are drawn from elsewhere. Pure.
  *
  * @param array $fields    form_fields rows: id, type, office_use_only
  * @param array $answered  the field ids that have a row
+ * @param array $other     pg_form_part_not_asked()
  * @return int[]
  */
-function pg_submitted_form_unanswered_ids($fields, $answered)
+function pg_submitted_form_unanswered_ids($fields, $answered, $other = array())
 {
     $answered = array_map('intval', (array) $answered);
     $ids = array();
@@ -160,7 +162,7 @@ function pg_submitted_form_unanswered_ids($fields, $answered)
     foreach ((array) $fields as $field) {
         if (
             !in_array((int) $field['id'], $answered, true)
-            && ((int) $field['office_use_only'] === 0)
+            && (((int) $field['office_use_only'] === 0) || isset($other[(int) $field['id']]))
             && !in_array($field['type'], array('file upload', 'signature', 'information'), true)
         ) {
             $ids[] = (int) $field['id'];

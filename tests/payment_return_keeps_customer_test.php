@@ -73,7 +73,9 @@ function _prkc_run($order, $request = array(), $message = false)
 	$source = _prkc_source('includes/fn/order_completion.php');
 	$start = strpos($source, "\nfunction pg_order_complete_from_payment(");
 	$completion = substr($source, $start, strpos($source, "\n}\n", $start) - $start + 3);
-	$input = array('stand_in' => __DIR__ . '/helpers/contact_insert_stand_in.php', 'order' => $order, 'message' => $message, 'choice' => _prkc_choice(), 'registration' => _prkc_registration(), 'completion' => $completion)
+	$gone = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+	$completion = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');", '', $completion);
+	$input = array('gone' => $gone, 'stand_in' => __DIR__ . '/helpers/contact_insert_stand_in.php', 'order' => $order, 'message' => $message, 'choice' => _prkc_choice(), 'registration' => _prkc_registration(), 'completion' => $completion)
 		+ $request + array('mode' => '', 'signed_in' => null, 'ghost' => false, 'switch' => 0, 'folder' => 0, 'registers' => array('existing', 4));
 
 	return pg_test_php_run('$input = ' . var_export($input, true) . ";\n"
@@ -89,11 +91,14 @@ define('ECOMMERCE_PAYMENT_GATEWAY', 'Stripe PaymentIntents');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");
-$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, description TEXT, opt_in INTEGER, user INTEGER, timestamp INTEGER)");
-$pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER)");
+$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, description TEXT, opt_in INTEGER, user INTEGER, timestamp INTEGER, salutation TEXT, first_name TEXT, last_name TEXT, company TEXT,
+	email_address TEXT, business_phone TEXT, business_address_1 TEXT, business_address_2 TEXT, business_city TEXT, business_state TEXT, business_zip_code TEXT, business_country TEXT)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER, order_date INTEGER, type TEXT DEFAULT 'online', billing_salutation TEXT, billing_first_name TEXT DEFAULT 'Ada',
+	billing_last_name TEXT, billing_company TEXT, billing_address_1 TEXT, billing_address_2 TEXT, billing_city TEXT, billing_state TEXT, billing_zip_code TEXT, billing_country TEXT,
+	billing_phone_number TEXT, billing_email_address TEXT)");
 $pdo->exec("INSERT INTO user VALUES (2, 20), (4, 40), (5, 0)");
 $pdo->exec("INSERT INTO contacts (id) VALUES (20), (30), (40)");
-$pdo->exec("INSERT INTO orders VALUES (101, " . (int) $input['order'][0] . ", " . (int) $input['order'][1] . ")");
+$pdo->exec("INSERT INTO orders (id, user_id, contact_id) VALUES (101, " . (int) $input['order'][0] . ", " . (int) $input['order'][1] . ")");
 function prkc_query($sql, $params = array()) {
 	global $pdo;
 	// MySQL's clock, in SQLite's words.
@@ -124,6 +129,9 @@ require($input['stand_in']);
 function e($value) { return (string) $value; }
 function pg_contact_opt_in_sql() { return 'opt_in = 0'; }
 function pg_audit_site_record() {}
+function pg_privacy_order_erased($order) { return $order['billing_email_address'] === 'erased'; }
+function pg_privacy_shown_address($address) { return ($address === 'erased') ? '' : $address; }
+function pg_contact_since_holds() { return true; }
 function pg_config_text($name) { return ''; }
 function pg_audience_door_join() {}
 function pg_audience_orders_group_id() { return 0; }
@@ -164,6 +172,7 @@ function pg_order_complete($order_id, $values, $legal, $context) {
 	return 1;
 }
 if ($input['message']) {
+	eval('?>' . str_replace(PG_TEST_CONTACT_NUMBER_LOAD, '', $input['gone']));
 	eval(str_replace('mysqli_fetch_assoc(', 'prkc_fetch(', $input['completion']));
 	pg_order_complete_from_payment(101, 'complete');
 } else {
@@ -231,6 +240,23 @@ function test_payment_return_customer_contact_gone()
 	pg_assert_same(array(2, 20, 3, 0), $kept, 'the account\'s contact');
 	pg_assert_same(array(5, 41, 4, 41), _prkc_run(array(5, 99), array('mode' => 'stripe_return')), 'a new contact, tied to the account');
 	pg_assert_same(array(0, 41, 4, 0), _prkc_run(array(0, 99), array('mode' => 'stripe_return')), 'a guest\'s new contact');
+
+	foreach (array(2, 5, 0) as $account) {
+		pg_assert_same(_prkc_run(array($account, 99), array('mode' => 'stripe_return')), _prkc_run(array($account, 99), array(), true), 'the service\'s message, account ' . $account);
+	}
+}
+
+// The account was deleted during the payment: a guest's order, whose access
+// goes to an account as any guest's does and not to the number that is gone.
+function test_payment_return_customer_account_gone()
+{
+	if (($message = _prkc_run(array(6, 30), array(), true)) === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 30, 3, 0), $message, 'the service\'s message');
+	pg_assert_same($message, _prkc_run(array(6, 30), array('mode' => 'stripe_return')), 'the return');
+	pg_assert_same(array(9, 30, 3, 0, 1, 0), _prkc_run(array(6, 30), array('folder' => 7, 'registers' => array('new', 9)), true), 'a line granting private access opens one');
 }
 
 // A plain submit never binds an order to an account nobody is signed in to.

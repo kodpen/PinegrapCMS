@@ -32,6 +32,13 @@
  *   array('payout', id, columns)         an ERP payment, announced; with a last true one not announced
  *   array('payout_cancel', id)           cancelled
  *   array('payout_gone', id)             its row deleted
+ *   array('receipt', id, columns, array(settlement id => array(invoice, amount)))  an ERP receipt, announced with its first
+ *                                        invoice, or without one
+ *   array('settle', receipt id, settlements)  the receipt's allocations are these from here
+ *   array('receipt_cancel', id)          cancelled, its allocations gone
+ *   array('invoice_cancel', id, orders, receipts)  an ERP invoice cancelled, the named receipts' allocations gone unannounced
+ *   array('unpaid', order id)            its payment taken back
+ *   array('orders')                      the general job's reading of the orders that changed
  *   array('retry', id)                   Try again on a payment
  *   array('mark')                        the general job's reading of the payments before the rule
  *   array('account', role, account id)   an account chosen or, with '', left
@@ -39,6 +46,7 @@
  *   array('again')                       Try again on every failed or waiting row
  *   array('run')                         one pass of the queue
  *   array('books')                       what the books say now
+ *   array('kept_anew')                   the exchange orders whose kept parts were worked out anew
  *   array('rates')                       the rates the Connections page asks for
  *
  * @author      Erdal Güral (Kodpen)
@@ -74,7 +82,8 @@ foreach (array('LEAST' => 'min', 'GREATEST' => 'max') as $name => $function) {
 foreach (array(
 	'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', total INTEGER, payment_method DEFAULT \'\', contact_id DEFAULT 0, order_date INTEGER, paid_at INTEGER,'
 		. ' cancelled_at INTEGER DEFAULT 0, follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT \'\', return_paid INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0,'
-		. ' refunded_amount INTEGER DEFAULT 0',
+		. ' refunded_amount INTEGER DEFAULT 0, refund_status DEFAULT \'\', refunded_at INTEGER DEFAULT 0, type DEFAULT \'\', transaction_id DEFAULT \'\','
+		. ' last_modified_timestamp INTEGER DEFAULT 1',
 	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER',
 	'order_return_items' => 'return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 	'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type, notes, created_at',
@@ -111,9 +120,14 @@ function db_value($sql) { return (string) db_q($sql)->fetchColumn(); }
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : $text; }
 function e($text) { return $text; }
 function pg_schema_has($table, $column = '') { return true; }
+// Kept parts are worked out anew on the same call; the books read none of it.
+function pg_return_kept_exchange_changed($order_id) { $GLOBALS['kept_anew'][] = (int) $order_id; return 0; }
 function pg_privacy_shown_address($address) { return (string) $address; }
 function pg_connect_clip($text) { return mb_substr((string) $text, 0, 250); }
 function pg_connect_api($connection_id, $method, $url, $options = array()) { return $GLOBALS['books']->call($method, $url, $options); }
+
+// What a cancellation still gives back; its own tests are in tests/order_cancel_payment_test.php.
+function pg_order_cancel_refund_owed(array $order) { return array('payment' => max(0, (int) $order['total'] - (int) $order['return_paid'] - (int) $order['refunded_amount'])); }
 
 // Kept by the test: the site's connection, and the reading of an order's lines.
 function pg_accounting_sync_target() { return $GLOBALS['target']; }
@@ -170,10 +184,10 @@ preg_match('/^function pg_tax_spread\(.*?^}/ms', (string) file_get_contents(PG_F
 eval($spread[0]);
 
 // The sync's own files answer for SQLite, without the functions above.
-foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout') as $file) {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout', 'accounting_sync_changes') as $file) {
+	$source = str_replace("PG_FUNCTIONS_DIR . '/data/temp/", "sys_get_temp_dir() . '/pg_books_" . getmypid() . "_", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php'));
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
-	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
+	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
 	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|erp_on|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
 
@@ -199,6 +213,16 @@ function insert($table, array $values)
 	db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')', array_values($values));
 }
 
+function settle($receipt_id, array $settlements)
+{
+	db_q('DELETE FROM erp_settlements WHERE account_txn_id = ?', array($receipt_id + 500));
+
+	foreach ($settlements as $settlement_id => $settled) {
+		insert('erp_settlements', array('id' => $settlement_id, 'invoice_id' => $settled[0], 'account_txn_id' => $receipt_id + 500, 'amount' => $settled[1], 'amount_base' => $settled[1]));
+	}
+}
+
+$read_to = sys_get_temp_dir() . '/pg_books_' . getmypid() . '_accounting_sync_orders.txt';
 $out = array();
 
 foreach (json_decode((string) $argv[2], true) as $step) {
@@ -235,9 +259,16 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			foreach ($step[3] as $column => $value) {
 				db_q('UPDATE ' . $step[1] . ' SET ' . $column . ' = ? WHERE id = ?', array($value, $step[2]));
 			}
+
+			if ($step[1] === 'orders') {
+				db_q('UPDATE orders SET last_modified_timestamp = last_modified_timestamp + 1 WHERE id = ?', array($step[2]));
+			}
 			break;
 		case 'changed':
 			pg_accounting_sync_exchange_changed($id);
+			break;
+		case 'kept_anew':
+			$out[] = $GLOBALS['kept_anew'] ?? array();
 			break;
 		case 'lose':
 			$books->lost = $id;
@@ -306,6 +337,39 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 		case 'payout_gone':
 			db_q("DELETE FROM erp_cash_transactions WHERE id = ?", array($id));
 			break;
+		case 'receipt':
+			insert('erp_cash_transactions', $step[2] + array('id' => $id, 'direction' => 'in', 'doc_type' => 'collection', 'description' => 'Receipt ' . $id));
+			insert('erp_account_transactions', array('id' => $id + 500, 'doc_type' => $step[2]['doc_type'] ?? 'collection', 'doc_id' => $id));
+			settle($id, $step[3]);
+			pg_accounting_sync_erp_event('erp.receipt.created', array('id' => $id, 'direction' => $step[2]['doc_type'] ?? 'collection', 'invoice_id' => $step[3] ? reset($step[3])[0] : 0));
+			break;
+		case 'settle':
+			settle($id, $step[2]);
+			pg_accounting_sync_receipt_changed($id);
+			break;
+		case 'receipt_cancel':
+			settle($id, array());
+			insert('erp_cash_transactions', array('id' => $id + 1000, 'doc_type' => 'cancel', 'doc_id' => $id, 'direction' => 'out', 'amount' => 0));
+			pg_accounting_sync_erp_event('erp.receipt.cancelled', array('id' => $id, 'direction' => 'collection'));
+			break;
+		case 'invoice_cancel':
+			foreach ($step[3] as $receipt_id) {
+				settle($receipt_id, array());
+			}
+
+			$erp[$id]['invoice']['status'] = 'cancelled';
+			db_q("UPDATE erp_invoices SET status = 'cancelled' WHERE id = ?", array($id));
+			pg_accounting_sync_erp_event('erp.invoice.cancelled', array('id' => $id, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'cancelled', 'order_ids' => $step[2], 'parent_invoice_id' => 0));
+			break;
+		case 'unpaid':
+			db_q("UPDATE orders SET paid_at = 0, last_modified_timestamp = last_modified_timestamp + 1 WHERE id = ?", array($id));
+			break;
+		case 'orders':
+			// Every order is read, whenever it changed.
+			file_put_contents($read_to, '0:0');
+			pg_accounting_sync_queue_orders();
+			unlink($read_to);
+			break;
 		case 'retry':
 			db_q("UPDATE accounting_sync SET status = 'waiting', attempts = 0, last_error = '', updated_at = created_at + 60 WHERE status = 'failed' AND local_table = 'erp_cash_transactions' AND local_id = ?", array($id));
 			break;
@@ -345,6 +409,7 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 				'lost' => ($books->lost === ''), 'calls' => $books->calls, 'lists' => $books->lists,
 				'payments' => array_values(array_map(function ($record) { return $record['total']; }, array_filter($books->records, function ($record) { return $record['live'] && ($record['type'] === 'Payment'); }))),
 				'sent' => $books->sent, 'paid' => $books->paid(),
+				'invoices' => array_values(array_map(function ($record_id, $record) use ($books) { return array($record['total'], $books->received_of($record_id)); }, array_keys($live), $live)),
 				'references' => array_values(array_map(function ($record) { return $record['fields']['Reference'] ?? ''; }, $live)),
 				'notes' => array_values(array_map(function ($record) { return $record['note'] ?? ''; }, $live)));
 			break;

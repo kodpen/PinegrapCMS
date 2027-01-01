@@ -13,6 +13,6 @@ module: lead_touch
 - Built in the follow-up to #11806: `pg_lead_customer_read()` (pure) judges each row; "next" is the contact's earliest counting order after the row's own by `order_date`, then id. A taken-over row counts in that order's period, with that order's amount; its touch visits stay those the row was written with.
 - A lead "became a customer" when a judged customer row of the contact (any of them, a merge may leave two) is at or after the lead row.
 - An undone cancel brings both back; an order row that is gone (deleted, purged) is read as written, with no revenue. Without commerce every row is read as written.
-- The reader reads a row before the period only when its own order does not count and a counting order of the contact falls in the period (`pg_product_insights_counted_sql()`), so it never scans every old customer row.
+- The reader reads a row before the period only when its own order does not count and a counting order of the contact falls in the period, so it never scans every old customer row. `pg_lead_order_counts_sql()` asks it with what the return invoices credit, as the PHP rule does: by `refunded_amount` alone a first order credited in full on account was no customer, and the next order was in no period (#24047).
 
 Related: docs/memory/visitors/lead-sources-report.md, docs/memory/commerce/customer-value-report.md

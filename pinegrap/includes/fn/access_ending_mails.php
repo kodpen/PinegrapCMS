@@ -241,6 +241,19 @@ function pg_access_ending_grants_sql(array $folder_ids)
 }
 
 /**
+ * The condition on subscriptions of one that goes on renewing what it sells,
+ * for the folder's mail and the membership's: still charged, also while a
+ * late payment is tried again, which has a mail of its own. The next charge
+ * day is not asked: a skipped renewal says itself what it leaves open. Pure.
+ *
+ * @return string
+ */
+function pg_access_ending_subscription_runs_sql()
+{
+    return "(subscriptions.status IN ('active', 'past_due'))";
+}
+
+/**
  * Whether a subscription of the account goes on renewing the access: one of
  * a product that grants the folder or one above it, still charged, or a recurring profile
  * kept by the gateway.
@@ -259,7 +272,7 @@ function pg_access_ending_renewed_by_subscription($user_id, $folder_id)
         INNER JOIN products ON products.id = subscriptions.product_id
         WHERE
             (subscriptions.user_id = '" . (int) $user_id . "')
-            AND (subscriptions.status IN ('active', 'past_due'))
+            AND " . pg_access_ending_subscription_runs_sql() . "
             AND " . $grants) > 0)) {
         return true;
     }
@@ -275,6 +288,37 @@ function pg_access_ending_renewed_by_subscription($user_id, $folder_id)
             AND (order_items.recurring_profile_id <> '')
             AND (order_items.recurring_profile_enabled = '1')
             AND " . $grants) > 0;
+}
+
+/**
+ * The condition that keeps the membership expiration warning from a member
+ * whose membership a subscription goes on renewing. A renewal extends the
+ * contact of the subscription's account and the others with its member number
+ * (pg_order_complete_line_membership()), so the number is what is compared.
+ * The member is not marked as warned: one who cancels in time is told. A
+ * recurring profile kept by the gateway leaves nobody out. Pure.
+ *
+ * @param bool $ready pg_subscriptions_ready()
+ * @return string SQL that starts with AND, for a query on contacts that asks
+ *                for a member number; '' without the tables
+ */
+function pg_access_ending_membership_renewed_sql($ready)
+{
+    if (!$ready) {
+        return '';
+    }
+
+    return "
+                AND (contacts.member_id NOT IN (
+                    SELECT renewed.member_id
+                    FROM subscriptions
+                    INNER JOIN products ON products.id = subscriptions.product_id
+                    INNER JOIN user ON user.user_id = subscriptions.user_id
+                    INNER JOIN contacts AS renewed ON renewed.id = user.user_contact
+                    WHERE
+                        " . pg_access_ending_subscription_runs_sql() . "
+                        AND (products.membership_renewal > 0)
+                        AND (renewed.member_id <> '')))";
 }
 
 /**
@@ -327,7 +371,10 @@ function pg_access_ending_sale($user_id, $folder_id)
 /**
  * Where the reader buys the access again: a link that puts the same product
  * into the cart while it is on sale, else what "Buy it again" leads to, ''
- * when there is neither.
+ * when there is neither. An account that still has a subscription to the
+ * product (a paused one, which renews no access) gets the second: the cart
+ * link signs nobody in, so nothing there could say that the order starts a
+ * second subscription, as the order history does.
  *
  * @param array $sale      pg_access_ending_sale()
  * @param int   $user_id
@@ -336,7 +383,7 @@ function pg_access_ending_sale($user_id, $folder_id)
  */
 function pg_access_ending_buy_url(array $sale, $user_id, $folder_id)
 {
-    if (pg_customer_rhythm_product_available($sale)) {
+    if (pg_customer_rhythm_product_available($sale) && !pg_subscription_running_names((int) $user_id, array((int) $sale['product_id']))) {
         $url = pg_customer_rhythm_link_url(array(array('product_id' => (int) $sale['product_id'], 'quantity' => 1)), time());
 
         if ($url !== '') {

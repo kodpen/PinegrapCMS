@@ -41,6 +41,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | unblocked (a task waited for is done: task_links.php)
  *                         | agent_answer (an MCP agent answered what one asked it: mcp_agent.php)
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
+ *                         | assist_decide (an assistant's job waits for one its box names to
+ *                           decide: assist_deciders_told.php)
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
  *                         | task_taken (somebody took over a task of one's: task_taken.php)
@@ -65,7 +67,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           mail_notice.php)
  *                         | stand_in_named, stand_in_moved, stand_in_released (one stands in
  *                           for somebody who is away: mail_away.php)
- *                         | mail_unsent (an e-mail one wrote could not be sent: mail_send.php)
+ *                         | mail_unsent (an e-mail one wrote could not be sent, or did not reach
+ *                           all of its recipients: mail_send.php, mail_missed.php)
  *                         | mail_held (an e-mail waiting for its time was not sent because its
  *                           writer may no longer answer there; back in Drafts: mail_later.php)
  *                         | mail_remind (a conversation set aside with Remind me later came
@@ -956,6 +959,12 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-alarm',
             );
 
+        // A change the person set up had more to say than its line.
+        case 'change_said':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+
+            return ws_change_said_inbox_describe($channel, $row, $channel_name, $base) + array('place' => $place);
+
         // A discussion was started about one's message (threads.php).
         case 'thread':
             $thread = function_exists('ws_thread') ? ws_thread((int) $row['channel_id']) : null;
@@ -1047,6 +1056,12 @@ function ws_inbox_describe($viewer, $row)
                 return ws_approval_inbox_describe($viewer, $row, $actor, $base);
             }
             break;
+
+        // A flow's assistant waits for the person its box names to decide.
+        case 'assist_decide':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+
+            return ws_assist_decide_describe($viewer, $row, $channel_name, $base);
 
         // An e-mail conversation given to the person, or its customer writing
         // again on one they hold (mail_status.php), or in one nobody holds
@@ -2245,7 +2260,7 @@ function ws_bell_describe($inbox_id, $user_id)
 
     $described = ws_inbox_describe($viewer, $row);
     $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
-    // An approval request settled meanwhile asks for nothing: it reads, and is
+    // An approval request, or an assistant's job, settled meanwhile asks for nothing: it reads, and is
     // filtered and drawn, as the line that says how it ended.
     $kind = !empty($described['settled']) ? 'approval_decided' : (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);

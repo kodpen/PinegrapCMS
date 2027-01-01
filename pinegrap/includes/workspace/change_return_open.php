@@ -91,6 +91,10 @@ function ws_return_open_delivery($deliveries, $quantities)
 
     $unknown = array_diff_key((array) $quantities, $of);
 
+    if (!$left) {
+        return array('delivery' => null, 'why' => lang('All that can still come back are parts kept of a returned set. They are recorded on the order\'s own screen, not by a proposal.'));
+    }
+
     if ($unknown || !$quantities) {
         return array('delivery' => null, 'why' => lang(array('string' => 'Name what comes back in lines, each as "order_item_id x quantity". What this order can still return: {var:1}.', 'vars' => array(implode('; ', $left)))));
     }

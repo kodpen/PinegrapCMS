@@ -102,6 +102,22 @@ function test_order_billing_from_the_signed_in_buyers_contact()
 	pg_assert_same(array(), pg_order_billing_from_contact(array(), array()), 'an empty contact');
 }
 
+function test_order_billing_for_somebody_else_takes_no_title_or_company_of_the_contact()
+{
+	$contact = array('salutation' => 'Mr.', 'first_name' => 'John', 'last_name' => 'Smith', 'company' => 'ACME', 'business_phone' => '1', 'email_address' => 'john@example.test');
+	$typed = function ($first, $last, $more = array()) {
+		return $more + array('billing_first_name' => $first, 'billing_last_name' => $last, 'billing_phone_number' => '2', 'billing_email_address' => 'x@example.test');
+	};
+	$both = array('billing_salutation' => 'Mr.', 'billing_company' => 'ACME');
+
+	pg_assert_same($both, pg_order_billing_from_contact($typed(' john', 'SMITH '), $contact), 'the contact\'s own name');
+	pg_assert_same(array(), pg_order_billing_from_contact($typed('Jane', 'Doe'), $contact), 'another person');
+	pg_assert_same(array('billing_company' => 'ACME'), pg_order_billing_from_contact($typed('Jane', 'Doe'), array('company' => 'ACME')), 'a contact that names no person');
+
+	pg_assert_same(array('billing_salutation' => '', 'billing_company' => ''), pg_order_billing_from_contact($typed('Jane', 'Doe', $both), $contact, $both), 'taken at a refused purchase, before the name was changed');
+	pg_assert_same(array(), pg_order_billing_from_contact($typed('Jane', 'Doe', $both), $contact), 'the order\'s own stay');
+}
+
 function test_order_billing_unasked_is_written_on_the_way_out()
 {
 	$code = 'define("PG_FUNCTIONS_DIR", 1); $sent = array();'

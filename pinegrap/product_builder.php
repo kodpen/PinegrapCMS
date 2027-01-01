@@ -5717,6 +5717,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 {
     global $user, $liveform;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     // One button per ^^variable^^ the gift card e-mail replaces; product_builder.js
     // inserts the token at the caret of the box the buttons sit under.
     $output_gift_card_variables = pg_pb_gift_card_variable_buttons();

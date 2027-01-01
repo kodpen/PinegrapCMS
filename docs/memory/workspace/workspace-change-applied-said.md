@@ -9,7 +9,7 @@ module: assistant_panel
 - A channel, a discussion, a task's Assistant part, a job's work card and its difference drawer: `changeApplied(answer, word)` in `workspace.js`, lent as a helper. The sentences are a list in the Workspace's own question dialog with OK alone, under the word that the change was applied; it stays until it is closed, and is read out as it opens (`sentences: true` of `ask()`). Undo says its own the same way.
 - Nothing to say: the toast with the word; an empty word (the work card, which draws itself anew) says nothing. A general line alone is a toast on the work card.
 - After it the card keeps them, under its line: in the channel, on the job's row, in the Assistant and the Studio. A talk's press puts `said` on the card (`ws_talk_card_said()`) without what the card says already (choices, what was found, ways in); "Apply all" puts each card's own on it.
-- A chain says its own (`pg_assistant_chain.js`).
+- A chain says its own (`pg_assistant_chain.js`): under each step what applying it said, also after the page is loaded again (`assistant-chain-card.md`).
 
 ## What of a leave with bookings?
 - The bookings' sentence is in `warnings` and in `bookings` (text, label, url). Alone, it is the calendar's notice with its link ([[leave-names-bookings]]); beside other sentences it is a line of the list, with the link.

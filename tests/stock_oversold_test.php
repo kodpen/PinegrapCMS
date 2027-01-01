@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
 function stock_oversold_test_source($file)
 {
@@ -133,7 +134,54 @@ function test_stock_oversold_order_screen_note()
 	pg_assert_same('', pg_order_view_stock_taken_fact(0, 3, '0'), 'untracked product: no note');
 	pg_assert_true(pg_order_view_stock_taken_fact(0, 3, '1') !== '', 'tracked product with none taken: the note');
 	pg_assert_same(2, substr_count($view, 'AS stock_tracked'), 'both queries read the tracking');
-	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'], \$order_item['stock_returned'])"), 'both line lists pass it');
+	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'], \$order_item['stock_returned'], \$order_units[(int) \$order_item_id]['refunded'] ?? 0)"), 'both line lists pass it, with the units refunded before sending');
+	pg_assert_same(2, substr_count($view, "\$status != 'cancelled', \$order_units[(int) \$order_item_id]['refunded'] ?? 0)"), 'the contents of a set too');
+	pg_assert_same(1, substr_count($view, 'pg_orders_units_to_send('), 'the units are read once for the whole order');
+	pg_assert_true(strpos($view, '$order_units = pg_orders_units_to_send(') < strpos($view, 'if ($ship_to_exists == true) {'), 'also for lines without an address');
+}
+
+// Three units ordered of a product, or three sets with two of it in each:
+// taken, put back and refunded by lines as the rows and the refunds keep
+// them, and what the note says ('' for none).
+function test_stock_oversold_note_asks_for_the_units_still_needed()
+{
+	$now = 1798000000;
+	$cases = array(
+		'refunded before it came in'                   => array(2, null, 1, ''),
+		'refunded after it came in'                    => array(2, 1, 1, ''),
+		'refunded after it came in, not put back'      => array(3, null, 1, ''),
+		'one refunded before it came in and one after' => array(1, 1, 2, ''),
+		'one refunded, a kept one still missing'       => array(1, null, 1, array(1, 2)),
+		'one refunded, none came in'                   => array(0, null, 1, array(0, 2)),
+		'nothing refunded, one missing'                => array(2, null, 0, array(2, 3)),
+		'everything refunded'                          => array(0, null, 3, ''),
+	);
+	$words = function (array $note) {
+		return lang(array('string' => '{var:1} of {var:2}', 'vars' => $note));
+	};
+
+	foreach ($cases as $name => $case) {
+		list($taken, $returned, $back, $note) = $case;
+		$line = array('id' => 7, 'quantity' => 3, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0, 'refunded' => $back);
+		$refunded = pg_units_to_send(array('type' => '', 'order_date' => $now - 86400), array($line), $now, 90)[7]['refunded'];
+		pg_assert_same($back, $refunded, $name . ': none was sent');
+
+		$fact = pg_order_view_stock_taken_fact((string) $taken, 3, '1', $returned, $refunded);
+		pg_assert_same(($note === '') ? '' : h(lang('Taken from stock')) . ': ' . h($words($note)), $fact, $name);
+		pg_assert_same('', pg_order_view_stock_taken_fact('0', 3, '0', $returned, $refunded), $name . ': no longer tracked');
+
+		// The same units in sets, two in each; the second part has all.
+		$parts = array(
+			array('quantity' => 2, 'code' => 'LAMP', 'short_description' => '', 'stock_taken' => 2 * $taken, 'stock_returned' => $returned ? 2 * $returned : null, 'stock_tracked' => 1),
+			array('quantity' => 1, 'code' => 'BOX', 'short_description' => '', 'stock_taken' => 3, 'stock_returned' => null, 'stock_tracked' => 1),
+		);
+		$short = ($note === '') ? '' : ' (' . h(lang('Taken from stock')) . ': ' . h($words(array(2 * $note[0], 2 * $note[1]))) . ')';
+		pg_assert_same(h(lang('Contents')) . ': 6 × LAMP' . $short . ', 3 × BOX', pg_order_view_contents_fact($parts, 3, true, $refunded), $name . ': a part of a set');
+	}
+
+	// Units that were sent are no refund before sending: they are asked for.
+	$line = array('id' => 7, 'quantity' => 3, 'shipped_quantity' => 3, 'show_shipped_quantity' => 1, 'refunded' => 1);
+	pg_assert_same(0, pg_units_to_send(array('type' => '', 'order_date' => $now - 86400), array($line), $now, 90)[7]['refunded'], 'all were sent');
 }
 
 // db() hands back rows as arrays (one row, a list of rows, or ''), never a

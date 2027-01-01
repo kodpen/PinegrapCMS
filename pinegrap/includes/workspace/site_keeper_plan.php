@@ -800,18 +800,21 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
-        // Each address read costs a call more than the assistant reckoned with,
-        // and so do the site's articles of another hand (site_keeper_articles_read.php).
+        // Each address read costs a call more than the assistant reckoned with
+        // and the questions of its check (site_keeper_news_check.php); the site's
+        // articles of another hand cost a call too (site_keeper_articles_read.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_check.php');
 
         if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS;
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS
+                + count($checked['web']) * ws_keeper_news_check_questions() * WS_KEEPER_RESEARCH_CHECK_COST;
         }
 
-        // So does each page its research may read (site_keeper_research_run.php).
+        // So does each page its research may read (site_keeper_research_run.php), and the check of its sentences.
         if (($assistant === 'ai') && !empty($checked['web_search']) && ws_keeper_duty_reads_apart($checked)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * WS_KEEPER_SOURCE_TOKENS;
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * (WS_KEEPER_SOURCE_TOKENS + WS_KEEPER_RESEARCH_CHECK_COST);
         }
 
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);

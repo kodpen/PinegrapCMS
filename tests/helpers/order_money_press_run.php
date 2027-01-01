@@ -113,7 +113,8 @@ function lang($text)
 
 function log_activity($text) { db("INSERT INTO log (text) VALUES ('" . e($text) . "')"); }
 function ws_change_log($text) { log_activity($text); }
-function pg_schema_has($table, $column = '') { return true; }
+// The sale's books are not in this database: no payment out of a till.
+function pg_schema_has($table, $column = '') { return $table !== 'erp_cash_transactions'; }
 function pg_order_gift_card_short_ready() { return true; }
 function pg_order_gift_card_short_waits($order) { return ($order['gift_card_short'] ?? 0) > 0; }
 function pg_order_gift_card_short_paid($id, $user) { db("UPDATE orders SET gift_card_short = 0 WHERE id = " . (int) $id . " AND gift_card_short > 0"); log_activity('part paid'); return $GLOBALS['affected']; }
@@ -144,6 +145,8 @@ function pg_order_money_asked($order) { return (int) $order['total']; }
 function pg_order_short_asked($order) { return (int) ($order['gift_card_short'] ?? 0); }
 function pg_order_exchanged_away($order) { return 0; }
 function pg_order_refund_source($id, $user) { return null; }
+function pg_order_refund_lines_needed($user) { return false; }
+function pg_order_refund_erp_on() { return false; }
 function pg_order_refund_mail_asked($send, $message) { return array('send' => true, 'message' => ''); }
 function pg_order_amount_currency($order, $currency) { return $currency; }
 function pg_money_fraction_refusal() { return ''; }

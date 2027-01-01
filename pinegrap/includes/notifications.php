@@ -85,7 +85,7 @@ function pg_notification_data_kinds()
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
 // given to one (mail_assigned), its customer wrote again to its holder
 // (mail_customer) or wrote in one nobody holds (mail_unheld), an e-mail one
-// wrote could not be sent (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
+// wrote could not be sent or missed some of its recipients (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
@@ -2326,15 +2326,15 @@ function pg_notification_module($action)
 }
 
 // Whether a bell row asks something of its reader, for the bell's "Asked of
-// me" chip: a Workspace row that mentions them, asks them a question or asks
-// them to approve. Pure.
+// me" chip: a Workspace row that mentions them, asks them a question, asks
+// them to approve or to decide on what an assistant proposes. Pure.
 function pg_notification_asks($action, $kind = '')
 {
 	if ((string) $action !== 'workspace') {
 		return false;
 	}
 
-	return in_array((string) $kind, array('mention', 'question_asked', 'approval_requested'), true);
+	return in_array((string) $kind, array('mention', 'question_asked', 'approval_requested', 'assist_decide'), true);
 }
 
 // The day heading a bell row stands under: today, yesterday or earlier, read

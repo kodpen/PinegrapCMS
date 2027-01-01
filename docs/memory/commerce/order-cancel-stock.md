@@ -10,7 +10,7 @@ module: order_cancel_stock, stock_sales, order_view
 - `process_order_cancellation()`: the sixth parameter `$put_stock_back`: the units not sent (null / true back); `$ask['sent_stock_back']` true: the sent ones too, off by default.
 - One counter for every path: `pg_order_cancel_stock_offer()` (`here`, `sent`) and the write `pg_order_cancel_stock_back()` (`includes/fn/order_cancel_stock.php`), both by `pg_stock_put_back_parts()` for a line or a set's part (sets sent × pieces in a set). Units a return settled go back in neither.
 - It runs after the guarded status UPDATE (once per order), only what the sale took (`order-stock-taken.md`). The log: "Order #N: stock put back: N units."; the result carries `stock_put_back`. A location turned off is told: `stock-put-back-note.md`.
-- The orders that already wait take the freed units first (`pg_stock_put_back_units()`), the rest goes on sale.
+- The orders that already wait take the freed units first (`pg_stock_put_back_units()`), the rest goes on sale. A deleted order's too, its own lines left out.
 
 ## Who calls it with what?
 - `mp_order_cancel()` (a marketplace's own cancel): both true, always; source `marketplace`.
@@ -26,7 +26,7 @@ module: order_cancel_stock, stock_sales, order_view
 - Orders list: the row's and the bulk "Cancel Selected" confirm add "Units that have not left the shop go back to the stock."
 - A cancelled order's Order Information: a row "Stock put back: N units" from `pg_order_stock_returned_units()` (the sum of `stock_returned`), none at 0.
 - A cancelled order's lines carry no "Taken from stock" note.
-- Restore Order's confirm (`pg_order_view_restore_button($status, $units)`) adds "N units are taken from the stock again, as far as it holds."
+- Restore Order's question and answer name the units and what is missing: `order-restore-says-missing.md`.
 
 ## What does a restore do?
 - `pg_order_restore_cancelled()` calls `pg_order_stock_take_again($order_id, 'panel')`: what was put back, less units refunded before sending (`order-refund-stock.md`), as far as the stock holds; logs `pg_order_restore_stock_line()` (taken, and units not in stock). Then what the order still waits for is given from the stock on sale (`arrived-goods-waiting-orders.md`).

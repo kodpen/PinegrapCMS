@@ -41,7 +41,8 @@ function db_values($sql) { $GLOBALS["asked"][] = $sql; return $GLOBALS["pdo"]->q
 function db_items($sql) { $GLOBALS["asked"][] = $sql; return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ""; }
-$pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT, full_number TEXT)");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT, full_number TEXT, grand_total INT DEFAULT 100, parent_invoice_id INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, erp_invoice_id INT)");
 $pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, line_no INT" . ($column ? ", order_id INT" : "") . ")");
 foreach (array(
 	array(1, 11, "sales", "invoice", "issued", array(0, 0)),
@@ -54,7 +55,7 @@ foreach (array(
 	array(8, 0, "purchase", "invoice", "issued", array(0)),
 	array(9, 23, "sales", "invoice", "issued", array(23)),
 ) as $row) {
-	$pdo->prepare("INSERT INTO erp_invoices VALUES (?, ?, ?, ?, ?, ?)")->execute(array_merge(array_slice($row, 0, 5), array("N-" . $row[0])));
+	$pdo->prepare("INSERT INTO erp_invoices (id, order_id, direction, doc_type, status, full_number) VALUES (?, ?, ?, ?, ?, ?)")->execute(array_merge(array_slice($row, 0, 5), array("N-" . $row[0])));
 	foreach ($row[5] as $at => $order) {
 		$pdo->exec("INSERT INTO erp_invoice_items (invoice_id, line_no" . ($column ? ", order_id" : "") . ") VALUES (" . $row[0] . ", " . ($at + 1) . ($column ? ", " . $order : "") . ")");
 	}
@@ -266,8 +267,7 @@ $out["lines"] = count(preg_grep("/erp_invoice_items/", $asked));';
 function test_erp_invoice_orders_numbers()
 {
 	$run = erp_invoice_orders_test_run(true, '
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT)");
-$pdo->exec("INSERT INTO orders VALUES (11, \'N11\'), (21, \'N21\'), (22, \'N22\'), (23, \'\')");
+$pdo->exec("INSERT INTO orders (id, order_number) VALUES (11, \'N11\'), (21, \'N21\'), (22, \'N22\'), (23, \'\')");
 $lines = function ($ids) { return array_map(function ($id) { return array("order_id" => $id); }, $ids); };
 $out = array(erp_invoice_order_numbers(array("order_id" => "11"), $lines(array(11))), erp_invoice_order_numbers(array("order_id" => "0"), $lines(array(22, 21, 22, 23, 99))),
 	erp_invoice_order_numbers(array("order_id" => "0"), $lines(array(0))));');

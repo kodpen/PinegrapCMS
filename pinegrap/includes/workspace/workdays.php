@@ -450,9 +450,9 @@ function ws_leave_people($viewer)
 }
 
 /**
- * Why a leave cannot be written for this person by this viewer. Somebody not
- * in the team is refused here: ws_event_save() leaves such an id out and
- * would write the leave for the viewer.
+ * Why a leave cannot be written for this person by this viewer, as
+ * ws_event_save_check() refuses it, asked before the settings pane writes
+ * anything.
  *
  * @param array      $viewer
  * @param int|string $person_id

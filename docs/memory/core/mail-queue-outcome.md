@@ -6,7 +6,7 @@ module: mail_queue
 
 ## What does a row carry?
 - Two keys in `mail_outbox.properties` (no schema): `on_outcome`, a handler name, and `outcome_ref`, a string the handler reads back (for example the Workspace mail item). `pg_mail_properties_encode()` drops only `queue`, so both survive, as does `keep_mime`.
-- A row never carries a function name. `pg_mail_outcome_handlers()` maps the name to `array('function' => …, 'file' => …)`, the file a path under `includes/` relative to `PG_FUNCTIONS_DIR`. One entry: `workspace_mail` → `ws_mail_send_outcome()` in `includes/workspace/mail_send.php` (#8646, `workspace/mail-send.md`). tests/mail_queue_outcome_test.php checks that every entry's file and function exist.
+- A row never carries a function name. `pg_mail_outcome_handlers()` maps the name to `array('function' => …, 'file' => …)`, the file a path under `includes/` relative to `PG_FUNCTIONS_DIR`. The entry `workspace_mail` → `ws_mail_send_outcome()` in `includes/workspace/mail_send.php` (#8646, `workspace/mail-send.md`). tests/mail_queue_outcome_test.php checks that every entry's file and function exist.
 - Loading as the carrier label drivers do: `is_file`, `require_once`, `function_exists`. An unknown name, a file outside `includes/` (or with `..`), a missing file or function is skipped silently.
 - The handler's file loads what it needs itself: the queue runs in job.php, mail_job.php and the Mail queue screen's Run now and Retry, with no person behind the request.
 
@@ -23,6 +23,9 @@ module: mail_queue
 - A row whose stored properties cannot be read (no handler can be known), a retry (`queued` again: not an outcome), the sweep of old rows (each told already).
 - Delete on the Mail queue screen is `pg_mail_queue_delete()`: a `queued` or `sending` row deleted there tells its handler `failed`, "It was deleted from the mail queue before it was sent." (`pg_mail_queue_delete_outcome()`); a sent, given up or blocked row tells nothing again. A row gone any other way (privacy erase, by hand) is caught by the Workspace's own sweep (`workspace/mail-send-outcome.md`).
 - email() with `queue` sends at once when no job comes soon (`mail-queue-hourly-job.md`); that send calls no handler, and refused it is kept without one (`mail-refused-kept.md`). A caller that needs the outcome writes the row with `pg_mail_enqueue()` and handles a 0 itself.
+
+## Who hears of the addresses that missed a sent mail?
+- `on_missed` and `missed_ref`, the same registry (`workspace_mail_missed`), PR #23964: `workspace/mail-refused-recipient.md`.
 
 ## What must a handler bear?
 - Retry on the Mail queue screen turns a `failed` row back to `queued`, so `sent` can follow `failed`: the last outcome counts.

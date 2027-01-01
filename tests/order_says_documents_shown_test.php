@@ -203,6 +203,7 @@ function order_says_documents_test_shop()
 		function pg_subscription_renewal_currency_columns($order, $charged) { return array(); }
 		function pg_subscription_renewal_charged_code($row, $order) { return "EUR"; }
 		function pg_subscription_renewal_tax_columns($order) { return array(); }
+		function pg_order_contact_there($order_id) { return 5; }
 	';
 
 	foreach (array(
@@ -243,7 +244,7 @@ function order_says_documents_test_note($function, array $arguments, array $shop
 
 function order_says_documents_test_doors()
 {
-	$order = array_fill_keys(array('user_id', 'contact_id', 'currency_code', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
+	$order = array_fill_keys(array('id', 'user_id', 'contact_id', 'currency_code', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
 		'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number',
 		'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2', 'po_number'), '');
 	$package = array(

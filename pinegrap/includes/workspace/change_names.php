@@ -1374,6 +1374,95 @@ function ws_change_point_show($viewer, $point, $id, $refs)
 }
 
 /**
+ * The fields of a kind that name a contact by its number, but for an ERP
+ * account's. Pure.
+ *
+ * @param string $type
+ * @return string[]
+ */
+function ws_change_contact_fields($type)
+{
+    $fields = array(
+        'plan_item'     => array('contact_id'),
+        'form'          => array('contact_id', 'contact'),
+        'cart_quote'    => array('contact_id'),
+        'group_members' => array('add', 'remove'),
+    );
+
+    return $fields[(string) $type] ?? array();
+}
+
+/**
+ * Of the contacts a change was proposed with, those whose number is still
+ * the same person's: it was not given again since the proposal, or since the
+ * press that applied it.
+ *
+ * @param array $change ws_ai_changes row
+ * @param mixed $ids    a contact number, or several
+ * @return int[]
+ */
+function ws_change_contacts_meant($change, $ids)
+{
+    $day = (int) ($change['created_at'] ?? 0);
+
+    if (in_array((string) ($change['status'] ?? ''), array('applied', 'undone'), true)) {
+        $day = max($day, (int) ($change['decided_at'] ?? 0));
+    }
+
+    return array_values(array_filter(array_map('intval', array_filter((array) $ids, 'is_scalar')), function ($id) use ($day) {
+        return ($id > 0) && pg_contact_since_holds($id, $day);
+    }));
+}
+
+/**
+ * Whether a field of a change names a contact whose number was given again
+ * since: what was proposed is of somebody else.
+ *
+ * @param array  $change ws_ai_changes row
+ * @param string $name
+ * @param mixed  $value  what the change writes
+ * @return bool
+ */
+function ws_change_contact_moved($change, $name, $value)
+{
+    if (!in_array((string) $name, ws_change_contact_fields($change['record_type']), true)) {
+        return false;
+    }
+
+    $ids = array_filter(array_map('intval', array_filter((array) $value, 'is_scalar')), function ($id) {
+        return $id > 0;
+    });
+
+    return count(ws_change_contacts_meant($change, $ids)) < count($ids);
+}
+
+/**
+ * Whether the contact a record holds is today's holder of the number: asked
+ * with the day the record was made. One that is gone tells no day.
+ *
+ * @param array|null $record
+ * @param int        $id
+ * @return bool
+ */
+function ws_change_contact_of_day($record, $id)
+{
+    return pg_contact_since_holds((int) $id, (int) ($record['created_at'] ?? 0));
+}
+
+/**
+ * Whether a change is of a contact whose number is somebody else's by now:
+ * the contact it was proposed on is gone.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_change_contact_gone($change)
+{
+    return ((string) $change['record_type'] === 'contact') && ((int) $change['record_id'] > 0)
+        && !ws_change_contacts_meant($change, (int) $change['record_id']);
+}
+
+/**
  * The name of the record without a tag an update was proposed on, for a
  * reader who may open it; '' for anybody else and for a kind not named here.
  *

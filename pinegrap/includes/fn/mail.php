@@ -3059,6 +3059,7 @@ function email($properties)
     pg_mail_last_error('');
     pg_mail_last_error_permanent(false);
     pg_mail_last_delivered(array());
+    pg_mail_last_missed(array());
     pg_smtp_tls_last_repair('');
 
     // The addresses nothing can be sent to, left out so the others get the
@@ -3528,6 +3529,9 @@ function email($properties)
         pg_mail_last_error($error);
         pg_mail_last_error_permanent($permanent);
         pg_mail_last_delivered($mail->takenRecipients());
+        pg_mail_last_missed(array('missed' => array_map(function ($answer) {
+            return $answer['reason'];
+        }, $mail->refusedRecipients())));
 
         return false;
     }

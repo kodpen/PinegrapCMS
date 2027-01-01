@@ -116,14 +116,21 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
     $news = ws_leave_news($viewer['id'], $before, $after);
     $queued = false;
 
-    if (empty($news) || !function_exists('ws_notify') || !ws_meetings_ready()) {
+    if (!function_exists('ws_notify') || !ws_meetings_ready()) {
         return;
     }
 
     $about = " AND event_id = '" . (int) $event_id . "' AND kind IN ('" . implode("','", ws_leave_kinds()) . "') AND read_at = 0";
 
-    // What the actor was told of it is answered by what they did.
-    ws_inbox_delete("user_id = '" . (int) $viewer['id'] . "'" . $about);
+    // What the actor was told of it is answered by what they did, also when
+    // nobody else is to hear of it: their own leave, which somebody changed.
+    if (($before !== null) && ($before !== $after)) {
+        ws_inbox_delete("user_id = '" . (int) $viewer['id'] . "'" . $about);
+    }
+
+    if (empty($news)) {
+        return;
+    }
 
     foreach ($news as $user_id => $kind) {
         if (!ws_is_team_member($user_id)) {
@@ -136,6 +143,7 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
             $kind = 'leave_entered';
         }
 
+        $known = ($kind === 'leave_changed') ? ws_leave_days_known($unread) : null;
         ws_inbox_delete($unread);
 
         // The device waits for the words beside the line.
@@ -149,11 +157,31 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
 
         if (pg_schema_has('ws_scheduled_notices', 'inbox_id')) {
             db("REPLACE INTO ws_scheduled_notices (inbox_id, action_id, text, created_at)
-                VALUES ('" . (int) $inbox_id . "', 0, '" . e(json_encode(ws_leave_told_of($user_id, $kind, $before, $after), JSON_UNESCAPED_UNICODE)) . "', '" . time() . "')");
+                VALUES ('" . (int) $inbox_id . "', 0, '" . e(json_encode(ws_leave_told_of($user_id, $kind, $before, $after, $known), JSON_UNESCAPED_UNICODE)) . "', '" . time() . "')");
         }
     }
 
     ws_push_batch_done($queued);
+}
+
+/**
+ * The days of a leave as the reader of an unread "changed" line last knew
+ * them: those it says the leave had, its own when only the words changed.
+ *
+ * @param string $unread the condition of the reader's unread lines of the leave
+ * @return array|null first and last day; null without such a line
+ */
+function ws_leave_days_known($unread)
+{
+    if (!pg_schema_has('ws_scheduled_notices', 'inbox_id')) {
+        return null;
+    }
+
+    $notice = db_item("SELECT text FROM ws_scheduled_notices
+        WHERE inbox_id = (SELECT MAX(id) FROM ws_inbox WHERE " . $unread . " AND kind = 'leave_changed')");
+    $told = is_array($notice) ? json_decode((string) $notice['text'], true) : null;
+
+    return is_array($told) ? ($told['was'] ?? $told['days'] ?? null) : null;
 }
 
 /**
@@ -164,9 +192,10 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
  * @param string     $kind
  * @param array|null $before
  * @param array|null $after
+ * @param array|null $known  ws_leave_days_known(), null when the days before are those
  * @return array days, title, own, was (only when the days moved)
  */
-function ws_leave_told_of($user_id, $kind, $before, $after)
+function ws_leave_told_of($user_id, $kind, $before, $after, $known = null)
 {
     $state = (($kind === 'leave_removed') || ($after === null)) ? $before : $after;
     $told = array(
@@ -175,8 +204,10 @@ function ws_leave_told_of($user_id, $kind, $before, $after)
         'own'   => in_array((int) $user_id, $state['people'], true),
     );
 
-    if (($kind === 'leave_changed') && (array($before['start'], $before['end']) !== $told['days'])) {
-        $told['was'] = array($before['start'], $before['end']);
+    $known = ($known !== null) ? $known : ($before ? array($before['start'], $before['end']) : $told['days']);
+
+    if (($kind === 'leave_changed') && ($known !== $told['days'])) {
+        $told['was'] = $known;
     }
 
     return $told;

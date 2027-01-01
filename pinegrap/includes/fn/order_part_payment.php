@@ -105,17 +105,22 @@ function pg_order_part_payment_of(array $order)
  * a payment that is no transfer and for an unpaid order on the customer's
  * account; a paid one came in for what it asked less what was credited on it
  * (pg_order_credited_unpaid_sql()), and so did a paid transfer the books name
- * no receipt for. A counter sale is read whatever it was paid with. A receipt in another currency counts at the
- * invoice's rate. Pure.
+ * no receipt for. A counter sale is read whatever it was paid with. A receipt
+ * in another currency counts as pg_order_cancel_foreign_sql() says. Pure when
+ * $base is given.
  *
+ * @param string|null $base the home currency's code whose rates are recorded
+ *                          (currency_rates), '' for none; null asks the site
  * @return string SQL, minor units of the order's currency
  */
-function pg_order_cancel_received_sql()
+function pg_order_cancel_received_sql($base = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
-    $bill = erp_order_last_invoice_sql('orders.id');
+    // Asked of the receipt's row, which is the order's: MySQL 5.7 does not know
+    // the orders row in the ON of the join below.
+    $bill = erp_order_last_invoice_sql('cash.order_id');
     $spent = pg_erp_settled_receipt_sql('cash.id');
 
     $settled = pg_erp_settled_sql("(orders.erp_invoice_id > 0) AND (e.invoice_id = orders.erp_invoice_id)
@@ -126,10 +131,15 @@ function pg_order_cancel_received_sql()
         $settled = '(CASE WHEN ' . erp_order_shares_invoice_sql() . ' THEN ' . pg_order_erp_received_amount_sql() . ' ELSE ' . $settled . ' END)';
     }
 
+    $base = ($base !== null) ? (string) $base : ((defined('BASE_CURRENCY_CODE') && pg_schema_has('currency_rates')) ? pg_order_currency_code(BASE_CURRENCY_CODE) : '');
+
     $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - " . pg_erp_settled_sql($spent) . "
-            ELSE ROUND((cash.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END), 0)
+            ELSE " . pg_order_cancel_foreign_sql('(cash.amount_base - ' . pg_erp_settled_sql($spent, '', 'amount_base') . ')', $base !== '') . " END), 0)
         FROM erp_cash_transactions cash
-        INNER JOIN erp_invoices bill ON bill.id = " . $bill . "
+        INNER JOIN erp_invoices bill ON bill.id = " . $bill . (($base === '') ? '' : "
+        LEFT JOIN currency_rates day_rate ON day_rate.id = (SELECT known.id FROM currency_rates known
+            WHERE (known.base_code = '" . escape($base) . "') AND (known.currency_code = bill.currency) AND (known.rate_date <= cash.doc_date) AND (known.rate > 0)
+            ORDER BY known.rate_date DESC LIMIT 1)") . "
         WHERE (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id)))";
 
@@ -141,6 +151,37 @@ function pg_order_cancel_received_sql()
         WHEN (orders.payment_method = 'Offline Payment') AND (orders.paid_at > 0)
         THEN " . $rest . " END, 0),
         CASE WHEN (orders.type <> 'local') AND (orders.payment_method = 'Offline Payment') AND (orders.paid_at > 0) AND (" . $credited . ' > 0) THEN ' . $rest . ' END)';
+}
+
+/**
+ * A receipt in another currency than the invoice's, in the invoice's: at the
+ * rate of the day it came in, the invoice's where none is recorded or it was
+ * booked one to one, as the order's ERP card counts it (erp_fx_money_sum()).
+ * Whole units of a currency without decimals; money short of what the order
+ * asked by no more than the rounding of a home cent hides is all of it. A
+ * counter sale's counts at the invoice's rate, as its Payment card lists it
+ * (pg_order_view_counter_tied_sql()). Pure.
+ *
+ * @param string $home  SQL of the home minor units
+ * @param bool   $rated whether the query joins day_rate
+ * @return string SQL over orders, bill and day_rate
+ */
+function pg_order_cancel_foreign_sql($home, $rated)
+{
+    $at_bill = '(' . $home . ' / NULLIF(bill.exchange_rate, 0))';
+
+    if (!$rated) {
+        return 'ROUND(' . $at_bill . ')';
+    }
+
+    $rate = '(CASE WHEN ABS(bill.exchange_rate - 1) < 0.000001 THEN 1 ELSE COALESCE(day_rate.rate, NULLIF(bill.exchange_rate, 0)) END)';
+    $units = '(' . $home . ' / ' . $rate . ')';
+    $asked = pg_order_cancel_asked_sql();
+
+    return "(CASE WHEN orders.type = 'local' THEN ROUND(" . $at_bill . ")
+                WHEN (" . $rate . " < 1) AND (ABS(" . $asked . " - " . $units . ") <= 0.5 / " . $rate . ") THEN " . $asked . "
+                WHEN bill.currency IN ('" . implode("', '", pg_currency_whole_codes()) . "') THEN ROUND(ROUND(" . $units . ") / 100) * 100
+                ELSE ROUND(" . $units . ") END)";
 }
 
 /**

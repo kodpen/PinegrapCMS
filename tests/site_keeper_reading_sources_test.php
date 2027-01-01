@@ -137,8 +137,8 @@ function test_site_keeper_reading_sources_a_day_not_read_is_no_day()
 
 function test_site_keeper_reading_sources_the_sheets_check_is_given_every_line_or_none()
 {
-	$sheet = array(array('fact' => 'One.', 'quote' => "It is\none"), array('fact' => 'Two.', 'quote' => 'It is two'));
-	pg_assert_contains("1. One. | Quote: \"It is one\"\n2. Two. | Quote: \"It is two\"", ws_keeper_research_check_messages($sheet)[1]['content']);
+	$sheet = array(array('url' => 'https://a.example/1', 'fact' => 'One.', 'quote' => "It is\none"), array('url' => 'https://a.example/1', 'fact' => 'Two.', 'quote' => 'It is two'));
+	pg_assert_contains("1. One. | Quote: \"It is one\" | The quote is the whole sentence\n2. Two. | Quote: \"It is two\"", ws_keeper_research_check_messages($sheet)[1]['content']);
 	pg_assert_same(array(), pg_test_patterns_stopped(function () use ($sheet) {
 		return ws_keeper_research_check_messages($sheet);
 	}));

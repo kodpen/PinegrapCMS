@@ -45,12 +45,12 @@ $queries = 0;
 
 $tables = array(
     'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\'',
-    'orders' => 'id INTEGER PRIMARY KEY, order_number DEFAULT \'1\', status DEFAULT \'complete\', order_date INTEGER DEFAULT 1798200000, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
+    'orders' => 'id INTEGER PRIMARY KEY, erp_invoice_id INTEGER DEFAULT 0, order_number DEFAULT \'1\', status DEFAULT \'complete\', order_date INTEGER DEFAULT 1798200000, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
         . ' tax INTEGER DEFAULT 0, tax_exempt INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0,'
         . ' gift_card_discount INTEGER DEFAULT 0, prices_include_tax INTEGER DEFAULT 0, parasut_invoice_id DEFAULT \'\', erp_invoiced_outside INTEGER DEFAULT 0, billing_country DEFAULT \'TR\'',
     'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, product_name DEFAULT \'\', quantity INTEGER DEFAULT 1, price INTEGER DEFAULT 0, tax INTEGER DEFAULT 0,'
         . ' tax_total INTEGER DEFAULT 0, tax_rate DEFAULT NULL, saved_for_later INTEGER DEFAULT 0, recurring_payment_period DEFAULT \'\', recurring_start_date DEFAULT \'\'',
-    'erp_invoices' => 'id INTEGER PRIMARY KEY, order_id INTEGER, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', full_number DEFAULT \'\','
+    'erp_invoices' => 'id INTEGER PRIMARY KEY, parent_invoice_id INTEGER DEFAULT 0, grand_total INTEGER DEFAULT 100, order_id INTEGER, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', full_number DEFAULT \'\','
         . ' edoc_provider DEFAULT \'\', edoc_external_id DEFAULT \'\', parasut_invoice_id DEFAULT \'\', edoc_status DEFAULT \'\'',
 );
 

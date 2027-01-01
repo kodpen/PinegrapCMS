@@ -17,16 +17,19 @@ module: assistant_panel
 - `test_workspace_change_said_every_writer_names_its_kinds` lists every writer with its kinds; a new place fails there.
 
 ## Where is it kept and read?
-- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state, each headed by its record's tag.
+- `includes/workspace/change_said.php`. In the change's `snapshot`: `said` (applying), `undo_said` (undoing), `said_for` (the person). A bulk change keeps up to ten in its state (`ws_change_said_many()`), each headed by its record's tag, but for tasks and plan items.
 - An applied card shows `said`, an undone one `undo_said` alone: `beside` of `ws_changes_map()`; a job's row through `ws_assist_decided_kept()`; the Assistant's card as `said`. What the card says itself (choices, ways in, tags left out) is marked `shown` and not repeated.
-- The answers of Apply and Undo: `ws_change_said_answer()`.
+- The answers of Apply and Undo: `ws_change_said_answer()`. Of a bulk change not `applied` yet an approver is told nothing (#23956).
+
+## What of a written row of a card of many orders?
+- What the step made stands on its row: `snapshot.rows[key]` = state, words, kinds. `ws_change_said_row()`: whoever asked reads it, another by the right of every record it names, an application by its scopes; else, and without kinds, the row says "Applied" alone (#23956).
 
 ## What does an application get?
 - `POST /workspace/changes/{id}/apply`: the sentences whose kinds its scopes read, and the person it acts for too; else the general line. Undo answers `warnings` as well, to the person's own device.
 
 ## Where is there no card?
 - The record drawer's save: in its answer, by the person's own right (`ws_change_said_own()`). Its change is kept, the sentences are not.
-- A scheduled change or a flow's change box in a channel: the run's line, `{{result}}` and the decision hold none; the Site Log has them, and a box without a channel its owner's result. Somebody of the channel with the right reads them nowhere else.
+- A scheduled change or a flow's change box: under its line in the channel, by the same rule ([[scheduled-change-said-in-channel]]).
 
 ## Which symptom did it fix?
 - An approver with every right read only a general line (#23914), and a decision repeated sentences by the right of the changed record alone (#23938).

@@ -41,6 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // The tables come with the 2026.11.0 upgrade (11.0.157); before it every
 // row says so and draws no control the save would ignore.

@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function test_assistant_cards_work_list()
 {
@@ -290,6 +291,53 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	$actions = pg_panel_actions();
 	pg_assert_same(array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true), $actions['assistant_talk_decide'] ?? null);
 	pg_assert_contains('ws_talk_find($viewer, $key)', pg_test_function_source('pg_assistant_talk_decide'), 'the person\'s own talk, behind its gate');
+}
+
+// A press refused because the card is over (applied on the phone, the answer
+// of the press before lost, its record changed) answers the card as it stands,
+// so it is closed without a reload; one that still waits keeps its refusal.
+function test_assistant_cards_refused_press_on_a_card_that_is_over()
+{
+	$code = '';
+
+	foreach (array('ws_talk_decide', 'ws_talk_decision_over', 'ws_talk_decide_actions', 'ws_talk_task_decide', 'ws_talk_task_actions', 'pg_design_ai_talk_decide') as $name) {
+		$code .= pg_test_function_source($name) . "\n";
+	}
+
+	$ran = pg_test_php_run('define("WS_TALK_TASK_CARD", "task:"); $status = "pending"; $refuses = true;
+function lang($text) { return $text; }
+function db_item($sql) { return array("id" => 5, "channel_id" => 3, "message_id" => 9, "record_type" => "product", "snapshot" => "", "request_id" => 4, "stands_in" => 3); }
+function db_value($sql) { return $GLOBALS["status"]; }
+function ws_handle_action($action, $request) { return $GLOBALS["refuses"] ? array("status" => "error", "message" => "Refused.") : array("status" => "success", "data" => array("flow_id" => 8)); }
+function pg_design_ai_ws_action($viewer, $action, $id) { return array("ok" => !$GLOBALS["refuses"], "error" => "Refused."); }
+function pg_design_ai_talk_card_id($id) { return "design:" . $id; }
+function pg_design_ai_talk_cards($ids, $viewer) { return array(4 => array(array("id" => "design:5", "status" => $GLOBALS["status"]))); }
+function ws_talk_answer_cards($viewer, $id) { return array(array("id" => 5, "status" => $GLOBALS["status"])); }
+function ws_talk_answer_task_cards($viewer, $id) { return array(array("id" => "task:5", "status" => $GLOBALS["status"])); }
+function ws_talk_answer_all_cards($viewer, $id) { return array(); }
+function ws_talk_card_said($card, $answer) { return $card; }
+function ws_talk_twin_lines($viewer, $talk, $id) { return array("here" => false, "lines" => array()); }
+function ws_talk_bulk($cards) { return null; }
+function ws_talk_flow_url($id) { return "flow " . $id; }
+function ws_talk_flow_notes($row) { return array(); }
+function ws_change_new_named($ref, $id) { return false; }
+' . $code . '
+$talk = array("id" => 3); $out = array();
+$press = function ($way, $decision, $now) use ($talk) { $GLOBALS["status"] = $now; $done = $way(array("id" => 1), $talk, 5, $decision); return array($done["ok"] ? $done["card"]["status"] : $done["error"], $done["flow_url"] ?? ""); };
+foreach (array(array("ws_talk_decide", "apply", "pending"), array("ws_talk_decide", "apply", "stale"), array("ws_talk_decide", "dismiss", "applied"), array("ws_talk_decide", "undo", "applied"), array("ws_talk_decide", "undo", "undone"),
+	array("ws_talk_decide", "step", "applied"), array("ws_talk_decide", "open", "applied"), array("ws_talk_task_decide", "open", "pending"), array("ws_talk_task_decide", "dismiss", "accepted"),
+	array("pg_design_ai_talk_decide", "apply", "pending"), array("pg_design_ai_talk_decide", "apply", "dismissed"), array("pg_design_ai_talk_decide", "undo", "applied")) as $one) { $out[] = $press($one[0], $one[1], $one[2]); }
+$refuses = false; $out[] = $press("ws_talk_decide", "open", "applied"); echo json_encode($out);');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$refused = array('Refused.', '');
+	pg_assert_same(array($refused, array('stale', ''), array('applied', ''), $refused, array('undone', ''), $refused, array('applied', '')), array_slice($ran, 0, 7), 'a change');
+	pg_assert_same(array($refused, array('accepted', '')), array_slice($ran, 7, 2), 'a proposed task');
+	pg_assert_same(array($refused, array('dismissed', ''), $refused), array_slice($ran, 9, 3), 'a page design');
+	pg_assert_same(array('applied', 'flow 8'), $ran[12], 'opened as a flow');
 }
 
 function test_assistant_cards_bulk_row()

@@ -400,7 +400,8 @@ function pg_order_return_total_at($order_id, $mode, $states, $return)
  * kept; the order then keeps the capture id, which its refund and
  * cancellation name. A card saved without a payment (saved) leaves none: the
  * id the order kept only matched the message to it, and an order with no
- * transaction gets no payment date (pg_order_checkout_paid_at()). Pure.
+ * transaction gets no payment date (pg_order_checkout_paid_at()). The mark of a
+ * charge without an answer is no payment's id and goes. Pure.
  *
  * @param array $order the orders row
  * @param array $paid  pg_order_complete_from_payment()'s $paid; saved (bool)
@@ -419,6 +420,8 @@ function pg_order_payment_completion_transaction(array $order, array $paid)
 
     if ($transaction_id !== '') {
         $order['transaction_id'] = $transaction_id;
+    } else {
+        $order['transaction_id'] = pg_payment_unanswered_shown($order['transaction_id'] ?? '');
     }
 
     return $order;
@@ -537,7 +540,7 @@ function pg_order_auto_register_none()
  * (an account has it but its address is not proven: the order stays a
  * guest order and no account is opened), 'blocked' (none has it and the
  * address is blocked: the order goes through, no account is opened), 'new'
- * (an account is opened) or '' (no address). Pure.
+ * (an account is opened) or '' (no address, or an erased person's). Pure.
  *
  * @param string   $email_address
  * @param int      $found_user_id the account whose e-mail it is, 0 for none
@@ -550,7 +553,7 @@ function pg_order_auto_register_none()
  */
 function pg_order_auto_register_action($email_address, $found_user_id, $blocked, $verified_at = null)
 {
-    if ((string) $email_address === '') {
+    if (((string) $email_address === '') || pg_privacy_is_person_token($email_address)) {
         return '';
     }
 
@@ -734,6 +737,11 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         if (($lines === array()) || ($charged['subtotal'] !== (int) $order['subtotal'])) {
             return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
         }
+
+        // The account, the contact or the person may be gone since the visitor
+        // left to pay.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+        $order = pg_order_buyer_now($order);
 
         // Read in the language the visitor checked out in: the subject of a
         // store without a checkout page is lang() text, and the receipt is
@@ -1874,6 +1882,13 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
 
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
+
+        // With a piece in the shop the pre-order did not run above; the units
+        // a counter sale fell short of wait for its day all the same.
+        if (($preorder_date === '') && ((string) ($order['type'] ?? '') === 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+            $preorder_date = pg_counter_line_wait_short($product['order_item_id'], $preorder_today);
+        }
 
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
@@ -3300,7 +3315,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
- *               private_folder, private_days, send_to_page
+ *               private_folder, private_days, send_to_page, profile_ended
+ *               (its recurring profile ended and took the access back)
  */
 function pg_order_folder_access_lines($order_id)
 {
@@ -3314,7 +3330,11 @@ function pg_order_folder_access_lines($order_id)
             products.grant_private_access,
             products.private_folder,
             products.private_days,
-            products.send_to_page
+            products.send_to_page,
+            ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_revoke_private_access = '1')) AS profile_ended
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
@@ -3377,7 +3397,9 @@ function pg_order_folder_access_bought_until(array $lines)
 /**
  * What taking back a purchase leaves once the access other purchases still
  * give is counted: the access row is shared, and days another order paid for
- * must stay. The end never moves past the one the row has. Pure.
+ * must stay. The end never moves past the one the row has. When the time
+ * those purchases gave is over too, the row closes with its last day, which
+ * the order's page and My Account name. Pure.
  *
  * @param array  $plan            pg_order_folder_access_revoked()
  * @param string $expiration_date the row's expiration date
@@ -3394,7 +3416,7 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
         return $keep;
     }
 
-    if (($bought === '') || ($bought < (string) $today)) {
+    if ($bought === '') {
         return $plan;
     }
 
@@ -3639,7 +3661,8 @@ function pg_order_folder_access_cancelled(array $order)
 /**
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
- * home page is left as it is. What ended with its subscription stays closed.
+ * home page is left as it is. What ended with its subscription or its
+ * recurring profile stays closed.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3654,7 +3677,7 @@ function pg_order_folder_access_restored(array $order)
     }
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
-        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0)) {
+        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
             continue;
         }
 

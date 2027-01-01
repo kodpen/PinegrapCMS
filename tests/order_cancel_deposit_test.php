@@ -53,7 +53,9 @@ function _order_cancel_deposit(array $order, array $receipts, $sql = '')
 	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL, parent_invoice_id INT, status TEXT, grand_total INT, created_at INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT, amount_base INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT)');
-	$db->exec('CREATE TABLE erp_cash_transactions (id INT, order_id INT, direction TEXT, doc_type TEXT, doc_id INT, currency TEXT, amount INT, amount_base INT)');
+	$db->exec('CREATE TABLE erp_cash_transactions (id INT, order_id INT, direction TEXT, doc_type TEXT, doc_id INT, currency TEXT, amount INT, amount_base INT, doc_date TEXT)');
+	$db->exec('CREATE TABLE currency_rates (id INT, rate_date TEXT, base_code TEXT, currency_code TEXT, rate REAL)');
+	$db->exec("INSERT INTO currency_rates VALUES (1, '2026-12-01', 'USD', 'EUR', 1.20), (2, '2026-12-20', 'USD', 'EUR', 1.15), (3, '2026-12-20', 'GBP', 'EUR', 0.85), (4, '2026-12-20', 'USD', 'JPY', 0.00666667)");
 
 	$order += array('type' => 'web', 'payment_method' => 'Offline Payment', 'paid_at' => 0, 'total' => 154500, 'refunded_amount' => 0, 'gift_card_short' => 0, 'erp_on_account' => 0, 'erp_invoice_id' => 100, 'currency' => 'USD', 'rate' => 1);
 	$db->prepare("INSERT INTO orders VALUES (7, 'cancelled', ?, ?, ?, ?, ?, ?, ?, ?)")->execute(array($order['type'], $order['payment_method'], $order['paid_at'], $order['total'], $order['refunded_amount'], $order['gift_card_short'], $order['erp_on_account'], $order['erp_invoice_id']));
@@ -65,13 +67,13 @@ function _order_cancel_deposit(array $order, array $receipts, $sql = '')
 			$db->prepare("INSERT INTO erp_invoices VALUES (?, 7, 'sales', 'return', 'USD', 1, 100, ?, ?, ?)")->execute(array(300 + $id, $r['status'] ?? 'issued', $r['returned'], $r['at'] ?? 1765000001));
 			continue;
 		}
-		$r += array('settled' => 0, 'other' => 0, 'tied' => false, 'currency' => 'USD', 'base' => $r['amount'], 'undone' => false, 'doc_type' => 'collection');
+		$r += array('settled' => 0, 'other' => 0, 'tied' => false, 'currency' => 'USD', 'base' => $r['amount'], 'undone' => false, 'doc_type' => 'collection', 'day' => '2026-11-01');
 		$db->prepare('INSERT INTO erp_account_transactions VALUES (?, ?, ?)')->execute(array($id, $r['doc_type'], $id));
 		if ($r['doc_type'] === 'collection') {
-			$db->prepare("INSERT INTO erp_cash_transactions VALUES (?, ?, 'in', 'collection', 0, ?, ?, ?)")->execute(array($id, $r['tied'] ? 7 : 0, $r['currency'], $r['amount'], $r['base']));
+			$db->prepare("INSERT INTO erp_cash_transactions VALUES (?, ?, 'in', 'collection', 0, ?, ?, ?, ?)")->execute(array($id, $r['tied'] ? 7 : 0, $r['currency'], $r['amount'], $r['base'], $r['day']));
 		}
 		if ($r['undone']) {
-			$db->prepare("INSERT INTO erp_cash_transactions VALUES (?, 0, 'out', 'cancel', ?, 'USD', ?, ?)")->execute(array(50 + $id, $id, $r['amount'], $r['base']));
+			$db->prepare("INSERT INTO erp_cash_transactions VALUES (?, 0, 'out', 'cancel', ?, 'USD', ?, ?, '')")->execute(array(50 + $id, $id, $r['amount'], $r['base']));
 		}
 		foreach (array(100 => $r['settled'], 200 => $r['other']) as $invoice => $amount) {
 			if ($amount) {
@@ -157,6 +159,32 @@ function test_order_cancel_owes_the_rest_when_no_receipt_names_the_payment()
 	pg_assert_same(null, _order_cancel_deposit(array(), array($before)), 'nothing was paid');
 	pg_assert_same(null, _order_cancel_deposit(array('payment_method' => 'Credit/Debit Card') + $paid, array($before)), 'the payment service has the whole');
 	pg_assert_same(100000, _order_cancel_deposit($paid, array(array('amount' => 100000, 'settled' => 100000), $before)), 'a receipt says it, as before');
+}
+
+// 100.00 EUR charged at 1.20 and paid with 115.00 USD on a day at 1.15 came in
+// whole, as the order's ERP card counts it.
+function test_order_cancel_deposit_in_another_currency_at_its_days_rate()
+{
+	$paid = array('amount' => 11500, 'tied' => true, 'day' => '2026-12-24');
+	$euro = array('currency' => 'EUR', 'rate' => 1.2, 'total' => 10000);
+	$came = pg_order_cancel_received_sql('USD');
+
+	if (_order_cancel_deposit($euro, array($paid), $came) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(10000, _order_cancel_deposit($euro, array($paid), $came));
+	pg_assert_same(5000, _order_cancel_deposit($euro, array(array('amount' => 5750) + $paid), $came), 'half of it');
+	pg_assert_same(9583, _order_cancel_deposit($euro, array(array('day' => '2026-12-05') + $paid), $came), 'the last rate before its day');
+	pg_assert_same(9583, _order_cancel_deposit($euro, array(array('day' => '2026-11-01') + $paid), $came), 'no rate recorded: the invoice\'s');
+	pg_assert_same(11500, _order_cancel_deposit(array('rate' => 1) + $euro, array($paid), $came), 'an invoice booked one to one');
+
+	// Yen: whole ones, and a cent cannot name the last of them.
+	$yen = array('currency' => 'JPY', 'rate' => 0.0075, 'total' => 330000);
+	pg_assert_same(330000, _order_cancel_deposit($yen, array(array('amount' => 2200) + $paid), $came));
+	pg_assert_same(116600, _order_cancel_deposit($yen, array(array('amount' => 777) + $paid), $came), '1,165.50 yen');
+	pg_assert_same(330200, _order_cancel_deposit(array('total' => 330200) + $yen, array(array('amount' => 2201) + $paid), $came), '3,302 yen are 22.01 dollars, which read as 3,301');
 }
 
 // Cancelling the invoice takes the receipt off it and ties it to the order.

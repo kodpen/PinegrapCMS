@@ -379,3 +379,25 @@ function test_form_writer_callers_are_known()
 	// (page_copy_parts.php) give every field the page has; the update's step (2026.11.0.php) only adds.
 	pg_assert_same(array('2026.11.0.php', 'assist_form_new.php', 'assist_page_new.php', 'collection_pages.php', 'custom_form.php', 'designer.php', 'designer_screen.php', 'form_widget_settle.php', 'page_copy_parts.php'), $found, 'callers');
 }
+
+// Taken off with its answers kept, its line left the automatic list; put back
+// later, the list without it is still the automatic one. It counted as
+// somebody's own text, and no mail named this question, or a later one, again.
+function test_form_sync_a_question_put_back_is_in_the_mail_again()
+{
+	$row = function ($id, $name, $rules = null) {
+		return array('id' => $id, 'name' => $name, 'label' => ucfirst($name), 'type' => 'text box', 'wysiwyg' => 0, 'rss_field' => '', 'rules' => $rules);
+	};
+	$write = function ($rules) use ($row) {
+		$field = function ($id, $name) { return array('id' => $id, 'name' => $name, 'label' => ucfirst($name), 'type' => 'text box'); };
+		$input = array('rows' => array($row(1, 'name'), $row(2, 'topic', $rules)), 'answers' => array('2' => 1),
+			'fields' => array($field(1, 'name'), $field(2, 'topic')),
+			'bodies' => array('administrator_email_body' => 'Name: ^^name^^', 'submitter_email_body' => 'Name: ^^name^^'));
+		$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_answers_run.php') . ' ' . escapeshellarg(json_encode($input))), true);
+
+		return implode("\n", preg_grep('/_email_body = /', $out['writes'] ?? array()));
+	};
+
+	pg_assert_same(2, substr_count($write('{"retired":true}'), 'Topic: ^^topic^^'), 'the staff and the sender read it again');
+	pg_assert_same('', $write(null), 'a line somebody deleted stays away');
+}

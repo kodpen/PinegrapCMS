@@ -302,7 +302,9 @@ function erp_invoice_is_shared($invoice)
 
 /**
  * The sales invoice an order stands on, cancelled ones left out: its own, or
- * the one it shares with other orders.
+ * the one it shares with other orders. One of its own that was returned in
+ * full and that the order names no more is left out too: the order was
+ * cancelled and restored (erp_order_returned_invoice_free()).
  *
  * @param int $order_id
  * @return int  Invoice id, or 0
@@ -318,6 +320,9 @@ function erp_invoice_of_order($order_id)
     $live = "direction = 'sales' AND doc_type = 'invoice' AND status <> 'cancelled'";
     $invoice_id = (int) db_value("SELECT id FROM erp_invoices
         WHERE order_id = '" . $order_id . "' AND " . $live . "
+          AND NOT (id <> COALESCE((SELECT o.erp_invoice_id FROM orders o WHERE o.id = '" . $order_id . "'), id)
+            AND grand_total <= (SELECT COALESCE(SUM(back.grand_total), -1) FROM erp_invoices back
+                WHERE back.parent_invoice_id = erp_invoices.id AND back.doc_type = 'return' AND back.status <> 'cancelled'))
         LIMIT 1");
 
     if (($invoice_id > 0) || !erp_invoice_line_orders_ready()) {
@@ -325,7 +330,7 @@ function erp_invoice_of_order($order_id)
     }
 
     return (int) db_value("SELECT id FROM erp_invoices
-        WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND " . $live . "
+        WHERE id IN (SELECT invoice_id FROM erp_invoice_items WHERE order_id = '" . $order_id . "') AND order_id <> '" . $order_id . "' AND " . $live . "
         LIMIT 1");
 }
 
@@ -547,10 +552,8 @@ function erp_invoice_names_order_sql($alias, $order)
  */
 function erp_invoice_line_payable_sql($line)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
-
     return '(' . $line . '.line_total - ' . $line . '.discount_amount + ' . $line . '.tax_total'
-        . (erp_invoice_lines_have_withholding() ? ' - ' . $line . '.withholding_amount' : '') . ')';
+        . (pg_schema_has('erp_invoice_items', 'withholding_amount') ? ' - ' . $line . '.withholding_amount' : '') . ')';
 }
 
 /**
@@ -596,6 +599,30 @@ function erp_invoice_order_returned($invoice_id, $order_id)
           AND d.doc_type = 'return'
           AND d.status <> 'cancelled'
           AND l.order_id = '" . (int) $order_id . "'");
+}
+
+/**
+ * The orders of an invoice whose lines all went back: the returns that stand
+ * give back what the order sold on it. An order of 0.00 gives no money back
+ * and is never among them.
+ *
+ * @param int $invoice_id
+ * @return int[]
+ */
+function erp_invoice_orders_given_back($invoice_id)
+{
+    $sum = "SELECT l.order_id, COALESCE(SUM(" . erp_invoice_line_payable_sql('l') . "), 0) AS amount FROM erp_invoice_items l";
+    $sold = array_column((array) db_items($sum . "
+        WHERE l.invoice_id = '" . (int) $invoice_id . "' AND l.order_id > 0
+        GROUP BY l.order_id"), 'amount', 'order_id');
+    $returned = array_column((array) db_items($sum . "
+        INNER JOIN erp_invoices d ON d.id = l.invoice_id
+        WHERE d.parent_invoice_id = '" . (int) $invoice_id . "' AND d.doc_type = 'return' AND d.status <> 'cancelled' AND l.order_id > 0
+        GROUP BY l.order_id"), 'amount', 'order_id');
+
+    return array_map('intval', array_keys(array_filter($returned, function ($amount, $order_id) use ($sold) {
+        return ((int) $amount > 0) && ((int) $amount >= (int) ($sold[$order_id] ?? 0));
+    }, ARRAY_FILTER_USE_BOTH)));
 }
 
 /**

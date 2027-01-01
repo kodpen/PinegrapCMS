@@ -13,9 +13,9 @@ module: stock_waiting
 - By themselves: `erp_stock_apply_pending()` (purchase invoices, sales returns), `erp_stock_count_apply()`, the product import, `api_inventory_apply()` (Site API), `ws_change_write_stock()`.
 - `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. One announcement follows, when the total is another than before.
 - Opening a location that was closed to sale (`pg_stock_location_set_closed()`, `stock-locations-closed.md`): right after its commit.
-- A cancel's put-back and a refund's (`order-cancel-stock.md`, `order-refund-stock.md`).
+- What a cancel, a refund, a deleted order or a marketplace's drop puts back (`goods-kept-waiting-hunt.md`).
 - A restored order (`pg_order_stock_take_arrived()`, PR #23932): goods that came in while it was cancelled had passed it by.
-- Not: a supplier feed's stock (nothing came in), a deleted order's put-back, a bundle (its components are served), a product just switched to tracked.
+- Not: a supplier feed's stock (nothing came in), a bundle (its components are served), a product just switched to tracked.
 
 ## Which lines wait, for how many units?
 - `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, of a counter sale only pre-orders not handed over, last 90 days (`PG_PICK_WAITING_DAYS`); a line sold on pre-order for a day in them or ahead, or put off to one since, up to 365 days back (`pg_preorder_line_recent_sql()`, read by a shelf count's and Pack's held units too).

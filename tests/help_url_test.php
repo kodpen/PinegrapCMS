@@ -120,6 +120,8 @@ function test_help_url_rows_open_their_own_section()
 		'edit_supplier_feed'            => 'store-automation#supplier-feeds',
 		'view_delivery_problems'        => 'store-automation#delivery-problems',
 		'view_carrier_scorecard'        => 'store-automation#carrier-scorecard',
+		'erp_orders_to_invoice'         => 'erp#order-flow-one-invoice',
+		'add_erp_invoice'               => 'erp#invoice-order',
 		'import_payments'               => 'erp-cont#import-payments',
 		'erp_stock_plan'                => 'erp-cont#stock-planning',
 		'erp_makes'                     => 'erp-cont#makes',
@@ -136,6 +138,30 @@ function test_help_url_rows_open_their_own_section()
 		pg_assert_same('https://pinegrap.com/' . $topic, get_help_url(array('screen' => $screen)), $screen);
 		pg_assert_same('https://pinegrap.com/tr/' . $topic, get_help_url(array('screen' => $screen, 'languageinfo' => 'tr')), $screen . ' in Turkish');
 	}
+}
+
+// The Flows screen opened on an automatic e-mail's recipe names the section
+// about those e-mails; any other address of it takes the table's row.
+function test_help_url_flows_quick_setup_of_an_automatic_mail()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
+
+	foreach (pg_mail_setup_recipes() as $recipe) {
+		$topic = pg_mail_setup_help_topic($recipe);
+
+		pg_assert_same('campaigns#automatic-sends-store-mails', $topic, $recipe);
+		pg_assert_same('https://pinegrap.com/tr/' . $topic, get_help_url(array('screen' => 'workspace_flows', 'topic' => $topic, 'languageinfo' => 'tr')), $recipe);
+	}
+
+	foreach (array('', '1', 'order_shipped', 'no_such_recipe', null, array('cart_left')) as $other) {
+		$topic = pg_mail_setup_help_topic($other);
+
+		pg_assert_same('', $topic, json_encode($other));
+		pg_assert_same('https://pinegrap.com/flows', get_help_url(array('screen' => 'workspace_flows', 'topic' => $topic)), json_encode($other));
+	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_flows.php');
+	pg_assert_contains("'help' => pg_mail_setup_help_topic(\$_GET['quick'] ?? ''),", $source, 'the screen asks for it');
 }
 
 // The same for the screens that pass their own topic: every header the file

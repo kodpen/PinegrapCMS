@@ -68,13 +68,18 @@ function pg_accounting_sync_exchange_paid(array $target, $order_id)
 /**
  * Puts the record back in the queue when its exchange order was cancelled or
  * restored: the driver brings the books to the order's state. An order
- * without such a row (paid by no return, or not booked) is left alone.
+ * without such a row (paid by no return, or not booked) is left alone. The
+ * one call both events make, so the parts the buyer kept of that return are
+ * worked out anew here first (pg_return_kept_exchange_changed()).
  *
  * @param int $order_id
  * @return int rows put back
  */
 function pg_accounting_sync_exchange_changed($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
+    pg_return_kept_exchange_changed($order_id);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
 
     $target = pg_accounting_sync_erp_on() ? null : pg_accounting_sync_target();
@@ -365,6 +370,12 @@ function pg_accounting_sync_refund_return_id(array $refund)
  */
 function pg_accounting_sync_refund_shares(array $refund, array $order)
 {
+    // What a cancellation gave back is the rest of the sale, its tax to the
+    // last cent.
+    if ((string) $refund['refund_type'] === 'cancel') {
+        return pg_accounting_sync_exchange_sale_back($order, (int) $refund['amount_cents']);
+    }
+
     if (pg_accounting_sync_refund_return_id($refund) > 0) {
         $parts = pg_accounting_sync_exchange_parts($order)['refund:' . (int) $refund['id']] ?? array();
 

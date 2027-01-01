@@ -135,6 +135,8 @@ function ws_bulk_sets_order($rows)
  */
 function ws_bulk_sets_untold($plan, &$told)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $told += array('axes' => array(), 'parents' => array());
 
     foreach ($plan['axes'] as $id => $axis) {
@@ -195,6 +197,8 @@ function ws_bulk_sets_prices($matrix)
  */
 function ws_bulk_sets_sample($rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $field = ws_change_types()['variant_set']['create']['variants'];
     $kind = ws_change_types()['variant_set'];
     $told = array();

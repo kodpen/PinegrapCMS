@@ -27,7 +27,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `booking-deposit-*`: 8 files; start at `booking-deposits.md`.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
-- `cart-recovery-*`: 6 files.
+- `cart-recovery-*`: 7 files.
 - `counter-sale-*`: 26 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 7 files.
@@ -36,13 +36,13 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `express-order-*`: 22 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 17 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 19 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-exchange-*`: 6 files.
 - `order-line-*`: 20 files; start at `order-line-overview.md`.
-- `order-preview-*`: 7 files.
+- `order-preview-*`: 9 files.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 37 files; start at `order-returns.md`.
+- `order-returns-*`: 38 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
 - `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.

@@ -1302,6 +1302,7 @@
 - form-widget-pages-completed.md: The update step 11.0.467 that completes the forms of pages showing a form widget: what it adds, when a field stops being required, what it leaves alone, how long it takes [decision: here]
 - form-widget-pages-hunt.md: Bug hunt of one form in a component on forty pages (2026-12-31, #23895): a name given twice, pages that got a form without its fields, a changed kind, swapped names in mails, signatures
 - form-widget-settles-pages.md: A form widget written by any door settles the fields of every page showing it, inside another component too: which doors, the answers question, pages the saver may not edit [decision: here]
+- forms-after-december-hunt.md: Bug hunt of forms on designed pages after late December's changes (2027-01-01, #24038): a footer contact form under an application form, in two languages: fixed, read clean, left
 - forms-counted-hunt.md: Bug hunt of forms counted by name (2026-12-11): shared form name, Submitted Forms and dashboard by name, awaits_reply; fixed, read clean, left
 - frontend-conventions-layers.md: Palette component vs system widget layers and where each is documented, legacy pages as production and yardstick, no dead code in the widget layer, the invariant principles for system widget work. [decision: decisions-made-product.md]
 - general-assembly-hunt.md: Bug hunt of an association's general assembly (2026-12-25, #20724): one answer a member, a saved form sent late, a vote from two devices; what read clean, what a voting module would need
@@ -1805,6 +1806,7 @@
 - studio-assistant-site-fault.md: A fault of the site while Pinegrap AI's Studio request is carried on ends it with "A system error occurred." and the error record's id, never "could not be reached" (SA7b, after #14983)
 - studio-button-busy.md: Page Design Studio buttons that wait for their own request keep the keyboard focus: _sdButtonBusy() instead of disabled, the guard against a second press, where the focus goes when the button is gone
 - studio-fixed-parts-layers.md: What stands over what in the Page Design Studio and its Preview window: the fixed bars, buttons and sheets, what gives way on a phone width, menus in a low window, how it was looked at
+- studio-several-pages-hunt.md: Bug hunt of several pages open in the Page Design Studio, saved and published one by one (2026-12-31): seven fixes, what read clean, what was left
 - style-complete.md: pg_style_complete.js: smart completion in the designer code editors (attributes, CSS values, var(--…) tokens, Bootstrap JS API), no duplicate options, tests
 - style-copy-delete-binned-pages.md: Pages in the Recycle Bin and a style: a design's copy leaves them out, and they do not keep a classic style from going to the bin once the bin holds styles
 - style-fields.md: Smart completion in the designer's panel inputs: pg_style_fields.js (caret part, pick splice), the Attributes rows and Styles panel fields wired to it, when a list opens, how a pick is written

@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $liveform = new liveform('import_users');
 $liveform_view_users = new liveform('view_users');
 $user = validate_user();

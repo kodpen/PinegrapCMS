@@ -72,7 +72,9 @@ function pg_refund_elsewhere_part($paid, $given, $elsewhere, $amount)
  * @param array $order    currency, rate (home units per unit, 0 not known),
  *                        total, refunded
  * @param array $payouts  payments recorded for the order in the ERP: currency,
- *                        amount, amount_base
+ *                        amount, amount_base; rate, as in a receipt and in
+ *                        $refund, is the order's currency's on the day the
+ *                        money moved, the order's own where it is absent
  * @param array $refund   amount, currency, amount_base; payout true when it
  *                        is itself a payment recorded in the ERP, which may
  *                        be the record of a refund the order knows already;
@@ -107,7 +109,8 @@ function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts
         $scale = max($received / (int) $order['total'], (($received > 0) && ($received_base > 0)) ? $order_rate * $received / $received_base : 0.0);
     }
 
-    $in = function ($row) use ($currency, $order, $order_rate, $scale, $received, $received_base) {
+    $slack = 0;
+    $in = function ($row) use ($currency, $order, $order_rate, $scale, $received, $received_base, &$slack) {
         if ((string) $row['currency'] === $currency) {
             return (int) $row['amount'];
         }
@@ -117,7 +120,16 @@ function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts
         }
 
         if ($currency === (string) $order['currency']) {
-            return ($order_rate > 0) ? (int) round((int) $row['amount_base'] / $order_rate) : (int) $row['amount_base'];
+            $rate = ((float) ($row['rate'] ?? 0) > 0) ? (float) $row['rate'] : $order_rate;
+
+            if ($rate <= 0) {
+                return (int) $row['amount_base'];
+            }
+
+            $units = erp_fx_units_of_home($row['amount_base'], $rate, $currency);
+            $slack += $units['slack'];
+
+            return $units['amount'];
         }
 
         return ($received_base > 0) ? (int) round((int) $row['amount_base'] * $received / $received_base) : 0;
@@ -183,7 +195,8 @@ function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts
 
     $part = pg_refund_elsewhere_part($paid, $given, $elsewhere, $amount);
 
-    if ($part <= 0) {
+    // What the rounding of a home cent hides is no money of another invoice.
+    if ($part <= $slack) {
         return $nothing;
     }
 
@@ -234,7 +247,8 @@ function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts
  * @param int   $amount  what the refund gives back of the order's payment
  *                       money (never its gift card part), minor units
  * @param array $payout  a payment recorded in the ERP instead of a refund of
- *                       the order: currency and amount_base; empty for the
+ *                       the order: currency, amount_base and doc_date (absent:
+ *                       today); empty for the
  *                       order's own refunds, which are in its currency
  * @return array amount (0: nothing to ask), currency, invoices, takes
  *               (pg_refund_elsewhere_count())
@@ -269,6 +283,32 @@ function pg_refund_elsewhere_gone($order_id, $made = false)
 function pg_refund_elsewhere_nothing()
 {
     return array('amount' => 0, 'currency' => '', 'invoices' => array(), 'takes' => array());
+}
+
+/**
+ * A receipt with what of it stands on the order's invoice, less what the other
+ * orders of that invoice are worth: that part is taken off the receipt whole,
+ * as if it had been paid apart. Pure.
+ *
+ * @param array $receipt amount, amount_base, own
+ * @param int   $amount  what of it stands on the invoice
+ * @param int   $others  what the other orders are worth and no receipt has
+ *                       paid yet; less by what this one pays of it
+ * @return array the receipt
+ */
+function pg_refund_elsewhere_own_part(array $receipt, $amount, &$others)
+{
+    $theirs = max(0, min((int) $others, (int) $amount));
+    $others -= $theirs;
+
+    if ($theirs > 0) {
+        $receipt['amount_base'] -= (int) round($receipt['amount_base'] * $theirs / $receipt['amount']);
+        $receipt['amount'] -= $theirs;
+    }
+
+    $receipt['own'] += (int) $amount - $theirs;
+
+    return $receipt;
 }
 
 /**
@@ -315,9 +355,13 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
     }
 
     $receipts = array();
+    $money = erp_order_invoice_currency($order, erp_base_currency());
+    $rate_of = function ($date) use ($money) {
+        return erp_fx_day_rate($money['currency'], (string) $date, $money['currency'], (float) $money['rate']);
+    };
 
     foreach ($ties as $tie) {
-        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, c.payment_method, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
+        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, c.doc_date, c.payment_method, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
             FROM erp_cash_transactions c
             INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = c.id
             WHERE c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . " AND " . $tie) as $row) {
@@ -326,6 +370,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
                 'amount' => (int) $row['amount'],
                 'amount_base' => (int) $row['amount_base'],
                 'exchange_rate' => (float) $row['exchange_rate'],
+                'rate' => $rate_of($row['doc_date']),
                 'payment_method' => (string) $row['payment_method'],
                 'own' => 0,
                 'foreign' => !in_array((int) $row['order_id'], array(0, $order_id), true),
@@ -338,6 +383,13 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         return $nothing;
     }
 
+    // Of an invoice of several orders the others' money is none of this one's:
+    // it neither covers this order's refund nor counts as received for it.
+    $others = array_map(function ($invoice) use ($order_id) {
+        return erp_invoice_shares_order($invoice, $order_id)
+            ? (int) $invoice['grand_total'] - erp_invoice_returned_total((int) $invoice['id']) - erp_invoice_order_sold((int) $invoice['id'], $order_id) + erp_invoice_order_returned((int) $invoice['id'], $order_id)
+            : 0;
+    }, array_column($own ? (array) db_items("SELECT id, order_id, grand_total FROM erp_invoices WHERE id IN (" . implode(',', $own) . ")") : array(), null, 'id'));
     $dates = array();
 
     foreach ((array) db_items("SELECT s.id, s.account_txn_id, s.invoice_id, s.amount, s.doc_date, i.full_number
@@ -345,7 +397,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
         ORDER BY s.id DESC") as $row) {
         if (in_array((int) $row['invoice_id'], $own, true)) {
-            $receipts[(int) $row['account_txn_id']]['own'] += (int) $row['amount'];
+            $receipts[(int) $row['account_txn_id']] = pg_refund_elsewhere_own_part($receipts[(int) $row['account_txn_id']], (int) $row['amount'], $others[(int) $row['invoice_id']]);
         } else {
             $dates[(int) $row['id']] = array((string) $row['doc_date'], (int) $row['account_txn_id']);
             $receipts[(int) $row['account_txn_id']]['others'][] = array('settlement' => (int) $row['id'], 'id' => (int) $row['invoice_id'], 'full_number' => (string) $row['full_number'], 'amount' => (int) $row['amount']);
@@ -354,12 +406,10 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
 
     $payouts = array();
 
-    foreach ($linked ? (array) db_items("SELECT c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
+    foreach ($linked ? (array) db_items("SELECT c.amount, c.amount_base, c.currency, c.exchange_rate, c.doc_date FROM erp_cash_transactions c
         WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed) : array() as $row) {
-        $payouts[] = array('currency' => erp_order_flow_money_currency($row), 'amount' => (int) $row['amount'], 'amount_base' => (int) $row['amount_base']);
+        $payouts[] = array('currency' => erp_order_flow_money_currency($row), 'amount' => (int) $row['amount'], 'amount_base' => (int) $row['amount_base'], 'rate' => $rate_of($row['doc_date']));
     }
-
-    $money = erp_order_invoice_currency($order, erp_base_currency());
 
     $found = pg_refund_elsewhere_count(array_values($receipts), array(
         'currency' => $money['currency'],
@@ -373,6 +423,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         'amount' => (int) $amount,
         'currency' => (string) ($payout['currency'] ?? $money['currency']),
         'amount_base' => (int) ($payout['amount_base'] ?? 0),
+        'rate' => $rate_of($payout['doc_date'] ?? date('Y-m-d')),
         'payout' => !empty($payout),
         'gone' => ($gone !== ''),
         'all' => ($gone === 'all') && pg_refund_elsewhere_waits($order),
@@ -416,18 +467,9 @@ function pg_refund_elsewhere_waits(array $order)
  */
 function pg_refund_elsewhere_cancel($order_id)
 {
-    $auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
-    $order = $auto_refund ? db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+    $order = pg_order_cancel_row($order_id);
 
-    if (!is_array($order)) {
-        return pg_refund_elsewhere_nothing();
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-    $plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(pg_order_money_asked($order), $order['refunded_amount'] ?? 0, $order['payment_method'], (string) ($order['transaction_id'] ?? ''),
-        pg_payment_cancel_driver($order), true, isset($order['paid_at']) ? (int) $order['paid_at'] : null, pg_order_card_uncharged($order)), pg_order_exchanged_away($order));
-
-    return pg_refund_elsewhere($order_id, ($plan['action'] === 'void') ? $plan['remaining'] : 0);
+    return (($order === null) ? array() : pg_order_cancel_settle($order)['elsewhere']) + pg_refund_elsewhere_nothing();
 }
 
 /* ---------------------------------------------------------------- the words */

@@ -47,13 +47,13 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
 db('CREATE TABLE orders (id INTEGER, order_number INTEGER, status TEXT, paid_at INTEGER, total INTEGER, gift_card_short INTEGER, erp_invoice_id INTEGER, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT "", follows_order_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER)');
-db('CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, reverses_id INTEGER DEFAULT 0)');
+db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)');
+db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)');
+db('CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, reverses_id INTEGER DEFAULT 0, opening_txn_id INTEGER DEFAULT 0, doc_date TEXT DEFAULT "2026-02-01", created_at INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT)');
 foreach (array(1 => 12000, 2 => 24000, 3 => 41000, 4 => 5000) as $id => $total) {
 	db("INSERT INTO orders (id, order_number, status, paid_at, total, gift_card_short, erp_invoice_id) VALUES ($id, 100$id, 'complete', 0, $total, 0, " . (($id === 4) ? 6 : 5) . ')');
-	db("INSERT INTO erp_invoice_items VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
+	db("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no) VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
 }
 db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (5, 0, 'PGF5', 77000), (6, 4, 'PGF6', 5000)");
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
@@ -168,10 +168,42 @@ function test_erp_shared_invoice_money_a_part_belongs_to_no_order()
 		$out[] = $read();
 		receipt(5, 57000);
 		$out[] = $read();
-		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 2, \'return\', 9000, 5)");
+		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 4, \'return\', 900, 6)");
 		$out[] = array_map("pg_order_erp_returned", array(1, 2, 3, 4));',
-		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 9000, 0, 0)),
-		'each its own total once the invoice is paid; a return is its own order\'s');
+		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 0, 0, 900)),
+		'each its own total once the invoice is paid; the return of an order\'s own invoice is its own');
+}
+
+// A return of the shared invoice holds 0 on its header, as the writer leaves
+// it: its lines name the orders. Order 2 gives goods back before the payment,
+// orders 1 and 3 after it.
+function test_erp_shared_invoice_money_what_went_back_is_the_orders_own()
+{
+	erp_shared_invoice_money_test_check('
+		$back = function ($id, $at, $lines) {
+			$total = 0;
+			foreach ($lines as $n => $line) {
+				db("INSERT INTO erp_invoice_items VALUES ($id, $line[0], $n, $line[1], $line[2], $line[3], 0)");
+				$total += $line[1] - $line[2] + $line[3];
+			}
+			db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id, created_at) VALUES ($id, 0, \'return\', $total, 5, $at)");
+		};
+		$read = function ($of) { return array_map($of, array(1, 2, 3)); };
+		$back(7, 900, array(array(2, 8000, 500, 1500)));
+		$out = array($read("pg_order_erp_returned"));
+		receipt(5, 68000);
+		db("UPDATE erp_invoices SET status = \'paid\' WHERE id = 5");
+		db("UPDATE orders SET paid_at = 1000 WHERE erp_invoice_id = 5");
+		$out[] = $read("pg_order_erp_received");
+		$back(8, 1100, array(array(1, 12000, 0, 0), array(3, 1000, 0, 200)));
+		$out[] = $read("pg_order_erp_returned");
+		$out[] = $read("pg_order_erp_received");
+		db("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 8");
+		$out[] = $read("pg_order_erp_returned");
+		db("UPDATE orders SET paid_at = 0 WHERE id = 2");
+		$out[] = $read("pg_order_erp_received");',
+		array(array(0, 9000, 0), array(12000, 15000, 41000), array(12000, 9000, 1200), array(12000, 15000, 41000), array(0, 9000, 0), array(12000, 15000, 41000)),
+		'the parts come to the receipt of 680.00; what goes back once it is paid had been paid for');
 }
 
 function test_erp_shared_invoice_money_finds_an_invoice_by_one_of_its_orders()
@@ -206,7 +238,8 @@ function test_erp_shared_invoice_money_reminds_of_the_unpaid_orders_alone()
 
 	pg_assert_same(array(77000), $asked(array()));
 	pg_assert_same(array(53000), $asked(array(2 => 1000)), 'one paid through a service');
-	pg_assert_same(array(30000), $asked(array(2 => 1000), 30000), 'never more than is open');
+	pg_assert_same(array(30000), $asked(array(), 30000), 'never more than is open');
+	pg_assert_same(array(6000), $asked(array(2 => 1000), 30000), 'the paid one is off what is open');
 	pg_assert_same(array(), $asked(array(1 => 1, 2 => 1, 3 => 1)), 'all of them paid');
 
 	$cancelled = function ($which) use ($row) {
@@ -219,13 +252,18 @@ function test_erp_shared_invoice_money_counts_a_paid_order_and_its_receipt_once(
 {
 	$day = strtotime('2026-12-10 12:00:00');
 	$off = function ($booked) use ($day) {
-		return erp_overdue_shared_reductions(erp_shared_invoice_money_test_orders(array(2 => $day)), $booked);
+		$orders = erp_shared_invoice_money_test_orders(array(2 => $day));
+		$orders[0]['receipts'] = array_map(function ($row) {
+			return array('receipt' => 1) + $row;
+		}, $booked);
+
+		return erp_overdue_shared_reductions($orders, $booked);
 	};
 
 	pg_assert_same(array(array('date' => '2026-12-10', 'amount' => 24000)), $off(array()));
 	pg_assert_same(array(array('date' => '2026-12-10', 'amount' => 24000), array('date' => '2026-12-12', 'amount' => -24000)),
 		$off(array(array('date' => '2026-12-12', 'amount' => 24000))), 'its receipt takes the place of the payment');
-	pg_assert_same(array(array('date' => '2026-12-10', 'amount' => 14000)), $off(array(array('date' => '2026-12-05', 'amount' => 10000))), 'the larger of the two is off');
+	pg_assert_same(array(array('date' => '2026-12-10', 'amount' => 24000)), $off(array(array('date' => '2026-12-05', 'amount' => 10000))), 'another sum is other money');
 	pg_assert_same(array(array('date' => '2026-12-10', 'amount' => 24000)), $off(array(array('date' => '2026-12-05', 'amount' => 10000, 'returned' => true))), 'goods that went back are no money');
 }
 
@@ -273,6 +311,25 @@ function test_erp_shared_invoice_money_an_order_waits_for_the_receipt_of_its_pay
 	pg_assert_same(array(1), $waits(array(24000, 24000)));
 	pg_assert_same(array(), $waits(array(60000)), 'paid out together');
 }
+
+// The card's note over the database, with the order's own amount on its button.
+function test_erp_shared_invoice_money_the_card_opens_the_receipt_with_the_orders_amount()
+{
+	erp_shared_invoice_money_test_check('
+		define("ERP_ENABLED", true);
+		function erp_can_record_receipt() { return true; }
+		require_once $pg_dir . "/includes/erp/auto_receipt_writer.php";
+		db("UPDATE orders SET paid_at = 1000 WHERE id = 2");
+		$url = function ($id) { preg_match("/href=\\"([^\\"]+)/", erp_auto_receipt_shared_note($id), $found); return html_entity_decode($found[1] ?? ""); };
+		$out = array($url(2), $url(1));
+		receipt(5, 10000);
+		$out[] = ($url(2) !== "");
+		receipt(5, 24000);
+		$out[] = $url(2);',
+		array('add_erp_receipt.php?direction=collection&invoice_id=5&amount=24000&back_order=2', '', true, ''),
+		'only the paid order, until the invoice has a receipt of its amount');
+}
+
 // The order's and the form's screens draw the sentence where the button would
 // be, with the invoice to open for who may see invoices.
 function test_erp_shared_invoice_money_the_screens_say_it_instead_of_the_button()
@@ -405,7 +462,7 @@ PHP
 		array(array(77000, 154000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 77000, 4),
 		array(array(53000, 106000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 53000, 4),
 		array(array(53000, 106000, 0, 'open'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
-		array(array(47000, 94000, 0, 'partial'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
+		array(array(23000, 46000, 0, 'partial'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
 		array(array(0, 0, 0, 'paid'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 0, 4),
 	), 'one of three paid through a service, a receipt beside it, all of them paid; an invoice of one order and a typed one as they were');
 }

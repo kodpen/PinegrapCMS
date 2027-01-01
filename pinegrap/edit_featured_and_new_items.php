@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 

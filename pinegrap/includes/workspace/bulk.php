@@ -1676,12 +1676,7 @@ function ws_bulk_step($change_id)
 
         // What the writer has to say beside a record's change, for the card
         // (change_said.php).
-        foreach (ws_change_said_list(ws_change_notice_lines($done), (array) ($done['kinds'] ?? array())) as $said) {
-            if (count($state['said'] ?? array()) < 10) {
-                $state['said'][] = array('text' => '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said['text']) + $said;
-                $state['said_for'] = (int) $viewer['id'];
-            }
-        }
+        $state = ws_change_said_many($state, (int) $viewer['id'], $done, '<#' . $types[$type]['tag'] . ':' . (int) $id . '>');
     }
 
     if ($own) {

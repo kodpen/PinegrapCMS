@@ -379,6 +379,12 @@ function ws_step_result_data($kind, $config, $done)
         $out[$key] = $value;
     }
 
+    // How much of the sentence is the box's own where it also holds what the
+    // write had to say (ws_step_node_values()): no value of the box.
+    if (isset($done['own'])) {
+        $out['told'] = array('own' => mb_strlen(ws_flow_text($done['own'])));
+    }
+
     return $out;
 }
 
@@ -1497,7 +1503,10 @@ function ws_step_node_values($rows)
             }
         }
 
-        $out[(string) $row['node_id']] = ws_step_box_values(ws_flow_result_text($row['result'] ?? ''), $row, $values);
+        // What a change had to say beside itself is for who reads the run.
+        $text = ws_flow_result_text($row['result'] ?? '');
+        $own = $result['data']['told']['own'] ?? null;
+        $out[(string) $row['node_id']] = ws_step_box_values(is_int($own) ? mb_substr($text, 0, $own) : $text, $row, $values);
     }
 
     return $out;
@@ -2658,6 +2667,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'sms') {
         $done = ws_step_sms_do($action + array_intersect_key($sms_person, array('language' => true)), $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
+        // The e-mail in its place is a reminder too (scheduled.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+        $action['recovery'] = pg_cart_recovery_flow_mail(ws_flow_run_context($run), (int) $run['flow_id'], $config);
         $done = ws_step_whatsapp_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_whatsapp_reference($run['id'], $step['node_id'], $step['pass'] ?? 0), $whatsapp_person);
     } elseif ($kind === 'contact_group') {
         $done = ws_step_contact_group_do($owner, $action, $run);

@@ -188,6 +188,13 @@ function erp_order_flow_state($order_id)
         $invoice = null;
     }
 
+    // Nor is one returned in full an invoice of an order restored since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    $let_go = ((string) $order['status'] === 'cancelled') ? array() : erp_order_invoices_let_go($order_id);
+    if (is_array($invoice) && in_array((int) $invoice['id'], array_map('intval', array_column($let_go, 'id')), true)) {
+        $invoice = null;
+    }
+
     // What of the invoice is this order's, where it stands for others too.
     $share = is_array($invoice) ? erp_invoice_order_share($invoice, $order_id) : null;
 
@@ -309,18 +316,20 @@ function erp_order_flow_state($order_id)
         // operator's call. The contact is offered for editing only when the
         // number is its card's and the account is its own: an order's own
         // number does not follow the card.
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
         $difference = erp_order_tax_number_difference($order);
+
+        // Read in the background (a Workspace assistant) there is no viewer,
+        // and asking who is signed in would end the run.
+        $contact_opens = function ($contact_id) {
+            return !empty($_SESSION['sessionuserid']) && pg_can_open_contact(null, (int) $contact_id);
+        };
 
         if (!empty($difference)) {
             $text = erp_order_tax_number_difference_text($difference,
                 defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true));
 
-            if ($step['action'] === 'invoice') {
-                $step['warn'] = true;
-                $step['reason'] = $text;
-            } else {
-                $step['facts'][] = array('text' => $text);
-            }
+            $step = erp_order_step_warned($step, $text, 'tax_number_differs');
 
             $account_url = 'edit_erp_account.php?id=' . (int) $difference['account_id'];
 
@@ -334,10 +343,17 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Correct the tax number'), 'url' => pg_order_tax_edit_url((int) $order['id']));
             }
 
-            if (!empty($difference['own']) && empty($difference['on_order']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
+            if (!empty($difference['own']) && empty($difference['on_order']) && $contact_opens($difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
         }
+
+        // Another person named on the order than on its customer's card holds
+        // the automatic invoice too, and is said the same way.
+        $other = erp_order_other_person($order);
+        $step = erp_order_other_person_step($step, $other,
+            defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true),
+            !empty($other) && $contact_opens($other['contact_id']));
 
         // The seller's own gaps: the issued PDF is kept as it was, so they
         // are said while the button is still there.
@@ -368,6 +384,9 @@ function erp_order_flow_state($order_id)
         $step['facts'][] = array('text' => $shared['text']);
         $step['links'] = array_merge($step['links'], $shared['links']);
     }
+    $let_go_card = erp_order_let_go_card($let_go);
+    $step['facts'] = array_merge($step['facts'], $let_go_card['facts']);
+    $step['links'] = array_merge($step['links'], $let_go_card['links']);
     $steps['invoice'] = $step;
 
     // ------------------------------------------------------- e-document
@@ -1156,6 +1175,7 @@ function erp_order_flow_money($order, $invoice)
             'worth' => $worth,
             'back' => $cancelled ? $share['total'] : $share['returned'],
             'settled' => $settled,
+            'over' => erp_order_flow_money_over($order_id, $share),
         ), erp_order_flow_money_beside($invoice, $order_id), $currency, $rate_of);
     }
 
@@ -1211,15 +1231,17 @@ function erp_order_flow_money($order, $invoice)
 /**
  * The money of the other orders on an invoice an order shares: receipts of
  * theirs that are not allocated to it, what was paid back to their customers,
- * and what of it was settled another way.
+ * what of it was settled another way, and what each was paid for that came
+ * back since.
  *
  * @param array $invoice
  * @param int   $order_id  the order it is read for, left out
- * @return array receipts, refunds, settled
+ * @return array receipts, refunds, settled, over (rows of over, refunds and
+ *               settled, an order each)
  */
 function erp_order_flow_money_beside($invoice, $order_id)
 {
-    $beside = array('receipts' => array(), 'refunds' => array(), 'settled' => 0);
+    $beside = array('receipts' => array(), 'refunds' => array(), 'settled' => 0, 'over' => array());
 
     foreach (erp_invoice_orders($invoice) as $other_id) {
         if ($other_id === (int) $order_id) {
@@ -1237,22 +1259,42 @@ function erp_order_flow_money_beside($invoice, $order_id)
 
         $beside['receipts'] = array_merge($beside['receipts'], pg_refund_elsewhere_gone($other_id, true)['takes']);
         $beside['refunds'] = array_merge($beside['refunds'], $rows['refunds']);
-        $beside['settled'] += erp_store_credit_posted($other_id)['amount'] + erp_order_exchange_owed_off($other_id, $invoice) + erp_order_exchange_given($other_id);
+        $settled = erp_store_credit_posted($other_id)['amount'] + erp_order_exchange_owed_off($other_id, $invoice) + erp_order_exchange_given($other_id);
+        $beside['settled'] += $settled;
+        $beside['over'][] = array('over' => erp_order_flow_money_over($other_id, erp_invoice_order_share($invoice, $other_id)), 'refunds' => $rows['refunds'], 'settled' => $settled);
     }
 
     return $beside;
 }
 
 /**
+ * What an order on a shared invoice was paid for and gave back since: what
+ * came in for it (pg_order_erp_received()) beyond what it still stands for.
+ * Goods credited before the payment are none of it.
+ *
+ * @param int   $order_id
+ * @param array $share    erp_invoice_order_share()
+ * @return int minor units of the invoice's currency
+ */
+function erp_order_flow_money_over($order_id, array $share)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+
+    return max(0, pg_order_erp_received((int) $order_id) - ((int) $share['total'] - (int) $share['returned']));
+}
+
+/**
  * erp_order_flow_money_count() of an order on an invoice it shares. A receipt
  * pays the invoice and not one of its orders, so the money is counted over all
  * of them, and the order is owed no more than its own lines that came back.
+ * What the others were paid for and gave back is theirs first.
  *
  * @param array    $money     counted with this order's rows alone
  * @param array    $receipts  the invoice's and this order's
  * @param array    $refunds   this order's
  * @param array    $own       worth: the whole invoice's; back: this order's lines given
- *                            back; settled: this order's; invoice currency
+ *                            back; settled: this order's; over: erp_order_flow_money_over();
+ *                            invoice currency
  * @param array    $beside    erp_order_flow_money_beside()
  * @param string   $currency  the invoice's
  * @param callable $rate_of   (code, date) => home units per unit
@@ -1265,7 +1307,18 @@ function erp_order_flow_money_shared(array $money, array $receipts, array $refun
     $all = erp_order_flow_money_count($receipts, array_merge($refunds, $beside['refunds']), $own['worth'], $own['settled'] + $beside['settled'], $currency, $rate_of);
     $alone = erp_order_flow_money_count($receipts, $refunds, $in - $own['back'], $own['settled'], $currency, $rate_of);
 
-    return array('owed' => min($all['owed'], $alone['owed'])) + $all + $money;
+    $owed = min($all['owed'], $alone['owed']);
+
+    // Read in the invoice's currency, so only where the money is in it too.
+    if (($all['currency'] === $currency) && !empty($beside['over'])) {
+        $left = function ($row) use ($currency, $rate_of) {
+            return max(0, (int) $row['over'] - (int) $row['settled'] - erp_fx_money_sum($row['refunds'], $currency, $rate_of)['amount']);
+        };
+        $theirs = array_sum(array_map($left, $beside['over']));
+        $owed = min($owed, max($left(array('over' => $own['over'] ?? 0, 'settled' => $own['settled'], 'refunds' => $refunds)), $all['owed'] - $theirs));
+    }
+
+    return array('owed' => $owed) + $all + $money;
 }
 
 /**
@@ -1468,7 +1521,7 @@ function erp_order_flow_outside_step($step, $outside)
     $step['state'] = 'unavailable';
     $step['title'] = lang('Invoiced outside Pinegrap');
     $step['reason'] = lang('Its invoice was written outside Pinegrap, so it is not waiting for one here.');
-    unset($step['warn']);
+    unset($step['warn'], $step['told']);
     $step['choices'] = array(array(
         'action' => 'invoice_outside_undo',
         'label' => lang('Take the mark back'),

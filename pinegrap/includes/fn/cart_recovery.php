@@ -55,6 +55,9 @@ const PG_CART_RECOVERY_LEFT_HORIZON = 2592000;
  * whose contact is the operator's own: it holds no line the mail would bring
  * back, so the operator gets no mail for a sale left open at the till.
  *
+ * Nor is a cart whose payment had no answer invited to pay again
+ * (includes/fn/payment_unanswered.php).
+ *
  * @param string    $active_sql pg_order_item_active_sql() of order_items ('' before the column exists)
  * @param bool|null $has_type   whether orders.type exists; null asks the schema
  * @return string SQL over the outer query's `orders`
@@ -65,7 +68,8 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
         $has_type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
     }
 
-    return "EXISTS (
+    return "(" . pg_payment_unanswered_none_sql() . "
+            AND EXISTS (
                 SELECT 1
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
@@ -73,7 +77,7 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                     (order_items.order_id = orders.id)
                     AND " . pg_abandoned_order_product_sql() . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
-                LIMIT 1)";
+                LIMIT 1))";
 }
 
 /**
@@ -319,13 +323,13 @@ function pg_cart_recovery_channel($channel)
  * A source type the table accepts, '' for any other.
  *
  * @param string $source_type
- * @return string campaign, template or popup
+ * @return string campaign, template, popup or flow
  */
 function pg_cart_recovery_source_type($source_type)
 {
     $source_type = strtolower(trim((string) $source_type));
 
-    return in_array($source_type, array('campaign', 'template', 'popup'), true) ? $source_type : '';
+    return in_array($source_type, array('campaign', 'template', 'popup', 'flow'), true) ? $source_type : '';
 }
 
 /**
@@ -463,12 +467,18 @@ function pg_cart_recovery_first($sql, array $params)
  * Records one touch of a left cart. The one writer of a touch: a WhatsApp
  * message carrying a single-use key (channel whatsapp, source template,
  * pg_cart_recovery_whatsapp_key_sent()) and an offer a visitor took up on a
- * page (channel page, source popup, the pop-up's id) call it too. A second call for the same order, channel and source writes
- * nothing, so a job that runs twice counts one touch.
+ * page (channel page, source popup, the pop-up's id) call it too. A second
+ * call for the same order, channel and source writes nothing, so a job that
+ * runs twice counts one touch.
+ *
+ * An automation flow's message (source flow, ws_flows.id) is written each
+ * time: a run may remind of one cart more than once and each reminder is a
+ * touch. Its callers (cart_recovery_flow.php) keep it to one a message: they
+ * call after the queue claimed the message and it went out.
  *
  * @param int      $order_id    the incomplete order
  * @param string   $channel     email, whatsapp, sms or page
- * @param string   $source_type campaign, template or popup
+ * @param string   $source_type campaign, template, popup or flow
  * @param int      $source_id   that row's id
  * @param int|null $sent_at     unix time; now when null
  * @return int the touch's id, 0 when nothing was written
@@ -484,7 +494,7 @@ function pg_cart_recovery_touch($order_id, $channel, $source_type, $source_id, $
 
     $params = array((string) $args['order_id'], $args['channel'], $args['source_type'], (string) $args['source_id']);
 
-    $existing = (int) pg_cart_recovery_first(
+    $existing = ($args['source_type'] === 'flow') ? 0 : (int) pg_cart_recovery_first(
         "SELECT id FROM cart_recovery_touch
         WHERE (order_id = ?) AND (channel = ?) AND (source_type = ?) AND (source_id = ?)
         LIMIT 1", $params);

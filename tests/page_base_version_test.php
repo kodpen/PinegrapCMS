@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_save_pages.php');
+
 function page_base_version_test_tree($text, $props = array())
 {
 	return json_encode(array(
@@ -314,4 +316,23 @@ function test_page_base_settings_ai_mark_follows_the_text()
 	$merged = pg_page_base_settings_merge($posted, $base, $stored);
 
 	pg_assert_same(array('page_meta_description'), $merged['page']['ai_fields']);
+}
+
+// A page the save was told to leave as it is, written all the same because
+// the design-wide body classes move onto every page: its settings are the
+// stored ones, not the ones that wait in the tab, and it is not renamed.
+function test_page_base_settings_of_a_page_left_as_stored()
+{
+	$stored = page_base_version_test_settings(array('page_home' => 1, 'ai_fields' => array('page_title')));
+	$tab = page_base_version_test_settings(array('page_name' => 'offer-new', 'page_title' => 'Waiting', 'page_draft' => 1, 'page_publish_at' => '2027-01-01T10:00',
+		'page_home' => 0, 'page_name_redirect' => 1)) + array('key' => 'p5', 'page_id' => 5);
+	$got = pg_page_base_settings_stored($tab, $stored);
+
+	pg_assert_same($stored + array('key' => 'p5', 'page_id' => 5), array_intersect_key($got, $stored) + array('key' => $got['key'], 'page_id' => $got['page_id']));
+	pg_assert_true(!isset($got['page_name_redirect']), 'no rename is written');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains('pg_page_base_settings_stored($pages[$pi], $left_stored[$upid])', $screen, 'the save asks it');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("if (p && typeof m.publish_at !== 'undefined' && !_pgSaveHold[p.key]) {", $js, 'the times chosen in a held tab stay');
 }

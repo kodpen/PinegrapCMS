@@ -22,6 +22,7 @@ require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_home.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 $liveform = new liveform('edit_page');
 

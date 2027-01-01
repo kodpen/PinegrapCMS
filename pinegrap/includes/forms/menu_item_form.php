@@ -38,6 +38,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_menu_item_form_cards($liveform, $form = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $form = array_merge(array('parent_id_options' => '', 'extra' => '', 'menu_name' => '', 'menu_url' => '', 'status' => ''), $form);
 
     $link_target_options =

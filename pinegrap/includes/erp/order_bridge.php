@@ -1865,6 +1865,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // The receipt the payment wrote before there was an invoice.
     erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
 
+    // The money of an invoice returned in full before the order was restored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    erp_order_let_go_money_move($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 
@@ -1887,8 +1891,9 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
  * still empty (erp_waybill_write_back()).
  *
  * An order has one invoice and a note for each address, so every open note
- * takes it. A note written before the invoice names none, or an invoice since
- * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
+ * takes it. A note written before the invoice names none, an invoice since
+ * cancelled (erp_order_flow_waybill_takes_invoice()), or one the restored
+ * order let go of (erp_order_invoices_let_go()). Done by the invoice
  * writer, so every way an order is invoiced - the order screen's card,
  * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
@@ -1904,6 +1909,11 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         return array();
     }
 
+    if (!function_exists('erp_order_invoices_let_go')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    }
+
+    $let_go = array_map('intval', array_column(erp_order_invoices_let_go($order_id), 'id'));
     $written_back = array();
 
     foreach ((array) db_items("SELECT id, invoice_id FROM erp_waybills
@@ -1912,7 +1922,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         $old_invoice_id = (int) $waybill['invoice_id'];
         $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
 
-        if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+        if (!in_array($old_invoice_id, $let_go, true) && !erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
             continue;
         }
 
@@ -1967,8 +1977,10 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
  * the checkout writes a number typed later to the card, while the account,
  * and so the invoice and its e-document, keeps the one it was opened with.
  * Which of the two is right is the operator's to say, on the order screen.
- * It is the last word, so an order the store would not invoice anyway, or
- * not yet, says that first.
+ * So is an order that names another person than its customer's card
+ * (erp_order_other_person()): the invoice would go to somebody the order does
+ * not name. These two are the last word, so an order the store would not
+ * invoice anyway, or not yet, says that first.
  *
  * @param string $setting           ERP_AUTO_INVOICE_ON
  * @param string $trigger           What just happened: 'order_paid' | 'order_shipped'
@@ -1984,13 +1996,15 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
  *                                  tax_number_only is on
  * @param bool   $tax_number_differs  The order goes by a tax number the account does not hold
  *                                    (erp_order_tax_number_difference())
+ * @param bool   $other_person        The order names another person than the customer whose
+ *                                    account it goes to (erp_order_other_person())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
  *                 invoiced | invoiced_outside | sent_again | before_books |
  *                 cancelled_before | below_minimum | no_tax_number | unpaid |
- *                 tax_number_differs
+ *                 tax_number_differs | other_person
  */
-function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, $filters = array(), $buyer_tax_number = '', $tax_number_differs = false)
+function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, $filters = array(), $buyer_tax_number = '', $tax_number_differs = false, $other_person = false)
 {
     $setting = (string) $setting;
 
@@ -2050,8 +2064,9 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
     }
 
     // An account without a number under a card that names one is the
-    // difference below, not a buyer without a number.
-    if (!empty($filters['tax_number_only']) && !$tax_number_differs) {
+    // difference below, not a buyer without a number; an order that names
+    // another person waits whatever the number.
+    if (!empty($filters['tax_number_only']) && !$tax_number_differs && !$other_person) {
         $number = preg_replace('/\s+/u', '', (string) $buyer_tax_number);
 
         if (($number === '') || ($number === '11111111111')) {
@@ -2076,7 +2091,7 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
         return 'tax_number_differs';
     }
 
-    return '';
+    return $other_person ? 'other_person' : '';
 }
 
 /**
@@ -2269,7 +2284,9 @@ function erp_auto_invoice_tax_number_reason()
  * waits there with its reason, and the panel bell says which order and why
  * (erp_alert_auto_invoice_refused()). An order that goes by a tax number
  * the account does not hold is held the same way, its answer skipped
- * 'tax_number_differs' with the reason set (erp_order_tax_number_difference()).
+ * 'tax_number_differs' with the reason set (erp_order_tax_number_difference()),
+ * and so is one that names another person than its customer's card, skipped
+ * 'other_person' (erp_order_other_person()).
  * The e-document is not sent from here: making it official stays the order
  * screen's next step.
  *
@@ -2286,6 +2303,7 @@ function erp_auto_invoice_tax_number_reason()
 function erp_auto_invoice_for_order($order_id, $trigger)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
 
     $order_id = (int) $order_id;
     $trigger = (string) $trigger;
@@ -2308,14 +2326,22 @@ function erp_auto_invoice_for_order($order_id, $trigger)
         is_array($last) ? (string) $last['status'] : '',
         $filters,
         $filters['tax_number_only'] ? erp_auto_invoice_buyer_tax_number($order) : '',
-        !empty(erp_order_tax_number_difference($order))
+        !empty(erp_order_tax_number_difference($order)),
+        !empty(erp_order_other_person($order))
     );
 
     // Held for the operator: said in the log and on the bell, which name
-    // neither number; the order screen shows both.
+    // neither number and no person; the order screen shows them.
     if ($answer['skipped'] === 'tax_number_differs') {
         $answer['error'] = erp_auto_invoice_tax_number_reason();
         $answer['error_key'] = erp_notice_key('tax_number_differs');
+
+        return erp_auto_invoice_refuse($answer, $order);
+    }
+
+    if ($answer['skipped'] === 'other_person') {
+        $answer['error_key'] = erp_notice_key('other_person');
+        $answer['error'] = erp_notice_text($answer['error_key']);
 
         return erp_auto_invoice_refuse($answer, $order);
     }

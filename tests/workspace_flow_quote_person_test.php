@@ -52,6 +52,7 @@ function workspace_flow_quote_person_test_person($function, $world = array(), $m
 			. ' function erp_quote_mail_defaults($quote) { return array("to" => world("to"), "subject" => "", "message" => ""); }'
 			. ' function erp_quote_document_source($quote) { return array("invoice" => array("live_phone" => world("phone"), "live_country_code" => world("country"))); }'
 			. ' function erp_account($id) { return ($id === 8) ? array("id" => 8, "contact_id" => world("contact_id")) : null; }'
+			. ' function pg_contact_of_account($id) { return (($id === 8) && world("theirs")) ? world("contact_id") : 0; }'
 			. ' function erp_account_language($id) { return ($id === 8) ? world("language") : ""; }';
 
 		foreach (array('ws_flow_quote_person', 'ws_flow_quote_marketing_line', 'ws_flow_mail_person', 'ws_step_sms_person', 'ws_step_whatsapp_person') as $name) {
@@ -69,6 +70,7 @@ function workspace_flow_quote_person_test_person($function, $world = array(), $m
 		'phone'      => '0532 111 22 33',
 		'country'    => 'TR',
 		'contact_id' => 5,
+		'theirs'     => true,
 		'contact'    => 5,
 		'language'   => '',
 	);
@@ -99,6 +101,15 @@ function test_workspace_flow_quote_person_address_is_the_quotes_own_mails()
 	// The screen's e-mail card, its API route and the box ask one function.
 	pg_assert_contains("erp_quote_mail_defaults(\$quote)['to']", pg_test_function_source('ws_flow_quote_person'));
 	pg_assert_contains('erp_quote_mail_defaults(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php'));
+}
+
+// Whose the account is, is asked of the account: its day alone would leave out
+// the contact staff linked to an older one.
+function test_workspace_flow_quote_person_contact_is_the_accounts()
+{
+	pg_assert_same(5, workspace_flow_quote_person_test_person('ws_flow_mail_person')['contact_id']);
+	pg_assert_same(0, workspace_flow_quote_person_test_person('ws_flow_mail_person', array('theirs' => false))['contact_id'], 'an account that is not the contact\'s');
+	pg_assert_contains('pg_contact_of_account(', pg_test_function_source('ws_flow_quote_person'));
 }
 
 function test_workspace_flow_quote_person_phone_is_the_quotes_own()

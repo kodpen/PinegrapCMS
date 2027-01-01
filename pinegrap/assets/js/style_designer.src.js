@@ -3549,7 +3549,7 @@ const StyleDesigner = (function () {
                 _cfSwitch('sd-cf-required', _cfHasAttr(lead, 'required'), _sdT('Required field')) +
                 _cfSwitch('sd-cf-office', !!rec.office_use_only, _sdT('Hide from the visitor (staff only)')) +
                 (rec.office_use_only
-                    ? _cfHint(_sdT('Staff who open the page in edit mode see and fill this; on a visitor\'s submission the field\'s default value is saved (Input → Value).'))
+                    ? _cfHint(_sdT('Staff see and fill this on the submission in the panel; a visitor\'s submission is saved with the field\'s default value (Input → Value).'))
                     : '') +
                 '</div></div>';
 
@@ -96258,7 +96258,7 @@ const StyleDesigner = (function () {
         };
         h.drawPage = function (p) {
             if (p.key === _activeKey) render();
-            else _pgTabsRender();
+            else { _sdEditableInvalidate(); _pgTabsRender(); }
         };
         return h;
     }
@@ -102984,7 +102984,8 @@ const StyleDesigner = (function () {
     function _pgDraftSaveTip(p, note) {
         var text = note ? _sdT('Saves the design.') + ' ' + note
                  : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
-                                         : _sdT('Saves the design. This page stays a draft, off the site.'));
+                 : (_pgScheduleDue(p) ? _sdT('Saves the design. The publish time of this page has passed: it goes on the site with this save.')
+                                      : _sdT('Saves the design. This page stays a draft, off the site.')));
         return _pgDesignOnSite() ? text + ' ' + _sdT('Changed pages on the site wait for Publish; the design\'s styles go on the site at once.') : text;
     }
     // What a draft's save did: `pages` a page went on the site with it (one
@@ -107481,9 +107482,14 @@ const StyleDesigner = (function () {
     function _pgPageUnchanged(p, t, vr) {
         if (!(p.page_id > 0) || p.pickedPending) return false;
         if (vr && vr.orphaned && vr.orphaned.length) return false;
-        if (_pgPageDirty(p)) return false;
+        return !_pgPageDirty(p) && !_pgShowsChangedShared(t);
+    }
+
+    // Whether a tree shows a shared component waiting to be flushed, nested
+    // ones included.
+    function _pgShowsChangedShared(t) {
         var dirty = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; });
-        if (!dirty.length) return true;
+        if (!dirty.length) return false;
         var todo = {}, seen = {};
         collectSharedIds(t, todo);
         for (var guard = 0; guard < 16; guard++) {
@@ -107491,14 +107497,14 @@ const StyleDesigner = (function () {
             if (!ids.length) break;
             var next = {};
             for (var i = 0; i < ids.length; i++) {
-                if (_sharedDirty[ids[i]]) return false;
+                if (_sharedDirty[ids[i]]) return true;
                 seen[ids[i]] = true;
                 var c = _sharedCache[ids[i]];
                 if (c && c.tree) collectSharedIds(c.tree, next);
             }
             todo = next;
         }
-        return true;
+        return false;
     }
 
     // ── Serialise for save ────────────────────────────────────────────────
@@ -107612,7 +107618,7 @@ const StyleDesigner = (function () {
                 }
                 // The times as the server left them: one that had come was
                 // carried out by the save and cleared.
-                if (p && typeof m.publish_at !== 'undefined') {
+                if (p && typeof m.publish_at !== 'undefined' && !_pgSaveHold[p.key]) {
                     p.page_publish_at   = m.publish_at || '';
                     p.page_unpublish_at = m.unpublish_at || '';
                 }
@@ -108704,9 +108710,14 @@ const StyleDesigner = (function () {
                 onSuccess: function (data) {
                     var ok = applied(data);
                     var rest = marked.filter(function (r) { return ok.indexOf(r) < 0; });
-                    // Saved, so the page is clean again with the state the
-                    // site actually has.
-                    if (rest.length) unmark(rest, true);
+                    // Saved in another state: the page is clean again with
+                    // the one the site actually has. Refused: only the
+                    // state goes back, its changes are still unsaved.
+                    var refused = _pgSaveRefused(data, rest.map(function (r) { return r.key; }));
+                    var isRefused = function (r) { return refused.indexOf(r.key) !== -1; };
+                    var saved = rest.filter(function (r) { return !isRefused(r); });
+                    if (saved.length) unmark(saved, true);
+                    if (refused.length) unmark(rest.filter(isRefused), false);
                 },
                 onError: function () { unmark(marked, false); report(null); }
             });
@@ -108855,6 +108866,11 @@ const StyleDesigner = (function () {
     function _pgScheduleAhead(v) {
         return _pgScheduleReady() && typeof v === 'string' && v.length >= 16 && v.slice(0, 16) > _pgScheduleSiteNow();
     }
+    // A draft whose publish time has come: the save that writes it puts it
+    // on the site (pg_page_schedule_plan()).
+    function _pgScheduleDue(p) {
+        return _pgScheduleReady() && !!p.page_draft && !!p.page_publish_at && !_pgScheduleAhead(p.page_publish_at);
+    }
 
     // A time for a badge's title: the wall clock it names, in the site's date
     // order and clock.
@@ -108953,8 +108969,9 @@ const StyleDesigner = (function () {
                 key: p.key,
                 // A page whose draft switch was turned counts as one of the
                 // site either way: writing it takes it off or puts it on. A
-                // running experiment's variant is a draft visitors see.
-                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p)),
+                // running experiment's variant is a draft visitors see, and
+                // a draft whose publish time has come is published by a save.
+                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p) || _pgScheduleDue(p)),
                 stored: p.page_id > 0 && !p.pickedPending,
                 changed: changed,
                 locked: p.access === 'locked'
@@ -109164,9 +109181,14 @@ const StyleDesigner = (function () {
                 // Its visitors see a save at once: the sheet offers the
                 // change of a variant whose experiment runs.
                 running: state === 'held' && _pgVariantRunning(p),
+                // A save that writes this draft puts it on the site.
+                due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
+                // A shared component it shows changed: alone ('only') or
+                // beside changes of the page's own ('too').
+                shared: (p.page_id > 0 && _pgShowsChangedShared(t)) ? (_pgPageDirty(p) ? 'too' : 'only') : '',
                 // The switches of a form turned on it, named on the row.
                 switches: _swTurnedNames(p),
                 // Never saved: the sheet's chip says "New page".
@@ -109287,6 +109309,9 @@ const StyleDesigner = (function () {
         }
         var bridge = {
             rows: _pgPublishRows,
+            // Whether the design's styles or settings changed: they are
+            // saved with every Publish, whatever pages are ticked.
+            design: function () { return !!(_design && _design.styleId) && _styleBaseline !== null && _pgStyleJSON() !== _pgStyleStart(); },
             reopen: opts.reopen || '',
             publish: function (keys, hold, report, reasons, checks) {
                 // The reasons ride on the pages for this one save only: a
@@ -109412,6 +109437,9 @@ const StyleDesigner = (function () {
         if (p.undoStack.length > 50) p.undoStack.shift();
         p.redoStack = [];
         fn(p.tree);
+        // Changed in place: the kept "nothing to save" answer of the page
+        // (_pgDirtyMemo) no longer holds.
+        _sdEditableInvalidate();
         return true;
     }
 

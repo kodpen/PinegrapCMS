@@ -245,6 +245,151 @@ function pg_return_kept_after_refund(array $amounts, array $values, array $store
 }
 
 /**
+ * What the kept parts of a return take off once what its exchange order takes
+ * of it changed: no more than that leaves out. A line of which a part came
+ * back and was settled since keeps its amounts, as that part gave what they
+ * said then. Pure.
+ *
+ * @param array $natural  order item id => product id => amount, what the kept
+ *                        units come to (pg_return_kept_amounts())
+ * @param array $stored   order item id => product id => amount, as they stand
+ * @param int[] $settled  the lines (order item ids) that keep their amounts
+ * @param int   $left_out what the exchange order and the refund leave out of
+ *                        the return's worth, minor units
+ * @param int   $step     the currency's smallest unit in hundredths
+ * @return array order item id => product id => amount, only what changes
+ */
+function pg_return_kept_anew(array $natural, array $stored, array $settled, $left_out, $step = 1)
+{
+    $changed = array();
+
+    foreach (array_intersect_key($stored, array_fill_keys($settled, true)) as $amounts) {
+        $left_out -= array_sum($amounts);
+    }
+
+    foreach (array_diff_key($natural, array_fill_keys($settled, true)) as $item_id => $amounts) {
+        $most = max(0, (int) $left_out);
+        $amounts = (array_sum($amounts) > $most) ? pg_tax_spread($most, $amounts, $step) : $amounts;
+        $left_out -= array_sum($amounts);
+
+        if ($amounts != ($stored[$item_id] ?? array())) {
+            $changed[$item_id] = $amounts;
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * An exchange order was cancelled or restored: the parts the buyer kept of
+ * the return that paid it are worth what the order leaves of the return now.
+ * Made before the goods came back, the order had taken their part as well;
+ * cancelled, the return would give that part back though the buyer has it.
+ * A return whose return invoice stands gives what that paper credits.
+ *
+ * @param int $order_id the exchange order
+ * @return int returns whose amounts changed
+ */
+function pg_return_kept_exchange_changed($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_return_stock_parts_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return 0;
+    }
+
+    $count = 0;
+
+    foreach ((array) db_values("SELECT DISTINCT order_returns.id FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
+        WHERE (order_returns.exchange_order_id = '" . (int) $order_id . "') AND (order_return_items.quantity > 0)
+            AND (order_return_item_parts.kept_quantity > 0)") as $return_id) {
+        $changed = pg_return_kept_of_exchange((int) $return_id)['changed'];
+
+        foreach ($changed as $item_id => $amounts) {
+            foreach ($amounts as $product_id => $amount) {
+                db("UPDATE order_return_item_parts
+                    INNER JOIN order_return_items ON order_return_items.id = order_return_item_parts.return_item_id
+                    SET order_return_item_parts.kept_amount = '" . (int) $amount . "'
+                    WHERE (order_return_items.return_id = '" . (int) $return_id . "') AND (order_return_items.order_item_id = '" . (int) $item_id . "')
+                        AND (order_return_item_parts.product_id = '" . (int) $product_id . "')");
+            }
+        }
+
+        if ($changed) {
+            db("UPDATE order_returns SET id = id" . pg_return_touch_sql() . " WHERE id = '" . (int) $return_id . "'");
+            $count++;
+        }
+    }
+
+    return $count;
+}
+
+/**
+ * What an exchange order leaves the kept parts of the return that paid it.
+ *
+ * @param int $return_id
+ * @return array changed (pg_return_kept_anew()), worth (what the returned
+ *               sets come to), later (what kept parts that came back since
+ *               gave of it)
+ */
+function pg_return_kept_of_exchange($return_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    $none = array('changed' => array(), 'worth' => 0, 'later' => 0);
+    $return = pg_return_load((int) $return_id);
+    $order = $return ? db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'") : null;
+
+    if (!$order) {
+        return $none;
+    }
+
+    $figures = pg_return_refund_figures((int) $return['id'], pg_order_in_move($order), pg_return_refund_quantities($return));
+
+    if ($figures['credited'] !== null) {
+        return $none;
+    }
+
+    $natural = array();
+    $stored = array();
+    $settled = array();
+    $later = 0;
+    $states = pg_return_later_of_order((int) $order['id']);
+
+    foreach (pg_return_stock_part_rows(array($return['id']))[(int) $return['id']] ?? array() as $item_id => $parts) {
+        if (array_sum(array_column($parts, 'kept_quantity')) <= 0) {
+            continue;
+        }
+
+        foreach (pg_return_kept_part_prices($item_id, array_keys($parts)) as $product_id => $price) {
+            $parts[$product_id] += $price;
+        }
+
+        $natural[$item_id] = pg_return_kept_amounts($figures['worth']((int) $item_id), $parts, $figures['step']);
+        $stored[$item_id] = array_map('intval', array_column($parts, 'kept_amount', 'product_id'));
+
+        foreach (array_intersect_key($states[$item_id] ?? array(), $parts) as $state) {
+            foreach ($state['later'] as $later_id => $one) {
+                if (($one['refunded_at'] > 0) && ($one['paid'] > 0)) {
+                    $settled[] = $item_id;
+                    $later += pg_return_later_worth($state, $later_id, $figures['step']);
+                }
+            }
+        }
+    }
+
+    $given = (((int) ($return['refunded_at'] ?? 0) > 0) ? (int) ($return['refund_amount'] ?? 0) : 0)
+        + pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
+
+    return array(
+        'changed' => pg_return_kept_anew($natural, $stored, array_unique($settled), (int) $figures['estimate'] - $given, $figures['step']),
+        'worth'   => (int) $figures['estimate'],
+        'later'   => $later,
+    );
+}
+
+/**
  * Returned sets whose buyer kept something, as pieces of their order lines:
  * those of the order's refunded returns, the oldest refund first, or of one
  * return alone. A kept part that came back since is still one of them: what it
