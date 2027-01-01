@@ -99,7 +99,7 @@ function pg_booking_deposit_orders(array $ids)
     $orders = array();
 
     foreach ((array) db_items("SELECT orders." . implode(', orders.', $columns) . ",
-            " . pg_order_gift_card_redeemed_sql() . " AS gift_card_redeemed,
+            " . pg_order_gift_card_came_sql('orders.id', pg_schema_has('order_refunds', 'refund_type')) . " AS gift_card_redeemed,
             " . pg_order_gift_card_owed_sql('orders.id', pg_schema_has('order_refunds', 'refund_type')) . " AS gift_card_owed
         FROM orders WHERE orders.id IN (" . implode(',', $ids) . ")") as $order) {
         $back = pg_booking_deposit_back($order);

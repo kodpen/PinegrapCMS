@@ -57,6 +57,12 @@ function _order_cancel_deposit(array $order, array $receipts, $sql = '')
 	$db->exec('CREATE TABLE currency_rates (id INT, rate_date TEXT, base_code TEXT, currency_code TEXT, rate REAL)');
 	$db->exec("INSERT INTO currency_rates VALUES (1, '2026-12-01', 'USD', 'EUR', 1.20), (2, '2026-12-20', 'USD', 'EUR', 1.15), (3, '2026-12-20', 'GBP', 'EUR', 0.85), (4, '2026-12-20', 'USD', 'JPY', 0.00666667)");
 
+	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, notes TEXT)');
+
+	if (isset($order['rest'])) {
+		$db->prepare("INSERT INTO order_refunds VALUES (7, 0, 'gift_card_rest_paid', ?)")->execute(array(pg_order_gift_card_rest_note($order['rest'])));
+	}
+
 	$order += array('type' => 'web', 'payment_method' => 'Offline Payment', 'paid_at' => 0, 'total' => 154500, 'refunded_amount' => 0, 'gift_card_short' => 0, 'erp_on_account' => 0, 'erp_invoice_id' => 100, 'currency' => 'USD', 'rate' => 1);
 	$db->prepare("INSERT INTO orders VALUES (7, 'cancelled', ?, ?, ?, ?, ?, ?, ?, ?)")->execute(array($order['type'], $order['payment_method'], $order['paid_at'], $order['total'], $order['refunded_amount'], $order['gift_card_short'], $order['erp_on_account'], $order['erp_invoice_id']));
 	$db->prepare("INSERT INTO erp_invoices VALUES (100, 7, 'sales', 'invoice', ?, ?, 0, 'issued', 154500, 1), (101, 7, 'sales', 'return', 'USD', 1, 0, 'issued', 0, 1), (200, 8, 'sales', 'invoice', 'USD', 1, 0, 'issued', 0, 1)")->execute(array($order['currency'], $order['rate']));
@@ -238,7 +244,7 @@ function test_order_cancel_deposit_moved_to_another_sale_is_not_owed()
 
 function test_order_cancel_deposit_is_at_most_what_was_asked()
 {
-	$least = 'LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ')';
+	$least = pg_order_cancel_came_sql();
 	$over = array(array('amount' => 170000, 'settled' => 170000));
 
 	if (_order_cancel_deposit(array(), $over, $least) === false) {
@@ -249,9 +255,17 @@ function test_order_cancel_deposit_is_at_most_what_was_asked()
 	pg_assert_same(154500, _order_cancel_deposit(array(), $over, $least));
 	pg_assert_same(164500, _order_cancel_deposit(array('gift_card_short' => 10000), $over, $least), 'the part the gift cards left short is asked too');
 	pg_assert_same(null, _order_cancel_deposit(array(), array(), $least), 'no receipt: paid_at decides');
+
+	// A payment made in the gift cards' place is owed back with theirs, so its
+	// receipt is no money of the transfer that has not arrived.
+	$rest = array(array('amount' => 21653, 'settled' => 21653));
+	pg_assert_same(0, _order_cancel_deposit(array('rest' => 21653), $rest, $least), 'the receipt is of that payment alone');
+	pg_assert_same(10000, _order_cancel_deposit(array('rest' => 21653), array(array('amount' => 31653, 'settled' => 31653)), $least), 'and a deposit beside it');
+	pg_assert_same(154500, _order_cancel_deposit(array('rest' => 21653), array(array('amount' => 176153, 'settled' => 176153)), $least), 'both paid in full');
+	pg_assert_same(154500, _order_cancel_deposit(array('rest' => 21653, 'paid_at' => 1765000000), array(array('amount' => 176153, 'settled' => 176153)), $least), 'and the transfer marked');
 	pg_assert_contains('$came = pg_order_cancel_received($order)', pg_test_function_source('pg_order_cancel_refund_owed'));
-	pg_assert_contains("'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql()", pg_test_function_source('pg_order_cancel_refund_owed_sql'), 'the sums read the same');
-	pg_assert_contains('LEAST(', pg_test_function_source('pg_order_cancel_received'));
+	pg_assert_contains("'COALESCE(GREATEST(0, ' . pg_order_cancel_came_sql()", pg_test_function_source('pg_order_cancel_refund_owed_sql'), 'the sums read the same');
+	pg_assert_contains('pg_order_cancel_came_sql()', pg_test_function_source('pg_order_cancel_received'));
 }
 
 function test_order_cancel_deposit_plan_leaves_it_to_staff()

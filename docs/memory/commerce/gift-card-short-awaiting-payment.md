@@ -20,12 +20,12 @@ module: ecommerce, order_completion
 - The ERP invoice's payment date still follows `paid_at` (`pg_invoice_order_form_created_notice()` reads `pg_order_payment_not_arrived()`).
 
 ## How does the wait end?
-- Payment Received on the order screen, and Record an offline payment on a form record, call `pg_order_record_payment()`. One press records one payment, the one `pg_order_record_payment_plan()` (pure) names: the shortfall first. The Site API names the part (`api/api-order-payment-and-refund.md`).
-- The shortfall: `pg_order_gift_card_short_paid()` sets the column to 0 (over the amount read) and moves `last_modified_timestamp`, logs "Order (#n): the payment of X the gift cards did not cover was recorded." and runs `pg_order_paid_steps()` when `paid_at` is set. `paid_at` stays.
-- A transfer or pending payment of the same order still waits; a second press records it (`pg_order_mark_paid()`).
+- Payment Received on the order screen, and Record an offline payment on a form record, call `pg_order_record_payment()`. One press records one payment (`pg_order_record_payment_plan()`): the shortfall first. The Site API names the part (`api/api-order-payment-and-refund.md`).
+- The shortfall: `pg_order_gift_card_short_paid()` sets the column to 0, moves `last_modified_timestamp`, keeps the amount, which a cancel and a return owe back (`gift-card-rest-paid-record.md`), logs "Order (#n): the payment of X the gift cards did not cover was recorded." and runs `pg_order_paid_steps()` when `paid_at` is set. `paid_at` stays.
+- A transfer or pending payment of the order waits for a second press (`pg_order_mark_paid()`).
 - `pg_order_mark_paid()` (also the service callback, the ERP receipt) runs the paid steps only while the column is 0.
 - The amount is in the order's currency: the pill (`pg_order_gift_card_short_label($order)`), confirm text, print note and log line write it with `pg_order_money()`; the "Gift card error" mail and its log line with the order's `pg_order_money_symbol()` (fifth argument of `pg_order_gift_card_error_message()`).
-- The automatic label wants `paid_at` within 3 days: a shortfall recorded later needs Create Label.
+- The automatic label wants `paid_at` within 3 days; later: Create Label.
 
 ## What does a cancellation do?
 - As every cancellation (`order-cancel-gift-cards.md`): the payment is voided or flagged by `paid_at`; what the cards gave is not put back by itself.

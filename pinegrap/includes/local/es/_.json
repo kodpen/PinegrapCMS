@@ -3464,6 +3464,8 @@
     "{var:1} text{suffix:1}": "{var:1} texto{suffix:1}",
     "{var:1} text{suffix:1} part of the drawing: not translated into the site's other languages. Ask the assistant to make them text layers.": "{var:1} texto(s) forman parte del dibujo: no se traducen a los demás idiomas del sitio. Pida al asistente que los convierta en capas de texto.",
     "{var:1} that accounts already hold, not yet matched to an invoice, is taken off their oldest open invoices.": "{var:1} que las cuentas ya tienen y que aún no está emparejado con ninguna factura se descuenta de sus facturas abiertas más antiguas.",
+    "{var:1} the customer paid for the part the gift cards did not cover was NOT returned automatically. Give it back by hand or as store credit.": "{var:1} que el cliente pagó por la parte que las tarjetas de regalo no cubrieron NO se devolvieron automáticamente. Devuélvalos a mano o como crédito de la tienda.",
+    "{var:1} the customer paid for the part the gift cards did not cover will NOT be returned automatically. Give it back by hand or as store credit after the cancellation.": "{var:1} que el cliente pagó por la parte que las tarjetas de regalo no cubrieron NO se devolverán automáticamente. Devuélvalos a mano o como crédito de la tienda después de la cancelación.",
     "{var:1} things to look at": "{var:1} puntos por revisar",
     "{var:1} ticked · {var:2} lighter.": "{var:1} marcadas · {var:2} más ligeras.",
     "{var:1} tickets": "{var:1} entradas",

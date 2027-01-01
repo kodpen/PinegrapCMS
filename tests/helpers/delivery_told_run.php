@@ -109,7 +109,7 @@ function pg_pack_back_order_wait() { return array('waits' => false, 'all' => fal
 function pg_log_lang($text) { return lang($text); }
 function pg_return_period_days_of($delivered) { return array('days' => 14, 'legal' => pg_return_add_days($delivered, 14), 'last' => pg_return_add_days($delivered, 14)); }
 function pg_return_period_kept($order_id) { return null; }
-function pg_order_gift_card_redeemed_sql() { return '0'; }
+function pg_order_gift_card_came_sql() { return '0'; }
 function pg_order_gift_card_owed_sql() { return '0'; }
 function pg_order_refunded_in_full($order) { return ((int) $order['refunded_amount'] > 0) && ((int) $order['refunded_amount'] >= (int) $order['total']); }
 function pg_order_cancellation_mails_customer($order) { return $order['type'] !== 'marketplace'; }

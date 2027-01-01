@@ -42,7 +42,7 @@ function pg_shipment_statuses() { return array('created', 'in_transit', 'out_for
 function pg_credit_points_orders_counted($ids) { return array_intersect_key(S::$refunded, array_flip($ids)); }
 function pg_sms_message_settings() { return array('cod_code' => array('on' => false)); }
 function pg_log_lang($text) { return lang($text); }
-function pg_order_gift_card_redeemed_sql($id) { return '0'; }
+function pg_order_gift_card_came_sql($id, $refunds) { return '0'; }
 function pg_order_gift_card_owed_sql($id, $refunds) { return '0'; }
 function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function pg_catalog_bin_ready() { return false; }

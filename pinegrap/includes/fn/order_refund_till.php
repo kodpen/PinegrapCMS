@@ -192,7 +192,7 @@ function pg_order_refund_till_money(array $order, array $source, array $quantiti
     $order['refunded_amount'] = (int) round((float) ($order['refunded_amount'] ?? 0)) + $open['paid_back'];
 
     $money += array(
-        'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")),
+        'gift_card'      => (int) db_value('SELECT ' . pg_order_gift_card_came_sql("'" . $order_id . "'")),
         'gift_card_owed' => pg_order_gift_card_owed($order_id),
     );
     $value = $quantities ? pg_order_refund_till_value($order_id, $source, $quantities, $amount, $money['returned']) : PHP_INT_MAX;
