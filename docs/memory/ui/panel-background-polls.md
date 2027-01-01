@@ -14,6 +14,8 @@ description: Every panel page's background polls (bell count, heartbeat, sitemap
 ## Why do the timers stop in a hidden tab?
 - `pg_poll_while_visible(poll, ms)` in `backend.src.js` runs the interval only while `document.hidden` is false; on return to sight it polls once at once and restarts. The caller still makes the load call itself. A background tab used to send ~4 requests a minute for nothing (#6087, PR #6124).
 
+- While its answer is out it asks nothing more (`pg_one_at_a_time()`; ask returns its promise, one older than two minutes counts as lost, one older than a round is asked again when the tab comes back). Before, a server whose workers were all busy for 45 s got three to seven questions from each open tab, and the browser's six connections were gone for what the person pressed (#24263). A new timer goes through one of the two functions.
+
 ## Why does the My Account row link to `my_account_link.php`?
 - `get_page_type_url('my account')` falls back to `pg_sw_page_type_widget_url()`, which scans every designed page's tree (~19 ms, 1.6 MB on 286 pages) and was run on every panel request just to draw the row (#6084, PR #6124).
 - The row now links to `my_account_link.php`, which checks the session, looks the page up and redirects with `go()`; without an account page it goes to the built-in account screen through `pg_my_account_url()` (`core/my-account-back-link.md`). The lookup rules (design order, reachable folder, #4451) are unchanged.

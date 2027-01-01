@@ -25,6 +25,8 @@ module: assistant_panel
 - Where the folder cannot be written or the disk has no file locks, the database's lock works alone, as before.
 - Tried with `wait_timeout` 3 s and an answer of 9 s: three calls and a failed request without the file, one call and one saved answer with it (confirmed 1, 2026-12-26).
 
+- How many web requests wait at once: `assistants-waited-for-at-once.md`.
+
 ## When is the top bar's button there?
 - When the column has somebody to list: `ui/assistant-panel-screen.md`.
 
