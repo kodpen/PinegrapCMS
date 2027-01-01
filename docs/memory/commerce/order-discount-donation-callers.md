@@ -9,6 +9,7 @@ Each marks the donation lines and passes a placed order's lines through `pg_orde
 - `includes/erp/order_bridge.php`, `erp_order_lines()`: reads `product_selection_type` on the item rows. Built on it: the order's invoice, `erp/order_refund.php` (refund by lines), `erp/profit.php` and `erp/order_profit.php` (profit), `erp/api_documents.php` (API documents), `fn/accounting_sync_xero.php` (Xero), `fn/parasut.php` (Paraşüt), `fn/gift_card_sales.php` (gift card sales).
 - `fn/order_export.php`, `pg_order_export_line_taxes()`, and `fn/order_list.php`, `pg_order_export_line_tax()` (order exports); `fn/tax_oss_report.php` (One-Stop Shop Report); `fn/tax_report.php` and `fn/tax_parts_order.php`, `pg_order_tax_lines_settled()` (tax report, tax by name).
 - `fn/shipment_labels.php`, `pg_shipment_label_paid_items()`: the value declared on a parcel's label.
+- `erp/profitability.php`, `erp_profitability_orders_discounted()` (Profitability, the margin on Edit Product).
 - `edit_orders.php`, the Paraşüt file: a donation is left out of the weights given to `pg_order_parasut_line_discounts()`.
 - `fn/legal_documents.php`, `pg_legal_document_cart_order()`: a cart, so the marks always stay, whatever its `order_date`.
 - `fn/returns.php`, `pg_return_refund_estimate()` (also asked by `fn/returns_kept.php`, `fn/return_exchange_order.php`): a returned donation is given back whole.

@@ -20,6 +20,7 @@ description: A sold gift card in Profit and loss, Profitability and an order's P
 
 ## What of a refund?
 - One that names its lines (`order_refunds.notes`) comes off those lines: the card's leaves the goods whole, the goods' takes the goods alone. A typed amount names none, so it comes off every line by its share, the card's too: an order of a card alone given back changes nothing, a mixed one loses the goods' share, and the Profit card says so (`erp-order-profit-returns.md`).
+- By lines, each part is its line as paid. Where prices hold their tax the goods' line once counted with the tax added again (#24269).
 - An invoiced mixed order follows its return document in the P&L, so the two can differ there.
 
 ## How do profits already stored get right?
