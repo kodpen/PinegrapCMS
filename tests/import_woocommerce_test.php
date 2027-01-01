@@ -378,3 +378,187 @@ function test_import_woocommerce_brand_search_texts_and_notes()
 	$shared = pg_test_woocommerce_one(array('type' => 'variable', 'stock' => '40'), array(array('id' => '6', 'type' => 'variation', 'sku' => 'X-S', 'regular price' => '10', 'stock' => 'parent', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'S')));
 	pg_assert_contains('(40)', $shared['notes'][0], 'a shared stock');
 }
+
+// The rows of a variable product as the export writes them: the parent lists
+// every value, and each child is array(id, SKU, options, other cells).
+function pg_test_woocommerce_set($attributes, $children, $cells = array())
+{
+	$named = function ($attributes) {
+		$row = array();
+		$number = 0;
+
+		foreach ($attributes as $name => $values) {
+			$number++;
+			$row['attribute ' . $number . ' name'] = (string) $name;
+			$row['attribute ' . $number . ' value(s)'] = $values;
+		}
+
+		return $row;
+	};
+	$rows = array();
+
+	foreach ($children as $child) {
+		$rows[] = ($child[3] ?? array()) + array('id' => (string) $child[0], 'type' => 'variation', 'sku' => $child[1], 'published' => '1', 'name' => 'Tee - ' . implode(', ', array_filter($child[2], 'strlen')), 'regular price' => '20', 'in stock?' => '1') + $named($child[2]);
+	}
+
+	return pg_test_woocommerce_one($cells + array('type' => 'variable', 'sku' => 'TEE', 'name' => 'Tee', 'published' => '1', 'regular price' => '') + $named($attributes), $rows);
+}
+
+// SKU => options joined, of every variant.
+function pg_test_woocommerce_codes($data)
+{
+	$codes = array();
+
+	foreach ($data['variants'] as $variant) {
+		$codes[$variant['sku']] = implode('/', $variant['options']);
+	}
+
+	return $codes;
+}
+
+// Three colours with the size left empty and three sizes on the parent, read
+// from a file: nine variants, each with its own code and key, twice the same.
+function test_import_woocommerce_any_value()
+{
+	$file = tempnam(sys_get_temp_dir(), 'woo');
+	file_put_contents($file, "ID,Type,SKU,Name,Published,\"Is featured?\",\"In stock?\",Stock,\"Weight (kg)\",\"Sale price\",\"Regular price\",Images,Parent,\"Attribute 1 name\",\"Attribute 1 value(s)\",\"Attribute 1 visible\",\"Attribute 1 global\",\"Attribute 2 name\",\"Attribute 2 value(s)\",\"Attribute 2 visible\",\"Attribute 2 global\"\n"
+		. "44,variable,vneck,\"V-Neck Shirt\",1,1,1,,0.5,,,,,Color,\"Blue, Green, Red\",1,1,Size,\"Large, Medium, Small\",1,1\n"
+		. "45,variation,vneck-red,\"V-Neck Shirt - Red\",1,0,1,,,,20,https://shop.example.com/red.jpg,id:44,Color,Red,,1,Size,,,1\n"
+		. "46,variation,vneck-green,\"V-Neck Shirt - Green\",1,0,1,,,,20,,id:44,Color,Green,,1,Size,,,1\n"
+		. "47,variation,vneck-blue,\"V-Neck Shirt - Blue\",1,0,1,,0.6,12,15,,id:44,Color,Blue,,1,Size,,,1\n");
+
+	$read = function () use ($file) {
+		$cursor = pg_import_woocommerce_open($file);
+
+		return pg_import_woocommerce_next($cursor);
+	};
+	$item = $read();
+	$again = $read();
+	unlink($file);
+	$data = $item['data'];
+
+	pg_assert_same('', $data['error'], 'imported');
+	pg_assert_same(array(
+		'vneck-red-Large' => 'Red/Large', 'vneck-red-Medium' => 'Red/Medium', 'vneck-red-Small' => 'Red/Small',
+		'vneck-green-Large' => 'Green/Large', 'vneck-green-Medium' => 'Green/Medium', 'vneck-green-Small' => 'Green/Small',
+		'vneck-blue-Large' => 'Blue/Large', 'vneck-blue-Medium' => 'Blue/Medium', 'vneck-blue-Small' => 'Blue/Small',
+	), pg_test_woocommerce_codes($data), 'nine variants');
+	pg_assert_same(9, count(array_unique(array_column($data['variants'], 'source_key'))), 'a key each');
+	pg_assert_same($data, $again['data'], 'the same from run to run');
+	pg_assert_same('V-Neck Shirt - Red, Large', $data['variants'][0]['name'], 'named by its values');
+	pg_assert_same(array('https://shop.example.com/red.jpg'), $data['variants'][2]['images'], 'the picture of the row');
+	pg_assert_same(array(1200, 1500), array($data['variants'][8]['price'], $data['variants'][8]['compare_at']), 'the prices of the row');
+	pg_assert_same('1.3228', $data['variants'][8]['weight'], 'the weight of the row');
+	pg_assert_same(null, $data['variants'][0]['stock'], 'not tracked');
+	pg_assert_same(array('Color', 'Size'), $data['axes'], 'axes');
+	pg_assert_same('Variant set with 9 variants', pg_import_woocommerce_plan($item)['detail'], 'the check');
+	pg_assert_same(1, count($data['notes']), 'one line');
+	pg_assert_contains('3', $data['notes'][0], 'the variations');
+	pg_assert_contains('9', $data['notes'][0], 'the variants');
+}
+
+// A row that names a value goes before one that leaves it empty, wherever it
+// stands; of two that name as many the first does.
+function test_import_woocommerce_any_value_order()
+{
+	$lists = array('Color' => 'Blue, Red', 'Size' => 'S, M');
+	$data = pg_test_woocommerce_set($lists, array(
+		array(1, 'ANY', array('Color' => '', 'Size' => '')),
+		array(2, 'RED', array('Color' => 'red', 'Size' => '')),
+		array(3, 'RED-M', array('Color' => 'Red', 'Size' => 'M')),
+		array(4, 'M', array('Color' => '', 'Size' => 'm')),
+		array(5, 'RED-M2', array('Color' => 'RED', 'Size' => 'M')),
+	));
+
+	pg_assert_same(array('ANY-Blue-S' => 'Blue/S', 'RED-S' => 'Red/S', 'RED-M' => 'Red/M', 'M-Blue' => 'Blue/M'), pg_test_woocommerce_codes($data), 'who stands for what');
+	pg_assert_same('woo:product:3', $data['variants'][2]['source_key'], 'a full row keeps its key');
+	pg_assert_contains('Tee - RED, M', implode(' ', $data['notes']), 'the second row of a combination is named');
+
+	// A row left out for its price keeps its combination: the other row's
+	// price is not its own.
+	$data = pg_test_woocommerce_set(array('Size' => 'S, M, L'), array(
+		array(1, 'ANY', array('Size' => '')),
+		array(2, 'L', array('Size' => 'L'), array('regular price' => 'abc')),
+	));
+	pg_assert_same(array('ANY-S' => 'S', 'ANY-M' => 'M'), pg_test_woocommerce_codes($data), 'L is not sold at the price of the others');
+
+	// No attribute cell at all is an empty one when another row has it.
+	$data = pg_test_woocommerce_set($lists, array(
+		array(1, 'BLUE', array('Color' => 'Blue')),
+		array(2, 'RED-S', array('Color' => 'Red', 'Size' => 'S')),
+	));
+	pg_assert_same(array('BLUE-S' => 'Blue/S', 'BLUE-M' => 'Blue/M', 'RED-S' => 'Red/S'), pg_test_woocommerce_codes($data), 'a missing attribute');
+}
+
+// An attribute the parent lists nothing for, and one only the variation has:
+// left out, and the attribute is named.
+function test_import_woocommerce_any_value_not_listed()
+{
+	foreach (array(array('Color' => 'Blue, Red', 'Size' => ''), array('Color' => 'Blue, Red')) as $lists) {
+		$data = pg_test_woocommerce_set($lists, array(array(1, 'RED', array('Color' => 'Red', 'Size' => ''))));
+		pg_assert_same(array(), $data['variants'], 'none');
+		pg_assert_contains('Size', $data['notes'][0], 'the attribute is named');
+		pg_assert_true($data['error'] !== '', 'the product fails');
+	}
+}
+
+// Codes: a comma in a value, values one code cannot tell apart, a code of
+// another row, and the 100 characters a code has.
+function test_import_woocommerce_any_value_codes()
+{
+	$data = pg_test_woocommerce_set(array('Taste' => 'Tea\\, green, Extra  Strong'), array(
+		array(1, 'A', array('Taste' => '')),
+		array(2, 'B', array('Taste' => 'tea\\, Green')),
+	));
+	pg_assert_same(array('A-Extra-Strong' => 'Extra  Strong', 'B' => 'Tea, green'), pg_test_woocommerce_codes($data), 'an escaped comma, the parent\'s spelling');
+
+	$data = pg_test_woocommerce_set(array('Size' => '1\\,5, 1 5, M', 'Color' => 'Red, Blue'), array(
+		array(1, 'A', array('Size' => '', 'Color' => 'Red')),
+		array(2, 'A-M', array('Size' => 'M', 'Color' => 'Blue')),
+		array(3, str_repeat('x', 98), array('Size' => '', 'Color' => 'Blue')),
+	));
+	$codes = array_column($data['variants'], 'sku');
+	pg_assert_same(6, count($codes), 'variants');
+	pg_assert_same(6, count(array_unique(array_map('mb_strtolower', $codes))), 'each its own');
+	pg_assert_same(100, max(array_map('mb_strlen', $codes)), 'within the column');
+}
+
+// More variants than a set may have: the row is left out, the others stay.
+function test_import_woocommerce_any_value_limit()
+{
+	$values = implode(', ', range(1, 20));
+	$data = pg_test_woocommerce_set(array('A' => $values, 'B' => $values), array(
+		array(1, 'ALL', array('A' => '', 'B' => '')),
+		array(2, 'ONE', array('A' => '1', 'B' => '')),
+	));
+	pg_assert_same(20, count($data['variants']), 'the row that fits');
+	pg_assert_contains((string) PG_IMPORT_VARIANTS_MAX, $data['notes'][0], 'the limit is named');
+}
+
+// One stock for several variants is not written on each; none left is none
+// for each, and a row that stands for one variant keeps its count.
+function test_import_woocommerce_any_value_stock()
+{
+	$lists = array('Color' => 'Blue, Red', 'Size' => 'S, M');
+	$data = pg_test_woocommerce_set($lists, array(
+		array(1, 'BLUE', array('Color' => 'Blue', 'Size' => ''), array('stock' => '12', 'gtin, upc, ean, or isbn' => '4006381333931')),
+		array(2, 'RED', array('Color' => 'Red', 'Size' => ''), array('stock' => '0')),
+	));
+	pg_assert_same(array(null, null, 0, 0), array_column($data['variants'], 'stock'), 'stock');
+	pg_assert_same(array('', '', '', ''), array_column($data['variants'], 'barcode'), 'one barcode is not two products\'');
+	pg_assert_contains('Tee - Blue: 12', implode(' ', $data['notes']), 'the count is told');
+	pg_assert_contains('4006381333931', implode(' ', $data['notes']), 'the barcode is told');
+
+	$data = pg_test_woocommerce_set($lists, array(
+		array(1, 'BLUE', array('Color' => 'Blue', 'Size' => ''), array('stock' => '12')),
+		array(2, 'BLUE-S', array('Color' => 'Blue', 'Size' => 'S'), array('stock' => '5')),
+	));
+	pg_assert_same(array('BLUE-M' => 12, 'BLUE-S' => 5), array_column($data['variants'], 'stock', 'sku'), 'the rest is one variant\'s');
+}
+
+// The codes a row that names every value had while it left one empty.
+function test_import_woocommerce_any_value_filled_in()
+{
+	$data = pg_test_woocommerce_set(array('Color' => 'Blue, Red', 'Size' => 'S, M'), array(array(1, 'RED', array('Color' => 'Red', 'Size' => 'M'))));
+	pg_assert_same(array('RED-Red', 'RED-M', 'RED-Red-M'), $data['variants'][0]['opened_skus'], 'codes');
+}

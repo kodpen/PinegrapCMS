@@ -83,7 +83,7 @@ function pg_import_precheck_product($item, $import = array())
     $all = (bool) pg_product_attribute_several_ids();
 
     foreach ((array) ($data['variants'] ?? array()) as $variant) {
-        $holder = pg_import_check_code_held($import, (string) ($variant['sku'] ?? '')) ? array('id' => 0) : pg_import_product_holder((string) ($variant['sku'] ?? ''));
+        $holder = pg_import_check_code_held($import, (string) ($variant['sku'] ?? '')) ? array('id' => 0) : pg_import_product_variant_holder($variant);
 
         if ($holder !== null) {
             $holders[] = $holder;
@@ -144,6 +144,30 @@ function pg_import_product_holder($sku)
     $other = pg_product_name_holder($sku, (int) $holder['id']);
 
     return (($other === null) || pg_import_undone_gives_way($other)) ? null : $other;
+}
+
+/**
+ * The product that keeps a variation from being written, null when none
+ * does: the holder of its SKU, or the variant an earlier file made of it
+ * while it left an attribute empty (opened_skus,
+ * pg_import_woocommerce_opened_skus()), which has its name too.
+ *
+ * @param array $variant
+ * @return array|null
+ */
+function pg_import_product_variant_holder($variant)
+{
+    $holder = pg_import_product_holder((string) ($variant['sku'] ?? ''));
+
+    if (($holder !== null) || empty($variant['opened_skus'])) {
+        return $holder;
+    }
+
+    $sku = (string) db_value("SELECT name FROM products
+        WHERE name IN ('" . implode("','", array_map('e', (array) $variant['opened_skus'])) . "')
+        AND short_description = '" . e(mb_substr((string) ($variant['name'] ?? ''), 0, 100)) . "' LIMIT 1");
+
+    return ($sku !== '') ? pg_import_product_holder($sku) : null;
 }
 
 /**
@@ -332,7 +356,7 @@ function pg_import_write_product($item, $import)
     $holders = array();
 
     foreach ((array) ($data['variants'] ?? array()) as $variant) {
-        $holder = pg_import_product_holder($variant['sku']);
+        $holder = pg_import_product_variant_holder($variant);
 
         if ($holder !== null) {
             $holders[] = $holder;
@@ -425,6 +449,7 @@ function pg_import_write_product($item, $import)
 
     $pairs = array();
     $open = array();
+    $pictures = array();
 
     foreach ($variants as $index => $variant) {
         $pairs[$index] = array();
@@ -433,7 +458,15 @@ function pg_import_write_product($item, $import)
             $pairs[$index][] = pg_import_product_option($axis, $value, $user_id, $open);
         }
 
-        $variants[$index]['images'] = pg_import_product_images($import, $related, $variant['images'], $notes);
+        // Variants of one row of the file have its pictures: asked for once,
+        // and named once when they cannot be fetched.
+        $urls = implode("\n", (array) $variant['images']);
+
+        if (!isset($pictures[$urls])) {
+            $pictures[$urls] = pg_import_product_images($import, $related, $variant['images'], $notes);
+        }
+
+        $variants[$index]['images'] = $pictures[$urls];
     }
 
     if ($open) {
