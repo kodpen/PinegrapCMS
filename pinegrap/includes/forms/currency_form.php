@@ -255,12 +255,18 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                         var today = document.getElementById("rate_today");
                         var todayField = document.getElementById("rate_today_field");
 
-                        // A rate the person writes is today\'s, the same figure too.
+                        // A rate the person writes is today\'s, the same figure too. The
+                        // amount mask takes the keys itself, so no input event of the
+                        // person\'s own follows them; a phone\'s keyboard names no key.
                         if (today) {
-                            rate.addEventListener("input", function (event) {
-                                if (event.isTrusted) {
-                                    today.checked = true;
-                                }
+                            ["keydown", "beforeinput", "paste", "drop"].forEach(function (type) {
+                                rate.addEventListener(type, function (event) {
+                                    var key = String(event.key || "");
+
+                                    if (event.isTrusted && ((type !== "keydown") || (((key.length === 1) || (key === "Backspace") || (key === "Delete")) && !event.ctrlKey && !event.metaKey))) {
+                                        today.checked = true;
+                                    }
+                                });
                             });
                         }
 

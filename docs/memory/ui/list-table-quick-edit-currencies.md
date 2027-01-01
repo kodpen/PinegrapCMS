@@ -13,7 +13,7 @@ module: currency_list_edit
 - Rights: role below User or `manage_ecommerce`, as `validate_ecommerce_access()`; `view_currencies.php` answers `pg_list_edit_request()` before its own access check.
 
 ## How is it written and drawn?
-- `pg_currency_quick_update()` writes the stored row with the one change through `pg_store_currency_save()` (one base, last change stamped, `currency.updated`), and logs the screen's "was modified" line. The same value again writes nothing.
+- `pg_currency_quick_update()` writes the stored row with the one change through `pg_store_currency_save()` (one base, last change stamped, `currency.updated`), and logs the screen's "was modified" line. The same value again writes nothing, except a rate: written again it is today's (`commerce/currency-keep-my-rate.md`), and a toast says so.
 - The cells come from `pg_currency_list_cells()`, the list's own drawing. When the base moves or the base's code changes, the answer's `rows` redraws every other currency: the old base loses its mark, each reverse rate ("1 EUR = 1,0870 USD") names the new base.
 
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/list-table-quick-edit.md
