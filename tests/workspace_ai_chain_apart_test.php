@@ -112,7 +112,7 @@ function ws_side_read_hint($row, &$state, $name, $args, $result) { return ""; }
 function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
-function ws_talk_work_tool($row, $name, $args, $result) { $GLOBALS["ran_as"] = array($args, $result); }
+function ws_talk_work_tool($row, $name, $args, $result) { $GLOBALS["ran_as"] = $result; }
 function ws_request_language_remind($state) { return $state; }
 function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }
@@ -124,6 +124,7 @@ function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
 function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+	$GLOBALS["gate_read"] = $args;
 	if ($name === "send_voice_message") { return empty($args["refused"]) ? array("ok" => true) : array("error" => "The voice message cannot be posted there."); }
 	if ($name === "propose_flow") {
 		if (!empty($args["refused"])) { return array("error" => "Not drafted yet."); }
@@ -711,7 +712,7 @@ function test_workspace_ai_chain_apart_a_forms_field_by_its_name_is_proposed()
 		$state["seen"] = $seen;
 		$out = request(array(array(array("propose_change", array("type" => "form", "action" => "update", "id" => 765, "field" => $field, "value" => $value)))));
 		$state = $keep;
-		return array($out["under"], $GLOBALS["ran_as"][0], $GLOBALS["ran_as"][1]);
+		return array($out["under"], $GLOBALS["gate_read"], $GLOBALS["ran_as"]);
 	};
 	return array($told(array("form:765"), "note", "Hi"), $told(array("form:765"), "answers", "{\"note\":\"Hi\"}"), $told(array("form:765"), "nothing", "Hi"), $told(array(), "nothing", "Hi"));');
 

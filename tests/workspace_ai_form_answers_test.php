@@ -273,6 +273,49 @@ function test_ai_form_answers_the_keeper_is_asked_the_same()
 	pg_assert_same(array('body'), $hidden($call('body')), 'what was told before');
 }
 
+// The gate of a keeper's run reads the arguments before the tool runs: of one
+// change and of a chain's steps it finds answers, and refuses as it does.
+function test_ai_form_answers_the_keepers_gate_reads_answers()
+{
+	if (!class_exists('PgFormAnswersGateTest\S', false)) {
+		eval('namespace PgFormAnswersGateTest; class S { public static $read = array(); } '
+			. preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_text('includes/workspace/site_keeper_proof.php', 'ws_keeper_unread_refused')) . '
+			function ws_keeper_design_change() { return null; }
+			function ws_keeper_words_change() { return null; }
+			function ws_keeper_run_kept() { return array("opened" => array("form:8")); }
+			function ws_keeper_change_unread() { return null; }
+			function ws_keeper_unread_log() {}
+			function ws_keeper_change_not_given($type, $action, $id, $fields) { S::$read[] = $fields; return ws_keeper_fields_not_given($type, $fields, array(1 => "body"), ws_change_types()); }');
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+	$gate = function ($args) {
+		\PgFormAnswersGateTest\S::$read = array();
+		$refused = \PgFormAnswersGateTest\ws_keeper_unread_refused(array('id' => 4), array(), 'propose_change', _ai_form_answers_call($args)['args']);
+
+		return array($refused, array_map(function ($fields) {
+			$answers = $fields['answers'] ?? null;
+
+			return is_string($answers) ? json_decode($answers, true) : $answers;
+		}, \PgFormAnswersGateTest\S::$read));
+	};
+	$change = array('type' => 'form', 'action' => 'update', 'id' => 8);
+	$chain = function ($name) use ($change) {
+		return array('action' => 'chain', 'chain' => json_encode(array($change + array('field' => 'body', 'value' => 'x'), $change + array('fields' => array($name => 'y')))));
+	};
+	$not_given = 'Refused: "note" is not given to you, so you would replace words you did not read. A person changes it: leave it out, or hand the matter over.';
+
+	pg_assert_same(array('', array(array('body' => 'x'))), $gate($change + array('field' => 'body', 'value' => 'x')));
+	pg_assert_same(array('', array(array('body' => 'x'), array('body' => 'y'))), $gate($chain('body')), 'each step of a chain');
+	pg_assert_same(array($not_given, array(array('note' => 'x'))), $gate($change + array('field' => 'note', 'value' => 'x')));
+	pg_assert_same(array($not_given, array(array('body' => 'x'), array('note' => 'y'))), $gate($chain('note')));
+
+	// And it stands behind the doors: in the tool of a job they lead to.
+	$job = pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run');
+	pg_assert_same(1, substr_count($job, 'ws_keeper_call_refused($job, $state, $name, $args)'));
+	pg_assert_contains('return ws_keeper_unread_refused($job, $state, $name, $args);', pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'));
+}
+
 // Each door turns the call before its first check, and runs what was turned.
 function test_ai_form_answers_every_door_turns_the_call_first()
 {
