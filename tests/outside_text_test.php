@@ -199,6 +199,17 @@ function test_outside_text_calendar()
 	pg_assert_same('Gül Ay' . "\xEF\xBF\xBD", $title($event("Gül Ay\xC5")));
 }
 
+function test_outside_text_aras()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/shipping/aras.php';
+
+	$answer = '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><OpResponse><OpResult><Message>Alıcı Mu' . "\xC4" . '</Message></OpResult></OpResponse></s:Body></s:Envelope>';
+	$read = pg_label_aras_parse($answer, 'Op');
+
+	pg_assert_same(true, $read['envelope']);
+	pg_assert_contains('Alıcı Mu', json_encode($read['result'], JSON_UNESCAPED_UNICODE));
+}
+
 // An export from another system is mended before its first reading.
 function test_outside_text_import_place()
 {
