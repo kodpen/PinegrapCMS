@@ -1,0 +1,271 @@
+{
+"slug": "commerce-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Open it from the control panel menu with <strong>All Offers</strong>. Right-click that menu item for shortcuts to <strong>Create Offer</strong>, the gift card screens (see <a href=\"/commerce#gift-cards\">Gift Cards</a>), <strong>All Key Codes</strong> and <strong>Create Key Code</strong>, and, when the affiliate program is on, the commission screens.",
+"new": "Open it with <strong>Offers</strong> in the main menu. Its panel also has <strong>Create Offer</strong>, the gift card screens (see <a href=\"/commerce#gift-cards\">Gift Cards</a>), <strong>All Key Codes</strong> and <strong>Create Key Code</strong>, and, when the affiliate program is on, the commission screens."
+},
+{
+"op": "text",
+"old": "Open the list from <strong>All Offers › More › All Key Codes</strong>, by right-clicking <strong>All Offers</strong> in the menu, or with <strong>Manage key codes</strong> on an offer.",
+"new": "Open the list with <strong>All Key Codes</strong> under <strong>Offers</strong> in the main menu, from the <strong>More</strong> menu of All Offers, or with <strong>Manage key codes</strong> on an offer."
+},
+{
+"op": "text",
+"old": "Like most list screens in the control panel, the table has a search box, sortable column headings, a choice of how many rows to show per page, a column visibility menu to hide columns, and a reset button that restores the original column order and visibility.",
+"new": "Search, sorting, <strong>Columns</strong> and <strong>Quick edit</strong> work as in every other list."
+},
+{
+"op": "text",
+"old": "The file can be imported again.",
+"new": "The file can be imported again. <strong>Export to Excel</strong> gives the same list as a workbook."
+},
+{
+"op": "text",
+"old": "Creates new key codes, or overwrites existing ones, from a CSV file (you can save one from any spreadsheet program).",
+"new": "Creates new key codes, or overwrites existing ones, from a CSV file or a workbook (<code>.xlsx</code>, <code>.ods</code> or <code>.xls</code>) of up to 2 MB."
+},
+{
+"op": "text",
+"old": "Prepare a CSV file with the column names in the first row.",
+"new": "Prepare a file with the column names in the first row."
+},
+{
+"op": "text",
+"old": "The code of the offer the key code points to.",
+"new": "The code of the offer the key code points to. A new key code needs one."
+},
+{
+"op": "text",
+"old": "Format <code>yyyy-mm-dd</code>. Leave blank for no expiration date.",
+"new": "Format <code>yyyy-mm-dd</code>, or your site's date format. Leave blank for no expiration date."
+},
+{
+"op": "text",
+"old": "The shipping screens are in the submenu of <strong>All Shipping Methods</strong> (right-click it in the menu) and appear only when <strong>Shipping</strong> is on in <strong>Site Settings › Ecommerce › Shipping</strong>.",
+"new": "The shipping screens are under <strong>Shipping</strong> in the main menu, and appear only when <strong>Shipping</strong> is on in <strong>Site Settings › Ecommerce › Shipping</strong>."
+},
+{
+"op": "text",
+"old": "The list shows <strong>Name</strong>, <strong>Base Rate</strong>, <strong>Primary W. Rate</strong>, <strong>Secondary W. Rate</strong>, <strong>Item Rate</strong> and <strong>Last Modified</strong>, with the usual search, sorting and column controls. Click <strong>Create</strong> to add a zone.",
+"new": "The list shows <strong>Name</strong>, <strong>Base Rate</strong>, <strong>Primary Weight Rate</strong>, <strong>Secondary Weight Rate</strong>, <strong>Item Rate</strong>, <strong>Countries</strong>, <strong>States</strong> and <strong>Last Modified</strong>. Click <strong>Create</strong> to add a zone."
+},
+{
+"op": "text",
+"old": "Open the list with <strong>All Shipping Methods</strong> in the menu; the item appears when",
+"new": "Open the list with <strong>Shipping</strong> in the main menu; the row appears when"
+},
+{
+"op": "text",
+"old": "<strong>Base Rate</strong> (all variable base rates with their thresholds, if used), <strong>Primary W. Rate</strong>, <strong>Secondary W. Rate</strong>, <strong>Item Rate</strong>,",
+"new": "<strong>Base Rate</strong> (all variable base rates with their thresholds, if used), <strong>Primary Weight Rate</strong>, <strong>Secondary Weight Rate</strong>, <strong>Item Rate</strong>,"
+},
+{
+"op": "text",
+"old": "so a country can add extra transit days (<strong>Transit Adjustment Days</strong>) to methods that have <strong>Adjust Transit for Country</strong> checked.",
+"new": "so a country can add days of its own (<strong>Extra Delivery Days</strong>) to methods that have <strong>Adjust Transit for Country</strong> on."
+},
+{
+"op": "text",
+"old": "The <strong>Base Transit Time</strong> (plus the country's <strong>Transit Adjustment Days</strong> if <strong>Adjust Transit for Country</strong> is checked)",
+"new": "The <strong>Base Transit Time</strong> (plus the country's <strong>Extra Delivery Days</strong> if <strong>Adjust Transit for Country</strong> is on)"
+},
+{
+"op": "text",
+"old": "When <strong>Don't apply to first item</strong> is checked for a method rate,",
+"new": "When <strong>Skip the first item</strong> is on for a method rate,"
+},
+{
+"op": "part-replace",
+"arg": [
+"zones-matching"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"zones-matching\">How an address matches a zone</h3><ul><li>The zone must include the address's country.</li><li>List only the country, and the zone covers all of it, whatever state the customer picks.</li><li>List some of its states as well, and the zone covers those states. For an address in one of them, this zone goes before one that covers the whole country.</li></ul><p>Zones usually don't overlap. Overlapping zones are allowed, though: a method or product that allows any of the matching zones can serve the address. If you use zone charges, split areas into smaller zones rather than overlapping them, so it is clear which charges apply.</p>",
+"ids": [
+"zones-matching"
+]
+},
+{
+"op": "text",
+"old": "For a country that has states, select the states the zone covers too (see",
+"new": "Leave it empty and the zone covers the whole country (see"
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-shipping-method-main"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-shipping-method-main\">Name and price</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Display Name</strong></span></td><td data-cell=\"Description\">The name customers see at checkout, for example \"Express Overnight\".</td></tr><tr><td data-cell=\"Field\"><span><strong>Display Message</strong></span></td><td data-cell=\"Description\">A short description under the name, for example \"Arrives by 10 am the next business day.\"</td></tr><tr><td data-cell=\"Field\"><span><strong>Base Rate</strong></span></td><td data-cell=\"Description\">Charged once for each delivery address, however many items it gets.</td></tr><tr><td data-cell=\"Field\"><span><strong>Enable variable base rate</strong></span></td><td data-cell=\"Description\">Lets the base rate depend on what the recipient's products come to, with up to four rates. For example, charge 5.00 up to 49.99, 3.00 from 50.00 and 0.00 (free) from 100.00. The sum counts product discounts from offers but not order discounts.</td></tr></tbody></table></div><p>The name and the carrier's details that the order keeps are under <strong>Carrier and invoice</strong> in the <strong>Advanced</strong> part:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Code</strong></span></td><td data-cell=\"Description\"><span>Saved and exported with the order when this method is used, for example <code>AIR</code>. The code also identifies the carrier for tracking links (see <a href=\"/commerce-cont#create-edit-shipping-method-tracking\">Tracking links</a>).</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Carrier Title</strong>, <strong>Carrier tax number</strong></span></td><td data-cell=\"Description\"><span>The carrier's registered company name and tax number, printed on e-archive invoices for internet sales. Needed only when you issue e-invoices through the <a href=\"/erp\">ERP</a>. In Türkiye the number is the 10-digit tax number or the 11-digit ID number.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Service</strong></span></td><td data-cell=\"Description\"><span>Optional. The carrier service used for real-time rates and delivery dates (see below). Only carriers set up in <strong>Site Settings › Ecommerce › Shipping</strong> are listed.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Pickup at a location</strong></span></td><td data-cell=\"Description\"><span>Makes this a pickup method (see <a href=\"/commerce-cont#shipping-methods-pickup\">Pickup at a location</a>).</span></td></tr></tbody></table></div>",
+"ids": [
+"create-edit-shipping-method-main"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-shipping-method-charges"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-shipping-method-charges\">Weight and item rates</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Real-Time Rate</strong></span></td><td data-cell=\"Description\"><span>Under <strong>Carrier and invoice</strong>, when the chosen service gives live prices. Adds the carrier's price to the charges below. If the carrier returns no rate, the method is not offered to that recipient.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Primary Weight Rate</strong></span></td><td data-cell=\"Description\"><span>Multiplied by each product's <strong>Primary Weight Points</strong> and quantity. For example, with a rate of 0.01 a product with 1200 primary weight points adds 12.00 per unit.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Secondary Weight Rate</strong></span></td><td data-cell=\"Description\"><span>The same with the product's <strong>Secondary Weight Points</strong>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Item Rate</strong></span></td><td data-cell=\"Description\">Multiplied by the quantity of every product.</td></tr></tbody></table></div><p>Each of the three rates has a switch, <strong>Skip the first item</strong>: one unit of the first item without free shipping is then left out of it. A delivery address pays the base rate, these rates, the same rates of its zone and each product's extra shipping cost. A shipping offer can lower the total.</p>",
+"ids": [
+"create-edit-shipping-method-charges"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-shipping-method-destination"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-shipping-method-destination\">When it runs and where it goes</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Available on</strong></span></td><td data-cell=\"Description\">The weekdays on which the checkout offers the method, all of them by default.</td></tr><tr><td data-cell=\"Field\"><span><strong>Ships on</strong></span></td><td data-cell=\"Description\">The weekdays on which parcels are handed to the carrier, Monday to Friday by default.</td></tr><tr><td data-cell=\"Field\"><span><strong>Handling on</strong></span></td><td data-cell=\"Description\">The weekdays on which you prepare orders. The handling time counts only these.</td></tr><tr><td data-cell=\"Field\"><span><strong>Handling Time</strong></span></td><td data-cell=\"Description\">Days needed to prepare a shipment after the order, added to the products' preparation time.</td></tr><tr><td data-cell=\"Field\"><span><strong>Base Transit Time</strong></span></td><td data-cell=\"Description\"><span>Calendar days the carrier needs to deliver. Ignored where a shipping cut-off is set for an arrival date. With both times at 0 and no <strong>End of Day Time</strong>, orders show no estimated dates.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Transit on Saturday</strong> / <strong>Transit on Sunday</strong></span></td><td data-cell=\"Description\">On when the carrier moves shipments that day; otherwise the day is not counted.</td></tr><tr><td data-cell=\"Field\"><span><strong>Allowed Zones</strong></span></td><td data-cell=\"Description\">The shipping zones this method delivers to. A method without zones is never offered.</td></tr><tr><td data-cell=\"Field\"><span><strong>Allow Street Address</strong> / <strong>Allow PO Box</strong></span></td><td data-cell=\"Description\"><span>Which kind of address it can deliver to. Both are on by default. See <a href=\"/commerce-cont#shipping-methods-address-type\">Street address and PO box delivery</a>.</span></td></tr></tbody></table></div><p>The handling and transit fields matter mainly when you use <a href=\"/commerce-cont#arrival-dates\">arrival dates</a> or show estimated delivery dates; they decide which methods can guarantee arrival by the requested date.</p>",
+"ids": [
+"create-edit-shipping-method-destination"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-shipping-method-availability"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-shipping-method-availability\">Dates, times and status</h3><p><strong>Dates and times</strong>, in the <strong>Advanced</strong> part, holds what most methods never need:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Start Time</strong> / <strong>End Time</strong></span></td><td data-cell=\"Description\">The period in which the method is available. Use them to switch methods on and off automatically, for example to offer an express method only in the last days before a holiday.</td></tr><tr><td data-cell=\"Field\"><span><strong>Excluded Dates</strong></span></td><td data-cell=\"Description\"><span>Dates on which you or the carrier do not handle or move shipments, such as public holidays. Type a date and press <code>Enter</code> or type a comma to add the next one.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>End of Day Time</strong></span></td><td data-cell=\"Description\"><span>Overrides the <strong>End of Day Time</strong> in <strong>Site Settings › Ecommerce › Shipping</strong> for this method. If overnight orders must be in by 12:00 PM to ship the same day, enter that time.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Cut-off time</strong></span></td><td data-cell=\"Description\">For each available day, the time after which the method is no longer offered that day. Empty is all day.</td></tr><tr><td data-cell=\"Field\"><span><strong>Adjust Transit for Country</strong></span></td><td data-cell=\"Description\"><span>Adds the destination country's <strong>Extra Delivery Days</strong> to the base transit time.</span></td></tr></tbody></table></div><p>Under <strong>Status</strong>, <strong>Enabled this shipping method</strong> switches the method on. <strong>Protected</strong> keeps it for staff: it is offered only to signed-in Administrators, Designers and Managers, also while they are logged in as a customer, and shoppers never see it. Use it for orders you take by phone and enter on the website with fixed rates, while online customers get real-time rates.</p>",
+"ids": [
+"create-edit-shipping-method-availability"
+]
+},
+{
+"op": "text",
+"old": "Recognized carriers are Yurtiçi Kargo (<code>yurtici</code>), Sürat Kargo (<code>surat</code>), Aras Kargo (<code>aras</code>), MNG Kargo (<code>mng</code>), PTT Kargo (<code>ptt</code>), UPS (<code>ups</code>), FedEx (<code>fedex</code>) and USPS (<code>usps</code>).",
+"new": "Examples are Yurtiçi Kargo (<code>yurtici</code>), Aras Kargo (<code>aras</code>), PTT Kargo (<code>ptt</code>), UPS (<code>ups</code>), FedEx (<code>fedex</code>) and USPS (<code>usps</code>)."
+},
+{
+"op": "text",
+"old": "ship as soon as possible; the arrival date does not matter. Enter <code>0/0/0000</code> as the <strong>Arrival Date</strong>.",
+"new": "ship as soon as possible; the arrival date does not matter. Leave the <strong>Arrival Date</strong> empty."
+},
+{
+"op": "text",
+"old": "The date all shipping methods are checked against. Enter <code>0/0/0000</code> for an At Once arrival date.",
+"new": "The date all shipping methods are checked against. Leave it blank to deliver as soon as possible."
+},
+{
+"op": "text",
+"old": "the method's handling and transit values and the country's transit adjustment. For example,",
+"new": "the method's handling and transit values and the country's extra delivery days. For example,"
+},
+{
+"op": "text",
+"old": "Length (L), width (W) and height (H), each greater than zero. Choose <strong>Inches</strong> or <strong>Cm</strong>; the values are converted and stored in inches.",
+"new": "<strong>Length</strong>, <strong>Width</strong> and <strong>Height</strong>, each greater than zero, in the unit your store uses."
+},
+{
+"op": "text",
+"old": "The weight of the empty container, in <strong>Pounds</strong> or <strong>Kg</strong> (stored in pounds).",
+"new": "The weight of the empty container."
+},
+{
+"op": "text",
+"old": "Open it from the submenu of <strong>All Orders</strong> or <strong>All Shipping Methods</strong>; it appears when shipping is on.",
+"new": "Open it from <strong>Orders</strong> or <strong>Shipping</strong> in the main menu; it appears when shipping is on."
+},
+{
+"op": "text",
+"old": "The report counts only recipients that have a ship date.",
+"new": "Units without a ship date stand in a column of their own, <strong>No date</strong>."
+},
+{
+"op": "text",
+"old": "You can also remove a recipient's ship date on the order to keep it out of the report.",
+"new": "Enter a missing ship date on the order, and its units move from <strong>No date</strong> to their day."
+},
+{
+"op": "text",
+"old": "shows <strong>Unshipped</strong> items (default), <strong>Shipped</strong> items, or <strong>[Any]</strong> for both.",
+"new": "shows <strong>Unshipped</strong> items (default), <strong>Shipped</strong> items, or <strong>Any</strong> for both."
+},
+{
+"op": "text",
+"old": "Open it from the Shipping Report or the submenu of <strong>All Shipping Methods</strong>, and click <strong>Create</strong> to add one.",
+"new": "Open it from the Shipping Report or from <strong>Shipping</strong> in the main menu, and click <strong>Create</strong> to add one."
+},
+{
+"op": "text",
+"old": "Open the list by right-clicking <strong>All Shipping Methods</strong> in the menu and choosing <strong>All Tax Zones</strong>.",
+"new": "Open the list with <strong>All Tax Zones</strong> under <strong>Shipping</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "The list shows <strong>Name</strong>, <strong>Tax Rate</strong> and <strong>Last Modified</strong>. Click <strong>Create</strong> to add a tax zone.",
+"new": "The list shows <strong>Name</strong>, <strong>Tax Rate</strong>, <strong>Countries</strong>, <strong>States</strong> and <strong>Last Modified</strong>. Click <strong>Create</strong> to add a tax zone."
+},
+{
+"op": "text",
+"old": "An address matches a tax zone the same way as a shipping zone: the zone must contain the country, and, for a country with states, the state the customer selected (see",
+"new": "An address matches a tax zone the same way as a shipping zone: a zone that lists only the country covers all of it, and one that lists states covers those (see"
+},
+{
+"op": "text",
+"old": "The percentage applied to taxable products that don't have their own tax rate, for example <code>8.25</code>. It can be 0.",
+"new": "On the <strong>Taxes</strong> card, for taxable products that don't have their own tax rate, for example <code>8.25</code>. It can be 0. <strong>Add tax</strong> adds a second one (see <a href=\"/commerce-cont#tax-zones-named\">Taxes with names</a>)."
+},
+{
+"op": "text",
+"old": "<strong>Zip Code Required</strong>, <strong>Transit Adjustment</strong> and <strong>Last Modified</strong>. Open it by right-clicking <strong>All Shipping Methods</strong> in the menu; click <strong>Create</strong> to add a country.",
+"new": "<strong>Zip Code Required</strong>, <strong>Extra Delivery Days</strong> and <strong>Last Modified</strong>. Open it with <strong>All Countries</strong> under <strong>Shipping</strong> in the main menu; click <strong>Create</strong> to add a country."
+},
+{
+"op": "text",
+"old": "Transit Adjustment Days",
+"new": "Extra Delivery Days"
+},
+{
+"op": "text",
+"old": "For a country that has states, select the states the zone covers as well.",
+"new": "Leave it empty and the zone covers the whole country."
+},
+{
+"op": "text",
+"old": "In the <strong>Commerce</strong> menu, open <strong>One-Stop Shop Report</strong>, under the tax zones.",
+"new": "Under <strong>Shipping</strong> in the main menu, open <strong>One-Stop Shop Report</strong>."
+},
+{
+"op": "text",
+"old": "The start and end date, or <strong>Open-ended</strong> for an offer without an end date.",
+"new": "The first and last day, in the columns <strong>Start Date</strong> and <strong>End Date</strong>. An offer without an end date reads <strong>Open-ended</strong>."
+},
+{
+"op": "text",
+"old": "Open it by right-clicking <strong>All Shipping Methods</strong> in the menu; click <strong>Create</strong> to add a state.",
+"new": "Open it with <strong>All States</strong> under <strong>Shipping</strong> in the main menu; click <strong>Create</strong> to add a state, or <strong>Add the States of a Country</strong> to add all of a country's states at once."
+},
+{
+"op": "text",
+"old": "Remember that once a country has states, a shipping or tax zone must list the states it covers, not only the country (see",
+"new": "A zone that lists only the country goes on covering all of it after you add its states (see"
+},
+{
+"op": "text",
+"old": "Referral sources are not in the main menu. Open the <strong>Settings</strong> window and, in its list of related screens, choose <strong>All Referral Sources</strong> under <strong>Ecommerce</strong>.",
+"new": "Choose <strong>All Referral Sources</strong> under <strong>Shipping</strong> or <strong>System tools</strong> in the main menu."
+},
+{
+"op": "text",
+"old": "Like referral sources, it is opened from the <strong>Settings</strong> window: choose <strong>All Currencies</strong> under <strong>Ecommerce</strong>.",
+"new": "Like referral sources, it stands under <strong>Shipping</strong> and <strong>System tools</strong> in the main menu, as <strong>All Currencies</strong>."
+},
+{
+"op": "text",
+"old": "The list shows <strong>Name</strong>, <strong>Base</strong>, <strong>Code</strong>, <strong>Symbol</strong>, <strong>Exchange Rate</strong>, <strong>Created</strong> and <strong>Last Modified</strong>. The toolbar",
+"new": "The list shows <strong>Name</strong>, <strong>Base</strong>, <strong>Code</strong>, <strong>Symbol</strong>, <strong>Exchange Rate</strong>, <strong>Keep my rate</strong>, <strong>Created</strong> and <strong>Last Modified</strong>. The toolbar"
+},
+{
+"op": "text",
+"old": "Don't change the rate by hand if rates are updated automatically.",
+"new": "The next update replaces a rate entered by hand, unless you switch on <strong>Keep my rate</strong>."
+},
+{
+"op": "text",
+"old": "Open <strong>Markets</strong>: in the <strong>Settings</strong> window it sits next to <strong>All Currencies</strong>, or search for it with Ctrl+K.",
+"new": "Open <strong>Markets</strong> under <strong>Shipping</strong> in the main menu, or search for it with Ctrl+K."
+}
+]
+}
