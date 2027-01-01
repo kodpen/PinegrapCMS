@@ -115,6 +115,15 @@ function test_privacy_import_rows_by_line_account_and_address()
 	pg_assert_true($out['author'], 'an author is known again');
 }
 
+// Past the 30 days an author's row was kept for the account alone, so the
+// erasure takes it whole; a younger import keeps the hash until then.
+function test_privacy_import_old_author_row_goes_with_the_erasure()
+{
+	$out = privacy_imports_test_run();
+
+	pg_assert_same(array(2 => 'erased:', 3 => 'erased:', 4 => 'http://'), $out['old_author'], 'the old row of the erased author alone is gone');
+}
+
 // An address that lies across two pieces of the file is found, a longer one
 // that begins with it is not.
 function test_privacy_import_file_is_read_in_pieces()

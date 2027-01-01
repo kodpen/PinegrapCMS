@@ -112,7 +112,7 @@ function pg_privacy_inventory_retentions()
         'whatsapp_inbox'   => 'WhatsApp messages received: 2 years',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
-        'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
+        'import_keys'      => 'Keys of imported contacts: 30 days after the import; of imported authors: as long as their account stands',
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
         'waiting_imports'  => 'Files between two steps of an import: 1 day; marks of erased addresses go with their import',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',

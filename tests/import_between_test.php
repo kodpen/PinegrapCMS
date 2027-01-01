@@ -129,3 +129,29 @@ function test_import_between_later_upload_finds_the_records()
 
     pg_assert_same(array('record', 'page', 'file', 'comment'), $a['kept_kinds'], 'known by their key alone, so it stays');
 }
+
+// 30 days on, an author's row stays while the account stands, so a later
+// upload's articles are that account's; without one they have no owner.
+function test_import_between_later_upload_finds_the_author()
+{
+    if (($a = pg_test_import_between()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('old.test:author:ada'), $a['kept_authors'], 'a deleted account, an erased one and a contact leave no row');
+    pg_assert_same(' LIMIT 5000', $a['sweep_limit'], 'so many a tick');
+    pg_assert_same(array(601, false), $a['author_of']['ada'], 'the account made before');
+    pg_assert_same(array(0, true), $a['author_of']['gone'], 'no account, no owner');
+    pg_assert_same(array(0, true), $a['author_of']['eve'], 'nor the account of another site\'s author');
+}
+
+// An account that is deleted takes its rows along: MySQL 5.7 may give its
+// number to a new account.
+function test_import_between_deleted_account_takes_its_row()
+{
+    if (($a = pg_test_import_between()) === null) {
+        return;
+    }
+
+    pg_assert_same(array(605), $a['after_delete'], 'its own rows alone');
+}

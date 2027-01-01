@@ -8,6 +8,7 @@ module: privacy_imports
 - Architect (2026-12-25): a source key of the person's contact or account in `import_items` becomes a one-way hash keyed with the site's `ENCRYPTION_KEY` (`erased:` and 64 hex characters, `pg_import_erased_key()`); the row stays. The importer looks for the key and for the hash.
 - The rows are found by the contact or account they made (`idx_item`) and by the keys that are an address (`<shop>:email:<address>`).
 - The hash stands on the import's own row alone and goes with its 30-day sweep: an erasure keeps no digest of the erased address for good, keyed or not (`workflow/decisions-made-product-304.md`). Until then the same file is refused for that row; after it, or after Undo, the person is new to the site (`platform/feedback-stop-erased.md`).
+- An author's row is kept past the 30 days while the account stands (`platform/import-author-row-kept.md`): the erasure deletes it whole when its import is older than that, and the sweep takes the hash of a younger one at 30 days.
 - An erasure finished later leaves a hashed key as it is: a hash of the hash would no longer be recognised.
 
 ## What does the import say of such a row?

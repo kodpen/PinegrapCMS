@@ -37,6 +37,7 @@ eval('?>' . preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/f
 
 $pdo->$add_function('GET_LOCK', function () { return 1; }, 2);
 $pdo->$add_function('RELEASE_LOCK', function () { return 1; }, 1);
+$pdo->exec('CREATE TABLE user (user_id INTEGER PRIMARY KEY)');
 $pdo->exec('DROP TABLE imports');
 $pdo->exec('CREATE TABLE imports (id INTEGER PRIMARY KEY, kind, file_name, status, mapping, counts, report, cursor, user_id INTEGER, created_at, started_at, finished_at)');
 $pdo->exec('CREATE UNIQUE INDEX idx_source ON import_items (import_id, kind, source_key)');
@@ -214,10 +215,18 @@ foreach ($files as $shop => $text) {
 // Rows known by their line, their author's login and their address.
 $pdo->exec('DELETE FROM import_items');
 $pdo->exec("INSERT INTO import_items VALUES (1, " . $one . ", 'contact', 5, 'wix:line:3'), (2, " . $one . ", 'user', 6, 'http://old.test:author:ayse'), (3, " . $one . ", 'contact', 9, 'wix:email:ayse@example.com'), (4, " . $one . ", 'contact', 7, 'wix:email:other@example.com')");
-db("UPDATE imports SET status = 'done' WHERE id = '" . $one . "'");
+db("UPDATE imports SET status = 'done', finished_at = " . time() . " WHERE id = '" . $one . "'");
 $scope = pg_privacy_import_scope(array('contact_ids' => array(5), 'user_ids' => array(6), 'plain_emails' => array('ayse@example.com')));
 _pg_privacy_erase_apply_import_items('', array(), $scope, '');
 $out['rows'] = db_items('SELECT id, import_id, source_key FROM import_items ORDER BY id');
 $out['author'] = pg_import_item_erased(array($one), array('kind' => 'user', 'source_key' => 'http://old.test:author:ayse'));
+
+// An author of an import older than 30 days and of a younger one.
+$pdo->exec('DELETE FROM import_items');
+db("UPDATE imports SET finished_at = 1000 WHERE id = '" . $one . "'");
+db("INSERT INTO imports VALUES (" . ($first + 90) . ", 'wordpress', 'new.xml', 'done', '', '', '', '', 1, 1000, 1000, " . time() . ")");
+$pdo->exec("INSERT INTO import_items VALUES (1, " . $one . ", 'user', 6, 'http://old.test:author:ayse'), (2, " . ($first + 90) . ", 'user', 6, 'http://new.test:author:ayse'), (3, " . $one . ", 'contact', 5, 'wix:line:3'), (4, " . $one . ", 'user', 8, 'http://old.test:author:john')");
+_pg_privacy_erase_apply_import_items('', array(), pg_privacy_import_scope(array('contact_ids' => array(5), 'user_ids' => array(6), 'plain_emails' => array())), '');
+$out['old_author'] = array_map(function ($key) { return substr($key, 0, 7); }, array_column(db_items('SELECT id, source_key FROM import_items ORDER BY id'), 'source_key', 'id'));
 
 echo json_encode($out);

@@ -11,8 +11,8 @@ module: importers
 - A product that lies in the Recycle Bin says so: "Imported already; it is in the Recycle Bin."
 
 ## What stays in import_items after 30 days?
-- The rows of records, pages, files and comments: their key is the only thing that tells them apart. Contact, product, redirect and author rows go (`pg_import_swept_kinds()`): their writers look on the site itself (address, SKU, name), and a contact's key holds an address.
-- So an article of a later upload finds no account of its author and has no owner (#24216): the report says once how many, and that Edit Submitted Form gives one by hand ("Give this record to an account"). Counted by `pg_import_record_ownerless()` for every article that names an author. Keeping the author rows longer is the owner's question (personal data, Privacy centre `import_keys`).
+- The rows of records, pages, files and comments: their key is the only thing that tells them apart. Contact, product and redirect rows go (`pg_import_swept_kinds()`, `pg_import_sweep_sql()`, 5,000 an import a tick): their writers look on the site itself (address, SKU, name), and a contact's key holds an address.
+- An author's row stays as long as the account stands: `import-author-row-kept.md`.
 - Symptom before: the same WordPress export uploaded 31 days later made every article and comment a second time.
 - Undo closes by the import's end time, so the kept rows open nothing.
 
