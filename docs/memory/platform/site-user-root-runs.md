@@ -11,12 +11,12 @@ description: A cron line, an installation or an upgrade run by root leaves no fi
 - The run stays root, since the web root may be writable to nobody else, and hands over at its end (`pg_site_user_hand_over_site()`): the folders of `data/`, `config.php` and the server rules file.
 
 ## What stays as it is?
-- A folder whose owner is not the owner of `data/temp`: the administrator's own arrangement. So does a site whose `data/temp` is root's.
+- A folder whose owner is not the owner of `data/temp`: the administrator's own arrangement (a folder of root's in a `data/` that is the web server's was made by such a run and is handed over). So does a site whose `data/temp` is root's.
 - Without the posix extension nothing changes.
 - A cron line of a third user, neither root nor the web server's: it can change nobody, and its files stay its own.
 
 ## Why?
-- Measured with nginx and PHP-FPM: after one `job.php` by root a picture asked for at 640 px was not stored again and its 424 KB original was sent each time instead of 72 KB. A layout the job wrote could not be saved from the panel, and the list of bans not renewed.
+- Measured with nginx and PHP-FPM: after one `job.php` by root a picture asked for at 640 px was not stored again and its 424 KB original was sent each time instead of 72 KB. The list of bans and the job's state files could not be renewed either. After an installation by root no layout could be saved from the panel.
 
 Tests: `tests/site_user_test.php` (its two real runs need root, which CI is not).
 Related: docs/memory/platform/site-on-nginx-fpm-hunt.md, docs/memory/platform/install-command-line.md

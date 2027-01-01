@@ -98,6 +98,7 @@ function test_site_user_installation_of_root_is_handed_over()
 	foreach (array('theirs', 'roots') as $site) {
 		mkdir($base . '/' . $site . '/pinegrap/data/temp', 0755, true);
 		mkdir($base . '/' . $site . '/pinegrap/data/layouts', 0755, true);
+		mkdir($base . '/' . $site . '/pinegrap/data/cache/img', 0755, true);
 
 		foreach (array('.htaccess', 'pinegrap/data/config.php', 'pinegrap/data/layouts/1.php') as $file) {
 			file_put_contents($base . '/' . $site . '/' . $file, 'x');
@@ -116,6 +117,8 @@ function test_site_user_installation_of_root_is_handed_over()
 	pg_assert_same(0, posix_geteuid(), 'the installer stays root');
 	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/layouts/1.php'));
 	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/config.php'));
+	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/cache'), 'a folder root made in data/');
+	pg_assert_same(65534, fileowner($base . '/theirs/pinegrap/data/cache/img'));
 	pg_assert_same(65534, fileowner($base . '/theirs/.htaccess'));
 	pg_assert_same(65534, fileowner($base . '/roots/pinegrap/data/layouts/1.php'));
 	pg_assert_same(0, fileowner($base . '/roots/.htaccess'), 'the web root is root\'s');

@@ -83,7 +83,8 @@ function pg_site_user_hand_over($path, $owner, $group)
 }
 
 /**
- * Hands over the folders of data/ that belong to the web server's user.
+ * Hands over the folders of data/ that belong to the web server's user, and
+ * where data/ is that user's too, a folder root made there as well.
  *
  * @param string $data  The data folder.
  * @param int    $owner The user.
@@ -93,8 +94,21 @@ function pg_site_user_hand_over($path, $owner, $group)
  */
 function pg_site_user_hand_over_data($data, $owner, $group)
 {
+    $theirs = (@fileowner($data) === $owner);
+
     foreach ((array) @glob($data . '/*', GLOB_ONLYDIR) as $folder) {
-        if (!is_link($folder) && (@fileowner($folder) === $owner)) {
+        if (is_link($folder)) {
+            continue;
+        }
+
+        $made = $theirs && (@fileowner($folder) === 0);
+
+        if ($made) {
+            @lchgrp($folder, $group);
+            @lchown($folder, $owner);
+        }
+
+        if ($made || (@fileowner($folder) === $owner)) {
             pg_site_user_hand_over($folder, $owner, $group);
         }
     }
