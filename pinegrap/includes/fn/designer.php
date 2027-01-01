@@ -4869,10 +4869,6 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         if ($said['note'] !== '') $warnings[] = $said['note'];
     }
 
-    if ($dry_run) {
-        return array('ok' => true, 'page_id' => $page_id, 'errors' => array(), 'warnings' => $warnings, 'draft' => $draft_plan['want']);
-    }
-
     $tree_json = !empty($vt['cleaned_json']) ? $vt['cleaned_json'] : $tree_raw;
     $tree = json_decode($tree_json, true);
 
@@ -4887,15 +4883,23 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // not have to come from that screen, and refusing individual edits after
     // the fact would mean enumerating every way a tree can differ. Copying
     // only what is allowed needs no such list — a change that is not copied
-    // has not happened.
+    // has not happened. A dynamic region added, moved or changed refuses the
+    // page (pg_designer_merge_restricted_tree()); asked before the dry run
+    // answers, so no page of the save is written then.
     if (is_array($tree) && $restricted) {
         $gate = pg_designer_gate_tree($tree, $page_id, $user);
         if (!$gate['ok']) {
             return array('ok' => false, 'page_id' => max(0, $page_id),
-                'errors' => array($gate['error']), 'warnings' => $warnings);
+                'errors' => array($name . ': ' . $gate['error']), 'warnings' => $warnings);
         }
         $tree = $gate['tree'];
+    }
 
+    if ($dry_run) {
+        return array('ok' => true, 'page_id' => $page_id, 'errors' => array(), 'warnings' => $warnings, 'draft' => $draft_plan['want']);
+    }
+
+    if (is_array($tree) && $restricted) {
         // Content changes that wait for approval (includes/fn/content_proposals.php):
         // with the switch on, the Studio's save of a live page writes no page;
         // what the gate took is kept as the editor's waiting change. With the

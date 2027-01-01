@@ -56,6 +56,27 @@ function duplicate_page_tree_find_replace($json, $keywords) {
 }
 
 /**
+ * Whether a copy's layout has no dynamic region the original has not, read in
+ * the tree and in the code drawn from it, each of which takes the replacement
+ * by itself.
+ *
+ * @param array  $row  the original's page row
+ * @param string $tree_json the copy's
+ * @param string $tree_code the copy's
+ * @return bool
+ */
+function pg_duplicate_page_regions_kept($row, $tree_json, $tree_code) {
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
+    $stored = json_decode((string) ($row['page_tree_json'] ?? ''), true);
+    $copied = json_decode((string) $tree_json, true);
+
+    return _pg_dm_regions_kept(is_array($stored) ? $stored : array(), is_array($copied) ? $copied : array())
+        && _pg_dm_regions_kept(array('code' => (string) ($row['page_tree_code'] ?? '')), array('code' => (string) $tree_code));
+}
+
+/**
  * A page name after Duplicate Folder's Find & Replace, cleaned by the rules
  * the page screens apply (pg_page_form_clean_name()): trimmed, a space, &, ?,
  * % or + made _, a / made _ on a catalog or catalog detail page, and cut to
@@ -342,6 +363,12 @@ function duplicate_page($request) {
             'keywords' => $request['find_replace_keywords']));
 
         $page_tree_json = duplicate_page_tree_find_replace($page_tree_json, $request['find_replace_keywords']);
+
+        // A replacement by a role below designer leaves the copy the dynamic
+        // regions of the original, as their save of a page does.
+        if (((int) $user['role'] > 1) && !pg_duplicate_page_regions_kept($row, $page_tree_json, $page_tree_code)) {
+            return error_response($original_page_name . ': ' . pg_designer_region_refusal(false));
+        }
     }
 
     $page_name = get_unique_name(array(

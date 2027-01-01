@@ -623,14 +623,161 @@ function pg_designer_form_fields_seen($fields)
  * nodes by an HTML comment in the generated page, and a text prop is emitted
  * into that page raw, so the comment has to be defused at content level too.
  *
+ * The dynamic regions of the page stay as they are (_pg_dm_regions_kept()).
+ * A submission that adds, moves or changes one is refused as a whole: the
+ * stored tree comes back and $refusal says why, so a caller that does not
+ * read it writes nothing new.
+ *
+ * @param array  $stored
+ * @param array  $submitted
+ * @param string $refusal   set to the message of a refused submission, else ''
  * @return array the tree to store
  */
-function pg_designer_merge_restricted_tree($stored, $submitted)
+function pg_designer_merge_restricted_tree($stored, $submitted, &$refusal = '')
 {
-    if (!is_array($stored)) return is_array($submitted) ? $submitted : array();
+    $refusal = '';
+    if (!is_array($stored)) {
+        if (!is_array($submitted)) return array();
+        if (_pg_dm_regions_kept(array(), $submitted)) return $submitted;
+        $refusal = pg_designer_region_refusal();
+        return array();
+    }
     if (!is_array($submitted)) return $stored;
 
-    return _pg_dm_node($stored, $submitted, false);
+    $merged = _pg_dm_node($stored, $submitted, false);
+    if (!_pg_dm_regions_kept($stored, $merged)) {
+        $refusal = pg_designer_region_refusal();
+        return $stored;
+    }
+    return $merged;
+}
+
+/**
+ * What a content editor is told when their save adds, moves or changes a
+ * dynamic region. The second sentence is the editor's: a copy made with Find &
+ * Replace has nothing to put back.
+ *
+ * @param bool $editor
+ * @return string
+ */
+function pg_designer_region_refusal($editor = true)
+{
+    $said = lang('Only a Designer or an Administrator can add, move or change a dynamic region.');
+    return $editor ? $said . ' ' . lang('Take out the one you added, or put the one that was there back as it was, then save again.') : $said;
+}
+
+/**
+ * The dynamic region tags in a text as get_page_content.php finds them,
+ * each with its attribute and name; a tag left open or only closed counts
+ * too, as it would take in what follows it on the page. Record placeholders
+ * and designer regions are drawn before the tags are read and may leave
+ * nothing behind, so the text is read once more without them.
+ *
+ * @param string $text
+ * @return string[]
+ */
+function _pg_dm_region_tags($text)
+{
+    $drawn = preg_replace('/\{pg-r[vu][^{}]*\}/i', '', $text);
+    if ($drawn !== null) $drawn = preg_replace('/<cregion>.*?<\/cregion>/i', '', $drawn);
+
+    $tags = array();
+    foreach (array('typed' => $text, 'drawn' => ($drawn === null) ? $text : $drawn) as $as => $read) {
+        if (stripos($read, 'dregion') === false) continue;
+        preg_match_all('/<dregion(.*?)>(.*?)<\/dregion>|<\/?dregion/i', $read, $found, PREG_SET_ORDER);
+        foreach ($found as $m) {
+            $tags[] = $as . ':' . (isset($m[2]) ? $m[1] . '>' . $m[2] : strtolower($m[0]));
+        }
+    }
+    return $tags;
+}
+
+/**
+ * The dynamic regions a node holds itself, or with $deep with everything
+ * below it: the region node, and the tags typed into any of its texts. A note
+ * is never drawn, and a placed shared component's own tree is not the page's.
+ *
+ * @param mixed $node
+ * @param bool  $deep
+ * @return array what a region is => how many times it is there
+ */
+function _pg_dm_regions($node, $deep = false)
+{
+    $found = array();
+    $read = function ($value) use (&$read, &$found) {
+        if (is_string($value)) {
+            foreach (_pg_dm_region_tags($value) as $tag) $found[$tag] = (isset($found[$tag]) ? $found[$tag] : 0) + 1;
+            return;
+        }
+        if (!is_array($value)) return;
+        if (isset($value['regionType']) && $value['regionType'] === 'dynamic') {
+            $name = isset($value['regionName']) ? $value['regionName'] : '';
+            $attr = isset($value['regionAttr']) ? $value['regionAttr'] : '';
+            $key = 'node:' . json_encode(array(is_scalar($name) ? (string)$name : $name, is_string($attr) ? trim($attr) : ''));
+            $found[$key] = (isset($found[$key]) ? $found[$key] : 0) + 1;
+        }
+        foreach ($value as $k => $v) {
+            if ($k !== '_notes') $read($v);
+        }
+    };
+
+    if (!is_array($node)) return $found;
+    $kids = (isset($node['children']) && is_array($node['children'])) ? $node['children'] : array();
+    unset($node['children']);
+    $read($node);
+    if ($deep && (!isset($node['type']) || $node['type'] !== 'shared_ref')) {
+        foreach ($kids as $kid) {
+            foreach (_pg_dm_regions($kid, true) as $key => $n) $found[$key] = (isset($found[$key]) ? $found[$key] : 0) + $n;
+        }
+    }
+    return $found;
+}
+
+/**
+ * Whether every dynamic region of $tree is one $stored has in the same place:
+ * in the same node, under the same parents, on the same side of the blocks
+ * beside it that are still there. One that is gone is no matter.
+ *
+ * @param array $stored
+ * @param array $tree
+ * @return bool
+ */
+function _pg_dm_regions_kept($stored, $tree)
+{
+    if (!_pg_dm_regions($tree, true)) return true;
+
+    $had = _pg_dm_regions($stored);
+    foreach (_pg_dm_regions($tree) as $key => $n) {
+        if ($n > (isset($had[$key]) ? $had[$key] : 0)) return false;
+    }
+    if (isset($tree['type']) && $tree['type'] === 'shared_ref') return true;
+
+    $s_kids = (isset($stored['children']) && is_array($stored['children'])) ? array_values($stored['children']) : array();
+    $t_kids = (isset($tree['children']) && is_array($tree['children'])) ? array_values($tree['children']) : array();
+
+    // Each block's place among the stored ones: by its id, and in a tree from
+    // before ids were stored the next block that holds a region.
+    $by_id = $no_id = $holds = $place = array();
+    foreach ($s_kids as $i => $kid) {
+        $id = (is_array($kid) && isset($kid['_id']) && is_scalar($kid['_id'])) ? (string)$kid['_id'] : '';
+        if ($id !== '') $by_id[$id][] = $i;
+        elseif (_pg_dm_regions($kid, true)) $no_id[] = $i;
+    }
+    foreach ($t_kids as $i => $kid) {
+        $id = (is_array($kid) && isset($kid['_id']) && is_scalar($kid['_id'])) ? (string)$kid['_id'] : '';
+        $holds[$i] = (bool)_pg_dm_regions($kid, true);
+        if ($id !== '' && !empty($by_id[$id])) $place[$i] = array_shift($by_id[$id]);
+        elseif ($holds[$i] && $no_id) $place[$i] = array_shift($no_id);
+        elseif ($holds[$i]) return false;
+    }
+    foreach ($t_kids as $i => $kid) {
+        if (!$holds[$i]) continue;
+        foreach ($place as $other => $at) {
+            if (($other < $i && $at > $place[$i]) || ($other > $i && $at < $place[$i])) return false;
+        }
+        if (!_pg_dm_regions_kept($s_kids[$place[$i]], $kid)) return false;
+    }
+    return true;
 }
 
 function _pg_dm_node($stored, $submitted, $in_editable)
@@ -833,7 +980,9 @@ function pg_designer_gate_tree($tree, $page_id, $user)
     $stored_json = pg_page_tree_json($page_id);
     $stored_tree = ($stored_json !== '') ? json_decode($stored_json, true) : null;
     if (is_array($stored_tree)) {
-        return array('ok' => true, 'tree' => pg_designer_merge_restricted_tree($stored_tree, $tree), 'error' => '');
+        $merged = pg_designer_merge_restricted_tree($stored_tree, $tree, $refusal);
+        if ($refusal !== '') return array('ok' => false, 'tree' => null, 'error' => $refusal);
+        return array('ok' => true, 'tree' => $merged, 'error' => '');
     }
 
     // No stored tree to merge into (a page saved before the per-page tree
@@ -845,6 +994,9 @@ function pg_designer_gate_tree($tree, $page_id, $user)
     }
     pg_designer_drop_locked_nodes($tree);
     _pg_dm_neutralise_markers($tree);
+    if (!_pg_dm_regions_kept(array(), $tree)) {
+        return array('ok' => false, 'tree' => null, 'error' => pg_designer_region_refusal());
+    }
 
     return array('ok' => true, 'tree' => $tree, 'error' => '');
 }
