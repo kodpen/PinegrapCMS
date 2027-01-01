@@ -213,3 +213,26 @@ function test_screen_warning_page_names_the_flows_that_send_it()
 	pg_assert_contains('A live flow sends this page as an e-mail.', $out['shared']);
 	pg_assert_false(strpos($out['shared'], 'Ticket news'), 'not where others read the answer');
 }
+
+// An option taken off an attribute leaves the products that come in it.
+function test_screen_warning_options_removed_from_products()
+{
+	$remove = function ($lines) {
+		return array('product_attribute', 'update', 7, array('remove_options' => $lines));
+	};
+	$got = _test_screen_warnings(array(
+		'CREATE TABLE product_attributes (id INTEGER PRIMARY KEY, name TEXT, role TEXT)',
+		"INSERT INTO product_attributes VALUES (7, 'size', 'choice')",
+		'CREATE TABLE product_attribute_options (id INTEGER PRIMARY KEY, product_attribute_id INT, label TEXT)',
+		"INSERT INTO product_attribute_options VALUES (70, 7, 'S'), (71, 7, 'M'), (72, 7, 'L')",
+		'CREATE TABLE products_attributes_xref (product_id INT, attribute_id INT, option_id INT)',
+		'INSERT INTO products_attributes_xref VALUES (1, 7, 70), (2, 7, 70), (2, 7, 71)',
+	), array('two' => $remove(array('S', '71: M')), 'none' => $remove(array('L')), 'renamed' => array('product_attribute', 'update', 7, array('label' => 'Size'))));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_contains('The options you removed are on 2 product(s).', $got['out']['two'], 'a product with both is counted once');
+	pg_assert_same(array('', ''), array($got['out']['none'], $got['out']['renamed']));
+}

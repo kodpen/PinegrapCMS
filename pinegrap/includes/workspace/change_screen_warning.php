@@ -60,6 +60,9 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
 
         case 'cart_quote':
             return (($values['status'] ?? '') === 'cancelled') ? lang('The link of this cart quote stops working. This cannot be undone.') : '';
+
+        case 'product_attribute':
+            return ws_change_options_leave($id, (array) ($values['remove_options'] ?? array()));
     }
 
     return '';
@@ -121,6 +124,32 @@ function ws_change_flow_run_asks($flow)
     $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
 
     return $version ? lang(array('string' => 'Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 'vars' => array((string) $flow['name'], (int) $version['n']))) : '';
+}
+
+/**
+ * What Save asks on Edit Product Attribute when options products have are
+ * removed.
+ *
+ * @param int      $id
+ * @param string[] $lines remove_options of the change
+ * @return string '' where no product has one of them
+ */
+function ws_change_options_leave($id, $lines)
+{
+    if (!$lines) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+    $removed = ws_ai_store_attribute_removals($lines, (array) db_items("SELECT id, label FROM product_attribute_options WHERE product_attribute_id = '" . (int) $id . "'"));
+    $products = (is_array($removed) && $removed)
+        ? (int) db_value("SELECT COUNT(DISTINCT product_id) FROM products_attributes_xref WHERE attribute_id = '" . (int) $id . "' AND option_id IN (" . implode(',', array_map('intval', $removed)) . ")") : 0;
+
+    if ($products <= 0) {
+        return '';
+    }
+
+    return str_replace('{count}', (string) $products, pg_product_attribute_form_removed_text((string) pg_product_attribute_setting((int) $id)['role']));
 }
 
 /**
