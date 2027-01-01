@@ -24442,6 +24442,9 @@ const StyleDesigner = (function () {
             var richText = node.type === 'content' && _SD_RICH_TEXT_CONTENT[node.props.contentType];
             for (var prop in b) {
                 if (!b[prop]) continue;
+                // The share buttons of the site settings: the canvas shows
+                // the picture of them the element holds.
+                if (b[prop] === '__page_share') continue;
                 var shown = (prop === 'text') ? _sdBoundText(node) : _displayValueForBinding(prop, b[prop], node);
                 if (richText && prop === 'text' && _sdCommentsTextToken(b[prop])) shown = esc(shown);
                 out[prop] = (richText && prop === 'text') ? _sdBindTextSlot(node.props.text, shown) : shown;

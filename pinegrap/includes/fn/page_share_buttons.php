@@ -236,7 +236,7 @@ function pg_page_share_node()
     }
 
     return array('type' => 'content', 'props' => array(
-        'contentType' => 'custom_html',
+        'contentType' => 'custom_html', '_label' => lang('Sharing buttons'),
         'html' => '<div class="software_social_networking" style="margin-top: 1em; margin-bottom: 1em">' . $sample . '</div>',
         '_bindings' => array('html' => '__page_share', 'show_if' => '__page_share'),
         '_bindParams' => array('show_if' => array('op' => 'not_empty'))), 'children' => array());
