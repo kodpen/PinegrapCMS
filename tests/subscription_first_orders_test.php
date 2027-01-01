@@ -78,3 +78,17 @@ function test_subscription_that_sends_nothing_there_keeps_no_recipient()
 	$out = _subscription_first_orders_run(array('address_book_id' => 9), array(array('user' => 4) + $elsewhere));
 	pg_assert_same(array(511 => 'renews'), $out['states'] ?? null, 'an entry of somebody else counts for nothing');
 }
+
+function test_subscription_first_order_is_left_by_the_orders_rule()
+{
+	pg_assert_same(array(1, 0), _subscription_first_orders_run()['first_orders'] ?? null, 'the first order alone is held');
+	pg_assert_same(array(1, 0), _subscription_first_orders_run(array('status' => 'paused'))['first_orders'] ?? null, 'a resume charges it again');
+	pg_assert_same(array(0, 0), _subscription_first_orders_run(array('status' => 'ended'))['first_orders'] ?? null, 'an ended one reads it no more');
+
+	pg_assert_same('subscription', pg_privacy_rule_skip_reason(array('subscription' => 1)), 'it holds the rule back');
+	pg_assert_same(lang('Running subscription'), pg_privacy_rules_labels()['skips']['subscription'] ?? null, 'under its own words');
+
+	$one = pg_test_function_source('pg_privacy_rule_one');
+	$asks = strpos($one, "\$facts['subscription'] = pg_subscription_first_orders_running((\$key === 'orders') ? array(\$id) : \$asked['order_ids'])");
+	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of the order, or of all orders of a passive contact, before the rule decides');
+}

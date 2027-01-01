@@ -579,6 +579,7 @@ function pg_privacy_rules_labels()
             'refund'      => lang('Refund not settled'),
             'balance'     => lang('Gift card or store credit balance'),
             'booking'     => lang('Booking ahead'),
+            'subscription' => lang('Running subscription'),
             'request'     => lang('Open privacy request'),
             'link'        => lang('Download link not used yet'),
             'active'      => lang('Active within the period'),
@@ -1204,7 +1205,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'request', 'link', 'active');
 }
 
 /**
@@ -1835,6 +1836,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     }
 
     $facts = pg_privacy_rule_facts($found, $asked, $now, ($key === 'contacts') ? $cutoff : null);
+
+    // Each renewal copies the buyer and the address of its first order,
+    // however old that is, and the erasure of a contact ends what runs.
+    if (in_array($key, array('orders', 'contacts'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_first_orders.php');
+        $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
+    }
+
     $skip = pg_privacy_rule_skip_reason($facts);
 
     if ($skip !== '') {
