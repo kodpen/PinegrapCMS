@@ -265,6 +265,85 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
 }
 
 /**
+ * How wide a column has to be for a number or a date to be read: one that
+ * does not fit is shown as a row of # signs. 0 for text, which is only cut
+ * or runs on, and for an empty cell. Pure.
+ *
+ * @param mixed  $value
+ * @param string $kind  'money' (two decimals), 'date', 'datetime' or 'number'
+ * @return int characters, the cell's own margin included
+ */
+function pg_xlsx_value_width($value, $kind)
+{
+    if ($kind === 'date') {
+        return 12;
+    }
+
+    if ($kind === 'datetime') {
+        return 18;
+    }
+
+    if (!is_numeric($value) || !is_finite((float) $value)) {
+        return 0;
+    }
+
+    return strlen(($kind === 'money') ? number_format((float) $value, 2, '.', ',') : (string) $value) + 2;
+}
+
+/**
+ * The <cols> element for the columns that need more than a sheet gives by
+ * itself (8.43 characters); '' when none does. Pure.
+ *
+ * @param array $widths zero-based column index => pg_xlsx_value_width()
+ * @return string
+ */
+function pg_xlsx_cols_xml($widths)
+{
+    $xml = '';
+    ksort($widths);
+
+    foreach ($widths as $index => $width) {
+        if ($width > 8) {
+            $xml .= '<col min="' . ($index + 1) . '" max="' . ($index + 1) . '" width="' . min(255, (int) $width) . '" customWidth="1"/>';
+        }
+    }
+
+    return ($xml === '') ? '' : '<cols>' . $xml . '</cols>';
+}
+
+/**
+ * The widths the numbers, amounts and dates of a list's rows need
+ * (pg_xlsx_sheet_rows()'s values).
+ *
+ * @param array $rows
+ * @return array zero-based column index => characters
+ */
+function pg_xlsx_rows_widths($rows)
+{
+    $widths = array();
+
+    foreach ($rows as $row) {
+        foreach (array_values($row) as $index => $value) {
+            if (is_array($value)) {
+                $width = isset($value['money'])
+                    ? pg_xlsx_value_width($value['money'], 'money')
+                    : pg_xlsx_value_width('', (strlen((string) ($value['date'] ?? '')) > 10) ? 'datetime' : 'date');
+            } elseif (is_int($value) || is_float($value)) {
+                $width = pg_xlsx_value_width($value, 'number');
+            } else {
+                continue;
+            }
+
+            if ($width > ($widths[$index] ?? 0)) {
+                $widths[$index] = $width;
+            }
+        }
+    }
+
+    return $widths;
+}
+
+/**
  * A sheet name Excel accepts: none of []*?/\: or a control character, no
  * apostrophe at either end, not History (Excel calls the workbook damaged
  * for these, as pg_office_sheet_name_error() refuses them) and at most 31
@@ -442,14 +521,29 @@ function pg_xlsx_write_book($sheets, $rows_of, $path)
             $pane = $heading ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '';
             $view = ($index === $active) ? ' tabSelected="1"' : '';
             fwrite($handle, $head . '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">'
-                . ((($view !== '') || $heading) ? '<sheetViews><sheetView' . $view . ' workbookViewId="0"' . (($pane !== '') ? '>' . $pane . '</sheetView>' : '/>') . '</sheetViews>' : '')
-                . '<sheetData>');
+                . ((($view !== '') || $heading) ? '<sheetViews><sheetView' . $view . ' workbookViewId="0"' . (($pane !== '') ? '>' . $pane . '</sheetView>' : '/>') . '</sheetViews>' : ''));
+
+            // The widths stand before the rows and are known after them: room
+            // is kept for the first hundred columns, and blanks there are
+            // nothing to a reader.
+            $widths = array();
+            $widths_at = ftell($handle);
+            $widths_room = 6400;
+            fwrite($handle, str_repeat(' ', $widths_room) . '<sheetData>');
 
             foreach (call_user_func($rows_of, $index) as $number => $cells) {
                 $xml = '';
 
                 foreach ((array) $cells as $column => $cell) {
                     $xml .= pg_xlsx_typed_cell(pg_xlsx_column_letter((int) $column) . (int) $number, $cell, $heading && ((int) $number === 1));
+
+                    if (($column < 100) && isset($cell['t'], $cell['v']) && (($cell['t'] === 'n') || ($cell['t'] === 'd'))) {
+                        $format = (string) ($cell['f'] ?? '');
+                        $kind = ($cell['t'] === 'n')
+                            ? (($format === 'money') ? 'money' : 'number')
+                            : ((($format === 'datetime') || ((abs((float) $cell['v']) >= 1) && (strpos((string) $cell['v'], '.') !== false))) ? 'datetime' : 'date');
+                        $widths[$column] = max($widths[$column] ?? 0, pg_xlsx_value_width($cell['v'], $kind));
+                    }
                 }
 
                 if ($xml !== '') {
@@ -458,6 +552,8 @@ function pg_xlsx_write_book($sheets, $rows_of, $path)
             }
 
             fwrite($handle, '</sheetData></worksheet>');
+            fseek($handle, $widths_at);
+            fwrite($handle, substr(pg_xlsx_cols_xml($widths), 0, $widths_room));
             fclose($handle);
             $zip->addFile($file, 'xl/worksheets/sheet' . ($index + 1) . '.xml');
         }
@@ -546,6 +642,7 @@ function pg_xlsx_write_plain($columns, $rows, $path, $sheet_title)
         '<worksheet xmlns="' . $ns . 'spreadsheetml/2006/main">' .
         '<dimension ref="A1:' . $last_cell . '"/>' .
         '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' .
+        pg_xlsx_cols_xml(pg_xlsx_rows_widths($rows)) .
         '<sheetData>' .
         pg_xlsx_sheet_rows(array($columns), 1, 1) .
         pg_xlsx_sheet_rows($rows, 2) .
