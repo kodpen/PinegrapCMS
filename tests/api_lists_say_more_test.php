@@ -245,6 +245,35 @@ PHP
 	pg_assert_same(array(array(1, false), array(2, false), array(2, true)), $run);
 }
 
+// tools_find counts what matches, and its cursor reads the rest, each once.
+function test_mcp_tools_find_is_read_to_its_end()
+{
+	$routes = array();
+
+	foreach (array_merge(api_schema(), ws_api_routes()) as $route) {
+		$routes[pg_mcp_tool_name($route['id'])] = $route;
+	}
+
+	$ask = array('words' => 'list', 'area' => 'workspace');
+	$first = pg_mcp_compact_target($routes, 'tools_find', $ask)['answer'];
+	$names = array_column($first['tools'], 'name');
+	$answer = $first;
+
+	for ($page = 0; ($page < 50) && isset($answer['next_cursor']); $page++) {
+		$answer = pg_mcp_compact_target($routes, 'tools_find', $ask + array('cursor' => $answer['next_cursor']))['answer'];
+		$names = array_merge($names, array_column($answer['tools'], 'name'));
+	}
+
+	pg_assert_true($first['more'] && ($first['total'] > 20), 'more match than one answer names');
+	pg_assert_same($first['total'], count($names));
+	pg_assert_same($names, array_values(array_unique($names)), 'each once');
+	pg_assert_same(array(false, null), array($answer['more'], $answer['next_cursor']), 'the last page');
+
+	foreach (array(array('words' => 'orders', 'cursor' => $first['next_cursor']), $ask + array('cursor' => 'no'), $ask + array('cursor' => array())) as $arguments) {
+		pg_assert_same('invalid_cursor', pg_mcp_compact_target($routes, 'tools_find', $arguments)['refuse'][1] ?? '', 'a cursor of another search');
+	}
+}
+
 function test_ws_api_poll_names_what_it_did_not_keep()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_question.php');

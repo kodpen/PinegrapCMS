@@ -36,7 +36,7 @@ function pg_oauth_app()
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 
-foreach (array('api/schema.php', 'api/modules.php', 'api/scopes.php', 'api/openapi.php', 'api/console_view.php', 'workspace/api.php', 'mcp/protocol.php', 'mcp/tools.php') as $file) {
+foreach (array('api/response.php', 'api/schema.php', 'api/modules.php', 'api/scopes.php', 'api/openapi.php', 'api/console_view.php', 'workspace/api.php', 'mcp/protocol.php', 'mcp/tools.php') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/' . $file);
 }
 
