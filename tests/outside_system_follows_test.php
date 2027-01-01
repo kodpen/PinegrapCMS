@@ -79,3 +79,14 @@ function test_outside_system_reads_what_an_erasure_emptied()
 	pg_assert_same(array('1' => array('', 100), '2' => array('b@example.test', 100)), $out['ship_tos'], 'a table without a list to catch up from');
 	pg_assert_same(1, substr_count(pg_test_function_source('pg_privacy_erase_run'), 'pg_privacy_erase_stamped($table, $where,'), 'every section is written through it');
 }
+
+// An exchange order cancelled or restored: the return that paid it no longer
+// names it, or names it again.
+function test_outside_system_reads_the_return_of_a_cancelled_exchange_order()
+{
+	$changed = pg_test_function_source('pg_return_kept_exchange_changed');
+	$touch = strpos($changed, "pg_return_touch_sql() . \" WHERE exchange_order_id = '\"");
+
+	pg_assert_true($touch !== false, 'every return of the order');
+	pg_assert_true($touch < strpos($changed, 'pg_return_stock_parts_ready()'), 'also one without a set whose parts were kept');
+}

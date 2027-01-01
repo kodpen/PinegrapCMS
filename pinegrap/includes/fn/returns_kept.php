@@ -287,12 +287,21 @@ function pg_return_kept_anew(array $natural, array $stored, array $settled, $lef
  * cancelled, the return would give that part back though the buyer has it.
  * A return whose return invoice stands gives what that paper credits.
  *
+ * The return reads as changed either way: its answer in the API names the
+ * exchange order only while that one stands.
+ *
  * @param int $order_id the exchange order
  * @return int returns whose amounts changed
  */
 function pg_return_kept_exchange_changed($order_id)
 {
-    if (((int) $order_id <= 0) || !pg_return_stock_parts_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+    if (((int) $order_id <= 0) || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return 0;
+    }
+
+    db("UPDATE order_returns SET id = id" . pg_return_touch_sql() . " WHERE exchange_order_id = '" . (int) $order_id . "'");
+
+    if (!pg_return_stock_parts_ready()) {
         return 0;
     }
 
@@ -316,7 +325,6 @@ function pg_return_kept_exchange_changed($order_id)
         }
 
         if ($changed) {
-            db("UPDATE order_returns SET id = id" . pg_return_touch_sql() . " WHERE id = '" . (int) $return_id . "'");
             $count++;
         }
     }
