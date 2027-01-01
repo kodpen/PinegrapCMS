@@ -176,6 +176,14 @@ function pageFetch(url, options) {
 
 const PageDate = { now: function () { return now; } };
 
+// The panel script's own timer helper, as the page has it.
+const panelTimer = ['pg_one_at_a_time', 'pg_poll_while_visible'].map(function (name) {
+    const text = fs.readFileSync(path.join(path.dirname(process.argv[2]), 'backend.src.js'), 'utf8').replace(/\r\n/g, '\n');
+
+    return new RegExp('^function ' + name + '\\(.*?^\\}', 'ms').exec(text)[0];
+}).join('\n');
+pageWindow.pg_poll_while_visible = new Function('window', 'document', 'Date', panelTimer + '\nreturn pg_poll_while_visible;')(pageWindow, pageDocument, PageDate);
+
 const start = function () {
     [path.join(path.dirname(process.argv[2]), 'pg_qr_scan.js'), process.argv[2]].forEach(function (file) {
         new Function('window', 'document', 'navigator', 'fetch', 'Date', fs.readFileSync(file, 'utf8'))(

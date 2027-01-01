@@ -1,0 +1,235 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the questions an open screen asks by itself on a server whose
+ * workers are all busy: one at a time and none in a hidden tab
+ * (pg_one_at_a_time() and pg_poll_while_visible() in backend.src.js, and the
+ * screens with a timer of their own), a dashboard whose refresh failed, and
+ * how many web requests may wait for an assistant or an agent
+ * (includes/workspace/run_lock.php). The Node parts are skipped where Node
+ * cannot run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+// One "function name(" of a script, up to the closing brace at its own
+// indent; '' when it is not there.
+function open_screens_test_function($path, $name)
+{
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path));
+
+	return preg_match('/^( *)function ' . $name . '\([^)]*\) ?\{\n.*?\n\1\}\n/ms', $source, $found) ? $found[0] : '';
+}
+
+// Runs a script with Node and answers what it printed as JSON; null without
+// Node, array('error' => ...) when it failed.
+function open_screens_test_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	$file = ($code === 0) ? @tempnam(sys_get_temp_dir(), 'pgopen') : false;
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	$read = json_decode(implode("\n", $out), true);
+
+	return (($code !== 0) || ($read === null)) ? array('error' => implode("\n", $out)) : $read;
+}
+
+// A page whose clock and timers the test moves: run(ms) lets time pass,
+// sight(on) hides the tab or shows it.
+function open_screens_test_page()
+{
+	return <<<'JS'
+var now = 1000000, timers = [], ids = 0, heard = [];
+Date.now = function () { return now; };
+global.window = global;
+global.setInterval = function (fn, ms) { timers.push({ id: ++ids, at: now + ms, every: ms, fn: fn }); return ids; };
+global.setTimeout = function (fn, ms) { timers.push({ id: ++ids, at: now + ms, every: 0, fn: fn }); return ids; };
+global.clearInterval = global.clearTimeout = function (id) { timers = timers.filter(function (one) { return one.id !== id; }); };
+global.document = { hidden: false, addEventListener: function (name, fn) { heard.push(fn); } };
+function sight(on) { document.hidden = !on; heard.forEach(function (fn) { fn(); }); }
+async function run(ms) {
+    for (var n = 0; n < 8; n++) { await null; }
+    for (var end = now + ms; ;) {
+        var due = timers.filter(function (one) { return one.at <= end; }).sort(function (a, b) { return a.at - b.at; })[0];
+        if (!due) { now = end; return; }
+        now = due.at;
+        if (due.every) { due.at += due.every; } else { timers.splice(timers.indexOf(due), 1); }
+        due.fn();
+        for (var i = 0; i < 8; i++) { await null; }
+    }
+}
+JS
+		. "\n" . open_screens_test_function('assets/js/backend.src.js', 'pg_one_at_a_time')
+		. open_screens_test_function('assets/js/backend.src.js', 'pg_poll_while_visible')
+		. "global.pg_one_at_a_time = pg_one_at_a_time;\n";
+}
+
+function test_open_screens_poll_waits_for_its_answer()
+{
+	$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+(async function () {
+    var asked = 0, answer = null, out = {};
+    pg_poll_while_visible(function () { asked++; return new Promise(function (yes, no) { answer = { yes: yes, no: no }; }); }, 20000);
+    await run(20000); out.first = asked;
+    await run(60000); out.whileOut = asked;
+    answer.yes(); await run(20000); out.answered = asked;
+    answer.no(new Error('503')); await run(20000); out.refused = asked;
+    await run(140000); out.lost = asked;
+    answer.yes(); await run(1);
+    sight(false); await run(200000); out.hidden = asked - out.lost;
+    sight(true); await run(1); out.back = asked - out.lost;
+    sight(false); sight(true); sight(false); sight(true); await run(1); out.flipped = asked - out.lost;
+    sight(false); await run(30000); sight(true); await run(1); out.slept = asked - out.lost;
+    var plain = 0;
+    pg_poll_while_visible(function () { plain++; }, 1000);
+    await run(3000); out.plain = plain;
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'first' => 1, 'whileOut' => 1, 'answered' => 2, 'refused' => 3, 'lost' => 4,
+		'hidden' => 0, 'back' => 1, 'flipped' => 1, 'slept' => 2, 'plain' => 3,
+	), $read, 'one question at a time, none in a hidden tab, a lost one after two minutes');
+}
+
+function test_open_screens_timers_ask_one_at_a_time()
+{
+	$backend = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$bell = open_screens_test_function('assets/js/backend.src.js', 'check_unread_notifications');
+
+	pg_assert_contains('return $.ajax({', $bell, 'the bell tells when it was answered');
+	pg_assert_same(1, preg_match("~pg_poll_while_visible\(function \(\) \{\s*return check_unread_notifications\('scheduled_check'\);~", $backend), 'the bell\'s timer waits for it');
+	pg_assert_true(strpos($backend, 'return pg_token_ajax({ action: "user_online_check" });') !== false, 'the heartbeat');
+	pg_assert_same(1, preg_match("~pg_poll_while_visible\(function \(\) \{\s*return pg_push_send\('chat_unread_check'~", $backend), 'the chat\'s count');
+
+	foreach (array(
+		'assets/js/event_check_in.js' => 'window.pg_poll_while_visible(readCounts, 15000);',
+		'assets/js/site_keeper.js' => "window.pg_poll_while_visible(function () {\n            return window.pgTokenFetch({ action: 'ws_site_keeper_question' })",
+		'assets/js/style_designer.src.js' => 'window.pg_one_at_a_time(function () { return _collabBeatNow(); });',
+		'assets/js/workspace.js' => 'window.pg_poll_while_visible(function () { return loadList(false, true); }, 30000);',
+		'assets/js/chat_backend.src.js' => 'window.pg_one_at_a_time(refreshLists);',
+	) as $path => $text) {
+		pg_assert_true(strpos(str_replace("\r\n", "\n", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path)), $text) !== false, $path);
+	}
+}
+
+function test_open_screens_note_look_waits_for_its_answer()
+{
+	$source = str_replace("\r\n", "\n", pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+
+	// The notes screen's own poll(), the one that reads the open note.
+	if (!preg_match('/^        var pollAt = 0;\n\n        function poll\(\) \{\n.*?\n        \}\n/ms', $source, $poll)) {
+		pg_assert_true(false, 'the open note\'s look remembers when it was asked');
+
+		return;
+	}
+
+	$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+var pollTimer = 0, claudeWaiting = true, current = { id: 5 }, dirty = false, saving = false, asked = 0, answers = [];
+function api() { asked++; return new Promise(function (yes, no) { answers.push({ yes: yes, no: no }); }); }
+function newer() { return false; }
+function claudeCheck() {}
+function lockCtx() { return null; }
+JS
+	. $poll[0] . <<<'JS'
+(async function () {
+    var out = {};
+    poll(); await run(60000); out.whileOut = asked;
+    answers[0].yes({ note: {} }); await run(5000); out.answered = asked;
+    answers[1].no(new Error('503')); await run(5000); out.refused = asked;
+    await run(121000); out.lost = asked;
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($read !== null) {
+		pg_assert_same(array('whileOut' => 1, 'answered' => 2, 'refused' => 3, 'lost' => 4), $read, 'no second look beside one still out');
+	}
+}
+
+function test_open_screens_site_chat_looks_once()
+{
+	// The page serves the twin kept by hand beside the source.
+	$twin = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat_site.min.js');
+	$from = (int) strpos($twin, 'function de(e,t,n){');
+	$scripts = array(
+		'chat_site.src.js' => open_screens_test_function('chat_site.src.js', 'api'),
+		'chat_site.min.js' => substr($twin, $from, (int) strpos($twin, 'function pe(', $from) - $from) . "\nvar a = config, i = STR, api = de;\n",
+	);
+
+	foreach ($scripts as $name => $script) {
+		$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+var sent = [], config = { token: 't', api_url: '/api.php' }, STR = {};
+document.documentElement = { getAttribute: function () { return ''; } };
+global.XMLHttpRequest = function () { sent.push(this); this.open = this.setRequestHeader = this.send = function () {}; };
+function back(one, text) { one.readyState = 4; one.responseText = text; one.onreadystatechange(); }
+JS
+		. "\n" . $script . <<<'JS'
+var out = {};
+api('site_chat_poll', { conversation_id: 3 }); api('site_chat_poll', { conversation_id: 3 }); out.twice = sent.length;
+api('site_chat_poll', { conversation_id: 4 }); out.other = sent.length;
+api('chat_send', { conversation_id: 3 }); api('chat_send', { conversation_id: 3 }); out.sends = sent.length;
+back(sent[0], '<html>busy</html>'); api('site_chat_poll', { conversation_id: 3 }); out.back = sent.length;
+now += 121000; api('site_chat_poll', { conversation_id: 3 }); out.lost = sent.length;
+console.log(JSON.stringify(out));
+JS
+		);
+
+		if ($read !== null) {
+			pg_assert_same(array('twice' => 1, 'other' => 2, 'sends' => 4, 'back' => 5, 'lost' => 6), $read, $name . ': a look waits for the one before it, a message does not');
+		}
+	}
+}
+
+function test_open_screens_staff_chat_looks_once()
+{
+	$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+var asked = 0, answer = null, state = { open: true, conversation: { id: 3 } };
+function pollConversation() { asked++; return new Promise(function (yes) { answer = yes; }); }
+JS
+	. open_screens_test_function('assets/js/chat_backend.src.js', 'pollOne') . <<<'JS'
+(async function () {
+    var out = {};
+    pollOne(); pollOne(); out.twice = asked;
+    answer(); await run(1); pollOne(); out.answered = asked;
+    state.conversation = { id: 4 }; pollOne(); out.other = asked;
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($read !== null) {
+		pg_assert_same(array('twice' => 1, 'answered' => 2, 'other' => 3), $read, 'one look for each conversation');
+	}
+}

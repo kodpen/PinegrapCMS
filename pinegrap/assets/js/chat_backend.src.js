@@ -157,7 +157,7 @@ function pgChatMount(options) {
             });
         }
 
-        (keeper ? keeper.ask(request) : request()).then(function (response) {
+        return (keeper ? keeper.ask(request) : request()).then(function (response) {
             if (done) {
                 done(response || {});
             }
@@ -1561,7 +1561,7 @@ function pgChatMount(options) {
             focusKey(headerKey);
         }
 
-        api('chat_bootstrap', {}, function (response) {
+        return api('chat_bootstrap', {}, function (response) {
             if (response.status !== 'success') {
                 return;
             }
@@ -2783,13 +2783,27 @@ function pgChatMount(options) {
         var delay = ((isTypingActive() || state.conversation.peerTyping) ? 2 : POLL.conversation) * 1000;
 
         state.timers.conversation = setTimeout(function () {
-            pollConversation(body);
+            pollOne(body);
             scheduleConversationPoll(body);
         }, delay);
     }
 
     function markConversationRead() {
         api('chat_mark_read', { conversation_id: state.conversation.id, since_id: state.conversation.sinceId }, function () {});
+    }
+
+    // The timer's look: none while the last one for the same conversation is
+    // still out, or a busy server would be asked every few seconds more.
+    function pollOne(body) {
+        var id = state.conversation.id;
+
+        if (state.pollOut && (state.pollOut.id === id)) {
+            state.pollOut.ask();
+            return;
+        }
+
+        state.pollOut = { id: id, ask: window.pg_one_at_a_time(function () { return pollConversation(body); }) };
+        state.pollOut.ask();
     }
 
     function pollConversation(body) {
@@ -2803,7 +2817,7 @@ function pgChatMount(options) {
 
         var markRead = document.hasFocus();
 
-        api('chat_poll', {
+        return api('chat_poll', {
             conversation_id: state.conversation.id,
             since_id: state.conversation.sinceId,
             mark_read: markRead,
@@ -2909,7 +2923,9 @@ function pgChatMount(options) {
             return;
         }
 
-        state.timers.list = setInterval(refreshLists, POLL.list * 1000);
+        var look = window.pg_one_at_a_time(refreshLists);
+
+        state.timers.list = setInterval(function () { look(); }, POLL.list * 1000);
     }
 
     // ── Phone keyboard ──────────────────────────────────────────────────

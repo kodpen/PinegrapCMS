@@ -41522,7 +41522,7 @@
         // Workspace list counts for the screen alone; its poll reads nothing.
         var listing = 0;
 
-        function loadList(opened) {
+        function loadList(opened, quiet) {
             var mine = ++listing;
 
             return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
@@ -41546,7 +41546,7 @@
                 }
 
                 drawList();
-            }).catch(fail);
+            }).catch(quiet ? function () {} : fail);
         }
 
         function listed(note) {
@@ -41808,17 +41808,32 @@
 
         // Somebody else's change comes in while the note is open and nothing
         // was typed here since.
+        var pollAt = 0;
+
         function poll() {
             clearTimeout(pollTimer);
             pollTimer = setTimeout(poll, claudeWaiting ? 5000 : 15000);
+
+            // The last look is still out: no second one beside it. After two
+            // minutes it is taken for lost.
+            if (pollAt && ((Date.now() - pollAt) < 120000)) {
+                return;
+            }
 
             if (!current || !current.id || current.lockedPane || dirty || saving || document.hidden) {
                 return;
             }
 
             var note = current;
+            var asked = Date.now();
+
+            pollAt = asked;
 
             api('ws_note_get', { note_id: note.id, seen: 1 }).then(function (data) {
+                if (pollAt === asked) {
+                    pollAt = 0;
+                }
+
                 if (note !== current || dirty || saving) {
                     return;
                 }
@@ -41840,6 +41855,10 @@
 
                 claudeCheck(fresh.claude || []);
             }).catch(function (error) {
+                if (pollAt === asked) {
+                    pollAt = 0;
+                }
+
                 if (error.code === 'note_locked' && lockCtx() && note === current) {
                     drawLockPane(note.id, note.name || note.title);
                 }
@@ -44936,18 +44955,19 @@
 
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) {
+                // The look of before may have died while the phone slept.
+                if (pollAt && ((Date.now() - pollAt) > 15000)) {
+                    pollAt = 0;
+                }
+
                 poll();
-                loadList();
             }
         });
 
         // The list shows what changed in the other notes - somebody wrote in
         // one, Claude answered in one - without the page being reloaded.
-        window.setInterval(function () {
-            if (!document.hidden) {
-                loadList();
-            }
-        }, 30000);
+        // A look nobody asked for says nothing when it gets no answer.
+        window.pg_poll_while_visible(function () { return loadList(false, true); }, 30000);
     }
 
     // ═══════════════════════════════════════════════════════════════════
