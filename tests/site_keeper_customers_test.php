@@ -171,7 +171,7 @@ function test_site_keeper_customers_a_reading_beyond_an_answer_says_it_is_cut()
 // The articles a run looks at before it writes are the site's list too.
 function test_site_keeper_customers_the_list_of_articles_comes_whole()
 {
-	$listed = array('facts' => pg_ai_data_block('facts of other articles', str_repeat("- The pier opens\n", 60)), 'articles' => pg_ai_data_block('articles by title', str_repeat("2026-12-28 The pier | /blog/pier\n", 50)), 'others' => array(4), 'note' => 'x');
+	$listed = array('facts' => pg_ai_data_block('facts of other articles', str_repeat("- The pier opens\n", 60)), 'articles' => pg_ai_data_block('articles by title', str_repeat("<#form:1234> 2026-12-28 The pier | /blog/pier\n", 50)), 'others' => array(4), 'note' => 'x');
 	$told = ws_keeper_answer_of('search_records', array('type' => 'form'), $listed);
 	pg_assert_same($listed, array_intersect_key($told, $listed));
 	pg_assert_same(false, strpos($told['visitors'], 'is cut'));
