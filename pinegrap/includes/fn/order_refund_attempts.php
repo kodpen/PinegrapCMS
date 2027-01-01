@@ -478,7 +478,13 @@ function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $
     }
 
     if ($kind === 'return') {
-        pg_return_refund_undone((int) $attempt['return_id'], pg_refund_attempt_details($attempt)['freed']);
+        $freed = pg_refund_attempt_details($attempt)['freed'];
+        pg_return_refund_undone((int) $attempt['return_id'], $freed);
+
+        if (!$freed && ((string) $order['status'] === 'cancelled')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
+            pg_credit_points_return_undone($order, (int) $attempt['return_id']);
+        }
     }
 
     pg_refund_attempt_log_settled($attempt, $order, false, $how);

@@ -28,6 +28,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 date_default_timezone_set('Europe/Istanbul');
 
+define('ECOMMERCE_REWARD_PROGRAM', false);
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 require_once(__DIR__ . '/contact_since_none.php');
 define('DB_DATABASE', 'shop');

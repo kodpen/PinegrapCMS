@@ -287,7 +287,7 @@ function test_refund_attempt_of_a_return()
 
 	pg_assert_same(array('received', 0, 0, array(), array(), true), array($waits['not_paid']['status'], $waits['not_paid']['unclear'], $waits['not_paid']['refunded'], $waits['not_paid']['refunds'], $waits['not_paid']['events'], $waits['not_paid']['refundable']), 'back where it was');
 	pg_assert_same(array('approved', true), array($waits['not_paid_without_goods']['status'], $waits['not_paid_without_goods']['refundable']));
-	pg_assert_same(array(2259, array('receipt' => 5)), array($waits['paid_after_cancel']['refunded'], $waits['paid_after_cancel']['followed']), 'the cancellation gave the rest back already');
+	pg_assert_same(array(2259, array('points' => array(11 => 2), 'receipt' => 5)), array($waits['paid_after_cancel']['refunded'], $waits['paid_after_cancel']['followed']), 'the cancellation left the points of this return to its refund');
 
 	$freed = $run['freed'];
 	$stood = array('refunded', '1000', 'manual', 'By hand', '0', '77');
