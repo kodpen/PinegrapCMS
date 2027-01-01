@@ -20,11 +20,14 @@ module: order_access_sale, widgets_order_told
 ## What does the quantity of an access give? (#19422)
 - Days times quantity, for one account. Cart and checkout say it before payment for more than one piece: "Monthly access: 8 × 30 days for one account" (`pg_order_access_quantity_line()`); membership days too.
 - Access without an end is held at 1 in `check_quantity()`, with a sentence that says why, only where it is all a piece gives: a shippable product, a gift card, one that also sells membership days or has a minimum above 1 keeps its quantity (`pg_order_access_one_is_enough()`).
+- Create Order says it under the cart line: "20 × 365 days of membership, all for this one customer" (`local_sale_line_notes_html()`, #24113). Before, twenty fees sold to a firm in one line gave its contact twenty years and the screen said nothing.
+- `POST /orders` says nothing of it: its result's `warnings` name only what nobody was given.
 - Places for several people are a plan, not built.
 
 ## And the store API's cart?
-- It has no cart route yet. The one that adds it calls `check_quantity()` and answers `pg_order_access_quantity_rows()`.
+- Its `messages` carry the same sentence for each such line: type `info`, code `access_adds_up`, path `lines.<id>` (`api_storefront_cart_access_messages()`, #24113), told as long as the line stands; an `info` never stops the order.
+- One sentence for the pages and the API: `pg_order_access_quantity_text()`; the cart's lines: `pg_order_access_quantity_lines()`.
 
-Tests: `tests/order_access_sale_test.php`, `tests/file_access_ended_test.php`.
+Tests: `tests/counter_sale_line_notes_test.php`, `tests/api_storefront_cart_test.php`, `tests/order_access_sale_test.php`, `tests/file_access_ended_test.php`.
 
 Related: docs/memory/commerce/order-access-account.md, docs/memory/commerce/order-mail-button-account.md
