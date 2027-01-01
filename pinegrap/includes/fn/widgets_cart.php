@@ -1096,6 +1096,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
     pg_renewal_place($tree_decoded);
     $_pg_cart_renewals = '';
+    $_pg_cart_renewal_lines = array();
 
     // A classic layout lists the rows in two tables: the second place is
     // drawn row by row with the first.
@@ -1242,7 +1243,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
         // The amounts charged again, with the tax this page counts.
         if (array_filter(array_column($_pg_cart_totals['tax_lines'], 'recurring'))) {
-            $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_cart_totals['line_taxes']));
+            $_pg_cart_renewal_lines = pg_renewal_order_lines($order_id, $_pg_cart_totals['line_taxes']);
+            $_pg_cart_renewals = pg_renewal_notice_html($_pg_cart_renewal_lines);
         }
 
         // ── Applied offers ──────────────────────────────────────────────
@@ -1652,7 +1654,6 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // the order (pg_order_line_charged_today()): it is not recurring, or its
     // first payment falls on or before today. On ClearCommerce every
     // recurring row is a later charge: that gateway bills them itself.
-    $_today_cents     = 0;
     $_recurring_cents = 0;
     $_today_str = date('Y-m-d');
     $_cc_gateway = (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
@@ -1661,7 +1662,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $_is_rec = _pg_cart_row_charged_later($_it, $_today_str, $_cc_gateway);
         $items[$_i]['is_recurring'] = $_is_rec ? 1 : 0;
         if ($_is_rec) $_recurring_cents += (int)$_it['line_cents'];
-        else          $_today_cents     += (int)$_it['line_cents'];
+    }
+    // The two figures of a cart with a later charge, as the order charges them.
+    $_today_total = '';
+    $_recurring_total = '';
+    if ($_recurring_cents > 0) {
+        $_charge = pg_cart_charged_today($order_id, $_pg_cart_totals);
+        $_today_total = pg_cart_charge_html($fmt_money($_charge['amount']), $_charge['tax_word']);
+        $_charge = pg_cart_charged_later($_pg_cart_totals, $_pg_cart_renewal_lines);
+        $_recurring_total = pg_cart_charge_html($fmt_money($_charge['amount']), $_charge['tax_word']);
     }
     // Group rows so each bucket is contiguous: recipient first (matching the
     // SQL order), then today's charges before recurring, then insertion order.
@@ -2205,13 +2214,14 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // and more than one currency is usable.
         '__currency_selector'          => _pg_cart_currency_selector($request_uri),
 
-        // Recurring split. "Bugünün Ücretleri" is what the card is charged
-        // now; "Sürekli Yinelenen Ücretler" is what will be billed on each
-        // future period. Showing only one number for a cart that mixes the
-        // two misstates the amount either way. Both are empty strings when
-        // the cart has no recurring rows, so the labels collapse.
-        '__cart_today_total'           => $_recurring_cents > 0 ? $fmt_money($_today_cents) : '',
-        '__cart_recurring_total'       => $_recurring_cents > 0 ? $fmt_money($_recurring_cents) : '',
+        // Recurring split: what the order charges now and what is billed on
+        // each future period, tax included, with the word about a tax that is
+        // not known yet inside the value, so a saved design prints it too.
+        // Showing only one number for a cart that mixes the two misstates the
+        // amount either way. Both are empty strings when the cart has no
+        // recurring rows, so the labels collapse.
+        '__cart_today_total'           => $_today_total,
+        '__cart_recurring_total'       => $_recurring_total,
         '__has_recurring_items'        => $_recurring_cents > 0 ? '1' : '',
         // A sentence per subscription: what is charged after today, how much
         // and how often. Empty when nothing is.
@@ -2712,7 +2722,8 @@ function pg_cart_billing_is_buyers($order, $default_country)
  * @param array $lines    rows: ship_to_id, taxable, tax_rate, tax_class
  * @param int   $order_id the cart
  * @param array $addresses ship_to_id => [country, state] taken instead of the stored ones
- * @return array the lines, each with today_rate, today_rates and today_known
+ * @return array the lines, each with today_rate, today_rates, today_known, has_address and
+ *               rates_in_use (the shop has a rate above 0 for some address)
  */
 function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
 {
@@ -2763,6 +2774,7 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
         $order['mode'] = pg_tax_mode_at($mode, $exempt_places, $own['country'] ?? '', $own['state'] ?? '');
         $lines[$key] = pg_cart_line_today_rates($line, ($own !== null) ? $own : $billing, $own !== null, $order) + $line;
         $lines[$key]['has_address'] = $buyers || (($ship_to_id > 0) && ($own !== null));
+        $lines[$key]['rates_in_use'] = (bool) $order['rates'];
     }
 
     return $lines;
@@ -2915,10 +2927,26 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
 {
     $today = ($today === null) ? date('Y-m-d') : (string) $today;
     $estimate = pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step, $include);
+    $charged = pg_order_charged_today_totals(pg_cart_checkout_lines($lines, $estimate), $order_discount, $today, $clearcommerce, $step, $include);
+
+    return $charged['tax'] + $charged['later_tax'];
+}
+
+/**
+ * The cart's lines with their estimated taxes, as the checkout's totals read
+ * lines (pg_express_order_total_lines()). Pure.
+ *
+ * @param array $lines    pg_cart_estimate_tax()'s lines
+ * @param array $estimate the key of a line => tax, rate (pg_cart_estimate_line_taxes())
+ * @return array
+ */
+function pg_cart_checkout_lines($lines, $estimate)
+{
     $order_lines = array();
 
     foreach ((array) $lines as $key => $line) {
         $order_lines[] = array(
+            'id'                   => (int) ($line['item_id'] ?? 0),
             'price'                => (int) ($line['price'] ?? 0),
             'quantity'             => (int) ($line['quantity'] ?? 1),
             'tax_total'            => $estimate[$key]['tax'],
@@ -2930,9 +2958,125 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
         );
     }
 
-    $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step, $include);
+    return $order_lines;
+}
 
-    return $charged['tax'] + $charged['later_tax'];
+/**
+ * The cart's "Charged Today": what the order charges when it is placed, from
+ * the checkout's own totals (pg_express_order_live_totals()) on the cart's
+ * lines and their estimated taxes. Like the cart's Total it is the amount
+ * before gift cards, store credit and the card surcharge, which depend on
+ * how the buyer pays.
+ *
+ * @param int   $order_id
+ * @param array $totals   pg_cart_totals()
+ * @return array amount, minor units; tax_word (pg_cart_charge_tax_word())
+ */
+function pg_cart_charged_today($order_id, $totals)
+{
+    $lines = array_column($totals['tax_lines'], null, 'item_id');
+    $charged = pg_express_order_live_totals($order_id, pg_cart_checkout_lines($lines, $totals['line_taxes']), true);
+
+    return array(
+        'amount'   => $charged['total'] + $charged['gift_card_discount'],
+        'tax_word' => pg_cart_charge_tax_word(array_filter($lines, function ($line) use ($totals) {
+            return !pg_cart_line_is_later($line, $totals['estimate']);
+        }), $totals['line_taxes'], $charged['tax'], $totals['tax_estimated'], $totals['tax_included']),
+    );
+}
+
+/**
+ * The later payments' figure beside it: the amount each subscription of the
+ * cart is charged again, as the notice above the button says it. One that
+ * starts today is in both figures, unless today's is its only payment. The
+ * order discount is today's alone. Pure.
+ *
+ * @param array $totals   pg_cart_totals()
+ * @param array $renewals pg_renewal_order_lines() with the cart's taxes
+ * @return array amount, minor units; tax_word (pg_cart_charge_tax_word())
+ */
+function pg_cart_charged_later($totals, $renewals)
+{
+    $renewals = array_column($renewals, 'amount', 'item');
+    $lines = array();
+    $amount = 0;
+    $tax = 0;
+
+    foreach ($totals['tax_lines'] as $line) {
+        $item = (int) $line['item_id'];
+
+        // A later line the notice has no sentence for counts as the cart has it.
+        if (!isset($renewals[$item]) && !pg_cart_line_is_later($line, $totals['estimate'])) {
+            continue;
+        }
+
+        $lines[] = $line;
+        $line_tax = (int) $totals['line_taxes'][$item]['tax'];
+        $tax += $line_tax;
+        $amount += (int) ($renewals[$item] ?? ((int) $line['price'] * max(1, (int) $line['quantity']) + pg_order_tax_added($totals['tax_included'], $line_tax)));
+    }
+
+    return array(
+        'amount'   => $amount,
+        'tax_word' => pg_cart_charge_tax_word($lines, $totals['line_taxes'], $tax, $totals['tax_estimated'], $totals['tax_included']),
+    );
+}
+
+/**
+ * Whether a line of pg_cart_totals() is first charged on a later day. Pure.
+ *
+ * @param array $line     a row of its tax_lines
+ * @param array $estimate its estimate: the day and the gateway are read
+ * @return bool
+ */
+function pg_cart_line_is_later($line, $estimate)
+{
+    return !pg_order_line_charged_today(!empty($line['recurring']), (string) ($line['recurring_start_date'] ?? ''), (int) ($line['start_days'] ?? 0), $estimate[2], $estimate[3]);
+}
+
+/**
+ * What a charge of the cart says about its tax: 'estimated' while the tax in
+ * it is the cart's estimate, 'added' when there is a tax to come and nothing
+ * to tell it by (no address, and a shop with no rate of its own), '' when
+ * the figure is the whole charge. Pure.
+ *
+ * @param array $lines      the charge's rows of pg_cart_totals()'s tax_lines
+ * @param array $line_taxes line id => tax, before the order discount
+ * @param int   $tax        the tax in the figure
+ * @param bool  $estimated  pg_cart_tax_is_estimate()
+ * @param bool  $included   the prices hold their tax
+ * @return string
+ */
+function pg_cart_charge_tax_word($lines, $line_taxes, $tax, $estimated, $included)
+{
+    if (!$estimated || $included) return '';
+    if ($tax > 0) return 'estimated';
+
+    $added = '';
+
+    foreach ($lines as $line) {
+        if ((int) ($line_taxes[(int) $line['item_id']]['tax'] ?? 0) !== 0) return '';
+        $zero_rated = ((string) ($line['tax_rate'] ?? '') !== '') && ((float) $line['tax_rate'] <= 0);
+        // Both are read only while the shop takes tax.
+        if (!empty($line['taxable']) && !$zero_rated && !empty($line['rates_in_use']) && empty($line['has_address'])) $added = 'added';
+    }
+
+    return $added;
+}
+
+/**
+ * A charge of the cart with the word about its tax under it. Pure but for
+ * lang().
+ *
+ * @param string $html the amount as it is printed
+ * @param string $word pg_cart_charge_tax_word()
+ * @return string HTML
+ */
+function pg_cart_charge_html($html, $word)
+{
+    if ($word === 'added') return pg_cart_tax_word_html($html, lang('Tax is added at the payment step'));
+
+    return pg_cart_tax_estimate_html($html, $word === 'estimated');
 }
 
 /**
@@ -3049,8 +3193,20 @@ function pg_cart_tax_is_estimate($lines, $default_rate, $order_discount = 0, $to
  */
 function pg_cart_tax_estimate_html($html, $estimated)
 {
-    return $estimated ? '<span style="display: block; text-align: end">' . $html . '</span>'
-        . '<small class="pg-cart-tax-estimate" style="display: block; text-align: end">' . h(lang('Estimated, final at checkout')) . '</small>' : $html;
+    return $estimated ? pg_cart_tax_word_html($html, lang('Estimated, final at checkout')) : $html;
+}
+
+/**
+ * An amount with a word about its tax under it. Pure.
+ *
+ * @param string $html the amount as it is printed
+ * @param string $word plain text
+ * @return string HTML
+ */
+function pg_cart_tax_word_html($html, $word)
+{
+    return '<span style="display: block; text-align: end">' . $html . '</span>'
+        . '<small class="pg-cart-tax-estimate" style="display: block; text-align: end">' . h($word) . '</small>';
 }
 
 /**

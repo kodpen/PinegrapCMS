@@ -160,7 +160,7 @@ function pg_renewal_product_select_sql($table)
  * @param int   $order_id
  * @param array $taxes order item id => tax (minor units) and rate, where the
  *                     page shows an estimate instead of the stored tax
- * @return array list of item, product, words
+ * @return array list of item, product, words, amount (minor units)
  */
 function pg_renewal_order_lines($order_id, $taxes = array())
 {
@@ -192,15 +192,16 @@ function pg_renewal_order_lines($order_id, $taxes = array())
     foreach (pg_subscription_lines_by_rule($lines, pg_order_include_tax($order_id)) as $line) {
         $item = (int) $line['order_item_id'];
         $charge = pg_subscription_first_charge($line, pg_subscription_period_from_legacy($line['recurring_payment_period']), $now);
+        $amount = (int) ($renewals[$item] ?? $charge['amount']);
         $words = pg_renewal_line_words(array(
-            'amount'   => $renewals[$item] ?? $charge['amount'],
+            'amount'   => $amount,
             'period'   => (string) $line['recurring_payment_period'],
             'payments' => (int) $line['recurring_number_of_payments'],
             'later_at' => pg_subscription_later_start_at($line['recurring_start_date'], $now),
         ), $money, $date);
 
         if ($words !== '') {
-            $said[] = array('item' => $item, 'product' => (string) $line['product'], 'words' => $words);
+            $said[] = array('item' => $item, 'product' => (string) $line['product'], 'words' => $words, 'amount' => $amount);
         }
     }
 

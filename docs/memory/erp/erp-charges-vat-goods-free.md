@@ -7,6 +7,7 @@ module: charges_untaxed
 ## What VAT does the shipping hold when the goods come free?
 - Architect (2027-01-01): that of the goods. The charges are a price that goes along with the goods and take their rate; when nothing is left after the discount the charges are shared between the rates by the goods' amounts before it. Goods of 20.00 at 19 % with a discount of 20.00: a shipping of 5.95 is 5.00 and 0.95, as with a discount of 19.99. Before, it was 5.95 at 0 %.
 - One minor unit left of any line, a donation or a gift card included, and the rule of `erp-order-charges-vat.md` holds.
+- Known limit, accepted by the architect (2027-01-01): when only a donation or a gift card at 0 % is left after the discount, the shipping stays at 0 %. It should have taken the rate of the goods sent; left because it is rare.
 - Goods whose price is zero (an offer that took the line's own price down keeps no earlier price on the line) weigh the same each, whatever their quantity. They were at 0 % before too.
 - Goods all at 0 %: the charges stay at 0 %. A gift card or store credit that pays everything is a payment, not a discount: nothing changes.
 - The lines sent to nobody and the recipient who pays no tax are left out as `erp-shipping-vat-sent-lines.md` and `commerce/charges-of-an-untaxed-buyer.md` say.

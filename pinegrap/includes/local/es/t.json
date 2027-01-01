@@ -492,6 +492,7 @@
     "Tax in shipping and charges": "Impuesto en envíos y cargos",
     "Tax included": "Impuestos incluidos",
     "Tax included: {var:1}": "Impuesto incluido: {var:1}",
+    "Tax is added at the payment step": "Los impuestos se añaden al finalizar la compra",
     "Tax is charged": "Se cobra impuesto",
     "Tax is charged from that date on, because your account has no tax exemption certificate that is valid on it. To go on without tax, send us your valid certificate before that date.": "Desde esa fecha se cobra el impuesto, porque su cuenta no tiene ningún certificado de exención fiscal válido en ella. Para seguir sin impuesto, envíenos su certificado válido antes de esa fecha.",
     "Tax is charged from the date of the new amount on.": "El impuesto se cobra desde la fecha del importe nuevo.",
