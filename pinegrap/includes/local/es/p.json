@@ -2869,6 +2869,7 @@
     "Pre-order in this order: {var:1}.": "Preventa en este pedido: {var:1}.",
     "Pre-order note": "Nota de preventa",
     "Pre-order ships from (date)": "La preventa se envía desde (fecha)",
+    "Pre-order, available from {var:1}": "Preventa, disponible desde el {var:1}",
     "Pre-order, ships from {var:1}": "Preventa, se envía desde el {var:1}",
     "Pre-ordered products and the day each is delivered from (empty without one)": "Productos en preventa y el día desde el que se entrega cada uno (vacío si no hay)",
     "Pre-ordered so far: {var:1}.": "Pedidas en preventa hasta ahora: {var:1}.",

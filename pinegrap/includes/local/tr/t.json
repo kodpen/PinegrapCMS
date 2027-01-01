@@ -3760,6 +3760,7 @@
     "The bundle goes out at its time, {var:1}.": "Paket zamanı gelince yayımlanır: {var:1}.",
     "The bundle has no page to publish.": "Pakette yayınlanacak sayfa yok.",
     "The bundle id may hold only letters, digits, dots, hyphens and underscores.": "Paket kimliği yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir.",
+    "The bundle is available from {var:1}: {var:2} is on pre-order until then.": "Paket {var:1} tarihinden itibaren kullanılabilir: {var:2} o güne kadar ön satışta.",
     "The bundle is being published right now. Try again in a moment.": "Paket şu anda yayınlanıyor. Biraz sonra yeniden deneyin.",
     "The bundle is made. Add the pages it publishes together.": "Paket oluşturuldu. Birlikte yayımlayacağı sayfaları ekleyin.",
     "The bundle ships from {var:1}: {var:2} is on pre-order until then.": "Paket {var:1} tarihinden itibaren gönderilir: {var:2} o güne kadar ön satışta.",

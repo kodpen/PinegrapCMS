@@ -161,7 +161,7 @@ function test_bundle_parts_told_the_holders()
 function test_bundle_parts_told_preorder_date()
 {
 	$today = '2026-12-24';
-	$bundle = array('preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '4');
+	$bundle = array('preorder_ships' => '1', 'preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '4');
 
 	pg_assert_same('2027-02-02', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2027-02-02'), $today), 'its products\' latest day, whatever its own count says');
 	pg_assert_same('', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2026-12-24'), $today), 'the day has come');
@@ -176,7 +176,7 @@ function test_bundle_parts_told_preorder_date()
 
 function test_bundle_parts_told_preorder_sql()
 {
-	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true, false), 'no bundles yet');
+	pg_assert_same(', p.preorder, p.preorder_date, ' . pg_preorder_ships_sql('p', false) . ' AS preorder_ships', pg_preorder_select_sql('p', true, false), 'no bundles yet');
 
 	$sql = pg_preorder_select_sql('p', true, true);
 	pg_assert_contains('AS preorder_parts_date', $sql);
@@ -208,7 +208,7 @@ function test_bundle_parts_told_preorder_rebuilt_rows()
 // product, as it did before the line kept one.
 function test_bundle_parts_told_preorder_in_the_mail()
 {
-	$row = array('line_preorder_date' => null, 'preorder' => '1', 'preorder_date' => '2027-02-02', 'inventory' => '1', 'inventory_quantity' => '0');
+	$row = array('line_preorder_date' => null, 'preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2027-02-02', 'inventory' => '1', 'inventory_quantity' => '0');
 
 	pg_assert_true(pg_preorder_order_line_label($row, '2026-12-24', true, 'customer') !== '', 'the mail');
 	pg_assert_same('', pg_preorder_order_line_label($row, '2026-12-24', true, 'screen'), 'a page opened later');

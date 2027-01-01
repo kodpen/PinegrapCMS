@@ -43,14 +43,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
  * @param array  $row   item_id, product_id, catalog_id (none for a deleted
  *                      product), quantity (units of the line),
  *                      each (of the product in one of them), stock_taken,
- *                      stock_tracked, preorder_waits, preorder_day, packed,
+ *                      stock_tracked, preorder_waits, preorder_day,
+ *                      preorder_ships (a set's own for its parts), packed,
  *                      price, recurring_payment_period, recurring_start_date,
  *                      order_date, subscribed, charged
  * @param array  $units the line in pg_units_to_send()
  * @param string $today YYYY-MM-DD
  * @return array item_id, product_id, gone (the product was deleted), units (to send and sent), waits (units
  *               not in the shop), preorder (the day they ship, '' for a back
- *               order), trial (units not paid yet)
+ *               order), preorder_ships (the row's), trial (units not paid yet)
  */
 function pg_pack_line_state(array $row, array $units, $today)
 {
@@ -84,6 +85,7 @@ function pg_pack_line_state(array $row, array $units, $today)
         'units' => $all,
         'waits' => $waits,
         'preorder' => ($waits > 0) ? $preorder : '',
+        'preorder_ships' => $row['preorder_ships'] ?? null,
         'trial' => $unpaid ? $all : 0,
     );
 }
@@ -277,7 +279,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts, $counter = 
     $subscriptions = pg_subscriptions_ready();
     $packs = pg_pick_waves_ready();
 
-    return "SELECT order_items.id AS item_id, order_items.order_id, 1 AS `each`, order_items.quantity, " . $columns . ",
+    return "SELECT order_items.id AS item_id, order_items.order_id, 1 AS `each`, order_items.quantity, " . $columns . ", " . pg_preorder_ships_sql('products') . " AS preorder_ships,
             order_items.price, order_items.recurring_payment_period, order_items.recurring_start_date, orders.order_date,
             " . (pg_schema_has('orders', 'stock_location_id') ? 'orders.stock_location_id' : '0') . " AS stock_location_id,
             " . ($packs ? "EXISTS (SELECT 1 FROM order_packs WHERE order_packs.ship_to_id = order_items.ship_to_id AND order_packs.status = '" . PG_PACK_PACKED . "' AND order_packs.missing IS NULL)" : '0') . " AS packed,
@@ -296,11 +298,12 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts, $counter = 
  *
  * @param array $states pg_pack_line_state() rows
  * @return array units, waits, preorder (the last day, when every unit that
- *               waits is a pre-order), on_preorder (those units), trial
+ *               waits is a pre-order), on_preorder (those units),
+ *               preorder_ships (1 when one of them is shipped), trial
  */
 function pg_pack_states_sum(array $states)
 {
-    $out = array('units' => 0, 'waits' => 0, 'preorder' => '', 'on_preorder' => 0, 'trial' => 0);
+    $out = array('units' => 0, 'waits' => 0, 'preorder' => '', 'on_preorder' => 0, 'preorder_ships' => 0, 'trial' => 0);
 
     foreach ($states as $state) {
         $out['units'] += $state['units'];
@@ -310,6 +313,7 @@ function pg_pack_states_sum(array $states)
         if ($state['preorder'] !== '') {
             $out['on_preorder'] += $state['waits'];
             $out['preorder'] = max($out['preorder'], $state['preorder']);
+            $out['preorder_ships'] = max($out['preorder_ships'], (int) pg_preorder_ships($state));
         }
     }
 
@@ -430,10 +434,7 @@ function pg_pack_state_texts(array $state)
     $back = $state['waits'] - $state['on_preorder'];
 
     if ($state['on_preorder'] > 0) {
-        $day = pg_preorder_date_text($state['preorder']);
-        $waits[] = ($state['on_preorder'] === $state['units'])
-            ? lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array($day)))
-            : lang(array('string' => '{var:1} on pre-order, ships from {var:2}', 'vars' => array($state['on_preorder'], $day)));
+        $waits[] = pg_preorder_text($state['preorder'], pg_preorder_ships($state), ($state['on_preorder'] === $state['units']) ? null : $state['on_preorder']);
     }
 
     if ($back > 0) {

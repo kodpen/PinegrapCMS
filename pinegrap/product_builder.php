@@ -5567,7 +5567,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $refused = '';
     $waits = '';
     $today = pg_preorder_today();
-    $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
+    $bundle_row = pg_preorder_product_row($product_id);
+    $ships_from = pg_preorder_active_date($bundle_row, $today);
     $file_waits = false;
 
     $items = pg_bundle_items($product_id);
@@ -5603,7 +5604,10 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
         // The product the bundle waits for.
         if (($ships_from !== '') && ($waits === '') && ($part_day === $ships_from)) {
-            $waits = '<div class="alert theme-info" role="status">' . lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => array(h(pg_preorder_date_text($ships_from)), h($label)))) . '</div>';
+            $vars = array(h(pg_preorder_date_text($ships_from)), h($label));
+            $waits = '<div class="alert theme-info" role="status">' . (pg_preorder_ships($bundle_row)
+                ? lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => $vars))
+                : lang(array('string' => 'The bundle is available from {var:1}: {var:2} is on pre-order until then.', 'vars' => $vars))) . '</div>';
         }
     }
 

@@ -2869,6 +2869,7 @@
     "Pre-order in this order: {var:1}.": "Bu siparişteki ön satış: {var:1}.",
     "Pre-order note": "Ön satış notu",
     "Pre-order ships from (date)": "Ön satışın gönderim başlangıcı (tarih)",
+    "Pre-order, available from {var:1}": "Ön satış, {var:1} tarihinden itibaren kullanılabilir",
     "Pre-order, ships from {var:1}": "Ön satış, {var:1} tarihinden itibaren gönderilir",
     "Pre-ordered products and the day each is delivered from (empty without one)": "Ön satış ürünleri ve her birinin teslim edilmeye başlandığı gün (yoksa boş)",
     "Pre-ordered so far: {var:1}.": "Şimdiye kadar ön satılan: {var:1}.",

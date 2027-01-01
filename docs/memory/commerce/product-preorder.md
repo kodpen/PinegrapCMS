@@ -22,8 +22,8 @@ module: preorder
 - A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
-- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), beside `__out_of_stock`; the product starter places the label.
-- Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
+- Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"; not shipped: [[preorder-not-shipped]]), beside `__out_of_stock`; the product starter places the label.
+- Cart line: `__item_preorder_label` (cart starter places it), live from today's product.
 - Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()` (#13255), or the product's new day while the line waits (`preorder-ship-dates.md`); the receipt e-mail reads the product. The note stays after the date.
 - Classic pages; order form, express order, preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. View Order too; not on `pg_order_lines_not_coming()`.
 

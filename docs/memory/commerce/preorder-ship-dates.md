@@ -23,7 +23,7 @@ module: preorder, order_completion
 - Left: a product put on pre-order again within a year of the first run brings back that run's lines, where their sending was never recorded. A product whose pre-order was switched off has no day, so the line's own counts.
 
 ## What do the legal documents say?
-- The product's line carries "Pre-order, ships from …" (`pg_legal_documents_for_order()`). The delivery paragraph: [[order-legal-preorder-delivery]].
+- The product's line carries "Pre-order, ships from …" ("available from" when it is not shipped) (`pg_legal_documents_for_order()`). The delivery paragraph: [[order-legal-preorder-delivery]].
 
 Tests: `tests/garden_centre_spring_hunt_test.php`, `tests/preorder_address_wait_test.php`.
 

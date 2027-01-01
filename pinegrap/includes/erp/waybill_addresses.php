@@ -640,7 +640,8 @@ function erp_waybill_addresses_none_label(array $row)
  */
 function erp_waybill_addresses_preorder_text(array $row)
 {
-    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($row['preorder']))));
+    // A delivery note is for goods that are sent.
+    return pg_preorder_text($row['preorder'], true);
 }
 
 /**

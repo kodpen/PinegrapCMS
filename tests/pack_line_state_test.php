@@ -37,7 +37,7 @@ function pack_line_state_test_line($quantity, $scanned = 0, $product_id = 7)
 
 function test_pack_line_state_pre_order()
 {
-	$line = array('quantity' => 3, 'preorder_waits' => 1, 'preorder_day' => '2027-04-10');
+	$line = array('quantity' => 3, 'preorder_waits' => 1, 'preorder_day' => '2027-04-10', 'preorder_ships' => '1');
 	$state = pack_line_state_test_of($line + array('stock_taken' => 0));
 	pg_assert_same(array(3, '2027-04-10'), array($state['waits'], $state['preorder']), 'none of it is out, with its day');
 	pg_assert_same(3, pack_line_state_test_of($line + array('stock_taken' => 0, 'stock_tracked' => 0))['waits'], 'a product whose stock is not counted waits whole');
