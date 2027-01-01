@@ -167,6 +167,7 @@ function test_subscription_changed_access_is_asked_about_before()
 		'back'             => array(),
 		'after_charge'     => array('Product 2'),
 		'kept_then'        => array('Product 2'),
+		'paused_past'      => array('Product 1'),
 	)));
 }
 

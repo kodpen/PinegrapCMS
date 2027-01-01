@@ -107,7 +107,8 @@ function pg_subscription_folder_access_changed($id, $order_id)
  * and the customer then has no other way into. A right on a folder above, a
  * folder that is not private and a staff account lose nothing. Writes nothing.
  *
- * @param array $row        the subscriptions row: id, next_charge_at
+ * @param array $row        the subscriptions row: id, status, next_charge_at,
+ *                          period
  * @param int   $product_id the product changed to
  * @return string[] product names, none when nothing closes
  */
@@ -122,7 +123,10 @@ function pg_subscription_folder_access_closing($row, $product_id)
         return array();
     }
 
-    $day = date('Y-m-d', (int) $row['next_charge_at']);
+    // Paused past its charge day, it is charged on the day a resume gives it.
+    $resumed = ((string) $row['status'] === 'paused') ? pg_subscription_transition_fields($first + $row, 'active', time()) : null;
+    $day = date('Y-m-d', (int) ($resumed['next_charge_at'] ?? $row['next_charge_at']));
+
     $charged = pg_subscription_folder_access_charged(array($id))[$id] ?? array();
     $charged[] = array('event_id' => PHP_INT_MAX, 'order_id' => 0, 'product_id' => (int) $product_id);
     $due = array_keys(pg_subscription_folder_access_left($first, $charged), PHP_INT_MAX, true);

@@ -404,6 +404,13 @@ $out['asked'] = array(
 	'after_charge' => $asked(5, 1, function () { change(2); charge(6); }),
 	// Given by another purchase at the charge that left it, opened by hand since.
 	'kept_then'   => $asked(5, 1, function () { order(8, 3); change(2); charge(6); cancel(8); insert('aclfolder', array('aclfolder_user' => 7, 'aclfolder_folder' => 20, 'aclfolder_rights' => 1, 'expiration_date' => '')); }),
+	// Its charge day went by while it was paused: days bought beside it that
+	// reach past that day, not to the charge a resume brings.
+	'paused_past' => $asked(2, 1, function () {
+		order(8, 4);
+		db_q("UPDATE orders SET order_date = " . (time() - 28 * 86400) . " WHERE id = 8");
+		db_q("UPDATE subscriptions SET status = 'paused', period = 'monthly', created_at = " . (time() - 40 * 86400) . ", next_charge_at = " . (time() - 9 * 86400));
+	}),
 );
 
 // The sentence, for one subscription and for all of a product.
