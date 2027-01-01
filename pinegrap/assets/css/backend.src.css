@@ -35828,12 +35828,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-cn-foot-words {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .ws-cn-versions-button {
     flex: none;
 }
-/* On a phone Versions is its icon and count, so the words keep the line */
+/* On a phone Versions is its icon and count, and the words wrap: who changed
+   the note, and the application they did it through, are read whole */
 @media (max-width: 575.98px) {
+    .ws-cn-foot-words {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
     .ws-cn-versions-button .pg-btn-label {
         position: absolute;
         width: 1px;
@@ -35906,6 +35914,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-cn-versions {
     --pg-drawer-width: 480px;
     --pg-drawer-height: 88vh;
+}
+/* Who saved it is read whole, the application's name with it */
+.ws-cn-version .pg-list-row-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 /* The version shown is marked in the list */
 .ws-cn-version.is-active {
