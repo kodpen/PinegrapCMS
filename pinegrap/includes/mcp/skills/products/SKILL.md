@@ -12,7 +12,7 @@ description: Read a Pinegrap store's products and stock, and prepare product or 
 
 ## Reading
 - Find products: `products_list` with `search`, `sku`, `barcode`, `enabled`, `in_stock`, `without_zone` (goods that ship to no address), `limit`.
-- One product: `products_get` with `id`.
+- One product: `products_get` with `id`; its long texts (`full_description`, `details`, `meta_description`, `keywords`) come with `include_texts` true.
 - Stock: `inventory_list` with `product_id` or `in_stock`; the past moves of a product: `inventory_moves` with `product_id`.
 
 ## Changing a product or its stock
@@ -34,7 +34,7 @@ One article sold in several sizes, colours or other forms is one variant set, ne
 
 ## Every field of a product
 Read `guide_read` with `topic` "store/product-fields" and follow it.
-1. Read the product as it is: `products_get` and `products_sale_settings`.
+1. Read the product as it is: `products_get` (`include_texts` true where a long text is to change) and `products_sale_settings`.
 2. Put all its fields into one change, the sale settings too; the stock is a change of its own, type "stock".
 3. Leave out what the person did not give, and say what is still empty.
 
