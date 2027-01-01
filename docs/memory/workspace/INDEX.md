@@ -6,6 +6,7 @@
 - agenda-file-note-ai-hunt.md: Bug hunt of Pinegrap AI's calendar, booking, comment, submission, file and note writes (2026-12-22): what was fixed, what read clean, what was left as issues
 - agent-activity-hunt.md: Bug hunt of the Agents card's activity block and the token counting and monthly limit behind it (includes/workspace/agent_activity.php): the faults fixed and what read clean [decision: here]
 - agent-activity.md: The Agents card's activity per app and model agent: counts of 7 and 30 days, next wake, door failures, waiting and failed requests with Cancel, Ask again, Knock now; token counts [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
+- agent-answer-with-close.md: An agent's or Claude's channel answer and the close of its request are one transaction (answer_write.php): what a cut process leaves, sending again, how the wake is finished (#24292)
 - agent-asked-only.md: The mark "Works only on what it is asked" of an application's agent: what its key reaches with a request's number and without, one private channel a wake, whose rights, where it is kept [decision: here]
 - agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638) [decision: decisions-made-product-180.md]
 - agent-browser-wait.md: held_until's third use: a request waiting for the person's browser (a Studio Console line, a page's check) is held, the loop goes on; start, step, answer, watchdog, edit hold [decision: here]
