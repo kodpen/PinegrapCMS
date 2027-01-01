@@ -30,7 +30,7 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 - A newer card for one order's step takes that row alone (`change_twins.php`); the older card keeps the others, with a new total, and says that a row stands on another card.
 
 ## Who sees it?
-- Whoever manages orders: the asker every row, others the first five. Without that right the card is closed, with no name and no amount.
+- Whoever manages orders: every row, others five and "Compare". Without that right the card is closed, with no name and no amount.
 - Pinegrap AI needs `orders:read`, and takes ids only of orders it read; a filter needs none.
 
 ## How does another kind of rows join?

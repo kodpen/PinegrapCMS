@@ -286,7 +286,10 @@ function ws_bulk_compare_keys($change, $spec, $state, $asker, $rows)
     }
 
     if (ws_bulk_pictures_is($spec)) {
-        return array_map('intval', array_keys((array) $spec['values']));
+        // In the order of the card's rows.
+        $ids = array_map('intval', array_keys((array) $spec['values']));
+
+        return array_values(array_unique(array_merge(array_intersect(array_map('intval', array_column($rows, 'row')), $ids), $ids)));
     }
 
     $kept = ws_bulk_compare_kept_keys($rows);

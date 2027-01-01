@@ -6178,6 +6178,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // Many records at once (bulk.php): the rule in words, how many it
         // reaches, a few of them before and after, and how far it has got.
         if ($action === 'bulk') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
             $right = $types[$type]['right'];
             $sees = ws_change_sees_many($viewer, $type, $right, $row);
             $asker = ((int) $row['requested_by'] === (int) $viewer['id']);

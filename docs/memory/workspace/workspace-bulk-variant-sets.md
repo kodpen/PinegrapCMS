@@ -17,7 +17,7 @@ description: Many variant products in one card: a bulk create of the kind varian
 
 ## What does the card show?
 - Every set, those past the sixth folded, in the channel and in a talk: its name, the number of variants, the lowest and highest price, "goes on sale", "New with this set" (each new attribute, option and category once, on the first row that names it: `ws_bulk_sets_untold()`), then the shared fields under their labels, a long text cut at 80 characters.
-- "Compare": in the channel each set opens its own matrix (`variantMatrix()` in workspace.js, the single card's too); in a talk one window lists every variant with the set named on its first row (`ws_bulk_sets_table()`, at most 400 rows, `WS_BULK_SETS_COMPARE_ROWS`).
+- "Compare" on the card opens every set with its fields whole and a line for each variant (`bulk-card-every-record.md`); in the channel each set opens its own matrix as well (`variantMatrix()` in workspace.js, the single card's too).
 - The rows are read once, at the proposal, and kept in its `snapshot`, in the language and currency of that moment.
 - The line on products on sale without a picture counts the variants of the sets that go on sale.
 
