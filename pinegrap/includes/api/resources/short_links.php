@@ -817,6 +817,7 @@ function api_short_links_delete($params) {
 		)), $app['owner']['username']);
 
 		// A caller whose permanent was not followed is not told "deleted".
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/permanent_delete.php');
 		api_ok(array('id' => $id, 'deleted' => !api_permanent_withheld(), 'recycled' => true));
 
 	}
