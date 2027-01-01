@@ -119,3 +119,41 @@ function test_imported_shop_article_keeps_its_byline()
     pg_assert_same(array(null, 1), array($a['byline']['bot'], $a['posts']['bot']), 'a login is no name: the record names no contact');
 }
 
+// ---- The shop's own posts in the WordPress export ----
+
+function test_imported_shop_products_of_the_export_are_no_articles()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
+
+    $read = function ($type, $status, $meta = '', $link = 'https://old.example/product/mug/') {
+        $item = simplexml_load_string('<item xmlns:wp="http://wordpress.org/export/1.2/"><title>Mug</title><link>' . $link . '</link><wp:post_id>101</wp:post_id><wp:post_type>' . $type . '</wp:post_type><wp:status>' . $status . '</wp:status>'
+            . (($meta !== '') ? '<wp:postmeta><wp:meta_key>_stock_status</wp:meta_key><wp:meta_value>instock</wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_sku</wp:meta_key><wp:meta_value>' . $meta . '</wp:meta_value></wp:postmeta>' : '') . '</item>');
+
+        return pg_import_wp_item($item, array('key' => 'old.example', 'ns' => 'http://wordpress.org/export/1.2/', 'authors' => array()));
+    };
+
+    pg_assert_same(array(array(
+        'kind' => 'redirect', 'source_key' => 'redirect:old.example:post:101', 'title' => 'Mug',
+        'data' => array('from' => 'https://old.example/product/mug/', 'product' => array('key' => 'woo:product:101', 'sku' => 'MUG', 'name' => 'Mug')),
+    )), $read('product', 'publish', 'MUG'), 'a product is its old address');
+    pg_assert_same(array(), $read('product', 'draft', 'MUG'), 'a draft had none');
+    pg_assert_same(array(), $read('product', 'publish', 'MUG', 'https://old.example/?post_type=product&amp;p=101'), 'nor has a link without a path');
+
+    foreach (array('product_variation', 'shop_coupon', 'shop_order_placehold') as $type) {
+        pg_assert_same(array(), $read($type, 'publish'), $type);
+    }
+
+    $content = $read('product', 'publish');
+    pg_assert_same('record', $content[0]['kind'], 'a catalogue without WooCommerce is content, as before');
+}
+
+function test_imported_shop_old_product_address_finds_the_product()
+{
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same(array_fill_keys(array_keys($a['leads']), true), $a['leads'], 'the product the products file made, and no other');
+    pg_assert_contains('skipped: No WooCommerce products file', $a['no_product'], 'told when there is none');
+}
+

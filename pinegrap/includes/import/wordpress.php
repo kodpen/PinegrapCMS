@@ -32,7 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 const PG_IMPORT_WP_NS = 'http://wordpress.org/export/';
 
 /**
- * Post types that are WordPress internals, never content.
+ * Post types that are WordPress internals or a shop's own records, never
+ * content. WooCommerce keeps its variations, coupons and orders as posts too:
+ * as articles a coupon's title would give its code away.
  *
  * @return string[]
  */
@@ -41,7 +43,49 @@ function pg_import_wp_skipped_types()
     return array(
         'nav_menu_item', 'revision', 'custom_css', 'customize_changeset', 'oembed_cache', 'user_request',
         'wp_block', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_navigation', 'wp_font_family', 'wp_font_face',
+        'product_variation', 'shop_coupon', 'shop_order', 'shop_order_refund', 'shop_order_placehold', 'shop_subscription',
     );
+}
+
+/**
+ * A WooCommerce product of the export. Products come in with the shop's
+ * products CSV, which carries no address, so what this file adds is the old
+ * address: a redirect item to the product that CSV made, none for a product
+ * the old shop did not show. Pure.
+ *
+ * @param SimpleXMLElement $item
+ * @param SimpleXMLElement $wp   the item's children of the export namespace
+ * @param array            $site pg_import_wp_site()
+ * @return array[]|null null for a post of another shop or catalogue, whose
+ *                      type has the same name: that one is content
+ */
+function pg_import_wp_product($item, $wp, $site)
+{
+    $meta = array();
+
+    foreach ($wp->postmeta as $row) {
+        $meta[(string) $row->meta_key] = trim((string) $row->meta_value);
+    }
+
+    if (!array_intersect_key($meta, array('_stock_status' => 1, '_product_version' => 1, '_regular_price' => 1))) {
+        return null;
+    }
+
+    $link = trim((string) $item->link);
+
+    // A link with a query alone ("/?post_type=product&p=9") is a draft's.
+    if ((strtolower(trim((string) $wp->status)) !== 'publish') || (trim((string) parse_url($link, PHP_URL_PATH), '/') === '')) {
+        return array();
+    }
+
+    $title = trim((string) $item->title);
+
+    return array(array(
+        'kind'       => 'redirect',
+        'source_key' => 'redirect:' . $site['key'] . ':post:' . (int) $wp->post_id,
+        'title'      => $title,
+        'data'       => array('from' => $link, 'product' => array('key' => 'woo:product:' . (int) $wp->post_id, 'sku' => (string) ($meta['_sku'] ?? ''), 'name' => $title)),
+    ));
 }
 
 /**
@@ -199,6 +243,14 @@ function pg_import_wp_item($item, $site)
     // is left out only when it carries no number at all.
     if (($type === '') || !ctype_digit(trim((string) $wp->post_id)) || ($status === '') || in_array($type, pg_import_wp_skipped_types(), true)) {
         return array();
+    }
+
+    if ($type === 'product') {
+        $product = pg_import_wp_product($item, $wp, $site);
+
+        if ($product !== null) {
+            return $product;
+        }
     }
 
     $key = (string) $site['key'];
@@ -773,6 +825,10 @@ function pg_import_wordpress_plan($item)
 
     if ($kind === 'comment') {
         return array('title' => (string) $item['title'], 'detail' => (string) ($data['name'] ?? ''));
+    }
+
+    if ($kind === 'redirect') {
+        return array('title' => (string) $item['title'], 'detail' => (string) ($data['from'] ?? ''));
     }
 
     $detail = array((string) ($data['post_type'] ?? ''));
