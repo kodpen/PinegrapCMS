@@ -20,6 +20,9 @@ module: preorder
 ## What keeps "ships from"?
 - A line whose product was deleted since the sale; a delivery note, which is for goods that are sent; the labels "Ships From" on Edit Product and "Pre-order ships from (date)" in the designer; the API's field descriptions.
 
-Tests: `tests/preorder_not_shipped_test.php`.
+## Where does View Order get the note of a line with no address?
+- From `pg_order_view_preorders($id, true)`, in an order with an address too: `pg_pack_order_view_states()` tells of the addresses' lines only. Before, an e-book ordered with a printed book showed no note on View Order, though the printed order named the day (PR #PRNUM).
+
+Tests: `tests/preorder_not_shipped_test.php`, `tests/order_preorder_notes_test.php`.
 
 Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/order-legal-preorder-delivery.md, docs/memory/commerce/preorder-file-opens-on-its-day.md
