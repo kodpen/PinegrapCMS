@@ -426,7 +426,10 @@ function pg_bundle_price_gaps_note($bundle_id)
 {
     $user = isset($GLOBALS['user']) ? $GLOBALS['user'] : null;
 
-    return pg_bundle_price_gaps_html(pg_bundle_price_gaps($bundle_id), pg_return_erp_hand_off($user));
+    // The accounts' names are for whoever may read the ERP.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    return pg_bundle_price_gaps_html(pg_bundle_price_gaps($bundle_id), pg_picker_erp_rights($user, defined('ERP_ENABLED') && ERP_ENABLED));
 }
 
 /**

@@ -5,9 +5,9 @@ module: order_refund_stock
 ---
 
 ## When does a refund cancel the order?
-- Never before all of the payment money is back: `refunded_amount` reaches `orders.total`, which holds no gift card or store credit money. An order of 0 stays.
+- Never before all of the payment money is back: `refunded_amount`, with what the order's ERP card paid back (`order-refund-after-erp-paid-back.md`), reaches `orders.total`, which holds no gift card or store credit money. An order of 0 stays.
 - An amount that names no line then always cancels, and the lines the cards paid for go too. The window says so before the press.
-- Chosen lines cancel, unless a gift card or store credit paid a part that is not back and goods stay on the order: then only the lines go (stock, points, folder access, the refund's own e-mail) and the rest stands.
+- Chosen lines cancel, unless goods stay on the order while a gift card or store credit paid a part that is not back, or the ERP card paid some back: then only the lines go (stock, points, folder access, the refund's own e-mail) and the rest stands.
 - Architect (2026-12-31, agent channel message 14218): this rule. Reason: the lines say what goes back. Before, one line of $40.00 on an order of $120.00, cards $80.00, cancelled all three lines and wrote to the buyer that the order was cancelled.
 - The published 2026.4.10 cancels on the payment money alone.
 

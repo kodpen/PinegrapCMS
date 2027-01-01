@@ -186,7 +186,7 @@
     "Kept aside": "Zurückgelegt",
     "Kept at the old address: {var:1}": "An der alten Adresse behalten: {var:1}",
     "Kept by hand": "Von Hand festgelegt",
-    "Kept by hand since {var:1}": "Von Hand festgelegt seit {var:1}",
+    "Kept by hand, rate of {var:1}": "Von Hand festgelegt, Kurs vom {var:1}",
     "Kept by the buyer": "Vom Käufer behalten",
     "Kept by the buyer: {var:1}": "Beim Käufer verblieben: {var:1}",
     "Kept by {var:1}": "Behalten von {var:1}",

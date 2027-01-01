@@ -778,8 +778,9 @@ function ws_assist_decide_entries($viewer, $job, $entries)
         $approvals = ws_assist_approvals_of($lines, (int) $id);
         $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true) && ($entry['held'] === '')
             && !in_array($waits, array('question', 'request'), true);
-        // No person is missing: the card counts it as waiting for nobody.
-        $entry['waits_job'] = ($waits !== '');
+        // No person is missing: the card counts it as waiting for nobody. So
+        // is one everybody approved, held for the other proposals.
+        $entry['waits_job'] = ($waits !== '') || (($entry['held'] === '') && empty($entry['record_gone']) && (count($approvals) >= $need));
         $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
         $entry['no_right'] = false;
         $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none', ws_assist_decide_waits_label($waits));

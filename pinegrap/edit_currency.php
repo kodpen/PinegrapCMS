@@ -105,7 +105,7 @@ if (!$_POST) {
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     ' . pg_currency_form_layout(
-                        pg_currency_form_cards($liveform, $stored_base == 1, pg_store_currency_keep_rate_ready()),
+                        pg_currency_form_cards($liveform, $stored_base == 1, pg_store_currency_keep_rate_ready(), pg_currency_rates_table_exists() ? pg_store_currency_rate_day((string) db_value("SELECT code FROM currencies WHERE id = '" . (int) $id . "'")) : null),
                         '
                                 ' . pg_save_bar_return_button() . '
                                 ' . (($stored_base == 1) ? '' : '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1  btn-solid theme-danger " data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('currency')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>') . '
@@ -251,6 +251,7 @@ if (!$_POST) {
             'symbol' => (string) $liveform->get_field_value('symbol'),
             'exchange_rate' => (string) $exchange_rate,
             'keep_rate' => (int) $liveform->get_field_value('keep_rate'),
+            'rate_today' => (int) $liveform->get_field_value('rate_today'),
         );
         $saved = pg_base_move_save($id, $values, (int) $user['id'],
             pg_currency_form_kept($liveform->get_field_value('opened_values'), $values), $answer['answer'], $answer['rate']);
@@ -266,6 +267,10 @@ if (!$_POST) {
         // A move that was started is followed on the new base's own screen.
         $liveform_view_currencies = $saved['move'] ? $liveform : new liveform('view_currencies');
         $liveform_view_currencies->add_notice(lang('The currency has been saved.'));
+
+        if (($values['rate_today'] === 1) && ($values['base'] !== 1) && (($rate_day = pg_store_currency_rate_day($values['code'])) !== '')) {
+            $liveform_view_currencies->add_notice(h(pg_store_currency_rate_day_note($values['code'], $rate_day)));
+        }
 
         if (($base_move_note = pg_currency_form_saved_note($saved, $answer['answer'])) !== '') {
             $liveform_view_currencies->add_warning(h($base_move_note));

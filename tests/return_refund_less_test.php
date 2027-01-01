@@ -87,3 +87,38 @@ function test_return_rest_is_counted_and_held()
 	pg_assert_same('', pg_return_rest_refusal(array('second' => false, 'given' => 0) + $plan, 9000), 'a first refund may hold the shipping too');
 	pg_assert_same('', pg_return_rest_refusal(array(), 9000));
 }
+
+// The refund of a whole order gives the shipping back too, as the card says:
+// the return invoice opens with that line as well, never with half of it.
+function test_return_refund_more_takes_the_charges_it_covered()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+	$line = function ($id, $product_id, $quantity, $price, $tax, $left) {
+		return array('id' => $id, 'line_no' => $id, 'product_id' => $product_id, 'description' => 'Line ' . $id, 'quantity' => $quantity, 'unit_code' => 'C62',
+			'unit_price' => $price, 'discount_rate' => 0, 'discount_amount' => 0, 'tax_rate' => ($tax > 0) ? '8.250' : '0.000', 'tax_total' => $tax, 'tax2_rate' => 0,
+			'tax2_amount' => 0, 'vat_exemption_code' => '', 'withholding_rate' => 0, 'withholding_code' => '', 'withholding_amount' => 0, 'line_total' => $price * $quantity,
+			'gtip' => '', 'returned_qty' => $quantity - $left, 'returned_line_total' => $price * ($quantity - $left), 'returned_discount' => 0,
+			'returned_tax' => ($left > 0) ? 0 : $tax, 'returned_withholding' => 0, 'returned_tax2' => 0, 'remaining_qty' => $left, 'money_step' => 1);
+	};
+	$source = function ($shipping_left, $surcharge_left = 0) use ($line) {
+		return array('source' => 'invoice', 'invoice_id' => 1, 'step' => 1, 'left_out' => array(), 'lines' => array(
+			$line(1, 7, 2, 1900, 314, 2), $line(2, 6, 1, 4900, 404, 1), $line(3, 0, 1, 1200, 0, $shipping_left), $line(4, 0, 1, 250, 0, $surcharge_left)));
+	};
+	$goods = array(1 => 2, 2 => 1);
+
+	pg_assert_same($goods + array(3 => 1.0), pg_return_refund_more_quantities($source(1), $goods, 10618), 'the shipping was given back too');
+	pg_assert_same($goods, pg_return_refund_more_quantities($source(1), $goods, 9418), 'the goods alone');
+	pg_assert_same($goods, pg_return_refund_more_quantities($source(1), $goods, 10018), 'a part of it is no whole line');
+	pg_assert_same($goods, pg_return_refund_more_quantities($source(0), $goods, 10618), 'it stands on an earlier return invoice');
+	pg_assert_same($goods + array(4 => 1.0), pg_return_refund_more_quantities($source(1, 1), $goods, 9668), 'the surcharge alone');
+	pg_assert_same($goods + array(3 => 1.0, 4 => 1.0), pg_return_refund_more_quantities($source(1, 1), $goods, 10868), 'both charges');
+	pg_assert_same($goods, pg_return_refund_more_quantities(array('source' => 'order') + $source(1), $goods, 10618), 'an order without an invoice');
+	pg_assert_same($goods, pg_return_refund_more_quantities(null, $goods, 10618));
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php');
+	pg_assert_contains('pg_return_refund_more_quantities(erp_order_refund_lines(', $screen, 'asked when the refund goes on to the return invoice');
+}

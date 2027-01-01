@@ -2248,6 +2248,8 @@ function _pg_lc_my_account_map($none)
             // The store credit block: the widget's two sections.
             "!empty(\$store_credit['shown'])" => array('becomes' => 'section', 'section' => 'store_credit', 'flag' => array('has_store_credit'),
                 'inner' => '<h2>Store credit</h2>%s<pg-section data-section="store_credit_convert"></pg-section>'),
+            '!empty($subscriptions_html)' => array('becomes' => 'section', 'section' => 'subscriptions', 'flag' => array('has_subscriptions'),
+                'inner' => '<h2>My Subscriptions</h2>%s'),
             "!empty(\$privacy_request['shown'])" => $when('privacy_request'),
         ),
         'else' => array("USER_EXPIRATION_DATE == '0000-00-00'" => 'when_expiry'),

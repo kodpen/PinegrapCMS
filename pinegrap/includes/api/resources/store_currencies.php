@@ -107,6 +107,8 @@ function api_store_currency_values($row, $params) {
 	if (array_key_exists('exchange_rate', $params)) {
 
 		$values['exchange_rate'] = (string)$params['exchange_rate'];
+		// Sent, so it is today's rate, also when it is the stored figure.
+		$values['rate_today'] = 1;
 
 	}
 
@@ -130,7 +132,8 @@ function api_store_currency_values($row, $params) {
 // The columns an update leaves as they stand: the exchange rate and the
 // base switch when the checked values do not change them. The rate refresh
 // and a currency made the base elsewhere write both, so an update that only
-// renames writes them back as read and undoes what landed meanwhile.
+// renames writes them back as read and undoes what landed meanwhile. A rate
+// the request itself carries (rate_today) is written, the base's never.
 // Nothing is kept on a create. Pure.
 function api_store_currency_kept($row, $values) {
 
@@ -142,7 +145,7 @@ function api_store_currency_kept($row, $values) {
 
 	$kept = array();
 
-	if (pg_store_currency_rate_text($row['exchange_rate']) === pg_store_currency_rate_text($values['exchange_rate'])) {
+	if ((empty($values['rate_today']) || ((int)$values['base'] === 1)) && (pg_store_currency_rate_text($row['exchange_rate']) === pg_store_currency_rate_text($values['exchange_rate']))) {
 
 		$kept[] = 'exchange_rate';
 

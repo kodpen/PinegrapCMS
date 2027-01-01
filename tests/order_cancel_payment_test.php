@@ -161,6 +161,7 @@ function test_order_cancel_payment_measure_outlives_the_erp()
 	$dir = sys_get_temp_dir() . '/pgocpb' . getmypid();
 	@mkdir($dir . '/includes/erp', 0777, true);
 	file_put_contents($dir . '/includes/erp/bootstrap.php', '<?php $GLOBALS["loaded"] = true;');
+	file_put_contents($dir . '/includes/erp/paid_back_apart.php', '<?php function erp_order_paid_back_apart() { return array("apart" => 0, "waits" => 0); }');
 	file_put_contents($dir . '/run.php', "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ERP_ENABLED', false);\n" . <<<'STUBS'
 function pg_schema_has() { return true; }
 function pg_order_charged_ready() { return true; }
@@ -180,6 +181,7 @@ STUBS
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($dir . '/run.php') . ' 2>&1', $lines);
 	unlink($dir . '/run.php');
 	unlink($dir . '/includes/erp/bootstrap.php');
+	unlink($dir . '/includes/erp/paid_back_apart.php');
 	rmdir($dir . '/includes/erp');
 	rmdir($dir . '/includes');
 	rmdir($dir);

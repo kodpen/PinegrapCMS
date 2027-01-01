@@ -141,13 +141,15 @@ function pg_store_currency_keep_values($values, $ready)
  * Makes sure the dated history holds a kept rate as one set by hand, for the
  * documents and prices that read it: a rate kept as the feed gave it, or
  * rebased on another base, is not there under today's base yet. The day of
- * that row is since when the rate stands.
+ * that row is the day the rate is of.
  *
  * @param string $code
- * @param string $rate units of the currency per base unit
+ * @param string $rate  units of the currency per base unit
+ * @param bool   $today whether the rate was said to be today's: a row of an
+ *                      earlier day does not do then
  * @return bool whether the rate the history gives moved
  */
-function pg_store_currency_kept_rate_dated($code, $rate)
+function pg_store_currency_kept_rate_dated($code, $rate, $today = false)
 {
     // The history keeps eight decimals; a rate it would keep as 0 is none.
     $dated = ((float) $rate > 0) ? number_format(1 / (float) $rate, 8, '.', '') : '0';
@@ -159,11 +161,40 @@ function pg_store_currency_kept_rate_dated($code, $rate)
     $now = pg_currency_rate($code, date('Y-m-d'), (string) BASE_CURRENCY_CODE);
     $same = $now && (number_format((float) $now['rate'], 8, '.', '') === $dated);
 
-    if (!$same || ((string) $now['source'] !== 'store')) {
+    if (!$same || ((string) $now['source'] !== 'store') || ($today && ((string) $now['rate_date'] !== date('Y-m-d')))) {
         pg_currency_rate_store(date('Y-m-d'), (string) BASE_CURRENCY_CODE, $code, $dated, 'store');
     }
 
     return !$same;
+}
+
+/**
+ * The day the rate of a currency is of, as the documents read it: that of
+ * the newest rate in the dated history.
+ *
+ * @param string $code
+ * @return string Y-m-d, '' when none is recorded
+ */
+function pg_store_currency_rate_day($code)
+{
+    $dated = pg_currency_rates_table_exists() ? pg_currency_rate((string) $code, date('Y-m-d')) : false;
+
+    return $dated ? (string) $dated['rate_date'] : '';
+}
+
+/**
+ * What a save that made the rate today's says. Pure but for lang().
+ *
+ * @param string $code
+ * @param string $day Y-m-d
+ * @return string plain text
+ */
+function pg_store_currency_rate_day_note($code, $day)
+{
+    return lang(array(
+        'string' => 'The rate of {var:1} now counts as the rate of {var:2}.',
+        'vars' => array(strtoupper(trim((string) $code)), prepare_form_data_for_output((string) $day, 'date', false)),
+    ));
 }
 
 /**
@@ -180,7 +211,9 @@ function pg_store_currency_kept_rate_dated($code, $rate)
  *                           print), exchange_rate (eight decimals, 1 for the
  *                           base), base (0/1), checked by the caller;
  *                           keep_rate (0/1) when the switch changes, the
- *                           stored one stays without it
+ *                           stored one stays without it; rate_today (1)
+ *                           when the caller was told the rate itself, so
+ *                           that an unmoved one counts as today's too
  * @param int   $user_id
  * @param array $kept        update only: columns not written
  * @param string $answer     what a change of the base was answered with
@@ -316,9 +349,12 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
         pg_store_currency_rate_by_hand_keep((string) $values['code'], $before ? (string) $before['exchange_rate'] : '', $rate);
     }
 
+    // Said to be today's: recorded for today though it did not move.
     // Switched on: the rate stands from today, also one a feed gave.
-    if (pg_store_currency_rate_kept(array('base' => $base) + $values) && !pg_store_currency_rate_kept((array) $before)
-        && pg_store_currency_kept_rate_dated(strtoupper(trim((string) $values['code'])), $rate)) {
+    $today = !empty($values['rate_today']) && ($base !== 1) && !in_array('exchange_rate', $kept, true);
+    $switched = pg_store_currency_rate_kept(array('base' => $base) + $values) && !pg_store_currency_rate_kept((array) $before);
+
+    if (($today || $switched) && pg_store_currency_kept_rate_dated(strtoupper(trim((string) $values['code'])), $rate, $today)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
         mp_pricing_requeue_rates(array(strtoupper(trim((string) $values['code']))));
     }

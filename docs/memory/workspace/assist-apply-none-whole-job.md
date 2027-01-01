@@ -16,7 +16,7 @@ description: "Apply none" of a flow's assistant box holds approved changes for a
 
 ## What does the card say while it waits?
 - "Approved, waits for the job's open question" or "Approved, waits for the assistant to finish" on the row and in the bell; Approve is gone for everybody, Dismiss stays. Approve all says "2 approved, waiting for the job's open question.".
-- The foot names no person for such a row, and neither the bell nor the two lists ask anybody for it.
+- The foot names no person for such a row, nor for one everybody approved that waits for the other proposals (until #24184 it counted that one under "1 of them wait for another person."), and neither the bell nor the two lists ask anybody for it.
 
 ## What if the time ends meanwhile?
 - "When the time ends" decides as ever, over the approved ones too: Close closes them, Apply writes what its area applies. Nothing held is written past the time; a request still at work then is waited for first.

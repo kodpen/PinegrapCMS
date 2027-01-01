@@ -15,6 +15,7 @@ module: submitted_form_list_edit, order_ship_mark
 
 ## And while a fee is owed?
 - It is said then too: `form.submitted` is announced when the record is completed, the fee owed or not, while the form's own e-mails and campaigns wait for the payment (`designer/fee-form-campaign-at-payment.md`).
+- A flow on the order completing writes for the fee is named in the same words: `workspace-change-form-complete-fee-flow.md`.
 
 ## Who else reads it?
 - A chain's step is marked "E-mails the customer" for a sure flow alone.

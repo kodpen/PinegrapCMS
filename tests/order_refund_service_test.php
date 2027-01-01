@@ -79,6 +79,7 @@ function pg_order_money($order, $cents) { return '$' . number_format($cents / 10
 function pg_event_tickets_return_refunded($id, $lines) { return 0; }
 function pg_referral_order_refunded($id) {}
 function pg_shipment_rows_ready() { return false; }
+function pg_credit_refund_cancel_owed($order, $owed) { return array('sent' => min($GLOBALS['case']['order']['paid_back'] ?? 0, $owed['payment'])); }
 function pg_review_order_refunded($id) { $GLOBALS['sql'][] = 'reviews ' . $id; }
 require $pg_dir . '/includes/fn/order_refund.php';
 $done = pg_order_refund_send(9, $case['ask']);

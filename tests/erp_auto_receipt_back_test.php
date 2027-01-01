@@ -91,9 +91,11 @@ define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, total INTEGER, refunded_amount INTEGER DEFAULT 0, refund_status TEXT DEFAULT '', refund_reference TEXT DEFAULT '')");
-$pdo->exec("CREATE TABLE order_refunds (order_id INTEGER, amount_cents INTEGER, refund_type TEXT, notes TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type TEXT, notes TEXT DEFAULT '', created_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT)");
-$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, doc_date TEXT, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT DEFAULT '', created_by INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, doc_date TEXT, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT DEFAULT '', created_by INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE order_refund_attempts (id INTEGER PRIMARY KEY, order_id INTEGER, order_refund_id INTEGER, created_at INTEGER, amount INTEGER, status TEXT)");
+$clock = 1;
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT, doc_id INTEGER, amount INTEGER)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, payment_method, transaction_id, paid_at, total) VALUES (9, '1009', 'complete', 'Credit/Debit Card', 'pi_1', 5, 10000)");
 $pdo->exec("INSERT INTO erp_cash_accounts VALUES (1, 'POS')");
@@ -112,6 +114,8 @@ function pg_schema_has() { return true; }
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_payment_refund_driver($order) { return $GLOBALS['driver']; }
 function erp_overdue_column_exists() { return true; }
+function pg_site_unixtime_sql($column) { return $column; }
+function erp_store_credit_refunded($id) { return (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds WHERE refund_type IN ('credit', 'return_credit')"); }
 function erp_base_currency() { return 'GBP'; }
 function erp_rate_same($a, $b) { return abs((float) $a - (float) $b) < 0.000001; }
 function erp_fx_enabled() { return true; }
@@ -124,7 +128,7 @@ function erp_notice_text($key) { return $key; }
 function erp_order_invoice_lock($id, $take = true) { if ($take && $GLOBALS['busy']) { return 0; } $GLOBALS['locks'][] = $take ? 'take' : 'give'; return 1; }
 function erp_post_receipt($d) {
 	if ($GLOBALS['refusal'] !== '') { return array('success' => false, 'cash_id' => 0, 'error' => $GLOBALS['refusal']); }
-	$q = $GLOBALS['pdo']->prepare("INSERT INTO erp_cash_transactions (cash_account_id, account_id, order_id, direction, doc_type, doc_date, amount, amount_base, currency, exchange_rate, payment_method, description, created_by) VALUES (?, ?, ?, 'out', 'payment', ?, ?, ?, ?, ?, ?, ?, ?)");
+	$q = $GLOBALS['pdo']->prepare("INSERT INTO erp_cash_transactions (cash_account_id, account_id, order_id, direction, doc_type, doc_date, amount, amount_base, currency, exchange_rate, payment_method, description, created_by, created_at) VALUES (?, ?, ?, 'out', 'payment', ?, ?, ?, ?, ?, ?, ?, ?, " . $GLOBALS['clock']++ . ")");
 	$q->execute(array($d['cash_account_id'], $d['account_id'], $d['order_id'], $d['doc_date'], $d['amount'], (int) round($d['amount'] * ($d['exchange_rate'] ?? 1)), $d['currency'], $d['exchange_rate'] ?? 1, $d['payment_method'], $d['description'], $d['created_by']));
 	return array('success' => true, 'cash_id' => (int) $GLOBALS['pdo']->lastInsertId(), 'error' => '');
 }
@@ -136,10 +140,12 @@ foreach (array('erp_fx_units_of_home', 'erp_fx_day_rate', 'erp_fx_money_sum') as
 	$texts .= substr($fx, $from, strpos($fx, "\n}\n", $from) + 3 - $from);
 }
 eval($texts);
-foreach (array('auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {
+foreach (array('auto_receipt_writer.php', 'auto_receipt_back.php', 'paid_back_apart.php') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*?\);$/m', '', file_get_contents($pg_dir . '/includes/erp/' . $file)));
 }
-$refund = function ($amount, $type = 'refund', $notes = '') { $GLOBALS['pdo']->exec("UPDATE orders SET refunded_amount = refunded_amount + $amount"); $GLOBALS['pdo']->exec("INSERT INTO order_refunds VALUES (9, $amount, '$type', '$notes')"); };
+$refund = function ($amount, $type = 'refund', $notes = '') { $GLOBALS['pdo']->exec("UPDATE orders SET refunded_amount = refunded_amount + $amount"); $GLOBALS['pdo']->exec("INSERT INTO order_refunds (order_id, amount_cents, refund_type, notes, created_at) VALUES (9, $amount, '$type', '$notes', " . $GLOBALS['clock']++ . ")"); };
+// What a person pays back on the order's ERP card.
+$person = function ($amount) { $GLOBALS['pdo']->exec("INSERT INTO erp_cash_transactions (cash_account_id, account_id, order_id, direction, doc_type, doc_date, amount, amount_base, currency, created_by, created_at) VALUES (1, 40, 9, 'out', 'payment', '', $amount, $amount, 'GBP', 3, " . $GLOBALS['clock']++ . ")"); };
 $out_rows = function () { return array_map(function ($r) { return implode('|', $r); }, db_items("SELECT cash_account_id, account_id, order_id, amount, currency, payment_method, created_by FROM erp_cash_transactions WHERE direction = 'out' AND doc_type = 'payment' ORDER BY id")); };
 PHP
 	. "\n" . $steps . "\necho json_encode(\$out);");
@@ -176,7 +182,7 @@ function test_erp_auto_receipt_back_not_for_store_credit_nor_without_a_receipt()
 {
 	erp_auto_receipt_back_test_check('
 		$refund(2000, "return_credit");
-		$pdo->exec("INSERT INTO order_refunds VALUES (9, 900, \'return_gift_card\', \'\')");
+		$pdo->exec("INSERT INTO order_refunds (order_id, amount_cents, refund_type) VALUES (9, 900, \'return_gift_card\')");
 		$out = array(erp_auto_receipt_back_for_order(9)["skipped"]);
 		$refund(1000, "return_manual");
 		$out[] = erp_auto_receipt_back_for_order(9)["skipped"];
@@ -220,6 +226,49 @@ function test_erp_auto_receipt_back_in_the_receipts_currency()
 		$out = array_map(function ($r) { return implode("|", $r); }, db_items("SELECT amount, currency, amount_base FROM erp_cash_transactions WHERE direction = \'out\'"));',
 		array('3000|EUR|2550', '1000|EUR|900'),
 		'the receipt\'s rate, or the one recorded for the day');
+}
+
+// Money a person paid back before the refund is no record of it; money
+// recorded after it is.
+function test_erp_auto_receipt_back_beside_a_payment_by_hand()
+{
+	erp_auto_receipt_back_test_check('
+		$person(6000);
+		$refund(2000);
+		$own = erp_auto_receipt_back_for_order(9);
+		$again = erp_auto_receipt_back_for_order(9, 2000);
+		$state = erp_auto_receipt_back_missing(db_item("SELECT * FROM orders"));
+		$pdo->exec("UPDATE orders SET status = \'cancelled\', refund_status = \'refunded\'");
+		$rest = erp_auto_receipt_back_for_order(9);
+		$out = array($own["done"], $again["skipped"], $state, $rest["done"], $out_rows());',
+		array(true, 'nothing', null, true, array('1|40|9|6000|GBP||3', '1|40|9|2000|GBP|card|0', '1|40|9|2000|GBP|card|0')),
+		'its own payment, once; a cancel takes the rest of the whole');
+	erp_auto_receipt_back_test_check('
+		$refusal = "Not enough balance in the till.";
+		$refund(2000);
+		erp_auto_receipt_back_for_order(9);
+		$refusal = "";
+		$person(2000);
+		$out = array(erp_auto_receipt_back_for_order(9)["skipped"]);
+		$refund(1000);
+		erp_auto_receipt_back_for_order(9);
+		$out[] = $out_rows();',
+		array('nothing', array('1|40|9|2000|GBP||3', '1|40|9|1000|GBP|card|0')),
+		'a person recorded what the till could not: not a second time');
+	erp_auto_receipt_back_test_check('
+		$person(2000);
+		$refund(2000, "return", "Return request #4");
+		$out = array(erp_auto_receipt_back_for_order(9)["skipped"]);
+		$refund(1000, "return", "Return request #4");
+		erp_auto_receipt_back_for_order(9);
+		$out[] = $out_rows();',
+		array('nothing', array('1|40|9|2000|GBP||3', '1|40|9|1000|GBP|card|0')),
+		'the first refund of a return, and its rest');
+	erp_auto_receipt_back_test_check('
+		$person(2000);
+		$out = array(erp_auto_receipt_back_for_order(9, 2000)["skipped"], count($out_rows()));',
+		array('nothing', 1),
+		'a refund only the service tells of, recorded by a person before its message');
 }
 
 // Staff gave the whole order back from a till in the home currency, on a day
