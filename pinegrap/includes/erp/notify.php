@@ -1340,7 +1340,7 @@ function erp_overdue_notify_customers($rows, $now)
  * @return array  orders rows: id, status, paid_at, type, gift_card_short and
  *                follows_kind when they exist; an order that shares its
  *                invoice also has invoices (the ids of those documents that
- *                name it on their lines), total, returned, returns
+ *                name it on their lines), total, returned, cancelled_at, returns
  *                (erp_overdue_shared_returns()) and receipts, those of all
  *                these invoices (erp_auto_receipt_shared_moves())
  */
@@ -1378,7 +1378,7 @@ function erp_overdue_orders($rows)
         $returns = erp_overdue_shared_returns($invoice_ids);
         $receipts = erp_auto_receipt_shared_moves($invoice_ids);
 
-        foreach (erp_overdue_orders_read(array_keys($shared), ", total, " . pg_order_erp_returned_amount_sql() . " AS returned") as $order) {
+        foreach (erp_overdue_orders_read(array_keys($shared), ", total, " . pg_order_erp_returned_amount_sql() . " AS returned" . (pg_schema_has('orders', 'cancelled_at') ? ", cancelled_at" : "")) as $order) {
             $orders[] = array('invoices' => $shared[(int) $order['id']], 'returns' => $returns[(int) $order['id']] ?? array(), 'receipts' => $receipts) + $order;
         }
     }
@@ -1545,9 +1545,11 @@ function erp_overdue_shared_asked($row, $orders)
  * What comes off an invoice of several orders, beside what is booked on it,
  * for the orders that are paid: each its own total from the day its payment
  * came until the invoice holds the receipt of it
- * (erp_auto_receipt_shared_waiting(), asked of every day as it stood). Of a
- * cancelled order nobody paid, only what the other money on the invoice does
- * not cover is off. Goods that went back are off by their return invoice from
+ * (erp_auto_receipt_shared_waiting(), asked of every day as it stood). A
+ * cancelled order nobody paid is off whole from the day of its cancel, as the
+ * reminder asks for the others alone (erp_overdue_asked_of_customer()); before
+ * that day, or when it is not known, only what the other money on the invoice
+ * does not cover is off. Goods that went back are off by their return invoice from
  * its day on, and by the order until then. Pure.
  *
  * @param array  $orders  the invoice's rows of erp_overdue_shared_orders()
@@ -1567,15 +1569,16 @@ function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
         $paid_on = ((int) $order['paid_at'] > 0) ? date('Y-m-d', (int) $order['paid_at']) : '';
         $gone_on = ((string) $order['status'] === 'cancelled') ? $cancelled_on : '';
         $day = ($gone_on !== '') ? $gone_on : $paid_on;
+        $whole_on = (($gone_on !== '') && ((int) ($order['cancelled_at'] ?? 0) > 0)) ? max($gone_on, date('Y-m-d', (int) $order['cancelled_at'])) : '';
 
         if ($day === '') {
             continue;
         }
 
         $returns = $order['returns'] ?? array(array('date' => $day, 'amount' => (int) $order['returned']));
-        $off[] = array('order' => $order, 'paid_on' => $paid_on, 'gone_on' => $gone_on, 'returns' => $returns,
+        $off[] = array('order' => $order, 'paid_on' => $paid_on, 'gone_on' => $gone_on, 'whole_on' => $whole_on, 'returns' => $returns,
             'total' => (int) $order['total'] - (($paid_on !== '') ? pg_order_short_asked($order) : 0));
-        $days = array_merge($days, array_filter(array($paid_on, $gone_on)), array_column($returns, 'date'));
+        $days = array_merge($days, array_filter(array($paid_on, $gone_on, $whole_on)), array_column($returns, 'date'));
     }
 
     if (!$off) {
@@ -1603,13 +1606,16 @@ function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
         });
         $waiting = erp_auto_receipt_shared_waiting(array_column($paid, 'order'), erp_auto_receipt_shared_receipts($orders[0]['receipts'] ?? array(), $day));
         $waits = 0;
+        $whole = 0;
         $cancelled = 0;
         $other = $upto($money, $day);
 
         foreach ($off as $key => $part) {
             $left = max(0, $part['total'] - $upto($part['returns'], $day));
 
-            if (!isset($paid[$key])) {
+            if (!isset($paid[$key]) && ($part['whole_on'] !== '') && ($part['whole_on'] <= $day)) {
+                $whole += $left;
+            } elseif (!isset($paid[$key])) {
                 $cancelled += (($part['gone_on'] !== '') && ($part['gone_on'] <= $day)) ? $left : 0;
             } elseif (isset($waiting[(int) $part['order']['id']])) {
                 $waits += $left;
@@ -1620,7 +1626,7 @@ function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
 
         // Never more than the invoice is still open by.
         $open = max(0, $all - $upto($returned, $day) - $upto($money, $day));
-        $more = min($open, $waits + max(0, $cancelled - max(0, $other))) - $given;
+        $more = min($open, $waits + $whole + max(0, $cancelled - max(0, $other))) - $given;
 
         if ($more !== 0) {
             $rows[] = array('date' => (string) $day, 'amount' => $more);

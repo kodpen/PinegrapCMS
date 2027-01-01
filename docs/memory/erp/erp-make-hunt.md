@@ -26,6 +26,6 @@ module: erp_make_list
 - After the default location is changed, an undo takes the made goods from the new one and says how many were not there, as a purchase's cancel does.
 - A channel's card shows none of the `warnings` an apply answers with, so the orders that waited for the made goods are not named there (issue #23901).
 - On MySQL 8.4 and 5.7 a make and its undo over the API read right (2027-01-01, `data/december-on-mysql-hunt.md`).
-- Not tried: a base currency other than the dollar, 200 lines, the read-only right. Materials bought in euros and orders that wait were walked by `commerce/chocolate-maker-hunt.md`, not again here.
+- Not tried: the read-only right. The yen as base currency and 200 products (refused above it, both sides counted): `commerce/shop-new-year-untried-hunt.md`. Materials bought in euros and orders that wait were walked by `commerce/chocolate-maker-hunt.md`, not again here.
 
 Tests: `tests/workspace_change_erp_make_test.php`, `tests/erp_make_screens_test.php`. Related: docs/memory/erp/erp-make-rules.md, docs/memory/erp/erp-make-api.md, docs/memory/erp/erp-make-screens.md

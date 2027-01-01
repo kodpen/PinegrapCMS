@@ -25,7 +25,6 @@ module: form_widget_parts, form_widget_settle
 - A draft page, published after the form changed: its fields follow. The CSV export has each answer under its own heading. The Site API completes a record by its own form's questions.
 
 ## What was left?
-- "Show this field if" on a staff-only field: no visitor sees the question, staff are refused for it (issue #24048, needs a decision).
 - Not reached: a signature beside two forms, the record widget, a flow's start, the import, a mail list that lost a question before the fix (it stays as it is).
 
-Related: docs/memory/designer/two-form-widgets-one-page.md, docs/memory/designer/form-widget-pages-hunt.md
+Related: docs/memory/designer/custom-form-rule-on-staff-field.md, docs/memory/designer/two-form-widgets-one-page.md, docs/memory/designer/form-widget-pages-hunt.md

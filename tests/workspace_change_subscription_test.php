@@ -135,6 +135,9 @@ function test_workspace_change_subscription_warning()
 	pg_assert_same('', ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'skip', 'date' => '2097-01-31')));
 	pg_assert_same(lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.'), ws_subscription_warning(workspace_change_subscription_test_row(), array('move' => 'pause')));
 	pg_assert_same(lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.'), ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'past_due')), array('move' => 'cancel')), 'a payment is due: it ends at once');
+	pg_assert_same(lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.'),
+		ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'paused', 'next_charge_at' => (string) (time() - 86400 * 5))), array('move' => 'cancel')), 'paused past its charge day: nothing paid is left');
+	pg_assert_contains('until the end of the period already paid', ws_subscription_warning(workspace_change_subscription_test_row(array('status' => 'paused')), array('move' => 'cancel')), 'paused before it');
 }
 
 // The assistant that proposes the move is told the sentence of its card.

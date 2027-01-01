@@ -871,7 +871,7 @@ function pg_vat_tax_number_box_hint($store_country)
  * own number and office. Pure.
  *
  * @param mixed $contact   the number and office the boxes start with
- *                         (pg_order_tax_pair()), null for none
+ *                         (pg_order_tax_of()), null for none
  * @param array $in_session the boxes that hold a typed value already
  * @return array box name => value
  */
@@ -891,7 +891,7 @@ function pg_vat_tax_boxes_values($contact, $in_session)
 /**
  * Prepares the tax boxes of the classic express order layout before they are
  * drawn: their widths, and the number and office typed for this order, else a
- * signed-in customer's own. No card is read for a guest, nor for staff seeing
+ * signed-in customer's own unless the order names another person. No card is read for a guest, nor for staff seeing
  * the page as a customer.
  *
  * @param liveform $form
@@ -903,11 +903,11 @@ function pg_vat_tax_boxes_prepare($form)
     $ghost = !empty($_SESSION['software']['ghost']);
 
     if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && !$ghost && defined('USER_CONTACT_ID') && ((int) USER_CONTACT_ID > 0)) {
-        $contact = db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'");
+        $contact = db_item("SELECT tax_number, tax_office, first_name, last_name FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'");
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
-    $contact = pg_order_tax_pair(pg_order_tax_own((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $contact);
+    $contact = pg_order_tax_of(pg_order_tax_row((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $contact);
 
     $in_session = array_values(array_filter(array('tax_number', 'tax_office'), function ($name) use ($form) {
         return $form->field_in_session($name);

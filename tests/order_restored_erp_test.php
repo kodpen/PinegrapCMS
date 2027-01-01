@@ -57,6 +57,29 @@ function test_order_restored_erp_lets_go_of_a_returned_invoice()
 	pg_assert_same(array(10, false, 10, 0), $seen['never pointed at'], 'one not returned is the order\'s, pointed at or not');
 }
 
+// Other orders stand on the invoice too: it is not let go of, and until the
+// return invoice is cancelled nobody asks the customer for the order.
+function test_order_restored_erp_part_of_a_shared_invoice()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$seen = order_restored_erp_test_run()['share'];
+
+	pg_assert_same(null, $seen['own'], 'an invoice of its own is let go of');
+	pg_assert_same(null, $seen['a part']);
+	pg_assert_same(null, $seen['nothing back']);
+	pg_assert_same(array('F10', array('R10')), $seen['all of it']);
+
+	$text = pg_order_restore_erp_invoice_text(array('returned' => false, 'returned_share' => array('invoice' => 'F10', 'returns' => 'R10')));
+	pg_assert_contains('F10', $text);
+	pg_assert_contains('Cancel the return invoice', $text);
+	pg_assert_contains('R10', $text);
+
+	pg_assert_contains('erp_order_returned_share($order_id)', pg_test_function_source('pg_order_restore_erp_preview'), 'the question and the answer');
+}
+
 function test_order_restored_erp_new_invoice_beside_it()
 {
 	if (!extension_loaded('pdo_sqlite')) {

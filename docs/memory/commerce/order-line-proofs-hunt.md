@@ -32,7 +32,7 @@ module: order_proofs, order_proofs_buyer, order_proofs_mail, order_proofs_remind
 - Read, not run: both APIs, the designed order page's card, labels, waves, Pack, ShipWorks, erasure.
 
 ## What was left?
-- Two lines of one product read the same in the mail and on the page: only the file tells them apart. The buyer reads the stored file name (`card[1].pdf`), staff the name it was sent with.
+- Two lines of one product are told apart by size and typed text since 2027-01-01 (`commerce/order-line-sizes-apart.md`). The buyer reads the stored file name (`card[1].pdf`), staff the name it was sent with.
 - "Approve" is taken with words in "What should be changed?"; the shop reads them in its mail.
 - German, French and Spanish lack 91 of the proof's 117 texts (2026-12-28), so that page and those mails read English there until the packs' top-up (`release/version-cut-language-packs.md`).
 

@@ -495,6 +495,10 @@ function test_ws_ai_store_return_unmailed()
 	pg_assert_contains(lang('The customer could not be told by e-mail.'), $told[0]);
 	pg_assert_contains('Relay denied', $told[0], 'the reason with it');
 
+	pg_assert_same(array('Less went back.', $told[0]), ws_ai_store_return_unmailed('refunded', $failed, 'Less went back.')['told'], 'a refund of less than was asked for');
+	pg_assert_same(array('Less went back.'), ws_ai_store_return_unmailed('refunded', array('mailed' => true) + $failed, 'Less went back.')['told']);
+	pg_assert_same(array(), ws_ai_store_return_unmailed('refunded', array('ok' => false) + $failed, 'Less went back.'));
+
 	foreach (array(array('received', $failed), array('', $failed), array('refunded', array('mailed' => true) + $failed), array('refunded', array('mailed' => null) + $failed), array('approved', array('ok' => false) + $failed)) as $case) {
 		pg_assert_same(array(), ws_ai_store_return_unmailed($case[0], $case[1]));
 	}

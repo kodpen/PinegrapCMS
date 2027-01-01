@@ -202,7 +202,7 @@ function test_api_customer_subscriptions_routes()
 		pg_assert_same('Subscription', $route['returns'], $action . ' returns');
 	}
 
-	pg_assert_contains('api_customer_subscription_to_change_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the row');
 	pg_assert_contains('api_customer_reachable_or_fail(', api_customer_subscriptions_test_source('api_customer_subscription_row_or_fail'), 'row rule');
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
@@ -331,14 +331,18 @@ function test_api_subscription_change_names_every_amount()
 	pg_assert_contains("\$params['state'] !== \$plan['post']['state']", $write, 'another state than was read is a conflict');
 }
 
-// How far every route that changes a subscription comes, by owner. The routes
-// are read from the route table, so a new one is called too.
-function api_customer_subscriptions_test_moves($shop, $held = '')
+// How far every route of the subscriptions comes, by owner: the ones that
+// change one, or with $reads the ones that read them. They are taken from the
+// route table, so a new one is called too.
+function api_customer_subscriptions_test_moves($shop, $held = '', $reads = false)
 {
 	$handlers = array();
 
 	foreach (api_schema() as $route) {
-		if (($route['method'] !== 'GET') && preg_match('~/subscriptions/\{[a-z_]+\}~', $route['path'])) {
+		$returns = is_array($route['returns'] ?? '') ? (string) ($route['returns']['list'] ?? '') : (string) ($route['returns'] ?? '');
+
+		if ((($route['method'] === 'GET') === $reads)
+			&& (preg_match('~^(/customers/\{id\})?/subscriptions(/|$)~', $route['path']) || preg_match('~^Subscription~', $returns))) {
 			$handlers[$route['id']] = $route['handler'];
 		}
 	}
@@ -380,6 +384,35 @@ function test_api_subscription_moves_follow_the_screen_while_the_shop_is_off()
 	}
 
 	foreach (api_customer_subscriptions_test_moves('off') as $id => $answers) {
+		pg_assert_same('refused orders:write', $answers['manager'][0], $id . ': nothing is owed, the screen is closed');
+	}
+}
+
+// Every route that reads a subscription asks for the same right before it
+// reads a row; the key's own permission is the router's to ask.
+function test_api_subscription_reads_follow_the_owners_store_right()
+{
+	$refused = array('refused orders:write', 'refused orders:write');
+	$read = array('read', 'read');
+	$reads = api_customer_subscriptions_test_moves('on', '', true);
+
+	pg_assert_same(array('customers.subscriptions', 'customers.subscriptions.addresses', 'customers.subscriptions.choices', 'subscriptions.list', 'subscriptions.get'), array_keys($reads));
+
+	foreach ($reads as $id => $answers) {
+		pg_assert_same(array('administrator' => $read, 'manager' => $read, 'store and contacts' => $read, 'contacts' => $refused), $answers, $id);
+	}
+}
+
+// While the shop is off the reads stay open as the screen does.
+function test_api_subscription_reads_follow_the_screen_while_the_shop_is_off()
+{
+	foreach (api_customer_subscriptions_test_moves('off', 'subscriptions', true) as $id => $answers) {
+		pg_assert_same(array('read', 'read'), $answers['manager'], $id . ': the store right');
+		pg_assert_same(array('read', 'read'), $answers['store and contacts'], $id . ': a user with the store right');
+		pg_assert_same(array('refused orders:write', 'refused orders:write'), $answers['contacts'], $id . ': without it');
+	}
+
+	foreach (api_customer_subscriptions_test_moves('off', '', true) as $id => $answers) {
 		pg_assert_same('refused orders:write', $answers['manager'][0], $id . ': nothing is owed, the screen is closed');
 	}
 }

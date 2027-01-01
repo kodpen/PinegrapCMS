@@ -13,7 +13,8 @@ module: preorder, seo, product_insights, widgets_starters, order_list
 
 ## What does the page's Product block say of a pre-order?
 - `PreOrder` with `availabilityStarts` (`pg_product_jsonld_stock()`, `includes/fn/seo.php`), read by the Catalog Detail page and the product page widget, a variant group's page included (#19373). Before: `BackOrder`, or `InStock` for an untracked product.
-- The day is the shopping feed's: `pg_preorder_active_date()` and `pg_preorder_moment()`. A day that has come and stock in hand end it on the page and in the feed alike. The catalog page's own RSS feed says `preorder` with `g:availability_date` too.
+- The day is the shopping feed's: `pg_preorder_active_date()` and `pg_preorder_moment()`. A day that has come and stock in hand end it on the page and in the feed alike. The catalog page's own feed, designed or classic, says `preorder` with `g:availability_date` too (`_pg_product_rss_stock_xml()`; the classic one said "in stock" before #24111).
+- A pre-order whose limit is reached is `OutOfStock` on the page and in the feeds.
 - A back order without a day stays `BackOrder` on the page and `in_stock` in the Google feed, as before.
 - Google: `PreOrder` is a merchant listing availability; `availability_date` maps to `Offer.availabilityStarts`, a DateTime (Merchant Center help 6324470). Not run through Google's checker.
 

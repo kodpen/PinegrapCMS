@@ -24,7 +24,7 @@ description: Bug hunt of one person's leave (2027-01-01, #24035), from who gives
 - No event starts a flow on a leave, a working day of a flow or of a repeating task is the company's (`workdays.php`), and a leave never switches "I am away" on: a stand-in follows that alone.
 
 ## What was left?
-- The same leave given twice stands twice, and removing one says the leave is gone: #24046, needs a decision.
+- The same leave given twice stood twice: settled in #24046 (`leave-given-twice.md`).
 - The Site API answers a leave for somebody gone with 403, not 422 on `people`, and its route text does not say that the person and their lead may correct a leave: both files were held by open PRs.
 
 Test: `tests/workspace_person_leave_hunt_test.php`.

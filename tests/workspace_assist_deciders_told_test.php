@@ -27,9 +27,10 @@ require_once(__DIR__ . '/helpers/php_run.php');
 function workspace_assist_deciders_told_test_run($script)
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
 	$functions = '';
 
-	foreach (array('ws_step_assist_deciders_normalize', 'ws_assist_decider_is', 'ws_assist_approvals_of', 'ws_assist_approvals_need', 'ws_assist_log_lines', 'ws_approval_ended_said') as $function) {
+	foreach (array('ws_step_assist_deciders_normalize', 'ws_assist_decider_is', 'ws_assist_approvals_of', 'ws_assist_approvals_need', 'ws_assist_log_lines', 'ws_approval_ended_said', 'ws_assist_decide_ready', 'ws_assist_decide_waits', 'ws_assist_decide_waits_label') as $function) {
 		$functions .= pg_test_function_source($function) . "\n";
 	}
 
@@ -50,13 +51,14 @@ function ws_assist_design_rows($ids) { return array(array("id" => -4, "record_id
 function ws_assist_design_may($viewer, $row, $job) { return ($viewer["id"] === 7) && ($row["page_id"] === 40); }
 function db_item($sql) { foreach ($GLOBALS["inbox"] as $line) { if (strpos($sql, "user_id = \'" . $line["user_id"] . "\'") !== false) { return $line; } } return null; }
 function db_value($sql) { preg_match("/IN \(([0-9,]+)\) AND created_at <= \'([0-9]+)\'/", $sql, $m); $n = 0; foreach (explode(",", $m[1]) as $id) { $n += (($GLOBALS["made"][(int) $id] ?? 0) <= (int) $m[2]) ? 1 : 0; } return $n; }
+function ws_assist_decide_in_hand($job) { return "question"; }
 function db_values($sql) { $out = array(); foreach ($GLOBALS["inbox"] as $line) { if (empty($line["read"])) { $out[] = $line["user_id"]; } } return $out; }
 function ws_notify($id, $kind, $data) { $GLOBALS["did"][] = array("tell", $id, $kind, $data["channel_id"], $data["message_id"], $data["actor_id"]); return 1; }
 function ws_push_batch_done($queued) { $GLOBALS["did"][] = array("push", $queued); }
 function ws_inbox_delete($where) { $GLOBALS["did"][] = array("delete", $where); }
 function ws_inbox_settled($kinds, $column, $id, $people) { $GLOBALS["did"][] = array("settled", $kinds, $column, $id, $people); return $people; }
 // Without the file of the page designs, whose two functions stand above.
-eval("?>" . preg_replace("/require_once[^;]*assist_design[^;]*;/", "", (string) file_get_contents($pg_dir . "/includes/workspace/assist_deciders_told.php")));
+eval("?>" . preg_replace("/require_once[^;]*assist_de(sign|ciders_hold)[^;]*;/", "", (string) file_get_contents($pg_dir . "/includes/workspace/assist_deciders_told.php")));
 function log_of($lines) { $out = ""; foreach ($lines as $line) { $out .= json_encode(array("t" => 1, "kind" => $line[0], "values" => $line[1])) . "\n"; } return $out; }
 function approved($change, $by) { return array("approved", array("change" => $change, "by" => $by)); }
 function became($change, $status) { return array("decided", array("change" => $change, "status" => $status)); }
@@ -146,7 +148,9 @@ echo json_encode(array(
 	"own given" => line_of(6, job(array(6, 7), "all", array(approved(11, 6), approved(12, 6))), array(11, 12)),
 	"may not write" => line_of(8, job(array(6, 8)), array(11)),
 	"stopped" => line_of(6, job(array(6), "one", array(), "stopped"), array(11)),
-));');
+	"approved, held" => array($none = line_of(6, held("waiting"), array(11)), line_of(7, held("stopped"), array(11))),
+));
+function held($status) { $job = job(array(6, 7), "one", array(approved(11, 6)), $status); $job["settings"]["partial"] = "none"; return $job; }');
 
 	if ($ran === null) {
 		return;
@@ -157,6 +161,8 @@ echo json_encode(array(
 	pg_assert_same(array('You approved: Price check', 'Still waiting for: Cem', true), $ran['own given']);
 	pg_assert_same(array('A flow waits for a decision', 'Price check · Still waiting for: Bo', true), $ran['may not write']);
 	pg_assert_same(array('A flow waits for your decision', 'Price check · 1 proposal in #reports', false), $ran['stopped'], 'the card of a stopped job is still decided on');
+	pg_assert_same(array(array('You approved: Price check', 'Approved, waits for the job\'s open question', true), array('A flow waits for a decision', 'Price check · Approved, but not applied: the run was stopped', true)),
+		$ran['approved, held'], 'who is not needed any more is not asked');
 }
 
 function test_workspace_assist_deciders_told_line_once_decided()

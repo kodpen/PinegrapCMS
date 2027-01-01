@@ -29,5 +29,5 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 - `ws_flow_step_recheck()` → `ws_assist_recheck()` by `ws_assist_recheck_verdict()`: a request never taken up in the job's `time` (Longest time) fails the job (stale); one running past it logs `stopped` (time), ends `partial` (which time: `assistant-requests-carried-on.md`); past `decide_until` `ws_assist_decide_close()` applies or closes the pending proposals ("When the time ends").
 
 ## What else?
-- Log: one JSON line each (`ws_assist_log_line()`), appended by one `CONCAT` update touching the card; past 500 lines / 64 KB the oldest read and skipped lines fold (`workspace-flows-assist-record.md`).
+- Log: one JSON line each (`ws_assist_log_line()`), appended by one `CONCAT` update touching the card; past 500 lines / 64 KB the oldest read and skipped lines fold, never an approval or refusal (`workspace-flows-assist-record.md`).
 - Tried again: `workspace-flows-retry-waiting.md`. Non-editors read "The assistant's job ended.".

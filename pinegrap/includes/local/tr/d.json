@@ -2347,6 +2347,7 @@
     "docs-section": "dokuman-bolumu",
     "doctors": "hekimlerimiz",
     "doctors, nurses and lab staff": "hekim, hemşire ve laboratuvar çalışanı",
+    "document ({var:1}) went to {var:2} at 1 {var:3} = {var:4} TRY, the rate of {var:5}": "belge ({var:1}) {var:2} servisine 1 {var:3} = {var:4} TRY kuruyla gitti, kurun günü {var:5}",
     "document, attach, file, upload": "belge, ekle, dosya, yükle",
     "document, birth certificate, report, file, upload": "belge, doğum belgesi, karne, dosya, yükleme",
     "documentaries": "belgeseller",

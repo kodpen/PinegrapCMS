@@ -18,6 +18,10 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+// The product's file, loaded by its callers, stays empty beside these.
+require_once(__DIR__ . '/stand_in_files.php');
+pg_test_stand_in_files(array('/includes/fn/contact_account.php'));
+
 function pg_contact_account_all($contact_id) { return $GLOBALS['contact_accounts'][(int) $contact_id] ?? array(); }
 function pg_contact_accounts_all(array $contact_ids) { return array_filter(array_combine($contact_ids, array_map('pg_contact_account_all', $contact_ids))); }
 function pg_contact_accounts_theirs(array $account_ids) { return array_values(array_filter($account_ids, 'pg_contact_of_account')); }

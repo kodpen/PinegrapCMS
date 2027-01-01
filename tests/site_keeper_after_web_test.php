@@ -382,6 +382,7 @@ function test_site_keeper_after_web_a_source_order_holds_an_article_of_its_own_s
 		function ws_keeper_model_stopped($model, $now) { return ""; }
 		function ws_keeper_own_words_why($job, $change) { return ""; }
 		function ws_keeper_held_until($act, $now) { return 0; }
+		function ws_keeper_news_alone_why($job, $change, $now) { return ""; }
 		function ws_keeper_own_rows($id) { return array("rows" => "as stored"); }
 		define("WS_ASSIST_SECOND_REASON_MAX", 200);
 		require $pg_dir . "/../tests/helpers/function_text.php";
@@ -516,7 +517,7 @@ function test_site_keeper_after_web_stands_the_duties_own_order_of_calls()
 
 	pg_assert_same(array('outside_words' => 1, 'outside_own' => 1), $out['listed'], 'known as words, so no other right acts on them');
 	pg_assert_same(array(true, true, true), array($out['homes'], $out['article'], $out['publish']));
-	pg_assert_same("1970-01-02 Lamp 51 | /a\n1970-01-02 Lamp 50 | /a", $out['found'], 'title, address and day; not the one of another hand, nor another form\'s');
+	pg_assert_same("<#form:51> 1970-01-02 Lamp 51 | /a\n<#form:50> 1970-01-02 Lamp 50 | /a", $out['found'], 'number, day, title and address; not the one of another hand, nor another form\'s');
 	pg_assert_contains('Draw its cover with draw_picture; where you have no such tool, take a photo by its number', $out['said'][0]);
 	pg_assert_same('', $out['said'][1]);
 	pg_assert_contains('ws_keeper_after_web_said($duty)', pg_test_function_source('ws_keeper_wake_brief'));
@@ -550,6 +551,39 @@ function test_site_keeper_after_web_tells_nothing_typed_into_a_record_of_another
 
 	pg_assert_same(true, $out['open']);
 	pg_assert_contains('Lamp 53', $out['ours'][0]['articles'], 'the same record once it is proved to be the site\'s own');
+}
+
+// A change is asked of a record by its number, so each article told of has it,
+// a draft too, as the site's own tag. A number opens nothing and lets the run
+// change nothing; that of another hand's record stays among the others.
+function test_site_keeper_after_web_tells_the_number_of_each_article_it_names()
+{
+	$out = site_keeper_after_web_test_calls('
+		$source(); $pdo->exec("UPDATE forms SET complete = 0 WHERE id = 50");
+		foreach (array("form" => array("search_records", array("type" => "form", "query" => "lamp")), "all" => array("search_records", array("type" => "all", "query" => "lamp")), "no kind" => array("search_records", array("query" => "lamp")), "posts" => array("read_posts", array("home" => 12))) as $name => $one) { $out["told"][$name] = $call($one[0], $one[1]); }
+		$out["none"] = $call("search_records", array("type" => "form", "query" => "chair"));
+		$out["change"] = array($holds("form", "update", 51, array("answers" => array("body" => "New"))), $holds("form", "update", 51, array("complete" => false)), $open());');
+
+	if ($out === null) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+
+	foreach ($out['told'] as $name => $told) {
+		pg_assert_same("<#form:51> 1970-01-02 Lamp 51 | /a\n<#form:50> 1970-01-02 Lamp 50 | a draft", $told['articles'], $name);
+		pg_assert_same(array(53), $told['others'], $name);
+		pg_assert_contains('<#form:N> is its number', $told['note'], $name);
+		pg_assert_contains('once the new article is published', $told['note'], $name . ': its text ends the right');
+		pg_assert_same(array(), ws_keeper_opened_by('search_records', array('type' => 'form'), $told, array()), $name . ': not opened by it');
+	}
+
+	pg_assert_same(false, strpos($out['none']['note'], '<#form:N>'), 'nothing to say where none is named');
+	pg_assert_same(array(false, false, true), $out['change'], 'a change to it is a person\'s, as before');
+
+	$long = '<#form:1234567> 2026-12-28 The pier | /blog/pier';
+	pg_assert_same($long, ws_keeper_bounded_text($long), 'a number beside a day is no phone');
 }
 
 // A search of all kinds, or of none named, is one of the duty's articles while

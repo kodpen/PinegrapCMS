@@ -6,7 +6,7 @@ module: custom_form
 
 ## What is stored?
 - `rules.shown_when` beside `required_when` in `form_fields.rules` (no schema change): the first shape `{"field": <other field's name>, "answers": [...]}` or up to three conditions; the shape, cleaning and tests are in `custom-form-rule-conditions.md`.
-- The other fields are found by name without case; a condition on a gone field, or on the field itself, asks nothing; with none left the field is always shown, in the browser and on the server alike (#11453). Renaming the other field, or one of its option values, in the designer moves the rule with it (`custom-form-condition-rows.md`, `required_when` too).
+- The other fields are found by name without case; a condition on a gone field, or on the field itself, asks nothing; with none left the field is always shown, in the browser and on the server alike (#11453). A staff-only field counts as gone for what visitors see (`custom-form-rule-on-staff-field.md`). Renaming the other field, or one of its option values, in the designer moves the rule with it (`custom-form-condition-rows.md`, `required_when` too).
 
 ## What does the server do? (owner, #5035 question 1)
 - `custom_form.php` works out `$shown_when_hidden = pg_cf_shown_when_hidden($fields, $values)` before the checks, from the values `pg_cf_rule_value()` reads (posted value, file name for an upload).

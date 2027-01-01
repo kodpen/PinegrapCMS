@@ -125,7 +125,7 @@ function ws_keeper_second_save($viewer, $assistant)
  * @param array $change ws_ai_changes row, id 0 before it is one
  * @param array $types  ws_change_types()
  * @param int   $now
- * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | refused, factless, sources (its facts are not there: ws_keeper_facts_lost()) | apart (they contradict each other) | words (its research needs the right after the web) | own_words, own_words_quoted, own_words_unread (it repeats a source word for word, quotes too much of one, or that could not be measured) | second (held) | quiet
+ * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | refused, factless, sources (its facts are not there: ws_keeper_facts_lost()) | apart (they contradict each other) | words (its research needs the right after the web) | own_words, own_words_quoted, own_words_unread (it repeats a source word for word, quotes too much of one, or that could not be measured) | second (held) | alone_waits, unasked (an entry of its news is still to be asked about alone, or cannot be: ws_keeper_news_alone_why()) | quiet
  */
 function ws_keeper_held_why($job, $change, $types, $now)
 {
@@ -190,6 +190,14 @@ function ws_keeper_held_why($job, $change, $types, $now)
                 return 'sources';
             }
         }
+    }
+
+    // Before the quiet hours, as the second check is: a duty may publish in them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_alone.php');
+    $alone = ws_keeper_news_alone_why($job, $change, $now);
+
+    if ($alone !== '') {
+        return $alone;
     }
 
     $act = ws_keeper_held_act($change);

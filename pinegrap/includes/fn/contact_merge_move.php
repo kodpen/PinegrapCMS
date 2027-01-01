@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
 /**
  * The SMS marketing answer a merge writes for the contact that stays. The
  * consent log's rows stay as they are, so a merged contact's answer is read

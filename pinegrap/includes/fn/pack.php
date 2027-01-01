@@ -1215,7 +1215,35 @@ function pg_pack_product_names(array $ids, array $lines = array())
         }
     }
 
-    return $out;
+    return pg_pack_names_apart($out, $lines);
+}
+
+/**
+ * Names of products with their code behind them where another product of the
+ * same pack has the same name: two sizes of one shirt. Pure.
+ *
+ * @param array $names product id => name
+ * @param array $lines the pack's lines: product_id, name, code
+ * @return array product id => name
+ */
+function pg_pack_names_apart(array $names, array $lines)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
+
+    $codes = array_column($lines, 'code', 'product_id');
+    $called = array();
+
+    foreach ($lines as $line) {
+        $called[(string) $line['name']][(int) $line['product_id']] = true;
+    }
+
+    foreach ($names as $id => $name) {
+        if (count($called[$name] ?? array()) > 1) {
+            $names[$id] = pg_order_line_apart_name($name, $codes[$id] ?? '');
+        }
+    }
+
+    return $names;
 }
 
 /**

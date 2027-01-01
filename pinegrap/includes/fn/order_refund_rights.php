@@ -301,6 +301,7 @@ function pg_order_refund_cards_send(array $plan, $again, $send)
 
         if (!$done['ok']) {
             pg_order_refund_cards_put_back($plan['cards']);
+            pg_order_refund_cards_cancelled((int) $plan['order']['id']);
         }
 
         return $done;
@@ -362,6 +363,24 @@ function pg_order_refund_cards_put_back(array $cards)
 {
     foreach ($cards as $card) {
         db("UPDATE gift_cards SET expiration_date = '" . e($card['expiration_date']) . "' WHERE id = '" . (int) $card['id'] . "'");
+    }
+}
+
+/**
+ * Expires the cards of an order that was cancelled while its refund waited
+ * for the payment service: the cancellation met them stopped and passed over
+ * them, and the refund that was not made gave them their dates back.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_order_refund_cards_cancelled($order_id)
+{
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (is_array($order) && ((string) ($order['status'] ?? '') === 'cancelled')) {
+        // A restore looks for them on the day of the cancellation.
+        pg_order_cancel_gift_cards((int) $order_id, (string) $order['order_number'], (int) ($order['cancelled_at'] ?? 0) ?: time());
     }
 }
 

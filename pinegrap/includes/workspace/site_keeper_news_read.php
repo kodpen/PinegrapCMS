@@ -548,6 +548,7 @@ function ws_keeper_source_unproved($duty, $read, $source)
 function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null, $may = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_check.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_alone.php');
     $listed = ws_assist_outside_address_match($read['url'], $duty['web']) ?: ws_keeper_news_named_by($duty, $read['url']);
     $kept = ws_keeper_news_kept(ws_keeper_text_now(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'];
     // Only the listed address itself has marks; a page under it is read whole.
@@ -613,7 +614,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     $source = ws_keeper_source_reached($source, $raw, $all);
     $unproved = $all ? array() : ws_keeper_source_unproved($duty, $read, $source);
     // What the check takes out was read: it does not wait for another run.
-    $checked = ws_keeper_news_checked($all, (ws_keeper_feed_entries($read['text']) !== null) ? $read['url'] : '', $ask, $may);
+    $checked = ws_keeper_news_checked($all, (ws_keeper_feed_entries($read['text']) !== null) ? $read['url'] : '', $ask, $may, $together);
     $all = $checked['items'];
     $out = $checked['dropped'] || $checked['left'];
     $orders = $checked['orders'];
@@ -635,7 +636,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
                 return !in_array($fact['url'], $orders, true);
             }));
 
-            return $config;
+            return ws_keeper_news_alone_without($config, $orders);
         });
     }
 
@@ -690,7 +691,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     $given = ws_keeper_source_given($source, $all, $items);
     $length = ws_keeper_source_length($told);
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $source) {
+    ws_assist_config_change((int) $job['id'], function ($config) use ($given, $wait, $listed, $length, $read, $items, $source, $together) {
         $config['source_given'] = (int) ($config['source_given'] ?? 0) + $length;
 
         if ($wait) {
@@ -704,7 +705,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
         $config['read_addresses'] = array_values(array_unique(array_merge((array) ($config['read_addresses'] ?? array()), array($read['url']), array_column($items, 'url'))));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
 
-        return ws_keeper_facts_keep(ws_keeper_own_words_titles_kept($config, ($read['titles'] ?? array()) ?: array_column(array_intersect_key($source['parts'], array_flip(array_column($items, 'part'))), 'text')), $items);
+        return ws_keeper_facts_keep(ws_keeper_own_words_titles_kept(ws_keeper_news_alone_keep($config, $together, $items), ($read['titles'] ?? array()) ?: array_column(array_intersect_key($source['parts'], array_flip(array_column($items, 'part'))), 'text')), $items);
     });
 
     return $told;

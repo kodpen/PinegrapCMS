@@ -226,19 +226,26 @@ function test_parasut_order_invoice_lines_leave_out_lines_not_charged()
 function test_parasut_order_invoice_goes_in_the_currency_charged()
 {
 	$euro = array('charged_currency' => 'EUR', 'charged_rate' => '48.25000000', 'order_date' => 1798200000);
-	pg_assert_same(array('currency' => 'EUR', 'exchange_rate' => 48.25, 'error' => ''), parasut_order_invoice_money($euro, 'TRY'), 'at the order\'s own rate');
-	pg_assert_same(array('currency' => 'TRY', 'exchange_rate' => 0, 'error' => ''), parasut_order_invoice_money(array('charged_currency' => ''), 'TRY'), 'a home order as before');
-	pg_assert_same(array('currency' => 'EUR', 'exchange_rate' => 0, 'error' => ''), parasut_order_invoice_money($euro, 'USD'), 'a rate to the dollar is no rate to the lira');
+	pg_assert_same(array('currency' => 'EUR', 'exchange_rate' => 48.25, 'exchange_rate_date' => date('Y-m-d', 1798200000), 'error' => ''), parasut_order_invoice_money($euro, 'TRY'), 'at the order\'s own rate');
+	pg_assert_same(array('currency' => 'TRY', 'exchange_rate' => 1.0, 'exchange_rate_date' => '', 'error' => ''), parasut_order_invoice_money(array('charged_currency' => ''), 'TRY'), 'a home order as before');
 	pg_assert_contains('EUR', parasut_order_invoice_money(array('charged_rate' => '0') + $euro, 'TRY')['error'], 'without its rate it does not go');
+	pg_assert_contains('EUR', parasut_order_invoice_money(array('charged_rate' => '0') + $euro, 'USD')['error'], 'nor in a shop with another home currency');
+	pg_assert_same('', parasut_order_invoice_money(array('charged_currency' => 'TRY', 'charged_rate' => '0'), 'USD')['error'], 'an order in liras needs none');
 	pg_assert_contains('JPY', parasut_order_invoice_money(array('charged_currency' => 'JPY', 'charged_rate' => '0.27'), 'TRY')['error'], 'nor in a currency Paraşüt does not take');
 
-	$payload = erp_edoc_parasut_invoice_payload(array('order_id' => 1, 'order_number' => '1', 'order_date' => '2026-12-25', 'full_number' => '', 'issue_date' => '2026-12-25', 'due_date' => '2026-12-25',
-		'notes' => '', 'stock_taken' => array()) + parasut_order_invoice_money($euro, 'TRY'), array(), '555');
-	pg_assert_same(array('EUR', 48.25), array($payload['data']['attributes']['currency'], $payload['data']['attributes']['exchange_rate']), 'as Paraşüt reads it');
+	// The rate as Paraşüt reads it: 1.10 dollars a euro and 0.025 dollars a
+	// lira are 44 liras; a lira shop's order goes at its own rate.
+	$recorded = array('rate' => 0.025, 'rate_date' => date('Y-m-d', 1798200000));
+	$abroad = parasut_order_invoice_money(array('charged_rate' => '1.10000000') + $euro, 'USD');
+	pg_assert_same(44.0, erp_edoc_lira_rate_of($abroad, 'USD', $recorded)['rate'], 'a euro order of a dollar shop');
+	pg_assert_same(40.0, erp_edoc_lira_rate_of(array('issue_date' => $recorded['rate_date']) + parasut_order_invoice_money(array('charged_currency' => ''), 'USD'), 'USD', $recorded)['rate'], 'a home order of it');
+	pg_assert_same(48.25, erp_edoc_lira_rate_of(parasut_order_invoice_money($euro, 'TRY'), 'TRY', false)['rate'], 'a lira shop');
+
 
 	$source = pg_test_function_source('_parasut_create_invoice_claimed');
 	pg_assert_contains('parasut_order_invoice_money($order, erp_base_currency())', $source, 'Create Invoice asks it');
 	pg_assert_contains("'exchange_rate' => \$money['exchange_rate']", $source);
+	pg_assert_true((strpos($source, 'erp_edoc_lira_rate(') > 0) && (strpos($source, 'erp_edoc_lira_rate(') < strpos($source, 'parasut_get_token()')), 'refused without a lira rate before Paraşüt is asked');
 }
 
 function test_parasut_order_invoice_refusal_names_a_rate_parasut_does_not_take()

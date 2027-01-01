@@ -366,6 +366,7 @@ function order_line_title_test_product_readers()
 		'includes/dashboard/widgets/widget_3.php: pg_dashboard_best_sellers_sql' => 'best sellers, a row a product',
 		'includes/fn/order_line_title.php: pg_order_line_titles_keep' => 'writes the title',
 		'includes/fn/order_restore_stock.php: pg_order_stock_again_rows' => 'the product whose stock is short',
+		'includes/fn/subscriptions_account.php: pg_subscription_running_names' => 'the product a subscription renews now; the lines only find it',
 		'mailchimp.php: mailchimp_sync_orders' => 'sends the shop\'s product records',
 		'view_orders.php: ' => 'best sellers, a row a product',
 	);

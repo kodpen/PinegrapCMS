@@ -137,6 +137,8 @@ function pg_contact_merge_conflicts($contact_ids)
         }
 
         if ($table === 'erp_accounts') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
             $holding = array_unique(array_values(pg_contact_account_held($contact_ids, true)));
 
             if (count($holding) > 1) {
@@ -313,6 +315,8 @@ function pg_contact_merge_refused(array $contacts)
  */
 function pg_contact_merge_undecided(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     return pg_schema_has('erp_accounts')
         ? array_keys(array_diff_key(pg_contact_account_held($contact_ids), pg_contact_account_held($contact_ids, true))) : array();
 }
@@ -573,10 +577,12 @@ function pg_contact_merge_audit_before($keep_id, $merged_ids)
 /**
  * The trail's lines of one merge: a delete line per contact merged away
  * (its row stays in the line's before side) and one merge line for the
- * contact that stays, its changes and the ids merged into it.
+ * contact that stays, its changes, the ids merged into it and the orders
+ * moved to it (pg_contact_merged_orders() reads them).
  *
  * @param int   $keep_id
- * @param array $before  pg_contact_merge_audit_before()
+ * @param array $before  pg_contact_merge_audit_before(), and orders:
+ *                       pg_contact_merge_orders()
  * @return void
  */
 function pg_contact_merge_audit($keep_id, array $before)
@@ -587,6 +593,7 @@ function pg_contact_merge_audit($keep_id, array $before)
 
     if ($after) {
         $after['merged_ids'] = implode(',', array_keys($before['merged']));
+        $after += empty($before['orders']) ? array() : array('merged_orders' => $before['orders']);
         pg_audit('merge', 'contact', (int) $keep_id, $before['keep'], $after, pg_audit_label_of('contacts', $after));
     }
 }
@@ -1462,6 +1469,8 @@ function pg_contact_delete_refusals(array $ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $in = implode(',', array_unique($list));
     $users = db_items("SELECT user_contact AS contact_id, user_username AS username FROM user WHERE user_contact IN (" . $in . ")");
     $erp = pg_schema_has('erp_accounts')
@@ -1638,6 +1647,9 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
     $merged_ids = array_values(array_map('intval', $merged_ids));
     $in = implode(',', $merged_ids);
     $audit_before = pg_contact_merge_audit_before($keep_id, $merged_ids);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $audit_before['orders'] = pg_contact_merge_orders($merged_ids);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
     pg_contact_merge_keep_sms_answer($keep_id, $merged_ids, $changed);

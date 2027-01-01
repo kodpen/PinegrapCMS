@@ -15,13 +15,16 @@ module: order_refund_attempts
 - While one is asked or unclear, no door sends another refund, restores the order or voids it: the screen names the attempt, the API answers 409 `refund_unclear` with its id in `error.id`. There is no way past it but settling it.
 - Nor is an exchange order made of any return of that order. What an exchange order holds of the money is never sent again (`pg_refund_attempt_to_send_again()`).
 - The buyer reads the return as before the refund was asked for, not "Money refunded" (`pg_return_refund_unconfirmed()`).
-- A cancellation goes through without the void; the attempt's outcome then sets its refund.
+- A cancellation goes through without the void; the attempt's outcome then sets its refund, also when the answer comes a moment later: the status is read again before booking, and the buyer gets the refund's e-mail. Gift cards a refused or unclear refund gives back expire with the cancelled order (`pg_order_refund_cards_cancelled()`, #24053).
 
 ## How is an unclear attempt settled?
 - "Ask … Again" on View Order, and `job.php` (part `refund_attempts`, every 15 minutes, for 30 days): `pg_refund_attempt_ask()` asks what became of this one refund and never sends money. "None" is believed only an hour after it was sent.
 - "I Checked: It Went Out" or "It Did Not", from the Manager role up; the only way for a service without `refund_result()`, whose attempt has no button to ask.
 - Everything goes through `pg_refund_attempt_settle()`, once. Paid books what a refund answered at once books (`pg_order_refund_book()`, `pg_return_refund_book()`, `pg_refund_attempt_book_cancel()`) and ties the `order_refunds` row. Not paid puts back the gift cards held for it, and the return.
 - A gift card used meanwhile stays; the others stop.
+
+## What if the service gives back less than was asked?
+- The sum it names is booked, kept on the attempt and told (`pg_order_refund_given()`, #24053); the rest can be refunded again. Before, the asked sum was booked. A return's refund does the same since #24095: [[order-returns-refund-given-less]].
 
 ## What of a refund the service accepted and that failed there later?
 - `refund-came-back.md`.

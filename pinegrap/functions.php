@@ -256,10 +256,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_move.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address.php');
@@ -373,7 +370,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
@@ -501,7 +497,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_entry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/donation_amount.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
 if ($pg_display_errors !== false) {
     pg_ini_set('display_errors', $pg_display_errors);
 }

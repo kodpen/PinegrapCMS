@@ -56,6 +56,185 @@ function ws_leave_state($event, $people)
 }
 
 /**
+ * The days a person's leaves cover as a whole, of their own, their
+ * department's and the company's. Pure.
+ *
+ * @param array[] $events      ws_events_between() rows
+ * @param int     $user_id
+ * @param int[]   $departments the person's departments
+ * @return array[] [first day, last day] of each leave, Y-m-d
+ */
+function ws_leave_spans($events, $user_id, $departments)
+{
+    $spans = array();
+
+    foreach ((array) $events as $event) {
+        if (($event['kind'] !== 'leave') || !ws_event_applies($event, $user_id, $departments)) {
+            continue;
+        }
+
+        $first = date('Y-m-d', (int) $event['starts_at']);
+        $last = date('Y-m-d', (int) $event['ends_at']);
+
+        // A leave by the hour leaves the rest of its first and last day.
+        if ((int) $event['all_day'] !== 1) {
+            $first = ((int) $event['starts_at'] === strtotime($first . ' 00:00:00')) ? $first : ws_leave_day_beside($first, 1);
+            $last = ((int) $event['ends_at'] >= strtotime($last . ' 23:59:00')) ? $last : ws_leave_day_beside($last, -1);
+        }
+
+        if ($first <= $last) {
+            $spans[] = array($first, $last);
+        }
+    }
+
+    return $spans;
+}
+
+/**
+ * The day after or before a day, counted on UTC's clock, where no day is
+ * shorter than another. Pure.
+ *
+ * @param string $day Y-m-d
+ * @param int    $by  1 or -1
+ * @return string
+ */
+function ws_leave_day_beside($day, $by)
+{
+    return gmdate('Y-m-d', strtotime($day . ' UTC') + ((int) $by * 86400));
+}
+
+/**
+ * The days of these ranges that none of the others holds, whatever their
+ * length. Pure.
+ *
+ * @param array[] $spans [first day, last day]
+ * @param array[] $taken [first day, last day]
+ * @return array[] [first day, last day], in the order given
+ */
+function ws_leave_spans_left($spans, $taken)
+{
+    foreach ($taken as $other) {
+        $left = array();
+
+        foreach ($spans as $span) {
+            if (($other[1] < $span[0]) || ($other[0] > $span[1])) {
+                $left[] = $span;
+                continue;
+            }
+
+            if ($span[0] < $other[0]) {
+                $left[] = array($span[0], ws_leave_day_beside($other[0], -1));
+            }
+
+            if ($span[1] > $other[1]) {
+                $left[] = array(ws_leave_day_beside($other[1], 1), $span[1]);
+            }
+        }
+
+        $spans = $left;
+    }
+
+    return $spans;
+}
+
+/**
+ * Would this leave make nobody away on a day they are not away on already?
+ * A leave made shorter, or saved with the days and people it had, gives no
+ * leave and is never said to: somebody back early can say so. Pure.
+ *
+ * @param int[]      $people who it is for
+ * @param array      $days   first and last day
+ * @param array|null $before ws_leave_state() of the leave being changed
+ * @param array      $others user id => ws_leave_spans() of their other leaves
+ * @return bool
+ */
+function ws_leave_adds_nothing($people, $days, $before, $others)
+{
+    $given = false;
+
+    foreach ($people as $user_id) {
+        if (ws_leave_spans_left(array($days), $others[$user_id] ?? array())) {
+            return false;
+        }
+
+        $had = (($before !== null) && in_array((int) $user_id, $before['people'], true)) ? array(array($before['start'], $before['end'])) : array();
+        $given = $given || ws_leave_spans_left(array($days), $had);
+    }
+
+    return $given;
+}
+
+/**
+ * The days these people's leaves cover.
+ *
+ * @param int[]  $user_ids
+ * @param string $from      Y-m-d
+ * @param string $to        Y-m-d
+ * @param int    $except_id a plan item left out
+ * @return array user id => ws_leave_spans()
+ */
+function ws_leave_spans_of($user_ids, $from, $to, $except_id = 0)
+{
+    $events = array_filter(ws_events_between($from, $to), function ($event) use ($except_id) {
+        return (int) $event['id'] !== (int) $except_id;
+    });
+    $spans = array();
+
+    foreach (ws_users_department_ids($user_ids) as $user_id => $departments) {
+        $spans[$user_id] = ws_leave_spans($events, $user_id, $departments);
+    }
+
+    return $spans;
+}
+
+/**
+ * Why a leave is not written: everybody it names is away on all its days by
+ * another leave. It says no more than ws_assignment_check() tells whoever may
+ * plan for these people.
+ *
+ * @param int[]      $people  who it is for, those on the team
+ * @param string     $start   Y-m-d
+ * @param string     $end     Y-m-d
+ * @param array|null $current the ws_events row being changed
+ * @return string a sentence for each person, '' when it is written
+ */
+function ws_leave_covered_refusal($people, $start, $end, $current)
+{
+    $people = array_values(array_map('intval', $people));
+    $event_id = (int) ($current['id'] ?? 0);
+
+    if (empty($people) || !ws_leave_adds_nothing($people, array($start, $end),
+        ($current !== null) ? ws_leave_state($current, ws_event_named_ids($event_id)) : null,
+        ws_leave_spans_of($people, $start, $end, $event_id))) {
+        return '';
+    }
+
+    $names = ws_people($people);
+
+    return implode(' ', array_map(function ($user_id) use ($names, $start, $end) {
+        return lang(array('string' => '{var:1} is already away on {var:2}.', 'vars' => array($names[$user_id]['name'] ?? '', ws_day_range_label($start, $end))));
+    }, $people));
+}
+
+/**
+ * The days that became free when a leave was removed or its days moved, where
+ * another leave still covers some of those it lost. Pure.
+ *
+ * @param array      $had    first and last day before
+ * @param array|null $has    first and last day now, null when it is gone
+ * @param array[]    $others ws_leave_spans() as they are now
+ * @return array[]|null [first day, last day] of each run, empty when none
+ *                      became free; null when no other leave covers any
+ */
+function ws_leave_freed($had, $has, $others)
+{
+    $lost = ws_leave_spans_left(array($had), ($has !== null) ? array($has) : array());
+    $free = ws_leave_spans_left($lost, $others);
+
+    return ($free === $lost) ? null : $free;
+}
+
+/**
  * Who hears of it, and with which line. Pure.
  *
  * @param int        $actor_id who saved or removed it
@@ -143,7 +322,16 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
             $kind = 'leave_entered';
         }
 
-        $known = ($kind === 'leave_changed') ? ws_leave_days_known($unread) : null;
+        $known = ($kind !== 'leave_entered') ? ws_leave_days_known($unread) : null;
+        $free = ($kind !== 'leave_entered') ? ws_leave_freed_for($user_id, (int) $viewer['id'], $kind, $before, $after, $known) : null;
+
+        // Away on every day as before: nothing to tell, and a line that said
+        // otherwise goes.
+        if (ws_leave_untold($kind, $before, $after, $known, $free)) {
+            ws_inbox_delete($unread . (($kind === 'leave_changed') ? " AND kind = 'leave_changed'" : ''));
+            continue;
+        }
+
         ws_inbox_delete($unread);
 
         // The device waits for the words beside the line.
@@ -157,11 +345,60 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
 
         if (pg_schema_has('ws_scheduled_notices', 'inbox_id')) {
             db("REPLACE INTO ws_scheduled_notices (inbox_id, action_id, text, created_at)
-                VALUES ('" . (int) $inbox_id . "', 0, '" . e(json_encode(ws_leave_told_of($user_id, $kind, $before, $after, $known), JSON_UNESCAPED_UNICODE)) . "', '" . time() . "')");
+                VALUES ('" . (int) $inbox_id . "', 0, '" . e(json_encode(ws_leave_told_of($user_id, $kind, $before, $after, $known, $free), JSON_UNESCAPED_UNICODE)) . "', '" . time() . "')");
         }
     }
 
     ws_push_batch_done($queued);
+}
+
+/**
+ * ws_leave_freed() for the reader of a line: of their own days, or for
+ * whoever entered the leave, of the person who changed it. One who may not
+ * plan for that person any more is not told of another leave of theirs.
+ *
+ * @param int        $user_id  the reader
+ * @param int        $actor_id who did it
+ * @param string     $kind     leave_changed or leave_removed
+ * @param array      $before
+ * @param array|null $after
+ * @param array|null $known    ws_leave_days_known()
+ * @return array[]|null
+ */
+function ws_leave_freed_for($user_id, $actor_id, $kind, $before, $after, $known)
+{
+    $about = in_array((int) $user_id, $before['people'], true) ? (int) $user_id : $actor_id;
+
+    if (($about !== (int) $user_id) && !ws_can_assign_to(ws_rights_for_id($user_id), array($about))) {
+        return null;
+    }
+
+    $had = $known ?? array($before['start'], $before['end']);
+    $spans = ws_leave_spans_of(array($about), $had[0], $had[1]);
+
+    return ws_leave_freed($had, ($kind === 'leave_removed') ? null : array($after['start'], $after['end']), $spans[$about] ?? array());
+}
+
+/**
+ * Is a line left unwritten: no day became free, none was added and the words
+ * are the same? Pure.
+ *
+ * @param string       $kind
+ * @param array|null   $before
+ * @param array|null   $after
+ * @param array|null   $known ws_leave_days_known()
+ * @param array[]|null $free  ws_leave_freed()
+ * @return bool
+ */
+function ws_leave_untold($kind, $before, $after, $known, $free)
+{
+    if ($free !== array()) {
+        return false;
+    }
+
+    return ($kind === 'leave_removed')
+        || (($before['title'] === $after['title']) && ($before['note'] === $after['note'])
+            && !ws_leave_spans_left(array(array($after['start'], $after['end'])), array($known ?? array($before['start'], $before['end']))));
 }
 
 /**
@@ -193,9 +430,11 @@ function ws_leave_days_known($unread)
  * @param array|null $before
  * @param array|null $after
  * @param array|null $known  ws_leave_days_known(), null when the days before are those
- * @return array days, title, own, was (only when the days moved)
+ * @param array[]|null $free ws_leave_freed()
+ * @return array days, title, own, was (only when the days moved), free (only
+ *               when another leave covers some of the days lost)
  */
-function ws_leave_told_of($user_id, $kind, $before, $after, $known = null)
+function ws_leave_told_of($user_id, $kind, $before, $after, $known = null, $free = null)
 {
     $state = (($kind === 'leave_removed') || ($after === null)) ? $before : $after;
     $told = array(
@@ -208,6 +447,14 @@ function ws_leave_told_of($user_id, $kind, $before, $after, $known = null)
 
     if (($kind === 'leave_changed') && ($known !== $told['days'])) {
         $told['was'] = $known;
+    }
+
+    if ($kind === 'leave_removed') {
+        $told['days'] = $known;
+    }
+
+    if ($free !== null) {
+        $told['free'] = $free;
     }
 
     return $told;
@@ -242,7 +489,20 @@ function ws_leave_line($kind, $actor, $told)
     if (isset($told['days'])) {
         $body = ws_day_range_label($told['days'][0], $told['days'][1]);
 
-        if (isset($told['was'])) {
+        // Another leave covers some of the days lost: only those that became
+        // free stand here, beside the days a moved leave brought.
+        if (isset($told['free'])) {
+            $free = implode(', ', array_map(function ($span) {
+                return ws_day_range_label($span[0], $span[1]);
+            }, $told['free']));
+
+            if ($kind === 'leave_removed') {
+                $body = $free;
+            } elseif ($free !== '') {
+                $free = lang(array('string' => 'No longer away: {var:1}', 'vars' => $free));
+                $body = ws_leave_spans_left(array($told['days']), array($told['was'] ?? $told['days'])) ? $body . ' · ' . $free : $free;
+            }
+        } elseif (isset($told['was'])) {
             $body = lang(array('string' => '{var:1} (was {var:2})', 'vars' => array($body, ws_day_range_label($told['was'][0], $told['was'][1]))));
         }
 

@@ -256,8 +256,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return pg_return_money_text($amount, $refund_asked['order']);
             }, in_array(0, $erp['quantities'], true));
 
-            if ($refund_less !== '') {
-                $liveform_return->add_warning(h($refund_less));
+            foreach (array_filter(array((string) $refunded['short'], $refund_less), 'strlen') as $refund_warning) {
+                $liveform_return->add_warning(h($refund_warning));
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
@@ -270,6 +270,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $liveform->add_notice(h($done));
+
+        if ((string) $refunded['short'] !== '') {
+            $liveform->add_warning(h($refunded['short']));
+        }
+
         go($here);
     }
 

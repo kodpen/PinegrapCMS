@@ -594,13 +594,14 @@ function ws_mail_undo_is_own($item, $user_id)
  * A conversation's fields once an answer that never left is taken back:
  * the last sent mail's time, the first answer's time that of the first
  * other answer (a colleague may have written while this one waited), and
- * "waiting" back to "open" when the customer wrote last. A status set since
- * the answer is left. Pure.
+ * "waiting" back to "open" when the customer wrote last or nothing else came
+ * or left: a mail that opened its conversation and did not leave has nobody
+ * to wait for. A status set since the answer is left. Pure.
  *
  * @param array  $conversation   ws_mail_conversations row
  * @param array  $item           the answer taken back
  * @param int    $last_out_at    the newest other mail sent there, 0 for none
- * @param string $last_direction in | out: the newest other mail there
+ * @param string $last_direction in | out: the newest other mail there, '' for none
  * @param int    $first_out_at   the first other answer there, 0 for none
  * @return array status, first_reply_at, last_out_at
  */
@@ -610,7 +611,7 @@ function ws_mail_undo_conversation_fields($conversation, $item, $last_out_at, $l
     $first = (int) ($conversation['first_reply_at'] ?? 0);
 
     return array(
-        'status'         => (($status === 'waiting') && ($last_direction === 'in')) ? 'open' : $status,
+        'status'         => (($status === 'waiting') && ($last_direction !== 'out')) ? 'open' : $status,
         'first_reply_at' => ((int) $first_out_at > 0) ? max($first, (int) $first_out_at) : 0,
         'last_out_at'    => max(0, (int) $last_out_at),
     );
@@ -661,12 +662,12 @@ function ws_mail_undo_send($viewer, $item_id)
 
 /**
  * The conversation of a mail taken back: a new mail's goes when nothing
- * else is in it; an answer's takes back its times and status
+ * else is in it; any other takes back its times and status
  * (ws_mail_undo_conversation_fields()).
  *
  * @param array $conversation ws_mail_conversations row
  * @param array $item         the mail taken back, as it was
- * @param bool  $first        the mail opened the conversation
+ * @param bool  $first        the mail opened the conversation and is no longer in it
  * @param int   $now
  * @return void
  */
@@ -677,19 +678,17 @@ function ws_mail_undo_conversation($conversation, $item, $first, $now)
     // An automatic answer (the box's, or a holder's away text) is no answer:
     // the customer it went to still waits for one, and it set no times. Nor
     // is another mail that did not leave.
-    $answers = $others . ' AND NOT ' . ws_mail_auto_reply_sql() . " AND send_state <> 'failed'";
+    $answers = $others . ' AND NOT ' . ws_mail_auto_reply_sql() . ' AND NOT ' . ws_mail_refused_sql();
 
-    if ($first) {
-        if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items WHERE " . $others) === 0) {
-            db("DELETE FROM ws_mail_conversations WHERE id = '" . $id . "'");
-        }
+    if ($first && ((int) db_value("SELECT COUNT(*) FROM ws_mail_items WHERE " . $others) === 0)) {
+        db("DELETE FROM ws_mail_conversations WHERE id = '" . $id . "'");
 
         return;
     }
 
     $last_out = (int) db_value("SELECT MAX(created_at) FROM ws_mail_items WHERE " . $answers . " AND direction = 'out'");
     $last = db_item("SELECT direction FROM ws_mail_items WHERE " . $answers . " ORDER BY created_at DESC, id DESC LIMIT 1");
-    $fields = ws_mail_undo_conversation_fields($conversation, $item, $last_out, is_array($last) ? (string) $last['direction'] : 'out',
+    $fields = ws_mail_undo_conversation_fields($conversation, $item, $last_out, is_array($last) ? (string) $last['direction'] : '',
         ws_mail_first_other_answer($conversation, (int) $item['id']));
 
     db("UPDATE ws_mail_conversations SET status = '" . e($fields['status']) . "', first_reply_at = '" . (int) $fields['first_reply_at'] . "',
@@ -710,14 +709,13 @@ function ws_mail_first_other_answer($conversation, $item_id)
 {
     return (int) db_value("SELECT MIN(IF(sent_at > 0, sent_at, created_at)) FROM ws_mail_items
         WHERE conversation_id = '" . (int) $conversation['id'] . "' AND direction = 'out' AND id <> '" . (int) $item_id . "'
-            AND message_id <> '" . (int) $conversation['message_id'] . "' AND send_state <> 'failed'
+            AND message_id <> '" . (int) $conversation['message_id'] . "' AND NOT " . ws_mail_refused_sql() . "
             AND " . ws_mail_drafts_excluded_sql() . ' AND NOT ' . ws_mail_auto_reply_sql());
 }
 
 /**
- * The conversation of an answer, for its times and status: null for a mail
- * that opened its conversation and for an automatic answer, which set none
- * of an answer's.
+ * The conversation whose times and status a written mail set: null for an
+ * automatic answer, which sets none.
  *
  * @param array $item ws_mail_items row
  * @return array|null ws_mail_conversations row
@@ -730,14 +728,15 @@ function ws_mail_answer_conversation($item)
 
     $conversation = db_item("SELECT * FROM ws_mail_conversations WHERE id = '" . (int) $item['conversation_id'] . "'");
 
-    return (is_array($conversation) && $conversation && ((int) $conversation['message_id'] !== (int) $item['message_id'])) ? $conversation : null;
+    return (is_array($conversation) && $conversation) ? $conversation : null;
 }
 
 /**
- * An answer was cancelled before its time, or could not leave: the customer
+ * A mail was cancelled before its time, or could not leave: the customer
  * got nothing, so the conversation takes back what writing it had set and
- * is open again when the customer wrote last. Left "waiting" and
- * "Answered", it was in nobody's list of what is still to be answered.
+ * is open again when the customer wrote last or nothing else left. Left
+ * "waiting" and "Answered", it was in nobody's list of what is still to be
+ * answered.
  *
  * @param array $item ws_mail_items row
  * @param int   $now
@@ -754,10 +753,31 @@ function ws_mail_answer_not_left($item, $now)
 }
 
 /**
+ * The conversation after the queue's outcome of one of its messages, an
+ * e-mail, a WhatsApp or an SMS answer: one that did not leave is no answer,
+ * one that left after all is one again. An outcome nobody knows
+ * (ws_mail_refused()) leaves it as it is.
+ *
+ * @param array $item ws_mail_items row before the outcome
+ * @param array $set  the columns the outcome changed on it
+ * @param int   $now
+ * @return void
+ */
+function ws_mail_answer_outcome($item, $set, $now)
+{
+    if (ws_mail_refused($set + $item)) {
+        ws_mail_answer_not_left($item, $now);
+    } elseif (((string) $set['send_state'] === 'sent') && ((string) $item['send_state'] === 'failed')) {
+        ws_mail_answer_leaves($item, $now);
+    }
+}
+
+/**
  * A conversation's fields when an answer goes on its way after it was
  * written: set for later, or sent again. The times are the moment it goes.
  * A customer who wrote since it was written still waits: their mail stays
- * the last word and the status is left. Pure.
+ * the last word and the status is left. The mail that opened the
+ * conversation answers nobody: it is no first answer. Pure.
  *
  * @param array $conversation   ws_mail_conversations row
  * @param array $item           the answer
@@ -772,7 +792,9 @@ function ws_mail_answer_leaves_fields($conversation, $item, $first_other_at, $no
     $written = (int) ($item['created_at'] ?? 0);
     $last_word = ((int) ($conversation['last_in_at'] ?? 0) <= $written);
 
-    if (($first === 0) || ($first === $written)) {
+    $opens = ((int) ($item['message_id'] ?? 0) > 0) && ((int) $item['message_id'] === (int) ($conversation['message_id'] ?? 0));
+
+    if (!$opens && (($first === 0) || ($first === $written))) {
         $first = ((int) $first_other_at > 0) ? min((int) $first_other_at, (int) $now) : (int) $now;
     }
 

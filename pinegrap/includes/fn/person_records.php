@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
 /**
  * How many tied users and current accounts are read. One of each is the rule
  * of the forms; older data may hold more. Past these the card says that some

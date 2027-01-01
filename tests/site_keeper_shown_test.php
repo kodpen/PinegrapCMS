@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
@@ -77,7 +78,7 @@ function site_keeper_shown_test_on($open, $page = true)
 	if (!class_exists('PgKeeperShownTest\S', false)) {
 		$source = '';
 
-		foreach (array('ws_keeper_shown_fields', 'ws_keeper_shown_texts', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_unread_refused', 'ws_keeper_second_hidden') as $name) {
+		foreach (array('ws_keeper_shown_fields', 'ws_keeper_shown_texts', 'ws_keeper_form_fields', 'ws_keeper_answer_of', 'ws_keeper_change_not_given', 'ws_keeper_settable', 'ws_keeper_field_refused', 'ws_keeper_unread_refused', 'ws_keeper_second_hidden') as $name) {
 			$source .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source($name)) . "\n";
 		}
 
@@ -171,7 +172,8 @@ function test_site_keeper_shown_its_own_draft_comes_whole()
 	pg_assert_contains("ws_keeper_form_fields(\$body, \$duty)", pg_test_function_source('ws_keeper_outside_least'));
 }
 
-// A change is refused by the field's name, and the log says which.
+// A refused name is answered alike, with the names the run may set, and the
+// log says which.
 function test_site_keeper_shown_refuses_a_change_of_what_it_was_not_given()
 {
 	$ask = function ($answers) {
@@ -180,10 +182,79 @@ function test_site_keeper_shown_refuses_a_change_of_what_it_was_not_given()
 
 	site_keeper_shown_test_on(true);
 	pg_assert_same('', $ask(array('body' => 'New')));
-	pg_assert_contains('"remark" is not given to you', $ask(array('body' => 'New', 'remark' => 'Fresh')));
+	$can = 'Refused: there is no field named "%s" that you can set here. Those you can set are: Title, body. Use one of them, leave it out, or hand the matter over.';
+	pg_assert_same(sprintf($can, 'remark'), $ask(array('body' => 'New', 'remark' => 'Fresh')));
 	pg_assert_same(array('about' => 'field', 'what' => 'remark'), \PgKeeperShownTest\S::$log);
+
+	// On the form and not given, on no form, in another letter case, a file's.
+	foreach (array('remark', 'reach', 'nothing_like_it', 'form.remark', 'BODY', 'Remark', 'cover', '7') as $name) {
+		pg_assert_same(sprintf($can, $name), $ask(array($name => 'x')), $name);
+		pg_assert_same(sprintf($can, $name), $ask(json_encode(array($name => 'x', 'body' => 'New'))), $name);
+	}
+
+	foreach (array('no object', '', '["body"]', array(), '{}', null) as $answers) {
+		pg_assert_contains('answers is no JSON object that names a field. A form\'s answers go together in field answers, with value', $ask($answers), json_encode($answers));
+	}
+
 	site_keeper_shown_test_on(false);
-	pg_assert_contains('"body" is not given to you', $ask(array('body' => 'New')));
+
+	foreach (array('body', 'remark', 'nothing_like_it') as $name) {
+		pg_assert_same('Refused: there is no field named "' . $name . '" that you can set here. You can set none of its answers: leave it out, or hand the matter over.', $ask(array($name => 'x')));
+	}
+}
+
+// The same where files are sent, in a chain's step, of a record not opened
+// and where the field is not under answers; every other change is not asked.
+function test_site_keeper_shown_a_refused_name_is_answered_alike_by_each_way()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+	$head = array('type' => 'form', 'action' => 'update', 'id' => 8);
+	$say = function ($args) {
+		return \PgKeeperShownTest\ws_keeper_unread_refused(array('id' => 1), array(), 'propose_change', $args);
+	};
+	$ways = array(
+		'answers'      => function ($name) use ($head) { return $head + array('fields' => array('answers' => array($name => 'x'))); },
+		'files'        => function ($name) use ($head) { return $head + array('fields' => array('files' => array($name => 'a.png'))); },
+		'a field'      => function ($name) use ($head) { return $head + array('fields' => array($name => 'x')); },
+		'a step'       => function ($name) use ($head) { return array('chain' => array($head + array('fields' => array('complete' => 1)), $head + array('fields' => array('answers' => array($name => 'x'))))); },
+		'not opened'   => function ($name) use ($head) { return array('id' => 9) + $head + array('fields' => array('answers' => array($name => 'x'))); },
+		'two of them'  => function ($name) use ($head) { return $head + array('fields' => array('answers' => array($name => 'x', $name . '_2' => 'y'))); },
+	);
+
+	foreach (array(true, false) as $open) {
+		site_keeper_shown_test_on($open);
+
+		foreach ($ways as $way => $args) {
+			$hidden = $say($args('remark'));
+			pg_assert_contains('"remark"', $hidden, $way);
+			pg_assert_same($hidden, str_replace('made_up', 'remark', $say($args('made_up'))), $way);
+			pg_assert_same(false, strpos($hidden, 'not given to you'), $way);
+			pg_assert_same(false, strpos($hidden, 'reach'), 'no other field is named: ' . $way);
+		}
+	}
+
+	site_keeper_shown_test_on(true);
+	pg_assert_contains('Open the record with read_record', $say($ways['not opened']('remark')));
+	pg_assert_contains('the change names no field', $say($head + array('fields' => array('' => ''))));
+	pg_assert_same(array(), ws_keeper_field_refused(array('type' => 'form', 'action' => 'create', 'id' => 0, 'fields' => array('answers' => array('x' => 'y'))), array()));
+	pg_assert_same(array(), ws_keeper_field_refused(array('type' => 'contact', 'action' => 'update', 'id' => 5, 'fields' => array('phone' => '1')), array()));
+}
+
+// Of the fields given, those the part takes; a long list is cut and counted.
+function test_site_keeper_shown_the_names_a_run_may_set()
+{
+	$rows = array_merge(site_keeper_shown_test_rows(), array(array('id' => 8, 'name' => 'agree', 'type' => 'check box', 'options' => array('yes'))));
+	$shown = array(1 => 'Title', 2 => 'body', 6 => 'cover', 8 => 'agree');
+	pg_assert_same(array('Title', 'body'), ws_keeper_settable_of($rows, $shown, 'answers'));
+	pg_assert_same(array('cover'), ws_keeper_settable_of($rows, $shown, 'files'));
+	pg_assert_same(array(), ws_keeper_settable_of($rows, null, 'answers'));
+
+	if (!class_exists('PgKeeperShownLong\S', false)) {
+		eval('namespace PgKeeperShownLong; class S {} function ws_keeper_settable() { return array_map(function ($n) { return "f" . $n; }, range(1, 33)); } ' . pg_test_function_source('ws_keeper_field_refused'));
+	}
+
+	$said = \PgKeeperShownLong\ws_keeper_field_refused(array('type' => 'form', 'action' => 'update', 'id' => 8, 'fields' => array('answers' => array('x' => 'y'))), array('form:8'))['said'];
+	pg_assert_contains('f29, f30 and 3 more. Use one', $said);
 }
 
 // An article comes whole: longer than a visitor's text is cut at, with what

@@ -155,7 +155,7 @@ require $pg_dir . "/../tests/helpers/sqlite.php";
 $pdo = pg_test_sqlite(array("LEAST" => "min", "GREATEST" => "max"));
 function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { $row = $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ""; }
-function pg_schema_has($table, $column = "") { return !in_array($column, array("return_paid", "gift_card_short", "follows_kind", "type", "opening_txn_id"), true); }
+function pg_schema_has($table, $column = "") { return !in_array($column, array("return_paid", "gift_card_short", "follows_kind", "type", "opening_txn_id", "cancelled_at"), true); }
 $pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, paid_at INTEGER, total INTEGER, erp_invoice_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER DEFAULT 3, direction TEXT DEFAULT \'sales\', doc_type TEXT DEFAULT \'invoice\', status TEXT DEFAULT \'issued\', currency TEXT DEFAULT \'USD\', exchange_rate REAL DEFAULT 1, issue_date TEXT DEFAULT \'2026-12-01\', grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)");

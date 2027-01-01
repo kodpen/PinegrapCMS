@@ -47,7 +47,7 @@ class db { public static $con = null; }
 
 function pg_schema_has($table, $column = null)
 {
-	return !in_array($table, array('erp_invoice_items', 'order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
+	return !in_array($table, array('marketplace_order_map', 'erp_invoice_items', 'order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
 		&& !in_array($column, array('saved_for_later', 'stock_location_id', 'product_title', 'exchange_order_id', 'return_paid', 'follows_kind', 'title'), true);
 }
 
@@ -114,6 +114,7 @@ function pg_order_money($order, $cents) { return number_format($cents / 100, 2);
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_order_currency_code($code) { return strtoupper((string) $code); }
 function pg_order_money_step($order_id) { return 1; }
+function erp_shipping_taxed() { return false; }
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
 function pg_config_text($name) { return ''; }
@@ -140,7 +141,7 @@ eval('function pg_schema_has($table, $column = null) { return \\PgTill\\pg_schem
 // The modules are read into this namespace, where the stand-ins above take the
 // place of the database helpers; a module may name a function of its own here
 // first, and that one stays.
-foreach (array('fn/order_currency', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
+foreach (array('fn/order_currency', 'fn/order_discount_donation', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
 	'fn/units_to_send', 'fn/store_credit_points', 'fn/order_line_title', 'fn/order_follow_counts', 'fn/return_tickets', 'fn/pack_line_state', 'fn/order_proofs', 'fn/counter_handover', 'fn/stock_waiting', 'fn/stock_put_back_note',
 	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund_lines', 'fn/order_refund',
 	'erp/money', 'erp/returns', 'erp/document', 'erp/order_line_event', 'erp/order_bridge', 'erp/order_refund', 'erp/refund_cover') as $module) {
@@ -310,6 +311,36 @@ if (!ERP_ENABLED) {
 		$story['nothing_for_them'] = refund($id, 1, array('cents' => 0, 'typed' => '0') + $ask)['code'];
 		$story['no_amount'] = refund($id, 1, array('typed' => 'abc') + $ask)['code'];
 		$story['lowered'] = refund($id, 1, array('cents' => 2000, 'typed' => '20.00') + $ask);
+
+		// A part of a unit, and of the shipping, which is no unit.
+		$id = sale(array(), $order);
+		$story['half_a_unit'] = refund($id, '1.5', $ask);
+		$id = sale(array(), array('total' => 9500, 'shipping' => 1000) + $order);
+		$story['half_the_shipping'] = refund($id, 0, array('quantities' => array(-1 => '0.5')) + $ask);
+
+		// Units at a price whose tax does not come out even, one by one.
+		$id = sale(array('quantity' => 2, 'price' => 9799, 'tax_total' => 1617, 'tax_rate' => '8.25'), array('subtotal' => 20598, 'tax' => 1700, 'total' => 22298) + $order);
+		db("UPDATE order_items SET tax_total = 83, tax_rate = '8.25' WHERE id = " . ($id * 10 + 1));
+		$story['to_the_cent'] = array();
+		foreach (array(array(2 => 1), array(1 => 1), array(2 => 1)) as $units) {
+			$quantities = array();
+			foreach ($units as $at => $count) { $quantities[$id * 10 + $at] = $count; }
+			$story['to_the_cent'][] = refund($id, 0, array('quantities' => $quantities) + $ask);
+		}
+
+		// One unit on the order's screen, the other by a return: together all.
+		$story['beside_a_return'] = array();
+		foreach (array(1017, 1233, 6099, 9799, 13547) as $price) {
+			$tax = (int) round($price * 2 * 0.0825);
+			$discount = (int) round($price * 2 * 0.1);
+			$left = $tax - (int) round($tax * 0.1);
+			$total = $price * 2 - $discount + $left;
+			$id = sale(array('quantity' => 2, 'price' => $price, 'tax_total' => $tax, 'tax_rate' => '8.25'), array('subtotal' => $price * 2, 'discount' => $discount, 'tax' => $left, 'total' => $total) + $order);
+			db("DELETE FROM order_items WHERE id = " . ($id * 10 + 1));
+			$screen = refund($id, 1, $ask);
+			$return = pg_return_refund_figures(0, db_item("SELECT * FROM orders WHERE id = " . $id), array($id * 10 + 2 => 1));
+			$story['beside_a_return'][$price] = $total - $screen['cents'] - $return['estimate'];
+		}
 
 		$out[$way] = $story;
 	}

@@ -1159,6 +1159,8 @@ function api_orders_refund_service($params) {
 
 		$notice = api_order_refund_service_notice($row, $mail['send'], $refusal, $cancel_status, pg_order_refund_cancel_mails());
 
+		$message = pg_order_refund_short_text($done);
+
 		if ($cancel_status === 'busy') {
 
 			$message = lang('The refund was made, but the order was not cancelled.') . ' ' . $followed['cancelled']['message'];

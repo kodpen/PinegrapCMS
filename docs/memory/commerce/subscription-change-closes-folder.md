@@ -18,12 +18,14 @@ module: subscription_folder_access_change, subscription_folder_access, subscript
 - A left line counts for nothing (`pg_subscription_folder_access_ended_lines()`): in what the buyer still holds, and when its order is restored after a cancel. A refund of the new product's order does not open the old folder again.
 
 ## Why is it closed only once?
-- The event `folder_closed` (staff history "Folder access of the earlier product ended", with the folder's name) marks it, so a folder the shop opens again by hand stays open at the next charges. My Account does not show it as the last event.
-- A change that was charged before the rule existed has no such event, so it is caught up with at the next charge. No job, no column.
+- Only the charge that left a product closes its folder; later ones never look again, so a folder the shop opens by hand stays open. A folder another purchase still gave at that charge closes with that purchase.
+- Before #24083 every later charge looked again unless the history had `folder_closed`: a folder kept by a second subscription, closed with it and opened again by hand closed at the next charge. A change charged before the rule existed is not caught up with (no released version had it). No job, no column.
+- The event `folder_closed` (staff history "Folder access of the earlier product ended", with the folder's name) is for the history alone. My Account does not show it as the last event.
 
 ## What does the question before the change say?
 - "The access that comes with <product> ends with the next payment." (`pg_subscription_change_ends_text()`): My Account, `edit_subscription.php`, the assistant's card, the Details of a bulk run. Not when nothing closes: also a right on a folder above, a folder that is not private, a staff account.
 - "Skip or change for a product" says it once for all, read from the two products alone, with "unless something else the customer bought gives it" (`pg_subscription_change_ends_all_text()`).
+- For one paused past its charge day the day asked is the one a resume would bring (#24083), so days bought beside it that end before that charge do not hide the sentence.
 - It is worked out as the charge will do it (`pg_subscription_folder_access_closing()`); who changes the closing changes both.
 
 Tests: `tests/subscription_changed_access_test.php`.

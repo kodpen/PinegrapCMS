@@ -67,6 +67,7 @@ foreach (array(
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_merged_into.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,

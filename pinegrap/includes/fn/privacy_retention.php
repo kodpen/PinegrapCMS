@@ -1461,6 +1461,7 @@ function _pg_privacy_rule_where($key, array $rule, $now)
  */
 function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
     $facts = array();
     $users = $found['users'];
 
@@ -1491,6 +1492,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
     $cards = _pg_privacy_export_any(array(
         pg_schema_has('gift_cards', 'user_id') ? _pg_privacy_export_in('user_id', $scope['user_ids']) : '',
         _pg_privacy_export_in('recipient_email_address', $scope['emails']),
+        pg_privacy_former_where('gift_cards', $scope),
         $orders ? _pg_privacy_export_in('order_id', $scope['order_ids']) : '',
     ));
 
@@ -1498,7 +1500,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
         $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (balance > 0) AND " . $cards);
     }
 
-    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), _pg_privacy_export_in('id', $scope['booking_ids'] ?? array())));
+    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), pg_privacy_former_where('bookings', $scope), _pg_privacy_export_in('id', array_merge($scope['booking_ids'] ?? array(), $scope['merged_booking_ids'] ?? array()))));
 
     if (($bookings !== '') && pg_schema_has('bookings', 'start_at') && function_exists('pg_booking_erase_cancel_where')) {
         $facts['booking'] = (int) db_value("SELECT COUNT(*) FROM bookings WHERE (" . $bookings . ") AND " . pg_booking_erase_cancel_where($now));
@@ -1531,7 +1533,8 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * the accounting without an order. Pure.
  *
  * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
- *                      phones, feedback_hashes, booking_ids, account_ids
+ *                      phones, feedback_hashes, former_<table>_ids, booking_ids,
+ *                      merged_booking_ids, account_ids
  * @return array  list of array(table, time column, where), with a fourth
  *                value when the condition reads a column a site that has
  *                not been upgraded yet may lack
@@ -1539,6 +1542,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
 function pg_privacy_rule_activity_checks(array $scope)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
     $list = function ($key) use ($scope) {
         return isset($scope[$key]) ? (array) $scope[$key] : array();
     };
@@ -1546,7 +1550,9 @@ function pg_privacy_rule_activity_checks(array $scope)
     $bookings = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $list('user_ids')),
         _pg_privacy_export_in('email', $list('emails')),
-        _pg_privacy_export_in('id', $list('booking_ids')),
+        pg_privacy_former_where('bookings', $scope),
+        // Also one a merge brought in another name: it stands on the card.
+        _pg_privacy_export_in('id', array_merge($list('booking_ids'), $list('merged_booking_ids'))),
     ));
 
     return array(
@@ -1554,6 +1560,7 @@ function pg_privacy_rule_activity_checks(array $scope)
         array('forms', 'submitted_timestamp', _pg_privacy_export_in('id', $list('form_ids'))),
         array('waiting_tickets', 'joined_at', _pg_privacy_export_any(array(
             pg_privacy_scope_contact_rows('waiting_tickets', $scope),
+            pg_privacy_former_where('waiting_tickets', $scope),
             _pg_privacy_export_in('email', $list('emails')),
             _pg_privacy_export_in('phone', $list('phones')),
         ))),
@@ -1563,19 +1570,23 @@ function pg_privacy_rule_activity_checks(array $scope)
         array('bookings', 'start_at', $bookings),
         array('chat_conversations', 'last_message_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('party_email', $list('emails')),
+            pg_privacy_former_where('chat_conversations', $scope),
             _pg_privacy_export_in('initiator_user_id', $list('user_ids')),
         ))),
         array('whatsapp_inbox', 'received_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('from_number', $list('phones')),
             pg_privacy_scope_contact_rows('whatsapp_inbox', $scope),
+            pg_privacy_former_where('whatsapp_inbox', $scope),
         ))),
         array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
             _pg_privacy_export_in('customer_email', $list('emails')),
             pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
+            pg_privacy_former_where('ws_mail_conversations', $scope),
             _pg_privacy_export_in('user_id', $list('user_ids')),
         ))),
         array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
             pg_privacy_scope_contact_rows('feedback_responses', $scope),
+            pg_privacy_former_where('feedback_responses', $scope),
             _pg_privacy_export_in('person_hash', $list('feedback_hashes')),
         ))),
         array('ws_events', 'ends_at', pg_privacy_scope_contact_rows('ws_events', $scope), 'contact_id'),
@@ -1627,6 +1638,7 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
             _pg_privacy_export_in('person_token', $scope['tokens']),
             _pg_privacy_export_in('user_id', $scope['user_ids']),
             pg_privacy_scope_contact_rows('consent_log', $scope),
+            pg_privacy_former_where('consent_log', $scope),
         ));
 
         // The refusal an erasure left for the address is nothing they did
@@ -1834,7 +1846,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     $tables = pg_privacy_erase_run($scope, $apply, pg_privacy_rule_entries($key));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
     $of_number = pg_privacy_number_left($found);
-    $left = pg_privacy_address_left() + $of_number['left'];
+    $left = pg_privacy_address_left() + $of_number['left'] + pg_privacy_former_left($found)['left'];
 
     // Nobody was asked whose the records of a shared address or number are.
     // Both are marked at once: the next contact of the run may have it too, and
@@ -1843,7 +1855,8 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_left_behind.php');
         pg_privacy_shared_mark(array_merge(
             pg_privacy_address_marks($person['emails'], $person['meant']['own'] ?? array(), pg_privacy_address_left_by()),
-            array_map('pg_privacy_number_token', $of_number['numbers'])));
+            array_map('pg_privacy_number_token', $of_number['numbers']),
+            pg_privacy_former_marks($found)));
 
         if ($work->whole) {
             pg_contact_left_behind($found['contacts']);

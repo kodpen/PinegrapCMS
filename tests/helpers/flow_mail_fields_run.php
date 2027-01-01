@@ -73,6 +73,7 @@ function db_value($sql) {
 	if (strpos($sql, 'SELECT order_id FROM subscriptions') === 0) { return $world['row']['order_id'] ?? null; }
 	if (strpos($sql, 'SELECT PRODUCT_NAME') === 0) { return 'Coffee box'; }
 	if (strpos($sql, 'SELECT order_number') === 0) { return 'R-1042'; }
+	if (strpos($sql, 'SELECT status FROM orders') === 0) { return 'complete'; }
 	if (strpos($sql, 'SELECT user.user_email') === 0) { return $world['card']['user_email'] ?? null; }
 	if (strpos($sql, 'SELECT orders.id FROM orders WHERE') === 0) { return $world['empty'] ? null : 7; }
 	if (strpos($sql, 'SELECT id FROM email_campaigns') === 0) { return $world['called_off'] ? 1 : null; }
@@ -87,6 +88,7 @@ function pg_subscription_change_io() { global $world; return array('read' => fun
 function pg_subscription_price_comparable($row) { return true; }
 function pg_subscription_price_reached($row, $line, $at) { return true; }
 function pg_subscription_skip_amount_text($row, $at) { return ''; }
+function pg_subscription_with_skip_facts_sql($id) { return 'SELECT s.* FROM subscriptions AS s WHERE s.id = ' . (int) $id; }
 function pg_contact_since_of($table, $id, $contact_id) { return (int) $contact_id; }
 function pg_contact_since_rows($table, $rows) { global $world; if ($world['again']) { $rows[0]['contact_id'] = 0; } return $rows; }
 function pg_cart_left_ordered_since($order) { global $world; return $world['ordered']; }
@@ -144,6 +146,7 @@ $read('workspace/flow_mail_fields_subscription');
 $read('workspace/flow_mail_fields_cart');
 $read('workspace/flow_mail_fields_credit');
 $read('fn/store_credit_mails', array('pg_credit_mail_fields', 'pg_credit_mail_field_meanings'));
+$read('fn/store_credit_mail_not_due', array('pg_credit_expiring_not_due'));
 $read('fn/store_credit', array('pg_credit_card_open'));
 $read('workspace/scheduled', array('ws_scheduled_do'));
 $read('workspace/watch', array('ws_events_record_of'));

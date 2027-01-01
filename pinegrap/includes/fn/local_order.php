@@ -367,6 +367,8 @@ function pg_local_order_account_open($user, $account_id)
 
     $contact_id = db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     // No answer opens nothing.
     return is_numeric($contact_id) && (((int) $contact_id <= 0)
         || ((pg_contact_account_holder($account_id, $contact_id) === 'theirs') && pg_local_order_contact_open($user, (int) $contact_id)));

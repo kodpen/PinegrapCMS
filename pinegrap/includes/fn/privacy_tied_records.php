@@ -31,14 +31,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $found  pg_privacy_export_find()
  * @return array  what pg_privacy_people_choice() gives, with own; for one
- *                person also one, emails and called (their names, folded)
+ *                person also one, emails and called (their names, folded);
+ *                former: table => ids, when there are any
  */
 function pg_privacy_whose(array $found)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 
+    // What was found at an address they had before (privacy_former.php).
+    $former = !empty($found['former']['rows']) ? array('former' => $found['former']['rows']) : array();
+
     if (is_array($found['meant'] ?? null)) {
-        return $found['meant'];
+        return $former + $found['meant'];
     }
 
     $called = array();
@@ -47,7 +51,7 @@ function pg_privacy_whose(array $found)
         $called[] = pg_privacy_name_fold(pg_privacy_contact_name($contact));
     }
 
-    return array(
+    return $former + array(
         'one'          => true,
         'contact_ids'  => array_map('intval', $found['person']['contact_ids'] ?? array()),
         'user_ids'     => array_map('intval', $found['person']['user_ids'] ?? array()),
@@ -556,6 +560,8 @@ function pg_privacy_tied_accounts(array $scope)
     if (!is_array($scope['meant'] ?? null) || empty($scope['emails']) || !pg_schema_has('erp_accounts', 'contact_id')) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('email', $scope['emails']),

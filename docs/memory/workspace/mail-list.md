@@ -4,7 +4,7 @@ description: The list of Communication › Incoming e-mail (messages_mail.php, m
 ---
 
 ## What does it show?
-- `messages_mail.php`, the Incoming e-mail tab (behind `ws_screen_gate()`, `ws_mail_reads_ready()` and `ws_mail_list_visible()`; MA10b moved it from `workspace_mail.php`, now a door keeping the address's words): the e-mail conversations of every channel the reader may read (`ws_mail_list_channels()`: distinct `ws_mail_conversations.channel_id`, each through `ws_can_read_channel()`), never decided by the box. Newest mail first (`GREATEST(last_in_at, last_out_at)`, then id).
+- `messages_mail.php`, the Incoming e-mail tab (behind `ws_screen_gate()`, `ws_mail_reads_ready()` and `ws_mail_list_visible()`; MA10b moved it from `workspace_mail.php`, now a door keeping the address's words): the e-mail conversations of every channel the reader may read (`ws_mail_list_channels()`: distinct `ws_mail_conversations.channel_id`, each through `ws_can_read_channel()`), never decided by the box. Newest mail first (`ws_mail_last_at_sql()`, then id).
 - Beside the list the reading pane opens a conversation (`workspace/mail-screen-pane.md`). A row's address (`ws_mail_list_page_url()`) is this screen with `conversation=<id>`, its filters and page (`before`) kept, and the server draws that pane, so a row opens the mail with or without the script, never a channel (WM10, #8796; owner 2026-11-11, #8765). Open in channel is the pane's button.
 
 ## Which views and filters?

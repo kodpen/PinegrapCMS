@@ -19,6 +19,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
 /**
  * One account.
@@ -1327,6 +1328,8 @@ function erp_account_form_prefill($contact_id, $order, $all, $ecommerce)
  * The tax number and office are the ones the order was placed with. Where
  * the card names another number, the order was billed to another firm or
  * person, and the name and the address come from its billing block with it.
+ * An order without a number that names another person leaves the card's here:
+ * the account is the customer's own.
  *
  * @param array $data        erp_account_data_from_contact() output
  * @param array $order       The orders row

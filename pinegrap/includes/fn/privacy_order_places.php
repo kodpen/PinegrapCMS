@@ -202,7 +202,7 @@ function pg_privacy_place_choose(array $rows, array $own, array $ticked)
  */
 function pg_privacy_places(array $scope, array $ticked, $cells = null)
 {
-    $cells = $cells ?? pg_privacy_place_cells($scope['emails']);
+    $cells = $cells ?? pg_privacy_place_cells(array_merge($scope['emails'], $scope['former_emails'] ?? array()));
     $orders = array_flip($scope['order_ids']);
     $lost = array_flip($scope['cell_ids']);
     $own = array_filter($cells, function ($place) use ($orders) {
@@ -227,7 +227,7 @@ function pg_privacy_places(array $scope, array $ticked, $cells = null)
  */
 function pg_privacy_places_export(array $found, array $ticked = array())
 {
-    $cells = pg_privacy_place_cells($found['person']['emails']);
+    $cells = pg_privacy_place_cells(array_merge($found['person']['emails'], array_map('strval', array_keys($found['former']['emails'] ?? array()))));
 
     return pg_privacy_places($cells ? pg_privacy_erase_scope($found) : array('emails' => array(), 'order_ids' => array(), 'cell_ids' => array()), $ticked, $cells);
 }

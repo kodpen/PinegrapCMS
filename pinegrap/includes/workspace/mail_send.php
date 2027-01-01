@@ -716,14 +716,8 @@ function ws_mail_send_outcome($outbox_id, $outcome, $ref, $error, $mime)
         ws_message_touch((int) $item['message_id']);
     }
 
-    // An answer that could not leave is no answer; one that left after all
-    // is one again (mail_later.php).
-    if (function_exists('ws_mail_answer_not_left')) {
-        if ($change['set']['send_state'] === 'failed') {
-            ws_mail_answer_not_left($item, time());
-        } elseif ((string) $item['send_state'] === 'failed') {
-            ws_mail_answer_leaves($item, time());
-        }
+    if (function_exists('ws_mail_answer_outcome')) {
+        ws_mail_answer_outcome($item, $change['set'], time());
     }
 
     $box = ws_mail_box((int) $item['box_id']);

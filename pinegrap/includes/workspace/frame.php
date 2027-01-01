@@ -453,6 +453,32 @@ function ws_mail_list_visible($viewer)
 }
 
 /**
+ * When a conversation's last message came or left, its place in the lists;
+ * one where nothing did yet (its only mail could not leave) stands where it
+ * was written. Pure.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @return int
+ */
+function ws_mail_last_at($conversation)
+{
+    $last = max((int) ($conversation['last_in_at'] ?? 0), (int) ($conversation['last_out_at'] ?? 0));
+
+    return ($last > 0) ? $last : (int) ($conversation['created_at'] ?? 0);
+}
+
+/**
+ * ws_mail_last_at() in SQL, for a query that names ws_mail_conversations
+ * without an alias. Pure.
+ *
+ * @return string
+ */
+function ws_mail_last_at_sql()
+{
+    return 'IF(GREATEST(last_in_at, last_out_at) > 0, GREATEST(last_in_at, last_out_at), created_at)';
+}
+
+/**
  * The conditions the list's query reads conversations by, for a query that
  * names ws_mail_conversations without an alias. Pure but for the escaping
  * of the search.
@@ -567,7 +593,7 @@ function ws_mail_list_where($filters, $viewer_id, $channel_ids, $charset = '', $
     }
 
     if (!empty($filters['before'])) {
-        $last = 'GREATEST(last_in_at, last_out_at)';
+        $last = ws_mail_last_at_sql();
         list($time, $id) = $filters['before'];
         $where[] = '(' . $last . " < '" . (int) $time . "' OR (" . $last . " = '" . (int) $time . "' AND id < '" . (int) $id . "'))";
     }

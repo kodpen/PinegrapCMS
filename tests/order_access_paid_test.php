@@ -286,7 +286,7 @@ function test_order_access_paid_every_way_opens()
 	$steps = substr($ecommerce, (int) strpos($ecommerce, 'function pg_order_paid_steps('), 3000);
 
 	pg_assert_contains('pg_order_paid_access_open($order_id);', $steps, 'marked paid, and the part a gift card left recorded');
-	pg_assert_contains("pg_order_membership_give_again(\$order_id);\n\n    // What still waits for the payment opens if the order is paid.\n    pg_order_paid_access_open(\$order_id);", $ecommerce, 'a cancelled order restored after its payment');
+	pg_assert_contains("pg_order_membership_give_again(\$order_id);\n    }\n\n    // What still waits for the payment opens if the order is paid.\n    pg_order_paid_access_open(\$order_id);", $ecommerce, 'a cancelled order restored after its payment');
 	pg_assert_contains("pg_order_paid_access_open(\$order_id);\n            pg_order_paid_mail(\$order_id);", _order_access_paid_source('includes/erp/settlement.php'), 'a counter sale\'s invoice closed');
 
 	$completion = _order_access_paid_source('includes/fn/order_completion.php');

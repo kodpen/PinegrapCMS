@@ -157,8 +157,9 @@ function pg_privacy_waiting_scope(array $scope, array $found, array $input)
         'is'      => $is,
         // what an event is looked through for: every address and number of
         // theirs, shared or not
-        'emails'  => array_flip(pg_email_spellings((array) $scope['emails'])),
-        'pattern' => pg_privacy_addresses_pattern((array) $scope['emails']),
+        // and those they had before, where the record alone decides
+        'emails'  => array_flip(pg_email_spellings(array_merge((array) $scope['emails'], (array) ($scope['former_emails'] ?? array())))),
+        'pattern' => pg_privacy_addresses_pattern(array_merge((array) $scope['emails'], (array) ($scope['former_emails'] ?? array()))),
         // table => id => whose it is, false for a record that is gone
         'rows'    => array(),
         // contacts, users: id => whether it still exists

@@ -11,7 +11,7 @@ module: custom_form
 - `pg_cf_rules_clean()` keeps `shown_with` through `pg_cf_shown_with_clean()`; `pg_cf_node_group_rule($node)` reads a node's rule (null for a control).
 
 ## What does the server do?
-- `pg_cf_shown_when_hidden()` hides a field when its own `shown_when` does not hold or any of its `shown_with` rules is `false` (null, every named field gone, asks nothing). Same cascade, from "all shown" only hiding more. A hidden field's value is dropped and its checks skipped, as for `custom-form-shown-when.md` (board C2 line 3).
+- `pg_cf_shown_when_hidden()` hides a field when its own `shown_when` does not hold or any of its `shown_with` rules is `false` (null, every named field gone, asks nothing; a staff-only field: `custom-form-rule-on-staff-field.md`). Same cascade, from "all shown" only hiding more. A hidden field's value is dropped and its checks skipped, as for `custom-form-shown-when.md` (board C2 line 3).
 - A group's rule may name a field inside it: it is read with that field's value, as in the browser; the designer offers only fields outside the box.
 
 ## What does the site draw?

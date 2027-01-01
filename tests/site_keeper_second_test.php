@@ -85,7 +85,7 @@ function test_site_keeper_second_reads_the_change_alone()
 
 /**
  * ws_keeper_held_why() as it stands, with the world answered by $world: mailed,
- * needed, seen, stopped, until, night (the duty's at_night), act (a kind and
+ * needed, seen, stopped, alone (the question about its news), until, night (the duty's at_night), act (a kind and
  * an action in place of a page's publication).
  */
 function site_keeper_second_test_why($world, $id = 9)
@@ -96,6 +96,7 @@ function site_keeper_second_test_why($world, $id = 9)
 			function ws_keeper_second_needed() { return S::$w["needed"]; }
 			function ws_keeper_facts_why() { return S::$w["sourceless"]; }
 			function ws_keeper_own_words_why() { return S::$w["copied"]; }
+			function ws_keeper_news_alone_why() { return S::$w["alone"]; }
 			function ws_keeper_pictures_unread() { return S::$w["drawn"]; }
 			function ws_keeper_facts_mark() { return S::$w["mark"]; }
 			function ws_keeper_second_assistant($own) { return S::$w["checker"]; }
@@ -104,7 +105,7 @@ function site_keeper_second_test_why($world, $id = 9)
 			function ws_keeper_held_until() { return S::$w["until"]; }');
 	}
 
-	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'drawn' => false, 'sourceless' => '', 'copied' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true, 'twice' => 1), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
+	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'drawn' => false, 'alone' => '', 'sourceless' => '', 'copied' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true, 'twice' => 1), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']), 'second_given' => array(9 => \PgKeeperSecondTest\S::$w['given']))));
 
 	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
@@ -198,6 +199,12 @@ function test_site_keeper_second_a_duty_may_publish_in_the_quiet_hours()
 		pg_assert_same('quiet', $why($act[0], $act[1], null), $act[0] . ' of a duty that is gone');
 		pg_assert_same('', $why($act[0], $act[1], array('at_night' => true)), $act[0] . ' by the right');
 	}
+
+	foreach (array('alone_waits', 'unasked', 'sources', 'second') as $alone) {
+		pg_assert_same($alone, site_keeper_second_test_why(array('until' => 2000, 'night' => array('at_night' => true), 'alone' => $alone)), 'its news is asked about before the hours are looked at');
+	}
+
+	pg_assert_same('second_waits', site_keeper_second_test_why(array('seen' => null, 'alone' => 'alone_waits')), 'and after the second check');
 
 	foreach (array('record_new', 'page_new') as $draft) {
 		pg_assert_same('', $why($draft, 'create', null), $draft . ' is a draft and never waits');

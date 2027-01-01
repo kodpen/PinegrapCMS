@@ -211,6 +211,11 @@ function ws_change_value($field, $value)
 		return ws_task_whole_refs($value);
 	}
 
+	// An object, kept as its text where a scene has such a field.
+	if ($field[0] === 'object') {
+		return (is_array($value) && $value) ? (string) json_encode($value) : null;
+	}
+
 	if ($field[0] !== 'ids') {
 		return is_scalar($value) ? trim((string) $value) : null;
 	}

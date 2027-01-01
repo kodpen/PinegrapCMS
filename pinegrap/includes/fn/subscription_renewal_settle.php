@@ -465,13 +465,38 @@ function pg_subscription_settle_events($id)
  * The customer's part of a confirmation: which mails go out.
  *
  * @param string[] $mails their names; empty for none
- * @return string
+ * @param bool     $maybe a flow may mail them as well, which is not promised
+ *                        and not denied either
+ * @return string '' when nothing is known
  */
-function pg_subscription_settle_mail_line(array $mails)
+function pg_subscription_settle_mail_line(array $mails, $maybe = false)
 {
-    return $mails
-        ? lang(array('string' => 'The customer gets by e-mail: {var:1}.', 'vars' => array(implode(', ', $mails))))
-        : lang('The customer gets no e-mail.');
+    if ($mails) {
+        return lang(array('string' => 'The customer gets by e-mail: {var:1}.', 'vars' => array(implode(', ', $mails))));
+    }
+
+    return $maybe ? '' : lang('The customer gets no e-mail.');
+}
+
+/**
+ * The live flows that mail the customer of the events the two moves announce.
+ *
+ * @return array event => 'sure' for a flow that mails at every run, 'maybe'
+ *               for one that may (pg_event_flow_mails()); none for no flow
+ */
+function pg_subscription_settle_flows()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    $flows = array();
+
+    foreach (array('subscription.renewed', 'subscription.failed') as $event) {
+        if (pg_event_flow_mails($event)) {
+            $flows[$event] = pg_event_flow_mails($event, true) ? 'sure' : 'maybe';
+        }
+    }
+
+    return $flows;
 }
 
 /**
@@ -484,19 +509,36 @@ function pg_subscription_settle_mail_line(array $mails)
  * @param bool  $receipt  the checkout mails the order's receipt
  * @param array $profiles the actions of the campaign profiles that are on
  * @param callable $date  timestamp => text
+ * @param array $flows    pg_subscription_settle_flows()
  * @return array paid, unpaid
  */
-function pg_subscription_settle_consequences($row, $item, $left, $now, $receipt, array $profiles, $date)
+function pg_subscription_settle_consequences($row, $item, $left, $now, $receipt, array $profiles, $date, array $flows = array())
 {
     $names = array(
         'subscription_renewed'   => lang('Subscription Renewed'),
         'subscription_failed'    => lang('Subscription Payment Failed'),
         'subscription_cancelled' => lang('Subscription Cancelled'),
     );
-    $mail = function ($event, $plan) use ($row, $profiles, $names) {
-        $action = pg_subscription_mail_action($event, (string) $row['status'], pg_subscription_renewal_status_after($row, $plan));
+    $mail = function ($event, $plan, array $mails) use ($row, $profiles, $names, $flows) {
+        $before = (string) $row['status'];
+        $after = pg_subscription_renewal_status_after($row, $plan);
+        $action = pg_subscription_mail_action($event, $before, $after);
+        $flow = $flows[pg_subscription_webhook_event($event, $before, $after)] ?? '';
 
-        return in_array($action, $profiles, true) ? array($names[$action]) : array();
+        // No flow starts on the end a last failed charge brings. One that
+        // starts on the failure hears of it, but its e-mail is about a charge
+        // that is tried again, so nothing is promised of it.
+        if (($event === 'renewal_failed') && ($action !== 'subscription_failed') && ($flow === 'sure')) {
+            $flow = 'maybe';
+        }
+
+        if (in_array($action, $profiles, true) || ($flow === 'sure')) {
+            $mails[] = $names[$action];
+        }
+
+        $line = pg_subscription_settle_mail_line($mails, $flow === 'maybe');
+
+        return ($line !== '') ? ' ' . $line : '';
     };
 
     $paid = pg_subscription_renewal_plan($row, 'paid', array(), $now, $item, ($left === 0) || ($left === 1));
@@ -506,11 +548,11 @@ function pg_subscription_settle_consequences($row, $item, $left, $now, $receipt,
         'paid' => (($paid['status'] === 'ended')
             ? lang('The renewal order is written as paid. It was the last payment, so the subscription ends.')
             : lang(array('string' => 'The renewal order is written as paid, and the next charge is on {var:1}.', 'vars' => array(call_user_func($date, $paid['fields']['next_charge_at'])))))
-            . ' ' . pg_subscription_settle_mail_line(array_merge($receipt ? array(lang('Order Receipt')) : array(), $mail('renewed', $paid))),
+            . $mail('renewed', $paid, $receipt ? array(lang('Order Receipt')) : array()),
         'unpaid' => (($unpaid['status'] === 'ended')
             ? lang('It counts as a failed payment. It was the last try, so the subscription ends.')
             : lang(array('string' => 'It counts as a failed payment: the card is charged again on {var:1}.', 'vars' => array(call_user_func($date, $unpaid['fields']['next_charge_at'])))))
-            . ' ' . pg_subscription_settle_mail_line($mail('renewal_failed', $unpaid)),
+            . $mail('renewal_failed', $unpaid, array()),
     );
 }
 
@@ -647,7 +689,7 @@ function pg_subscription_settle_html($user, $id, $refused)
         $settings = pg_order_payment_page_settings(pg_order_checkout_page_row($first ? ($first['order']['checkout_page_id'] ?? 0) : 0));
         $profiles = array_column((array) db_items("SELECT DISTINCT action FROM email_campaign_profiles
             WHERE (enabled = 1) AND (action IN ('subscription_renewed', 'subscription_failed', 'subscription_cancelled'))"), 'action');
-        $says = pg_subscription_settle_consequences($row, $item, pg_subscription_renewal_payments_left($row, $item, $renewed), time(), !empty($settings['receipt']['email']), $profiles, $date);
+        $says = pg_subscription_settle_consequences($row, $item, pg_subscription_renewal_payments_left($row, $item, $renewed), time(), !empty($settings['receipt']['email']), $profiles, $date, pg_subscription_settle_flows());
     }
 
     return pg_subscription_settle_card($row, $state, $can_ask, pg_subscription_settle_allowed($user), $says, $refused, get_token_field(), $date);

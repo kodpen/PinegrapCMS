@@ -26,7 +26,7 @@ module: order_page_facts, ad_conversions_ga4
 
 ## What was left?
 - The question before a chain of changes names an unpaid order's whole total as money that goes back: issue #23992, the file was held.
-- Not tried: a real payment service, an exchange order beside these lives, a shared invoice in EUR.
+- Not tried: a real payment service. An exchange order beside these lives and a shared invoice in EUR: `shop-new-year-untried-hunt.md`.
 
 Tests: `tests/order_page_facts_test.php`, `tests/ad_conversions_ga4_test.php`, `tests/workspace_change_order_money_left_test.php`, `tests/workspace_ai_record_figures_test.php`.
 

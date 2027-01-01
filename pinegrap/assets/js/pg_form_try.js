@@ -14,10 +14,12 @@
  * pg_cf_shown_when_hidden()): worked out from "all shown", a hidden field
  * answering nothing, only ever hiding more, so a cycle cannot flip. The
  * rules themselves are decided by window.PgFormRules
- * (assets/js/pg_form_rules.js), the site's own twin.
+ * (assets/js/pg_form_rules.js), the site's own twin. A condition on a field
+ * only staff see is left out of the rule of a field, a group or a step
+ * visitors see, as the site does (pg_cf_rule_field_rows()).
  *
  * The tree is read through an accessor object `A`, so this file knows no
- * designer internals: fields(root) -> [{key, members}], rules(node),
+ * designer internals: fields(root) -> [{key, members, office_use_only}], rules(node),
  * isControl(node), name(node), isBreak(node), section(node), flag(node).
  * tests/form_try_canvas_test.php runs it under Node.
  *
@@ -58,6 +60,17 @@
             });
         });
         return out;
+    }
+
+    // A rule as it is asked, null when nothing of it is: `seen` (visitors see
+    // what it belongs to) leaves out its conditions on the fields `staff`.
+    function asked(rule, staff, seen) {
+        if (!rule || typeof rule !== 'object') return null;
+        if (!seen) return rule;
+        var open = function (c) { return !(c && staff[key(c.field)]); };
+        if (!Array.isArray(rule.conds)) return open(rule) ? rule : null;
+        var left = rule.conds.filter(open);
+        return left.length ? { join: rule.join, conds: left } : null;
     }
 
     // The steps of the first container holding a step break, as the site
@@ -112,7 +125,9 @@
         each(top, function (n, parent) { if (parent) parents.set(n, parent); });
         var st = stepsOf(top, A);
         var stop = { root: top, box: st ? st.box : null };
-        var fields = (A.fields(top) || []).map(function (f) {
+        var all = A.fields(top) || [], staff = {};
+        all.forEach(function (f) { if (f.office_use_only) staff[key(f.key)] = true; });
+        var fields = all.map(function (f) {
             var lead = f.members[0];
             var rules = A.rules(lead) || {};
             var rows = [];
@@ -121,11 +136,19 @@
                 if (rows.indexOf(r) === -1) rows.push(r);
             });
             return { key: key(f.key), members: f.members.slice(), rows: rows,
-                shown: rules.shown_when || null, required: rules.required_when || null };
+                shown: asked(rules.shown_when, staff, !f.office_use_only),
+                required: asked(rules.required_when, staff, !f.office_use_only) };
         });
 
         var stepped = !!(st && st.steps.length > 1);
         var groups = [];
+        // Visitors see a group or a step that holds a field they see, or no
+        // field at all (pg_cf_nodes_seen()).
+        var hold = function (rule, nodes, keys, step) {
+            var seen = !keys.length || keys.some(function (k) { return !staff[k]; });
+            rule = asked(rule, staff, seen);
+            if (rule) groups.push({ rule: rule, nodes: nodes, keys: keys, step: step });
+        };
         each(top, function (n) {
             if (A.isControl(n)) return;
             var rule = (A.rules(n) || {}).shown_when;
@@ -136,10 +159,10 @@
                 var k = st ? st.steps.map(function (s) { return s.brk; }).indexOf(n) : -1;
                 if (k === -1) return;
                 var nodes = [n].concat(st.steps[k].kids);
-                groups.push({ rule: rule, nodes: nodes, keys: keysIn(st.steps[k].kids, A), step: stepped ? k : -1 });
+                hold(rule, nodes, keysIn(st.steps[k].kids, A), stepped ? k : -1);
                 return;
             }
-            groups.push({ rule: rule, nodes: [n], keys: keysIn([n], A), step: -1 });
+            hold(rule, [n], keysIn([n], A), -1);
         });
 
         // Breaks the site leaves out: every break that opens no step.

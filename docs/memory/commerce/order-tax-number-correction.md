@@ -14,7 +14,7 @@ module: order_tax_edit
 
 ## What is checked and written?
 - The checkout's checks: 20 and 100 characters, a Turkish billing address 10 or 11 digits; an order without a billing country is held to the store's.
-- An emptied number takes its office with it and the order goes by the contact card again; the screen and the message say so.
+- An emptied number takes its office with it and the order goes by the contact card again; the screen and the message say so. One that names another person than the card goes by none then (`order-own-tax-number.md`): the screen, the message and the row on View Order say that instead.
 - Under the order's ship mark lock and the invoice's lock, so no invoice is issued with the old number meanwhile. Somebody else's change since the form was drawn is named and refused once.
 - One `update` line of the order in the audit trail with `tax_number` and `tax_office`, old and new; the erasure empties both keys (`pg_privacy_erase_audit_fields()`). The site log names the order, not the numbers. `last_modified_timestamp` moves. The card and the ERP account are not touched.
 

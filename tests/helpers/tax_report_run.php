@@ -49,6 +49,7 @@ $tables = array(
 	'countries' => 'id INTEGER, code, default_selected INTEGER',
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
 	'order_refunds' => "id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type DEFAULT 'refund', notes, created_at",
+	'order_refund_attempts' => "id INTEGER PRIMARY KEY, order_id INTEGER, order_refund_id INTEGER DEFAULT 0, amount INTEGER DEFAULT 0, status DEFAULT 'done'",
 	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER DEFAULT 0',
 	'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 );

@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_conditions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
 
 // A profile row as the table keeps it, with what the test changes.
@@ -57,6 +58,7 @@ function campaign_profile_flow_test_facts($profiles, $stats = array())
 			$facts['outputs'][$event] = array_map(function ($output) {
 				return $output['key'];
 			}, ws_flow_trigger_outputs('event', array('event' => $event)));
+			$facts['fields'][$event] = pg_profile_flow_family_names($event);
 			$facts['owners'][$id] = array('id' => 1, 'name' => 'admin', 'changed' => false, 'reason' => '');
 		}
 	}
@@ -67,7 +69,7 @@ function campaign_profile_flow_test_facts($profiles, $stats = array())
 function test_campaign_profile_flow_starts()
 {
 	pg_assert_same('order.shipped', pg_profile_flow_event('order_shipped'));
-	pg_assert_same('', pg_profile_flow_event('order_abandoned'), 'no start for an abandoned order');
+	pg_assert_same('', pg_profile_flow_event('booking_reminder'), 'no start for a booking reminder');
 	pg_assert_same('', pg_profile_flow_event('email_campaign_sent'), 'a follower has none of its own');
 
 	$form = pg_profile_flow_start(array('action' => 'custom_form_submitted', 'action_item_id' => 12));
@@ -233,8 +235,8 @@ function test_campaign_profile_flow_convert()
 		1 => campaign_profile_flow_test_row(1, array('name' => 'Shipped', 'enabled' => 0, 'subject' => 'Order ^^order_number^^ shipped')),
 		2 => campaign_profile_flow_test_row(2, array('name' => 'How was it', 'action' => 'email_campaign_sent', 'action_item_id' => 1, 'schedule_length' => 7, 'schedule_time' => '10:00:00')),
 		3 => campaign_profile_flow_test_row(3, array('name' => 'Booked', 'action' => 'calendar_event_reserved', 'action_item_id' => 5, 'schedule_base' => 'calendar_event_start_time', 'schedule_period' => 'before', 'schedule_length' => 1)),
-		4 => campaign_profile_flow_test_row(4, array('name' => 'Left cart', 'action' => 'order_abandoned')),
-		5 => campaign_profile_flow_test_row(5, array('name' => 'Cart again', 'action' => 'email_campaign_sent', 'action_item_id' => 4)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Reminder', 'action' => 'booking_reminder')),
+		5 => campaign_profile_flow_test_row(5, array('name' => 'After it', 'action' => 'email_campaign_sent', 'action_item_id' => 4)),
 		6 => campaign_profile_flow_test_row(6, array('name' => 'Ghost', 'action' => 'email_campaign_sent', 'action_item_id' => 99)),
 	);
 	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
@@ -253,13 +255,13 @@ function test_campaign_profile_flow_convert()
 
 	pg_assert_same(array(6, 4, 5), array_keys($plan['left']));
 	pg_assert_contains('No start box', pg_profile_flow_reason_text($plan['left'][4]));
-	pg_assert_contains('Left cart', pg_profile_flow_reason_text($plan['left'][5]), 'a follower stays with its chain');
+	pg_assert_contains('Reminder', pg_profile_flow_reason_text($plan['left'][5]), 'a follower stays with its chain');
 
 	$lines = implode("\n", pg_profile_flow_report_lines($plan, $profiles, array(1 => array('made' => 4, 'busiest' => 1, 'waiting' => 2))));
 
 	pg_assert_contains('“Shipped” (off) becomes a flow, paused', $lines);
 	pg_assert_contains('Wait 7 days · then at 10:00', $lines);
-	pg_assert_contains('“Left cart” (order_abandoned, on) stays a profile', $lines);
+	pg_assert_contains('“Reminder” (booking_reminder, on) stays a profile', $lines);
 	pg_assert_contains('2 of them ready or paused stay with the campaign job', $lines);
 	pg_assert_same(1, substr_count($lines, 'Last 30 days'), 'a profile whose numbers are all 0 has no counts line');
 	pg_assert_contains('When something happens: order.shipped', $lines, 'a key with no name is shown as it is');
@@ -291,6 +293,7 @@ function test_campaign_profile_flow_starting_sites()
 		2 => campaign_profile_flow_test_row(2, $sender + array('name' => 'Kargo Yola Çıktı', 'action' => 'order_shipped', 'page_id' => 11)),
 	);
 	$facts = campaign_profile_flow_test_facts($profiles);
+	$facts['texts'][1][] = '<p><a href="/sepet?r=^^order_reference_code^^">Sepetim</a></p>';
 	$facts['texts'][2][] = '<p>Merhaba [[^^name^^, ||]]</p>';
 	$plan = pg_profile_flow_convert($profiles, $facts);
 
@@ -301,6 +304,10 @@ function test_campaign_profile_flow_starting_sites()
 
 	pg_assert_same(array('email', 11, 'info', 'info@example.com'), array($mail['kind'], $mail['config']['page_id'], $mail['config']['purpose'], $mail['config']['bcc']));
 	pg_assert_same(array(1), array_keys($plan['left']));
+	pg_assert_contains('BCC', pg_profile_flow_reason_text($plan['left'][1]), 'a flow leaves the cart\'s link out of a mail with a copy');
+
+	$profiles[1]['bcc_email_address'] = '';
+	pg_assert_same(array(1, 2), array_keys(pg_profile_flow_convert($profiles, $facts)['flows']), 'without the copy it becomes a flow');
 }
 
 // A follower that is off while its chain is on keeps the chain as profiles: a
@@ -483,4 +490,175 @@ function test_campaign_profile_flow_ahead_never_below_zero()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php');
 	pg_assert_same(0, preg_match('/UNIX_TIMESTAMP\([a-z_.]+\) - /', $source), 'no bare difference is left in the file');
 	pg_assert_same(2, preg_match_all('/\(" \. pg_profile_flow_ahead_sql\(\) \. "\)/', $source), 'the average and the farthest both read it');
+}
+
+// The seven automatic e-mails that got a flow start with PF1 to PF5.
+function test_campaign_profile_flow_seven_starts()
+{
+	$starts = array(
+		'order_abandoned'            => 'order.abandoned',
+		'order_review_request'       => 'order.review_due',
+		'product_ordered'            => 'order.product_ordered',
+		'credit_expiring'            => 'credit.expiring',
+		'access_ending'              => 'access.ending',
+		'subscription_price_changed' => 'subscription.price_changed',
+		'subscription_updated'       => 'subscription.updated',
+	);
+
+	pg_assert_same(array_values($starts), array_values(array_intersect($starts, pg_event_mail_starts())), 'every start of the automatic e-mails has its profile');
+
+	foreach ($starts as $action => $event) {
+		$item = ($action === 'product_ordered') ? 12 : 0;
+		$profiles = array(1 => campaign_profile_flow_test_row(1, array('name' => $action, 'action' => $action, 'action_item_id' => $item, 'schedule_length' => ($action === 'access_ending') ? 7 : 0)));
+		$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+		pg_assert_same(array(), $plan['left'], $action);
+		pg_assert_same($event, $plan['flows'][1]['graph']['nodes'][0]['config']['event'] ?? '', $action);
+		pg_assert_same(array(), ws_flow_graph_check($plan['flows'][1]['graph']), 'a graph the flow takes: ' . $action);
+	}
+}
+
+// The start hears every product; the profile is of one.
+function test_campaign_profile_flow_one_product()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Machine', 'action' => 'product_ordered', 'action_item_id' => 12, 'schedule_length' => 1)),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'No product', 'action' => 'product_ordered', 'action_item_id' => 0)),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+	$nodes = $plan['flows'][1]['graph']['nodes'];
+
+	pg_assert_same(array('start', 'product', 'wait_1', 'mail_1'), array_column($nodes, 'id'));
+	pg_assert_same(array('type' => 'value', 'ref' => '{{trigger.product_id}}', 'op' => 'eq', 'value' => '12'), $nodes[1]['config']['rule']);
+	pg_assert_same(array('from' => 'product', 'to' => 'wait_1', 'on' => 'yes'), $plan['flows'][1]['graph']['edges'][1]);
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][2]));
+}
+
+// "Before the last day" is the start box's days; a send time a Wait box.
+function test_campaign_profile_flow_access_days()
+{
+	$start = function ($values) {
+		return pg_profile_flow_start(campaign_profile_flow_test_row(1, $values + array('action' => 'access_ending')))['start'];
+	};
+	$wait = function ($values) {
+		return pg_profile_flow_wait(campaign_profile_flow_test_row(1, $values + array('action' => 'access_ending')), 129600);
+	};
+
+	pg_assert_same(7, $start(array('schedule_length' => 7))['days_before']);
+	pg_assert_same(7, ws_flow_anchor_normalize('event', $start(array('schedule_length' => 7)))['days_before'], 'kept as the start box keeps it');
+	pg_assert_same(2, $start(array('schedule_length' => 48, 'schedule_unit' => 'hours'))['days_before'], 'whole days written in hours');
+	pg_assert_same(array('ok' => true, 'config' => null, 'minutes' => 0, 'reason' => ''), $wait(array('schedule_length' => 7)), 'the days are the start\'s, not a Wait box');
+
+	$timed = $wait(array('schedule_length' => 7, 'schedule_time' => '10:00:00', 'schedule_period' => 'before'));
+
+	pg_assert_same(array('mode' => 'for', 'side' => 'before', 'at' => '', 'amount' => 0, 'unit' => 'days', 'time' => '10:00', 'passed' => 'go'), $timed['config']);
+	pg_assert_same(1440, $timed['minutes']);
+	// The start comes with the first job run after midnight: a Wait box to
+	// 00:01 would find it gone by and take the next day's.
+	pg_assert_same(null, $wait(array('schedule_length' => 7, 'schedule_time' => '00:01:00'))['config']);
+
+	foreach (array(array('schedule_length' => 0), array('schedule_length' => 91), array('schedule_length' => 36, 'schedule_unit' => 'hours')) as $values) {
+		pg_assert_false($wait($values)['ok'], json_encode($values));
+	}
+
+	pg_assert_true($wait(array('schedule_length' => 90))['ok']);
+
+	$line = pg_profile_flow_box_line(array('kind' => 'event', 'config' => $start(array('schedule_length' => 7))));
+
+	pg_assert_contains('7 days before the last day', $line);
+}
+
+// What the e-mail box builds at send counts as filled; what none builds not.
+function test_campaign_profile_flow_family_fields()
+{
+	$text = array(
+		'subscription_price_changed' => '^^subscription_product^^ ^^subscription_new_amount^^ ^^subscription_new_date^^ ^^subscription_change_reason^^ ^^order_number^^ ^^subscription_card_url^^',
+		'subscription_updated'       => '^^subscription_amount^^ ^^subscription_next_date^^ ^^subscription_new_amount^^',
+		'subscription_renewed'       => '^^subscription_product^^ ^^subscription_quantity^^ ^^order_number^^',
+		'credit_issued'              => '^^credit_amount^^ ^^credit_left^^ ^^credit_balance^^ ^^credit_source^^ ^^credit_reason^^ ^^credit_last_day^^ ^^credit_name^^ ^^credit_account_url^^',
+		'credit_expiring'            => '^^credit_left^^ ^^credit_account_url^^',
+		'access_ending'              => '^^access_product^^ ^^access_last_day^^ ^^access_buy_url^^ ^^access_name^^',
+		'order_review_request'       => '^^order_number^^ ^^review_url^^ ^^review_links^^',
+		'order_abandoned'            => '^^order_reference_code^^ ^^action_date_and_time^^ ^^name^^',
+	);
+
+	foreach ($text as $action => $body) {
+		$row = array('action' => $action, 'body' => $body, 'schedule_length' => ($action === 'access_ending') ? 7 : 0);
+		$profiles = array(1 => campaign_profile_flow_test_row(1, $row), 2 => campaign_profile_flow_test_row(2, array('body' => $body . ' ^^action_date^^') + $row));
+		$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+		pg_assert_same(array(1), array_keys($plan['flows']), $action);
+		pg_assert_same('No value of its start fills ^^action_date^^.', pg_profile_flow_reason_text($plan['left'][2]));
+	}
+}
+
+// A customer's link goes in the text of a mail to them alone: with it in the
+// subject, or a copy to somebody else, the flow's mail would lack it.
+function test_campaign_profile_flow_link_left_out()
+{
+	$stays = function ($values) {
+		$profiles = array(1 => campaign_profile_flow_test_row(1, $values));
+
+		return pg_profile_flow_reason_text(pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles))['left'][1] ?? '');
+	};
+	$copy = array('bcc_email_address' => 'shop@example.com');
+
+	pg_assert_contains('^^credit_account_url^^', $stays($copy + array('action' => 'credit_expiring', 'body' => '^^credit_left^^ ^^credit_account_url^^')));
+	pg_assert_same('', $stays($copy + array('action' => 'credit_expiring', 'body' => '^^credit_left^^')), 'a copy without a link');
+	pg_assert_same('', $stays($copy + array('action' => 'order_review_request', 'body' => '^^review_links^^')), 'the review links go in a copy too');
+	pg_assert_contains('subject', $stays(array('action' => 'order_review_request', 'subject' => 'Review: ^^review_url^^', 'body' => 'Hello')));
+	pg_assert_same('', $stays($copy + array('action' => 'subscription_updated', 'body' => '[[Card: ^^subscription_card_url^^||]]')), 'a link the action never had');
+}
+
+// A flow writes its words as they are; a profile's follow the order.
+function test_campaign_profile_flow_translated_words()
+{
+	$profiles = array(1 => campaign_profile_flow_test_row(1), 2 => campaign_profile_flow_test_row(2, array('action' => 'product_ordered', 'action_item_id' => 3)));
+	$facts = campaign_profile_flow_test_facts($profiles) + array('translated' => array(2 => true));
+	$plan = pg_profile_flow_convert($profiles, $facts);
+
+	pg_assert_same(array(1), array_keys($plan['flows']));
+	pg_assert_contains('another language', pg_profile_flow_reason_text($plan['left'][2]));
+}
+
+// Two of the five subscription actions write at moments no flow start is told
+// of, so their profiles stay, whatever happened on the site; the other three
+// convert.
+function test_campaign_profile_flow_subscription_moments()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('action' => 'subscription_failed')),
+		2 => campaign_profile_flow_test_row(2, array('action' => 'subscription_cancelled', 'enabled' => 0)),
+		3 => campaign_profile_flow_test_row(3, array('action' => 'subscription_renewed')),
+		4 => campaign_profile_flow_test_row(4, array('action' => 'subscription_price_changed')),
+		5 => campaign_profile_flow_test_row(5, array('action' => 'subscription_updated')),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(3, 4, 5), array_keys($plan['flows']));
+	pg_assert_contains('does not know the saved card', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('its last failed charge ends it and when it ends by itself', pg_profile_flow_reason_text($plan['left'][2]));
+
+	// The rule is the difference of the two lists: a moment that mails the
+	// action and announces another event, or none.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
+	$moments = array(array('renewed', 'active', 'active'), array('renewal_failed', 'active', 'past_due'), array('renewal_failed', 'past_due', 'ended'), array('confirm_needed', 'active', 'past_due'),
+		array('card_unknown', 'active', 'active'), array('status_cancelled', 'active', 'cancelled'), array('status_ended', 'active', 'ended'));
+	$unheard = array();
+
+	foreach ($moments as $moment) {
+		$action = pg_subscription_mail_action($moment[0], $moment[1], $moment[2]);
+
+		if (pg_profile_flow_event($action) !== pg_subscription_webhook_event($moment[0], $moment[1], $moment[2])) {
+			$unheard[$action][] = $moment[0];
+		}
+	}
+
+	pg_assert_same(array('subscription_cancelled' => array('renewal_failed', 'status_ended'), 'subscription_failed' => array('card_unknown')), $unheard);
+
+	foreach (array_keys($unheard) as $action) {
+		pg_assert_true(pg_profile_flow_moment_reason($action) !== '', $action);
+	}
+
+	pg_assert_same('', pg_profile_flow_moment_reason('subscription_renewed'));
 }

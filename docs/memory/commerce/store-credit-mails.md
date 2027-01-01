@@ -13,6 +13,9 @@ module: store_credit_mails
 - `credit_issued`: `pg_credit_issue()` calls `pg_credit_mail_issued()` after the audit line, for every kind (points, refund, manual). A refund to credit also sends its own refund mail; a shop with a `credit_issued` profile sends both.
 - `credit_expiring`: once, `PG_CREDIT_EXPIRING_DAYS` (14, a module constant) before `expires_at`, from the general job (`pg_credit_mails_run()` in `job.php`, before the mail pass).
 
+## And when the card is spent while the mail waits?
+- `pg_credit_expiring_not_due()`, asked by the profile's mail and a flow's box: [[credit-expiring-mail-not-due]].
+
 ## How does the notice go once without a column?
 - No `notified` column: like booking reminders (`booking-messages.md`), the pass keeps its last time in `config_text` `credit_mails_at`, claimed before sending (`platform/job-pass-time-claim.md`; a pass that dies loses notices, never doubles them); a first pass looks back 15 min, a pass after a long stop at most the 14-day notice period (`pg_credit_mail_window_start()`; two days before #17082), so a notice whose card is still open is not lost.
 - While maintenance mode holds, the notices wait (`pg_cron_waits('store_credit_notice')`): the pass time is neither claimed nor moved, ended cards are still closed (`platform/maintenance-mode-jobs-wait.md`).

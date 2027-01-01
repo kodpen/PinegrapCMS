@@ -758,8 +758,8 @@ function ws_keeper_own_words_named($runs)
  */
 function ws_keeper_own_words_told($job, $change, $why, $item)
 {
-    // Asked again once the second check has answered; a publication has a reason of its own.
-    if (in_array($why, array('own_words', 'own_words_quoted', 'own_words_unread', 'second_waits'), true) || (ws_keeper_own_words_kind($change['record_type']) === '')) {
+    // Asked again once the check it waits for has answered; a publication has a reason of its own.
+    if (in_array($why, array('own_words', 'own_words_quoted', 'own_words_unread', 'second_waits', 'alone_waits'), true) || (ws_keeper_own_words_kind($change['record_type']) === '')) {
         return;
     }
 

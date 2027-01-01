@@ -20,11 +20,13 @@ module: order_flow_starts, reviews, events
 - Only for the record's person. A typed address or a group gets the mail with both empty. They are never in the subject, the run or the event (`link`).
 - A copy (BCC) keeps them: they open the public product page, nothing of the customer's.
 - `order.product_ordered` has no fields of its own; its start values say it.
+- Both mails, their page and their footer are in the language the customer ordered in (#23958); the words typed in the box stay as typed.
 
 ## When does no review e-mail go to the customer?
 - Asked when the box runs, so also after a Wait: `ws_flow_mail_review_refusal()`, then the links. Nothing left to review; reviews or the product page gone; the order cancelled or no longer counted as bought; everything refunded or every parcel back; no longer shipped; the customer's account disabled (`pg_email_campaign_account_disabled()`).
 - "No longer shipped" needs no numbered parcel as well: a shop that does not follow its parcels never hears that the carrier has them.
 - The box settles done with `sent` 0 and the reason, the run goes on.
+- A product's follow-up once its order is cancelled: [[workspace-flows-customer-no-longer-due]].
 
 ## Who is written to?
 - The order's billing address. The event names no person, so a contact number given again to somebody else does not move the mail ([[core/contact-holders]]).

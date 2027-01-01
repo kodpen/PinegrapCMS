@@ -24,6 +24,9 @@ description: Who changes or removes a leave on the Workspace plan, which of the 
 - "(was …)" names the days the reader last knew, also after several changes unread (`ws_leave_days_known()`). The unread line of whoever changes or removes the leave goes, whether somebody else is told or not.
 - The days are kept beside the line in `ws_scheduled_notices` as JSON, not as a sentence: a removed leave has no row left, and the reader's language is not the writer's. The device is woken after they are written (`batch`).
 
+## And a leave over days the person is away on already?
+- Refused, and the line about a removed or shortened leave names only the days that became free: [[leave-given-twice]] (#24046).
+
 ## How do the assignment warnings say days? (#19144)
 - `ws_assignment_check()`: days in a row are one range, "is away on Wed 12/23 – Tue 01/12"; the same in "Not a working day" and "over their day", where a range names its lowest and highest load ("110–140%"). `ws_days_told()`, `ws_day_loads_told()`; the day's order stays `ws_day_label()`'s.
 - Before, a three-week leave listed 21 days.

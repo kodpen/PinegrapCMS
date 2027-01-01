@@ -243,7 +243,7 @@ function test_site_keeper_own_words_the_titles_read_are_kept_on_both_ways()
 	pg_assert_contains("'titles' => ws_assist_outside_titles(\$body, \$type)", pg_test_function_text('includes/workspace/assist_outside.php', 'ws_assist_outside_fetch'));
 
 	foreach (array('site_keeper_news_read.php' => 'ws_keeper_source_read', 'site_keeper_research_run.php' => 'ws_keeper_research_told') as $file => $function) {
-		pg_assert_contains('ws_keeper_own_words_titles_kept($config, ', pg_test_function_text('includes/workspace/' . $file, $function));
+		pg_assert_contains('ws_keeper_own_words_titles_kept(', pg_test_function_text('includes/workspace/' . $file, $function));
 	}
 }
 
@@ -366,7 +366,7 @@ function test_site_keeper_own_words_a_draft_says_so_on_its_card()
 		$tell = function ($change, $why, $status, $error = "") use (&$job) { $GLOBALS["w"]["row"] = array("status" => $status, "error" => $error); $GLOBALS["w"]["log"] = array(); ws_keeper_own_words_told($job, $change, $why, 0); return array($GLOBALS["w"]["row"]["error"], $GLOBALS["w"]["log"]); };
 		$copy = $change($words(1, 20));
 		$out["written"] = $tell($copy, "", "applied"); $out["other reason"] = $tell($copy, "trial", "pending", "Trial week.");
-		$out["told"] = $tell($copy, "trial", "pending", "own_words. And more."); $out["asked later"] = $tell($copy, "second_waits", "pending"); $out["own"] = $tell($change("Its own."), "", "applied"); $out["undone"] = $tell($copy, "", "undone");
+		$out["told"] = $tell($copy, "trial", "pending", "own_words. And more."); $out["asked later"] = $tell($copy, "second_waits", "pending"); $out["asked alone later"] = $tell($copy, "alone_waits", "pending"); $out["own"] = $tell($change("Its own."), "", "applied"); $out["undone"] = $tell($copy, "", "undone");
 		$w["config"] = array("read_titles" => array("The Port Opens")); $job["config"] = json_encode($w["config"]); $out["title"] = $tell($change("The port opens"), "", "applied"); $out["counted"] = $w["config"]["own_words_titles"];
 		$w["stored"] = array("The port opens"); $out["title published"] = ws_keeper_own_words_why($job, array("fields" => "[{\"name\":\"complete\",\"to\":true}]") + $change("", "form", "update"));');
 
@@ -378,7 +378,7 @@ function test_site_keeper_own_words_a_draft_says_so_on_its_card()
 	pg_assert_same(array($named, array(array('not_applied', 'draft', 20))), $out['written'] ?? $out);
 	pg_assert_same(array($named . ' Trial week.', array(array('not_applied', 'keeper_own_words', 20))), $out['other reason']);
 	pg_assert_same(array(array('', array()), array(7), ''), array($out['title'], $out['counted'], $out['title published']), 'a title is counted, never a reason to wait');
-	pg_assert_same(array(array('own_words. And more.', array()), array('', array()), array('', array()), array('', array())), array($out['told'], $out['asked later'], $out['own'], $out['undone']));
+	pg_assert_same(array(array('own_words. And more.', array()), array('', array()), array('', array()), array('', array()), array('', array())), array($out['told'], $out['asked later'], $out['asked alone later'], $out['own'], $out['undone']));
 }
 
 function test_site_keeper_own_words_is_asked_on_both_ways()
@@ -386,6 +386,7 @@ function test_site_keeper_own_words_is_asked_on_both_ways()
 	$held = pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why');
 	pg_assert_true(strpos($held, 'ws_keeper_facts_why(') < strpos($held, 'ws_keeper_own_words_why($job, $change)'));
 	pg_assert_true(strpos($held, 'ws_keeper_own_words_why($job, $change)') < strpos($held, "'second_seen'"), 'before the second check is paid for');
+	pg_assert_true(strpos($held, 'ws_keeper_own_words_why($job, $change)') < strpos($held, 'ws_keeper_news_alone_why($job, $change, $now)'), 'before a source is asked about alone');
 	pg_assert_contains('ws_keeper_own_words_refused($job, $state, $name, (array) $args)', pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'));
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 

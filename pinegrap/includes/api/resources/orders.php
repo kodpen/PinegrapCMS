@@ -174,10 +174,11 @@ function api_order_present($row, $items = null, $shipments = null) {
 			: (api_orders_tax_lines(array($row['id']))[(int)$row['id']]['order'] ?? array())),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
-		// another method or when the service named none.
+		// another method or when the service named none. transaction_id stays
+		// null for an order that never had one, a counter sale.
 		'payment' => array(
 			'method'         => $row['payment_method'],
-			'transaction_id' => pg_payment_unanswered_shown($row['transaction_id']),
+			'transaction_id' => ($row['transaction_id'] === null) ? null : pg_payment_unanswered_shown($row['transaction_id']),
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
 			// The driver that took the payment (stripe, iyzico, ...); '' for a
 			// gateway that is none and for an older order that does not say.

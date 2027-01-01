@@ -14,15 +14,16 @@ module: subscriptions_account
 - A running row held for a renewal's outcome (`next_charge_at` 0: pending, unclear, awaiting confirmation) offers no pause (customer, operator, API): the later paid report settles only an active/past_due row (`pg_subscription_renewal_is_held()`); paused, the renewal was lost and the resumed row never due again. A move is offered only when `pg_subscription_transition_allowed()` allows it.
 - Each form posts to `subscription_action.php` (POST only, form token, signed in) with `id`, `action`, `send_to` (the page's path, `pg_safe_redirect_path()`). Notices go to the `my_account` liveform.
 - `pg_subscription_customer_action($user_id, $id, $action, $return_url, $io)`: the row read by id is refused as `not_found` unless its `user_id` is the customer; moves go through `pg_subscription_store_move()` (shared with the operator's screen, `subscriptions-operator-screen.md`) and `pg_subscription_set_status($id, $to, 'customer', <status read>)`, which writes event `status_<to>` (and the cancel mail).
-- A move lost to a concurrent one answers `refused`: set_status refuses a row whose status is no longer the one the action was checked against, so a pause checked on an active row never lands on a row a failed renewal moved to past_due meanwhile (#5154).
+- A move lost to a concurrent one answers `refused`: set_status refuses a row whose status is no longer the one the action was checked against (#5154).
 - update_card, at its own service (another one now: `subscriptions-card-moves-service.md`): the driver's `update_card()` with `return_url` = the page and `order` = the first order (iyzico's card page sends its e-mail); only an https answer redirects, with event `card_update_opened`.
 
 ## How does cancel at period end work? (#3183: no proration)
 - Cancel moves the row to `cancelled` at once and keeps `next_charge_at`; a cancelled row is never due (`pg_subscription_renewal_due_sql()`), so nothing is charged again. The stored card is forgotten (`subscription_cancel`) unless another live row is charged to it (`subscriptions-iyzico-replaced-card.md`); a refusal is logged, the cancel stands.
-- `recurring_payment_job.php` runs `pg_subscription_cancelled_ends_run()` after the renewals: rows with `pg_subscription_cancelled_is_over()` (next_charge_at reached or 0, or cancelled while past_due: `retry_count` > 0) move to `ended`; `status_ended` after a cancel mails nothing.
+- `recurring_payment_job.php` runs `pg_subscription_cancelled_ends_run()` after the renewals: rows with `pg_subscription_cancelled_is_over()` (next_charge_at reached or 0, a skipped day reached (`subscriptions-skip-then-cancel.md`), or cancelled while past_due: `retry_count` > 0) move to `ended`; `status_ended` after a cancel mails nothing.
+- The question before a cancel says it ends when nothing paid is left (`pg_subscription_cancel_ends_now()`), else when the paid period ends.
 - Membership and folder days run out on their own; a folder without days closes with the subscription (`subscription-folder-access.md`).
 
-## Tested?
-- `tests/subscriptions_account_test.php` (stand-in io: ownership, moves, events, card, period end, forms).
+## Tests?
+- `tests/subscriptions_account_test.php`.
 
 Related: commerce/subscriptions.md, commerce/subscriptions-renewal.md, commerce/subscriptions-stripe.md, api/api-customer-subscriptions.md, commerce/subscriptions-decisions.md

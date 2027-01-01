@@ -107,6 +107,7 @@
 - campaign-profile-flow-switch.md: How e-mail campaign profiles become flows with no mail lost or sent twice (MA9a, #9077): one flow per chain, the switch moment, campaigns already waiting, followers drained, the owner [decision: decisions-made-product-487.md]
 - campaign-profile-overview.md: Start file of e-mail campaign profiles turned into flows (MA9, #9077): the decisions that bind it and which file holds each part [decision: here]
 - campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs [decision: here]
+- campaign-profile-seven-actions.md: The seven automatic e-mail profiles (left cart, due review, ordered product, ending credit or access, subscription price or change) as flows: start, days, what stays, the second conversion [decision: here]
 - campaign-profile-start-by-action.md: A new campaign profile starts as a notice (at once, Transactional) or a follow-up (1 day after, Commercial) by its action (#20193); the Site health hint Late Notices lists old ones
 - campaign-profile-switch-hunt.md: Bug hunt of switching e-mail campaign profiles to flows (campaign_profile_switch.php, job tick, followers, bell, 2026-12-18, #16313): four faults fixed, what read clean, what was left
 - campaign-profile-switch-mark.md: The mark of campaign profiles turned into flows is a config_text row, so a restored database is converted again; when the update marks anew, what an earlier beta's file still says [decision: here]
@@ -308,6 +309,7 @@
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
 - form-welcome-mail-at-confirmation.md: What a press on the double opt-in link mails: the commercial "joined a contact group" mail of the account or membership, and the form's own commercial "custom form submitted" mail
+- former-address-followed.md: A personal data request follows the addresses and numbers the person had before a change, read from the audit trail - what is taken there, what is counted, what waits for a tick [decision: here]
 - function-file-every-path.md: A function's file is loaded on every path that calls it: where the load stands, what a load in a branch does to the other branch, and the faults mended on 2026-12-26 with who met them
 - function-file-reader.md: How the test reads that a function's file is loaded on every path that calls it: one strict pass over the product, what it follows, what gets a require_once instead, its cost
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it
@@ -413,6 +415,7 @@
 - member-moves-shared-address.md: Which contacts take the new address when a signed-in member changes it on Email Preferences while a family shares the old one: their own, not the relatives'; a member without a name; waiting campaigns
 - member-registration-hunt.md: Bug hunt of the public sign-up (registration entrance, registration confirmation, confirm_email_address.php), 2026-12-15: the confirmation screens fixed, what read clean, what was left
 - membership-day-in-get-file.md: Which calendar day ends a membership or private access in get_file.php (site zone set before USER_MEMBER) and in the recurring job (the calendar day before)
+- merged-contact-bookings.md: A booking made with the address of a contact that was merged away belongs to the contact that stays: whose it is, the limits, who asks, the personal data request, speed (#24045) [decision: here]
 - merged-contact-followed.md: A personal data request with the address of a contact that was merged away follows the merge to the contact that was kept; what is taken with the same name and with another, how long it lasts, speed [decision: here]
 - message-carried-values.md: Values a liveform message carries (records, panel input, service and database texts) go in through h(); the connect flash, upload values, logs and PHP-escaped warnings
 - message-file-readers.md: Who opens a file sent with a message (comment) on a submitted form's record: whoever the page shows that message; the function that answers and what it asks

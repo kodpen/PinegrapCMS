@@ -73,7 +73,7 @@ function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
         return implode(', ', array_unique(array_map('intval', $ids)));
     };
     $gives = !$charges ? array() : array_column((array) db_items("SELECT products.id, COALESCE(products.membership_renewal, 0) AS membership,
-            CASE WHEN (products.grant_private_access = 1) AND (products.private_days > 0) AND (folder.folder_access_control_type = 'private')
+            CASE WHEN (products.grant_private_access = 1) AND (folder.folder_access_control_type = 'private')
                 THEN products.private_folder ELSE 0 END AS folder
         FROM products
         LEFT JOIN folder ON folder.folder_id = products.private_folder
@@ -88,6 +88,7 @@ function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
         return array();
     }
 
+    $gave = pg_subscription_skip_ends_gave(array_keys($charges));
     $trees = array();
 
     foreach ($gives as $given) {
@@ -125,6 +126,13 @@ function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
         $folder = (int) $given['folder'];
         $found = array();
 
+        // Changed since: what none of its charges gave yet is another
+        // purchase's, and no gap of this subscription.
+        if (isset($gave[$id])) {
+            $folder = in_array($folder, $gave[$id]['folders'], true) ? $folder : 0;
+            $given['membership'] = $gave[$id]['membership'] ? $given['membership'] : 0;
+        }
+
         if ($folder > 0) {
             $opened = pg_subscription_skip_ends_opened($renewals[$charge['user']] ?? array(), $id, $charge['day'], $trees[$folder]);
             $found['access'] = pg_subscription_skip_ends_access(array_intersect_key($rights[$charge['user']] ?? array(), array_flip($trees[$folder])), $folder, $opened);
@@ -144,6 +152,46 @@ function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
     }
 
     return $ends;
+}
+
+/**
+ * What the subscriptions that were changed have given so far, by the products
+ * they were charged with: the change itself gives nothing before its charge.
+ *
+ * @param int[] $ids
+ * @return array[] by subscription id: folders (int[]) and membership (bool);
+ *                 a subscription that was never changed is not in it
+ */
+function pg_subscription_skip_ends_gave(array $ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
+    $gave = array();
+
+    if (!pg_subscription_line_ready()) {
+        return $gave;
+    }
+
+    $changed = "(s.id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (s.quantity IS NOT NULL)";
+
+    foreach ((array) db_items("SELECT charged.id, COALESCE(products.membership_renewal, 0) AS membership,
+            CASE WHEN products.grant_private_access = 1 THEN products.private_folder ELSE 0 END AS folder
+        FROM (SELECT s.id, oi.product_id
+                FROM subscriptions AS s
+                LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+                WHERE " . $changed . "
+            UNION SELECT s.id, oi.product_id
+                FROM subscriptions AS s
+                INNER JOIN subscription_events AS e ON (e.subscription_id = s.id) AND (e.kind = 'renewed') AND (e.order_id > 0)
+                INNER JOIN order_items AS oi ON oi.order_id = e.order_id
+                WHERE " . $changed . ") AS charged
+        LEFT JOIN products ON products.id = charged.product_id") as $row) {
+        $id = (int) $row['id'];
+        $gave[$id]['folders'][] = (int) $row['folder'];
+        $gave[$id]['membership'] = !empty($gave[$id]['membership']) || ((int) $row['membership'] > 0);
+    }
+
+    return $gave;
 }
 
 /**

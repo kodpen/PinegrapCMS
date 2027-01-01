@@ -730,7 +730,7 @@ function ws_assist_tools($types, $changes = null)
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
-            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.' . $money),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers, field answers, as a JSON object of field name => answer.' . $money),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
@@ -965,10 +965,26 @@ function ws_assist_proposed_count($job_id, $status = '')
 }
 
 /**
+ * Whether a line of a job's log is what its approvals are counted from
+ * (ws_assist_approvals_of()): a yes, a no, or what starts the approvals of a
+ * change again. Their number is bounded by the job's changes and the people
+ * its box names. Pure.
+ *
+ * @param array $line
+ * @return bool
+ */
+function ws_assist_log_decides($line)
+{
+    return in_array((string) ($line['kind'] ?? ''), array('approved', 'declined'), true)
+        || (((string) ($line['kind'] ?? '') === 'not_applied') && !empty($line['values']['waits']));
+}
+
+/**
  * A job's log with one line more. Past WS_ASSIST_LOG_LINES lines or
  * WS_ASSIST_LOG_BYTES the oldest record_read, looked and skipped lines of finished
  * items fold into one line with their count; the oldest line goes when
- * nothing folds. Pure.
+ * nothing folds. The approvals and refusals are neither counted nor taken
+ * away (ws_assist_log_decides()). Pure.
  *
  * @param array  $log    the lines so far
  * @param string $kind
@@ -986,7 +1002,13 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
     $log[] = array('t' => (int) $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => (int) $tokens, 'item' => (int) $item)
         + (((int) $advisor > 0) ? array('advisor' => (int) $advisor) : array());
 
-    while ((count($log) > WS_ASSIST_LOG_LINES) || (strlen((string) json_encode($log, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)) > WS_ASSIST_LOG_BYTES)) {
+    $work = function ($log) {
+        return array_filter($log, function ($line) {
+            return !ws_assist_log_decides($line);
+        });
+    };
+
+    while ((count($left = $work($log)) > WS_ASSIST_LOG_LINES) || (strlen((string) json_encode(array_values($left), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)) > WS_ASSIST_LOG_BYTES)) {
         $folded = null;
         $fold = null;
 
@@ -999,7 +1021,7 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
         }
 
         if ($fold === null) {
-            array_shift($log);
+            array_splice($log, (int) key($left), 1);
             continue;
         }
 
@@ -1580,7 +1602,8 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     }
 
     // Past its limits the log folds: the rare case read and written whole.
-    $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"));
+    $text = (string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
+    $lines = ws_assist_log_lines($text);
     $last = array_pop($lines);
     $open = array_map('intval', (array) db_values("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job_id . "' AND status IN ('queued', 'running')"));
     $spent = array();
@@ -1594,7 +1617,13 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     $lines = ws_assist_record_item_tokens($lines, $spent);
     $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open, (int) ($last['advisor'] ?? 0));
 
-    db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ?", array(implode('', array_map('ws_assist_log_line', $lines)), (int) $job_id));
+    $folded = implode('', array_map('ws_assist_log_line', $lines));
+
+    // Only over the text it was made from: a line another request added
+    // meanwhile stays, and the next line folds the log.
+    if ($folded !== $text) {
+        db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ? AND log = ?", array($folded, (int) $job_id, $text));
+    }
 }
 
 /**
@@ -3026,6 +3055,13 @@ function ws_assist_answered($row, $text, $logged = 0)
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job || ((string) $job['status'] !== 'running')) {
+        // Stopped while it worked: what it brought after a refusal goes with
+        // it all the same.
+        if ($job && ((string) $job['status'] === 'stopped')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+            ws_assist_decide_refused_aside($job);
+        }
+
         return;
     }
 
@@ -3466,6 +3502,10 @@ function ws_assist_job_settle($job_id)
         $job = ws_assist_job($job_id);
     }
 
+    // "Apply none": a proposal made after a refusal falls with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    ws_assist_decide_refused_aside($job);
+
     // The job's own request decides whether it failed; an answer or a reply
     // on the card (a message of its own) does not.
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0'
@@ -3516,6 +3556,11 @@ function ws_assist_job_settle($job_id)
             if ($chosen && $began) {
                 ws_assist_deciders_tell(ws_assist_job((int) $job['id']));
             }
+        }
+
+        // What "Apply none" held for a question or the work is written now.
+        if (ws_assist_decide_release((int) $job['id'])) {
+            return in_array((string) (ws_assist_job((int) $job['id'])['status'] ?? ''), array('done', 'failed'), true);
         }
 
         return false;

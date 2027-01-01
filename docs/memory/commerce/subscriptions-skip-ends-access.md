@@ -13,12 +13,16 @@ module: subscription_skip_ends
 ## Where does it stand?
 - The question: `pg_subscription_skip_question()` (My Account), `pg_subscription_skip_shop_question()` (Subscriptions screen, the card of an assistant's proposal). The API's dry run gives no text, so nothing there.
 - Beside the new date while the skip stands and the subscription is active or its payment is due: My Account's "Next charge" and the Subscriptions screen's (`pg_subscription_skip_ends_beside()`).
-- No other move pushes the next charge past the end: a resume returns to the series' own date, a change of the goods keeps it, and no screen types a date.
+- A change of the goods keeps the next charge, and no screen types a date. A resume after the access ended leaves a gap up to the next date of the series too; nothing says so yet (issue #24089).
 
 ## When is nothing said?
 - The access or membership lasts to the day of the charge or longer: another purchase, a right without an end, an edit right, a right on a folder above, a lifetime membership. The rule is the one of the access mails, read for many rows at once through `pg_order_access_folder_given()`.
 - Another running subscription, or a recurring profile at the payment service, renews the same in time. One charged after the end but before this one leaves a gap up to its own day.
-- A folder that is not private, a staff account, a product that gives no days.
+- A folder that is not private, a staff account, a product that gives nothing.
+- After a change of product: what no charge of the subscription gave yet. Before #24083 the end of an old purchase was named as "the access that comes with this subscription".
+
+## And when the product was changed before the skip?
+- The product renewed now opens the access again, by days or without an end; what ends is what the charges so far gave (`pg_subscription_skip_ends_gave()`, asked for changed subscriptions alone). Before #24083 a change to a product without days said nothing of the gap.
 
 ## What does "Skip or change for a product" say?
 - How many customers have such an end, and that the shop tells them; the finished run's list has the sentence in each one's Details. Two subscriptions of one customer do not renew for each other there, as both are skipped (`$together`).
