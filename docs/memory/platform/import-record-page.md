@@ -15,6 +15,10 @@ module: importers
 - None is left out for the order's sake: a post kept off every page today still gets its comments and its redirect on the first of them.
 - Comments are drawn for a page's first record view: a page whose first view is another form's takes none.
 
+## Under which page does the record's name stand?
+- A designed page answers for its records' names itself (`/article/<name>`). A classic Form Item View page does not: the name stands under the first public classic list that opens it (`/blog/<name>`), as in the API's record address; with no such list the redirect takes `?r=<code>` (`pg_import_item_named_page()`).
+- Before #24209 every old article address of a classic site led to `/blog-post/<name>`, a 404.
+
 ## And a product's old address?
 - `pg_import_product_page()`: a designed page with the Catalog Detail widget, else a `catalog detail` page; one a visitor may open first, no draft, bin or archive.
 

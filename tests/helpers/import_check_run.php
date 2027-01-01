@@ -96,11 +96,13 @@ function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); retur
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function escape_like($value) { return addcslashes((string) $value, '\\%_'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return ($column === null) && ((int) db_value("SELECT COUNT(*) FROM sqlite_master WHERE name = '" . $table . "'") > 0); }
 function pg_basename($path) { return basename($path); }
 function pg_coll_field_kinds($page_id) { return array(); }
 function pg_sanitize_rich_text($html, $profile = '') { return $html; }
+function prepare_rich_text_editor_content_for_input($html) { return str_replace('src="/', 'src="{path}', $html); }
 function pg_comment_replies_ready() { return false; }
 function pg_comment_announce_ready() { return false; }
 function pg_comment_refresh_record_info($page_id, $item_type, $item_id) {}

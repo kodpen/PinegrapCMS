@@ -235,7 +235,9 @@ function pg_import_redirect_destination($kind, $id)
             return lang('The form has no page that shows its records.');
         }
 
-        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page['page_name'], $record['reference_code'], $record['address_name'], pg_sw_record_named_on_page($page['page_id'], $record['page_id']), defined('PATH') ? PATH : '/'));
+        $named = (trim((string) $record['address_name']) !== '') ? pg_import_item_named_page($page, $record['page_id']) : '';
+
+        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url(($named !== '') ? $named : $page['page_name'], $record['reference_code'], $record['address_name'], $named !== '', defined('PATH') ? PATH : '/'));
     }
 
     return '';

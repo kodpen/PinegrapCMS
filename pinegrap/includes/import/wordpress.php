@@ -106,8 +106,9 @@ function pg_import_wp_time($gmt, $local, $zone = '')
 /**
  * Shortcodes of the fixed list handled; every other one stays as text. A
  * caption keeps what it wraps (the image and its text), an embed becomes its
- * address as a link, a gallery goes: its pictures are the post's
- * attachments. Pure.
+ * address as a link, as does an address that stands alone on a line, in a
+ * paragraph or in the editor's embed block (WordPress shows its player
+ * there), a gallery goes: its pictures are the post's attachments. Pure.
  *
  * @param string $html
  * @return string
@@ -118,15 +119,23 @@ function pg_import_wp_shortcodes($html)
 
     $html = preg_replace('/\[caption\b[^\]]*\](.*?)\[\/caption\]/is', '$1', $html);
 
-    $html = preg_replace_callback('/\[embed\b[^\]]*\](.*?)\[\/embed\]/is', function ($match) {
+    $link = function ($address) {
+        $url = htmlspecialchars(html_entity_decode($address, ENT_QUOTES | ENT_HTML5, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+
+        return '<a href="' . $url . '">' . $url . '</a>';
+    };
+
+    $html = preg_replace_callback('/\[embed\b[^\]]*\](.*?)\[\/embed\]/is', function ($match) use ($link) {
         $url = trim(strip_tags($match[1]));
 
-        if (preg_match('#^https?://#i', $url) !== 1) {
-            return '';
-        }
-
-        return '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '</a>';
+        return (preg_match('#^https?://#i', $url) === 1) ? $link($url) : '';
     }, $html);
+
+    foreach (array('#^([ \t]*)(https?://[^\s<>"]+)([ \t\r]*)$#im', '#(<(?:p|div class="wp-block-embed__wrapper")(?:\s[^>]*)?>\s*)(https?://[^\s<>"]+)(\s*</(?:p|div)>)#i') as $alone) {
+        $html = preg_replace_callback($alone, function ($match) use ($link) {
+            return $match[1] . $link($match[2]) . $match[3];
+        }, $html);
+    }
 
     $html = preg_replace('/\[gallery\b[^\]]*\]/i', '', $html);
 
@@ -364,7 +373,8 @@ function pg_import_wp_site($file)
                 }
             }
 
-            $reader->next();
+            // Not next(): the loop's read() would step over an author that
+            // follows without a line break between them.
         }
     }
 

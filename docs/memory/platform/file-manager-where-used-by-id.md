@@ -10,5 +10,9 @@ description: "Where used" counts form, comment and contact attachments by file i
 - Unlike the name sources, a record the viewer may not open is left out, row and count both (`pg_explorer_file_usage_bound_group()`): forms `pg_explorer_file_usage_form_open()` (role <= 2, or `manage_forms` and `check_edit_access()` of the form page's folder), comments `check_edit_access()` of the page's folder, contacts `validate_contacts_access($user, true)` and `validate_contact_access()`. Up to 200 newest rows are read, then filtered, then capped at 40.
 - Edit Submitted Form reads the attachment's state with `pg_submitted_form_attachment_state()` (`includes/forms/submitted_form_form.php`): in the bin (parked `pgbin_<id>_` name, shown without it, or a folder in the bin) it warns under the link; with the files row gone it says the file was deleted instead of an empty box.
 
+## And the text of a record?
+- The same group lists a record whose rich text (`form_data.type` = `html`) names the file: an article's picture or a link to a PDF (`pg_explorer_file_usage_record_text_where()`). Other fields are not searched, as they show no picture. About 0.4 s over 0.2 million long rows (MariaDB, 2027-01-01).
+- Before #24209 a picture that stood in articles alone answered that nothing points to it, and a rename did not offer to keep its old address.
+
 ## Where are the tests?
 - `tests/file_usage_bound_records_test.php`: the groups, the access limit, the items, the source pins and the attachment state.

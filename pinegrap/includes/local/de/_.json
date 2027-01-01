@@ -3399,6 +3399,7 @@
     "{var:1} takes one of {var:2}, or nothing for a product that has the right of withdrawal.": "{var:1} nimmt einen Wert von {var:2} oder nichts für ein Produkt mit Widerrufsrecht.",
     "{var:1} takes one option of an attribute, unless a product can have several of it, and at most {var:2} attributes.": "{var:1} nimmt eine Option eines Attributs, außer ein Produkt kann mehrere davon haben, und höchstens {var:2} Attribute.",
     "{var:1} takes plain text, not HTML such as {var:2}: visitors would read the tags as code. Write it without tags; a link can only be its bare address.": "{var:1} nimmt reinen Text, kein HTML wie {var:2}: Besucher würden die Tags als Code lesen. Schreiben Sie es ohne Tags; ein Link kann nur seine reine Adresse sein.",
+    "{var:1} takes plain text, so the pictures of the post ({var:2}) are not in it.": "{var:1} nimmt nur reinen Text auf, daher sind die Bilder des Beitrags ({var:2}) nicht darin.",
     "{var:1} takes the file name of each picture with its text, at most {var:2} characters.": "{var:1} nimmt den Dateinamen jedes Bildes mit seinem Text, höchstens {var:2} Zeichen.",
     "{var:1} takes the id of a picture already on the site, not an address or a name.": "{var:1} nimmt die ID eines bereits auf der Website liegenden Bildes, keine Adresse und keinen Namen.",
     "{var:1} takes the job once the job before it ends; the box waits for it.": "{var:1} übernimmt den Auftrag, sobald der vorherige endet; der Baustein wartet darauf.",
