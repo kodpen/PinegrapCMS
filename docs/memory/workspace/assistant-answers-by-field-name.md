@@ -19,9 +19,10 @@ description: propose_change on a form record by the form's own field name: where
 ## Which name is whose?
 - A field the record itself takes (complete, answers, files, form_id…) keeps its meaning, also where the form has a field of that name: that one is reached through `answers`.
 - Else the form's field by its whole name, then in another letter case, then by what stands after the last dot ("form.body"). Two fields that fit are refused, never chosen between. A label is no name.
+- In a Site keeper's run, on a record that exists, only the fields the run may set are looked at; any other name goes on into `answers` as it was written and is refused there (`site-keeper-shown.md`).
 
 ## What is refused, and how?
-- Each refusal says the right form (`field answers, value a JSON object`), never "a person changes it": a name that is no field of the form, a name that fits two, one field with two values (beside `answers` too), no value at all.
+- Each refusal says the right form (`field answers, value a JSON object`): a name that is no field of the form (told here outside a keeper's run), a name that fits two, one field with two values (beside `answers` too), no value at all.
 - An empty text is a value and empties the field; a value that is itself JSON stays the text it is.
 
 ## Two calls for one record?

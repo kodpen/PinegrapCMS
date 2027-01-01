@@ -40,7 +40,9 @@ function ws_ai_form_answers_call($row, $state, $name, $args)
     if (empty($args['chain'])) {
         $form_id = ws_ai_form_answers_form($row, $state, $args, array());
 
-        return ($form_id > 0) ? ws_ai_form_answers_put($args, ws_ai_form_answers_own($args), ws_ai_form_answers_names($form_id), ws_ai_form_answers_before($state, $args)) : $as_is;
+        $given = ($form_id > 0) ? ws_ai_form_answers_given($row, $args) : null;
+
+        return ($form_id > 0) ? ws_ai_form_answers_put($args, ws_ai_form_answers_own($args), $given ?? ws_ai_form_answers_names($form_id), ws_ai_form_answers_before($state, $args), false, $given !== null) : $as_is;
     }
 
     $steps = is_string($args['chain']) ? json_decode($args['chain'], true) : $args['chain'];
@@ -55,7 +57,8 @@ function ws_ai_form_answers_call($row, $state, $name, $args)
             continue;
         }
 
-        $put = ws_ai_form_answers_put($step, ws_ai_form_answers_own($step), ws_ai_form_answers_names($form_id), array(), true);
+        $given = ws_ai_form_answers_given($row, $step);
+        $put = ws_ai_form_answers_put($step, ws_ai_form_answers_own($step), $given ?? ws_ai_form_answers_names($form_id), array(), true, $given !== null);
 
         if ($put['error'] !== '') {
             $errors[] = 'chain[' . $index . ']: ' . $put['error'];
@@ -211,6 +214,34 @@ function ws_ai_form_answers_names($form_id)
 }
 
 /**
+ * The fields of a record the Site keeper's run may answer, which a written
+ * name is laid against there: every other name goes on as it was written, to
+ * be refused by one answer (ws_keeper_field_refused()). Null for any other
+ * run and for a new record.
+ *
+ * @param array $row
+ * @param array $change
+ * @return string[]|null
+ */
+function ws_ai_form_answers_given($row, $change)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) <= 0) || (ws_ai_form_answers_word($change, 'action', 'update') !== 'update')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job || !ws_keeper_job_is($job)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
+
+    return ws_keeper_settable((int) (is_scalar($change['id'] ?? null) ? $change['id'] : 0), 'answers', (string) ($job['node_id'] ?? ''));
+}
+
+/**
  * The fields of the form a written name fits: by its whole name, else in
  * another letter case, else by what stands after its last dot. Pure.
  *
@@ -273,9 +304,10 @@ function ws_ai_form_answers_object($value)
  * @param string[] $names  ws_ai_form_answers_names()
  * @param array    $before answers proposed earlier, added where answers is not sent
  * @param bool     $step   a step of a chain, which is read by fields alone
+ * @param bool     $later  a name that fits no field is refused by a later check
  * @return array args, error
  */
-function ws_ai_form_answers_put($args, $own, $names, $before = array(), $step = false)
+function ws_ai_form_answers_put($args, $own, $names, $before = array(), $step = false, $later = false)
 {
     $as_is = array('args' => $args, 'error' => '');
     $blank = array(null, '', '{}', '[]', 'null', array());
@@ -319,7 +351,7 @@ function ws_ai_form_answers_put($args, $own, $names, $before = array(), $step = 
             // A step's one field without a value sets nothing, as ever.
             $rest += ($came || !$step) ? array($name => $value) : array();
         } else {
-            $fit = ws_ai_form_answers_named($name, $names);
+            $fit = ws_ai_form_answers_named($name, $names) ?: ($later ? array(trim($name)) : array());
             $told = '"' . mb_substr(trim($name), 0, 100) . '"';
 
             if (count($fit) !== 1) {

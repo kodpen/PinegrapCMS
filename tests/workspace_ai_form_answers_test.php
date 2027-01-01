@@ -175,11 +175,14 @@ function _ai_form_answers_site()
 	$made = true;
 	$source = '';
 
-	foreach (array('ws_ai_form_answers_call', 'ws_ai_form_answers_form', 'ws_ai_form_answers_names') as $name) {
+	foreach (array('ws_ai_form_answers_call', 'ws_ai_form_answers_form', 'ws_ai_form_answers_names', 'ws_ai_form_answers_given') as $name) {
 		$source .= preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_source($name)) . "\n";
 	}
 
-	eval('namespace PgFormAnswersTest; class S { public static $asked = array(); } ' . $source . '
+	eval('namespace PgFormAnswersTest; class S { public static $asked = array(), $given = array("body"); } ' . $source . '
+		function ws_assist_job($id) { return array("id" => $id, "actor_id" => ((int) $id === 5) ? 77 : 1); }
+		function ws_keeper_job_is($job) { return $job["actor_id"] === 77; }
+		function ws_keeper_settable() { return S::$given; }
 		function db_value($sql) { S::$asked[] = $sql; return preg_match("/FROM forms WHERE id = \'(\d+)\'/", $sql, $of) ? (array(8 => 7, 9 => 9)[(int) $of[1]] ?? null) : null; }
 		function db_values($sql) { return (strpos($sql, "page_id = \'7\'") !== false) ? array("body", "note") : array("body"); }
 		function ws_change_viewer_for_id($id) { return ((int) $id === 1) ? array("id" => 1, "role" => 2) : null; }
@@ -274,12 +277,15 @@ function test_ai_form_answers_the_keeper_is_asked_the_same()
 }
 
 // The gate of a keeper's run reads the arguments before the tool runs: of one
-// change and of a chain's steps it finds answers, and refuses as it does.
+// change and of a chain's steps it finds answers. A name it refuses is
+// answered alike however it is written, with the names the run may set.
 function test_ai_form_answers_the_keepers_gate_reads_answers()
 {
 	if (!class_exists('PgFormAnswersGateTest\S', false)) {
 		eval('namespace PgFormAnswersGateTest; class S { public static $read = array(); } '
-			. preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_text('includes/workspace/site_keeper_proof.php', 'ws_keeper_unread_refused')) . '
+			. preg_replace('/^\s*require_once\([^\n]*\n/m', '', pg_test_function_text('includes/workspace/site_keeper_proof.php', 'ws_keeper_unread_refused')
+				. "\n" . pg_test_function_text('includes/workspace/site_keeper_shown.php', 'ws_keeper_field_refused')) . '
+			function ws_keeper_settable() { return \PgFormAnswersTest\S::$given; }
 			function ws_keeper_design_change() { return null; }
 			function ws_keeper_words_change() { return null; }
 			function ws_keeper_run_kept() { return array("opened" => array("form:8")); }
@@ -291,7 +297,7 @@ function test_ai_form_answers_the_keepers_gate_reads_answers()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
 	$gate = function ($args) {
 		\PgFormAnswersGateTest\S::$read = array();
-		$refused = \PgFormAnswersGateTest\ws_keeper_unread_refused(array('id' => 4), array(), 'propose_change', _ai_form_answers_call($args)['args']);
+		$refused = \PgFormAnswersGateTest\ws_keeper_unread_refused(array('id' => 4), array(), 'propose_change', _ai_form_answers_call($args, array('seen' => array('form:8')), array('requested_by' => 1, 'assist_job_id' => 5))['args']);
 
 		return array($refused, array_map(function ($fields) {
 			$answers = $fields['answers'] ?? null;
@@ -303,12 +309,46 @@ function test_ai_form_answers_the_keepers_gate_reads_answers()
 	$chain = function ($name) use ($change) {
 		return array('action' => 'chain', 'chain' => json_encode(array($change + array('field' => 'body', 'value' => 'x'), $change + array('fields' => array($name => 'y')))));
 	};
-	$not_given = 'Refused: "note" is not given to you, so you would replace words you did not read. A person changes it: leave it out, or hand the matter over.';
+	$not_given = 'Refused: there is no field named "note" that you can set here. Those you can set are: body. Use one of them, leave it out, or hand the matter over.';
 
 	pg_assert_same(array('', array(array('body' => 'x'))), $gate($change + array('field' => 'body', 'value' => 'x')));
 	pg_assert_same(array('', array(array('body' => 'x'), array('body' => 'y'))), $gate($chain('body')), 'each step of a chain');
-	pg_assert_same(array($not_given, array(array('note' => 'x'))), $gate($change + array('field' => 'note', 'value' => 'x')));
-	pg_assert_same(array($not_given, array(array('body' => 'x'), array('note' => 'y'))), $gate($chain('note')));
+	pg_assert_same(array($not_given, array()), $gate($change + array('field' => 'note', 'value' => 'x')));
+	pg_assert_same(array($not_given, array(array('body' => 'x'))), $gate($chain('note')));
+
+	// "note" is on the form and not given; "nope" is on no form.
+	$answer = function ($args) use ($gate) {
+		$put = _ai_form_answers_call($args, array('seen' => array('form:8')), array('requested_by' => 1, 'assist_job_id' => 5));
+
+		return ($put['error'] !== '') ? $put['error'] : $gate($args)[0];
+	};
+
+	foreach (array(
+		'field'               => function ($name) { return array('field' => $name, 'value' => 'x'); },
+		'another letter case' => function ($name) { return array('field' => strtoupper($name), 'value' => 'x'); },
+		'after a dot'         => function ($name) { return array('field' => 'form.' . $name, 'value' => 'x'); },
+		'fields'              => function ($name) { return array('fields' => json_encode(array('body' => 'x', $name => 'y'))); },
+		'value'               => function ($name) { return array('value' => array($name => 'y')); },
+		'answers'             => function ($name) { return array('field' => 'answers', 'value' => json_encode(array($name => 'y'))); },
+		'answers beside it'   => function ($name) { return array('fields' => array('answers' => array('body' => 'x'), $name => 'y')); },
+		'files'               => function ($name) { return array('fields' => array('files' => array($name => 'a.png'))); },
+		'given twice'         => function ($name) { return array('fields' => array('answers' => array($name => 'x'), $name => 'y')); },
+		'no value'            => function ($name) { return array('field' => $name); },
+		'a step'              => function ($name) use ($change) { return array('chain' => array($change + array('fields' => array('body' => 'x')), $change + array('field' => $name, 'value' => 'y'))); },
+		'a step with answers' => function ($name) use ($change) { return array('chain' => array($change + array('fields' => array('answers' => array($name => 'y'))))); },
+	) as $way => $args) {
+		$told = $answer($args('note') + $change);
+		pg_assert_true($told !== '', $way);
+		pg_assert_same(str_replace(array('note', 'NOTE'), array('nope', 'NOPE'), $told), $answer($args('nope') + $change), $way);
+		pg_assert_same(false, strpos($told, 'of this form'), $way);
+	}
+
+	// Of two that differ by letter case the one given is meant.
+	\PgFormAnswersTest\S::$given = array('Body');
+	pg_assert_same('', $answer($change + array('field' => 'BODY', 'value' => 'x')));
+	\PgFormAnswersTest\S::$given = array('Body', 'body');
+	pg_assert_contains('fits more than one field', $answer($change + array('field' => 'BODY', 'value' => 'x')));
+	\PgFormAnswersTest\S::$given = array('body');
 
 	// And it stands behind the doors: in the tool of a job they lead to.
 	$job = pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run');
