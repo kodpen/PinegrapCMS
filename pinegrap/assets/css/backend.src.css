@@ -50533,11 +50533,11 @@ button.pg-var-chip:focus-visible {
   container: pg-order-box / inline-size;
 }
 .pg-line-list {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 8rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem minmax(8rem, max-content);
   margin: 20px 0 0;
 }
 .pg-line-list-ship {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 12rem 8rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem 12rem minmax(8rem, max-content);
 }
 .pg-line-list:first-child {
   margin-top: 0;

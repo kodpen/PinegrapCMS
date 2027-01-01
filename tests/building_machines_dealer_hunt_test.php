@@ -127,3 +127,17 @@ function test_building_machines_dealer_largest_price_is_named()
 		pg_assert_same(0, preg_match("/is too large\\.', 'vars' => array\\((lang\\('(Unit Price|Price|Compare-at Price|Extra Shipping Cost)'\\)|\\\$columns)/", $source), $file);
 	}
 }
+
+// A line of 7.488.000.000,00 was wider than its column and ran over the edge
+// of the card on a wide screen.
+function test_building_machines_dealer_order_line_total_inside_the_card()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	preg_match_all('/--pg-line-cols: ([^;]+);/', $source, $columns);
+	pg_assert_true(count($columns[1]) > 0);
+
+	foreach ($columns[1] as $one) {
+		pg_assert_contains(' minmax(8rem, max-content)', $one, 'the last column grows with its total');
+	}
+}
