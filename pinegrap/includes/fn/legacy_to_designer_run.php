@@ -1282,6 +1282,9 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     if (!$pages) return $state;
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_share_buttons.php');
+    // The design's own, which its pages are drawn with from now on.
+    $position = (string)db_value("SELECT social_networking_position FROM style WHERE style_id = '" . $design_id . "'");
     // Drawn by the design's layout type override (a set's written first).
     $names = array_map(function ($page) { return (string)$page['page_name']; }, $pages);
     foreach (pg_ltd_type_targets($names, pg_layout_style_override($design_id)) as $page_id => $read) {
@@ -1314,10 +1317,11 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
         }
         $count = 0;
         $ref = pg_di_mk('shared_ref', array('sharedId' => (int)$w['id'], 'sharedName' => (string)$w['name']));
-        // With the RSS icon the classic page prints after its System region.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+        // With the share buttons and the RSS icon the classic page prints
+        // around its System region.
         $type = (string)($facts['type'] ?? '');
-        $new_tree = pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, pg_page_feed_icon_nodes($type));
+        $around = pg_page_type_around($type, $position);
+        $new_tree = pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, $around['after'], $around['before']);
         if ($count === 0) continue;
         $page['tree_json'] = pg_designer_tree_encode($new_tree);
         $saved = pg_ltd_save_page($design_id, $page, $user);
