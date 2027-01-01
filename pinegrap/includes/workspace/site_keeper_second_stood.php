@@ -90,7 +90,7 @@ function ws_keeper_stood_apart($texts, &$read)
  *
  * @param string $value
  * @return array[]|null mark (its tags and words, letter for letter but for the
- *                      space between), text, run (the number of its paragraph),
+ *                      space between), text, first (its first sentence), run (the number of its paragraph),
  *                      head (is it a heading), heads (level => the place of
  *                      each heading it stands under); null where it cannot be read
  */
@@ -119,7 +119,7 @@ function ws_keeper_stood_units($value)
         $whole = ($level > 0) || !ws_keeper_stood_apart($texts, $read);
 
         foreach ($whole ? array(implode(' ', $texts)) : $texts as $text) {
-            $units[] = array('mark' => md5(serialize(array(array_column($around, 'raw'), $whole, $whole ? $texts : $text))), 'text' => $text, 'run' => $number, 'head' => $level > 0, 'heads' => $heads);
+            $units[] = array('mark' => md5(serialize(array(array_column($around, 'raw'), $whole, $whole ? $texts : $text))), 'text' => $text, 'first' => $whole ? $texts[0] : $text, 'run' => $number, 'head' => $level > 0, 'heads' => $heads);
         }
 
         if ($level > 0) {
@@ -206,39 +206,61 @@ function ws_keeper_stood_matched($was, $is)
 }
 
 /**
- * Does something new stand right before a sentence? A new sentence in its
- * paragraph, or a new paragraph as a whole. Not a sentence added to the end of
- * the old paragraph before it, not what stands before a heading, and not a
- * paragraph before the first old one of the text. Pure.
+ * The words of a text that may name what it is about: those of five letters
+ * or more, by their first five, so that "Yılmaz'ın" and "değirmenimiz" are
+ * "Yılmaz" and "Değirmen". A number is none. Pure.
+ *
+ * @param string $text
+ * @param int    $skip how many words at its beginning do not count
+ * @return string[]
+ */
+function ws_keeper_stood_names($text, $skip = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $read = true;
+    $names = array();
+
+    foreach (array_slice((array) ws_change_field_words(ws_keeper_try_plain($text, $read)), $skip) as $word) {
+        $names = array_merge($names, ws_keeper_reading('match', '/\A\p{L}{5}(?=\p{L}*\z)/u', $word, $read));
+    }
+
+    return $read ? $names : array();
+}
+
+/**
+ * Does something new stand right before a sentence, in its paragraph or at the
+ * end of the one before? A heading between the two breaks that. The first old
+ * sentence of the text alone may have new paragraphs before it, where it shares
+ * a word with the title. Its own first word does not count: "Their" and "These"
+ * open a sentence about somebody else just as well. Pure.
  *
  * @param array[] $units ws_keeper_stood_units() of the new text
  * @param int[]   $pairs ws_keeper_stood_matched()
  * @param int     $at    the place of the sentence
+ * @param string  $title the article's title
  * @return bool
  */
-function ws_keeper_stood_after_new($units, $pairs, $at)
+function ws_keeper_stood_after_new($units, $pairs, $at, $title)
 {
     if (($at === 0) || isset($pairs[$at - 1])) {
         return false;
-    }
-
-    $run = $units[$at - 1]['run'];
-
-    if ($run === $units[$at]['run']) {
-        return true;
     }
 
     if ($units[$at]['head']) {
         return false;
     }
 
+    if ($units[$at - 1]['run'] === $units[$at]['run']) {
+        return true;
+    }
+
     for ($place = $at - 1; $place >= 0; $place--) {
         if (isset($pairs[$place]) && !$units[$place]['head']) {
-            return $units[$place]['run'] !== $run;
+            return true;
         }
     }
 
-    return false;
+    return !array_intersect(ws_keeper_stood_names($title), ws_keeper_stood_names($units[$at]['first'], 1));
 }
 
 /**
@@ -251,9 +273,10 @@ function ws_keeper_stood_after_new($units, $pairs, $at)
  *
  * @param string $was
  * @param string $is
+ * @param string $title the article's title
  * @return array stood, fresh (string[])
  */
-function ws_keeper_stood_sentences($was, $is)
+function ws_keeper_stood_sentences($was, $is, $title)
 {
     $before = ws_keeper_stood_units($was);
     $after = ws_keeper_stood_units($is);
@@ -268,7 +291,7 @@ function ws_keeper_stood_sentences($was, $is)
 
     foreach ($after as $at => $unit) {
         $old = $pairs[$at] ?? null;
-        $same = ($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at) && (array_map(function ($head) use ($pairs) {
+        $same = ($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at, $title) && (array_map(function ($head) use ($pairs) {
             return $pairs[$head] ?? -1;
         }, $unit['heads']) === $before[$old]['heads']);
         $out[$same ? 'stood' : 'fresh'][] = $unit['text'];
@@ -285,9 +308,10 @@ function ws_keeper_stood_sentences($was, $is)
  * @param mixed $from  the answers before
  * @param mixed $after the changed answers
  * @param array $roles field => role (ws_keeper_article_form()['writes'])
+ * @param string $title the article's title as it stands on the site
  * @return array field => sentences as they stand there
  */
-function ws_keeper_stood_of($from, $after, $roles)
+function ws_keeper_stood_of($from, $after, $roles, $title)
 {
     if (!is_array($from) || !is_array($after) || array_intersect(array_keys(array_intersect($roles, array('title'))), array_keys($after))) {
         return array();
@@ -302,7 +326,7 @@ function ws_keeper_stood_of($from, $after, $roles)
         }
 
         $was = (in_array($roles[$name] ?? '', array('summary', 'text'), true) && is_string($from[$name] ?? null)) ? $from[$name] : null;
-        $found = ($was === null) ? array('stood' => array(), 'fresh' => array($value)) : ws_keeper_stood_sentences($was, $value);
+        $found = ($was === null) ? array('stood' => array(), 'fresh' => array($value)) : ws_keeper_stood_sentences($was, $value, $title);
         $stood[$name] = $found['stood'];
         $fresh = array_merge($fresh, $found['fresh']);
     }
@@ -383,7 +407,11 @@ function ws_keeper_stood_listed($job, $changes, $rows)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
         $form = ws_keeper_article_form((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $row['record_id'] . "'"), true);
-        $stood = ws_keeper_stood_of(json_decode((string) $row['fields'], true)[0]['from'], $after, (array) ($form['writes'] ?? array()));
+        $roles = (array) ($form['writes'] ?? array());
+        // A change holds the answers it changes alone, so the title comes from the record.
+        $title = ws_change_current_value(array('answers', array(), '', '__answers'), ws_change_record('form', (int) $row['record_id']));
+        $title = is_array($title) ? ($title[(string) array_search('title', $roles, true)] ?? '') : '';
+        $stood = ws_keeper_stood_of(json_decode((string) $row['fields'], true)[0]['from'], $after, $roles, is_string($title) ? $title : '');
         $with = $changes[$id] + array(WS_KEEPER_STOOD_KEY => $stood);
 
         if ($stood && (mb_strlen((string) ws_keeper_second_item_text($with)) <= WS_KEEPER_SECOND_CHARS)) {
@@ -424,8 +452,8 @@ function ws_keeper_stood_rules()
 
 /**
  * Where a run is told to put news, for a duty that may change an article by
- * itself: an old sentence right after something new counts as new, so news put
- * between two would wait for a person. Pure.
+ * itself: an old sentence right after something new counts as new, so news in
+ * the middle waits for a person. Pure.
  *
  * @param array|null $duty
  * @return string '' for every other duty
@@ -433,5 +461,5 @@ function ws_keeper_stood_rules()
 function ws_keeper_stood_writer($duty)
 {
     return (($duty['areas']['records'] ?? '') === 'apply')
-        ? "\n\n" . 'What you add to an article that is on the site goes at the top of it, at the end of one of its paragraphs or at its end, never between two paragraphs.' : '';
+        ? "\n\n" . 'What you add to an article that is on the site goes at the top of it or at its end, nowhere between.' : '';
 }

@@ -30,7 +30,7 @@ function site_keeper_second_stood_test_old($was, $is, $more = array())
 {
 	$roles = array('title' => 'title', 'summary' => 'summary', 'body' => 'text', 'color' => 'category');
 
-	return ws_keeper_stood_of(array('body' => $was) + ($more['from'] ?? array()), array('body' => $is) + ($more['to'] ?? array()), $roles)['body'] ?? array();
+	return ws_keeper_stood_of(array('body' => $was) + ($more['from'] ?? array()), array('body' => $is) + ($more['to'] ?? array()), $roles, $more['name'] ?? 'Mill and brothers, kardeşler')['body'] ?? array();
 }
 
 function test_site_keeper_second_stood_keeps_what_was_added_to()
@@ -51,10 +51,10 @@ function test_site_keeper_second_stood_keeps_what_was_added_to()
 	pg_assert_same(array('One.', 'Three.'), site_keeper_second_stood_test_old($lines, '<p>One.</p><hr><p>New.</p><hr><p>Two.</p><hr><p>Three.</p>'));
 }
 
-// A piece of news leaves every other sentence old, but the one it stands right before in a paragraph.
+// A piece of news leaves every other sentence old, but the one it stands right before.
 function test_site_keeper_second_stood_wherever_the_news_goes()
 {
-	$first = 'The mill is <b>old</b>.';
+	$first = 'The brothers are <b>old</b>.';
 	$second = 'It grinds oats!';
 	$third = 'We open early.';
 	$all = array($first, $second, $third);
@@ -64,7 +64,7 @@ function test_site_keeper_second_stood_wherever_the_news_goes()
 		'a paragraph on top'    => array($all, '<p>' . $news . '</p>' . $was),
 		'first in a paragraph'  => array(array($second, $third), '<p>' . $news . ' ' . $first . ' ' . $second . '</p><p>' . $third . '</p>'),
 		'inside a paragraph'    => array(array($first, $third), '<p>' . $first . ' ' . $news . ' ' . $second . '</p><p>' . $third . '</p>'),
-		'last in a paragraph'   => array($all, '<p>' . $first . ' ' . $second . ' ' . $news . '</p><p>' . $third . '</p>'),
+		'last in a paragraph'   => array(array($first, $second), '<p>' . $first . ' ' . $second . ' ' . $news . '</p><p>' . $third . '</p>'),
 		'between two'           => array(array($first, $second), '<p>' . $first . ' ' . $second . '</p><p>' . $news . '</p><p>' . $third . '</p>'),
 		'last of all'           => array($all, $was . '<p>' . $news . '</p>'),
 	);
@@ -96,13 +96,13 @@ function test_site_keeper_second_stood_right_after_a_new_one()
 		pg_assert_same(array($one, $three), site_keeper_second_stood_test_old($was, '<p>' . $one . ' ' . $news . ' ' . $two . ' ' . $three . '</p>'));
 		pg_assert_same(array($one, $three), site_keeper_second_stood_test_old($was, '<p>' . $one . ' ' . $news . ' ' . $news . ' ' . $two . ' ' . $three . '</p>'), 'two new ones');
 		pg_assert_same(array($one, $two, $three), site_keeper_second_stood_test_old($was, '<p>' . $one . ' ' . $two . ' ' . $three . ' ' . $news . '</p>'), 'at the end');
-		pg_assert_same(array($two, $three), site_keeper_second_stood_test_old('<p>' . $two . ' ' . $three . '</p>', '<p>' . $news . '</p><p>' . $two . ' ' . $three . '</p>'), 'in a paragraph of its own');
+		pg_assert_same(array($three), site_keeper_second_stood_test_old('<p>' . $two . ' ' . $three . '</p>', '<p>' . $news . '</p><p>' . $two . ' ' . $three . '</p>'), 'in a paragraph of its own');
 		pg_assert_same(array($one, $three), site_keeper_second_stood_test_old($one . ' ' . $two . ' ' . $three, $one . ' ' . $news . ' ' . $two . ' ' . $three), 'without tags');
 		pg_assert_same(array($one), site_keeper_second_stood_test_old('<ul><li>' . $one . '</li><li>' . $two . '</li></ul>', '<ul><li>' . $one . '</li><li>' . $news . '<br>' . $two . '</li></ul>'), 'a line break makes no paragraph');
 	}
 }
 
-// A new paragraph does the same to the first sentence of the one after it, but on top of the text and before a heading.
+// A paragraph's end is no border: the first sentence of the next one is new too, but on top of the text and after a heading.
 function test_site_keeper_second_stood_right_after_a_new_paragraph()
 {
 	$cases = array(
@@ -124,7 +124,9 @@ function test_site_keeper_second_stood_right_after_a_new_paragraph()
 			'a list between them'        => array($without, $was[0] . '<ul><li>' . $news . '</li><li>' . $news . '</li></ul>' . $was[1] . $was[2] . $was[3]),
 			'two sentences between them' => array($without, $was[0] . '<p>' . $news . ' ' . $news . '</p>' . $was[1] . $was[2] . $was[3]),
 			'before a heading'           => array($all, $was[0] . $was[1] . $new . $was[2] . $was[3]),
-			'the end of a paragraph'     => array($all, '<p>' . $one . ' ' . $news . '</p>' . $was[1] . $was[2] . $was[3]),
+			'the end of a paragraph'     => array($without, '<p>' . $one . ' ' . $news . '</p>' . $was[1] . $was[2] . $was[3]),
+			'two at the end of one'      => array($without, '<p>' . $one . ' ' . $news . ' ' . $news . '</p>' . $was[1] . $was[2] . $was[3]),
+			'its end, before a heading'  => array($all, $was[0] . '<p>' . $two . ' ' . $three . ' ' . $news . '</p>' . $was[2] . $was[3]),
 			'the end of the article'     => array($all, implode('', $was) . $new),
 			'the middle of a paragraph'  => array(array($one, $two, 'Hours', $four), $was[0] . '<p>' . $two . ' ' . $news . ' ' . $three . '</p>' . $was[2] . $was[3]),
 			'a paragraph cut in two'     => array(array($one, $two, 'Hours', $four), $was[0] . '<p>' . $two . '</p>' . $new . '<p>' . $three . '</p>' . $was[2] . $was[3]),
@@ -137,6 +139,53 @@ function test_site_keeper_second_stood_right_after_a_new_paragraph()
 		pg_assert_same(array($one, $three), site_keeper_second_stood_test_old($one . "\n" . $two . "\n" . $three, $one . "\n" . $news . "\n" . $two . "\n" . $three), 'lines without tags');
 		pg_assert_same(array('Hours', $one, $two), site_keeper_second_stood_test_old('<h2>Hours</h2><p>' . $one . ' ' . $two . '</p>', '<h2>Hours</h2>' . $new . '<p>' . $one . ' ' . $two . '</p>'), 'under the first heading, before the first paragraph');
 	}
+}
+
+// News on top leaves the first old sentence old only where that one shares a word with the title, its own first word aside.
+function test_site_keeper_second_stood_news_on_top_of_a_pronoun()
+{
+	$cases = array(
+		'English'                   => array(true, 'The Mill brothers', 'Two brothers run it.'),
+		'five letters'              => array(true, 'Wheel', 'A wheel turns here.'),
+		'four letters'              => array(false, 'Mill', 'The mill is old.'),
+		'a pronoun in both'         => array(false, 'How they run the mill', 'In May they were fined.'),
+		'its first word alone'      => array(false, 'Their brothers', 'Their fine was paid.'),
+		'its first word, Turkish'   => array(false, 'Onların değirmeni', 'Onların cezası ödendi.'),
+		'the first word once more'  => array(true, 'Brothers', 'Brothers help brothers.'),
+		'behind a sign'             => array(false, 'These brothers', '"These were fined."'),
+		'English, capitals'         => array(true, 'THE MILLERS', 'The millers were fined.'),
+		'a pronoun'                 => array(false, 'The mill brothers', 'They were fined in 2019.'),
+		'Turkish, a case on a name' => array(true, 'Yılmaz ailesi', 'Ahır Yılmaz\'ın malı.'),
+		'Turkish, a case on a word' => array(true, 'Değirmen', 'Eski değirmenimizi iki kardeş işletiyor.'),
+		'Turkish, capitals'         => array(true, 'ILICA DEĞİRMENİ', 'Bizim ılıca güzel bir yer.'),
+		'Turkish, dotted capital'   => array(true, 'İstasyon', 'Bizim İSTASYONDA bir kafe var.'),
+		'Turkish, a pronoun'        => array(false, 'Değirmen', 'Onlara ceza kesildi.'),
+		'the first five letters'    => array(false, 'Barns', 'The barn is old.'),
+		'a title of short words'    => array(false, 'Old hut', 'The old hut is here.'),
+		'no title'                  => array(false, '', 'The mill is old.'),
+		'a year is no word'         => array(false, 'Open in 2019', 'They were fined in 2019.'),
+		'an entity in the title'    => array(true, 'Caf&eacute;teria', 'The caféteria is open.'),
+		'a tag in the word'         => array(true, 'Wheel', 'The <b>wh</b>eel is old.'),
+	);
+	$news = '<p>A new wheel came.</p>';
+
+	foreach ($cases as $case => $of) {
+		list($old, $title, $first) = $of;
+		$name = array('name' => $title);
+		$rest = array('We open at nine.', 'Ask us.');
+		$was = '<p>' . $first . ' ' . $rest[0] . '</p><p>' . $rest[1] . '</p>';
+		$left = $old ? array_merge(array($first), $rest) : $rest;
+		pg_assert_same($left, site_keeper_second_stood_test_old($was, $news . $was, $name), $case);
+		pg_assert_same(array_merge(array('Hours'), $left), site_keeper_second_stood_test_old('<h2>Hours</h2>' . $was, '<h2>Hours</h2>' . $news . $was, $name), $case . ', under a heading');
+		pg_assert_same(array_merge(array($first), $rest), site_keeper_second_stood_test_old($was, $was . $news, $name), $case . ', news at the end');
+		pg_assert_same(array_merge(array('Hours', $first), $rest), site_keeper_second_stood_test_old('<h2>Hours</h2>' . $was, $news . '<h2>Hours</h2>' . $was, $name), $case . ', a heading after the news');
+	}
+
+	// A title word in another sentence does not help, also where the two cannot be told apart.
+	pg_assert_same(array('The brothers are old.'), site_keeper_second_stood_test_old('<p>They were fined. The brothers are old.</p>', $news . '<p>They were fined. The brothers are old.</p>'));
+	pg_assert_same(array(), site_keeper_second_stood_test_old('<p>They were fined on 3. May. The brothers are old.</p>', $news . '<p>They were fined on 3. May. The brothers are old.</p>'));
+	// It frees no sentence between two others.
+	pg_assert_same(array('Ask us.'), site_keeper_second_stood_test_old('<p>Ask us.</p><p>The brothers are old.</p>', '<p>Ask us.</p>' . $news . '<p>The brothers are old.</p>'));
 }
 
 // A new sentence put together from pieces of old ones is no old one, wherever a year let them be told apart.
@@ -181,7 +230,7 @@ function test_site_keeper_second_stood_a_year_at_the_end_or_the_beginning()
 
 	foreach ($cases as $case) {
 		$was = '<p>' . implode(' ', $case) . '</p><p>Ask us.</p>';
-		pg_assert_same(array($case[0], $case[1], 'Ask us.'), site_keeper_second_stood_test_old($was, '<p>' . implode(' ', $case) . ' ' . $news . '</p><p>Ask us.</p>'), implode(' ', $case));
+		pg_assert_same(array($case[0], $case[1]), site_keeper_second_stood_test_old($was, '<p>' . implode(' ', $case) . ' ' . $news . '</p><p>Ask us.</p>'), implode(' ', $case));
 		pg_assert_same(array($case[0], 'Ask us.'), site_keeper_second_stood_test_old($was, '<p>' . $case[0] . ' ' . $news . ' ' . $case[1] . '</p><p>Ask us.</p>'), implode(' ', $case) . ' inside');
 	}
 }
@@ -190,7 +239,7 @@ function test_site_keeper_second_stood_a_year_at_the_end_or_the_beginning()
 function test_site_keeper_second_stood_tells_the_writer_where_news_goes()
 {
 	$said = ws_keeper_stood_writer(array('areas' => array('records' => 'apply')));
-	pg_assert_contains('at the top of it, at the end of one of its paragraphs or at its end, never between two paragraphs', $said);
+	pg_assert_contains('goes at the top of it or at its end, nowhere between.', $said);
 
 	foreach (array(null, array(), array('areas' => array()), array('areas' => array('records' => 'propose')), array('areas' => array('records' => 'read', 'comments' => 'apply'))) as $duty) {
 		pg_assert_same('', ws_keeper_stood_writer($duty));
@@ -302,13 +351,13 @@ function test_site_keeper_second_stood_in_doubt_is_new()
 	pg_assert_same(array(), site_keeper_second_stood_test_old($was, $was . '<p>New.</p>', array('from' => array('title' => 'Mill'), 'to' => array('title' => 'Lies about the mill'))));
 
 	// Another field's old text is none of this one.
-	pg_assert_same(array(), ws_keeper_stood_of(array('note' => 'For staff alone.'), array('body' => 'For staff alone.', 'note' => 'For staff alone. New.'), array('body' => 'text')));
-	pg_assert_same(array(), ws_keeper_stood_of(array('note' => 'For staff alone.'), array('note' => "For staff alone.\nNew."), array('body' => 'text')), 'no field of the article');
+	pg_assert_same(array(), ws_keeper_stood_of(array('note' => 'For staff alone.'), array('body' => 'For staff alone.', 'note' => 'For staff alone. New.'), array('body' => 'text'), ''));
+	pg_assert_same(array(), ws_keeper_stood_of(array('note' => 'For staff alone.'), array('note' => "For staff alone.\nNew."), array('body' => 'text'), ''), 'no field of the article');
 
 	// Tags that do not fit, and a text that is no UTF-8, are not read.
 	pg_assert_same(array(), site_keeper_second_stood_test_old('<p>One.</div><p>Two.</p>', '<p>One.</div><p>Two.</p><p>New.</p>'));
 	pg_assert_same(array(), site_keeper_second_stood_test_old("<p>One \xC3.</p>", "<p>One \xC3.</p><p>New.</p>"));
-	pg_assert_same(array(), ws_keeper_stood_of(null, array('body' => 'One.'), array('body' => 'text')));
+	pg_assert_same(array(), ws_keeper_stood_of(null, array('body' => 'One.'), array('body' => 'text'), ''));
 }
 
 function test_site_keeper_second_stood_of_a_very_large_article()
@@ -444,6 +493,28 @@ function test_site_keeper_second_stood_is_handed_over_for_a_live_article_alone()
 
 	foreach (array('comment', 'submission', 'page', 'product') as $type) {
 		pg_assert_same(false, $says(site_keeper_second_stood_test_start(site_keeper_second_stood_test_row(array('record_type' => $type)))), $type);
+	}
+}
+
+// The title is read from the record: a change of the text alone does not hold it.
+function test_site_keeper_second_stood_reads_the_title_of_the_record()
+{
+	site_keeper_second_stood_test_start(array('id' => 3, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'fields' => '[]'));
+	$was = array('body' => '<p>The mill was built in 1890.</p><p>We open at nine.</p>');
+
+	foreach (array('Built on sand' => array('The mill was built in 1890.', 'We open at nine.'), 'Barn' => array('We open at nine.')) as $title => $old) {
+		$row = site_keeper_second_stood_test_row();
+		\PgKeeperStood\S::$now = array('title' => $title) + $was;
+		$row['fields'] = json_encode(array(array('name' => 'answers', 'from' => $was, 'to' => array('body' => '<p>A new wheel came in May.</p>' . $was['body']))));
+		pg_assert_same($old, site_keeper_second_stood_test_listed(site_keeper_second_stood_test_start($row)), $title);
+	}
+
+	// The title of the change is not asked: a new one makes every sentence new, whatever it shares with the first.
+	foreach (array('Barn' => 'Built on sand', 'Built on sand' => 'A mill built on sand') as $title => $new) {
+		$row = site_keeper_second_stood_test_row();
+		\PgKeeperStood\S::$now = array('title' => $title) + $was;
+		$row['fields'] = json_encode(array(array('name' => 'answers', 'from' => array('title' => $title) + $was, 'to' => array('title' => $new, 'body' => '<p>A new wheel came in May.</p>' . $was['body']))));
+		pg_assert_same(array(), site_keeper_second_stood_test_listed(site_keeper_second_stood_test_start($row)), $title . ' became ' . $new);
 	}
 }
 
