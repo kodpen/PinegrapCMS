@@ -20,7 +20,7 @@ module: my_account_newest
 - A greeting or another widget part without the list gets nothing.
 
 ## What about the classic My Account page?
-- It lists every complete, cancelled and incomplete order without a limit and has no subscriptions or tickets, so it says nothing.
+- It lists every complete, cancelled and incomplete order without a limit and has no tickets. Its subscriptions (`my-account-subscriptions-placed.md`) carry the sentence of the cancelled and ended ones.
 
 ## What was left?
 - No list pages.

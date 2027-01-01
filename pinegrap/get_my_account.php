@@ -66,6 +66,23 @@ function get_my_account($properties) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
     $bought_access = pg_order_access_bought(USER_ID, date('Y-m-d'));
 
+    // The subscriptions with their actions, as the designed page draws them.
+    // A page drawn as an e-mail has no use for the forms.
+    $render_context = pg_sw_render_context();
+    $subscriptions_html = '';
+
+    if (pg_shop_part_open('subscriptions') && empty($render_context['email'])) {
+        $subscriptions_view = pg_acct_subscriptions_view(USER_ID, _pg_acct_page_url(0, 'update address book'));
+        $subscriptions_html = pg_subscription_customer_view_html($subscriptions_view);
+
+        if ($subscriptions_html !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
+            list($subscriptions_listed, $subscriptions_total) = pg_subscription_customer_over_count(USER_ID, $subscriptions_view);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
+            $subscriptions_html = pg_my_account_subscriptions_style() . pg_acct_subscriptions_html($subscriptions_html, pg_acct_newest_note('subscriptions', $subscriptions_listed, $subscriptions_total));
+        }
+    }
+
     // The link to a request about the person's personal data (privacy_request.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
@@ -487,6 +504,7 @@ function get_my_account($properties) {
         'store_credit' => $store_credit,
         'privacy_request' => $privacy_request,
         'bought_access' => $bought_access,
+        'subscriptions_html' => $subscriptions_html,
         'confirm_address' => $confirm_address,
         'my_account_profile_url' => get_page_type_url('my account profile'),
         'first_name' => $first_name,
@@ -527,8 +545,14 @@ function get_my_account($properties) {
     // given to it does not list them: they stand under it.
     if ($canceled_orders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
-        $render_context = pg_sw_render_context();
         $output .= pg_my_account_cancelled_under($canceled_orders, pg_my_account_own_layout_source($page_id), !empty($render_context['email']));
+    }
+
+    // So do the subscriptions: the way to cancel one does not wait for the
+    // site to edit its layout.
+    if ($subscriptions_html !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_orders.php');
+        $output .= pg_my_account_subscriptions_under($subscriptions_html, pg_my_account_own_layout_source($page_id));
     }
 
     // The page asks before an address is removed, a site's own layout too.
