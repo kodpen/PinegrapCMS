@@ -223,6 +223,7 @@ function test_site_keeper_second_own_line_is_not_handed_over_on_either_path()
 		function ws_keeper_facts_given($job, $rows) { return array("facts" => S::$facts, "why" => ""); }
 		function ws_keeper_own_fields_listed($job, $changes) { return $changes; }
 		function ws_keeper_unmarked_changes($changes, $rows) { return \ws_keeper_unmarked_changes($changes, $rows, S::$mark); }
+		function ws_keeper_stood_listed($job, $changes) { return $changes; }
 		function ws_keeper_own_quotes_given() { return array(); }
 		function ws_keeper_own_quotes_text() { return ""; }
 		function ws_keeper_names_text() { return ""; }

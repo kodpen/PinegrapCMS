@@ -298,7 +298,7 @@ function ws_keeper_second_items_keep() { return true; }
 function ws_keeper_second_answer_fits() { return true; }
 function ws_keeper_names_text() { return ''; }
 function ws_keeper_own_fields_listed($job, $changes) { return $changes; }
-function ws_keeper_unmarked_changes($changes) { return $changes; }
+function ws_keeper_unmarked_changes($changes) { return $changes; } function ws_keeper_stood_listed($job, $changes) { return $changes; }
 function ws_keeper_own_quotes_given() { return array(); }
 function ws_keeper_own_quotes_text() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }

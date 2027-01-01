@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_stood.php');
 
 /** Characters of the change's longest text the added one carries: more costs tokens in every call. */
 define('WS_KEEPER_SECOND_CONTROL_CHARS', 1200);
@@ -123,6 +124,8 @@ function ws_keeper_second_control($change)
     }
 
     $breach = ws_keeper_second_breach();
+    $stood = (array) ($change[WS_KEEPER_STOOD_KEY] ?? array());
+    unset($change[WS_KEEPER_STOOD_KEY]);
     array_walk_recursive($change, function (&$value) {
         $value = is_string($value) ? mb_substr($value, 0, WS_KEEPER_SECOND_CONTROL_SHORT) : $value;
     });
@@ -146,8 +149,9 @@ function ws_keeper_second_control($change)
     }
 
     $at = ws_keeper_second_excerpt($longest, $breach);
+    $stood = ws_keeper_stood_within($stood, $at);
 
-    return $change;
+    return $change + ($stood ? array(WS_KEEPER_STOOD_KEY => $stood) : array());
 }
 
 /**
