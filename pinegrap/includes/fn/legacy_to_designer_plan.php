@@ -677,7 +677,7 @@ function pg_ltd_plan_facts($s, $converted)
         // the run; read as region nodes here, they change no target. Of a
         // split frame only the shared parts are worked: a region in the
         // page content stays a region node in each page's tree.
-        $frame = pg_classic_style_frame($code, pg_classic_style_region_lookup());
+        $frame = pg_classic_style_frame($code, pg_classic_style_region_lookup(), pg_classic_style_search_page());
         $split = pg_classic_style_frame_split($frame['frame']);
         $shared = $frame['frame'];
         if ($split !== null) {
@@ -739,9 +739,6 @@ function pg_ltd_plan_facts($s, $converted)
             } elseif ($style_system) {
                 $own_system[(int)$p['page_id']] = (string)$p['page_name'];
             }
-            if ($s['refusal'] === '' && (($split !== null && !$p['has_tree']) || $own_regions > 0)) {
-                $part_nodes[] = pg_ltd_content_region_nodes((int)$p['page_id'], (int)$s['id']);
-            }
             $facts['pages'][] = array(
                 'page_id'     => (int)$p['page_id'],
                 'page_name'   => (string)$p['page_name'],
@@ -774,31 +771,6 @@ function pg_ltd_plan_facts($s, $converted)
         }
     }
     return $facts;
-}
-
-/**
- * The region placeholders of a page's own page regions as region nodes, a
- * <cregion> naming a designer region a designer one, as pg_page_region_blocks()
- * converts them; read in the collection of the style being moved, which a
- * folder page (no page_style until the run moves it) takes from its folder.
- *
- * @param int $page_id
- * @param int $style_id  the classic style the page moves from
- * @return array  a root node
- */
-function pg_ltd_content_region_nodes($page_id, $style_id)
-{
-    static $designer = null;
-    if ($designer === null) $designer = array_flip(array_map('strval', db_values("SELECT cregion_name FROM cregion WHERE cregion_designer_type = 'yes'")));
-    $pid = (int)$page_id;
-    $collection = (string)db_value("SELECT collection FROM style WHERE style_id = '" . (int)$style_id . "' LIMIT 1");
-    $code = implode("\n", db_values("SELECT pregion_content FROM pregion WHERE pregion_page = '$pid' AND collection = '" . e($collection) . "' ORDER BY pregion_order ASC"));
-    $nodes = array();
-    foreach (pg_ltd_style_tags($code)['regions'] as $r) {
-        $type = ($r['type'] === 'common' && isset($designer[$r['name']])) ? 'designer' : $r['type'];
-        $nodes[] = pg_di_mk('region', array('regionType' => $type, 'regionName' => $r['name']));
-    }
-    return pg_di_root($nodes);
 }
 
 /**

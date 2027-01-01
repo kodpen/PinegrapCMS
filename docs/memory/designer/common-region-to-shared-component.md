@@ -8,7 +8,7 @@ description: A common region made a shared component (R2): one _editable block o
 - `pg_common_region_component()` (`includes/designer_region_import.php`) gives back the component made before (category `common_region:<cregion_id>`, `pg_common_region_component_category()`), else inserts one: `content_editable = 1`, every `users_common_regions_xref` grant copied to `users_shared_components_xref`. Refused without the 11.0.8 schema: the region's editors would lose it.
 
 ## How is the content converted?
-- `pg_di_common_region_tree()`: the R3 converter (`pg_di_designer_region_tree()`, PHP and raw blocks lifted the same way) with every node put in one `semantic` div marked `_editable`, so managers and granted users edit all of it; code nodes stay as stored under the content merge. Placeholders inside stay region nodes (no nested component is made).
+- `pg_di_common_region_tree()`: the R3 converter (`pg_di_designer_region_tree()`, PHP and raw blocks lifted the same way) with every node put in one `semantic` div marked `_editable`, so managers and granted users edit all of it; code nodes stay as stored under the content merge. Region tags inside stay text, but for `<pregion></pregion>` (`legacy-content-tags-text.md`).
 
 ## How is it drawn?
 - Owner 2026-10-27: the component is the one source. The common pass of `get_page_content.php` asks `pg_common_region_components()` (one query per request for the common regions on the page, cached) and draws the component with `pg_common_region_component_html()` (nested components, widgets, custom PHP: the page's own passes ran before). The row's content is no longer read, so a classic page, a designer `region` node and a placed `shared_ref` all show the same thing.
