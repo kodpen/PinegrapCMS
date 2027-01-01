@@ -1957,6 +1957,7 @@
     "{var:1} is already added as @{var:2}.": "{var:1} est déjà ajouté comme @{var:2}.",
     "{var:1} is already an approved affiliate. Affiliate code: {var:2}": "{var:1} est déjà un affilié approuvé. Code d’affilié : {var:2}",
     "{var:1} is already as small as we can make it.": "{var:1} est déjà aussi petit que possible.",
+    "{var:1} is already away on {var:2}.": "{var:1} est déjà absent le {var:2}.",
     "{var:1} is already done.": "{var:1} est déjà terminé.",
     "{var:1} is already gone": "{var:1} a déjà disparu",
     "{var:1} is already matched to {var:2} on this marketplace.": "{var:1} est déjà associé à {var:2} sur cette marketplace.",
