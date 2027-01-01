@@ -188,6 +188,13 @@ function erp_order_flow_state($order_id)
         $invoice = null;
     }
 
+    // Nor is one returned in full an invoice of an order restored since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    $let_go = ((string) $order['status'] === 'cancelled') ? array() : erp_order_invoices_let_go($order_id);
+    if (is_array($invoice) && in_array((int) $invoice['id'], array_map('intval', array_column($let_go, 'id')), true)) {
+        $invoice = null;
+    }
+
     // What of the invoice is this order's, where it stands for others too.
     $share = is_array($invoice) ? erp_invoice_order_share($invoice, $order_id) : null;
 
@@ -368,6 +375,9 @@ function erp_order_flow_state($order_id)
         $step['facts'][] = array('text' => $shared['text']);
         $step['links'] = array_merge($step['links'], $shared['links']);
     }
+    $let_go_card = erp_order_let_go_card($let_go);
+    $step['facts'] = array_merge($step['facts'], $let_go_card['facts']);
+    $step['links'] = array_merge($step['links'], $let_go_card['links']);
     $steps['invoice'] = $step;
 
     // ------------------------------------------------------- e-document
