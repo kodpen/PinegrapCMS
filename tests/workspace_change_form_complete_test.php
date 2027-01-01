@@ -395,24 +395,14 @@ PHP
 }
 
 // Which flows are a form's own, and whether they mail its sender for certain.
-// $rows: the graphs of the live flows; $there: the pages that are there.
 function test_change_form_completing_flow()
 {
 	$got = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
-function pg_flows_enabled() { return $GLOBALS['on']; }
-function pg_schema_has($table, $column = '') { return true; }
-function pg_user_enabled_sql($alias = '') { return ''; }
-function e($text) { return addslashes($text); }
-function db_items($sql) { return $GLOBALS['rows']; }
-function db_values($sql) { return array(); }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php'));
-$code = '';
-foreach (array('pg_submitted_form_flow_graph', 'pg_submitted_form_flow_mails') as $name) {
-	preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $found);
-	$code .= $found[0] . "\n";
-}
-eval($code);
+preg_match('/^function pg_submitted_form_flow_graph\(.*?^\}/ms', $source, $found);
+eval($found[0]);
 $flow = function ($page_id, array $mail = array(), $between = '', $event = 'form.submitted') {
 	$nodes = array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event, 'page_id' => $page_id)),
 		array('id' => 'mail', 'kind' => 'email', 'config' => $mail + array('recipient' => 'record_person', 'to' => '', 'purpose' => 'info', 'page_id' => 0)));
@@ -421,30 +411,25 @@ $flow = function ($page_id, array $mail = array(), $between = '', $event = 'form
 		$nodes[] = array('id' => 'between', 'kind' => $between, 'config' => array());
 		$edges = array(array('from' => 'start', 'to' => 'between', 'on' => 'done'), array('from' => 'between', 'to' => 'mail', 'on' => 'yes'));
 	}
-	return array('graph' => json_encode(array('nodes' => $nodes, 'edges' => $edges)));
+	return json_decode(json_encode(array('nodes' => $nodes, 'edges' => $edges)), true);
 };
 $staff = array('recipient' => 'typed', 'to' => 'office@example.com');
 $out = array();
 foreach (array(
-	'this form' => array($flow(6)),
-	'another form' => array($flow(7)),
-	'every form' => array($flow(0)),
-	'another form and this one' => array($flow(7), $flow(6)),
-	'a condition' => array($flow(6, array(), 'condition')),
-	'a condition, and one for certain' => array($flow(6, array(), 'condition'), $flow('6')),
-	'another form for certain, this one perhaps' => array($flow(7), $flow(6, array(), 'condition')),
-	'marketing' => array($flow(6, array('purpose' => 'marketing'))),
-	'staff' => array($flow(6, $staff)),
-	'a page that is gone' => array($flow(6, array('page_id' => 71))),
-	'another event' => array($flow(6, array(), '', 'form.paid')),
-	'no flow' => array(),
-) as $name => $rows) {
-	$on = true;
-	$out[$name] = pg_submitted_form_flow_mails(6);
+	'this form' => $flow(6),
+	'this form, its id as text' => $flow('6'),
+	'another form' => $flow(7),
+	'every form' => $flow(0),
+	'a condition' => $flow(6, array(), 'condition'),
+	'marketing' => $flow(6, array('purpose' => 'marketing')),
+	'staff' => $flow(6, $staff),
+	'a page that is gone' => $flow(6, array('page_id' => 71)),
+	'another event' => $flow(6, array(), '', 'form.paid'),
+	'no graph' => null,
+) as $name => $graph) {
+	$graph = pg_submitted_form_flow_graph($graph, 6);
+	$out[$name] = pg_event_flow_mails_of($graph, 'form.submitted', array(), true) ? 'sure' : (pg_event_flow_mails_of($graph, 'form.submitted') ? 'maybe' : '');
 }
-$on = false;
-$rows = array($flow(6));
-$out['switched off'] = pg_submitted_form_flow_mails(6);
 echo json_encode(array_filter($out));
 PHP
 	);
@@ -455,11 +440,9 @@ PHP
 
 	pg_assert_same(array(
 		'this form' => 'sure',
+		'this form, its id as text' => 'sure',
 		'every form' => 'sure',
-		'another form and this one' => 'sure',
 		'a condition' => 'maybe',
-		'a condition, and one for certain' => 'sure',
-		'another form for certain, this one perhaps' => 'maybe',
 		'marketing' => 'maybe',
 	), $got);
 }

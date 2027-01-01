@@ -21,6 +21,9 @@ module: submitted_form_list_edit, order_ship_mark
 - The Site keeper after reading the web: a flow that mails or may mail the sender makes the record wait for a person, as a campaign does (`site-keeper-after-web.md`).
 - The panel's own screens (Convert Complete, the list's Status) say nothing of what is sent.
 
+## Tried?
+- On a sandbox, the card beside the mails that went (confirmed 1, 2027-01-01): a flow for the form and for every form, another form's, a paused one, staff alone, a Condition either way, a profile turned into a flow at once and after two days, a profile and the form's e-mails beside a flow, a fee owed.
+
 ## Why?
 - The campaign profiles alone were counted: once such a profile became a flow, the card no longer said that the sender is written to.
 
