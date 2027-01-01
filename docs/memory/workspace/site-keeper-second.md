@@ -36,4 +36,4 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 - Sandbox, stand-in provider (confirmed 1, 2026-12-27): a title let through, held, and held on an unclear answer; a change held by quiet hours written once at their end, and left when a person had changed the page. A title stood in for the publication there.
 
 Tests: `tests/site_keeper_second_test.php`.
-Related: docs/memory/workspace/site-keeper-allowance.md, docs/memory/workspace/site-keeper-report.md
+Related: docs/memory/workspace/site-keeper-step-room.md, docs/memory/workspace/site-keeper-report.md
