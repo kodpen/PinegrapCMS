@@ -27,6 +27,7 @@ module: preorder, order_completion
 ## What do the legal documents say?
 - The product's line carries "Pre-order, ships from …" ("available from" when it is not shipped) (`pg_legal_documents_for_order()`). The delivery paragraph: [[order-legal-preorder-delivery]].
 
+Buyer: [[order-estimate-too-early]].
 Tests: `tests/garden_centre_spring_hunt_test.php`, `tests/plant_nursery_hunt_test.php`, `tests/preorder_address_wait_test.php`.
 
 Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/arrived-goods-waiting-orders.md, docs/memory/commerce/units-to-send.md
