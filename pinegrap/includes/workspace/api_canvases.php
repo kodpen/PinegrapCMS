@@ -163,7 +163,7 @@ function ws_canvases_api_routes()
             'dry_run'     => true,
             'returns'     => ws_api_canvas_one_returns(),
             'summary'     => 'Undo an agent\'s edit of a canvas',
-            'description' => 'Undo on the canvas card: part drawing or page puts back the version before an agent\'s edit, as a new version (the edit stays among the versions), while version is still the agent\'s edit the caller saw (409 conflict once it changed); part binding undoes an application\'s binding from its line in the channel (line_id, the line\'s message), taking the table off or binding it again as it was. The person alone, signed in on a device: an application key is refused with 403 forbidden. The panel\'s rule decides who else may: a drawing only its writer while they may write in the channel, a page whoever may write there, a binding whoever may bind or take off the table. No MCP tool.',
+            'description' => 'Undo on the canvas card: part drawing or page puts back the version before an agent\'s edit, as a new version (the edit stays among the versions), while version is still the agent\'s edit the caller saw (409 conflict once it changed); part binding undoes an application\'s binding from its line in the channel (line_id, the line\'s message), taking the table off or binding it again as it was. The person alone, signed in on a device: an application key is refused with 403 forbidden. The panel\'s rule decides who else may: a drawing only its writer while they may write in the channel, a page whoever may write there (an application connected by sign-in, in a person\'s message, only its own person\'s page or as an agent of the channel), a binding whoever may bind or take off the table. No MCP tool.',
             'params'      => array(
                 $id,
                 array('name' => 'part', 'in' => 'body', 'type' => 'enum', 'values' => array('drawing', 'page', 'binding'), 'required' => true),
@@ -952,6 +952,16 @@ function ws_api_canvases_undo($params)
 
     if ($problem !== '') {
         api_fail_validation(lang('Name the version of the agent\'s edit.'), $problem);
+    }
+
+    // An application connected by sign-in undoes an edit of a page only where
+    // it may write one, as it puts a version back.
+    if ($part === 'page') {
+        $by = ws_api_canvas_restorer($viewer, ws_channel($message['channel_id']), $message, $part);
+
+        if (!ws_canvas_restore_may((string) $message['sender_kind'], true, ($by === null) || !empty($by))) {
+            api_fail(403, 'forbidden', lang('An application can put an earlier version of this page back only as an agent of the channel, or when the person who posted the page signed in to it.'));
+        }
     }
 
     $run = function ($check_only) use ($viewer, $message, $part, $version, $line_id) {
