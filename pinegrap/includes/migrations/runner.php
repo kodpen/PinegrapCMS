@@ -2047,6 +2047,12 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 					install_undone_settle($number);
 
+					if ($key === $last_key) {
+
+						install_refresh_statistics();
+
+					}
+
 				}
 
 				if (($pause === null) && (($key_5_5_0 === false) || ($key >= $key_5_5_0))) {
@@ -2254,6 +2260,33 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 	}
 
 	return $result;
+
+}
+
+// Reads the statistics of every InnoDB table anew, once the last version's steps are done.
+// An ALTER that copies a table leaves it without any (MariaDB), and the server counts again only
+// after a tenth of its rows changed: until then a query over such a table may read it whole
+// although an index fits. ANALYZE reads a few pages of each index, whatever the table's size.
+// Before the version is written, so a run cut here does it again; a refusal stops nothing.
+function install_refresh_statistics() {
+
+	try {
+
+		$tables = (array) db_values("SELECT TABLE_NAME FROM information_schema.TABLES
+			WHERE (TABLE_SCHEMA = DATABASE()) AND (TABLE_TYPE = 'BASE TABLE') AND (ENGINE = 'InnoDB')
+			ORDER BY TABLE_NAME");
+
+		foreach (array_chunk($tables, 50) as $chunk) {
+
+			db_values("ANALYZE TABLE " . implode(', ', array_map('install_quote_name', $chunk)));
+
+		}
+
+	} catch (Throwable $e) {
+
+		error_log('Pinegrap: the statistics of the tables: ' . $e->getMessage());
+
+	}
 
 }
 
