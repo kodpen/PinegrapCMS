@@ -6,7 +6,7 @@ module: submitted_form_writes
 
 ## How is a file sent for an upload field?
 - In two calls. `POST /files` with `form_id` and `field` (the upload field's name) files the file in that field's upload folder with `files.attachment = 1`, as the screen files its uploads. Then `{name, file_id}` goes in `values` in place of `value` (`api_form_upload_answer()`, pure).
-- An image kind field (`pg_coll_field_kinds()`) takes jpg, jpeg, png, gif, webp; any other upload field what `POST /files` takes (`api_files_form_field_types()`). The size, name and content checks of `POST /files` stay in front.
+- An image kind field (`pg_coll_field_kinds()`) takes jpg, jpeg, png, gif, webp; any other upload field those and pdf (`api_files_form_field_types()`, a list of its own: the office files and text `POST /files` takes for pages are refused here). The size, name and content checks of `POST /files` stay in front.
 
 ## What is refused?
 - 422 on `values`: `value` on an upload field, `file_id` on any other field, an id that is no positive integer, two answers to one field.

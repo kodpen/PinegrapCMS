@@ -308,6 +308,19 @@ function pg_http_content_disposition($name, $inline)
 }
 
 /**
+ * Whether a stored file is always downloaded, never opened in the browser,
+ * though its content type is known: an office file or a table, whose bytes
+ * the browser may not take for another type either. Pure.
+ *
+ * @param string $extension the file name's extension, lower case
+ * @return bool
+ */
+function pg_http_always_downloaded($extension)
+{
+    return in_array($extension, array('docx', 'xlsx', 'pptx', 'csv'), true);
+}
+
+/**
  * The Content-Encoding a stored file is sent with: gzip for a .svgz whose
  * bytes are gzip-compressed (a browser draws such a file only when told so,
  * as a web server's own AddEncoding does), else '' (sent as stored). A .gz

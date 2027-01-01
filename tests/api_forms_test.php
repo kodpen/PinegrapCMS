@@ -319,7 +319,7 @@ function test_api_forms_field_facts_by_kind()
 	pg_assert_same(api_files_size_limit(), $image['max_bytes'], 'size limit');
 	$file = $facts('file upload')['upload'];
 	pg_assert_false($file['image_only'], 'any upload');
-	pg_assert_same(api_files_allowed_types(), $file['types'], 'upload types');
+	pg_assert_same(array('jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'), $file['types'], 'upload types');
 	pg_assert_same(null, $facts('text box')['upload'], 'no upload');
 
 	pg_assert_same('Read the rules first.', $facts('information', array('information' => '<p>Read the <b>rules</b>&nbsp;first.</p>'))['help'], 'help, tags stripped');
@@ -836,13 +836,13 @@ function test_api_forms_upload_file_refusal_image_field()
 }
 
 // What a file for an upload field may be: an image field takes pictures,
-// any other upload field what POST /files takes.
+// any other upload field pictures and PDFs, whatever else POST /files takes.
 function test_api_forms_upload_field_types()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 
 	pg_assert_same(api_files_picture_types(), api_files_form_field_types(true), 'an image field');
-	pg_assert_same(api_files_allowed_types(), api_files_form_field_types(false), 'any other');
+	pg_assert_same(array('jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'), api_files_form_field_types(false), 'any other');
 	pg_assert_false(in_array('pdf', api_files_form_field_types(true), true), 'no PDF for an image');
 }
 

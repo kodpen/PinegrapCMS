@@ -32,7 +32,7 @@ function pg_agent_guide_content_sections() {
 			'lines'   => array(
 				'Page: one address of the site. These tools hold its settings (title, description, keywords, indexing, comments, folder) and its search score; its layout and text live in the design (guide topic designer).',
 				'Folder: the tree pages and files are filed in. Its access rule, from the most open: public, guest, registration, membership, private; a folder without one inherits its parent\'s. The drafts folder and the recycle bin belong to their own screens.',
-				'File: an upload the site serves: jpg, jpeg, png, gif, webp, pdf. Files in folders closed to visitors are not listed.'
+				'File: an upload the site serves: jpg, jpeg, png, gif, webp, pdf, docx, xlsx, pptx, txt, csv. Files in folders closed to visitors are not listed.'
 			)
 		),
 

@@ -496,7 +496,7 @@ $mimetype = pg_media_types() + array(
     'html'=> 'text/html',
     'htm'=> 'text/html',
     'asc'=> 'text/plain',
-    'txt'=> 'text/plain',
+    'txt'=> 'text/plain; charset=utf-8',
     'rtx'=> 'text/richtext',
     'rtf'=> 'text/rtf',
     'sgml'=> 'text/sgml',
@@ -852,7 +852,7 @@ if ($if_modified_since == $last_modified) {
     // if file can be displayed in browser, display file in browser
     if (isset($mimetype[$extension]) && ($mimetype[$extension] != 'application/octet-stream')) {
         header('Content-type: ' . $mimetype[$extension]);
-        header('Content-Disposition: ' . pg_http_content_disposition($file['download_name'], true));
+        header('Content-Disposition: ' . pg_http_content_disposition($file['download_name'], !pg_http_always_downloaded($extension)));
 
         // A compressed .svgz is drawn only when the browser knows it is gzip.
         $content_encoding = pg_http_content_encoding($extension, (string) @file_get_contents($file['path'], false, null, 0, 2));
@@ -885,6 +885,15 @@ if ($if_modified_since == $last_modified) {
     } else {
         header('Content-type: application/octet-stream');
         header('Content-Disposition: ' . pg_http_content_disposition($file['download_name'], false));
+    }
+
+    // Nor may the browser take a .txt, shown in place, for a page.
+    if (pg_http_always_downloaded($extension) || ($extension === 'txt')) {
+        if (function_exists('waf_send_nosniff')) {
+            waf_send_nosniff();
+        } else {
+            header('X-Content-Type-Options: nosniff');
+        }
     }
 }
 
