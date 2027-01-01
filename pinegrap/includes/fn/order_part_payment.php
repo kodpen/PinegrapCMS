@@ -126,11 +126,12 @@ function pg_order_cancel_received_sql()
         $settled = '(CASE WHEN ' . erp_order_shares_invoice_sql() . ' THEN ' . pg_order_erp_received_amount_sql() . ' ELSE ' . $settled . ' END)';
     }
 
+    // MySQL 5.7 knows the orders row in the WHERE, not in the ON of the join.
     $free = "(SELECT COALESCE(SUM(CASE WHEN cash.currency = bill.currency THEN cash.amount - " . pg_erp_settled_sql($spent) . "
             ELSE ROUND((cash.amount_base - " . pg_erp_settled_sql($spent, '', 'amount_base') . ") / NULLIF(bill.exchange_rate, 0)) END), 0)
         FROM erp_cash_transactions cash
-        INNER JOIN erp_invoices bill ON bill.id = " . $bill . "
-        WHERE (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
+        INNER JOIN erp_invoices bill
+        WHERE (bill.id = " . $bill . ") AND (cash.order_id = orders.id) AND (cash.direction = 'in') AND (cash.doc_type = 'collection')
             AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions undone WHERE (undone.doc_type = 'cancel') AND (undone.doc_id = cash.id)))";
 
     $credited = pg_order_credited_unpaid_sql();

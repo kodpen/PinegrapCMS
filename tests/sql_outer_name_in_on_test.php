@@ -92,12 +92,56 @@ function sql_outer_name_test_found($sql)
 	return array_values(array_unique($found));
 }
 
-// The names of one SELECT, whose own subqueries are looked at by themselves.
+/**
+ * The tables a FROM names, by alias where they have one.
+ *
+ * @param string $from  from FROM on
+ * @return array name => true
+ */
+function sql_outer_name_test_tables($from)
+{
+	$after = '(?!(?:ON|WHERE|INNER|LEFT|RIGHT|CROSS|JOIN|STRAIGHT_JOIN|ORDER|GROUP|HAVING|LIMIT|USE|FORCE|USING)\b)';
+	$names = array();
+	preg_match_all('/(?:\bFROM|\bJOIN|,)\s*`?([a-z_0-9~]+)`?(?:\s+(?:AS\s+)?' . $after . '`?([a-z_0-9]+)`?)?/i', $from, $tables, PREG_SET_ORDER);
+
+	foreach ($tables as $table) {
+		$names[strtolower(isset($table[2]) ? $table[2] : $table[1])] = true;
+	}
+
+	// What stands right before an ON or a JOIN is a table, a derived one too,
+	// and so is the name after a closed bracket.
+	preg_match_all('/([a-z_0-9]+)`?\s+(?:ON|INNER|LEFT|CROSS|JOIN)\b/i', $from, $joined);
+	preg_match_all('/\}\s*(?:AS\s+)?' . $after . '`?([a-z_0-9]+)/i', $from, $derived);
+
+	foreach (array_merge($joined[1], $derived[1]) as $name) {
+		$names[strtolower($name)] = true;
+	}
+
+	return $names;
+}
+
+// The names of one SELECT. A subquery in it leaves behind the names that are
+// none of its own tables: in an ON they have to be tables of this SELECT.
 function sql_outer_name_test_of_select($select)
 {
 	do {
 		$before = $select;
-		$select = (string) preg_replace('/\(\s*SELECT\b[^()]*\)/i', '~', $select);
+		$select = (string) preg_replace_callback('/\(\s*(SELECT\b[^()]*)\)/i', function ($match) {
+			$left = array();
+
+			foreach ((array) preg_split('/\bUNION\b/i', $match[1]) as $part) {
+				$names = sql_outer_name_test_tables((string) stristr((string) $part, 'FROM '));
+				preg_match_all('/(?<![~\w])([a-z_][a-z_0-9]*)\.[a-z_]/i', (string) $part, $used);
+
+				foreach ($used[1] as $name) {
+					if (!isset($names[strtolower($name)])) {
+						$left[$name] = $name . '.x';
+					}
+				}
+			}
+
+			return '{~ ' . implode(' ', $left) . '}';
+		}, $select);
 		$select = (string) preg_replace('/\((?!\s*SELECT)([^()]*)\)/i', '{$1}', $select);
 	} while ($select !== $before);
 
@@ -112,23 +156,7 @@ function sql_outer_name_test_of_select($select)
 			continue;
 		}
 
-		$after = '(?!(?:ON|WHERE|INNER|LEFT|RIGHT|CROSS|JOIN|STRAIGHT_JOIN|ORDER|GROUP|HAVING|LIMIT|USE|FORCE|USING)\b)';
-		preg_match_all('/(?:\bFROM|\bJOIN|,)\s*`?([a-z_0-9~]+)`?(?:\s+(?:AS\s+)?' . $after . '`?([a-z_0-9]+)`?)?/i', $from, $tables, PREG_SET_ORDER);
-		$names = array();
-
-		foreach ($tables as $table) {
-			$names[strtolower(isset($table[2]) ? $table[2] : $table[1])] = true;
-		}
-
-		// What stands right before an ON or a JOIN is a table, a derived one too, and
-		// so is the name after a closed bracket.
-		preg_match_all('/([a-z_0-9]+)`?\s+(?:ON|INNER|LEFT|CROSS|JOIN)\b/i', $from, $joined);
-		preg_match_all('/\}\s*(?:AS\s+)?' . $after . '`?([a-z_0-9]+)/i', $from, $derived);
-
-		foreach (array_merge($joined[1], $derived[1]) as $name) {
-			$names[strtolower($name)] = true;
-		}
-
+		$names = sql_outer_name_test_tables($from);
 		preg_match_all('/\bON\b(.*?)(?=\b(?:INNER|LEFT|RIGHT|CROSS|JOIN|STRAIGHT_JOIN|WHERE|GROUP BY|ORDER BY|HAVING|LIMIT)\b|$)/i', $from, $conditions);
 
 		foreach ($conditions[1] as $condition) {
@@ -156,6 +184,7 @@ function test_sql_outer_name_is_found()
 	pg_assert_same(0, $found('SELECT 1 FROM a WHERE NOT EXISTS (SELECT 1 FROM b LEFT JOIN c ON c.id = b.id WHERE c.language = a.language)'), 'in WHERE');
 	pg_assert_same(0, $found('SELECT 1 FROM a INNER JOIN b ON b.id = a.id'), 'a query of its own');
 	pg_assert_same(0, $found('SELECT 1 FROM a WHERE EXISTS (SELECT 1 FROM b AS x INNER JOIN c y ON y.id = x.id AND y.n = (SELECT MAX(d.n) FROM d WHERE d.id = x.id))'), 'aliases and a subquery inside');
+	pg_assert_same(1, $found('SELECT (SELECT 1 FROM b INNER JOIN c ON c.id = (SELECT MAX(d.id) FROM d WHERE d.a_id = a.id) WHERE b.a_id = a.id) AS n FROM a'), 'in a subquery of the ON');
 }
 
 function test_sql_no_outer_name_in_an_on()
@@ -198,4 +227,15 @@ function test_sql_the_wave_list_asks_for_its_packs_in_where()
 	pg_assert_contains('pick_waves.created_at', pg_pack_of_wave_sql());
 	pg_assert_same(0, preg_match('/JOIN order_packs ON[^\n]*pg_pack_of_wave_sql\(\)/', $list), 'the wave is the query around it');
 	pg_assert_contains('AS has_closed_pack', $list);
+}
+
+// Read as it is built: the newest invoice comes out of a function.
+function test_sql_what_came_in_of_an_order_names_it_in_where()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
+
+	$sql = 'SELECT ' . pg_order_cancel_received_sql() . ' FROM orders';
+
+	pg_assert_contains('last_bill.order_id = orders.id', $sql);
+	pg_assert_same(array(), sql_outer_name_test_found($sql));
 }
