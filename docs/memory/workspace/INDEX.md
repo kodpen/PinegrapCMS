@@ -778,6 +778,7 @@
 - mail-answer-left.md: When a Workspace e-mail, WhatsApp or SMS counts as an answer: a cancelled or refused one gives back "waiting" and "Answered", a Send later one counts when it leaves; an unknown outcome
 - mail-api-html-files.md: HTML and files in Workspace e-mail sent or drafted over the API and MCP (MT5, #9541): html, file_ids, file right at Send, draft_files, draft_app_id [decision: decisions-made-schema-19.md]
 - mail-api-later-blocks-signature.md: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
+- mail-api-mailboxes.md: The mailboxes a caller may send from over the Workspace API and MCP (GET /workspace/mail/mailboxes), and the three refusals of a mailbox that cannot be sent from [decision: here]
 - mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation [decision: here]
 - mail-api-reading.md: A chat reading Workspace e-mail over the API and MCP (MT2): one mail whole, its cleaned HTML on request, its files listed and fetched as JSON, the outside mark, text_max
 - mail-api-reply.md: The API's plain-text answer to an e-mail conversation (POST …/reply without html or file_ids): sent at once by ws_mail_reply_send(), the bounce list and the hourly limit it keeps (#9674), its refusals
@@ -1950,6 +1951,7 @@
 - workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn [decision: decisions-made-workspace-80.md]
 - workspace-list-query-count.md: The Workspace list and the live look (ws_sync, every 4 s) read discussions and direct messages together: 305 queries to 63, the rule each read keeps, why the unread count is a UNION ALL
 - workspace-mail-settings-dialog.md: Site Settings › E-mail › Mailboxes (gate mail): what opens in drawers, the posted ws_mail names, the shared check and write, the .eml row's form of its own, a port never drawn as 0 [decision: decisions-made-product-78.md]
+- workspace-mcp-agent-conversation.md: How a Workspace MCP agent keeps its conversation: which argument of its tool counts as a text (anyOf / oneOf too), and what the channel says when its time runs out [decision: here]
 - workspace-mcp-agent-hunt.md: The bug hunt of a Workspace MCP server used as an agent (includes/workspace/mcp_agent.php, PR of 2026-12-05): the typed-mention fault fixed in its answer, what was read clean, what was left
 - workspace-mcp-agent-identity.md: One avatar and icon per MCP server asked by its alias ('mcp:<id>'), drawn the same by every server-side place (ws_mcp_agent_identity()); the catalogue entry found by URL; the name kept '@alias'
 - workspace-mcp-servers-api.md: The site's MCP servers in the Workspace API (api_mcp.php, PR #1800): list with state, add, probe, refresh, tool rules; administrators only, no MCP tool; checks and writes shared with the settings card

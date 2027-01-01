@@ -3428,6 +3428,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the field Ask the assistant; the agent note while no application agent is active
 - ui/dashboard-v2-ai-card-digest.md: The daily digest on the dashboard's Assistant card (DD3): its states in words, where a line opens, Ask about it and Open it, Pinegrap AI's picture, who sees what
 - ui/dashboard-v2-ai-card-drawing.md: The drawing of the dashboard Assistant card's redraw: one sheet of six boards in the product's own markup and stylesheets, what each board holds, how the pictures are made
+- ui/dashboard-v2-ai-card-states.md: The dashboard Assistant card's two states, an assistant ready or none: what decides it, the header chip, "Waiting for you" as one list, the four tiles and where their buttons open
 - ui/dashboard-v2-ai-card.md: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): Claude connected or not, proposals, a job for Claude, the field "Ask the assistant" opening the docked panel
 - ui/dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js
 - ui/dashboard-v2-card-menu.md: New dashboard card's three dots open one menu (Card settings on the card, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2, DG3)
@@ -4011,6 +4012,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/leave-given-twice.md: A leave over days the person is away on already is refused (every writer, same words), and the inbox line about a removed or shortened leave names only the days that became free
 - workspace/licence-card-campaigns.md: How a Pinegrap AI campaign shows on the licence card, its row and the profile picture's badge (a gift for the gem, the first opening); the Site keeper's extra allowance, the advisor's tokens
 - workspace/link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened
+- workspace/mail-api-mailboxes.md: The mailboxes a caller may send from over the Workspace API and MCP (GET /workspace/mail/mailboxes), and the three refusals of a mailbox that cannot be sent from
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
@@ -4339,6 +4341,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16
 - workspace/workspace-holiday-settings.md: The Working calendar card in Site Settings (Team and working hours) and on Workspace Settings: one request reader and one save, button and field names, drawers, old anchors
 - workspace/workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn
+- workspace/workspace-mcp-agent-conversation.md: How a Workspace MCP agent keeps its conversation: which argument of its tool counts as a text (anyOf / oneOf too), and what the channel says when its time runs out
 - workspace/workspace-mcp-servers-card.md: Workspace "MCP servers" card (mcp.php, mcp_catalogue.php): ready-made connectors, adding by address, read-only tools on at first read, the form kept after an error, Pinegrap AI failing
 - workspace/workspace-memory-form-drawer.md: The Memory screen's record drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start
 - workspace/workspace-memory-tab.md: The rows of the Memory screen (GM3a, MS3): folding project headings, the search box, a row's columns, Move, ws_memory_list's answer
