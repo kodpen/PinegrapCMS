@@ -4940,6 +4940,7 @@
     "Number of Notes": "Not Sayısı",
     "Number of Payments": "Ödeme Sayısı",
     "Number of Payments is required.": "Ödeme Sayısı gerekli.",
+    "Number of Payments may not be 0. Leave it empty for no limit.": "Ödeme Sayısı 0 olamaz. Sınır olmasın istiyorsanız boş bırakın.",
     "Number of Payments must be a whole number.": "Ödeme Sayısı tam sayı olmalı.",
     "Number of Payments requires a value from 1-99.": "Ödeme Sayısı 1-99 arasında bir değer olmalı.",
     "Number of Payments requires a value from 2-999.": "Ödeme Sayısı 2-999 arasında bir değer olmalı.",

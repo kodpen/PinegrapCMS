@@ -18,7 +18,7 @@ module: ecommerce, widgets_order_form, store_credit_points, store_credit_account
 - It is refused on the order form, the cart and the express order, classic and designed: "Number of Payments may not be 0. Leave it empty for no limit." (architect, 2027-01-01). "00", "0,0" and " 0 " are the same 0.
 - Why: 0 is stored for "no limit", so who typed 0 started payments without an end and was not told.
 - An empty box is still no limit. ClearCommerce and First Data need a number, so a 0 there gets their range ("requires a value from 2-999.") and no advice to leave the box empty.
-- Stored zeros stay. Every screen shows a stored 0 as an empty box, so a line posted back untouched is not refused.
+- Stored zeros stay. Every screen shows a stored 0 as an empty box, so a line posted back untouched is not refused. For the same reason the classic screens bring a refused "0" back as an empty box beside the message; the designed cart keeps it, marked.
 - The storefront API and the customer's subscription page take no number of payments; they use the product's. In the panel and the key API, 0 on a product stays "until it is cancelled".
 
 ## Who reads the points to convert?
