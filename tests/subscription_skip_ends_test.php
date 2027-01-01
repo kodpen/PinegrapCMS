@@ -96,6 +96,16 @@ function test_subscription_skip_ends_after_a_change_to_a_product_that_gives_the_
 	));
 }
 
+// An access or a membership of an earlier purchase did not come with the
+// subscription, which never gave one yet.
+function test_subscription_skip_ends_leaves_out_what_the_subscription_did_not_give()
+{
+	subscription_skip_ends_test_check(array(
+		'changed_from_nothing'     => array(),
+		'changed_membership_stays' => array('membership' => '2097-03-14'),
+	));
+}
+
 // While the skip stands, until the charge that opens them again.
 function test_subscription_skip_ends_stays_while_the_skip_stands()
 {
