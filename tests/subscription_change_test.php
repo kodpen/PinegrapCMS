@@ -414,6 +414,34 @@ function test_subscription_change_shop_answers_keep_what_is_not_given()
 	pg_assert_same(3, count(pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 10, 'value' => 'x'), array('field_id' => 8, 'unit' => 3, 'value' => 'x'), array('field_id' => 99, 'value' => 'x')), 7, 2)['errors']), 'no field of the product, or no such piece');
 }
 
+// An answer that does not say what it is changes nothing: a list was kept as
+// the word Array, one without a value emptied the answer, and of two for a
+// field that takes one the first was dropped without a word.
+function test_subscription_change_shop_answers_refuse_what_is_no_answer()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$fields = array(
+		array('id' => 8, 'name' => 'engraving', 'label' => 'Engraving', 'type' => 'text box', 'multiple' => 0),
+		array('id' => 9, 'name' => 'extras', 'label' => 'Extras', 'type' => 'check box', 'multiple' => 0),
+	);
+	$dealt = array(array('form_field_id' => 8, 'data' => 'Deniz', 'quantity_number' => 1));
+	$name = 'order_item_7_quantity_number_1_form_field_';
+
+	foreach (array('a list' => array('field_id' => 8, 'value' => array('Ada')), 'no value' => array('field_id' => 8), 'yes or no' => array('field_id' => 8, 'value' => true),
+		'a text' => 'Ada', 'a list as the field' => array('field_id' => array(8), 'value' => 'Ada'), 'a list as the piece' => array('field_id' => 8, 'unit' => array(1), 'value' => 'Ada')) as $what => $answer) {
+		$got = pg_subscription_change_shop_answers($fields, $dealt, array($answer), 7, 1);
+		pg_assert_same(array(lang('Each answer must be an object of {field_id, value}.')), $got['errors'], $what);
+		pg_assert_same('Deniz', $got['post'][$name . '8'], $what . ': the stored answer stays');
+	}
+
+	$twice = pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 8, 'value' => 'Ada'), array('field_id' => 8, 'value' => 'Can')), 7, 1);
+	pg_assert_same(array(lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => 'Engraving'))), $twice['errors']);
+
+	$fine = pg_subscription_change_shop_answers($fields, $dealt, array(array('field_id' => 8, 'value' => null), array('field_id' => 9, 'value' => 'a'), array('field_id' => 9, 'value' => 5)), 7, 1);
+	pg_assert_same(array(array(), '', array('a', '5')), array($fine['errors'], $fine['post'][$name . '8'], $fine['post'][$name . '9']), 'null empties it, several choices are several');
+}
+
 
 // The row after a change written through the stand-ins, its events in told.
 function subscription_change_test_changed($row, $amount, $who = 'operator: ayse (#5)')

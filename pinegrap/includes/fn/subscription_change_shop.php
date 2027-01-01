@@ -290,6 +290,13 @@ function pg_subscription_change_shop_answers(array $fields, array $dealt, array 
     $new = array();
 
     foreach ($given as $answer) {
+        // One without a value would empty the answer, and a list be kept as a word.
+        if (!is_array($answer) || !is_scalar($answer['field_id'] ?? 0) || !is_scalar($answer['unit'] ?? 1) || !array_key_exists('value', $answer)
+            || is_bool($answer['value']) || (!is_scalar($answer['value']) && ($answer['value'] !== null))) {
+            $errors[] = lang('Each answer must be an object of {field_id, value}.');
+            continue;
+        }
+
         $field_id = (int) ($answer['field_id'] ?? 0);
         $unit = (int) ($answer['unit'] ?? 1);
 
@@ -298,13 +305,27 @@ function pg_subscription_change_shop_answers(array $fields, array $dealt, array 
             continue;
         }
 
-        $new[$name($unit, $field_id)][] = (string) ($answer['value'] ?? '');
+        $new[$name($unit, $field_id)][] = (string) $answer['value'];
     }
 
     $several = array();
 
     foreach ($fields as $field) {
         $several[(int) $field['id']] = !empty($field['multiple']) || ((string) $field['type'] === 'check box');
+    }
+
+    $labels = array();
+
+    foreach ($fields as $field) {
+        $labels[(int) $field['id']] = (trim((string) ($field['label'] ?? '')) !== '') ? (string) $field['label'] : (string) $field['name'];
+    }
+
+    foreach ($new as $key => $list) {
+        $field_id = (int) substr($key, strrpos($key, '_') + 1);
+
+        if ((count($list) > 1) && !$several[$field_id]) {
+            $errors[] = lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => array($labels[$field_id])));
+        }
     }
 
     $post = array();
