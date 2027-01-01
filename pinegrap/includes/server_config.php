@@ -753,6 +753,12 @@ location ' . $path . ' {
 # on the pages that must not pass their address on. add_header would be
 # appended after it and win.
 add_header X-Content-Type-Options "nosniff" always;
+# Uploads. nginx refuses a request over 1 MB before PHP sees it, whatever
+# post_max_size and upload_max_filesize are in php.ini. Set the larger of the
+# two here, unless the server block has the line already:
+#
+# client_max_body_size 64m;
+
 # PHP. The location that hands .php addresses to PHP-FPM is yours, with your
 # own fastcgi_pass, and stands below the rules above. The usual one, for
 # addresses that END in .php, is not enough: the API, the sign-in of other

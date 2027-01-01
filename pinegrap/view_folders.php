@@ -466,6 +466,7 @@ $explorer_lang = array(
     'upload_blocked_named' => lang('Not uploaded, files of that type are not allowed: {var:1}'),
     'leave_during_job' => lang('A job is still running on this screen. If you leave now it stops where it is.'),
     'upload_too_large' => lang('The file is too large. The maximum allowed size is {var:1}.'),
+    'upload_too_large_server' => lang('The upload is larger than this server accepts in one request.'),
     'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),
     'upload_unanswered' => lang('No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.'),
     'upload_done' => lang('{var:1} file(s) were uploaded.'),
@@ -3141,9 +3142,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // What a request without a usable answer is told as. A 503 is the server
     // saying that it, or its database, is away for a moment; the action may
-    // have been carried out before that.
+    // have been carried out before that. A 413 with no sentence of ours is the
+    // web server's: it takes less in one request than PHP does (nginx stops
+    // at 1 MB unless it is told otherwise), and trying again does not help.
     function failedText(xhr) {
-        return ((Number(xhr && xhr.status) || 0) === 503) ? L.server_busy : L.request_failed;
+        var status = Number(xhr && xhr.status) || 0;
+
+        if (status === 413) { return L.upload_too_large_server; }
+
+        return (status === 503) ? L.server_busy : L.request_failed;
     }
 
     function itemKey(item) { return item.kind + ':' + item.id; }
@@ -14325,7 +14332,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // A request that never came back still has to move the
                     // queue on, or the bar sits at the same number for good.
                     failed++;
-                    if (uploadAnswerLost(xhr)) { lostNames.push(entry.file.name); } else { toast(entry.file.name + ': ' + L.request_failed, false); }
+                    if (uploadAnswerLost(xhr)) { lostNames.push(entry.file.name); } else { toast(entry.file.name + ': ' + failedText(xhr), false); }
                     next();
                 });
             };
@@ -14495,7 +14502,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                     done(response.folder.id);
                 }, function (xhr) {
-                    if (uploadAnswerLost(xhr)) { lostNames.push(name); } else { toast(name + ': ' + L.request_failed, false); }
+                    if (uploadAnswerLost(xhr)) { lostNames.push(name); } else { toast(name + ': ' + failedText(xhr), false); }
                     folderIds[path] = null;
                     done(null);
                 });
@@ -14609,7 +14616,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         // A request that never came back still has to move
                         // the queue on, or the bar sits at the same number
                         // for good.
-                        if (uploadAnswerLost(xhr)) { lostNames.push(file.name); } else { toast(file.name + ': ' + L.request_failed, false); }
+                        if (uploadAnswerLost(xhr)) { lostNames.push(file.name); } else { toast(file.name + ': ' + failedText(xhr), false); }
                         next();
                     });
                 };
@@ -18275,7 +18282,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }, function (xhr) {
                 settle();
 
-                if (!uploadAnswerLost(xhr)) { toast(L.request_failed, false); return; }
+                if (!uploadAnswerLost(xhr)) { toast(failedText(xhr), false); return; }
 
                 lostUploadsToast([pictureName]);
                 reload();

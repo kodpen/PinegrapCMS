@@ -308,12 +308,12 @@ function test_explorer_requests_go_through_the_renewal()
 // The upload queue: answers by name, null for a lost answer.
 function explorer_answers_told_upload($code)
 {
-	return explorer_answers_told_node(array('uploadAnswerLost', 'uploadAnswerUnder503', 'sendUpload', 'lostUploadsToast', 'uploadShrunkText', 'uploadEntries'), 'var window = { PGWsSendKey: require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . ") }, uploadKeys = null, keys = {};
+	return explorer_answers_told_node(array('failedText', 'uploadAnswerLost', 'uploadAnswerUnder503', 'sendUpload', 'lostUploadsToast', 'uploadShrunkText', 'uploadEntries'), 'var window = { PGWsSendKey: require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . ") }, uploadKeys = null, keys = {};
 		var real = window.PGWsSendKey.keeper; window.PGWsSendKey = { keeper: function () { return real({ again: 1 }); } };
 		
 		var toasts = [], reloads = 0, opened = 0, undo = [], answers = {};
 		var state = { folderId: 1, caps: {}, recycle: { available: true } };
-		var L = { upload_done: '{var:1} done', uploading: '', request_failed: 'failed', upload_unanswered: 'perhaps: {var:1}', refresh: 'Refresh' };
+		var L = { upload_done: '{var:1} done', uploading: '', request_failed: 'failed', upload_too_large_server: 'too large', upload_unanswered: 'perhaps: {var:1}', refresh: 'Refresh' };
 		function canWriteCurrent() { return true; }
 		function uploadNameBlocked() { return false; }
 		function uploadReadUsable() { return true; }
@@ -359,7 +359,7 @@ function test_explorer_upload_without_an_answer()
 	pg_assert_same(1, $one['reloads'], 'the folder is read again');
 	pg_assert_same(array(), $one['undo'], 'nothing known to take back');
 	pg_assert_same(array(array('1 done', 'success', false, ''), array('perhaps: a.txt, b.txt, c.txt +1', 'warning', true, 'Refresh')), $mixed['toasts'], 'one notice for all of them');
-	pg_assert_same(array(array('a.txt: failed', 'danger', false, '')), $refused['toasts'], 'a request the web server refused did not arrive');
+	pg_assert_same(array(array('a.txt: too large', 'danger', false, '')), $refused['toasts'], 'a request the web server refused did not arrive, and would not the next time');
 	pg_assert_same(0, $refused['reloads']);
 	pg_assert_same(array(array('perhaps: album', 'warning', true, 'Refresh')), $folder['toasts'], 'a folder without an answer');
 	pg_assert_same(1, $folder['reloads']);
