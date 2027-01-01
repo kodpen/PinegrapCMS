@@ -7836,7 +7836,7 @@
     "Amount due": "Ödenecek tutar",
     "Amount in minor units": "Kuruş cinsinden tutar",
     "Amount of Rows and Columns to Display": "Görüntüleme için Satır ve Sütun Miktarı",
-    "Amount of each charge: {var:1}": "Her çekimin tutarı: {var:1}",
+    "Amount of each charge: {var:1}": "Her ödemenin tutarı: {var:1}",
     "Amount overdue on sales invoices": "Vadesi geçmiş satış faturalarının tutarı",
     "Amount paid": "Ödenen tutar",
     "Amount payable": "Ödenecek Tutar",

@@ -55,3 +55,33 @@ function test_customer_texts_french_skip_is_undone_not_resumed()
 	pg_assert_contains('annuler', $map['It can be taken back until the day before.']);
 	pg_assert_contains('jusqu’au {var:1}', $map['Open until {var:1}']);
 }
+
+function test_customer_texts_subscription_calls_its_charge_and_its_skip_one_thing()
+{
+	// The label names the charge; the sentences beside it, the answer after a
+	// button and the e-mail about a change have to name the same.
+	$keys = array(
+		'Next charge', 'Next charge:', 'Next charge if resumed', 'Next charge: {var:1}', 'Amount of each charge: {var:1}',
+		'No further charges will be made and the subscription ends.',
+		'No further charges will be made. The subscription runs until the end of the period already paid.',
+		'Your subscription has been cancelled. No further charges will be made.',
+		'Nothing is charged or sent on {var:1}. The next charge is on {var:2}.',
+		'Your next delivery is skipped. The date of the next charge is shown with the subscription.',
+		'The skip is taken back. The date of the next charge is shown with the subscription.',
+		'The skipped delivery is made after all: the next charge is on {var:1}, not on {var:2}.',
+		'One delivery is already skipped. The next one can be skipped after the next charge; for a longer break the subscription can be paused.',
+		'The next delivery cannot be skipped any more: its charge day has come.',
+		'The subscription cannot be changed today: its charge day has come. It can be changed again after the charge.',
+		'The amount or the next charge has changed meanwhile. Please look at it again before you save.',
+		'My Account named {var:1} as the next charge until now.',
+	);
+	$others = array('tr' => '~tahsilat|çekim~iu', 'de' => '~überspr~iu', 'es' => '~\bcargos?\b~iu', 'fr' => '~débit|ignor~iu');
+
+	foreach ($others as $code => $other) {
+		foreach ($keys as $key) {
+			$text = pg_test_language_map($code)[$key];
+
+			pg_assert_false((bool) preg_match($other, $text), $code . ': ' . $text);
+		}
+	}
+}
