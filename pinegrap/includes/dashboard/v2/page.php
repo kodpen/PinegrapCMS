@@ -66,7 +66,7 @@ pg_page_shell(
             : pg_dashboard_v2_status_later($user, !$dashboard_v2_top['status'])) . '
     </div>
     ' . pg_dashboard_v2_grid($user, $dashboard_v2_row, $dashboard_v2_look) . '
-    ' . pg_js_bundle_tags('assets/js/pg_dash.min.js') . '
+    ' . pg_dashboard_v2_assistant_script($user) . pg_js_bundle_tags('assets/js/pg_dash.min.js') . '
 </main>' .
 output_footer();
 $liveform->remove_form();

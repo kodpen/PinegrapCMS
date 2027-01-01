@@ -11,7 +11,7 @@ module: supplier_feed_choice
 
 ## What happens when the choice moves?
 - To this pull's item: it writes the product as usual (its price by its own feed's rule).
-- To another feed's item: the product gets that item's kept stock at once (closing or reopening as that feed would, `pg_supplier_feed_follow_other()`), and that feed's `next_run_at` is brought to now so its price follows from a fresh buy price.
+- To another feed's item: the product gets that item's kept stock at once (at the default location, closing or reopening as that feed would, `pg_supplier_feed_follow_other()`), and that feed's `next_run_at` is brought to now so its price follows from a fresh buy price.
 - The item that closed the product hands `closed_by_feed` to the new one, so the new feed may reopen it; a person's off still stays off.
 
 ## How is the choice shown?

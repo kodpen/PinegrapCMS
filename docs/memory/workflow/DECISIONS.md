@@ -1667,6 +1667,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-146.md: Does a later return keep the units its refund paid for? (owner, 2026-12-31, poll 693)
 - decisions-made-schema-147.md: Does subscription_events get an index on order_id? (owner, 2027-01-01, poll 14443)
 - decisions-made-schema-148.md: Does a guest go on reading what a deleted agent wrote? (owner, 2027-01-01, poll 14466)
+- decisions-made-schema-149.md: Does a note's history name an application connected by sign-in? (owner, 2027-01-01, poll 708, message 14638)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2253,7 +2254,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/affiliate-switched-off.md: An affiliate whose Approved switch is off: what My Account still shows of the money owed, how their key codes close and open with the switch, which paths move them, what goes on (#18839)
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
-- commerce/amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause
+- commerce/amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return, refund or goods to send hold it, the dry run's bases, Amazon's clause
 - commerce/arrival-date-counts-the-days.md: An order wanted for a later day (Requested Arrival Date) is counted from that day, not from its own date, by the pick waves, "still to come" and a shelf count; the question asked first, its speed
 - commerce/arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced
 - commerce/back-in-stock-leftover-pass.md: Back-in-stock rows left waiting on a product that is back (past one announcement's limit, mail failed): the send plan per source, the general job's pass, the limit without the job (#15090)
@@ -2494,8 +2495,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country
 - commerce/preorder-limit-count.md: What counts as sold against "How many may be pre-ordered": unpaid and unsent orders, every part of a set even when its goods are in; what gives a place back, when a line was handed over
 - commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left
+- commerce/preorder-moved-day.md: A pre-order whose day was moved: who writes the new day to the order lines that wait, and which day the Shipping Report, its lists and the API tell of an address that waits
 - commerce/preorder-not-shipped.md: Which words a running pre-order is told with: "ships from" for a shipped product or a set with a shipped part, "available from" for a file, a course, a ticket or a service
 - commerce/price-changed-while-checkout-open.md: What a checkout page left open does when a price, a tax or an offer changes meanwhile: which change goes through at the amount shown and which sends the shopper back
+- commerce/privacy-rule-marketplace-parts.md: Amazon and TikTok Shop retention rules with an order sent in parts: it waits while goods are to be sent, the days count from the last parcel; a rest cancelled there counts as sent
 - commerce/product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock
 - commerce/product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086)
 - commerce/product-bundle-file-day.md: The day the file (private folder) of a bundle opens when a product in it is on pre-order, why the bundle's own pre-order day does not hold it, and what the Bundle card says (#24117)
@@ -2510,6 +2513,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-hs-code-import.md: Import Products and an HS code a spreadsheet rewrote (0901.21 as 901.21, issue #16416): the stored code is kept, a new short code is refused, the general rule is not tightened
 - commerce/product-insights.md: Edit Product's Performance card, start file: the owner's ask, what each figure counts (units sold, revenue, views, conversion, returns, margin, left carts), what was left out
 - commerce/product-name-label.md: In the panel a product's short_description is "Product Name" (Turkish "Ürün Adı"), the first box of the product screen before "Product ID / SKU"; which screens say it, what stays "Short Description"
+- commerce/product-page-payment-ways.md: Which ways to pay the product page's Checkout Options table names: only what the checkout would offer a customer who buys now; several checkout pages, subscription, market, cost (#24280)
+- commerce/product-page-refused-quantity.md: A refused quantity on the product page keeps the chosen options, recipient and typed fields; the cart's quantity notices name the product as the cart line does
 - commerce/product-picture-deleted.md: Does a product picture count whose file was deleted from the File Manager? No: the SEO check, "On Sale Without a Picture" and the warnings say the file was deleted
 - commerce/product-picture-fetched.md: What happens to a product picture given as an address on another site, by Import Products or the Site API? The general job fetches it into Files: waiting list, place, tries, failures
 - commerce/product-review-locked.md: A verified buyer's review keeps its own stars and words (architect 2026-12-13, #15330): Edit Comment draws them as text, no panel save or API update writes them
@@ -2589,6 +2594,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed"
 - commerce/supplier-feed-price-rule.md: Supplier feed amounts (Turkish and English separators, stock text, net of VAT) and the F4 price rule: margin, fixed, rate, ,90 or ,99 endings, floor, category and brand rules
 - commerce/supplier-feed-screen.md: Products › Supplier feeds (SF2): the list, Add and Edit supplier feed, the encrypted sign-in, the first read into the Fields mapping, the test pull; what each button writes
+- commerce/supplier-feed-stock-location.md: A supplier feed's stock is the stock at the default location: compared with it and written there, the other stock locations never touched; what closed and reopened mean when they hold goods
 - commerce/supplier-feed-sync-matching.md: How a supplier feed record finds its product (code to products.name, else barcode), and a code two products hold: matched to none, a failed line, no draft (architect 2026-11-26, #11784)
 - commerce/supplier-feed.md: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to #11121): the store pulls suppliers' XML, CSV or JSON lists and keeps price and stock in step; F1 to F14, which file holds what
 - commerce/supplier-ships-direct-hunt.md: Bug hunt (#20731) of a shop whose suppliers send straight to the buyer: supplier stock in the stock value, cost of units refunded before sending, what read clean, what is missing
@@ -2745,7 +2751,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
+- core/privacy-rule-course-certificate.md: A course certificate does not hold its owner back from a retention rule; the public check then answers 410 "issued, owner's record removed", told from the code alone
+- core/privacy-rule-listed-record.md: Retention rules and a form record on a public page: kept while the site lists that record, whoever wrote it; an ended advert goes at the next pass; the one measure, the contacts rule
+- core/privacy-rule-newsletter-member.md: Passive contacts rule and marketing consent: a consent in force keeps the person, in a list or in none; a name in a list or an unasked opt_in does not; what ends it, the card's count
+- core/privacy-rule-order-alone.md: The orders retention rule looks at each order alone: its own return, refund, invoice, gift card, booking and what runs; the count beforehand asks 500 orders at once; speed
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
+- core/privacy-still-running.md: What a retention rule leaves alone because it still runs: the skip reasons of an order, a person, a form and a conversation, when each ends, where a new kind is added
 - core/record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import
 - core/record-given-to-an-account.md: A submitted form without an account is given to one by staff (Account card of Edit Submitted Form, give_to_user_id of the API): who may, what goes with it, what stays, the refusals
 - core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
@@ -2796,6 +2807,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/canvas-closed-blocks.md: Designer canvas closed blocks after their opening (CB0-CB10, 2026-11): the rules an opened block keeps, which step opened what (file, PR), what stays closed
 - designer/canvas-sample-overview.md: Start file for the canvas-sample-* files: how the designer canvas draws a bound value with a realistic sample instead of its label, which file holds which family, the CI guard, what is still open
 - designer/canvas-text-painter-fit.md: Why a text drawn by a painter with no stage (background PNG, download, PDF) is placed at its box fitted to the measured layout, not at the stored x
+- designer/catalog-sort-box-without-products.md: When a Catalog List draws its sort box: only with two products or more to sort, never above group cards alone; what ?sort= does there, the chip, the toolbar (#24280)
 - designer/checkout-open-blocks.md: Order preview blocks opened (CB6d1): applied offers, gift cards and recurring payments as checkout lists (converter, starter), the installment choice and table drawn true; what stays closed
 - designer/checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916).
 - designer/classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter
@@ -3110,6 +3122,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-bank-statement-currency.md: A bank statement's Currency column, and a currency in the amount's own cell: lines of another currency are left out, counted and named; what is asked, the balance
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387)
+- erp/erp-charges-vat-goods-free.md: The VAT of the shipping and surcharges when a discount takes the goods whole or they have no price: shared by the goods' amounts before the discount, from which order on (#24277)
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
 - erp/erp-counter-paid-at.md: orders.paid_at of a counter sale (PR #20359): when it is stamped, who leaves such an open invoice alone, "Counter payments to record", the way back when a receipt is cancelled, what stays as it was
 - erp/erp-credit-owed.md: What an ERP account owes as its credit limit weighs it, erp_credit_owed(): the balance without the deposits to be given back; every place that asks, the two figures on Edit Account (#20387)
@@ -3248,6 +3261,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/get-file-error-page-language.md: get_file.php's Secure Mode loop guard 500 page speaks one language, chosen without the database (config file's language, else the browser's), title and "Error:" label included
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
+- platform/import-page-heading.md: Content import: a page whose text has no h1 gets its name as the first heading (write_page.php); what counts as an h1, entities in a name, the design's header, an empty body
 - platform/import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers
 - platform/install-baseline-build.md: IB2: includes/install/baseline.sql, how tools/build_install_baseline.php builds it, what it blanks for the words (IB3) and region (IB4) steps, its version, CI's check, the sandbox test
 - platform/install-baseline-path.md: IB5: a new site with a template or "later" loads includes/install/baseline.sql, then its words and region and the owed steps; the classic sample site loads english_default for every language
@@ -3428,12 +3442,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens
 - ui/dashboard-ops-ship-paid-only.md: The To ship lane leaves out an unpaid bank transfer (paid_at 0) until its payment is marked, but keeps unpaid orders by cash on delivery or on the ERP account; where the condition lives
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
-- ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's field "Ask the assistant": which assistant it asks, the column it opens, the talk's newest line under it, when it is drawn
-- ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the field Ask the assistant; the agent note while no application agent is active
+- ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's way "Just ask": which assistants its picker lists, the column it opens, the talk's newest line under it
+- ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card: the note on Workspace agents drawn last while no application agent is active, its lines and its button
 - ui/dashboard-v2-ai-card-digest.md: The daily digest on the dashboard's Assistant card (DD3): its states in words, where a line opens, Ask about it and Open it, Pinegrap AI's picture, who sees what
 - ui/dashboard-v2-ai-card-drawing.md: The drawing of the dashboard Assistant card's redraw: one sheet of six boards in the product's own markup and stylesheets, what each board holds, how the pictures are made
 - ui/dashboard-v2-ai-card-states.md: The dashboard Assistant card's two states, an assistant ready or none: what decides it, the header chip, "Waiting for you" as one list, the four tiles and where their buttons open
-- ui/dashboard-v2-ai-card.md: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): Claude connected or not, proposals, a job for Claude, the field "Ask the assistant" opening the docked panel
+- ui/dashboard-v2-ai-card.md: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): where its code is, which proposals count, which file tells of each part
 - ui/dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js
 - ui/dashboard-v2-card-menu.md: New dashboard card's three dots open one menu (Card settings on the card, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2, DG3)
 - ui/dashboard-v2-drawn-look.md: The new dashboard's drawn look (visual pass V): the --pgd-* palette every part reads, the frame and faces, the drawn Assistant and goals, the differences kept on purpose
@@ -3928,6 +3942,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is
 - workspace/automation-flows-gate.md: The one gate of automation flows, pg_flows_enabled() (#9109): flows run with the Workspace off; what the general job, the site events and the scheduled run do then, and what waits for the Workspace
 - workspace/block-windows-drawing.md: The drawing of the block windows (deleted at the close-out, in git at 60be553614): which board showed which window, which step built which line, what was not drawn
+- workspace/bulk-card-every-record.md: "Compare" on a bulk change's card: every record with its old and new value, loaded part by part, the rows that write over a filled field told apart and counted on the card
 - workspace/calendars-merge-census.md: MC4 census (2026-12-22), part 1: what the site's Calendars and events can do and what the Work Calendar and My calendar can, side by side: fields, repeats, rooms, views, rights, code
 - workspace/calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first
 - workspace/calls-call-back.md: Call back and Call again on a missed or declined Workspace call (#15955), the line tied to its call by ws_refs, Voice call and Video call on a person's card, People and the Direct messages list

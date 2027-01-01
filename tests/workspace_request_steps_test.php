@@ -275,6 +275,7 @@ function ws_task_delegation_answer($row, $text) { $GLOBALS['log'][] = 'kept on t
 function ws_task_number($id) { return 'T' . $id; }
 function log_activity($text, $user = '') {}
 function ws_notify($user, $kind, $data) { $GLOBALS['log'][] = $kind . ' to ' . $user; }
+function ws_notify_reader($user, $kind, $data) { ws_notify($user, $kind, $data); }
 $pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, user_disabled_at INT DEFAULT 0, use_assistants INT DEFAULT 1, user_username TEXT DEFAULT '');
 INSERT INTO user (user_id, user_role, manage_workspace, user_disabled_at, use_assistants) VALUES (1, 3, 1, 0, 1), (2, 3, 1, 0, 1), (3, 3, 1, 0, 1), (4, 1, 0, 0, 1), (5, 2, 0, 0, 1);
 CREATE TABLE ws_flow_shares (id INTEGER PRIMARY KEY, flow_id INT, target_type TEXT, target_id INT, level TEXT);

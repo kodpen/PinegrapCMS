@@ -6,7 +6,7 @@ module: preorder
 
 ## What is stored?
 - `products.preorder` TINYINT (0/1) and `products.preorder_date` DATE NULL (11.0.151). Every reader asks `pg_product_preorder_ready()` and selects through `pg_preorder_select_sql($alias, $ready)`, which reads zeros and NULLs before the upgrade.
-- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the pre-order date the line was sold with. `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Other doors: [[preorder-line-other-doors]].
+- `order_items.preorder_date` DATE NULL (step `upgrade_2026_11_0_order_item_preorder()`, 11.0.313; owner, `workflow/decisions-made-schema-63.md`): the day the seller promised last: written at the sale and at each move while it waits ([[preorder-moved-day]]). `pg_order_complete_lines()` calls `pg_preorder_line_store()` before the line takes stock: the product's running pre-order date (`pg_preorder_line_date()`), else NULL. Other doors: [[preorder-line-other-doors]].
 - A line placed before the step stays NULL: no note. Probe: `pg_order_item_preorder_ready()`; select: `pg_preorder_line_select_sql($alias, $ready)` (`line_preorder_date`).
 
 ## How is a pre-order product sold?
@@ -24,7 +24,7 @@ module: preorder
 ## Where is the note shown?
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"; not shipped: [[preorder-not-shipped]]), beside `__out_of_stock`; the product starter places the label.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()` (#13255), or the product's new day while the line waits (`preorder-ship-dates.md`); the receipt e-mail reads the product. The note stays after the date.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's date through `pg_preorder_order_line_label()` (#13255); the receipt e-mail reads the product. The note stays after the date.
 - Classic pages; order form, express order, preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. View Order too; not on `pg_order_lines_not_coming()`.
 
 ## How is the arrival date bound?

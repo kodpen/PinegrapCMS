@@ -162,7 +162,7 @@ function test_workspace_side_cell_notices_list_not_loaded()
 function test_workspace_side_cell_notices_menu_count_is_the_row()
 {
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
-	pg_assert_same(2, substr_count($panel, "'menu_notices' => pg_notification_menu_count(\$user['id'])"), 'the bell answers the row');
+	pg_assert_same(3, substr_count($panel, "'menu_notices' => pg_notification_menu_count(\$user['id'])"), 'the bell answers the row');
 
 	$backend = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	pg_assert_contains('window.PGWsSide.notices(response.notices, response.menu_notices);', $backend, 'the bell passes it on');

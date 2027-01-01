@@ -9,6 +9,7 @@ description: A .log, .sql, .bak, .env, .dist or .orig file is accepted by the Fi
 
 ## Where is the list?
 - `pg_server_config_refused_extensions($server)`: the rule of all three servers is written from it and the File Manager asks it. Nine extensions on Apache and nginx; IIS has four (sql, bak, log, env). Add one there alone; `tests/file_address_refused_test.php` holds the written lines.
+- OpenLiteSpeed refuses them by the `leftovers` rule, once it has read it (`server-config-litespeed.md`).
 - Capitals: nginx 1.24 and Apache 2.4.58 on Linux compare with case, so `/notes.LOG` reaches the router and opens (tried 2027-01-01). IIS and a server on Windows compare without (`pg_server_config_refuses_any_case()`; read, not tried).
 - `?f=original` (Download) is refused like the plain address. `.ini` cannot be uploaded at all (`pg_blocked_upload_extensions()`).
 

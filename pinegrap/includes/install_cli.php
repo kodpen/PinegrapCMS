@@ -63,6 +63,7 @@ function install_cli_variables() {
 		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default); not with PG_INSTALL_DESIGN',
 		'PG_INSTALL_LANGUAGE' => 'software language: en, tr, de, es or fr (the starter site\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
+		'PG_INSTALL_SCHEME' => 'http or https: what the site\'s addresses start with. https means that the certificate works: the control panel cannot be signed in to until it does. PG_INSTALL_HOSTNAME is then required. The installer writes a REQUIRE_SECURE_MODE line into data/config.php, which keeps the pages open over http; take it out once the certificate works, and visitors are sent to https. Without a certificate the way back is url_scheme in the database\'s config table, set to http://. (http)',
 		'PG_INSTALL_PATH' => 'URL path of the site (/)',
 		'PG_INSTALL_WEB_SERVER' => 'apache, nginx or iis: which server rules file is written (found from the web root)'
 	);
@@ -77,8 +78,9 @@ function install_cli_variables() {
 //
 // Returns array(
 //   'fields'   => the form fields, as the installation screen posts them
-//   'settings' => starter, language, hostname, path, server_software (the SERVER_SOFTWARE
-//                 the request would carry, '' to find the server from the web root)
+//   'settings' => starter, language, hostname, scheme ('http://', 'https://' or '' when it is
+//                 not set), path, server_software (the SERVER_SOFTWARE the request would
+//                 carry, '' to find the server from the web root)
 //   'problems' => one sentence per variable that is missing or wrong; nothing is installed
 //                 while there is one
 //   'notes'    => one sentence per value that is taken in place of another; the run goes on
@@ -202,6 +204,44 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
+	$scheme = strtolower($value('PG_INSTALL_SCHEME'));
+
+	// A browser leaves the scheme's own port out of the Host header, and so does the site's
+	// address. The port of the other scheme is a contradiction.
+	$scheme_ports = array('http' => ':80', 'https' => ':443');
+
+	if (($scheme !== '') && (!isset($scheme_ports[$scheme]))) {
+
+		$problems[] = 'PG_INSTALL_SCHEME must be http or https.';
+
+	} elseif ($scheme !== '') {
+
+		$port = (preg_match('/:[0-9]+$/D', $hostname, $match) == 1) ? $match[0] : '';
+
+		if ($port === $scheme_ports[$scheme]) {
+
+			$hostname = substr($hostname, 0, -strlen($port));
+
+		} elseif (in_array($port, $scheme_ports, true)) {
+
+			$problems[] = 'PG_INSTALL_HOSTNAME names port ' . substr($port, 1) . ', which is not the port of ' . $scheme . ' (PG_INSTALL_SCHEME).';
+
+		}
+
+		if (($scheme === 'https') && ($value('PG_INSTALL_HOSTNAME') === '')) {
+
+			$problems[] = 'PG_INSTALL_HOSTNAME must be set when PG_INSTALL_SCHEME is https: it is the host name the certificate is for.';
+
+		}
+
+		if ($scheme === 'https') {
+
+			$notes[] = 'PG_INSTALL_SCHEME is https: the control panel cannot be signed in to until the site\'s certificate works. The REQUIRE_SECURE_MODE line in data/config.php keeps the pages open over http; take it out once the certificate works, and visitors are sent to https. Without a certificate the way back is url_scheme in the database\'s config table, set to http://.';
+
+		}
+
+	}
+
 	$path = install_cli_path($value('PG_INSTALL_PATH', '/'));
 
 	if ($path === '') {
@@ -273,6 +313,7 @@ function install_cli_read($env, $defaults, $starter_sites) {
 			'starter' => $starter,
 			'language' => $language,
 			'hostname' => $hostname,
+			'scheme' => isset($scheme_ports[$scheme]) ? $scheme . '://' : '',
 			'path' => $path,
 			'server_software' => isset($servers[$server]) ? $servers[$server] : ''
 		),
@@ -315,6 +356,23 @@ function install_cli_timezone_valid($timezone) {
 function install_cli_hostname_valid($hostname) {
 
 	return (preg_match('/^(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)(?::[0-9]{1,5})?$/D', (string) $hostname) == 1);
+
+}
+
+// The text of data/config.php for a site installed with a scheme. A site recorded on https is in
+// Secure Mode, which sends every plain request to https. Nothing here proves that the certificate
+// is there, or that a proxy which ends TLS is trusted, and without either no page would open: the
+// line keeps the site open over http until it is taken out. The sign-in form goes to https all
+// the same (get_login.php).
+function install_cli_config_content($content, $scheme) {
+
+	if ($scheme !== 'https://') {
+
+		return $content;
+
+	}
+
+	return pg_config_insert_line($content, '// The site also answers over http. Once https works, remove the next line to send every visitor to https.' . "\r\n" . "define('REQUIRE_SECURE_MODE', false);");
 
 }
 

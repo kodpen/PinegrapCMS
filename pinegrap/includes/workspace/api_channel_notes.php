@@ -371,7 +371,7 @@ function ws_api_notes_copy_mine($params)
         'title'        => (string) $checked['data']['title'],
     ));
 
-    $result = ws_note_copy_mine($viewer, $note, array('app_id' => (int) ws_api_message_writer()['app_id']));
+    $result = ws_note_copy_mine($viewer, $note, ws_api_message_writer());
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'id');

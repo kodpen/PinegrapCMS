@@ -41,7 +41,7 @@
 - amazon-offers.md: Amazon offers on catalogue products: the barcode searched in the catalogue (GTIN-14 match), LISTING_OFFER_ONLY validated in preview then sent, refusals per item, the ASIN or the issues read back
 - amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window [decision: here]
 - amazon-orders.md: Amazon orders by the scheduled pull (searchOrders, seller-shipped, paced) into mp_import_order() in the order's currency; a parcel confirmed with carrier and tracking number
-- amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause [decision: here]
+- amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return, refund or goods to send hold it, the dry run's bases, Amazon's clause [decision: here]
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - amazon-stock-price.md: Amazon stock and price through the queue: one patchListingsItem a SKU, DEFAULT quantity and the price with tax in the marketplace's currency, paced by x-amzn-RateLimit-Limit
 - anniversary-prize-draw-hunt.md: Bug hunt of a toy shop's anniversary week (2026-12-25, #20733): a prize draw by form, a one-use code for every entrant, a gift over a sum that runs out, the lists, the report; fixed, read clean, left
@@ -226,6 +226,7 @@
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
 - cart-applied-offers-taken.md: Which offers the designed cart's "Applied Offers" names: those a line, the order or a delivery took, by the reader of the designed checkout; one mark a line, the gift taken from a discounted line
 - cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
+- cart-buttons-keep-quantities.md: Every button that sends the cart form, and the remove links of the cart and payment pages, save the quantities just typed first; which buttons send none, why an untouched box is skipped
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 - cart-code-conditions-not-met.md: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
@@ -1160,6 +1161,7 @@
 - preorder-limit-count.md: What counts as sold against "How many may be pre-ordered": unpaid and unsent orders, every part of a set even when its goods are in; what gives a place back, when a line was handed over [decision: here]
 - preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left [decision: here]
 - preorder-line-other-doors.md: Which doors that write order lines keep the day of a product's pre-order (marketplace import, counter, exchange, renewal, form fee), and when an imported line gets it (#23511)
+- preorder-moved-day.md: A pre-order whose day was moved: who writes the new day to the order lines that wait, and which day the Shipping Report, its lists and the API tell of an address that waits [decision: here]
 - preorder-not-shipped.md: Which words a running pre-order is told with: "ships from" for a shipped product or a set with a shipped part, "available from" for a file, a course, a ticket or a service [decision: here]
 - preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-real-checkout-hunt.md: Bug hunt of a pre-order bought through the site checkout (2026-12-29, #23140), from the last place and the unpaid sweep to the ERP books and 300 orders of picking: fixed, clean, left [decision: decisions-made-product-467.md]
@@ -1184,6 +1186,7 @@
 - print-views-hunt.md: Bug hunt of what the panel prints (2026-12-11, PR #15103): printed order, packing slip, customer's invoice, barcode label, printed lists; the faults fixed, what read clean, what went to an issue
 - printed-to-order-hunt.md: Bug hunt of a shop that prints each shirt, mug and poster after it is ordered (2026-12-28, #22702): variants, proof, blanks, exchange, sent again, parcels and papers walked as one; fixed, clean, left [decision: decisions-made-product-439.md]
 - privacy-erase-store-credit.md: What the personal data erasure does with a person's store credit: void with one retry, user_id cleared only on cards at 0, a card that lost the race keeps its owner (#10261)
+- privacy-rule-marketplace-parts.md: Amazon and TikTok Shop retention rules with an order sent in parts: it waits while goods are to be sent, the days count from the last parcel; a rest cancelled there counts as sent [decision: here]
 - private-page-notice.md: The notice on Edit Product and the product group form that names the page that keeps the record closed: when it shows, to whom, what it says of Drafts and the bin, what it costs
 - private-tutor-year-hunt.md: Bug hunt of a private tutor with two helpers over a school year (2026-12-28, #23053): a parent's bookings for two children, the changed meeting address; fixed, read clean, left
 - produce-wholesaler-hunt.md: Bug hunt of a fruit and vegetable wholesaler who sells by the box to restaurants and grocers (2026-12-25, #20422): nightly prices, repeat orders, buying, short picks, credits, the season's end [decision: decisions-made-product-351.md]
@@ -1275,7 +1278,9 @@
 - product-off-sale-other-doors.md: Where a product goes on being sold after a group, the price shield, a supplier feed, a scheduled change, an Undo or a delete takes it off sale: what each of them says and where
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
 - product-page-donation-amount.md: The product page asks for the amount of a donation without a price (#22732): the box on both product pages, what catalog_detail.php refuses, variants, old layouts
+- product-page-payment-ways.md: Which ways to pay the product page's Checkout Options table names: only what the checkout would offer a customer who buys now; several checkout pages, subscription, market, cost (#24280) [decision: here]
 - product-page-reads-once.md: The designed product page reads its offers, its product and its comments once a page: pg_page_drawing(), pg_page_read(), what drops a kept answer, queries before and after
+- product-page-refused-quantity.md: A refused quantity on the product page keeps the chosen options, recipient and typed fields; the cart's quantity notices name the product as the cart line does [decision: here]
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-picture-copy-into-files.md: The products list's view "Picture on another site" and its button "Copy into Files": how outside picture addresses go on the waiting list in portions, what a product shows meanwhile, failures
 - product-picture-deleted.md: Does a product picture count whose file was deleted from the File Manager? No: the SEO check, "On Sale Without a Picture" and the warnings say the file was deleted [decision: here]
@@ -1517,6 +1522,7 @@
 - stock-pickup-hunt.md: Bug hunt of pickup at a location (2026-12-19, includes/fn/stock_pickup.php and its callers): holds, turned-off places, the list without the column, quick edit rates; what read clean and what was left
 - stock-put-back-note.md: The sentence that units of an order went back to a stock location that is turned off or gone, with the transfer link: where it is read from, every screen and answer that gives it [decision: here]
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
+- stock-random-steps-hunt.md: Bug hunt (2027-01-01, #24270) of the number of pieces after random steps through every door that moves stock: how the run is built again, what was fixed, read clean and left
 - stock-taken-by-the-write.md: Two orders for the last piece in the same moment (#19232): what a sale took is answered by the statement that lowers the stock, one function for every seller, the second order records 0
 - stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md, decisions-made-product-317.md]
 - stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today [decision: decisions-made-product-19.md]
@@ -1619,8 +1625,9 @@
 - supplier-feed-readers.md: Supplier feed tables (11.0.255) and readers: format from the first bytes, record path, XML/CSV/JSON with a resumable cursor, flat keys, the field proposal (SF1, PR #10771)
 - supplier-feed-screen.md: Products › Supplier feeds (SF2): the list, Add and Edit supplier feed, the encrypted sign-in, the first read into the Fields mapping, the test pull; what each button writes [decision: here]
 - supplier-feed-several.md: Supplier feeds (SF5): one product in several feeds follows the one with stock and the lowest buy price, shown on the product; prices worked out again after Update Exchange Rates, no pull
+- supplier-feed-stock-location.md: A supplier feed's stock is the stock at the default location: compared with it and written there, the other stock locations never touched; what closed and reopened mean when they hold goods [decision: here]
 - supplier-feed-sync-matching.md: How a supplier feed record finds its product (code to products.name, else barcode), and a code two products hold: matched to none, a failed line, no draft (architect 2026-11-26, #11784) [decision: here]
-- supplier-feed-sync.md: Supplier feed sync (SF3a, #10895): the job tick, one lock per feed, the phases over one file, matching, price and stock writers, closing and reopening, held prices, brakes, run rows
+- supplier-feed-sync.md: Supplier feed sync (SF3a, #10895): the job tick, one lock per feed, the phases over one file, matching, the writers, closing and reopening, held prices, brakes, run rows
 - supplier-feed-whole-units.md: A supplier feed's selling price in a shop whose currency has no decimals (JPY, KRW, CLP): whole, rounded once, never under the floor; the buy price keeps its fraction
 - supplier-feed.md: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to #11121): the store pulls suppliers' XML, CSV or JSON lists and keeps price and stock in step; F1 to F14, which file holds what [decision: decisions-made-product-373.md, decisions-made-product-87.md, decisions-made-schema-48.md]
 - supplier-feeds-hunt.md: The bug hunt in supplier feeds (2026-12-12): the drop brake counting old closes, the item's currency, a shorter interval, a 0 buy price in the test pull; what read clean

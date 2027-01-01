@@ -292,6 +292,10 @@ try {
         $post(13, array(), 'page'), $comment(17, 13, 'Text', 'page'),
         $file(14, '/uploads/a.jpg'),
     ));
+    $out['no_design'] = pg_test_dry($number)['no_design'] ?? null;
+
+    // ---- The pages left out by choice on a site without a design ----
+    $out['no_design_out'] = $both(array($post(15, array(), 'page')), 5, array('page_folder' => PG_IMPORT_LEAVE_OUT));
 
     // ---- One post twice in the file, one without a key, and many alike ----
     $many = array();
@@ -309,6 +313,7 @@ try {
     // ---- A page in the file, once the site has a design ----
     db("INSERT INTO style VALUES (1, 'visual_designer')");
     $out['page'] = $both(array($post(20, array(), 'page'), $comment(20, 20, 'Text', 'page')));
+    $out['with_design'] = pg_test_dry($number)['no_design'] ?? null;
 
     // ---- Later files: new comments on posts an earlier import made ----
     $out['earlier'] = $both(array($post(10), $comment(11, 10), $comment(30, 10), $post(20, array(), 'page'), $comment(31, 20, 'Text', 'page')));

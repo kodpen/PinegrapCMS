@@ -8448,7 +8448,15 @@ function pg_pb_update_product($product_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
     pg_product_images_write($product_id, $images, 'db', array(), pg_pb_picture_alts_posted($_POST));
 
-    pg_pb_update_row('products', $row, 'id', $product_id);
+    // A pre-order's new day goes to the lines that wait for it, or neither is
+    // written.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_day_move.php');
+
+    if (pg_preorder_day_save($product_id, $row, function () use ($row, $product_id) {
+        pg_pb_update_row('products', $row, 'id', $product_id);
+    }) === false) {
+        output_error(h(pg_preorder_day_refused_text()));
+    }
 
     if ($stock_columns) {
         $assignments = array();
@@ -8505,6 +8513,13 @@ function pg_pb_update_product($product_id)
         if (!$stock_applied['ok']) {
             $stock_kept = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
             $product['inventory_quantity'] = (string) $stock_kept;
+        }
+
+        // One box up and another down by as much or more: a transfer typed
+        // as two figures, which the total below does not show.
+        if ($stock_applied['raised'] && ((int) $stock_applied['total'] <= (int) $stock_applied['total_before']) && $stock_was && ((string) $stock_was['inventory'] === '1')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+            $product['inventory_quantity'] = (string) pg_stock_moved_between($product_id, $stock_applied['total_before']);
         }
     }
 

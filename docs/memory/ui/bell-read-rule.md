@@ -11,8 +11,9 @@ description: When a bell row is read: not on opening the bell; its button, title
 ## Which requests read a row?
 - `edit_notifications` with `do_action`:
   - `mark_read`: the row `id` if `pg_notification_visible_to()` lets the caller see it, plus the ids in `runs` the caller sees (`pg_notification_run_ids()`: whole positive ids, once, not the head, at most 500);
-  - `mark_all_read`: every notification the caller sees (`id` is ignored);
-  - `mark_unread`, `remove`: one row, as before.
+  - `mark_all_read`: every notification the caller sees (`id` is ignored), then the person's Workspace lines the bell hides because they are out of reach (`pg_notification_mark_rest_read()`); the answer carries `notices` and `menu_notices` as the others do (#24276);
+  - `mark_unread`: one row; a Workspace row's line is unread in the Workspace too. Before #24276 the line stayed read, no row of the list counted it, and the next Workspace line read anywhere read the bell's row again;
+  - `remove`: one row.
 - A tap on the row's device banner sends `mark_read` too (`device-notifications.md`).
 - Both reading jobs go through `pg_notification_readable_ids($rows, $sees)` (pure, `includes/notifications.php`) and then `pg_notification_mark_read()`, so a Workspace row read here is read in the Workspace too. Read in the Workspace stays read in the bell (`ws_bell_sync_read()`), also when a person hides the message that mentions them, acknowledges a message (`ack_reminder`) or a line leaves their reach (`ws_inbox_visible_rows()`); before #11438 those three left the bell row unread.
 

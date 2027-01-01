@@ -205,6 +205,7 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
     $checks = (isset($status['checks']) && is_array($status['checks'])) ? $status['checks'] : array();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
 
     // The Mailboxes card is gated by the Workspace settings right, not by a
     // role, so the reader's answer is passed to the chips.
@@ -250,7 +251,7 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
                         trigger: "hover focus"
                     });
                 });
-            </script>
+            </script>' . ($off ? '' : pg_server_rules_ask_script($user['role'])) . '
         </section>' . $changelog['dialog'];
 }
 

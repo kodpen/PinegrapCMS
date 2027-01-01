@@ -295,7 +295,8 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
-- import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Cannot be placed" in the check and the reason is named
+- import-page-heading.md: Content import: a page whose text has no h1 gets its name as the first heading (write_page.php); what counts as an h1, entities in a name, the design's header, an empty body [decision: here]
+- import-pages-without-design.md: Import from another platform: pages it will refuse (no design on the site, or a manager's import), how the check says it, and what happens when a design is made afterwards
 - import-prices-and-tax.md: Shop import: no export says whether its prices hold their tax; what the check says by the shop's setting "Prices include tax" before the import starts
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-record-page.md: Which page of a form gets an imported post's comments and its old address, made in the Page Design Studio or classic, the order among several, and the same for a product
@@ -331,6 +332,7 @@
 - install-baseline-path.md: IB5: a new site with a template or "later" loads includes/install/baseline.sql, then its words and region and the owed steps; the classic sample site loads english_default for every language [decision: here]
 - install-baseline-why.md: Why a new site starts from one language-free baseline (owner 2026-12-11): the installer's three paths, what was not built, the old starter name on the command line [decision: decisions-made-product-203.md, decisions-made-product-206.md, decisions-made-product-327.md]
 - install-command-line-country.md: PG_INSTALL_DESIGN=later with PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE: the command line and Docker install a new site in its country's region; why no template key is taken
+- install-command-line-scheme.md: PG_INSTALL_SCHEME=https: a command line or Docker site recorded on https without a forced redirect; the port rule, over http, why sign-in needs the certificate
 - install-command-line.md: php install/index.php install (PR #621): a site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-country-field.md: The installer's first step asks the country (IC2): the Country select, the line that says what the site starts with, the hidden time zone, the refusal, the Summary's Country, Currency and Time zone
 - install-country-hunt.md: Bug hunt of the installer's country question (2026-12-28): what a new site really has in twelve countries against what the first step promised, what was fixed, what read clean, what is left [decision: decisions-made-product-419.md, decisions-made-product-423.md]
@@ -696,8 +698,10 @@
 - server-config-compression-cache.md: Web-root server rules for compression and browser caching (PR #2848): static files only, a week, IIS clientCache inside the one staticContent, nginx static location after the deny rules
 - server-config-iis-error-pages.md: IIS httpErrors rule (Custom + PassThrough): why IIS replaced the site's 404 page and API JSON errors with its own page and showed the detailed page with the folder path
 - server-config-iis-webp.md: IIS web-root rule `webp` (mimeMap image/webp): why the panel logo's poster answered 404.3 on IIS, where the block goes, how existing sites get it
+- server-config-litespeed.md: The two rules of .htaccess for LiteSpeed (#24268, #24287): leftover files as a RewriteRule, and noabort for the scripts that go on when the browser leaves; what OpenLiteSpeed follows
 - server-config-paths-and-detection.md: server_config.php path semantics: patterns carry no PATH but actions do, folder name measured (retarget), server type detection, X-Powered-By removal.
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
+- server-rules-asked-of-the-server.md: System Status asks the web server whether its rules run (run, do not run, could not be asked): when, what each answer means, the installer's last screen (#24287)
 - session-lock-light-requests.md: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PR #17234)
 - session-per-install.md: An install in a subfolder keeps a session of its own: the cookie name and path, the install mark in the session, and the function every session opener calls
 - session-release-file.md: Which pages load includes/fn/session_release.php themselves (address suggestions at checkout, Map of places search, place coordinates, Site Settings), and the test that runs them (#20972)

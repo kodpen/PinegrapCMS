@@ -154,11 +154,13 @@ function pg_stock_bulk_delta($current, $mode, $value)
  * @param string $reason  a key of pg_stock_reasons()
  * @param array  $options see pg_stock_change()
  * @return array ok (every change written), total_before, total (null when
- *               nothing was written), errors (location id => writer error)
+ *               nothing was written), errors (location id => writer error),
+ *               raised (a location open to sale got units, whatever the total
+ *               did in the end)
  */
 function pg_stock_apply_changes($product_id, array $changes, $reason, array $options = array())
 {
-    $done = array('ok' => true, 'total_before' => null, 'total' => null, 'errors' => array());
+    $done = array('ok' => true, 'total_before' => null, 'total' => null, 'errors' => array(), 'raised' => false);
 
     foreach ($changes as $location_id => $change) {
         $result = isset($change['set'])
@@ -176,6 +178,7 @@ function pg_stock_apply_changes($product_id, array $changes, $reason, array $opt
         }
 
         $done['total'] = $result['total'];
+        $done['raised'] = $done['raised'] || ($result['total'] > $result['total_before']);
     }
 
     return $done;
@@ -317,7 +320,7 @@ function pg_stock_import_targets(array $cells, $old, $default_id)
  * @param int      $product_id
  * @param array    $cells location id => quantity or null (the stock columns)
  * @param int|null $old   the inventory_quantity cell, null when empty
- * @return void
+ * @return bool whether a location open to sale got units
  */
 function pg_stock_import_write($product_id, array $cells, $old)
 {
@@ -327,7 +330,7 @@ function pg_stock_import_write($product_id, array $cells, $old)
     // bundle at its end (pg_bundle_refresh_all()), so a figure the file gives
     // it would only leave stale rows and moves behind.
     if (function_exists('pg_bundle_ids_among') && pg_bundle_ids_among(array($product_id))) {
-        return;
+        return false;
     }
 
     if ((string) db_value("SELECT inventory FROM products WHERE id = '" . $product_id . "'") !== '1') {
@@ -335,7 +338,7 @@ function pg_stock_import_write($product_id, array $cells, $old)
             db("UPDATE products SET inventory_quantity = '" . (int) $old . "' WHERE id = '" . $product_id . "'");
         }
 
-        return;
+        return false;
     }
 
     $changes = array();
@@ -344,7 +347,7 @@ function pg_stock_import_write($product_id, array $cells, $old)
         $changes[$location_id] = array('set' => $quantity);
     }
 
-    pg_stock_apply_changes($product_id, $changes, 'import', array('transaction' => false));
+    return pg_stock_apply_changes($product_id, $changes, 'import', array('transaction' => false))['raised'];
 }
 
 /**

@@ -1165,7 +1165,7 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
 
     // A person's canvas: its author hears that an agent changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $viewer['id'])) {
-        ws_notify((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
+        ws_notify_reader((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
     }
 
     // The message carries a new version, pending or drawn by the server:

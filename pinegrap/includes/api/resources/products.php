@@ -593,7 +593,48 @@ function api_products_get($params) {
 
 	}
 
-	api_ok(api_product_present($row, api_product_extras(array($row['id'])), true, api_product_measure_asked($params)));
+	$product = api_product_present($row, api_product_extras(array($row['id'])), true, api_product_measure_asked($params));
+
+	if (!empty($params['include_texts'])) {
+
+		$texts = api_row("SELECT full_description, details, meta_description, keywords
+			FROM products WHERE id = '" . (int)$row['id'] . "' LIMIT 1");
+
+		if ($texts === null) {
+
+			api_fail_not_found(lang('Product'));
+
+		}
+
+		$product += api_product_texts_present($texts);
+
+	}
+
+	api_ok($product);
+
+}
+
+// A product's long texts as they are stored, which is also how an update takes
+// them. text_lengths stands before them: the site cuts nothing, but an AI app
+// may cut a long answer, and a text shorter than its length then shows it.
+function api_product_texts_present($row) {
+
+	$texts = array(
+		'full_description' => (string)$row['full_description'],
+		'details'          => (string)$row['details'],
+		'meta_description' => (string)$row['meta_description'],
+		'keywords'         => (string)$row['keywords']
+	);
+
+	$lengths = array();
+
+	foreach ($texts as $name => $text) {
+
+		$lengths[$name] = mb_strlen($text, 'UTF-8');
+
+	}
+
+	return array('text_lengths' => $lengths) + $texts;
 
 }
 
@@ -1995,11 +2036,31 @@ function api_products_update($params) {
 
 	}
 
-	api_exec("UPDATE products SET " . implode(', ', $set) . ",
-			user = '" . (int)$app['owner']['id'] . "',
-			timestamp = UNIX_TIMESTAMP()
-		WHERE id = '" . $id . "'
-		LIMIT 1");
+	// A pre-order's new day goes to the lines that wait for it, or neither is
+	// written.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_day_move.php');
+
+	$moved_lines = pg_preorder_day_save($id, api_products_preorder_read($params), function () use ($set, $app, $id) {
+
+		api_exec("UPDATE products SET " . implode(', ', $set) . ",
+				user = '" . (int)$app['owner']['id'] . "',
+				timestamp = UNIX_TIMESTAMP()
+			WHERE id = '" . $id . "'
+			LIMIT 1");
+
+	});
+
+	if ($moved_lines === false) {
+
+		api_fail_server(pg_preorder_day_refused_text());
+
+	}
+
+	if ($moved_lines > 0) {
+
+		api_answer_warnings(array(pg_preorder_day_written()));
+
+	}
 
 	pg_products_on_behalf_untax(array($id));
 
@@ -3233,6 +3294,25 @@ function api_product_schema() {
 function api_product_updated_schema() {
 
 	return api_product_schema() + array('warnings' => 'string[]');
+
+}
+
+// What GET /products/{id} answers with: the product, and the long texts of
+// api_product_texts_present() where include_texts asked for them.
+function api_product_with_texts_schema() {
+
+	return api_product_schema() + array(
+		'text_lengths'     => array(
+			'full_description' => 'integer',
+			'details'          => 'integer',
+			'meta_description' => 'integer',
+			'keywords'         => 'integer'
+		),
+		'full_description' => 'string',
+		'details'          => 'string',
+		'meta_description' => 'string',
+		'keywords'         => 'string'
+	);
 
 }
 

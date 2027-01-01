@@ -357,3 +357,47 @@ function test_import_check_screen_escapes_the_names()
     pg_assert_contains("'<li>' . h(\$name) . '</li>'", $list);
     pg_assert_contains("h(\$row['reason'])", $list);
 }
+
+// The screen says beside the choice for how many pages there is no design, so
+// the check keeps the number apart from the reasons.
+function test_import_check_counts_pages_without_a_design()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('count' => 1, 'reason' => 'The site has no design to place the page in.'), $a['no_design'], 'one page of the file');
+    pg_assert_same(array('count' => 0, 'reason' => ''), $a['with_design'], 'the site has a design');
+    pg_assert_same(array('Pages are left out of this import.'), $a['no_design_out']['run_reasons'], 'the choice is the reason, not the design');
+}
+
+// A design made, or the last one deleted, since the file was checked.
+function test_import_check_is_old_once_a_design_comes_or_goes()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_check.php');
+
+    $without = array('counts' => array('page' => array('made' => 0, 'failed' => 3)), 'no_design' => array('count' => 3, 'reason' => 'x'));
+    $with = array('counts' => array('page' => array('made' => 3, 'failed' => 0)), 'no_design' => array('count' => 0, 'reason' => ''));
+
+    pg_assert_same(false, pg_import_check_design_changed($without, false), 'none then, none now');
+    pg_assert_same(true, pg_import_check_design_changed($without, true), 'made since');
+    pg_assert_same(false, pg_import_check_design_changed($with, true), 'one then, one now');
+    pg_assert_same(true, pg_import_check_design_changed($with, false), 'deleted since');
+    pg_assert_same(false, pg_import_check_design_changed(array('counts' => array('product' => array('made' => 4))) + $with, false), 'a file without pages');
+    pg_assert_same(false, pg_import_check_design_changed(array('counts' => $without['counts']), true), 'a check that kept no number');
+}
+
+// The number stands once: a row of the card names every other reason.
+function test_import_check_screen_says_it_once()
+{
+    $dry = array('no_design' => array('count' => 2, 'reason' => 'No design'), 'unplaced' => array(
+        'groups' => array(array('kind' => 'page', 'reason' => 'No design', 'count' => 2), array('kind' => 'file', 'reason' => 'No design', 'count' => 1)),
+        'lines'  => array(array('group' => 1, 'title' => 'a.jpg')),
+    ));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_check.php');
+    $rows = pg_import_unplaced_rows($dry['unplaced'], $dry['no_design']);
+    pg_assert_same(array('file'), array_column($rows, 'kind'), 'the pages are told elsewhere');
+    pg_assert_same(array('a.jpg'), $rows[0]['names'], 'the names stay with their row');
+    pg_assert_same(2, count(pg_import_unplaced_rows($dry['unplaced'])), 'all rows of an older check');
+}

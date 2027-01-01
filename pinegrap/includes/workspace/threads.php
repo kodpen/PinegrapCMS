@@ -338,8 +338,11 @@ function ws_thread_join($viewer, $channel)
         return array('ok' => false, 'error' => lang('Access denied.'));
     }
 
+    // What was written before is there to read, and is not new to them, as in
+    // a channel one joins (ws_channel_join()): from 0, somebody who left a
+    // discussion and came back met every line of it as unread.
     db("INSERT IGNORE INTO ws_channel_members (channel_id, user_id, role, last_read_id, joined_at)
-        VALUES ('" . (int) $channel['id'] . "', '" . (int) $viewer['id'] . "', 'member', 0, '" . time() . "')");
+        VALUES ('" . (int) $channel['id'] . "', '" . (int) $viewer['id'] . "', 'member', '" . (int) $channel['last_message_id'] . "', '" . time() . "')");
 
     ws_channel_membership_forget();
 

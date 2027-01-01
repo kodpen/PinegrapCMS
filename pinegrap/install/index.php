@@ -84,6 +84,18 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign
 
 }
 
+// "Check again" on that screen: whether the web server follows the rules by now. See
+// includes/install_server_rules.php.
+if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'server_rules')) {
+
+	define('PG_INSTALL_SERVER_RULES', true);
+
+	require(dirname(__FILE__) . '/../includes/install_server_rules.php');
+
+	exit();
+
+}
+
 // Settings are changed through pg_ini_set(): a host may have disabled ini_set().
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
 
@@ -176,7 +188,6 @@ if (isset($_SERVER['HTTPS']) &&
 else {
   $protocol = 'http://';
 }
-define('URL_SCHEME', $protocol);
 
 //if there is no config file, create one.
 if (!file_exists(dirname(__FILE__) . '/../data/config.php')) {
@@ -210,9 +221,18 @@ if ($install_cli == true) {
 
 	}
 
-	install_cli_begin($install_cli_starter_sites);
+	$install_cli_settings = install_cli_begin($install_cli_starter_sites);
+
+	// The command line has no request to take the scheme from: PG_INSTALL_SCHEME names it.
+	if ($install_cli_settings['scheme'] !== '') {
+
+		$protocol = $install_cli_settings['scheme'];
+
+	}
 
 }
+
+define('URL_SCHEME', $protocol);
 
 
 $output_enforcement ='';
@@ -6398,7 +6418,10 @@ else {
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
-		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+		// The command line may name the scheme (PG_INSTALL_SCHEME).
+		$install_scheme = (($install_cli == true) && ($install_cli_settings['scheme'] !== '')) ? $install_cli_settings['scheme'] : db_value("SELECT url_scheme FROM config");
+
+		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme($install_scheme, $install_plain), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
 
 		// A backup restored on another address: its campaigns waiting to be sent hold the
 		// address they were made on in their stored links.
@@ -6823,6 +6846,12 @@ else {
 		// A restore over the site's own file keeps its other settings.
 		$config_data = pg_install_config_content($install_new_site_language, (string) @file_get_contents(CONFIG_FILE_PATH), $config_data, get_defined_constants(true)['user']);
 
+		if ($install_cli == true) {
+
+			$config_data = install_cli_config_content($config_data, $install_cli_settings['scheme']);
+
+		}
+
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,
 		// so updates, Pinegrap AI and payment calls work from the first
@@ -7171,6 +7200,26 @@ else {
 
 		}
 
+		// Whether the web server follows the rules written above: OpenLiteSpeed does not before it
+		// is restarted. Asked at the site's stored address; the command line has no web server.
+		$install_rules_notice = '';
+
+		if ($install_cli == false) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
+
+			$install_rules_base = (string) db_value("SELECT CONCAT(url_scheme, hostname) FROM config");
+
+			$install_rules_notice = pg_server_rules_install_notice(pg_server_rules_ask($install_rules_base), $install_rules_base);
+
+			if ($install_rules_notice !== '') {
+
+				add_install_step(lang('Web Server Rules'), $install_rules_notice, 'warning');
+
+			}
+
+		}
+
 		// Steps of the versions that could not do their work, also those a request before this
 		// one left (install_undone()).
 		$install_undone = install_undone_texts();
@@ -7427,6 +7476,9 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_copy,
 			$install_undone
 		);
+
+		// What the web server does not follow yet stands above everything else.
+		$output_install_result = pg_install_ui_server_rules($install_rules_notice, $install_first_sign_in_key, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=server_rules') . $output_install_result;
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
 		// because the wizard is still on screen and only needs the outcome.

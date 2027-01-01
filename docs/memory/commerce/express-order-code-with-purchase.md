@@ -25,7 +25,7 @@ module: widgets_express_order
 
 ## Which other pages have the offer code box?
 - Classic cart (`shopping_cart.php`): the box is read on Checkout as on Update, so nothing is lost.
-- Designer cart: the box is a form of its own (`submit_special_offer_code`), so "Checkout" does not send a code that was typed and not applied. Not changed here: the form is drawn in `includes/fn/widgets_cart.php`.
+- Designer cart: the box is part of the cart form, so Checkout and Update take a typed code too ([[cart-widget-code-with-checkout]]).
 - Order preview: no offer code box.
 
 Tests: `tests/express_order_code_submit_test.php`, `tests/checkout_gift_card_submit_test.php`.

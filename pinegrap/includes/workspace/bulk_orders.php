@@ -383,9 +383,8 @@ function ws_bulk_orders_warning($spec, $state)
 }
 
 /**
- * The rows one reader sees, those left out with them: whoever may see orders,
- * the asker all of them and anybody else the first few. A waiting row brings
- * the question its press asks, a written one what it made to who may read that
+ * The rows one reader sees, those left out with them: whoever may see orders.
+ * A waiting row brings the question its press asks, a written one what it made to who may read that
  * (ws_change_said_row()).
  *
  * @return array rows
@@ -398,7 +397,7 @@ function ws_bulk_orders_rows_for($viewer, $row, $spec, $rows, $asker)
         return array();
     }
 
-    $rows = array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE));
+    $rows = array_values($rows);
     $went = (array) (json_decode((string) ($row['snapshot'] ?? ''), true)['rows'] ?? array());
 
     // What a row's own press asks first.

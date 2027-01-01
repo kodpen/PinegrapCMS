@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * goods on their sum. Pure.
  *
  * @param array $lines    of ['amount' => int after the order discount and without tax, 'rate' => float,
- *                        'tax' => int after the discount, 'apart' => int, 'unsent' => true (pg_order_shipping_apart())]
+ *                        'tax' => int after the discount, 'apart' => int, 'unsent' => true, 'whole' => int (pg_order_shipping_apart())]
  * @param array $charges  name => int minor units as charged, tax inside, in the order they are settled
  * @param int   $step     the order currency's smallest unit in hundredths
  * @return array  rate key => int minor units, the rates with tax alone
@@ -81,6 +81,10 @@ function pg_order_charge_taxes(array $lines, array $charges, $step = 1)
             $apart += (int) $line['apart'];
             $apart_net += max(0, $amount);
         }
+    }
+
+    if (!$groups) {
+        list($groups, $apart_net, $unsent) = pg_order_charge_whole_groups($lines);
     }
 
     foreach (array_keys($groups) as $key) {
@@ -141,10 +145,11 @@ function pg_order_charge_taxes(array $lines, array $charges, $step = 1)
  * The tax inside an order's charges by name: that of each rate shared between
  * the goods taxed at it by what they come to, then split over their names.
  * Goods of a zone without names beside named ones have their share in a part
- * without a name, so the parts always add up to the tax. Pure.
+ * without a name, so the parts always add up to the tax. Goods the discount
+ * took whole count with what they came to before it. Pure.
  *
  * @param array $taxes  pg_order_charge_taxes()
- * @param array $lines  of ['amount' => int, 'rate' => float, 'parts' => array]
+ * @param array $lines  of ['amount' => int, 'rate' => float, 'parts' => array, 'whole' => int]
  * @param int   $step
  * @return array  pg_tax_parts_split() of every rate one after the other; empty where no line has names
  */
@@ -155,13 +160,14 @@ function pg_order_charge_tax_parts(array $taxes, array $lines, $step = 1)
     }
 
     $charged = array();
+    $weight = (max(array_map('intval', array_column($lines, 'amount'))) > 0) ? 'amount' : 'whole';
 
     foreach ($taxes as $key => $tax) {
         $names = array();
         $amounts = array();
 
         foreach ($lines as $line) {
-            if ((number_format(max(0, (float) $line['rate']), 3, '.', '') !== (string) $key) || ((int) $line['amount'] <= 0)) {
+            if ((number_format(max(0, (float) $line['rate']), 3, '.', '') !== (string) $key) || ((int) ($line[$weight] ?? 0) <= 0)) {
                 continue;
             }
 
@@ -174,7 +180,7 @@ function pg_order_charge_tax_parts(array $taxes, array $lines, $step = 1)
             $of = $of ?: array(array('name' => '', 'rate' => $key));
             $group = serialize($of);
             $names[$group] = $of;
-            $amounts[$group] = ($amounts[$group] ?? 0) + (int) $line['amount'];
+            $amounts[$group] = ($amounts[$group] ?? 0) + (int) $line[$weight];
         }
 
         foreach (pg_tax_spread($tax, $amounts, $step) as $group => $share) {

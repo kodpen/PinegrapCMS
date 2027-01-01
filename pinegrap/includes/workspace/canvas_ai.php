@@ -671,7 +671,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
     // A person's canvas: its author hears that an assistant changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $writer['id'])) {
-        ws_notify((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
+        ws_notify_reader((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
     }
 
     if (function_exists('ws_message_touch')) {

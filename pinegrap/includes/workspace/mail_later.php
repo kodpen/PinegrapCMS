@@ -351,7 +351,7 @@ function ws_mail_later_hold($item, $channel)
     }
 
     foreach (ws_mail_later_held_people((int) $item['user_id'], $holder, $owners, $in_room, $room) as $user_id) {
-        ws_notify($user_id, 'mail_held', array('channel_id' => $channel_id, 'message_id' => $card, 'actor_id' => 0));
+        ws_notify_reader($user_id, 'mail_held', array('channel_id' => $channel_id, 'message_id' => $card, 'actor_id' => 0));
     }
 
     return true;

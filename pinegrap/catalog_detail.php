@@ -133,6 +133,9 @@ if (
     exit();
 }
 
+// From here on a refusal goes back to the variant chosen, with what was typed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_page_refused.php');
+
 // If multi-recipient shipping is enabled and this product is shippable, we
 // need a recipient. Three cases:
 //
@@ -168,7 +171,8 @@ if (
         // Case (c) — visitor explicitly picked "Add new" but left name blank.
         $liveform->mark_error('ship_to', lang('Please select or enter a recipient.'));
         $liveform->mark_error('add_name');
-        go($liveform->get_field_value('current_url'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
+        exit();
     }
 }
 
@@ -183,7 +187,7 @@ if ($posted_quantity !== null) {
 // donation too, whose quantity would else fall back to the default one.
 } elseif (trim((string) $liveform->get_field_value('quantity')) !== '') {
     $liveform->mark_error('quantity', lang('Please enter a valid quantity.'));
-    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
     exit();
 }
 
@@ -221,16 +225,7 @@ if ($selection_type == 'donation') {
         $liveform->mark_error('donation_amount', h($donation_refusal));
 
         if (isset($_POST['donation_amount'])) {
-            // The page of a variant set names the part of its address that
-            // says which of them it was drawn for.
-            $_to = (string) $liveform->get_field_value('current_url');
-            $_drawn = (string) $liveform->get_field_value('drawn_address');
-
-            if ($_drawn !== '') {
-                $_to = pg_stock_notify_return_to($_to, $_drawn, (string) $address_name);
-            }
-
-            header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_to));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
             exit();
         }
 
@@ -260,7 +255,7 @@ if ($selection_type == 'donation') {
         || ((int) $liveform->get_field_value('quantity') < 1)
     ) {
         $liveform->mark_error('quantity', lang('Please enter a valid quantity.'));
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
         exit();
     }
 
@@ -274,7 +269,7 @@ if ($selection_type == 'donation') {
     $quantity_refusal = $widget_cfg ? pg_civ_quantity_refusal($quantity, $widget_cfg) : '';
     if ($quantity_refusal !== '') {
         $liveform->mark_error('quantity', $quantity_refusal);
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
         exit();
     }
 }
@@ -285,7 +280,7 @@ $form_refusal = ($donation_amount == 0) ? pg_product_form_add_refusal($liveform-
 
 if ($form_refusal !== '') {
     $liveform->mark_error('quantity', h($form_refusal));
-    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
     exit();
 }
 
@@ -304,7 +299,7 @@ if (
         'string' => 'Not enough stock. Available: {var:1}',
         'vars'   => array((int)$inventory_quantity),
     )));
-    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
     exit();
 }
 
@@ -312,7 +307,7 @@ if (
 $preorder_refusal = ($donation_amount == 0) ? pg_preorder_add_refusal($liveform->get_field_value('product_id'), $quantity) : '';
 if ($preorder_refusal !== '') {
     $liveform->mark_error('quantity', $preorder_refusal);
-    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
     exit();
 }
 
@@ -324,7 +319,7 @@ $quantity_refusal = pg_line_quantity_refusal_take();
 
 if ($quantity_refusal !== '') {
     $liveform->mark_error('quantity', pg_line_quantity_refusal_html($quantity_refusal));
-    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_product_page_refused_path($liveform, $address_name));
     exit();
 }
 

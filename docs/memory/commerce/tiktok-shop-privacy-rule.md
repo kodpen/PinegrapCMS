@@ -14,7 +14,7 @@ module: privacy_retention
 ## How is Amazon's code shared?
 - `pg_privacy_rule_marketplaces()` maps rule key to provider (`amazon_orders` => `amazon`, `tiktok_shop_orders` => `tiktok_shop`). `pg_privacy_rule_candidate_where()` reads it; `has` carries the facts under the provider's key.
 - `pg_privacy_rule_amazon_sql($now, $has, $provider = 'amazon')` and `pg_privacy_rule_amazon_bases($rule, $now, $provider = 'amazon')` take the provider; Amazon's calls and tests are unchanged.
-- `pg_privacy_rule_one()` sends `tiktok_shop_orders` to the `amazon_orders` branch: only its own open return or unsettled refund holds it, only the order and its returns are anonymised.
+- `pg_privacy_rule_one()` sends `tiktok_shop_orders` to the `amazon_orders` branch: only its own open return, unsettled refund or goods to send hold it, only the order and its returns are anonymised.
 
 ## What happens when the authorization ends?
 - Architect (2026-12-02): nothing starts; every rule is opt-in and removes only after a person's yes (`core/privacy-centre-decisions.md`). It stays the shop's job.

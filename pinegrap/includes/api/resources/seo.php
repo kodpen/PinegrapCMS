@@ -39,7 +39,10 @@ function api_seo_issue_present($row, $names) {
 
 	// Found before the record's last change: the finding may be gone, so its
 	// count and its detail are not given.
-	$stale = !empty($names[$key]['stale']) && (strncmp((string)$row['code'], 'a11y_', 5) !== 0);
+	// A meta finding carries its own mark: that half is scored at the save.
+	$stale = isset($row['stale'])
+		? !empty($row['stale'])
+		: (!empty($names[$key]['stale']) && (strncmp((string)$row['code'], 'a11y_', 5) !== 0));
 
 	return array(
 		'entity_type' => $type,
@@ -52,8 +55,8 @@ function api_seo_issue_present($row, $names) {
 		// with no alt text is one finding with eleven occurrences, not eleven
 		// findings.
 		'occurrences' => $stale ? null : (int)$row['occurrences'],
-		// Which pass wrote it - the document itself, its links, its structured
-		// data - so a caller can work through one kind at a time.
+		// Where it was found: meta for the title, the description and the other
+		// fields, else the layer the markup came from.
 		'source'      => (string)$row['source'],
 		// Whatever the check had to say beyond its code: a percentage, a word
 		// count, the offending address. Free text by design.
@@ -63,11 +66,20 @@ function api_seo_issue_present($row, $names) {
 
 }
 
+// What a finding may be about. record is a form record shown on a public record
+// page (a blog post, a collection's record), audited as a page of its own; its
+// id is the submission's.
+function api_seo_issue_kinds() {
+
+	return array('page', 'product', 'product_group', 'record');
+
+}
+
 // The names and addresses of the records a page of findings points at, read one
 // query per kind rather than one per finding.
 function api_seo_issue_names($rows) {
 
-	$wanted = array('page' => array(), 'product' => array(), 'product_group' => array());
+	$wanted = array_fill_keys(api_seo_issue_kinds(), array());
 
 	foreach ($rows as $row) {
 
@@ -129,7 +141,213 @@ function api_seo_issue_names($rows) {
 
 	}
 
+	// A form record's title and address name may be a visitor's words, so it is
+	// told by its address with the reference code alone.
+	if (!empty($wanted['record']) && pg_schema_has('seo_record')) {
+
+		foreach (api_rows("SELECT seo_record.submitted_form_id, forms.reference_code, page.page_name,
+				((seo_record.seo_struct_current = 0) OR (seo_record.seo_struct_checked_at <= forms.last_modified_timestamp)) AS stale
+			FROM seo_record
+			INNER JOIN forms ON forms.id = seo_record.submitted_form_id
+			LEFT JOIN page ON page.page_id = seo_record.page_id
+			WHERE seo_record.submitted_form_id IN (" . implode(',', array_keys($wanted['record'])) . ")") as $row) {
+
+			$names['record:' . (int)$row['submitted_form_id']] = array(
+				'name' => null,
+				'url'  => (((string)$row['page_name'] !== '') && ((string)$row['reference_code'] !== ''))
+					? pg_sw_record_url($row['page_name'], $row['reference_code'], '', false, $base)
+					: null,
+				'stale' => !empty($row['stale'])
+			);
+
+		}
+
+	}
+
 	return $names;
+
+}
+
+// The rows of one kind whose stored analysis holds a meta finding, from the id
+// on: entity_id, stale and seo_analysis, or the seo_record columns
+// pg_seo_record_analysis() reads. Read as the panel's SEO summary reads them,
+// without the Recycle Bin and archived folders. Every row holds at least one
+// finding asked for, so a page of the list reads no more rows than it gives.
+// '' when the kind has none to give.
+function api_seo_meta_rows_sql($kind, $from_id, $params, $limit) {
+
+	$code = isset($params['code']) ? (string)$params['code'] : '';
+
+	$severity = isset($params['severity']) ? (string)$params['severity'] : '';
+
+	if (($severity === 'notice') || (($code !== '') && (!preg_match('/^[a-z0-9_]+$/D', $code) || (strpos($code, 'speed_') === 0)))) {
+
+		return '';
+
+	}
+
+	$table = array('page' => 'page', 'product' => 'products', 'product_group' => 'product_groups', 'record' => 'seo_record')[$kind];
+
+	$id = $table . (array('page' => '.page_id', 'record' => '.submitted_form_id')[$kind] ?? '.id');
+
+	$range = "(" . $id . " >= '" . (int)$from_id . "')" . (!empty($params['entity_id']) ? " AND (" . $id . " = '" . (int)$params['entity_id'] . "')" : '');
+
+	$tail = " ORDER BY " . $id . " ASC LIMIT " . (int)$limit;
+
+	if ($kind === 'record') {
+
+		if (!pg_schema_has('seo_record')) {
+
+			return '';
+
+		}
+
+		$flags = 0;
+
+		foreach (api_seo_record_flag_codes() as $flag => $check) {
+
+			if ((($code === '') || ($code === $check))
+				&& (($severity === '') || (($severity === 'error') === in_array($flag, array('title_missing', 'desc_missing'), true)))) {
+
+				$flags |= pg_seo_flag_defs()[$flag];
+
+			}
+
+		}
+
+		if ($flags === 0) {
+
+			return '';
+
+		}
+
+		return "SELECT " . $id . " AS entity_id, seo_record.seo_score, seo_record.seo_flags, seo_record.seo_checked_at, seo_record.seo_meta_score,
+				((seo_record.seo_struct_current = 0) OR (seo_record.seo_struct_checked_at <= forms.last_modified_timestamp)) AS stale
+			FROM seo_record
+			INNER JOIN forms ON forms.id = seo_record.submitted_form_id
+			WHERE " . $range . " AND (seo_record.seo_checked_at > 0) AND ((seo_record.seo_flags & " . $flags . ") <> 0)" . $tail;
+
+	}
+
+	$states = array('error' => 'fail', 'warning' => 'warn');
+
+	return "SELECT " . $id . " AS entity_id, " . $table . ".seo_analysis, (" . $table . ".seo_analysis_current <> 1) AS stale
+		FROM " . $table . (($kind === 'page') ? " LEFT JOIN folder ON page.page_folder = folder.folder_id" : '') . "
+		WHERE " . $range . " AND (" . $table . ".seo_checked_at > 0)
+			AND (" . $table . ".seo_analysis REGEXP '" . api_seo_meta_pattern($code, isset($states[$severity]) ? $states[$severity] : '') . "')"
+		. (($kind === 'page')
+			? " AND ((folder.folder_archived = '0') OR (folder.folder_archived IS NULL))" . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)
+			: pg_catalog_bin_live_sql($table))
+		. $tail;
+
+}
+
+// A failed check in the JSON text pg_seo_recalculate() stores, for REGEXP: of
+// one code or of any but speed_, in one state or in both. Pure.
+function api_seo_meta_pattern($code, $state) {
+
+	return '"c":"' . (($code !== '') ? $code : '([^s]|s[^p])[a-z_]*') . '","w":[0-9]+,"e":[0-9]+,"s":"' . (($state !== '') ? $state : '(fail|warn)') . '"';
+
+}
+
+// The meta findings of the site, shaped as seo_issue rows, at most $limit of
+// them: by kind, then record, then the order of the checks. $from is where to
+// start (kind: place in api_seo_issue_kinds(), id, check: first one to give);
+// each row's own place is in its 'place'.
+function api_seo_meta_rows($params, $from, $limit) {
+
+	$out = array();
+
+	if (!pg_seo_schema_ready()) {
+
+		return $out;
+
+	}
+
+	$shop = defined('ECOMMERCE') && (ECOMMERCE == true);
+
+	foreach (api_seo_issue_kinds() as $at => $kind) {
+
+		if (($at < $from['kind'])
+			|| (!empty($params['entity_type']) && ($params['entity_type'] !== $kind))
+			|| (!$shop && in_array($kind, array('product', 'product_group'), true))) {
+
+			continue;
+
+		}
+
+		$id = ($at === $from['kind']) ? $from['id'] : 0;
+
+		do {
+
+			$wanted = $limit - count($out);
+
+			$sql = api_seo_meta_rows_sql($kind, $id, $params, $wanted);
+
+			$rows = ($sql === '') ? array() : api_rows($sql);
+
+			foreach ($rows as $row) {
+
+				$id = (int)$row['entity_id'];
+
+				$analysis = ($kind === 'record') ? pg_seo_record_analysis($row)['seo_analysis'] : $row['seo_analysis'];
+
+				foreach (api_seo_meta_issues($analysis) as $place => $issue) {
+
+					if ((($at === $from['kind']) && ($id === $from['id']) && ($place < $from['check']))
+						|| (!empty($params['code']) && ($params['code'] !== $issue['code']))
+						|| (!empty($params['severity']) && ($params['severity'] !== $issue['severity']))) {
+
+						continue;
+
+					}
+
+					$out[] = array(
+						'entity_type' => $kind,
+						'entity_id'   => $id,
+						'code'        => $issue['code'],
+						'severity'    => $issue['severity'],
+						'occurrences' => 1,
+						'source'      => 'meta',
+						'detail'      => $issue['label'],
+						'stale'       => !empty($row['stale']),
+						'place'       => array('kind' => $at, 'id' => $id, 'check' => $place)
+					);
+
+					if (count($out) === $limit) {
+
+						return $out;
+
+					}
+
+				}
+
+			}
+
+			$id++;
+
+		} while (count($rows) === $wanted);
+
+	}
+
+	return $out;
+
+}
+
+// The list gives the stored rows first, then the meta findings. A cursor of the
+// second part starts with m. (base64url has no dot) and holds the next place.
+function api_seo_issues_meta_cursor($place) {
+
+	return 'm.' . api_cursor_encode(($place['kind'] * 1000) + $place['check'], $place['id']);
+
+}
+
+// That place, null when the cursor is not one of the second part.
+function api_seo_issues_meta_place($cursor) {
+
+	$parts = (strpos((string)$cursor, 'm.') === 0) ? api_cursor_decode(substr((string)$cursor, 2)) : null;
+
+	return ($parts === null) ? null : array('kind' => (int)floor($parts['v'] / 1000), 'id' => $parts['i'], 'check' => $parts['v'] % 1000);
 
 }
 
@@ -163,6 +381,8 @@ function api_seo_issues_list($params) {
 	// endpoints load it - it is a root file, not part of the API's own set.
 	api_seo_library();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
 	// The findings table arrives with an upgrade. On an installation that has
 	// not run it there is nothing to report, which is not the same as an error.
 	if (!function_exists('pg_seo_structure_schema_ready') || !pg_seo_structure_schema_ready()) {
@@ -171,10 +391,15 @@ function api_seo_issues_list($params) {
 
 	}
 
-	// The accessibility report shares the table; its codes start with a11y_.
-	$where = array("LEFT(code, 5) " . ((isset($params['category']) && ($params['category'] === 'a11y')) ? "=" : "<>") . " 'a11y_'");
+	$a11y = isset($params['category']) && ($params['category'] === 'a11y');
 
-	if (isset($params['category']) && ($params['category'] === 'a11y')) {
+	// The accessibility report shares the table; its codes start with a11y_.
+	$where = array("LEFT(code, 5) " . ($a11y ? "=" : "<>") . " 'a11y_'");
+
+	// Where the meta findings go on, null while the stored rows are read.
+	$place = null;
+
+	if ($a11y) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
 
@@ -214,15 +439,21 @@ function api_seo_issues_list($params) {
 
 	if (isset($params['cursor']) && $params['cursor'] !== '') {
 
-		$cursor = api_cursor_decode($params['cursor']);
+		$place = $a11y ? null : api_seo_issues_meta_place($params['cursor']);
 
-		if ($cursor === null) {
+		$cursor = ($place === null) ? api_cursor_decode($params['cursor']) : null;
+
+		if (($place === null) && ($cursor === null)) {
 
 			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
 
 		}
 
-		$where[] = "id > '" . $cursor['i'] . "'";
+		if ($cursor !== null) {
+
+			$where[] = "id > '" . $cursor['i'] . "'";
+
+		}
 
 	}
 
@@ -230,16 +461,32 @@ function api_seo_issues_list($params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
-	$rows = api_rows("SELECT id, entity_type, entity_id, code, severity, occurrences, source, detail
+	$rows = ($place !== null) ? array() : api_rows("SELECT id, entity_type, entity_id, code, severity, occurrences, source, detail
 		FROM seo_issue" . $where_sql . "
 		ORDER BY id ASC
 		LIMIT " . ($limit + 1));
 
-	$has_more = (count($rows) > $limit);
+	$next_cursor = null;
 
-	if ($has_more) {
+	if (count($rows) > $limit) {
 
 		array_pop($rows);
+
+		$last = $rows[count($rows) - 1];
+
+		$next_cursor = api_cursor_encode((int)$last['id'], (int)$last['id']);
+
+	} elseif (!$a11y) {
+
+		$rows = array_merge($rows, api_seo_meta_rows($params, ($place !== null) ? $place : array('kind' => 0, 'id' => 0, 'check' => 0), $limit + 1 - count($rows)));
+
+		if (count($rows) > $limit) {
+
+			$next = array_pop($rows);
+
+			$next_cursor = api_seo_issues_meta_cursor($next['place']);
+
+		}
 
 	}
 
@@ -250,16 +497,6 @@ function api_seo_issues_list($params) {
 	foreach ($rows as $row) {
 
 		$out[] = api_seo_issue_present($row, $names);
-
-	}
-
-	$next_cursor = null;
-
-	if ($has_more && !empty($rows)) {
-
-		$last = $rows[count($rows) - 1];
-
-		$next_cursor = api_cursor_encode((int)$last['id'], (int)$last['id']);
 
 	}
 

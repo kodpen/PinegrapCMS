@@ -137,6 +137,7 @@ function pg_panel_edit_notifications($request, $action)
     if ($do_action === 'mark_all_read') {
         $rows = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications");
         pg_notification_mark_read(pg_notification_readable_ids(pg_notification_rows_ahead($rows, $user['id']), $sees), $user['id']);
+        pg_notification_mark_rest_read($user);
         // The main menu's Forms count is kept for a minute; the next page
         // counts it again.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
@@ -144,7 +145,10 @@ function pg_panel_edit_notifications($request, $action)
 
         respond(array(
             'status' => 'success',
-            'message' => 'Mark All Read Success'
+            'message' => 'Mark All Read Success',
+            // The Workspace count after it, as a single row's answer carries.
+            'notices' => pg_notification_notice_count($user['id']),
+            'menu_notices' => pg_notification_menu_count($user['id'])
         ));
     }
 

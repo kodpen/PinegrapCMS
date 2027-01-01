@@ -36,13 +36,6 @@ if (!defined('WS_TALK_CARD_ROWS')) {
 }
 
 /**
- * How many rows "Compare" lists of a variant set or a bulk change.
- */
-if (!defined('WS_TALK_COMPARE_ROWS')) {
-    define('WS_TALK_COMPARE_ROWS', 50);
-}
-
-/**
  * The prefix of a task card's id ("task:5", a ws_ai_drafts row): a string,
  * so no change's card and no "Apply all" takes it.
  */
@@ -795,6 +788,7 @@ function ws_talk_change_card($change, $icon)
         $from = (string) ($field['from'] ?? '');
         $to = (string) ($field['to'] ?? '');
         $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
+            + (isset($field['over']) ? array('over' => (string) $field['over']) : array())
             + (isset($field['steps']) ? array('steps' => $field['steps']) : array())
             + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array())
             + (isset($field['picture']) ? array('picture' => $field['picture'], 'about' => (string) ($field['about'] ?? '')) : array());
@@ -1010,19 +1004,23 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && !$bulk && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        // A change of many records: "Compare" asks for every one of them, and
+        // the card says how many write over a filled field.
+        'list'        => $bulk && !empty($bulk['list']),
+        'reach'       => $bulk ? (string) ($bulk['over_said'] ?? '') : '',
     ) + (!empty($change['beside']) ? array('said' => $change['beside']) : array());
 }
 
 /**
- * The rows of a change whose card shows only some of them, for "Compare":
- * a variant set's variants (its matrix; of many sets, ws_bulk_sets_table()),
- * a bulk change's records before and after, and a new record's fields and lines past the card's rows. At most
- * WS_TALK_COMPARE_ROWS, and how many more there are; null for a change with
- * nothing to add to its card. Pure but for lang().
+ * The rows of a new record whose card shows only some of them, for "Compare":
+ * a variant set's variants (its matrix), or the fields and lines past the
+ * card's rows. Null for a change with nothing to add to its card, and for one
+ * of many records, whose list is asked for (bulk_compare.php). Pure but for
+ * lang().
  *
  * @param array $change ws_changes_map() entry
- * @return array|null head (string[]), rows (string[][]), more, note, keep
+ * @return array|null head (string[]), rows (string[][]), note, keep
  *                    (the columns whose cells stay on one line)
  */
 function ws_talk_change_table($change)
@@ -1030,28 +1028,10 @@ function ws_talk_change_table($change)
     $action = (string) ($change['action'] ?? 'update');
     $head = array();
     $rows = array();
-    $total = null;
     $note = '';
     $keep = array();
 
-    if (!empty($change['bulk']['sets'])) {
-        return ws_bulk_sets_table($change['fields'] ?? array());
-    }
-
-    if ($action === 'bulk') {
-        $bulk = (array) ($change['bulk'] ?? array());
-        $new = !empty($bulk['create']);
-        $gone = !empty($bulk['delete']);
-        $head = $gone ? array(lang('Record')) : ($new ? array(lang('Record'), lang('Value')) : array(lang('Record'), lang('Before'), lang('After')));
-
-        foreach ((array) ($bulk['rows'] ?? array()) as $row) {
-            $label = (string) ($row['label'] ?? '');
-            $to = (string) ($row['to'] ?? '');
-            $rows[] = $gone ? array($label) : ($new ? array($label, $to) : array($label, (string) ($row['from'] ?? ''), $to));
-        }
-
-        $total = max(count($rows), (int) ($bulk['total'] ?? 0));
-    } elseif ($action === 'create') {
+    if ($action === 'create') {
         $fields = array_values((array) ($change['fields'] ?? array()));
 
         foreach ($fields as $field) {
@@ -1089,10 +1069,7 @@ function ws_talk_change_table($change)
         return null;
     }
 
-    $total = ($total === null) ? count($rows) : $total;
-    $rows = array_slice($rows, 0, WS_TALK_COMPARE_ROWS);
-
-    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note, 'keep' => $keep);
+    return array('head' => $head, 'rows' => $rows, 'note' => $note, 'keep' => $keep);
 }
 
 /**

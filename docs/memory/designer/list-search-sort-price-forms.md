@@ -8,8 +8,8 @@ module: widgets
 - The search box both list widgets print above their items is `_pg_sw_search_box_html($query_param, $query, $label, $width_cls, $page_param)` in `includes/fn/widgets.php`; `_render_system_widget_form_list()` and `_render_system_widget_catalog_listing()` call it. The catalog's sort and price forms stay inline in `widgets_catalog.php`.
 
 ## Which names do the controls carry?
-- Search text box: `aria-label` = the search label (its placeholder is no label). The icon buttons: `aria-label` "Search" and "Clear search", icons `aria-hidden`.
-- Sort: the label has `for` = the select's `id` (`pg-sw-sort-<n>`, a static counter so two listings on one page differ).
+- Search text box: `aria-label` = the search label. Icon buttons: `aria-label` "Search" and "Clear search", icons `aria-hidden`.
+- Sort ([[catalog-sort-box-without-products]]): the label has `for` = the select's `id` (`pg-sw-sort-<n>`, a counter: two listings on one page differ).
 - Price: `pmin` / `pmax` have `aria-label` "Minimum price" / "Maximum price"; "Price", "Min", "Max", "Apply" go through `lang()`.
 
 ## How does the price filter read an amount?

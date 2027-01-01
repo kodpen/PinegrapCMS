@@ -5,10 +5,15 @@
  * The data is what includes/dashboard/v2/cards/ai.php returns; every text in
  * it was translated on the server.
  *
- * Its field "Ask the assistant" writes into the person's own talk (api.php
- * assistant_talk_send, place "dashboard") and opens the panel's Assistant
- * column on it (window.pgAssistantPanel, assets/js/pg_assistant_panel.js),
- * where the answer is read: the card asks nothing more and polls nothing.
+ * Its one writing box asks or gives a job. "Just ask" writes into the
+ * person's own talk (api.php assistant_talk_send, place "dashboard") and
+ * opens the panel's Assistant column on it (window.pgAssistantPanel,
+ * assets/js/pg_assistant_panel.js), where the answer is read. "Give a job"
+ * writes a message into a channel with the Workspace's own ws_send, job_for
+ * naming the one it is for (includes/workspace/job_send.php), and is answered
+ * there. The card asks nothing more and polls nothing. The assistant picker
+ * and the key a line sent again goes under are the column's
+ * (pg_assistant.min.js).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -276,9 +281,6 @@
         body.appendChild(el("p", "pg-dash-card-note", part.count));
     }
 
-    // Giving a job posts through the Workspace's own send action; asking
-    // Claude to start is a call of its own. Every call checks the person
-    // again.
     function post(request) {
         request.token = (typeof software_token !== "undefined") ? software_token : "";
 
@@ -291,105 +293,62 @@
         });
     }
 
-    function messageUrl(channelId, messageId) {
-        return "workspace.php?channel=" + channelId + "&message=" + messageId;
+    function oneOf(ones, key) {
+        return (ones || []).filter(function (one) {
+            return one.key === key;
+        })[0] || null;
     }
 
-    // The job box: a labelled field and the gradient send button, with a
-    // status line read out when it changes. Enter submits; an empty field
-    // or a send under way does nothing.
-    function jobBox(part, inputId) {
-        var form = pgDash.el("form", "pg-dash-ai-job");
-        var label = pgDash.el("label", "visually-hidden", part.label);
-        label.htmlFor = inputId;
-
-        var input = pgDash.el("input", "pg-input pg-dash-ai-input");
-        input.type = "text";
-        input.id = inputId;
-        input.maxLength = part.max;
-        input.placeholder = part.placeholder;
-        input.autocomplete = "off";
-
-        var button = pgDash.el("button", "pg-icon-button pg-icon-button-fill pg-dash-ai-send");
-        button.type = "submit";
-        button.setAttribute("aria-label", part.send);
-        button.title = part.send;
-        var arrow = pgDash.el("i", "bi bi-arrow-right");
-        arrow.setAttribute("aria-hidden", "true");
-        button.appendChild(arrow);
-
-        form.appendChild(label);
-        form.appendChild(input);
-        form.appendChild(button);
-
-        var status = pgDash.el("p", "pg-dash-card-note pg-dash-ai-status", part.note);
-        status.setAttribute("role", "status");
-        status.setAttribute("aria-live", "polite");
-
-        function say(text, tone, url) {
-            status.textContent = text;
-            status.setAttribute("data-tone", tone || "");
-            if (url) {
-                status.appendChild(document.createTextNode(" "));
-                var open = pgDash.el("a", "", part.open);
-                open.href = url;
-                status.appendChild(open);
-            }
-        }
-
-        function onSend(handler) {
-            form.addEventListener("submit", function (event) {
-                event.preventDefault();
-                var text = input.value.trim();
-
-                if (!text || button.disabled) {
-                    return;
-                }
-
-                button.disabled = true;
-                handler(text, function () {
-                    button.disabled = false;
-                });
-            });
-        }
-
-        return {form: form, input: input, status: status, say: say, onSend: onSend};
-    }
-
-    function job(body, data) {
-        var part = data.job;
-
-        if (!part) {
-            if (data.no_job) {
-                body.appendChild(pgDash.el("p", "pg-dash-card-note", data.no_job));
-            }
-            return;
-        }
-
-        var ui = jobBox(part, "pg_dash_ai_job");
-        body.appendChild(ui.form);
-        body.appendChild(ui.status);
-
-        ui.onSend(function (text, done) {
-            post({action: "ws_send", channel_id: part.channel_id, body: part.tag + " " + text}).done(function (answer) {
-                done();
-                if (!answer || answer.status !== "success") {
-                    ui.say((answer && answer.message) || part.failed, "bad");
-                    return;
-                }
-                ui.input.value = "";
-                ui.say(part.sent, "good", (answer.data && answer.data.message_id) ? messageUrl(part.channel_id, answer.data.message_id) : "");
-                post({action: "ws_claude_kick"});
-            }).fail(function () {
-                done();
-                ui.say(part.failed, "bad");
-            });
+    // Who takes the job: the one kept from before while it still can, else
+    // the first that can, else the first of the list. Pure.
+    function jobChosen(ones, kept) {
+        var able = (ones || []).filter(function (one) {
+            return !one.off;
         });
+
+        return (oneOf(able, kept) || able[0] || (ones || [])[0] || {key: ""}).key;
     }
 
-    // The column the field opens, with the talk read again when a line was
-    // just written into it; null where the screen has none.
-    // assistant: the talk to show, the one the field asks.
+    // What the box shows for the way chosen and the one picked: the field's
+    // words, whether Send is off, and the note under the box. Pure.
+    function boxState(box, mode, key) {
+        var one = (mode === "job") ? oneOf(box.job.ones, key) : null;
+
+        return {
+            placeholder: box[mode].placeholder,
+            off: (mode === "job") ? !(one && one.channel_id) : !!box.ask.off,
+            note: one ? one.note : "",
+            mark: one ? one.mark : ""
+        };
+    }
+
+    // What Send posts for it. Pure.
+    function boxRequest(mode, one, text) {
+        return (mode === "job")
+            ? {action: "ws_send", channel_id: one.channel_id, job_for: one.key, body: text}
+            : {action: "assistant_talk_send", assistant: one.key, body: text, place: "dashboard"};
+    }
+
+    pgDash.assistantBox = {chosen: jobChosen, state: boxState, request: boxRequest};
+
+    // The one last given a job, kept in the browser for the person; where
+    // that is not allowed, for this page alone.
+    var keptHere = {};
+
+    function kept(name, key) {
+        try {
+            if (key) {
+                window.localStorage.setItem(name, key);
+            }
+            return window.localStorage.getItem(name) || "";
+        } catch (ignore) {
+            keptHere[name] = key || keptHere[name] || "";
+            return keptHere[name];
+        }
+    }
+
+    // The column, on the talk of the one that was asked, read again when a
+    // line was just written into it.
     function openTalk(from, fresh, assistant) {
         var panel = window.pgAssistantPanel;
 
@@ -401,110 +360,264 @@
         return true;
     }
 
-    // "Ask the assistant": one field with Send, then the talk's newest line
-    // and "Open the talk". Send writes the line into the talk and opens the
-    // column on it; the answer is never drawn in the card.
-    function ask(body, data, hub) {
+    // The talk's newest line and "Open the talk"; nothing before the first.
+    function lastLine(holder, talk) {
         var el = pgDash.el;
-        var part = data.talk;
 
-        if (!part) {
+        holder.textContent = "";
+        if (!talk || !talk.last) {
             return;
         }
 
+        var last = el("p", "pg-dash-ai-last");
+        var mark = el("i", "bi bi-chat-left-text");
+        mark.setAttribute("aria-hidden", "true");
+        last.appendChild(mark);
+        last.appendChild(el("span", "pg-dash-ai-last-text", talk.last));
+        holder.appendChild(last);
+
+        var open = el("button", "pg-dash-ai-open-talk", talk.open);
+        open.type = "button";
+        open.addEventListener("click", function () {
+            openTalk(open, false, talk.assistant);
+        });
+        holder.appendChild(open);
+    }
+
+    // The one writing box: the field, under it the switch "Just ask" /
+    // "Give a job", the assistant picker and Send; then the status line, and
+    // the note on the job's channel or the talk's newest line.
+    function writingBox(body, data, hub, card) {
+        var el = pgDash.el;
+        var box = data.box;
+        var talk = data.talk;
+
+        if (!box) {
+            if (data.no_box) {
+                body.appendChild(el("p", "pg-dash-card-note", data.no_box));
+            }
+            return;
+        }
+
+        var mode = box.ask.off ? "job" : "ask";
+        var picked = {ask: talk ? talk.assistant : "", job: jobChosen(box.job.ones, kept(box.job.keep))};
+        var busy = false;
+        var keys = null;
+        var asked = 0;
+
         var section = el("section", "pg-dash-ai-talk");
-        var form = el("form", "pg-dash-ai-job pg-dash-ai-ask");
-        var label = el("label", "visually-hidden", part.label);
+        var form = el("form", "pg-dash-ai-box");
+        var label = el("label", "visually-hidden");
         label.htmlFor = "pg_dash_ai_ask";
         var input = el("input", "pg-input pg-dash-ai-input");
         input.type = "text";
         input.id = "pg_dash_ai_ask";
-        input.maxLength = part.max;
-        input.placeholder = part.label;
+        input.maxLength = box.max;
         input.autocomplete = "off";
+        input.setAttribute("aria-describedby", "pg_dash_ai_note");
+
+        var row = el("div", "pg-dash-ai-box-row");
+        var ways = el("div", "pg-seg");
+        ways.setAttribute("role", "radiogroup");
+        ways.setAttribute("aria-label", box.what);
+        var radios = {};
+        ["ask", "job"].forEach(function (way) {
+            var item = el("label", "pg-seg-item");
+            var radio = el("input", "visually-hidden");
+            radio.type = "radio";
+            radio.name = "pg_dash_ai_mode";
+            radio.value = way;
+            radio.disabled = !!box[way].off;
+            radio.addEventListener("change", function () {
+                if (radio.checked) {
+                    say("");
+                    turn(way);
+                }
+            });
+            item.appendChild(radio);
+            item.appendChild(document.createTextNode(box[way].label));
+            ways.appendChild(item);
+            radios[way] = radio;
+        });
+
+        var who = el("span", "pg-assistant-who");
         var go = el("button", "pg-icon-button pg-icon-button-fill pg-dash-ai-send");
         go.type = "submit";
-        go.setAttribute("aria-label", part.send);
-        go.title = part.send;
+        go.setAttribute("aria-label", box.send);
+        go.title = box.send;
         var arrow = el("i", "bi bi-arrow-up");
         arrow.setAttribute("aria-hidden", "true");
         go.appendChild(arrow);
+        row.appendChild(ways);
+        row.appendChild(who);
+        row.appendChild(go);
         form.appendChild(label);
         form.appendChild(input);
-        form.appendChild(go);
+        form.appendChild(row);
         section.appendChild(form);
 
         var status = el("p", "pg-dash-card-note pg-dash-ai-status");
         status.setAttribute("role", "status");
         status.setAttribute("aria-live", "polite");
-        status.hidden = true;
         section.appendChild(status);
+        var note = el("p", "pg-dash-card-note");
+        note.id = "pg_dash_ai_note";
+        section.appendChild(note);
+        var last = el("div", "pg-dash-ai-last-line");
+        section.appendChild(last);
 
-        if (part.last) {
-            var last = el("p", "pg-dash-ai-last");
-            var mark = el("i", "bi bi-chat-left-text");
-            mark.setAttribute("aria-hidden", "true");
-            last.appendChild(mark);
-            last.appendChild(el("span", "pg-dash-ai-last-text", part.last));
-            section.appendChild(last);
+        function say(text, tone, url) {
+            status.textContent = text;
+            status.setAttribute("data-tone", tone || "");
+            if (url) {
+                status.appendChild(document.createTextNode(" "));
+                var open = el("a", "", box.open);
+                open.href = url;
+                status.appendChild(open);
+            }
+        }
 
-            var open = el("button", "pg-dash-ai-open-talk", part.open);
-            open.type = "button";
-            open.addEventListener("click", function () {
-                openTalk(open, false, part.assistant);
+        // The picker for the way chosen, the column's own one.
+        function drawWho(focus) {
+            var cards = window.pgAssistantCards;
+            var ones = box[mode].ones;
+            var one = oneOf(ones, picked[mode]) || {key: "", name: ""};
+            var fresh = cards ? cards.picker(ones, one, {pick: box.whom}, function (shown, className) {
+                var img = face(shown.avatar, shown.avatar_kind);
+                img.className = (className + " " + img.className).trim();
+                return img;
+            }, pick) : el("span", "pg-assistant-who", one.name);
+
+            row.replaceChild(fresh, who);
+            who = fresh;
+            if (focus && who.querySelector("button")) {
+                who.querySelector("button").focus();
+            }
+        }
+
+        function turn(way, focus) {
+            mode = way;
+            radios[way].checked = true;
+            var state = boxState(box, mode, picked[mode]);
+            label.textContent = state.placeholder;
+            input.placeholder = state.placeholder;
+            go.disabled = busy || state.off;
+            // The channel's name stands out in the note.
+            note.textContent = "";
+            var at = state.mark ? state.note.indexOf(state.mark) : -1;
+            if (at !== -1) {
+                note.appendChild(document.createTextNode(state.note.slice(0, at)));
+                note.appendChild(el("strong", "", state.mark));
+            }
+            note.appendChild(document.createTextNode(state.note.slice((at !== -1) ? at + state.mark.length : 0)));
+            note.hidden = !state.note;
+            last.hidden = (mode !== "ask");
+            drawWho(focus);
+        }
+
+        function pick(key) {
+            picked[mode] = key;
+            say("");
+            if (mode === "job") {
+                kept(box.job.keep, key);
+            } else {
+                askOther(key);
+            }
+            turn(mode, true);
+        }
+
+        // Another one is asked from now on: the column's picker keeps it for
+        // the session, and the newest line under the box is of its talk.
+        function askOther(key) {
+            asked += 1;
+            var turnNow = asked;
+            lastLine(last, null);
+            post({action: "assistant_panel_state", assistant: key}).done(function () {
+                post({action: "dashboard_cards", cards: [{id: "ai", per: card.per || 0, cmp: card.cmp, parts: {}}]}).done(function (answer) {
+                    var read = ((((answer || {}).cards || {}).ai || {}).data || {}).talk;
+                    if ((turnNow === asked) && read && (read.assistant === key)) {
+                        lastLine(last, read);
+                    }
+                });
             });
-            section.appendChild(open);
         }
 
-        function failed(message) {
-            status.textContent = message || part.failed;
-            status.setAttribute("data-tone", "bad");
-            status.hidden = false;
-        }
+        function sent(way, one, text, answer) {
+            // What was typed while it was on its way stays.
+            if (input.value.trim() === text) {
+                input.value = "";
+            }
 
-        var keys = null;
+            if (way === "ask") {
+                if (answer.claude) {
+                    post({action: "ws_claude_kick"});
+                }
+                openTalk(input, true, one.key);
+                return;
+            }
+
+            // Held: the Workspace asks the person something in the channel
+            // before the assistant starts. notice is the writer's own line.
+            var held = (answer.memory_ask || []).length > 0;
+            say((held ? one.held : one.sent) + (answer.notice ? " " + answer.notice : ""), held ? "" : "good",
+                "workspace.php?channel=" + one.channel_id + "&message=" + answer.message_id);
+            if (one.kick && !held) {
+                post({action: one.kick});
+            }
+        }
 
         form.addEventListener("submit", function (event) {
             event.preventDefault();
             var text = input.value.trim();
-            var talk = window.pgAssistantTalk;
+            var way = mode;
+            var one = oneOf(box[way].ones, picked[way]);
+            var line = window.pgAssistantTalk;
 
-            if (!text || go.disabled) {
+            if (!text || busy || go.disabled || !one) {
                 return;
             }
-            if (!talk || !window.pgAssistantPanel) {
-                failed("");
+            if (!line || ((way === "ask") && !window.pgAssistantPanel)) {
+                say(box.failed, "bad");
                 return;
             }
 
+            // A disabled button lets the focus go: it returns to the field.
+            var pressed = (document.activeElement === go);
+            busy = true;
             go.disabled = true;
-            status.hidden = true;
+            say("");
             // The words stay in the field when no answer came: sent again,
             // they are the same line.
-            keys = keys || talk.lineKeys();
-            keys.send(part.assistant + " " + text, {action: "assistant_talk_send", assistant: part.assistant, body: text, place: "dashboard"}, talk.send).done(function (answer) {
-                var sent = (answer && answer.status === "success" && answer.data) ? answer.data : null;
-
-                if (!sent || !sent.message_id) {
-                    failed(answer && answer.message);
+            keys = keys || line.lineKeys();
+            keys.send(way + " " + one.key + " " + (one.channel_id || "") + " " + text, boxRequest(way, one, text), line.send).done(function (answer) {
+                if (!answer || (answer.status !== "success") || !answer.data || !answer.data.message_id) {
+                    say((answer && answer.message) || box.failed, "bad");
                     return;
                 }
-
-                input.value = "";
-                if (sent.claude) {
-                    talk.send({action: "ws_claude_kick"});
-                }
-                openTalk(input, true, part.assistant);
+                sent(way, one, text, answer.data);
             }).fail(function () {
-                failed("");
+                say(box.failed, "bad");
             }).always(function () {
-                go.disabled = false;
+                busy = false;
+                go.disabled = boxState(box, mode, picked[mode]).off;
+                if (pressed && (way === "job")) {
+                    input.focus();
+                }
             });
         });
 
-        // The digest's "Ask about it": the field starts the question with
-        // the words naming the digest.
+        // The digest's "Ask about it": its writer is asked, and the field
+        // starts the question with the words naming the digest.
         hub.about = function (about) {
+            if (box.ask.off || !oneOf(box.ask.ones, about.key)) {
+                return;
+            }
+            say("");
+            if (picked.ask !== about.key) {
+                picked.ask = about.key;
+                askOther(about.key);
+            }
+            turn("ask");
             input.value = about.text ? about.text + " " : "";
             input.focus();
             if (input.setSelectionRange) {
@@ -512,10 +625,12 @@
             }
         };
 
+        lastLine(last, talk);
+        turn(mode);
         body.appendChild(section);
     }
 
-    pgDash.renderers.ai = function (body, data) {
+    pgDash.renderers.ai = function (body, data, card) {
         // What the digest's "Ask about it" reaches in the field.
         var hub = {};
 
@@ -529,8 +644,7 @@
 
         digest(body, data, hub);
         waiting(body, data.waiting);
-        job(body, data);
-        ask(body, data, hub);
+        writingBox(body, data, hub, card || {});
         agentNote(body, data.agent);
     };
 })();

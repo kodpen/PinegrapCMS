@@ -15,7 +15,9 @@
 #
 # The site's address defaults to localhost and the published port
 # (PG_HTTP_PORT); the server rules file is the nginx sample, as an
-# installation through the web container writes it.
+# installation through the web container writes it. With PG_INSTALL_SCHEME=https
+# the address has no default: the published port speaks http, so the installer
+# asks for the host name of the proxy that holds the certificate.
 #
 # @author      Erdal Güral (Kodpen)
 # @link        https://kodpen.com
@@ -31,7 +33,16 @@ case "$port" in
     *) address="localhost:$port" ;;
 esac
 
-if [ -z "${PG_INSTALL_HOSTNAME:-}" ]; then
+scheme="$(printf '%s' "${PG_INSTALL_SCHEME:-}" | tr 'A-Z' 'a-z')"
+
+# Where the installation screen is, for the message below.
+screen="http://${PG_INSTALL_HOSTNAME:-$address}"
+
+if [ "$scheme" = "https" ]; then
+    if [ -n "${PG_INSTALL_HOSTNAME:-}" ]; then
+        screen="https://$PG_INSTALL_HOSTNAME"
+    fi
+elif [ -z "${PG_INSTALL_HOSTNAME:-}" ]; then
     PG_INSTALL_HOSTNAME="$address"
 fi
 
@@ -39,10 +50,10 @@ if [ -z "${PG_INSTALL_WEB_SERVER:-}" ]; then
     PG_INSTALL_WEB_SERVER="nginx"
 fi
 
-export PG_INSTALL_HOSTNAME PG_INSTALL_WEB_SERVER
+export PG_INSTALL_HOSTNAME="${PG_INSTALL_HOSTNAME:-}" PG_INSTALL_WEB_SERVER
 
 if [ -z "${PG_INSTALL_ADMIN_EMAIL:-}" ] && [ -z "${PG_INSTALL_ADMIN_PASSWORD:-}" ]; then
-    echo "pinegrap-install: PG_INSTALL_ADMIN_EMAIL and PG_INSTALL_ADMIN_PASSWORD are not set, so nothing is installed here; the installation screen is http://$PG_INSTALL_HOSTNAME/pinegrap/install/"
+    echo "pinegrap-install: PG_INSTALL_ADMIN_EMAIL and PG_INSTALL_ADMIN_PASSWORD are not set, so nothing is installed here; the installation screen is $screen/pinegrap/install/"
     exit 0
 fi
 

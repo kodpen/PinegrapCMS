@@ -2467,6 +2467,30 @@ function ws_message_mention_people_of($tokens, $text, $channel)
 }
 
 /**
+ * Of the people a message mentioned before an edit, those it has told: their
+ * mention line is there, read or not. A tag the edit adds that names them
+ * another way (@herkes, their department, by name after either) is not news
+ * to them, nor is @herkes to the other person of a direct message. Somebody
+ * named before who got no line (the channel silenced, not in it yet) is not
+ * among them.
+ *
+ * @param int   $message_id
+ * @param int[] $before     ws_message_mention_people_of() of the old text
+ * @return int[]
+ */
+function ws_message_mentions_told($message_id, $before)
+{
+    $before = array_filter(array_map('intval', (array) $before));
+
+    if (empty($before)) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox
+        WHERE user_id IN (" . implode(',', $before) . ") AND kind = 'mention' AND message_id = '" . (int) $message_id . "'"));
+}
+
+/**
  * Brings the people a message mentions into its channel, and hands them the
  * mention they could not have had while they were outside it.
  *
@@ -2546,9 +2570,10 @@ function ws_mention_line_due($team, $reads, $notify, $everyone)
  * @param array $tokens
  * @param int   $app_id   the writing application, 0 for a person
  * @param bool  $everyone the message mentions everyone (ws_message_everyone())
+ * @param int[] $told     the people this message has told already, by an edit
  * @return int the people given a line only because @herkes named them
  */
-function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $app_id = 0, $everyone = false)
+function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $app_id = 0, $everyone = false, $told = array())
 {
     $people = array();
 
@@ -2575,6 +2600,10 @@ function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $ap
     // tells them.
     if ((int) $app_id === 0) {
         unset($people[(int) $viewer['id']]);
+    }
+
+    foreach ((array) $told as $user_id) {
+        unset($people[(int) $user_id]);
     }
 
     $rung = 0;
@@ -3306,7 +3335,8 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     // @herkes rings the room only when the edit adds it. An agent's edit is
     // its application's words, as its message was: nobody is named as the
     // writer, and the application's owner is told too.
-    ws_message_notify_mentions($viewer, $channel, $message['id'], $new, (int) $as_app, ws_message_everyone($body) && !ws_message_everyone($message['body']));
+    ws_message_notify_mentions($viewer, $channel, $message['id'], $new, (int) $as_app, ws_message_everyone($body) && !ws_message_everyone($message['body']),
+        ws_message_mentions_told($message['id'], $mentioned_before));
 
     // So are the applications it mentions for the first time.
     $apps = ws_message_tell_apps($channel, $message['id'], $new, true);

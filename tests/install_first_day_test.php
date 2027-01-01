@@ -370,7 +370,7 @@ function test_install_url_scheme()
 
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
-	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain)', $installer);
+	pg_assert_contains('pg_install_url_scheme($install_scheme, $install_plain)', $installer);
 }
 
 // A Secure Mode backup set up on a new server that has no certificate yet: every

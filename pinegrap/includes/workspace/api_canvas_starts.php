@@ -204,7 +204,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
 
     // A person's canvas: its author hears that an agent changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $viewer['id'])) {
-        ws_notify((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
+        ws_notify_reader((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
     }
 
     ws_message_touch((int) $message['id']);

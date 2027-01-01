@@ -75,6 +75,7 @@ function ws_mail_box() { return null; }
 function ws_mail_send_ready() { return true; }
 function ws_message_touch($id) { $GLOBALS['touched'][] = $id; }
 function ws_notify($user, $kind, $place) { $GLOBALS['told'][] = $user . ' ' . $kind . ' ' . $place['message_id']; }
+function ws_notify_reader($user, $kind, $place) { ws_notify($user, $kind, $place); }
 function db_item() { return $GLOBALS['item']; }
 function db_value() { return 3; }
 function db($sql) {

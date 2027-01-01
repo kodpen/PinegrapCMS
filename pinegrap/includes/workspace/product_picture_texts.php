@@ -358,7 +358,7 @@ function ws_pt_bulk_input($asker, $rows)
                 'to'     => $text,
                 'row'    => $id,
                 'file'   => (string) $name,
-            );
+            ) + (((string) $pair['from'][$name] !== '') ? array('over' => true) : array());
         }
 
         if ((count($sample) > WS_PICTURE_TEXTS_MAX) || (count($spec['values']) > WS_BULK_PICTURES_MAX)) {
@@ -382,5 +382,7 @@ function ws_pt_bulk_input($asker, $rows)
         $sample[$index]['shared'] = (int) ($shared[$row['file']] ?? 0);
     }
 
-    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => count($spec['values']), 'sample' => $sample);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+
+    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => count($spec['values']), 'sample' => ws_bulk_over_rows_first($sample));
 }

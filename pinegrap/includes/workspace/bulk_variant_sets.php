@@ -32,12 +32,6 @@ define('WS_BULK_SETS_MAX', 20);
 define('WS_BULK_SETS_STEP', 1);
 
 /**
- * The most variants "Compare" lists for the sets of one card in a talk with
- * an assistant.
- */
-define('WS_BULK_SETS_COMPARE_ROWS', 400);
-
-/**
  * Does the bulk change make variant sets? Pure.
  *
  * @param mixed $spec
@@ -241,58 +235,4 @@ function ws_bulk_sets_sample($rows)
     }
 
     return $out;
-}
-
-/**
- * The variants of every set of a card as one table, for "Compare" in a talk
- * with an assistant: the sets vary on attributes of their own, so a
- * variant's options stand in one column, and a set is named on its first row.
- * Pure but for lang().
- *
- * @param array[] $fields the card's rows, each with its matrix
- * @return array|null head, rows, more, note, keep, as ws_talk_change_table() gives
- */
-function ws_bulk_sets_table($fields)
-{
-    $rows = array();
-    $note = '';
-    $others = false;
-
-    foreach ((array) $fields as $field) {
-        $matrix = (array) ($field['matrix'] ?? array());
-        $names = array_slice((array) ($matrix['head'] ?? array()), (int) ($matrix['price'] ?? 0) + 2);
-
-        foreach (array_values((array) ($matrix['rows'] ?? array())) as $index => $row) {
-            $manual = !empty($row['manual']);
-            $note = $manual ? '* ' . (string) ($matrix['manual'] ?? '') : $note;
-            $more = array();
-
-            foreach ((array) ($row['more'] ?? array()) as $place => $text) {
-                if (($text !== '') && ($text !== '—')) {
-                    $more[] = (string) ($names[$place] ?? '') . ': ' . $text;
-                }
-            }
-
-            $others = $others || $more;
-            $rows[] = array(($index === 0) ? (string) ($field['label'] ?? '') : '', implode(' / ', array_map('strval', (array) ($row['options'] ?? array()))), (string) ($row['sku'] ?? ''),
-                (string) ($row['price'] ?? '') . ($manual ? ' *' : ''), (string) ($row['stock'] ?? ''), $more ? implode(' · ', $more) : '—');
-        }
-    }
-
-    if (!$rows) {
-        return null;
-    }
-
-    $head = array(lang('Variant set'), lang('Options'), lang('SKU'), lang('Price'), lang('Stock'), lang('Details'));
-    $total = count($rows);
-    $rows = array_slice($rows, 0, WS_BULK_SETS_COMPARE_ROWS);
-
-    if (!$others) {
-        array_pop($head);
-        $rows = array_map(function ($row) {
-            return array_slice($row, 0, 5);
-        }, $rows);
-    }
-
-    return array('head' => $head, 'rows' => $rows, 'more' => max(0, $total - count($rows)), 'note' => $note, 'keep' => array(2, 3));
 }

@@ -208,25 +208,19 @@ function test_answer_shows_rows_under_compare()
 	$table = ws_talk_change_card($set, '')['table'];
 
 	pg_assert_same(array('Colour', 'Size', 'SKU', 'Price'), $table['head']);
-	pg_assert_same(WS_TALK_COMPARE_ROWS, count($table['rows']), 'a long list is cut');
-	pg_assert_same(60 - WS_TALK_COMPARE_ROWS, $table['more'], 'and says how many more');
+	pg_assert_same(60, count($table['rows']), 'a long list is whole');
 	pg_assert_same(array('Red', 'M', 'TEE-1', '10.00'), $table['rows'][0]);
 	pg_assert_same('10.00 *', $table['rows'][1][3], 'a typed price is marked');
 	pg_assert_same('* Price typed for this variant', $table['note']);
 
 	$bulk = array('id' => 4, 'type' => 'product', 'type_label' => 'Product', 'action' => 'bulk', 'status' => 'pending', 'can_apply' => true, 'fields' => array(),
-		'bulk' => array('total' => 80, 'rows' => array(array('label' => 'Mug', 'from' => '10', 'to' => '11'), array('label' => 'Cup', 'from' => '', 'to' => '9'))));
-	$table = ws_talk_change_card($bulk, '')['table'];
-	pg_assert_same(3, count($table['head']));
-	pg_assert_same(array('Mug', '10', '11'), $table['rows'][0]);
-	pg_assert_same(78, $table['more'], 'counted from the records it reaches');
+		'bulk' => array('total' => 80, 'list' => true, 'over_said' => '80 records, 2 of them write over a filled field'));
+	$card = ws_talk_change_card($bulk, '');
+	pg_assert_same(array(null, true), array($card['table'], $card['list']), 'the records of a change of many are asked for');
+	pg_assert_same('80 records, 2 of them write over a filled field', $card['reach']);
 
-	$bulk['bulk']['create'] = true;
-	$table = ws_talk_change_card($bulk, '')['table'];
-	pg_assert_same(array('Mug', '11'), $table['rows'][0], 'new records have no before');
-
-	$bulk['hidden'] = true;
-	pg_assert_same(null, ws_talk_change_card($bulk, '')['table'], 'nothing for a reader who may not see it');
+	$bulk['bulk']['list'] = false;
+	pg_assert_same(false, ws_talk_change_card($bulk, '')['list'], 'nothing for a reader who may not see it');
 
 	// A new record whose lines pass the card's rows shows them all.
 	$quote = array('id' => 6, 'type' => 'erp_quote', 'action' => 'create', 'status' => 'pending', 'fields' => array());

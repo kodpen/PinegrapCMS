@@ -586,6 +586,11 @@ function pg_maintenance_tools_widget_html($lines)
             $detail .= pg_maintenance_tools_detail_row($row);
         }
 
+        // What to do when the rules do not run is told by the sentence alone.
+        if (($line['key'] === 'Web Server Rules') && ($detail !== '')) {
+            $detail .= pg_maintenance_tools_detail_row(array('text' => $line['hint']));
+        }
+
         $action = '';
         $panel = '';
         $a = $line['action'];

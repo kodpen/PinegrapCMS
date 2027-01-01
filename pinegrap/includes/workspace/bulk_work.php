@@ -132,6 +132,7 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
         return $fail($asked['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
     $rows = array();
     $sample = array();
     $refused = array();
@@ -163,7 +164,8 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
 
         $key = count($rows) + 1;
         $rows[$key] = array('id' => $id, 'fields' => $checked['rows'][0]['fields']);
-        $sample[] = array('label' => $label, 'row' => $key) + ws_bulk_work_shown($asker, $type, $action, $rows[$key]['fields']);
+        $over = ($action === 'update') && ws_bulk_over_list(ws_change_types()[$type], $rows[$key]['fields']);
+        $sample[] = array('label' => $label, 'row' => $key) + ws_bulk_work_shown($asker, $type, $action, $rows[$key]['fields']) + ($over ? array('over' => true) : array());
     }
 
     if (empty($rows)) {
@@ -172,7 +174,7 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
             : lang(array('string' => 'None of these rows may be proposed. The first: {var:1}', 'vars' => $refused[0]['label'] . ': ' . $refused[0]['to'])));
     }
 
-    return array('ok' => true, 'error' => '', 'matched' => count($rows), 'sample' => array_merge($sample, $refused), 'spec' => array(
+    return array('ok' => true, 'error' => '', 'matched' => count($rows), 'sample' => array_merge(ws_bulk_over_rows_first($sample), $refused), 'spec' => array(
         'type'      => $type,
         'action'    => $action,
         'scope'     => 'work',
@@ -596,14 +598,14 @@ function ws_bulk_work_refused_for($viewer, $spec, $rows)
 
 /**
  * A row before and after: a new record by who, when and what else it is given,
- * a change by its old and new values.
+ * a change by its old and new values, each cut at a length.
  *
  * @return array from, to
  */
-function ws_bulk_work_shown($viewer, $type, $action, $list)
+function ws_bulk_work_shown($viewer, $type, $action, $list, $limit = 160)
 {
     $kind = ws_change_types()[$type];
-    $show = function ($name, $value, $item = null) use ($type) {
+    $show = function ($name, $value, $item = null) use ($type, $limit) {
         if (in_array($value, array(null, '', array()), true)) {
             return ($name === 'assignees') ? lang('Nobody') : lang('(empty)');
         }
@@ -611,14 +613,14 @@ function ws_bulk_work_shown($viewer, $type, $action, $list)
         // The records and tasks by their number alone: who reads the card
         // may not see them.
         if ($name === 'refs') {
-            return ws_plain_text(array('id' => 0), ws_message_refs_as_numbers(ws_task_whole_show('task', 'refs', $value, 2000)), array(), false, true);
+            return ws_plain_text(array('id' => 0), ws_message_refs_as_numbers(ws_task_whole_show('task', 'refs', $value, max(2000, $limit))), array(), false, true);
         }
 
         if ($name === 'blocked_by') {
             return implode(', ', array_map('ws_task_number', (array) $value));
         }
 
-        return $item ? ws_change_item_show($type, $item, 160) : ws_change_show($type, $name, $value, 160);
+        return $item ? ws_change_item_show($type, $item, $limit) : ws_change_show($type, $name, $value, $limit);
     };
 
     if ($action !== 'create') {
@@ -895,8 +897,8 @@ function ws_bulk_work_present($spec, $state)
 }
 
 /**
- * The rows one reader sees: those they could read on a card of its own, the
- * asker of them all and the refused ones, anybody else of the first few.
+ * The rows one reader sees: those they could read on a card of its own, and
+ * the asker the refused ones too.
  *
  * @return array rows
  */
@@ -926,7 +928,7 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
 
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
-    $seen = array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
+    $seen = array_values(array_filter($bulk['rows'], function ($shown) use ($viewer, $row, $spec, $right) {
         $one = $spec['rows'][(int) $shown['row']] ?? null;
 
         return is_array($one) && ws_change_sees($viewer, (string) $spec['type'], $right, ws_bulk_work_single($row, $spec, $one));

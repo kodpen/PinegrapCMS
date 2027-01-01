@@ -6,12 +6,12 @@ module: stock_waiting
 
 ## Who gets the goods that come in?
 - Architect (2026-12-24, #19470): the orders that already wait take their units at once, oldest line first, also a part; what is left goes on sale.
-- One function, `pg_stock_give_waiting($product_id, $before)` (`includes/fn/stock_waiting.php`, `require_once` where needed), called after the writer's own write and commit and before it announces the product. The stock did not rise: nothing happens.
+- One function, `pg_stock_give_waiting()` (`includes/fn/stock_waiting.php`, loaded by its caller), called after the writer's own write and commit and before it announces the product. Nothing happens when neither the stock nor one location rose ([[stock-random-steps-hunt]]).
 
 ## Which writers ask it?
 - `pg_product_stock_changed()` for the sources `panel`, `barcode`, `bulk_edit`, `count`: product screen, list and file manager cells, both bulk edits, barcode increase, the short pick's count.
 - By themselves: `erp_stock_apply_pending()` (purchase invoices, sales returns), `erp_stock_count_apply()`, the product import, `api_inventory_apply()` (Site API), `ws_change_write_stock()`.
-- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. One announcement follows, when the total is another than before.
+- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. Announced once if the total changed.
 - Opening a location that was closed to sale (`pg_stock_location_set_closed()`, `stock-locations-closed.md`): right after its commit.
 - What a cancel, a refund, a deleted order or a marketplace's drop puts back (`goods-kept-waiting-hunt.md`).
 - A restored order (`pg_order_stock_take_arrived()`, PR #23932): goods that came in while it was cancelled had passed it by.
@@ -23,7 +23,7 @@ module: stock_waiting
 - Stock Planning's owed units are the same lines (`erp/erp-stock-plan-owed-units.md`): a unit given leaves the stock and the owed units together.
 
 ## How is it kept right beside other writers?
-- `GET_LOCK` per product: the second of two deliveries reads what the first gave. A line is locked over the `stock_taken` it was read with and while its order stands; the units leave by the guarded stock writer and the line is raised in the same transaction (`pg_stock_waiting_take()`), so a server that stops in between loses no unit (PR #20857).
+- `GET_LOCK` per product, a restore's take too: the second of two deliveries reads what the first gave. A line is locked over the `stock_taken` it was read with and while its order stands; the units leave by the guarded stock writer and the line is raised in the same transaction (`pg_stock_waiting_take()`), so a server that stops in between loses no unit (PR #20857).
 - With stock locations a line takes at its order's location only, and nowhere while that one is closed to sale. The stock history shows the take as reason `checkout` with the order number and a note.
 
 ## What is said?

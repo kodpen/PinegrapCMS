@@ -147,7 +147,7 @@ function test_product_page_donation_wiring()
 	$read = strpos($post, "pg_product_donation_read(\$liveform->get_field_value('donation_amount'), \$product_id)");
 	pg_assert_true(($read !== false) && ($read < strpos($post, "\nadd_order_item(")), 'read before the line');
 	pg_assert_contains("\$liveform->mark_error('donation_amount', h(\$donation_refusal));", $post, 'said, and kept in the box');
-	pg_assert_contains('pg_stock_notify_return_to($_to, $_drawn, (string) $address_name)', $post, 'back to the variant');
+	pg_assert_contains('pg_product_page_refused_path($liveform, $address_name)', $post, 'back to the variant');
 
 	$view = pg_test_function_source('_render_system_widget_catalog_item_view');
 	pg_assert_contains('pg_product_donation_box_html(', $view, 'the Product Detail widget');

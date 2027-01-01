@@ -21,7 +21,7 @@ description: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to 
 - F2 field proposal (up to 200 records, Turkish and English names, record path): SF1 #10771 and SF2, `supplier-feed-readers.md`, `supplier-feed-screen.md`, `supplier-feed-character-set.md`.
 - F4 price rule (margin, fixed, rate, rounding, floor, category and brand rules): SF1 #10771 (pure) and SF3b #10963 (card 3), `supplier-feed-price-rule.md`, `supplier-feed-price-card.md`.
 - F5 "Price from the feed" on the product's "Supplier feed" card: SF3b #10963, `supplier-feed-price-card.md`.
-- F6 matching and writers, F7 closing and reopening, F12 run rows (90 days, 500 failed lines), F13 brakes and held prices with the `supplier_feed` operations alert: SF3a #10895, `supplier-feed-sync.md`; Accept, Reject, Pull now and Pull history: SF3b, `supplier-feed-price-card.md`.
+- F6 matching and writers, F7 closing and reopening (`supplier-feed-stock-location.md`), F12 run rows (90 days, 500 failed lines), F13 brakes and held prices with the `supplier_feed` operations alert: SF3a #10895, `supplier-feed-sync.md`; Accept, Reject, Pull now and Pull history: SF3b, `supplier-feed-price-card.md`.
 - F8 drafts, pictures, groups by name, variant sets by model code, `dismissed`, "Drafts go into": SF4 #11010, `supplier-feed-drafts.md`.
 - F9 several suppliers on one barcode, F10 prices worked out again after Update Exchange Rates: SF5 #11040, `supplier-feed-several.md`.
 - F11 cost of an order line and the stock plan's supplier, F14 `GET /supplier-feeds`, `GET /supplier-feeds/{id}/runs`, `POST /supplier-feeds/{id}/run` with MCP tools: SF6 #11121, `supplier-feed-cost-api.md`.
@@ -31,4 +31,4 @@ description: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to 
 - `includes/fn/supplier_feed.php` (readers, proposal, price rule, pure), `supplier_feed_screen.php` (screens, download, test pull, product card), `supplier_feed_sync.php` (job tick), `supplier_feed_drafts.php`, `supplier_feed_choice.php` (several feeds, rates); `view_supplier_feeds.php`, `edit_supplier_feed.php`; `includes/api/resources/supplier_feeds.php`. Tests: `tests/supplier_feed*_test.php`.
 
 ## What is left out?
-- Sending orders to the supplier, purchase invoices made from a feed, the store's own outbound feed for resellers, FTP or SFTP sources: each needs a new owner yes.
+- Orders sent to the supplier, purchase invoices made from a feed, an outbound feed for resellers, FTP or SFTP sources: each needs a new owner yes.

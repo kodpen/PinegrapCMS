@@ -23,6 +23,12 @@ validate_token_field();
 // The id is one string; one not given, or given as an array, names no applied gift card.
 pg_request_single_values(array('applied_gift_card_id'));
 
+// What was typed in the payment page's quantity boxes before the link was pressed.
+if (!empty($_SESSION['ecommerce']['order_id'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+    pg_cart_posted_lines_keep($_SESSION['ecommerce']['order_id'], $_POST, 'express_order');
+}
+
 // Removing one's own store credit counts as unticking "Use my store credit",
 // or the next view of the checkout would apply it again.
 pg_credit_checkout_removed((int) ($_GET['applied_gift_card_id'] ?? 0), (int) ($_SESSION['ecommerce']['order_id'] ?? 0));

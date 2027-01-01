@@ -192,6 +192,37 @@ function ws_notify($user_id, $kind, $data)
 }
 
 /**
+ * ws_notify() for somebody who once had a part in a message of a channel -
+ * asked for an approval, wrote the canvas, sent the mail - and may have gone
+ * out of the channel's reach since. Out of reach nothing is written: no list
+ * shows the line, so nothing would ever read it, while the counts of the
+ * inbox keep it. Not for somebody being brought in just now, whose membership
+ * the request may not have read again yet.
+ *
+ * @param int    $user_id
+ * @param string $kind
+ * @param array  $data    as ws_notify()'s, channel_id among them
+ * @return int the inbox row, 0 when nothing was written
+ */
+function ws_notify_reader($user_id, $kind, $data)
+{
+    $channel = ws_channel((int) ($data['channel_id'] ?? 0));
+
+    if (!$channel) {
+        return 0;
+    }
+
+    $rights = ws_rights_for_id((int) $user_id);
+
+    // A discussion staff may join is theirs to open (ws_inbox_row_visible()).
+    if (!ws_can_read_channel($rights, $channel) && !ws_notice_thread_joinable($rights, $channel)) {
+        return 0;
+    }
+
+    return ws_notify($user_id, $kind, $data);
+}
+
+/**
  * How long the devices of a person wait for a line of this kind, in seconds:
  * the chat's minute for what they may be reading on the screen just now, or
  * to the end of their quiet hours; a line read meanwhile is dropped by the
@@ -1849,6 +1880,37 @@ function ws_inbox_reach_regained($channel, $user_ids = null)
         if (!empty($again)) {
             db("UPDATE ws_inbox SET read_at = '" . $now . "' WHERE id IN (" . implode(',', $again) . ")");
         }
+    }
+}
+
+/**
+ * A task's people, channel or department changed: whoever no longer sees it
+ * (taken off a task of their own, its channel one they do not read) has what
+ * their inbox said of it marked read, the lines read long before as well, as
+ * ws_inbox_reach_lost() marks a lost channel's. No list shows such a line, so
+ * without this My Tasks and the menu counted a task nobody could open.
+ * Whoever still sees the task keeps their lines as they are.
+ *
+ * @param int $task_id
+ */
+function ws_inbox_task_reach_lost($task_id)
+{
+    $task_id = (int) $task_id;
+    $task = (($task_id > 0) && ws_ready()) ? ws_task($task_id) : null;
+
+    if (!$task) {
+        return;
+    }
+
+    $assignees = ws_task_assignee_ids($task_id);
+
+    foreach ((array) db_values("SELECT DISTINCT user_id FROM ws_inbox WHERE task_id = '" . $task_id . "'") as $user_id) {
+        if (ws_can_see_task(ws_rights_for_id((int) $user_id), $task, $assignees)) {
+            continue;
+        }
+
+        db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE user_id = '" . (int) $user_id . "' AND task_id = '" . $task_id . "'");
+        ws_bell_sync_read((int) $user_id);
     }
 }
 

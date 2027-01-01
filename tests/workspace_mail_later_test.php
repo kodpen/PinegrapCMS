@@ -287,7 +287,7 @@ function test_workspace_mail_later_hold_wiring()
 	pg_assert_contains('ws_rights_for_id((int) $item[\'user_id\'])', $run, 'the writer\'s rights as they are now');
 	pg_assert_contains('ws_mail_later_to_draft($item, false)', pg_test_function_source('ws_mail_undo_send'), 'Undo turns it into its draft');
 	pg_assert_contains('ws_mail_later_to_draft($item, true)', pg_test_function_source('ws_mail_later_hold'), 'the job too, its files kept');
-	pg_assert_contains("ws_notify(\$user_id, 'mail_held'", $later, 'the inbox line');
+	pg_assert_contains("ws_notify_reader(\$user_id, 'mail_held'", $later, 'the inbox line');
 
 	pg_assert_true(in_array('mail_held', pg_notification_mail_kinds(), true), 'the bell shows it with the Workspace off');
 	pg_assert_contains("case 'mail_held':", workspace_mail_later_test_source('includes/workspace/notify.php'), 'described');

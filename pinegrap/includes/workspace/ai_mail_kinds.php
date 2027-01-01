@@ -509,9 +509,9 @@ function ws_ai_mk_bulk_input($asker, $bulk)
         return $fail(lang('That status is not known.'));
     }
 
-    $keep = array();
+    $keep = array(1 => array(), 0 => array());
     $was = array();
-    $sample = array();
+    $sample = array(1 => array(), 0 => array());
 
     foreach ($ids as $id) {
         $record = ws_change_record('mail_state', $id);
@@ -545,18 +545,22 @@ function ws_ai_mk_bulk_input($asker, $bulk)
             return $fail($refusal);
         }
 
-        $keep[] = $id;
+        // A holder is written over, a status always is one: those stand first.
+        $over = (($field === 'holder') && ((int) $from > 0)) ? 1 : 0;
+        $keep[$over][] = $id;
         $was[$id] = $from . '|' . ws_ai_mk_state($record);
 
-        if (count($sample) < WS_BULK_ROWS) {
-            $sample[] = array(
-                'label'      => ws_ai_mk_label_boxed($record, $box),
-                'from'       => ws_ai_mk_show('mail_state', $field, $from),
-                'to'         => ($field === 'holder') ? ws_ai_mk_goes_said($asker, $record, $value) : ws_ai_mk_show('mail_state', $field, $value),
-                'channel_id' => (int) $record['channel_id'],
-            );
-        }
+        $sample[$over][] = array(
+            'label'      => ws_ai_mk_label_boxed($record, $box),
+            'from'       => ws_ai_mk_show('mail_state', $field, $from),
+            'to'         => ($field === 'holder') ? ws_ai_mk_goes_said($asker, $record, $value) : ws_ai_mk_show('mail_state', $field, $value),
+            'channel_id' => (int) $record['channel_id'],
+        ) + ($over ? array('over' => true) : array());
     }
+
+    // A row of the card for each, in the order of the ids.
+    $keep = array_merge($keep[1], $keep[0]);
+    $sample = array_merge($sample[1], $sample[0]);
 
     if (empty($keep)) {
         return $fail(lang('Nothing in it differs from what the record holds now.'));
