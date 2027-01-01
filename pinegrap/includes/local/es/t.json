@@ -5019,7 +5019,7 @@
     "The deposit is paid in advance as a one-line order of this product. A deposit of 0 asks for none.": "El depósito se paga por adelantado como un pedido de una línea de este producto. Un depósito de 0 no pide nada.",
     "The deposit is written in the contract, usually one or two months' rent, and kept until the keys come back.": "El depósito se escribe en el contrato, normalmente uno o dos meses de alquiler, y se conserva hasta que se devuelven las llaves.",
     "The deposit must be a part of the price: no more than the price, and only for a service with a price.": "El depósito debe ser una parte del precio: no más que el precio, y solo para un servicio con precio.",
-    "The deposit of booking #{var:1} was paid after its hold ran out and its time was taken: the booking waits as a request and the deposit awaits a refund.": "El depósito de la reserva n.º {var:1} se pagó después de que terminara su retención y se ocupara su hora: la reserva espera como solicitud y el depósito está pendiente de reembolso.",
+    "The deposit of booking #{var:1} was paid after its hold ran out and its time was taken: the booking waits as a request and the deposit awaits a refund.": "El anticipo de la reserva n.º {var:1} se pagó después de que terminara su retención y se ocupara su hora: la reserva espera como solicitud y el anticipo está pendiente de reembolso.",
     "The deposit of each package": "El depósito de cada paquete",
     "The deposit of {var:1} that is to be given back is not counted.": "El depósito de {var:1} que se debe devolver no se cuenta.",
     "The deposit order of booking #{var:1} could not be written.": "No se pudo escribir el pedido del anticipo de la reserva #{var:1}.",

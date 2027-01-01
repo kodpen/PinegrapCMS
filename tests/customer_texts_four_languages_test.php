@@ -85,3 +85,25 @@ function test_customer_texts_subscription_calls_its_charge_and_its_skip_one_thin
 		}
 	}
 }
+
+function test_customer_texts_booking_calls_its_deposit_one_thing()
+{
+	// The row of the booking's page and the sentence under it. The plain word
+	// is a car's down payment in the packs, and in Spanish money that is given
+	// back.
+	$words = array('tr' => 'kapora', 'de' => 'anzahlung', 'es' => 'anticipo', 'fr' => 'acompte');
+
+	foreach ($words as $code => $word) {
+		$map = pg_test_language_map($code);
+
+		pg_assert_same($word, mb_strtolower((string) ($map['Deposit (of a booking)'] ?? ''), 'UTF-8'));
+
+		foreach (array('The deposit you paid is not refunded automatically. Please contact us about it.', 'Deposit paid', 'Deposit not paid', 'Deposit awaiting refund', 'Deposit refunded') as $key) {
+			pg_assert_contains($word, mb_strtolower($map[$key], 'UTF-8'));
+		}
+	}
+
+	foreach (array('booking_manage.php', 'edit_booking.php', 'includes/settings/bookings.php') as $file) {
+		pg_assert_contains("lang(array('string' => 'Deposit (of a booking)', 'if_known' => true)) ?? lang('Deposit')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	}
+}
