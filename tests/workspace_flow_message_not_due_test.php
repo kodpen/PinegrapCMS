@@ -135,3 +135,21 @@ function test_workspace_flow_message_of_an_owner_who_may_not_read()
 	pg_assert_same('The flow\'s owner may not read the record the run is about, so no SMS was sent.', $got['sms']['error']);
 	pg_assert_contains('so no WhatsApp message was sent.', $got['said']);
 }
+
+// A cart is left before the billing step as often as after it, so most carts
+// hold no number; the e-mail of the same run goes to the contact.
+function test_workspace_flow_message_finds_the_contacts_number()
+{
+	$got = workspace_flow_message_persons(array('mobile' => '+90 532 999 99 99'));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('905329999999', ''), array($got['sms']['number'], $got['sms']['error']));
+	pg_assert_same('905329999999', $got['whatsapp']['number']);
+
+	$none = workspace_flow_message_persons(array('mobile' => '+90 532 999 99 99', 'cart' => array('contact_id' => 0)));
+	pg_assert_same('', $none['sms']['number'], 'a cart left by whoever had the contact\'s number before');
+	pg_assert_contains('no mobile number', $none['sms']['error']);
+}

@@ -184,7 +184,8 @@ function ws_step_sms_phone_of($kind, $row)
 /**
  * The mobile number of the person of a run's record the flow's owner may
  * reach (ws_flow_mail_person_source() names the record): a submitted form
- * and a received e-mail give their contact's, a sales quote its account's
+ * and a received e-mail give their contact's, a left cart with no number its
+ * contact's too, a sales quote its account's
  * (ws_flow_quote_person()), marketing only through the account's contact.
  *
  * @param array $owner     the flow's owner, on the staff
@@ -281,6 +282,16 @@ function ws_step_sms_person($owner, $run, $marketing = false)
 
     $countries = array_merge(array(is_array($row) ? (string) ($row['billing_country'] ?? '') : ''), pg_sms_contact_countries($row));
     $number = pg_sms_number(ws_step_sms_phone_of($kind, is_array($row) ? $row : null), $countries);
+
+    // A cart left before its billing step has no number yet: its contact's,
+    // whom the e-mail box writes to (ws_flow_mail_cart_person()).
+    $context = ws_flow_run_context($run);
+
+    if (($number === '') && ((string) ($context['event'] ?? '') === 'order.abandoned')) {
+        $contact_id = (int) ws_flow_mail_cart_person((array) ($context['event_payload'] ?? array()))['contact_id'];
+        $row = ($contact_id > 0) ? db_item("SELECT mobile_phone, home_country, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
+        $number = is_array($row) ? pg_sms_number(ws_step_sms_phone_of('contact', $row), pg_sms_contact_countries($row)) : '';
+    }
 
     if ($number === '') {
         return array('number' => '', 'error' => lang('The person of the record the run is about has no mobile number an SMS can be sent to.'));
