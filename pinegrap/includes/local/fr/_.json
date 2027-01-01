@@ -3822,6 +3822,8 @@
     "{var:1} × {var:2} added as a gift": "{var:1} × {var:2} ajouté en cadeau",
     "{var:1} × {var:2} added to the cart": "{var:1} × {var:2} ajouté au panier",
     "{var:1} × {var:2} added with {var:3} off": "{var:1} × {var:2} ajouté avec {var:3} de remise",
+    "{var:1} × {var:2} days of access, all for this one customer": "{var:1} × {var:2} jours d’accès, tous pour ce seul client",
+    "{var:1} × {var:2} days of membership, all for this one customer": "{var:1} × {var:2} jours d’adhésion, tous pour ce seul client",
     "{var:1} × {var:2}, saved to Files": "{var:1} × {var:2}, enregistré dans Fichiers",
     "{var:1} – {var:2}": "{var:1} – {var:2}",
     "{var:1} – {var:2} m": "{var:1} – {var:2} m",

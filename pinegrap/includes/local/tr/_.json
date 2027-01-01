@@ -3831,6 +3831,8 @@
     "{var:1} × {var:2} added as a gift": "{var:1} × {var:2} hediye olarak eklenir",
     "{var:1} × {var:2} added to the cart": "{var:1} × {var:2} sepete eklenir",
     "{var:1} × {var:2} added with {var:3} off": "{var:1} × {var:2} {var:3} indirimle eklenir",
+    "{var:1} × {var:2} days of access, all for this one customer": "{var:1} × {var:2} gün erişim, hepsi bu tek müşteriye",
+    "{var:1} × {var:2} days of membership, all for this one customer": "{var:1} × {var:2} gün üyelik, hepsi bu tek müşteriye",
     "{var:1} × {var:2}, saved to Files": "{var:1} × {var:2}, Dosyalar'a kaydedildi",
     "{var:1} – {var:2}": "{var:1} – {var:2}",
     "{var:1} – {var:2} m": "{var:1} – {var:2} m",
