@@ -17,6 +17,9 @@ description: Difference drawer of an assistant job's proposal ("See the differen
 - "Why:" the change's reason; "Where it looked:" the record_read titles of the record's item plus the memory entries the reader may read; "Rule followed:" the last `rule` log line for the record.
 - Foot: "Approve and apply", "Edit", "Dismiss", "Open the record" (the ref's link). "Have the assistant correct it" is AB13's.
 
+## Which proposal do its buttons act on?
+- The one drawn. While previous or next is on its way the drawn one stays and "Approve and apply", "Dismiss" and "Edit" mean it; only the answer asked for last is drawn, and "Edit" drops one still coming (`loadDiff(change)`, `diff.change` and `diff.turn`). Before, the buttons acted on the proposal not seen yet.
+
 ## Who sees and edits what?
 - Readable only to who reads the job's report channel (`ws_assist_diff_context()`); entries are `ws_changes_map()` rewritten by `ws_assist_decide_entries()`, so the buttons follow the card's row. A kind the reader may not read shows no values, no notes and no Edit.
 - Edit: who may approve it (`can_apply`), while pending, before any approval, on a text, long, e-mail, int or decimal field of the change (`ws_assist_diff_edit_refusal()`). The value goes through `ws_change_value()`, replaces `to` in `ws_ai_changes.fields` (`AND status = 'pending'`), and logs `edited` (change, field, by). No schema change.
