@@ -11,7 +11,7 @@ module: stock_waiting
 ## Which writers ask it?
 - `pg_product_stock_changed()` for the sources `panel`, `barcode`, `bulk_edit`, `count`: product screen, list and file manager cells, both bulk edits, barcode increase, the short pick's count.
 - By themselves: `erp_stock_apply_pending()` (purchase invoices, sales returns), `erp_stock_count_apply()`, the product import, `api_inventory_apply()` (Site API), `ws_change_write_stock()`.
-- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. Announced once, when the total changed.
+- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. Announced once if the total changed.
 - Opening a location that was closed to sale (`pg_stock_location_set_closed()`, `stock-locations-closed.md`): right after its commit.
 - What a cancel, a refund, a deleted order or a marketplace's drop puts back (`goods-kept-waiting-hunt.md`).
 - A restored order (`pg_order_stock_take_arrived()`, PR #23932): goods that came in while it was cancelled had passed it by.
