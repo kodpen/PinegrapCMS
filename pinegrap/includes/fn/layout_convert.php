@@ -872,7 +872,9 @@ function pg_layout_convert_types()
  * opposite: a line of text holding words under the flag is drawn twice),
  * 'record' => true (the widget shows one record and the whole tree is
  * it: no list is added), 'cross_sell' => the id of the classic cross-sell
- * container (its element becomes the widget's cross-sell part), 'lists'
+ * container (kept, bound to the widget's section of that name), 'classic'
+ * => array(widget settings) (the widget draws as the classic page did: its
+ * setting classic_page, includes/fn/catalog_classic_page.php), 'lists'
  * => true (every 'list' loop is a place of the widget's list, its rows
  * told apart by row flags, a 'list:<row flag>' loop's body under that
  * flag; otherwise a second one is dropped), 'scripts'
@@ -1119,6 +1121,8 @@ function _pg_lc_photo_gallery_map($none)
 function _pg_lc_catalog_map($none)
 {
     $count = 'token:__result_count';
+    $vars = "'vars' => array(pg_format_number(\$number_of_items, 0), h(\$query))))";
+    $found = "(\$number_of_items > 1) ? lang(array('string' => 'Found {var:1} items for: {var:2}', $vars : lang(array('string' => 'Found {var:1} item for: {var:2}', $vars";
     return array(
         'echo' => $none + array(
             '$search_attributes' => 'form:search_form',
@@ -1141,6 +1145,12 @@ function _pg_lc_catalog_map($none)
             "h(\$item['short_description'])" => 'token:__short_description',
             "h(\$item['preorder_label'])" => 'token:__preorder_label',
             "\$item['price_info']" => 'token:__price_formatted',
+            // The stock layout's own pieces.
+            "\$item['reference_price_info']" => 'html:<div class="reference_price"><span class="reference_price_label">^^__reference_label^^:</span> <span class="reference_price_amount">^^__reference_price^^</span></div>',
+            'h($back_button_url)' => 'token:__back_url',
+            'h($back_button_label)' => 'token:__back_label',
+            $found => 'html:<pg-vis data-flag="many_results"><span>Found ^^__result_count^^ items for: ^^__search_query^^</span></pg-vis><pg-vis data-flag="one_result"><span>Found ^^__result_count^^ item for: ^^__search_query^^</span></pg-vis>',
+            "lang(array('string' => 'No items were found for: {var:1}', 'vars' => array(h(\$query))))" => 'html:No items were found for: ^^__search_query^^',
         ),
         'if' => array(
             '$items' => array('becomes' => 'flag', 'flag' => 'has_items'),
@@ -1158,7 +1168,10 @@ function _pg_lc_catalog_map($none)
             "\$item['price_info']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_price'),
             // Its text is empty for a product that ships now.
             "\$item['preorder_label']" => array('becomes' => 'keep'),
+            "\$item['reference_price_info']" => array('becomes' => 'flag', 'flag' => 'has_reference_price'),
+            '$back_button_url' => array('becomes' => 'flag', 'flag' => 'has_back_button'),
         ),
+        'when' => array('has_reference_price' => array('tokens' => array('__reference_price'), 'op' => 'not_empty')),
         'else' => array(
             '$items' => 'no_items',
             "\$mode == 'browse'" => 'has_query',
@@ -1175,6 +1188,8 @@ function _pg_lc_catalog_map($none)
         // search text, which the address reads last).
         'controls' => array('page_query' => 'bind:search_query', 'page_submit' => '', 'page_clear' => 'query'),
         'cfg_bound' => array('search_form' => array('search_enabled' => true)),
+        // In the shop's own order, 120 a page (PG_CATALOG_BROWSE_PER_PAGE).
+        'classic' => array('order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120),
     );
 }
 
@@ -1183,6 +1198,7 @@ function _pg_lc_catalog_map($none)
 // conditions the flags of pg_civ_layout_flags(); the attributes the
 // widget's variant picker, the products of a group without attributes its
 // product lines and pick list. The add-to-cart form is the widget's own.
+// The layout's option row is kept: the widget draws it once an attribute.
 function _pg_lc_catalog_detail_map($none)
 {
     $line = 'token:__product_line';
@@ -1205,6 +1221,10 @@ function _pg_lc_catalog_detail_map($none)
             'h($back_button_label)' => 'token:__back_label',
             "\$products[0]['description']" => $line,
             "\$product['description']" => $line,
+            "\$attribute['id']" => 'token:__choice_id',
+            "h(\$attribute['label'])" => 'token:__choice_label',
+            "h(\$keyword['url'])" => 'token:__keyword_url',
+            "h(\$keyword['keyword'])" => 'token:__keyword_text',
             // The sidebar: the search form (bound, the widget prints the
             // form after its own), the currency form's tags (its select is
             // the widget's currency picker).
@@ -1222,7 +1242,7 @@ function _pg_lc_catalog_detail_map($none)
         ),
         'if' => array(
             '$available_products' => array('becomes' => 'flag', 'flag' => 'has_products'),
-            '$product_row' => array('becomes' => 'flag', 'flag' => 'no_variant_choice'),
+            '$product_row' => array('becomes' => 'flag', 'flag' => 'has_product_row'),
             '$product_pick_list' => array('becomes' => 'flag', 'flag' => 'has_product_choice'),
             'count($products) == 1' => array('becomes' => 'flag', 'flag' => 'one_product'),
             '$recipient' => array('becomes' => 'flag', 'flag' => 'has_recipient_choice'),
@@ -1240,10 +1260,10 @@ function _pg_lc_catalog_detail_map($none)
             "\$item['type'] == 'product group'" => 'widget',
         ),
         'loop' => array(
-            '$attributes as $attribute' => 'token:__variant_picker',
+            '$attributes as $attribute' => 'hold:variant_row',
             '$products as $product' => 'section:product_lines',
             '$product_groups as $product_group' => 'section:group_tree',
-            '$keywords as $keyword' => 'section:keywords',
+            '$keywords as $keyword' => 'source:product.keywords',
         ),
         // The pick list of a group's products, the recipient picker and the
         // quantity: the widget fills each by its binding. The new
@@ -1251,6 +1271,7 @@ function _pg_lc_catalog_detail_map($none)
         // page (bound, the widget would hide it under its label).
         'controls' => array(
             'product_id' => 'bind:product_choice',
+            'attribute_^^__choice_id^^' => 'bind:variant_choice',
             'ship_to' => 'bind:recipient_select',
             'quantity' => 'bind:quantity',
             'page_query' => 'bind:search_query',
@@ -1258,6 +1279,7 @@ function _pg_lc_catalog_detail_map($none)
         ),
         'record' => true,
         'cross_sell' => 'cross-sell',
+        'classic' => array(),
     );
 }
 
@@ -2648,6 +2670,10 @@ function pg_layout_convert($type, $code, $ctx = array())
                 // Rows the widget prints whole: the value in their place.
                 $write('<div>^^' . h(substr($lv, 6)) . '^^</div>');
                 $stack[] = array('mode' => 'skip');
+            } elseif (strpos($lv, 'hold:') === 0 && !$in_tag()) {
+                // One row of the widget's own list, as the layout draws it.
+                $write('<pg-section data-section="' . h(substr($lv, 5)) . '" data-hold="">');
+                $stack[] = array('mode' => 'keep', 'close' => '</pg-section>');
             } elseif (strpos($lv, 'section:') === 0 && !$in_tag()) {
                 // The widget's own list: its node in the loop's place, once.
                 if (empty($sections[$lv])) $write('<pg-section data-section="' . h(substr($lv, 8)) . '" data-list="1"></pg-section>');
@@ -2731,6 +2757,16 @@ function pg_layout_convert($type, $code, $ctx = array())
     if (isset($out['cfg']['empty_message']) && $out['cfg']['empty_message'] === '') unset($out['cfg']['empty_message']);
     foreach ((array)($map['cfg_bound'] ?? array()) as $action => $set) {
         if (_pg_lc_bound(array('children' => $nodes), 'action', $action)) $out['cfg'] = (array)$set + $out['cfg'];
+    }
+    if (isset($map['classic'])) {
+        // Nothing the classic page does not draw (pg_sw_default_parts_apply()),
+        // and its products bought together, as many as its script asks for.
+        $out['cfg'] += array('classic_page' => true) + $map['classic'];
+        if (isset($map['cross_sell']) && _pg_lc_bound(array('children' => $nodes), 'section', 'cross_sell')) {
+            $out['cfg']['cross_sell_items'] = preg_match('/\bnumber_of_items\s*:\s*(\d{1,2})\b/', (string)$code, $m) ? (int)$m[1] : 3;
+        }
+        // The classic page writes its comments after its layout.
+        if (!empty($state['comments'])) $nodes[] = pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''));
     }
     // The classic page writes the order's proofs after its layout, which holds
     // no mark of them: the tree gets their card. Returns come by themselves
@@ -2861,6 +2897,7 @@ function _pg_lc_echo($src, $echo, $norm, $ctx, $at, $drop)
         if (strpos($v, 'submit:') === 0) return '^^' . substr($v, 7) . '^^';
         if (strpos($v, 'ctx:') === 0) return (string)($ctx[substr($v, 4)] ?? '');
         if (strpos($v, 'text:') === 0) return h(substr($v, 5));
+        if (strpos($v, 'html:') === 0) return substr($v, 5);
         if (strpos($v, 'form:') === 0) return ' data-pg-form="' . h(substr($v, 5)) . '"';
         if (strpos($v, 'section:') === 0) return '<pg-section data-section="' . h(substr($v, 8)) . '"></pg-section>';
         if (strpos($v, 'state:') === 0) return h((string)($ctx['state'][substr($v, 6)] ?? ''));
@@ -3075,12 +3112,22 @@ function _pg_lc_finish($nodes, $row, $map = array())
             continue;
         }
         if (isset($map['cross_sell']) && (string)($n['props']['id'] ?? '') === (string)$map['cross_sell']) {
-            // The classic cross-sell container: the widget's own part.
-            $out[] = _pg_lc_bind(pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', 'text' => '^^__cross_sell_html^^')));
+            // The classic cross-sell container with its sample item: the
+            // classic page's own script fills it.
+            $n['children'] = $kids;
+            $n['props']['_bindings']['section'] = 'cross_sell';
+            $out[] = $n;
             continue;
         }
         $listed = in_array($tag, array('ul', 'ol', 'dl', 'table', 'tbody'), true) ? _pg_lc_listed($kids) : null;
         if ($listed !== null) {
+            if (isset($map['classic']) && ($listed['props']['_bindings']['section'] ?? '') === 'group_tree') {
+                // The theme's own list: the widget puts the groups in it.
+                $n['props']['_bindings']['section'] = 'group_tree';
+                $n['children'] = array();
+                $out[] = $n;
+                continue;
+            }
             // The list the loop filled is the widget's: its node instead
             // (a table's heading row goes with it).
             unset($listed['props']['_list']);

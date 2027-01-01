@@ -679,6 +679,9 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
         case 'catalog':
             $cfg['product_group_id'] = $int('product_group_id');
             $cfg['detail_page_id'] = $int('catalog_detail_page_id');
+            if (isset($row['back_button_label']) && ((string) $row['back_button_label'] !== '')) {
+                $cfg['back_button_label'] = (string) $row['back_button_label'];
+            }
             $cfg['search_enabled'] = ($int('search') === 1);
             break;
 
@@ -714,6 +717,10 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
                 if (isset($row[$key]) && ((string) $row[$key] !== '')) {
                     $cfg[$key] = (string) $row[$key];
                 }
+            }
+            // A page that only shows its products.
+            if (isset($row['allow_customer_to_add_product_to_order']) && ($int('allow_customer_to_add_product_to_order') !== 1)) {
+                $cfg['show_only'] = true;
             }
             break;
 
@@ -956,6 +963,9 @@ function pg_layout_widget_tree_apply(array $tree, array $seed)
  */
 function pg_layout_convert_state($type, $row)
 {
+    if ((string)$type === 'catalog' || (string)$type === 'catalog detail') {
+        return array('comments' => !empty($row['comments']));
+    }
     if ((string)$type === 'shopping cart') {
         // The description the rows show, and the site's ship-to headings
         // ('multi_recipient', put in the row by the caller).
@@ -1054,14 +1064,10 @@ function pg_classic_widget_offers(array $page_ids, $style_layout_type = null)
     $facts = _pg_widget_type_facts($page_ids, pg_classic_widget_kinds(), $style_layout_type);
     $out = _pg_widget_offers_of($facts);
 
-    if (pg_hosted()) {
-        return $out;
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
 
     foreach ($facts as $page_id => $f) {
-        $code = empty($f['modified']) ? null : pg_layout_type_file_code($page_id, $f['type']);
+        $code = pg_layout_type_code($page_id, $f);
         if ($code === null) {
             continue;
         }
@@ -1076,6 +1082,30 @@ function pg_classic_widget_offers(array $page_ids, $style_layout_type = null)
     }
 
     return $out;
+}
+
+// The layout text a page's widget is built from: its own file while it draws
+// the page (never on a hosted site), else the stock layout of a shop page
+// (pg_layout_type_stock_code()); null for a page built from the starter.
+function pg_layout_type_code($page_id, $facts)
+{
+    if (!empty($facts['modified'])) {
+        return pg_hosted() ? null : pg_layout_type_file_code($page_id, $facts['type']);
+    }
+
+    return pg_layout_type_stock_code($facts['type']);
+}
+
+// The stock layout of the shop list and the product page, whose widgets are
+// built from it as from a page's own file: the starter layout holds blocks
+// the classic page has not. Null for another type.
+function pg_layout_type_stock_code($type)
+{
+    if (!in_array((string) $type, array('catalog', 'catalog detail'), true)) {
+        return null;
+    }
+
+    return pg_layout_strip_template_header((string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/' . str_replace(' ', '_', (string) $type) . '.php'));
 }
 
 // A page's own layout file as it is on disk, null for a type the converter
@@ -1232,6 +1262,11 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
             // A heading per recipient: only a site that ships to several.
             $row['multi_recipient'] = (!defined('ECOMMERCE_SHIPPING') || ECOMMERCE_SHIPPING)
                 && defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE === 'multi-recipient';
+        }
+
+        // A shop page with its comments on draws them under its layout.
+        if ($type === 'catalog' || $type === 'catalog detail') {
+            $row['comments'] = (int) db_value("SELECT comments FROM page WHERE page_id = '" . $page_id . "'");
         }
 
         if (($type === 'form list view') && !empty($row['custom_form_page_id'])) {

@@ -1367,6 +1367,9 @@ function pg_ltd_type_widget($target, $facts, $starters)
 {
     $kind = (string)($target['kind'] ?? '');
     if ($kind === '' || !isset($starters[$kind]) || !is_array($starters[$kind])) return null;
+    // A shop page on the stock layout is built from that layout.
+    $code = pg_layout_type_stock_code((string)($facts['type'] ?? ''));
+    if ($code !== null) return pg_ltd_type_file_widget($target, $facts, $code, $starters);
     return array('cfg' => array('regionType' => $kind) + (array)($facts['cfg'] ?? array()),
                  'tree' => pg_layout_widget_tree_apply($starters[$kind], (array)($facts['tree'] ?? array())));
 }

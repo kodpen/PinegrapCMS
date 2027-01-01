@@ -2552,10 +2552,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // the loop populates $comments_block_html. The synth region is wrapped
     // in marker comments so we can nuke its (unwanted) other output
     // after the loop completes — see the matching preg_replace below.
+    // On a classic shop page whose own region is a widget now, a region of
+    // another page (a footer's) does not stand for it.
     $injected_synth_system = false;
     if ($has_comments_block
-        && strpos($content, '<system>') === false
-        && strpos($content, '<system ') === false) {
+        && ((strpos($content, '<system>') === false && strpos($content, '<system ') === false)
+            || (($page_type == 'catalog' || $page_type == 'catalog detail')
+                && strpos($content, '<system></system>') === false
+                && strpos($content, '<system>' . $page_name . '</system>') === false))) {
         $content = str_replace(
             '<!--pg-comments-block-->',
             '<!--pg-synth-system-start--><system></system><!--pg-synth-system-end--><!--pg-comments-block-->',

@@ -2493,7 +2493,7 @@ function pg_panel_layout_code($request, $action)
     if ($sub === 'convert_type') {
         $facts = pg_classic_type_facts(array((int) $page_id));
         $f = isset($facts[(int) $page_id]) ? $facts[(int) $page_id] : null;
-        $code = ($f && !empty($f['modified']) && !pg_hosted()) ? pg_layout_type_file_code((int) $page_id, $f['type']) : null;
+        $code = $f ? pg_layout_type_code((int) $page_id, $f) : null;
 
         if ($code === null) {
             respond(array('status' => 'error', 'message' => lang('This page\'s layout cannot be converted.')));
