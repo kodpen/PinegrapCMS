@@ -511,3 +511,15 @@ function test_privacy_rule_facts_open_request()
 	pg_assert_contains("\$facts['request'] = count(pg_privacy_erase_open_requests(\$scope));", $facts, 'the one reader');
 	pg_assert_true(strpos($facts, "\$facts['request']") > strpos($facts, 'if ($active !== null) {'), 'only for the passive contacts rule');
 }
+
+// An order without an invoice needs its buyer until it has one: the erasure
+// and the passive contacts rule hold it, and so does the orders rule.
+function test_privacy_rule_orders_leaves_an_order_that_waits_for_its_invoice()
+{
+	$one = pg_test_function_source('pg_privacy_rule_one');
+	$asks = strpos($one, "\$facts['invoice'] = count(pg_contact_orders_to_invoice(array((int) (\$row['contact_id'] ?? 0)), \"(orders.id = '\" . \$id . \"')\"))");
+
+	pg_assert_true($asks !== false, 'asked of this one order, by the list of orders without an invoice');
+	pg_assert_true(($asks !== false) && ($asks < (int) strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'before the rule decides');
+	pg_assert_same('invoice', pg_privacy_rule_skip_reason(array('invoice' => 1)), 'the reason staff read');
+}

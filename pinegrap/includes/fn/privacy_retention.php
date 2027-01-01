@@ -1844,6 +1844,11 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
     }
 
+    // Without its buyer an order that waits for its invoice gets none any more.
+    if ($key === 'orders') {
+        $facts['invoice'] = count(pg_contact_orders_to_invoice(array((int) ($row['contact_id'] ?? 0)), "(orders.id = '" . $id . "')"));
+    }
+
     $skip = pg_privacy_rule_skip_reason($facts);
 
     if ($skip !== '') {
