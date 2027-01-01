@@ -46,6 +46,89 @@ function pg_privacy_running_orders(array $order_ids, $now)
 }
 
 /**
+ * What holds orders by their own state: an open return or a withdrawal
+ * nobody answered, a refund that waits or failed, no invoice yet, a gift
+ * card sold with them that can still be spent, a booking ahead, a
+ * subscription that began with them, and what still runs. Another order of
+ * the same person holds none of them.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return array  reason => count
+ */
+function pg_privacy_order_facts(array $order_ids, $now)
+{
+    $order_ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+
+    if (!$order_ids) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_first_orders.php');
+
+    $in = "IN (" . implode(', ', $order_ids) . ")";
+    $facts = array('open_return' => 0);
+
+    if (pg_schema_has('order_returns', 'status') && function_exists('pg_return_open_statuses')) {
+        $facts['open_return'] = (int) db_value("SELECT COUNT(*) FROM order_returns WHERE (order_id " . $in . ") AND " . _pg_privacy_export_in('status', pg_return_open_statuses()));
+    }
+
+    if (pg_schema_has('order_withdrawals', 'status')) {
+        $facts['open_return'] += (int) db_value("SELECT COUNT(*) FROM order_withdrawals WHERE (order_id " . $in . ") AND (status = 'received')");
+    }
+
+    if (pg_schema_has('orders', 'refund_status')) {
+        $facts['refund'] = (int) db_value("SELECT COUNT(*) FROM orders WHERE (id " . $in . ") AND " . _pg_privacy_export_in('refund_status', pg_privacy_rule_refund_open_statuses()));
+    }
+
+    if (pg_schema_has('gift_cards', 'balance')) {
+        $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id " . $in . ") AND " . pg_privacy_rule_balance_where($now));
+    }
+
+    if (pg_schema_has('bookings', 'order_id') && function_exists('pg_booking_erase_cancel_where')) {
+        $facts['booking'] = (int) db_value("SELECT COUNT(*) FROM bookings WHERE (order_id " . $in . ") AND " . pg_booking_erase_cancel_where($now));
+    }
+
+    // Without its buyer an order that waits for its invoice gets none any more.
+    $facts['invoice'] = count(pg_contact_orders_to_invoice(db_values("SELECT DISTINCT contact_id FROM orders WHERE (id " . $in . ") AND (contact_id > 0)"), "(orders.id " . $in . ")"));
+    $facts['subscription'] = pg_subscription_first_orders_running($order_ids);
+
+    return $facts + pg_privacy_running_orders($order_ids, $now);
+}
+
+/**
+ * Which of these orders are held, and by what. Many are asked at once and
+ * only a part that holds something is asked again by halves, as few old
+ * orders are held: the count beforehand of a shop with many orders asks
+ * what the nightly run asks of each.
+ *
+ * @param int[] $order_ids
+ * @param int   $now
+ * @return array  order id => reason
+ */
+function pg_privacy_orders_held(array $order_ids, $now)
+{
+    $order_ids = array_values($order_ids);
+    $reason = pg_privacy_rule_skip_reason(pg_privacy_order_facts($order_ids, $now));
+
+    if ($reason === '') {
+        return array();
+    }
+
+    if (count($order_ids) === 1) {
+        return array((int) $order_ids[0] => $reason);
+    }
+
+    $held = array();
+
+    foreach (array_chunk($order_ids, (int) ceil(count($order_ids) / 2)) as $half) {
+        $held += pg_privacy_orders_held($half, $now);
+    }
+
+    return $held;
+}
+
+/**
  * The lines of orders that reserved an event not over yet, with a ticket or
  * without one: the list of visitors, the tickets page and a changed date
  * read the order's buyer. Not a line whose tickets are void, nor one given
@@ -116,7 +199,9 @@ function pg_privacy_running_goods(array $order_ids, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
 
-    $open = count(pg_privacy_coming_orders(array('order_ids' => $order_ids), $now));
+    $market = pg_privacy_marketplace_orders($order_ids);
+    $open = count(pg_privacy_coming_orders(array('order_ids' => array_values(array_diff($order_ids, array_keys($market)))), $now))
+        + count(pg_privacy_marketplace_rest($market, $now));
 
     if ($open || !$order_ids || !pg_order_item_preorder_ready()) {
         return $open;
@@ -139,6 +224,80 @@ function pg_privacy_running_goods(array $order_ids, $now)
     $units = $lines ? pg_orders_units_to_send(array_column($lines, 'order_id'), $now) : array();
 
     return count(pg_privacy_running_preorders($lines, $units));
+}
+
+/**
+ * The lines of each marketplace order among these as the import keeps them.
+ *
+ * @param int[] $order_ids
+ * @return array  order id => lines (marketplace_order_map.lines_json)
+ */
+function pg_privacy_marketplace_orders(array $order_ids)
+{
+    $orders = array();
+
+    if ($order_ids && pg_schema_has('marketplace_order_map', 'lines_json')) {
+        foreach ((array) db_items("SELECT order_id, lines_json FROM marketplace_order_map WHERE order_id IN (" . implode(', ', array_map('intval', $order_ids)) . ")") as $row) {
+            $orders[(int) $row['order_id']] = array_merge($orders[(int) $row['order_id']] ?? array(), array_filter((array) json_decode((string) $row['lines_json'], true), 'is_array'));
+        }
+    }
+
+    return $orders;
+}
+
+/**
+ * The marketplace orders with goods still to be sent. Read as the shop's
+ * other orders are (pg_units_to_send()), with two differences: what the
+ * marketplace cancelled once a part had left stands on the import's lines
+ * alone and counts as sent, and so does an order nobody counted the units of
+ * whose address has a ship date, which the import writes only once the
+ * marketplace says that it was shipped.
+ *
+ * @param array $orders  pg_privacy_marketplace_orders()
+ * @param int   $now
+ * @return int[] order ids
+ */
+function pg_privacy_marketplace_rest(array $orders, $now)
+{
+    if (!$orders) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $cancelled = array();
+    $loose = array();
+
+    foreach ($orders as $order_id => $lines) {
+        foreach ($lines as $line) {
+            $units = (int) ($line['warned'] ?? 0);
+            $item = (int) ($line['order_item_id'] ?? 0);
+
+            if ($item > 0) {
+                $cancelled[$order_id][$item] = ($cancelled[$order_id][$item] ?? 0) + $units;
+                $units = 0;
+            }
+
+            $loose[$order_id] = ($loose[$order_id] ?? 0) + $units + (int) ($line['unmatched'] ?? 0);
+        }
+    }
+
+    $units = pg_orders_units_to_send(array_keys($orders), $now, $cancelled);
+    $left = array();
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.order_id
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+        WHERE (order_items.order_id IN (" . implode(', ', array_keys($orders)) . ")) AND (orders.status IN ('complete', 'exported')) AND (order_items.ship_to_id > 0)
+            AND ((order_items.show_shipped_quantity <> 0) OR (order_items.shipped_quantity > 0) OR (ship_tos.ship_date IS NULL) OR (ship_tos.ship_date = '0000-00-00'))") as $line) {
+        $order_id = (int) $line['order_id'];
+        $left[$order_id] = ($left[$order_id] ?? 0) + (int) ($units[$order_id][(int) $line['id']]['to_send'] ?? 0);
+    }
+
+    return array_keys(array_filter($left, function ($count, $order_id) use ($loose) {
+        return $count > ($loose[$order_id] ?? 0);
+    }, ARRAY_FILTER_USE_BOTH));
 }
 
 /**
@@ -269,6 +428,111 @@ function pg_privacy_running_rights(array $found, array $scope, $now)
 }
 
 /**
+ * The people a marketing consent in force keeps: the site still writes to
+ * them. Asked as the mailing asks (pg_email_campaign_opt_in_condition(),
+ * İYS, an address mail is stopped for; pg_sms_marketing_refusal()), of a
+ * contact on a mailing list, or of one whose own recorded answer is a yes.
+ * contacts.opt_in alone is no consent: it is 1 on many contacts nobody
+ * asked. Nor is a name in a contact group.
+ *
+ * @param array $scope  contact_ids
+ * @return array  consent (count)
+ */
+function pg_privacy_running_consent(array $scope)
+{
+    $ids = array_filter(array_map('intval', $scope['contact_ids']));
+
+    if (!$ids) {
+        return array('consent' => 0);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
+
+    $count = 0;
+    $lists = array_map('intval', (array) db_values("SELECT DISTINCT contacts.id " . pg_email_campaign_recipient_from(true) . "
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        WHERE (contacts.id IN (" . implode(', ', $ids) . ")) AND (contact_groups.email_subscription = 1) AND " . pg_email_campaign_opt_in_condition(true)));
+
+    foreach ((array) db_items("SELECT id, email_address, mobile_phone, home_country, business_country, " . (pg_schema_has('contacts', 'iys_sms_status') ? "iys_sms_status" : "''") . " AS iys_sms,
+            (CASE WHEN " . pg_email_campaign_opt_in_condition(false) . " THEN 1 ELSE 0 END) AS opted_in
+        FROM contacts WHERE id IN (" . implode(', ', $ids) . ")") as $row) {
+        $email = trim((string) $row['email_address']);
+        // A confirmation nobody gave yet neither gives nor ends a consent.
+        $answers = pg_consent_log_current(array_filter(pg_consent_log_rows(array('contact_id' => $row['id'], 'email' => $email)), function ($line) {
+            return $line['status'] !== 'pending';
+        }));
+        $own = (($answers['email:marketing']['status'] ?? '') === 'granted');
+
+        // The own yes keeps the person in a contact group or in none.
+        $mailed = !empty($row['opted_in']) && ($email !== '') && ($own || in_array((int) $row['id'], $lists, true))
+            && !pg_iys_email_refused($email) && !pg_mail_address_blocked($email);
+        $country = pg_sms_contact_countries($row);
+        $number = (($answers['sms:marketing']['status'] ?? '') === 'granted') ? pg_sms_number((string) $row['mobile_phone'], $country) : '';
+        $texted = ((string) $number !== '') && (pg_sms_marketing_refusal(array('granted'),
+            pg_sms_marketing_contacts_pick(array(array('id' => $row['id'], 'phone' => $row['mobile_phone'], 'iys' => $row['iys_sms'], 'country' => $country)), $number)) === '');
+        $count += ($mailed || $texted) ? 1 : 0;
+    }
+
+    return array('consent' => $count);
+}
+
+/**
+ * How many contacts of the passive contacts rule a consent keeps, asked of
+ * all it looks at (pg_privacy_running_consent()) and not of the first few,
+ * for as long as a screen may wait.
+ *
+ * @param string $where    the rule's candidates
+ * @param int    $seconds
+ * @return array  consent, or consent_least when the time was over first
+ */
+function pg_privacy_consent_kept($where, $seconds)
+{
+    $deadline = microtime(true) + $seconds;
+    // Only who is on a list or answered yes once can have a consent.
+    $may = "(EXISTS (SELECT 1 FROM contacts_contact_groups_xref AS x WHERE x.contact_id = contacts.id)"
+        . (pg_consent_log_ready() ? " OR EXISTS (SELECT 1 FROM consent_log AS y WHERE (y.contact_id = contacts.id) AND (y.status = 'granted'))" : '') . ")";
+    $count = 0;
+    $after = 0;
+
+    do {
+        $ids = (array) db_values("SELECT contacts.id FROM contacts WHERE " . $where . " AND " . $may . " AND (contacts.id > " . $after . ") ORDER BY contacts.id LIMIT 200");
+        $count += pg_privacy_running_consent(array('contact_ids' => $ids))['consent'];
+        $after = $ids ? (int) end($ids) : $after;
+        $more = (count($ids) === 200);
+    } while ($more && (microtime(true) < $deadline));
+
+    return array($more ? 'consent_least' : 'consent' => $count);
+}
+
+/**
+ * The lines of the consent log that only end a consent: the link in an
+ * e-mail, İYS, a spam complaint, a stop word by SMS. Somebody who leaves the
+ * newsletter did nothing the site would keep them for. A no given while
+ * they signed up, ordered or were signed in stands beside what they did.
+ * Pure.
+ *
+ * @param string $prefix  the table's alias and a dot, '' for none
+ * @return string
+ */
+function pg_privacy_consent_end_sql($prefix = '')
+{
+    return "((" . $prefix . "status = 'refused') AND (" . $prefix . "source IN ('unsubscribe', 'iys', 'complaint', 'message')))";
+}
+
+/**
+ * Whether a contact's last change is the save of the e-mail preferences page
+ * that ended their consent: it stamps the contact and writes its line in one
+ * request. Pure.
+ *
+ * @return string  a condition on contacts
+ */
+function pg_privacy_consent_left_sql()
+{
+    return "EXISTS (SELECT 1 FROM consent_log l WHERE (l.contact_id = contacts.id) AND (l.created_at >= contacts.timestamp) AND (l.created_at <= contacts.timestamp + 60) AND " . pg_privacy_consent_end_sql('l.') . ")";
+}
+
+/**
  * The commissions of affiliate codes that are not paid yet, and the
  * recurring profiles that go on making them: one of a fixed number until it
  * has made them all.
@@ -348,11 +612,12 @@ function pg_privacy_running_waits(array $scope, $now)
 }
 
 /**
- * What holds a submitted form: an application nobody has decided on, an
- * article or another record the team wrote that the site shows, and an
- * answer or a change since the period began. A submission that stays on a
+ * What holds a submitted form: an application nobody has decided on, a
+ * record the site lists, whoever wrote it, and an answer or a change since
+ * the period began. A submission that stays on a
  * public page with other people's answers loses its sender in time whatever
- * is still said under it, so its answers hold nothing.
+ * is still said under it, so its answers hold nothing once it is off the
+ * list.
  *
  * @param int  $form_id
  * @param int  $cutoff  the start of the form's period
@@ -374,7 +639,7 @@ function pg_privacy_running_form($form_id, $cutoff, $now, $stays)
 
     return array(
         'judged' => pg_privacy_running_application($form_id, $cutoff, $now),
-        'shown'  => (pg_privacy_form_on_site($row['page_id']) && pg_privacy_record_of_team($form_id)) ? 1 : 0,
+        'shown'  => pg_privacy_record_shown($form_id, $row['page_id']) ? 1 : 0,
         'active' => $answered + ((!$stays && ((int) $row['last_modified_timestamp'] >= $cutoff)) ? 1 : 0),
     );
 }
@@ -419,47 +684,148 @@ function pg_privacy_record_of_team($form_id)
 }
 
 /**
- * Whether a page of the site shows a form's records to its visitors, in a
- * list or one by one: a page that is not private, a draft or in the recycle
- * bin, and that does not show each visitor only their own. Read once a
- * request for each form.
+ * Whether the site uses a record: it lists the record now, or the team wrote
+ * it for a page that shows the form's records. What the team takes off the
+ * list for a while is a draft of theirs, not an old submission.
  *
+ * @param int $form_id
  * @param int $form_page_id
  * @return bool
  */
-function pg_privacy_form_on_site($form_page_id)
+function pg_privacy_record_shown($form_id, $form_page_id)
 {
-    static $on = array();
+    return pg_privacy_form_on_site($form_page_id)
+        && (pg_privacy_form_on_site($form_page_id, $form_id) || pg_privacy_record_of_team($form_id));
+}
 
-    $form_page_id = (int) $form_page_id;
+/**
+ * How many of a person's submissions the site uses (pg_privacy_record_shown()).
+ *
+ * @param int[] $form_ids
+ * @return array  shown (count)
+ */
+function pg_privacy_running_records(array $form_ids)
+{
+    $count = 0;
 
-    if (isset($on[$form_page_id])) {
-        return $on[$form_page_id];
+    foreach (array_chunk(array_filter(array_map('intval', $form_ids)), 500) as $ids) {
+        foreach ((array) db_items("SELECT id, page_id FROM forms WHERE id IN (" . implode(', ', $ids) . ")") as $row) {
+            $count += pg_privacy_record_shown($row['id'], $row['page_id']) ? 1 : 0;
+        }
+    }
+
+    return array('shown' => $count);
+}
+
+/**
+ * Whether a page of the site shows a form's records to its visitors, in a
+ * list or one by one: a page that is not private, a draft or in the recycle
+ * bin, and that does not show each visitor only their own. With a record,
+ * whether such a page shows that one now, by the page's own filters: an
+ * advert past its last day is off the list. A filter that cannot be read
+ * takes nothing off it.
+ *
+ * @param int $form_page_id
+ * @param int $form_id  the record, 0 for any of the form
+ * @return bool
+ */
+function pg_privacy_form_on_site($form_page_id, $form_id = 0)
+{
+    $pages = pg_privacy_form_pages((int) $form_page_id);
+
+    if ((int) $form_id <= 0) {
+        return $pages['lists'] || $pages['views'];
+    }
+
+    foreach ($pages['lists'] as $filters) {
+        if (pg_sw_record_filter_state((int) $form_page_id, $filters, (int) $form_id, 0, true) !== 'rows') {
+            return true;
+        }
+    }
+
+    foreach ($pages['views'] as $page_id) {
+        $state = pg_comment_record_view_state($page_id, (int) $form_id);
+
+        if (($state !== 'rows') && ($state !== 'none')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The pages pg_privacy_form_on_site() asks, read once a request for each form.
+ *
+ * @param int $form_page_id
+ * @return array  lists (the filters of each list), views (page ids)
+ */
+function pg_privacy_form_pages($form_page_id)
+{
+    static $known = array();
+
+    if (isset($known[$form_page_id])) {
+        return $known[$form_page_id];
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
-    $lists = array_merge(
-        (array) pg_sw_widget_pages('form_list_view', function ($cfg) use ($form_page_id) {
-            return (pg_sw_form_widget_form_page_id($cfg) === $form_page_id) && empty($cfg['viewer_filter']);
-        }),
-        (array) db_items("SELECT page_id FROM form_list_view_pages WHERE (custom_form_page_id = '" . $form_page_id . "') AND (collection = 'a') AND (viewer_filter = 0)"));
+    $pages = array('lists' => array(), 'views' => array());
+    $public = function ($page_id) {
+        $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
 
-    foreach ($lists as $page) {
-        $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page['page_id'] . "'");
+        return pg_comment_thread_public_decision(pg_page_is_draft($folder) ? 'private' : get_access_control_type($folder), pg_folder_binned($folder), 'public', null);
+    };
 
-        if (pg_comment_thread_public_decision(pg_page_is_draft($folder) ? 'private' : get_access_control_type($folder), pg_folder_binned($folder), 'public', null)) {
-            return $on[$form_page_id] = true;
+    // The pages of each set of settings: two lists of one form have their own.
+    foreach (pg_sw_form_list_types() as $type) {
+        $found = array();
+
+        pg_sw_widget_pages($type, function ($cfg) use ($form_page_id, &$found) {
+            if ((pg_sw_form_widget_form_page_id($cfg) === $form_page_id) && empty($cfg['viewer_filter'])) {
+                $found[] = $cfg;
+            }
+
+            return false;
+        });
+
+        foreach ($found as $one) {
+            $of_one = pg_sw_widget_pages($type, function ($cfg) use ($one) {
+                return $cfg === $one;
+            });
+
+            if (array_filter(array_column((array) $of_one, 'page_id'), $public)) {
+                $pages['lists'][] = pg_sw_record_view_filters($one);
+            }
         }
     }
+
+    foreach ((array) db_items("SELECT page_id FROM form_list_view_pages WHERE (custom_form_page_id = '" . $form_page_id . "') AND (collection = 'a') AND (viewer_filter = 0)") as $page) {
+        if ($public($page['page_id'])) {
+            $pages['lists'][] = (array) db_items("SELECT (CASE WHEN f.standard_field <> '' THEN f.standard_field ELSE form_fields.name END) AS field, f.operator, f.value, f.dynamic_value, f.dynamic_value_attribute
+                FROM form_list_view_filters AS f
+                LEFT JOIN form_fields ON form_fields.id = f.form_field_id
+                WHERE f.page_id = '" . (int) $page['page_id'] . "'");
+        }
+    }
+
+    // A list whose filter compares with the viewer shows each their own. What
+    // a filter takes from the address narrows the list for that address only.
+    $pages['lists'] = array_map(function ($filters) {
+        return array_values(array_filter($filters, function ($filter) {
+            return ((string) ($filter['value'] ?? '') !== '') || !in_array((string) ($filter['dynamic_value'] ?? ''), array('url parameter', 'shown record', 'shown record rows'), true);
+        }));
+    }, array_filter($pages['lists'], function ($filters) {
+        return !pg_sw_filters_compare_viewer($filters);
+    }));
 
     foreach (pg_privacy_record_pages($form_page_id) as $page) {
         $thread = pg_comment_thread_page($page['page_id']);
 
         if (($thread !== null) && $thread['public'] && ($thread['form_page_id'] === $form_page_id)) {
-            return $on[$form_page_id] = true;
+            $pages['views'][] = (int) $page['page_id'];
         }
     }
 
-    return $on[$form_page_id] = false;
+    return $known[$form_page_id] = $pages;
 }
