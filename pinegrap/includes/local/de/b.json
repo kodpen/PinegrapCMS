@@ -530,6 +530,7 @@
     "Begin": "Beginnen",
     "Begin Again": "Neu beginnen",
     "Begin Again: every row is imported anew with the choices you made now, also the ones that are done.": "Neu beginnen: Jede Zeile wird mit den jetzigen Einstellungen neu importiert, auch die erledigten.",
+    "Begin a URL path with \"/\", such as /payment/return: it is then matched only from the start of an address, counted from the home page of this site. Without the \"/\" it is matched anywhere in an address and can cover more pages than you mean.": "Beginnen Sie einen URL-Pfad mit \"/\", etwa /zahlung/rueckkehr: Er wird dann nur vom Anfang einer Adresse an verglichen, gezählt ab der Startseite dieser Website. Ohne \"/\" wird er an jeder Stelle einer Adresse verglichen und kann mehr Seiten erfassen, als Sie möchten.",
     "Begin checkout": "Zur Kasse gehen",
     "Beginner": "Anfänger",
     "Behind": "Im Rückstand",

@@ -6968,6 +6968,62 @@ function waf_path_to_script($path)
 }
 
 /**
+ * Does this entry of the operator's excluded paths cover the request?
+ *
+ * The path of the script the server resolved is matched anywhere in it: the
+ * caller does not choose it. An address router.php serves is the caller's
+ * own text, so there an entry that begins with "/" has to stand at the start
+ * of the path, counted from the site's root: on a site in a subfolder the
+ * folder is taken off the address first, and off an entry typed with the
+ * whole folder. Everything that begins with the entry is covered ("/shop"
+ * covers "/shopping", "/shop/" does not). An entry without a leading slash
+ * is matched anywhere in the address. Letter case never counts.
+ *
+ * @param string $script_name SCRIPT_NAME
+ * @param string $request_uri REQUEST_URI
+ * @param string $folder      the site's folder with its slashes (PATH), '/' at the root
+ * @param string $pattern     one entry
+ * @return bool
+ */
+function waf_excluded_path_covers($script_name, $request_uri, $folder, $pattern)
+{
+    $path = waf_exclusion_path($script_name, $request_uri);
+    $pattern = (string) $pattern;
+
+    if ($path === '' || $pattern === '') {
+        return false;
+    }
+
+    $base = basename((string) $script_name);
+
+    if ($pattern[0] !== '/' || ($base !== '' && $base !== 'router.php')) {
+        return stripos($path, $pattern) !== false;
+    }
+
+    return stripos(waf_path_without_folder($path, $folder), waf_path_without_folder($pattern, $folder)) === 0;
+}
+
+/**
+ * A path counted from the site's root: without the folder the site is
+ * installed in, and with its leading slash. A path that does not begin with
+ * the whole folder, closing slash included, is returned as it is.
+ *
+ * @param string $path
+ * @param string $folder the site's folder with its slashes, '/' at the root
+ * @return string
+ */
+function waf_path_without_folder($path, $folder)
+{
+    $folder = rtrim((string) $folder, '/');
+
+    if ($folder === '' || stripos($path, $folder . '/') !== 0) {
+        return $path;
+    }
+
+    return (string) substr($path, strlen($folder));
+}
+
+/**
  * Operator-defined path exclusions.
  *
  * The realistic need is payment gateway callbacks: a 3-D Secure return posts
@@ -7009,9 +7065,12 @@ function waf_is_excluded()
     // /iyzico_callback/../index.php all run index.php. The request path
     // counts only for an address router.php serves, decoded the same way
     // (waf_exclusion_path()).
-    $url = waf_exclusion_path(
-        isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '',
-        isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '');
+    //
+    // On such an address an entry that begins with "/" counts from the
+    // site's root only (waf_excluded_path_covers()).
+    $script_name = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
+    $request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+    $folder = defined('PATH') ? PATH : '/';
 
     $script = waf_script_name();
 
@@ -7024,7 +7083,7 @@ function waf_is_excluded()
             return true;
         }
 
-        if ($url !== '' && stripos($url, $pattern) !== false) {
+        if (waf_excluded_path_covers($script_name, $request_uri, $folder, $pattern)) {
             return true;
         }
     }
