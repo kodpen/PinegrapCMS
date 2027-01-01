@@ -11441,6 +11441,7 @@
     "The subscription to {var:1} keeps running.": "{var:1} aboneliği sürüyor.",
     "The subscription to {var:1} was cancelled too. Its card is not charged again.": "{var:1} aboneliği de iptal edildi. Kartından bir daha tahsilat yapılmaz.",
     "The subscription to {var:1} was removed.": "{var:1} aboneliği kaldırıldı.",
+    "The subscription was cancelled. Nothing more is charged and it ends.": "Abonelik iptal edildi. Artık ücret alınmaz ve abonelik sona erer.",
     "The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.": "Abonelik iptal edildi. Başka ödeme alınmaz; ödenmiş dönemin sonuna kadar sürer.",
     "The subscription was ended and the address no longer works. Remove the calendar from your calendar applications too.": "Abonelik sonlandırıldı ve adres artık çalışmıyor. Takvimi takvim uygulamalarınızdan da kaldırın.",
     "The subscription was not found.": "Abonelik bulunamadı.",

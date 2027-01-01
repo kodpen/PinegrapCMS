@@ -148,6 +148,22 @@ function pg_subscription_cancelled_is_over($row, $now)
 }
 
 /**
+ * Whether a subscription cancelled now ends at the next run, as nothing of
+ * it is paid for any more: a payment is due or being settled, or the charge
+ * day went by while it was paused. Any other runs until its next charge day.
+ * Pure.
+ *
+ * @param array    $row the row before the cancel
+ * @param int|null $now null is the current time
+ * @return bool
+ */
+function pg_subscription_cancel_ends_now($row, $now = null)
+{
+    return ((string) ($row['status'] ?? '') === 'past_due')
+        || pg_subscription_cancelled_is_over(array('status' => 'cancelled') + $row, ($now === null) ? time() : (int) $now);
+}
+
+/**
  * The confirmation link of a past_due row whose renewal waits for the
  * customer (Stripe authentication_required): the link of its latest
  * confirm_needed event, while that is the latest renewal event.
@@ -710,14 +726,9 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
             // only once the customer opened this.
             $html .= '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' . h(lang('Cancel subscription')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
-                // A past_due row, and a paused one whose charge date has
-                // passed, has no paid period left and ends at the next job
-                // run; any other runs until its next charge date
-                // (pg_subscription_cancelled_is_over()).
-                . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
-                    && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
-                    ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
+                . '<p class="small mb-2">' . h(pg_subscription_cancel_ends_now($row)
+                    ? lang('No further charges will be made and the subscription ends.')
+                    : lang('No further charges will be made. The subscription runs until the end of the period already paid.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } elseif (($action === 'skip') || ($action === 'unskip')) {
