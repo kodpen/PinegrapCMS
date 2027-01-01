@@ -375,6 +375,7 @@
     "Old Town and Riverside": "Casco antiguo y ribera",
     "Old Town bus stop": "Parada de autobús del casco antiguo",
     "Old Vines Red": "Tinto de viñas viejas",
+    "Old addresses of files, pictures aside, that now send visitors to the file here (301): {var:1}": "Direcciones antiguas de archivos, salvo imágenes, que ahora envían a los visitantes al archivo de aquí (301): {var:1}",
     "Old automatic backup {var:1} was deleted from the remote copy.": "La copia de seguridad automática antigua {var:1} se eliminó de la copia remota.",
     "Old automatic backup {var:1} was deleted.": "La copia de seguridad automática antigua {var:1} se eliminó.",
     "Old automatic backups could not be deleted from the remote copy: {var:1}": "No se pudieron eliminar de la copia remota las copias de seguridad automáticas antiguas: {var:1}",

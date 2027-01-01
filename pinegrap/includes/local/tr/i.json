@@ -1886,6 +1886,7 @@
     "It could not be applied.": "Uygulanamadı.",
     "It could not be changed.": "Değiştirilemedi.",
     "It could not be checked as a visitor sees it: {var:1}.": "Bir ziyaretçinin gördüğü gibi denetlenemedi: {var:1}.",
+    "It could not be checked whether something on the site shows it, so it stays.": "Sitede bir yerde gösterilip gösterilmediği denetlenemedi, bu yüzden kalıyor.",
     "It could not be dismissed.": "Reddedilemedi.",
     "It could not be loaded.": "Yüklenemedi.",
     "It could not be published:": "Yayınlanamadı:",

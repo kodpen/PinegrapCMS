@@ -105,7 +105,7 @@ foreach (array(
 	'includes/fn/contact_import.php' => array('pg_contact_import_opt_in', 'pg_contact_import_row_opt_in', 'pg_contact_import_hold_refusal'),
 	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
 	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
-	'includes/fn/importers.php' => array('pg_import_report_count', 'pg_import_report_counted'),
+	'includes/fn/importers.php' => array('pg_import_report_count', 'pg_import_report_counted', 'pg_import_report_made'),
 ) as $file => $names) {
 	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 

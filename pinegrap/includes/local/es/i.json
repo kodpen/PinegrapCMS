@@ -1883,6 +1883,7 @@
     "It could not be applied.": "No se pudo aplicar.",
     "It could not be changed.": "No se pudo cambiar.",
     "It could not be checked as a visitor sees it: {var:1}.": "No se pudo comprobar tal como lo ve un visitante: {var:1}.",
+    "It could not be checked whether something on the site shows it, so it stays.": "No se pudo comprobar si algo en el sitio lo muestra, así que se queda.",
     "It could not be dismissed.": "No se pudo descartar.",
     "It could not be loaded.": "No se pudo cargar.",
     "It could not be published:": "No se pudo publicar:",

@@ -427,7 +427,8 @@ $counts_table = function ($counts, $labels, $by_rows = array()) use ($writer_kin
 // The Undo card, also on a running import, which it stops first.
 $undo_card = function ($label, $products) use ($card) {
     return $card(lang('Undo'), '
-        <p>' . h(lang('Removes everything this import made. Items that were changed since are removed too.')) . '</p>'
+        <p>' . h(lang('Removes everything this import made. Items that were changed since are removed too.')) . '</p>
+        <p>' . h(lang('A file that something else on the site shows by then stays, and the report names it.')) . '</p>'
         . ($products ? '
         <p>' . h(lang('Products go to the Recycle Bin and keep their orders there; the same file can then be imported again.')) . '</p>' : '') . '
         <p id="pg_import_undo_progress" role="status" aria-live="polite"></p>
@@ -751,7 +752,7 @@ if ($import === null) {
 
         $counted = '';
 
-        foreach (pg_import_report_counted((array) $import['report']) as $sentence) {
+        foreach (pg_import_report_counted((array) $import['report'], $status === 'undone') as $sentence) {
             $counted .= '<p' . (($lines === '') ? ' class="mb-0"' : '') . '>' . h($sentence) . '</p>';
         }
 
@@ -783,7 +784,7 @@ $import_texts = array(
     'progress' => lang('{var:1} item(s) read: {var:2} made, {var:3} skipped, {var:4} failed.'),
     'undo'     => lang('{var:1} removed, {var:2} left.'),
     'kept'     => lang('{var:1} item(s) of a kind this site cannot remove yet stay.'),
-    'confirm'  => lang('Remove everything this import made?') . (!empty($makes_products) ? ' ' . lang('Products go to the Recycle Bin.') : ''),
+    'confirm'  => lang('Remove everything this import made?') . ' ' . lang('Files that something else on the site shows stay.') . (!empty($makes_products) ? ' ' . lang('Products go to the Recycle Bin.') : ''),
     'confirm_button' => lang('Undo the import'),
     'error'    => lang('The request did not get an answer; try again.'),
 );
