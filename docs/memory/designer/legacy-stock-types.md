@@ -10,7 +10,7 @@ module: layouts
 - Editor twin `_sdClassicTreeSeed(tree, seed)` in `style_designer.src.js`, used by "Convert to design elements" and "Put a widget beside it"; `tests/layout_stock_types_test.php` runs both on one tree.
 
 ## Which settings does no widget hold?
-- `pg_layout_widget_held($type, $row, $field_names)`, codes worded by `pg_layout_held_label()`: catalog `featured_items`, `new_items`, `columns` (5 or above 6); form list view `advanced_search`, `sort` (a first or second sort the widget drops: random, reference code…), `sort_3`, `header`, `footer` (text, or an image, form or media tag).
+- `pg_layout_widget_held($type, $row, $field_names)`, codes worded by `pg_layout_held_label()`: catalog `featured_items`, `new_items`, `columns` (5 or above 6); form list view `advanced_search`, `sort` (a first or second sort the widget drops: random, reference code…), `sort_3`, `header`, `footer` (text, or an image, form or media tag). The other types: [[converted-page-type-settings]].
 - A page holding one stays a System region in the move's run. In the editor the designer may still convert; the confirm says what the page loses.
 
 ## Where do the facts come from?

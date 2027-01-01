@@ -9,8 +9,8 @@ description: Y5 widget offer beside a custom layout: page type to widget kind, c
 
 ## Which pages get an offer?
 - A page in `_design.layoutPages` (custom layout, `pg_layout_custom_page_ids()`, role 1 or better) whose type is in `pg_layout_widget_kinds()` (`includes/fn/layouts.php`): the 24 layout types with a widget. The editor gets them as `_design.layoutWidgets`, page id => `{kind, cfg}` (`pg_layout_widget_offers()`, `designer_screen.php`).
-- Left out: `custom form` (its layout converts into a widget of design elements, [[layout-code-tab]]) and `order receipt` (no widget). The kinds agree with `pg_sw_page_type_widgets()` (test).
-- A `standard` page with `layout_type = 'custom'` gets nothing and is not normalised: it never calls `render_layout()`; rewriting its row would change data for no visible gain.
+- Left out: `custom form` (its layout converts into a widget of design elements, [[layout-code-tab]]) and `order receipt` (no widget). The kinds agree with `pg_sw_page_type_widgets()`.
+- A `standard` page with `layout_type = 'custom'` gets nothing and is not normalised: it never calls `render_layout()`.
 
 ## What does the editor do with it?
 - The Region panel of the page's own (unnamed) `system` node (`_sdLegacyRegionOwn()`) on a page in `layoutWidgets` shows "Put a "{kind}" widget beside it" (`_sdLayoutWidgetPropsHtml()`, `style_designer.js`). `_sdLayoutWidgetPlace()` creates the row (`_sdLayoutWidgetCfg()`: the carried settings, then `_swTypeDefaults()`; `_buildStarterTree(kind)`) and puts its `shared_ref` right after the region, one undo step. The region stays.
@@ -22,7 +22,7 @@ description: Y5 widget offer beside a custom layout: page type to widget kind, c
   - catalog: `product_group_id`, `detail_page_id` (catalog detail page), `search_enabled`.
   - catalog detail: `next_page_id` when set.
   - form list view (`collection = 'a'` row): `form_page_id`, `detail_page_id`, `max_results`, `items_per_page`, `search_enabled`, `search_label`, the four viewer filters, sorts 1 and 2 (the submitted date and the record statistics as they are, a form field by its name, `descending_*` = DESC; random, reference code, submitter… are dropped).
-  - form item view: `form_page_id`.
+  - form item view: `form_page_id`. The others: [[converted-page-type-settings]].
 - Into the layout: the catalog's columns and image size; held by neither: `pg_layout_widget_held()` ([[legacy-stock-types]]). The cart gets its words, next pages, quick add and offer code settings from the seed ([[layout-type-converter-cart]]); the other widgets read their page's type row themselves (checkout steps, express order, order form, gallery) or need nothing.
 - The editor fills the rest with `_swTypeDefaults()` after the seed. Each offer is `{kind, cfg, tree, held}` (held as words).
 

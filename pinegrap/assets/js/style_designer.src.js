@@ -61728,6 +61728,7 @@ const StyleDesigner = (function () {
             ['has_gift_card_code',          _sdT('Gift cards are accepted')],
             ['can_update_contact',          _sdT('The buyer is signed in')],
             ['has_referral_sources',        _sdT('The site lists referral sources')],
+            ['asks_tax_number',             _sdT('The store asks for the tax number and tax office')],
             ['cart_item_today',                       _sdT('Row: charged today')],
             ['cart_item_recurring',                   _sdT('Row: a recurring product')],
             ['cart_item_recurring_only',              _sdT('Row: a recurring product first charged later')],
@@ -62151,6 +62152,7 @@ const StyleDesigner = (function () {
             ['can_update_contact',   _sdT('A signed-in member may update their contact')],
             ['has_referral_sources', _sdT('The site has referral sources')],
             ['has_tax_exempt',       _sdT('Tax exemption can be asked for')],
+            ['asks_tax_number',      _sdT('The store asks for the tax number and tax office')],
             ['has_custom_fields',    _sdT('Custom field 1 or 2 has a label')]
         ],
         order_form: [
@@ -68684,6 +68686,7 @@ const StyleDesigner = (function () {
         var o = _sdLayoutWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         var cfg = _sdLayoutWidgetCfg(o);
         var start = _sdAnyParent(regionNode);
         var name = _swAutoName(o.kind, null, { target: start ? start.parent : null });
@@ -68791,12 +68794,23 @@ const StyleDesigner = (function () {
     // Dropped pieces listed before "Show all N".
     var SD_CLASSIC_DROPPED_SHOWN = 5;
 
+    // A page with a setting whose loss would let more people see or do
+    // something (o.refused, pg_layout_held_refused()) gets no widget: says
+    // which setting and answers true.
+    function _sdClassicRefused(o) {
+        var refused = (o && Array.isArray(o.refused)) ? o.refused : [];
+        if (!refused.length) return false;
+        sdToast(esc(_sdT('This page stays classic: the widget has no setting for {var}, and without it more people could see or do things on the page.', refused.join(', '))), 'warning', 12000);
+        return true;
+    }
+
     // The page's own system region becomes the widget of its page type, in
     // its place; one undo step, after asking.
     function _sdClassicConvert(regionNode) {
         var o = _sdClassicWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         if (o.file) { _sdClassicFileConvert(regionNode, o); return; }
         var label = _swTypeInfo(o.kind).label;
         var ask = _sdT('Put a "{var}" widget in the place of the classic region? The widget draws the page from then on; undo brings the region back.', label);
@@ -68849,14 +68863,16 @@ const StyleDesigner = (function () {
 
     // A widget's starter layout with the page type's layout settings put in
     // (o.tree, pg_layout_widget_tree_seed()): the column of its first loop
-    // area spans 12 / columns from the small screen up, and the image bound
-    // to the product picture gets the width and height. Twin of
+    // area spans 12 / columns from the small screen up, the image bound
+    // to the product picture gets the width and height, and the blocks shown
+    // under a flag of `without` go. Twin of
     // pg_layout_widget_tree_apply().
     function _sdClassicTreeSeed(tree, seed) {
         seed = (seed && typeof seed === 'object') ? seed : {};
         var columns = parseInt(seed.columns, 10) || 0;
         var width = parseInt(seed.image_width, 10) || 0;
         var height = parseInt(seed.image_height, 10) || 0;
+        var without = Array.isArray(seed.without) ? seed.without : [];
         var colDone = columns <= 0;
         var imageDone = width <= 0 && height <= 0;
         (function walk(node, inLoop) {
@@ -68876,6 +68892,12 @@ const StyleDesigner = (function () {
                 imageDone = true;
                 if (width > 0) props.width = String(width);
                 if (height > 0) props.height = String(height);
+            }
+            if (without.length && Array.isArray(node.children)) {
+                node.children = node.children.filter(function (c) {
+                    var b = c && c.props && c.props._bindings;
+                    return !(b && without.indexOf(b.eo_visible_if) !== -1);
+                });
             }
             (Array.isArray(node.children) ? node.children : []).forEach(function (c) { walk(c, inLoop || node.type === 'loop_area'); });
         })(tree, false);

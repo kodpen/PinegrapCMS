@@ -1466,8 +1466,7 @@ function _pg_lc_express_order_map($none)
         '$referral_source' => $flag('has_referral_sources'),
         '$update_contact' => $flag('can_update_contact'),
         '$tax_exempt' => $flag('tax_exempt_allowed'),
-        // The starter site's tax boxes: the widget keeps the designer's own.
-        'pg_vat_tax_boxes_offered()' => $keep,
+        'pg_vat_tax_boxes_offered()' => $flag('asks_tax_number'),
         // The page's own billing form: the widget has none.
         '$custom_billing_form' => array('becomes' => 'widget', 'drop_when' => array('billing_form' => 'billing_form')),
         '$applied_gift_cards' => $flag('has_gift_card'),
@@ -1533,7 +1532,7 @@ function _pg_lc_billing_map($none)
             '$po_number' => $flag('has_po_number'),
             '$referral_source' => $flag('has_referral_sources'),
             '$tax_exempt' => $flag('has_tax_exempt'),
-            'pg_vat_tax_boxes_offered()' => array('becomes' => 'keep'),
+            'pg_vat_tax_boxes_offered()' => $flag('asks_tax_number'),
             '$custom_billing_form' => array('becomes' => 'section', 'section' => 'custom_billing_form', 'flag' => array('has_custom_form'),
                 'inner' => '<h2>^^__custom_form_title^^</h2>%s'),
         ),

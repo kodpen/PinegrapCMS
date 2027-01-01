@@ -9,7 +9,7 @@ module: layout_convert
 - The button's words are the type row's `submit_button_label` (echo `state:`). `pg_layout_convert_state()` gives it for the three types, with the billing step's `custom_field_1/2_required` (the star); `_pg_widget_type_facts()` reads their `*_pages` rows.
 
 ## Billing information?
-- One record (`record`): no list. Every optional part is under a `pg_bi_flags()` flag: `has_custom_fields` (new: either custom field, the row around both), `has_custom_field_1/2`, `shows_opt_in`, `shows_opt_in_sms`, `can_update_contact`, `has_po_number`, `has_referral_sources`, `has_tax_exempt`.
+- One record (`record`): no list. Every optional part is under a `pg_bi_flags()` flag: `has_custom_fields` (new: either custom field, the row around both), `has_custom_field_1/2`, `shows_opt_in`, `shows_opt_in_sms`, `can_update_contact`, `has_po_number`, `has_referral_sources`, `has_tax_exempt`, `asks_tax_number` ([[converted-page-type-settings]]).
 - Tokens `__custom_field_1/2_label`, `__opt_in_label`, `__tax_exempt_label`. `$custom_billing_form` → section `custom_billing_form` under `has_custom_form`, a heading bound to `__custom_form_title` above it (section option `inner`).
 
 ## Shipping address and arrival?

@@ -4466,6 +4466,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         ) + $_eo_vis_ctx + pg_eo_layout_flags($items, array(
             'discount' => $discount_cents, 'tax' => $tax_cents, 'shipping' => $ship_cents, 'gift_card' => $gc_disc_cents,
             'total' => $total_cents, 'offer_code' => ($_eo_offer_label . $_eo_offer_message) !== '', 'currency_code' => $_eo_currency_code,
+            'tax_number' => pg_vat_tax_boxes_offered(),
         ));
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));

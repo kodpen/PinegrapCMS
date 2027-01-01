@@ -93,7 +93,9 @@ function test_classic_list_every_reader_asks_the_rule()
 		// privacy_still_running.php shows none either: it asks whether a list
 		// has a record, and one it cannot read keeps it from being deleted.
 		// record_files.php holds a copy of the rule (record_files_test.php).
-		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'record_live_time.php', 'privacy_still_running.php', 'record_files.php'), true)) {
+		// layouts.php shows none: it hands the filters to the list widget,
+		// which closes by its own rule (pg_sw_filter_sql_closed()).
+		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'record_live_time.php', 'privacy_still_running.php', 'record_files.php', 'layouts.php'), true)) {
 			continue;
 		}
 		$found[basename($path)] = $reads;
