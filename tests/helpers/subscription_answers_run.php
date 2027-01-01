@@ -19,6 +19,7 @@ require_once(__DIR__ . '/sqlite.php');
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
 $ready = true;
+$asked = array();
 $installed = true;
 $pdo = pg_test_sqlite(array('CONCAT' => function () { return implode('', func_get_args()); }));
 
@@ -28,7 +29,7 @@ function pg_subscriptions_ready() { global $installed; return $installed; }
 function pg_subscription_later_start_at($start_date, $now) { return 0; }
 function pg_test_query($sql) { global $pdo; return $pdo->query(preg_replace('/(?<![\w])IF\(/', 'IIF(', $sql)); }
 function db_items($sql) { return pg_test_query($sql)->fetchAll(PDO::FETCH_ASSOC); }
-function db_item($sql) { return pg_test_query($sql)->fetch(PDO::FETCH_ASSOC) ?: null; }
+function db_item($sql) { $GLOBALS['asked'][] = $sql; return pg_test_query($sql)->fetch(PDO::FETCH_ASSOC) ?: null; }
 function db_value($sql) { return pg_test_query($sql)->fetchColumn(); }
 function db_values($sql) { return pg_test_query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -96,6 +97,12 @@ $out['left'] = array(
 	'another order'              => $left(900, 901, '35 STAFF 1'),
 	'nothing changed'            => $left(302, 402, null),
 );
+
+foreach (array('first' => array(102, 202), 'renewal' => array(302, 402)) as $which => $line) {
+	$asked = array();
+	$left($line[0], $line[1], '35 STAFF 1');
+	$out['asked'][$which] = array_values(array_filter($asked, function ($sql) { return strpos($sql, 'renewed_count') !== false; }));
+}
 
 $ready = false;
 $out['rows']['old'] = array_column($rows(1), 'data');

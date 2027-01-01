@@ -20,7 +20,7 @@ module: typed_submission_fee
 - "Send notification e-mails", off by default, decides here about the receipt of the fee's order and about `form.submitted`, announced at once (`api/form-submitted-source.md`).
 
 ## Which other ways in write no fee order?
-- The API's and the Workspace assistant's create, a record made in the Page Design Studio and "Convert Complete" on Edit Submitted Form write none. Import Submitted Forms and the content import write none either: they bring in history.
+- The API's and the Workspace assistant's create and a record made in the Page Design Studio write none. Completing a saved record does ("Convert Complete" on Edit Submitted Form, the list's Status, a change card: `pg_form_finish_staff_fee()`). Import Submitted Forms and the content import write none either: they bring in history.
 
 ## Where is it in the code?
 - `includes/fn/typed_submission_fee.php`: `pg_typed_fee_check()` before the record is written, `pg_typed_fee_write()` after it, `pg_typed_fee_text()` for the line on the screen. `add_submitted_form.php` calls them; the order's columns are `pg_form_payment_order_write()`'s.

@@ -314,16 +314,16 @@ function pg_stock_taken_short($taken, $asked, $tracked = true) { return $tracked
 function db_items($sql) {
 	$GLOBALS['reads']++;
 
-	if (strpos($sql, 'product_bundle_items') !== false) {
+	if (strpos($sql, 'product_bundle_items.quantity AS per_unit') !== false) {
 		return array(array('bundle_id' => '6', 'product_id' => '4', 'per_unit' => '2', 'inventory' => '1', 'inventory_quantity' => '3', 'preorder' => '1', 'preorder_date' => '2027-01-20'));
 	}
 
 	preg_match('/products\.id IN \(([\d, ]+)\)/', $sql, $ids);
 
 	return array_values(array_filter(array(
-		array('id' => '4', 'preorder' => '1', 'preorder_date' => '2027-01-20'),
-		array('id' => '5', 'preorder' => '0', 'preorder_date' => null),
-		array('id' => '6', 'preorder' => '0', 'preorder_date' => null),
+		array('id' => '4', 'preorder' => '1', 'preorder_date' => '2027-01-20', 'preorder_ships' => '1'),
+		array('id' => '5', 'preorder' => '0', 'preorder_date' => null, 'preorder_ships' => '1'),
+		array('id' => '6', 'preorder' => '0', 'preorder_date' => null, 'preorder_ships' => '0'),
 	), function ($row) use ($ids) { return in_array($row['id'], explode(', ', $ids[1]), true); }));
 }
 require $pg_dir . '/includes/fn/preorder.php';
@@ -331,6 +331,7 @@ require $pg_dir . '/includes/fn/counter_handover.php';
 $line = function ($product_id, $quantity, $inventory = 1) { return array('product_id' => (string) $product_id, 'quantity' => (string) $quantity, 'inventory' => (string) $inventory); };
 $out = array('short' => array_keys(pg_counter_cart_labels(array($line(4, 2), $line(5, 2), $line(6, 2)), array(1, 1, 1), '2026-12-31')));
 $out['text'] = pg_counter_cart_labels(array($line(4, 2)), array(1), '2026-12-31')[4];
+$out['set'] = pg_counter_cart_labels(array($line(6, 2)), array(1), '2026-12-31')[6];
 $reads = 0;
 $out['enough'] = array(pg_counter_cart_labels(array($line(4, 1), $line(5, 9, 0)), array(1), '2026-12-31'), $reads);
 echo json_encode($out);
@@ -344,6 +345,7 @@ PHP
 	pg_assert_true(!isset($run['error']), (string) ($run['error'] ?? ''));
 	pg_assert_same(array(4, 6), $run['short'], 'the product and the set that holds it; not the plain back order');
 	pg_assert_contains('Pre-order, ships from', $run['text']);
+	pg_assert_contains('Pre-order, available from', $run['set'], 'a set nothing of which is shipped');
 	pg_assert_same(array(array(), 0), $run['enough'], 'a cart met from the shelf reads nothing');
 	pg_assert_contains('+= pg_counter_cart_labels($lines, $stocks, ', pg_test_function_text('includes/local_sale.php', 'local_sale_render_rows'));
 }

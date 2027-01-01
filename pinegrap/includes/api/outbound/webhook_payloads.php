@@ -373,7 +373,7 @@ function api_webhook_event_payloads() {
 
 		'order.return.refunded' => array(
 			'fields' => $return + array(
-				'amount'        => array('integer', 'The amount refunded, in minor units (cents).'),
+				'amount'        => array('integer', 'The amount refunded, in minor units (cents). No event follows when the payment service gives it back to the shop later: GET /orders with modified_since lists the order.'),
 				'refund_method' => array('string', 'How it went back: driver (the payment service), manual or credit (store credit).'),
 				'unclear'       => array('boolean', 'Always false: a refund without a clear answer from the payment service is announced once it is known to be paid.')
 			),

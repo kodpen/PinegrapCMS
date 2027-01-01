@@ -305,3 +305,23 @@ function test_api_orders_create_price_account()
 	pg_assert_false(strpos($code, 'ERP_STOREFRONT_ACCOUNT_PRICES'), 'the store\'s own setting is not asked');
 	pg_assert_true(strpos($code, '$rows = api_local_sale_priced_rows(') < strpos($code, '$lines = pg_local_order_lines($rows, '), 'priced before the totals and the rehearsal');
 }
+
+// Several pieces of a membership or a timed access add up for the sale's one
+// customer. The till says it on the cart line; a program reads it in warnings,
+// the rehearsal's too, with what nobody would be given.
+function test_api_orders_create_says_what_the_access_gives()
+{
+	$line = array('product_id' => 5, 'name' => 'M1', 'short_description' => 'Yearly fee', 'quantity' => 20, 'membership_renewal' => 365, 'grant_private_access' => 0, 'private_folder' => 0, 'private_days' => 0);
+	$folder = array('product_id' => 6, 'name' => 'F1', 'short_description' => '', 'quantity' => 3, 'membership_renewal' => 0, 'grant_private_access' => 1, 'private_folder' => 9, 'private_days' => 30);
+	$fees = 'Yearly fee: ' . lang(array('string' => '{var:1} × {var:2} days of membership, all for this one customer', 'vars' => array('20', '365')));
+	$days = 'F1: ' . lang(array('string' => '{var:1} × {var:2} days of access, all for this one customer', 'vars' => array('3', '30')));
+
+	pg_assert_same(array($fees, $days), api_local_sale_adds_up(7, 8, array($line, $folder)), 'a customer with an account');
+	pg_assert_same(array($fees), api_local_sale_adds_up(7, 0, array($line, $folder)), 'without an account the folder goes to nobody, which is said apart');
+	pg_assert_same(array(), api_local_sale_adds_up(0, 0, array($line, $folder)), 'a walk-in sale');
+	pg_assert_same(array(), api_local_sale_adds_up(7, 8, array(array('quantity' => 1) + $line)), 'one piece');
+
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
+	pg_assert_contains("'warnings' => array_merge(pg_local_order_rights_warnings(", $code, 'the rehearsal says what nobody would be given');
+	pg_assert_contains('$result[\'warnings\'] = array_merge($result[\'warnings\'], $adds_up);', $code, 'the sale says it too');
+}

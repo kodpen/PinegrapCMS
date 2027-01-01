@@ -80,7 +80,7 @@ function former_out($days, $ready_days, $now)
 				AND orders.status IN ('complete', 'exported') AND order_items.preorder_date >= '" . $since . "' LIMIT 1");
 }
 
-$pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT, preorder_limit INT)');
+$pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT, preorder_limit INT, shippable INT DEFAULT 1)');
 $pdo->exec('CREATE TABLE orders (id INT, status TEXT, order_date INT)');
 $pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, preorder_date TEXT)');
 
@@ -128,7 +128,7 @@ foreach (array(array(30, 30), array(60, 3), array(90, 90)) as $asks) {
 				foreach (array(365, $days) as $edge) {
 					foreach (array(-1, 0, 1) as $off) {
 						shop_empty();
-						$pdo->exec('INSERT INTO products VALUES (1, 0, 0, 0, ' . (($product_day === null) ? 'NULL' : "'" . $product_day . "'") . ', NULL)');
+						$pdo->exec('INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date, preorder_limit) VALUES (1, 0, 0, 0, ' . (($product_day === null) ? 'NULL' : "'" . $product_day . "'") . ', NULL)');
 						shop_order(1, $status, $now - $edge * 86400 + $off, $line_day);
 
 						$former = former_out($days, $ready_days, $now);
@@ -154,7 +154,7 @@ mt_srand(7);
 
 for ($shop = 0; $shop < 40; $shop++) {
 	shop_empty();
-	$pdo->exec('INSERT INTO products VALUES (1, 0, 0, 0, NULL, NULL)');
+	$pdo->exec('INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date, preorder_limit) VALUES (1, 0, 0, 0, NULL, NULL)');
 	$clock = $now;
 
 	for ($step = 1; $step <= 25; $step++) {
@@ -202,7 +202,7 @@ pg_preorder_out_lately(30, 90, $now + 61);
 $result['other days'] = count($asked);
 
 // A line sold on pre-order in the same request.
-$pdo->exec("INSERT INTO products VALUES (1, 0, 0, 1, '" . $at(-10) . "', NULL)");
+$pdo->exec("INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date, preorder_limit) VALUES (1, 0, 0, 1, '" . $at(-10) . "', NULL)");
 $result['sold'] = array(pg_preorder_line_store(shop_order(2, 'complete', $now - 100 * 86400, null), 1, $at(100)), count(pg_preorder_out_kept()));
 $pdo->exec('UPDATE products SET preorder = 0, preorder_date = NULL');
 $result['sold'][] = pg_preorder_out_lately(90, 90, $now);

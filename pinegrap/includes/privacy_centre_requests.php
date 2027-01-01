@@ -77,7 +77,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             }
 
             $_SESSION['pg_privacy_request_draft'] = $requests_draft;
-        } elseif (($requests_action === 'send') && !pg_privacy_request_people_same((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+        } elseif (($requests_action === 'send') && !pg_privacy_request_people_same((int) $requests_request['id'], pg_privacy_people_input($_POST), pg_privacy_erase_left_of_request((int) $requests_request['id']) !== null)) {
             // The ticks were changed after the records were shown: those of
             // the people ticked now are shown first.
             pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST));
@@ -88,7 +88,8 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $_SESSION['pg_privacy_request_draft'] = $requests_draft;
             $liveform->add_error(lang('The places ticked have changed. Look at the records and the answer, then send.'));
         } elseif ($requests_action === 'send') {
-            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST) + $requests_ticks);
+            $requests_left_out = 0;
+            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST) + $requests_ticks, false, $requests_left_out);
             $requests_errors = array(
                 'open'       => lang('This request is already closed.'),
                 'empty'      => lang('Write the answer.'),
@@ -113,7 +114,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
 
             if ($requests_sent === 'ok') {
                 unset($_SESSION['pg_privacy_request_people']);
-                $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
+                $liveform->add_notice(pg_privacy_request_sent_text((string) $requests_request['kind'], $requests_left_out));
             } else {
                 $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
             }

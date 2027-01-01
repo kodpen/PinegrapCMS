@@ -85,6 +85,21 @@ function test_subscription_answers_a_correction_the_next_order_leaves_out()
 	pg_assert_same(0, $left['no table'], 'before the upgrade');
 }
 
+// subscriptions.order_item_id has no index, order_id has one.
+function test_subscription_answers_ask_by_the_order_and_the_line()
+{
+	if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$asked = subscription_answers_test_run()['asked'];
+
+	pg_assert_same(1, count($asked['first']), 'the renewals are not asked about a line with a subscription of its own');
+	pg_assert_contains("(s.order_id = '102') AND (s.order_item_id = '202')", $asked['first'][0]);
+	pg_assert_same(2, count($asked['renewal']));
+	pg_assert_contains('(s.id IN (2))', $asked['renewal'][1], 'a renewal\'s subscription is named by its id');
+}
+
 function test_subscription_answers_differ_by_the_field_or_by_its_name()
 {
 	$now = array(

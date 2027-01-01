@@ -384,17 +384,17 @@ return array($ids, array_map("intval", array_column(db_items("SELECT id, chain_i
 function test_workspace_change_chain_apply_form_mail_mark()
 {
 	$ran = workspace_change_chain_apply_test_run('
-function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array()) { return array("visitor" => ((int) $page_id === 5), "staff" => 1, "campaigns" => false, "flow" => array(7 => "sure", 8 => "maybe")[(int) $page_id] ?? ""); }
+function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array()) { return array("visitor" => ((int) $page_id === 5), "staff" => 1, "campaigns" => false, "flow" => array(7 => "sure", 8 => "maybe")[(int) $page_id] ?? "", "fee_page" => ((int) $page_id === 9)); }
 foreach (array("page_id", "contact_id", "complete") as $column) { db("ALTER TABLE records ADD COLUMN " . $column . " INTEGER DEFAULT 0"); }
-db("INSERT INTO records (id, kind, title, page_id, complete) VALUES (30, \'form\', \'A\', 5, 0), (31, \'form\', \'A\', 5, 1), (32, \'form\', \'A\', 6, 0), (33, \'form\', \'A\', 7, 0), (34, \'form\', \'A\', 8, 0)");
+db("INSERT INTO records (id, kind, title, page_id, complete) VALUES (30, \'form\', \'A\', 5, 0), (31, \'form\', \'A\', 5, 1), (32, \'form\', \'A\', 6, 0), (33, \'form\', \'A\', 7, 0), (34, \'form\', \'A\', 8, 0), (35, \'form\', \'A\', 9, 0)");
 $marks = function ($id, $complete) {
 	$row = array("record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => 0, "to" => $complete))));
 	return array_column(ws_change_chain_marks($row, ws_change_types() + array("form" => array())), "key");
 };
-return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, true), $marks(33, true), $marks(34, true));');
+return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, true), $marks(33, true), $marks(34, true), $marks(35, true));');
 
 	if ($ran !== null) {
-		pg_assert_same(array(array('mail'), array(), array(), array(), array('mail'), array()), $ran['out'], 'a flow that mails at every run is named, one that may is not');
+		pg_assert_same(array(array('mail'), array(), array(), array(), array('mail'), array(), array('mail')), $ran['out'], 'a flow that mails at every run is named, one that may is not; so is the e-mail of the fee\'s product');
 	}
 }
 

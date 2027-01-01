@@ -88,8 +88,9 @@ function test_preorder_limit_ends_with_the_preorder()
 // Before the upgrade a reader gets the names it got before.
 function test_preorder_limit_select()
 {
-	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true, false, false));
-	pg_assert_same(', p.preorder, p.preorder_date, p.preorder_limit, p.id AS preorder_product_id', pg_preorder_select_sql('p', true, false, true));
+	$ships = ', ' . pg_preorder_ships_sql('p', false) . ' AS preorder_ships';
+	pg_assert_same(', p.preorder, p.preorder_date' . $ships, pg_preorder_select_sql('p', true, false, false));
+	pg_assert_same(', p.preorder, p.preorder_date' . $ships . ', p.preorder_limit, p.id AS preorder_product_id', pg_preorder_select_sql('p', true, false, true));
 }
 
 // Sold: lines of placed orders that keep their pre-order date, less what

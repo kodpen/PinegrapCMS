@@ -65,10 +65,11 @@ function test_product_preorder_ready_probe()
 
 function test_product_preorder_select_sql()
 {
-	pg_assert_same(', products.preorder, products.preorder_date', pg_preorder_select_sql('products', true));
-	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true));
+	$ships = function ($table) { return ', ' . pg_preorder_ships_sql($table) . ' AS preorder_ships'; };
+	pg_assert_same(', products.preorder, products.preorder_date' . $ships('products'), pg_preorder_select_sql('products', true));
+	pg_assert_same(', p.preorder, p.preorder_date' . $ships('p'), pg_preorder_select_sql('p', true));
 	pg_assert_same(', 0 AS preorder, NULL AS preorder_date', pg_preorder_select_sql('products', false), 'before the upgrade');
-	pg_assert_same(', x.preorder, x.preorder_date', pg_preorder_select_sql("x'; --", true), 'only a name');
+	pg_assert_same(', x.preorder, x.preorder_date' . $ships('x'), pg_preorder_select_sql("x'; --", true), 'only a name');
 }
 
 function test_product_preorder_date_parse()
@@ -129,7 +130,7 @@ function test_product_preorder_active()
 function test_product_preorder_tokens_and_label()
 {
 	$today = '2026-11-02';
-	$row = array('preorder' => '1', 'preorder_date' => '2026-12-01', 'inventory' => '0');
+	$row = array('preorder' => '1', 'preorder_date' => '2026-12-01', 'preorder_ships' => '1', 'inventory' => '0');
 
 	$tokens = pg_preorder_tokens($row, $today);
 	pg_assert_same('1', $tokens['__preorder']);
@@ -222,7 +223,7 @@ function test_product_preorder_readers()
 function test_product_preorder_variant_fields()
 {
 	$today = '2026-12-04';
-	$row = array('preorder' => '1', 'preorder_date' => '2027-01-15', 'inventory' => '1', 'inventory_quantity' => '0');
+	$row = array('preorder' => '1', 'preorder_date' => '2027-01-15', 'preorder_ships' => '1', 'inventory' => '1', 'inventory_quantity' => '0');
 	$fields = pg_preorder_variant_fields($row, $today);
 
 	pg_assert_same(array('preorder', 'preorder_date', 'preorder_label'), array_keys($fields));

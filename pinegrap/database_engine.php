@@ -377,6 +377,11 @@ $engine_candidates = array_flip(pg_db_optimize_candidates($engine_catalog, $engi
 // wait.
 $engine_running = pg_db_running_statement('');
 
+// A conversion the server finished after its request had gone.
+if ($engine_running === null) {
+    pg_innodb_marker_settle();
+}
+
 // A conversion marker with nothing running behind it: an attempt that never
 // finished.
 $engine_marker = @json_decode((string) @file_get_contents(pg_innodb_temp_marker()), true);

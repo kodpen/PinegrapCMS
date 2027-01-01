@@ -155,6 +155,88 @@ function pg_typed_fee_payer($answers)
 }
 
 /**
+ * The answers of a record the payer is read from.
+ *
+ * @param int   $record_id forms.id
+ * @param array $given     field id => the value about to be saved, over the
+ *                         stored one
+ * @return array rows: form_field_id, contact_field, type, data
+ */
+function pg_typed_fee_answers($record_id, array $given = array())
+{
+    $rows = (array) db_items(
+        "SELECT form_data.form_field_id, form_fields.contact_field, form_fields.type, form_data.data
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.form_id = '" . (int) $record_id . "'
+        ORDER BY form_fields.sort_order, form_data.id");
+
+    return $given ? pg_typed_fee_answers_given($rows, (array) db_items(
+        "SELECT form_fields.id, form_fields.contact_field, form_fields.type
+        FROM form_fields
+        INNER JOIN forms ON forms.page_id = form_fields.page_id
+        WHERE forms.id = '" . (int) $record_id . "'
+        ORDER BY form_fields.sort_order, form_fields.id"), $given) : $rows;
+}
+
+/**
+ * The rows pg_typed_fee_answers() reads once $given is saved: a value takes
+ * the place of its field's first row, or is a row of its own. Pure.
+ *
+ * @param array $rows   form_field_id, contact_field, type, data
+ * @param array $fields the form's fields in their order: id, contact_field, type
+ * @param array $given  field id => value, a list for a choice of several
+ * @return array rows
+ */
+function pg_typed_fee_answers_given(array $rows, array $fields, array $given)
+{
+    $stored = array();
+    $out = array();
+
+    foreach ($rows as $row) {
+        $stored[(int) $row['form_field_id']][] = $row;
+    }
+
+    foreach ($fields as $field) {
+        $id = (int) $field['id'];
+        $own = $stored[$id] ?? array();
+
+        if (isset($given[$id])) {
+            $new = array();
+
+            foreach ((array) $given[$id] as $value) {
+                $new[] = array('form_field_id' => $id, 'contact_field' => $field['contact_field'], 'type' => $field['type'], 'data' => (string) $value);
+            }
+
+            $own = is_array($given[$id]) ? $new : array_merge($new, array_slice($own, 1));
+        }
+
+        $out = array_merge($out, $own);
+    }
+
+    return $out;
+}
+
+/**
+ * Whether the fee order pg_typed_fee_write() would write for a record
+ * e-mails its payer the page of the fee's product, as
+ * pg_order_complete_line_email_page() sends it when the order is completed,
+ * before the money is recorded. Nothing is written or logged.
+ *
+ * @param int   $record_id forms.id
+ * @param array $fee       an accepted fee that is owed
+ * @param array $given     as pg_typed_fee_answers()
+ * @return bool
+ */
+function pg_typed_fee_mails_page($record_id, array $fee, array $given = array())
+{
+    $page_id = (int) db_value("SELECT email_page FROM products WHERE id = '" . (int) ($fee['product_id'] ?? 0) . "' LIMIT 1");
+
+    return ($page_id > 0) && (trim((string) pg_typed_fee_payer(pg_typed_fee_answers($record_id, $given))['email_address']) !== '')
+        && pg_order_mail_page_kept($page_id);
+}
+
+/**
  * What the fee order of a typed submission is completed with. Pure. The
  * order holds nothing the payer accepted, so no legal document is kept, and
  * it opens no account; the receipt goes only when asked for.
@@ -206,12 +288,7 @@ function pg_typed_fee_completion($order, $charged, $lines, $user, $receipt, $now
 function pg_typed_fee_write($record_id, $fee, $user, $receipt)
 {
     $record_id = (int) $record_id;
-    $answers = db_items(
-        "SELECT form_fields.contact_field, form_fields.type, form_data.data
-        FROM form_data
-        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
-        WHERE form_data.form_id = '" . $record_id . "'
-        ORDER BY form_fields.sort_order, form_data.id");
+    $answers = pg_typed_fee_answers($record_id);
 
     // No user: the order would stand among the member of staff's own.
     $order_id = pg_form_payment_order_write($record_id, $fee, pg_form_payment_contact(pg_typed_fee_payer($answers), '', 0));
