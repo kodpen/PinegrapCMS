@@ -23,7 +23,7 @@ module: privacy_old_numbers
 - A number never given again, or held twice by the same person: no warning.
 
 ## What about a shared address?
-- The deleted contact's name counts when the names on the address are counted: another name asks "Who is meant?"; a merged contact is no second person.
+- The deleted contact's name counts when the names on the address are counted: another name asks "Who is meant?". Merged ones: `merged-contact-followed.md`.
 - The old number's records stand with those that carry only the address, never ticked by itself.
 - A retention rule or a job cannot ask: on a shared address it takes nothing from the old number.
 
@@ -37,7 +37,7 @@ module: privacy_old_numbers
 - Today's holder, 200,000 contacts and 620,000 lines: 238 ms before the check of the number, 245 ms with it; 340 ms for a number given again. (confirmed 1, 2026-12-30)
 
 ## What does the API's customer delete leave?
-- Forms, the order's copy, site chats and the audit line. Personal data erasure finishes a request.
+- Forms, the order's copy, site chats, the audit line. Personal data erasure takes them.
 
 Pinned by `tests/privacy_old_numbers_test.php`.
 

@@ -105,12 +105,30 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has() { return true; }
 function pg_encryption_key_own() { return 'key'; }
 function pg_payment_order_lock_name($order_id) { return "'cart'"; }
-function pg_order_under_payment($order_id, $io) { return S::$says['payment'] ?? 'free'; }
+function pg_order_under_payment($order_id, $io, $ask_again = false)
+{
+	if ((S::$says['payment'] ?? '') !== 'paid') {
+		return S::$says['payment'] ?? 'free';
+	}
+
+	// A payment found taken: without a stand-in the site's own completion.
+	S::$steps[] = $ask_again ? 'service asked' : 'kept answer';
+
+	if (isset($io['complete'])) {
+		return ($io['complete'](array('id' => $order_id), array(), 'stripe')['status'] === 'completed') ? 'taken' : 'open';
+	}
+
+	S::$pdo->exec("UPDATE orders SET status = 'complete', order_number = 1001 WHERE id = " . (int) $order_id);
+
+	return 'taken';
+}
+function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0) { return 'paid for'; }
+function api_storefront_checkout_unsupported($order_id) { return S::$says['gift card line'] ?? array(); }
 function pg_buyer($set = null) { return array('id' => 0); }
 function pg_market_cart_place($set) {}
 
 // The checkout, as storefront_checkout.php answers it.
-function api_storefront_checkout_open() { return api_storefront_cart_open(); }
+function api_storefront_checkout_open($places = false) { return api_storefront_cart_open(true, $places); }
 function api_storefront_checkout_row($order_id) { return array('billing_email_address' => 'a@example.com'); }
 function api_storefront_checkout_started($order) { return true; }
 function api_storefront_checkout_state($order_id, $messages = array(), $credit = true)
@@ -186,6 +204,8 @@ function pg_stock_hold_release_left($order_id) { said('hold freed'); }
 function update_order_item_prices() { said('priced'); }
 function apply_offers_to_cart() {}
 function pg_order_placing_contact($order_id, $user_id, $contact_id, $opt_in) { said('contact, ' . json_encode($opt_in)); }
+function pg_order_preview_billing_asked($order_id) { return S::$says['asked'] ?? array(); }
+function pg_order_preview_billing_from_recipient($order_id) { said('address of the recipient'); }
 function pg_market_cart_seal($order_id) { said('sealed'); }
 function pg_order_placing_acceptance($order_id, $accepted, $address) { return implode(',', $accepted) . ' ' . $address; }
 function pg_order_placing_complete($order_id, $totals, $method, $acceptance, $address)
@@ -209,7 +229,7 @@ foreach (array('storefront_cart', 'resources/storefront_pay_fields', 'resources/
 function fresh(array $says = array())
 {
 	S::$pdo = pg_test_sqlite();
-	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT DEFAULT 0, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0)");
+	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT DEFAULT 0, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0, transaction_id TEXT)");
 	S::$pdo->exec("INSERT INTO orders (id, reference_code) VALUES (1, 'AAA')");
 	S::$steps = array();
 	S::$says = $says;
@@ -241,6 +261,8 @@ $out = array(
 	'answered'        => asked(array(), array('opt_in' => true, 'accepted_documents' => array('contract', 'preinfo', 'kvkk', 'x'), 'use_store_credit' => false)),
 	'nothing due'     => asked(array('total' => 0), array('total' => 0, 'method' => 'PayPal Checkout')),
 	'card fell short' => asked(array('total' => 0, 'short' => '5'), array('total' => 0)),
+	'address not asked' => asked(array('asked' => array('billing_email_address'))),
+	'address asked'   => asked(array('asked' => array('billing_email_address', 'billing_country'))),
 	'no documents'    => asked(array('documents' => false), array('accepted_documents' => array())),
 );
 
@@ -285,6 +307,16 @@ $out['two at once'][] = sent();
 $out['two at once'][] = count(preg_grep('/^placed/', S::$steps));
 fresh();
 $out['one after the other'] = array(sent(), sent(), count(preg_grep('/^placed/', S::$steps)));
+
+// A first confirm whose charge got no answer had taken the money.
+$out['paid before'] = asked(array('payment' => 'paid'));
+$out['paid before, rehearsed'] = (function () {
+	fresh(array('payment' => 'paid'));
+	S::$dry = true;
+
+	return array(sent(), S::$pdo->query('SELECT status FROM orders')->fetchColumn());
+})();
+$out['paid before, a gift card line'] = asked(array('payment' => 'paid', 'gift card line' => array('line')));
 
 // The write found the order taken: nothing is placed twice.
 $out['taken at the write'] = asked(array('complete' => array('status' => 'nothing')));

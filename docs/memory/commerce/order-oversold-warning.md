@@ -20,7 +20,7 @@ module: stock_sales
 - Words: "Sold beyond stock #<number>", text "Products short of stock: n"; the push sentence "An order took more units than the stock held."; opens `view_order.php`.
 
 ## What does the order screen show?
-- Under a line whose `stock_taken` is recorded and below its quantity, of a product that tracks stock (both line queries read `products.inventory AS stock_tracked`), back order lines too: "Taken from stock" "a of b" (`pg_order_view_stock_taken_fact()`, `includes/fn/order_view.php`). A bundle line's own row keeps NULL, so its components' shortfall shows only on the bell.
+- Under a line whose `stock_taken` is recorded and below the units it still needs (`order-refund-stock.md`), of a product that tracks stock (both line queries read `products.inventory AS stock_tracked`), back order lines too: "Taken from stock" "a of b" (`pg_order_view_stock_taken_fact()`, `includes/fn/order_view.php`). A bundle line's own row keeps NULL; its components' shortfall stands in "Contents".
 
 ## What does it not do?
 - No money moves; nothing is cancelled, refunded or held by the software.

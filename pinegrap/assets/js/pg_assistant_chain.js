@@ -629,13 +629,17 @@
         });
     }
 
-    // The money the press gives back is named, and where it goes, first.
+    // The money the press gives back is named, and where it goes, first. A
+    // line can hold only beside another step, or only without it.
     function askMoney(one, steps) {
         var words = one.data.words;
+        var runs = function (position) {
+            return steps.some(function (step) { return step.position === position; });
+        };
         var going = one.data.chain.money.filter(function (money) {
-            return steps.some(function (step) { return step.position === money.position; });
+            return runs(money.position) && (!money.with || runs(money.with)) && (!money.instead || !runs(money.instead));
         }).map(function (money) {
-            return money.position + ". " + money.amount + " – " + money.where;
+            return money.position + ". " + (money.amount ? money.amount + " – " : "") + money.where;
         }).join(" ");
 
         if (!going) {

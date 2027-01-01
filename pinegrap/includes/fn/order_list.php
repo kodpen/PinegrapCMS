@@ -1098,6 +1098,42 @@ function pg_order_line_units_left_sql($line, $notes = null, $returns = null)
 }
 
 /**
+ * The condition that a row of a line took all the units it still needs of the
+ * stock: those refunded before they were sent, as pg_units_to_send() counts
+ * them, are not needed. The refunds stand first in a comparison, as in
+ * pg_order_line_units_left_sql(), and nothing is subtracted from an unsigned
+ * column.
+ *
+ * @param string    $line    the order_items row's alias in the query
+ * @param string    $taken   the units the row took, never NULL
+ * @param string    $asked   the units it asked for
+ * @param string    $each    its units in one unit of the line
+ * @param bool|null $notes   order_refunds.notes exists; null asks the schema
+ * @param bool|string|null $returns pg_order_returns_known()
+ * @return string '' when nothing records a refund of a line
+ */
+function pg_order_line_has_rest_sql($line, $taken, $asked, $each = '1', $notes = null, $returns = null)
+{
+    $notes = ($notes === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $notes;
+    $returns = pg_order_returns_known($returns);
+    $rest = $taken . " >= " . $asked;
+
+    if (!$returns) {
+        return $notes ? pg_order_line_refunded_sql($line) . " * " . $each . " + " . $rest : '';
+    }
+
+    $back = pg_order_line_returned_sql($line);
+    $kept = ($returns === 'unsent') ? pg_order_line_returned_sql($line, 'unsent') : '0';
+    $apart = ($returns === 'unsent') ? pg_order_line_returned_sql($line, 'apart') . " * " . $each . " + " : '';
+
+    // A returned unit had been sent, as far as so many were.
+    $rest .= " + " . $each . " * LEAST(" . $back . " - " . $kept . ", " . $line . ".shipped_quantity)";
+
+    return ($notes ? pg_order_line_refunded_sql($line) . " * " . $each . " + " . $apart . $rest . " OR " : '')
+        . $back . " * " . $each . " + " . $rest;
+}
+
+/**
  * The units of the line l its refunds gave back, by returns and by lines on
  * the order screen, a unit both name once: pg_credit_points_units_taken() in
  * SQL, without its cap at the line's quantity.

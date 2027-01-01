@@ -134,6 +134,10 @@ function get_order_preview_content($properties) {
             $vat_form->add_notice(h($vat_notice));
         }
 
+        if ($billing_asked) {
+            pg_order_preview_billing_exempt((int) $order_id);
+        }
+
         update_order_item_taxes();
     }
 

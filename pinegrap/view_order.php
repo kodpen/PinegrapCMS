@@ -996,6 +996,11 @@ if (!$_POST) {
     $ship_mark_address = pg_order_ship_mail_address(array('id' => $id, 'contact_id' => $contact_id, 'billing_email_address' => $billing_email_address));
     $unshipped_ships = false;
 
+    // What of every line was sent, refunded before that and is still to send,
+    // read once for the addresses and for the lines without one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $order_units = pg_orders_units_to_send(array($id))[(int) $id] ?? array();
+
     if ($ship_to_exists == true) {
         // get all custom shipping form data for this order
         $query =
@@ -1047,10 +1052,8 @@ if (!$_POST) {
         $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
 
         // What every address below asks of the whole order, read once.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
-        $order_units = $ship_to_exists ? (pg_orders_units_to_send(array($id))[(int) $id] ?? array()) : array();
         $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
@@ -1860,8 +1863,8 @@ if (!$_POST) {
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
+                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                         pg_order_view_line_places($id, $order_item_id),
                         pg_order_made_forms_line($id, $order_item_id, $user),
                         isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -2171,8 +2174,8 @@ if (!$_POST) {
                 'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? '')))),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
-                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned']),
+                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked'], $order_item['stock_returned'], $order_units[(int) $order_item_id]['refunded'] ?? 0),
                     pg_order_view_line_places($id, $order_item_id),
                     pg_order_made_forms_line($id, $order_item_id, $user),
                     isset($access_waiting[(int) $order_item_id]) ? pg_order_view_line_meta_part(h(lang('Access')), h(lang('When the payment arrives'))) : '',
@@ -2307,8 +2310,7 @@ if (!$_POST) {
     $output_payment_unanswered = pg_payment_unanswered_panel($head_order, get_token_field(), (string) ($_GET['send_to'] ?? ''));
 
     // A counter sale no payment service took money for: given from the till by
-    // hand, chosen by lines, and recorded. Without the ERP no line can be
-    // chosen, and the window says so.
+    // hand, chosen by lines, and recorded.
     $refund_till = (!$refund_offered && !$refund_attempt_waits) ? pg_order_refund_till_offer($head_order, $user) : null;
 
     if ($refund_till !== null) {
@@ -2316,9 +2318,7 @@ if (!$_POST) {
         $refund_remaining_cents = $refund_till['remaining'];
     }
 
-    $refund_no_lines = (!$refund_offered && !$refund_attempt_waits) ? pg_order_refund_till_no_lines_dialog($head_order, $user) : '';
-
-    if ($refund_offered || ($refund_no_lines !== '')) {
+    if ($refund_offered) {
         $output_refund_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="dialog" data-bs-target="#payment-refund-modal"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . lang('Refund') . '</button>';
     }
 
@@ -2339,7 +2339,7 @@ if (!$_POST) {
 
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
-    $output_payment_refund_modal = $refund_no_lines;
+    $output_payment_refund_modal = '';
     if ($refund_offered && ($refund_till === null) && ($refund_offer['driver'] === '')) {
         $output_payment_refund_modal = pg_payment_provider_elsewhere_dialog($head_order, ((int) $user['role'] <= 2)
             ? pg_payment_gateway_connections_url(pg_payment_provider_page(pg_payment_provider_known($head_order))) : '');
@@ -2391,16 +2391,30 @@ if (!$_POST) {
 
         // What the modal asks for: an amount, or - with the ERP - the lines
         // and quantities that came back, the amount worked out from them.
+        // With the ERP off the lines stand over the amount, for who wants them.
         $output_payment_refund_body = '
                                     <label class="form-label fw-semibold" for="payment_refund_amount">' . lang('Refund Amount') . ' (' . lang('max') . ': ' . $refund_remaining_formatted . ')</label>
                                     <label class="form-control form-adorn">
                                         <span class="form-adorn-text" aria-hidden="true">' . (($order_money['symbol'] !== '') ? $order_money['symbol'] : h($charged_code)) . '</span>
                                         <input type="text" inputmode="decimal" autocomplete="off" class="form-ghost' . ($liveform->check_field_error('refund_amount') ? ' is-invalid' : '') . '" id="payment_refund_amount" name="refund_amount" value="' . $refund_remaining_value . '" required>
                                     </label>
-                                    <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
+                                    <p class="form-text fg-secondary mt-3">' . (($refund_till !== null) ? h(lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.') . ' ' . lang('This only records that you processed the refund; it does not move any money.')) : lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service)))) . '</p>';
 
         $erp_refund_dialog = '';
-        if ($refund_till !== null) {
+        $refund_free_source = null;
+        if (!pg_order_refund_erp_on()) {
+            $refund_free_source = ($refund_till !== null) ? $refund_till['source'] : pg_order_refund_source($id, $user);
+
+            if ($refund_till !== null) {
+                $output_payment_refund_body .= '<input type="hidden" name="refund_till" value="1"><input type="hidden" name="given_was" value="' . h(pg_order_refund_till_given($refund_till['source'])) . '" autocomplete="off">';
+            }
+
+            if (!is_array($refund_free_source) || !array_filter($refund_free_source['lines'], 'pg_order_refund_line_open')) {
+                $refund_free_source = null;
+            }
+        } elseif ($refund_till !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             $erp_refund_dialog = erp_order_refund_dialog($refund_till['source'], $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code, true)
                 . '<input type="hidden" name="refund_till" value="1"><input type="hidden" name="given_was" value="' . h(pg_order_refund_till_given($refund_till['source'])) . '" autocomplete="off">'
                 . (($refund_till['remaining'] > 0) ? '<p class="small fg-secondary mt-3 mb-0">' . h(lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.') . ' ' . lang('This only records that you processed the refund; it does not move any money.')) . '</p>' : '');
@@ -2418,11 +2432,20 @@ if (!$_POST) {
         // An amount names no line, so what the lines gave stays; what was
         // spent from a gift card stays spent whichever amount goes back.
         $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
-        $output_payment_refund_body = ($erp_refund_dialog !== '')
-            ? $erp_refund_dialog
-            : $output_payment_refund_body . (($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '');
+        $output_refund_sum_texts = ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
         foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
-            $output_payment_refund_body .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
+            $output_refund_sum_texts .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
+        }
+        if ($erp_refund_dialog !== '') {
+            $output_payment_refund_body = $erp_refund_dialog;
+        } elseif ($refund_free_source !== null) {
+            // What was typed stays over the lines' figure only where the
+            // amount was not what was refused.
+            $output_payment_refund_body = pg_order_refund_lines_body($head_order, $refund_free_source, $output_payment_refund_body,
+                pg_money_box($refund_remaining_cents, pg_order_amount_currency($head_order, BASE_CURRENCY_CODE)), $output_refund_sum_texts, $refund_till !== null,
+                ($refund_reopen && $refund_typed_quantities && !$liveform->check_field_error('refund_amount')) ? (string) $liveform->get_field_value('refund_amount') : '');
+        } else {
+            $output_payment_refund_body .= $output_refund_sum_texts;
         }
 
         $output_payment_refund_modal =
@@ -2447,8 +2470,8 @@ if (!$_POST) {
                             </div>
                             <div class="dialog-footer">
                                 <p class="small fg-secondary me-auto mb-0" id="payment-refund-status" role="status" aria-live="polite"></p>
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_payment_refund" value="refund" class="btn btn-solid theme-primary">' . (($refund_till !== null) ? lang('Record the refund') : lang('Confirm Refund')) . '</button>
+                                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
+                                <button type="submit" name="submit_payment_refund" value="refund" class="pg-button pg-button-fill">' . (($refund_till !== null) ? lang('Record the refund') : lang('Confirm Refund')) . '</button>
                             </div>
                     </form>
             </dialog>
@@ -2705,6 +2728,18 @@ if (!$_POST) {
         $cancel_payment_plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(pg_order_money_asked($head_order), $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order), pg_order_cancel_received($head_order)), $exchanged_away_cents);
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
+        // As the cancelled order's screen will name the money: less what a
+        // till paid back, and a counter sale's when its card asks for it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+        $cancel_counter_note = ($counter_payment === null) ? null : pg_order_view_counter_payment(array(
+            'erp' => $counter_erp,
+            'receipts' => $counter_receipts,
+            'total' => $total_cents,
+            'cancelled' => true,
+            'paid_now' => ((int) $order_paid_at > 0),
+        ) + pg_order_view_counter_back($order_refund_status, $refunded_amount_cents, $refund_credit_owed, $order_cents))['note'];
+        $cancel_payment_plan = pg_order_cancel_box_payment($cancel_payment_plan, $refund_credit_owed, $cancel_counter_note !== null);
+
         // What the cancel does to this order, a line only where it applies
         // (pg_order_cancel_effects()), read from the rows
         // process_order_cancellation() changes.
@@ -2734,10 +2769,10 @@ if (!$_POST) {
         // as store credit, on the same terms as there. A voided payment
         // leaves no refund to mark, so the box does not name it then.
         $cancel_credit_offer = '';
-        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void')
-            && (pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
+        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void') && ($refund_credit_owed['total'] > 0)
+            && (pg_credit_refund_card_base((int) $refund_credit_owed['total'], (int) $refund_credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
             && pg_credit_refund_possible($order_customer_id)) {
-            $cancel_credit_offer = $order_cents($refund_owed['total']);
+            $cancel_credit_offer = $order_cents($refund_credit_owed['total']);
         }
 
         // The bought labels whose parcels are still here: the cancel leaves
@@ -2776,13 +2811,27 @@ if (!$_POST) {
         $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),
             $order_amount($cancel_payment_plan['refunded'] / 100), $order_amount($cancel_payment_plan['remaining'] / 100));
 
-        // The membership days its lines sold, by the plan the cancel follows.
+        // The folders and the membership days its lines sold, by the plans the
+        // cancel follows.
+        $cancel_rights = pg_order_cancel_folder_effects(
+            pg_order_folder_access_back(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id),
+            function ($folder) {
+                return h((string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder . "'"));
+            },
+            function ($date) {
+                return h(prepare_form_data_for_output($date, 'date'));
+            },
+            date('Y-m-d'));
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
         $cancel_membership = pg_order_membership_back($cancel_order_id);
-        $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, pg_order_membership_cancel_effect(
+        $cancel_rights[] = pg_order_membership_cancel_effect(
             $cancel_membership['action'],
             ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['end'], 'date')) : '',
-            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : ''));
+            ($cancel_membership['action'] === 'update') ? h(prepare_form_data_for_output($cancel_membership['expiration_date'], 'date')) : '');
+
+        foreach ($cancel_rights as $cancel_right) {
+            $cancel_effects = pg_order_membership_cancel_effects_with($cancel_effects, $cancel_right);
+        }
 
         $cancel_payment_note = '';
         foreach ($cancel_effects as $cancel_effect) {
@@ -3662,17 +3711,22 @@ if (!$_POST) {
         // The checks, the call to the payment service and what follows it are
         // shared with the Site API (includes/fn/order_refund.php). With the
         // ERP on the refund is chosen by line and quantity, and its amount is
-        // worked out there, never taken from the page.
-        // A counter sale's money given from the till is always chosen by line;
-        // whether this order and this person may is asked there too.
+        // worked out there, never taken from the page; a counter sale's money
+        // given from the till is always chosen by line then. With the ERP off
+        // the lines are optional and the amount is the one typed, checked
+        // against them. Whether this order and this person may is asked there.
         $refund_from_till = ((string) $liveform->get_field_value('refund_till') === '1');
-        $refund_by_lines = $refund_from_till || (($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user));
+        $refund_lines_free = !pg_order_refund_erp_on();
+        $refund_by_lines = $refund_lines_free
+            ? (bool) pg_order_refund_lines_chosen($_POST['refund_qty'] ?? null)
+            : ($refund_from_till || (($liveform->get_field_value('refund_mode') == 'lines') && pg_order_refund_by_lines($user)));
+        $refund_typed_counts = !$refund_by_lines || $refund_lines_free;
         $refund_ask = array(
             'till'            => $refund_from_till,
             'given_was'       => $_POST['given_was'] ?? null,
-            'cents'           => (!$refund_by_lines && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
+            'cents'           => ($refund_typed_counts && is_numeric($typed_refund_amount)) ? (int) round((float) $typed_refund_amount * 100) : null,
             // As it was typed: a third decimal is gone from the cents.
-            'typed'           => $refund_by_lines ? null : $liveform->get_field_value('refund_amount'),
+            'typed'           => !$refund_typed_counts ? null : $liveform->get_field_value('refund_amount'),
             'quantities'      => $refund_by_lines ? ((isset($_POST['refund_qty']) && is_array($_POST['refund_qty'])) ? $_POST['refund_qty'] : array()) : null,
             'user'            => $user,
             'refunded_was'    => $_POST['refunded_was'] ?? null,

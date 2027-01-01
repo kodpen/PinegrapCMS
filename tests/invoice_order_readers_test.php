@@ -37,6 +37,7 @@ function invoice_order_readers_test_allowed()
 		'includes/erp/held_money.php erp_held_money_paid_credits' => $own,
 		'includes/erp/mail.php erp_mail_invoice' => $own,
 		'includes/erp/mail.php erp_mail_invoice_lang' => $own,
+		'includes/erp/notify.php erp_overdue_shared_returns' => 'the order of a return\'s line',
 		'includes/erp/profit_goods_lost.php erp_profit_goods_lost_sales' => $own,
 		'includes/erp/refund_cover.php erp_order_returned_own' => $own,
 		'includes/erp/refund_elsewhere.php erp_refund_elsewhere_notes' => $own,

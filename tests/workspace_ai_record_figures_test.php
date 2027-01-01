@@ -147,3 +147,24 @@ function test_workspace_ai_record_figures_said_on_every_way()
 	pg_assert_contains('ws_ai_record_noted($present, $type, $id, array())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'));
 	pg_assert_contains('ws_digest_ai_is_request($row)', pg_test_function_source('ws_ai_record_reads'));
 }
+
+// A void and "Mark refund as processed" write no amount: the assistant read
+// "refunded 0.00" of an order whose screens say Refunded.
+function test_workspace_ai_record_figures_a_refund_without_an_amount()
+{
+	$order = array('total' => 12100, 'refunded_amount' => 0, 'refund_status' => 'refunded');
+	$told = workspace_ai_record_figures_of($order);
+
+	pg_assert_false(array_key_exists('refunded_amount', $told), 'no amount is told');
+	pg_assert_false(array_key_exists('refunded_amount_minor', $told), 'nor in hundredths');
+	pg_assert_contains('refunded in full', $told['refund'] ?? '');
+
+	$told = workspace_ai_record_figures_of(array('refunded_amount' => 12100) + $order);
+	pg_assert_same('121.00 BASE', $told['refunded_amount'], 'an amount that was written is told');
+	pg_assert_false(array_key_exists('refund', $told));
+
+	$told = workspace_ai_record_figures_of(array('refund_status' => 'manual_required') + $order);
+	pg_assert_same('0.00 BASE', $told['refunded_amount'], 'nothing has gone back yet');
+
+	pg_assert_contains("refund_status", pg_test_function_source('ws_ai_money_record'), 'the state is read with the amounts');
+}

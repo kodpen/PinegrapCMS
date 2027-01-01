@@ -47,7 +47,7 @@ class db { public static $con = null; }
 
 function pg_schema_has($table, $column = null)
 {
-	return !in_array($table, array('order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
+	return !in_array($table, array('erp_invoice_items', 'order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
 		&& !in_array($column, array('saved_for_later', 'stock_location_id', 'product_title', 'exchange_order_id', 'return_paid', 'follows_kind', 'title'), true);
 }
 
@@ -90,8 +90,8 @@ function db_value($sql) { $row = db_item($sql); return $row ? (string) reset($ro
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
 // What these stories do not ask about.
-function pg_payment_call($driver, $call, $with) { S::$asked++; return array('success' => true); }
-function pg_payment_refund_driver($order) { return ''; }
+function pg_payment_call($driver, $call, $with) { S::$asked++; return array('success' => true, 'unclear' => false, 'error' => '', 'refund_reference' => 're_' . $with[1], 'log' => array()); }
+function pg_payment_refund_driver($order) { return ERP_ENABLED ? '' : (string) ($order['payment_driver'] ?? ''); }
 function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_payment_refund_locks_take($names, $wait) { return true; }
 function pg_payment_refund_locks_release($names) {}
@@ -142,7 +142,7 @@ eval('function pg_schema_has($table, $column = null) { return \\PgTill\\pg_schem
 // first, and that one stays.
 foreach (array('fn/order_currency', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
 	'fn/units_to_send', 'fn/store_credit_points', 'fn/order_line_title', 'fn/order_follow_counts', 'fn/return_tickets', 'fn/pack_line_state', 'fn/order_proofs', 'fn/counter_handover', 'fn/stock_waiting', 'fn/stock_put_back_note',
-	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund',
+	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund_lines', 'fn/order_refund',
 	'erp/money', 'erp/returns', 'erp/document', 'erp/order_line_event', 'erp/order_bridge', 'erp/order_refund', 'erp/refund_cover') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/' . $module . '.php';
 	$source = is_file($path) ? str_replace("\r\n", "\n", (string) file_get_contents($path)) : '<?php';
@@ -163,7 +163,7 @@ foreach (array(
 	'fn/pick_waves' => array('pg_pick_location_of'),
 	'local_sale' => array('local_sale_erp_on', 'local_sale_can_erp', 'local_sale_can_cash'),
 	'fn/cash_on_delivery' => array('pg_order_erp_received_ready'),
-	'erp/invoice_orders' => array('erp_invoice_line_orders_ready', 'erp_sales_invoices_of_order'),
+	'erp/invoice_orders' => array('erp_invoice_line_orders_ready', 'erp_sales_invoices_of_order', 'erp_invoice_line_order_sql'),
 	'fn/ecommerce' => array('pg_order_item_active_sql', 'pg_order_line_charged_today'),
 	'fn/tax_inside' => array('pg_line_amount_without_tax', 'pg_tax_inside_by_rate'),
 	'erp/on_behalf' => array('erp_on_behalf_marked'),
@@ -178,7 +178,7 @@ foreach (array(
 }
 
 // Named as a callback, a function is looked for outside every namespace.
-foreach (array('erp_quantity_round') as $name) {
+foreach (array('erp_quantity_round', 'pg_order_refund_line_open') as $name) {
 	eval('function ' . $name . '(...$given) { return \\PgTill\\' . $name . '(...$given); }');
 }
 
@@ -205,6 +205,7 @@ foreach (array(
 	'CREATE TABLE product_bundle_items (bundle_product_id INT, product_id INT, quantity INT)',
 	'CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT \'\')',
 	'CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT)',
+	'CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, order_id INT, product_id INT, line_no INT)',
 	'CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, created_at INT DEFAULT 0)',
 ) as $sql) {
 	S::$db->exec($sql);
@@ -278,7 +279,58 @@ function arrive($id, $units)
 $out = array();
 
 if (!ERP_ENABLED) {
-	$out['lines'] = refund(sale(), 1);
+	$service = array('till' => false, 'user' => array('id' => 3, 'role' => 3, 'manage_ecommerce' => 1));
+	$paid = array('transaction_id' => 'pi_1', 'payment_driver' => 'stripe');
+
+	// The same through a payment service and from the till.
+	foreach (array('service' => $paid, 'till' => array()) as $way => $order) {
+		$ask = ($way === 'service') ? $service : array('user' => $service['user']);
+		$story = array();
+
+		$id = sale(array(), $order);
+		$story['waiting'] = pg_order_refund_units_waiting(db_item('SELECT * FROM orders WHERE id = ' . $id));
+		$story['one'] = refund($id, 1, $ask);
+		$story['three_arrive'] = arrive($id, 3);
+		$story['too_many'] = refund($id, 3, $ask)['code'];
+		$story['rest'] = refund($id, 2, array('quantities' => array($id * 10 + 1 => 1, $id * 10 + 2 => 2)) + $ask);
+
+		$id = sale(array(), $order);
+		arrive($id, 3);
+		$story['here_already'] = refund($id, 1, $ask);
+
+		$id = sale(array(), $order);
+		$story['sum'] = refund($id, 0, array('quantities' => null, 'cents' => 2500, 'typed' => '25.00') + $ask);
+		$story['sum_three_arrive'] = arrive($id, 3);
+		$story['sum_too_much'] = refund($id, 0, array('quantities' => null, 'cents' => 6001, 'typed' => '60.01') + $ask)['code'];
+		$story['sum_nothing'] = refund($id, 0, array('quantities' => null, 'cents' => 0, 'typed' => '0') + $ask)['code'];
+		$story['sum_all'] = refund($id, 0, array('quantities' => null, 'cents' => 6000, 'typed' => '60.00') + $ask);
+
+		$id = sale(array(), $order);
+		$story['more_than_the_lines'] = refund($id, 1, array('cents' => 2501, 'typed' => '25.01') + $ask);
+		$story['nothing_for_them'] = refund($id, 1, array('cents' => 0, 'typed' => '0') + $ask)['code'];
+		$story['no_amount'] = refund($id, 1, array('typed' => 'abc') + $ask)['code'];
+		$story['lowered'] = refund($id, 1, array('cents' => 2000, 'typed' => '20.00') + $ask);
+
+		$out[$way] = $story;
+	}
+
+	// Refunds noted on an invoice while the ERP was on count on the order's line.
+	$id = sale(array(), $paid);
+	db("INSERT INTO erp_invoices (id, order_id, direction, doc_type, status) VALUES (90, " . $id . ", 'sale', 'invoice', 'issued')");
+	db("INSERT INTO erp_invoice_items (id, invoice_id, order_id, product_id, line_no) VALUES (501, 90, " . $id . ", 1, 1), (502, 90, " . $id . ", 2, 2)");
+	db("UPDATE orders SET erp_invoice_id = 90 WHERE id = " . $id);
+	db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id, notes) VALUES (" . $id . ", 5000, 'refund', 're_1', 'lines@90:502=2 points-lines:" . ($id * 10 + 2) . "=2')");
+	$out['noted_before'] = array_column(pg_order_refund_lines($id)['lines'], 'remaining_qty', 'product_id');
+
+	$free = sale(array('price' => 0), array('subtotal' => 0, 'total' => 0));
+	db("UPDATE order_items SET price = 0 WHERE order_id = " . $free);
+	$out['free_sale'] = refund($free, 1, array('cents' => 0, 'typed' => '0.00'));
+	$out['not_allowed'] = refund(sale(), 1, array('user' => array('id' => 4, 'role' => 3)))['code'];
+	$out['service_by_till'] = refund(sale(array(), $paid), 1)['code'];
+	$out['transfer'] = refund(sale(array(), array('type' => 'site', 'payment_method' => 'Offline Payment')), 1)['code'];
+
+	$sold = db_item('SELECT * FROM orders WHERE id = ' . sale(array('shipped_quantity' => 3, 'stock_taken' => 3)));
+	$out['nobody_waits'] = array(pg_order_refund_units_waiting($sold), pg_order_refund_waiting_text(0));
 	echo '@@RESULT@@' . json_encode($out);
 	exit;
 }

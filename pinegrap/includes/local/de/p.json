@@ -3556,7 +3556,7 @@
     "Product details, options, price and reviews.": "Produktdetails, Optionen, Preis und Bewertungen.",
     "Product details, options, price, reviews and questions.": "Produktdetails, Optionen, Preis, Bewertungen und Fragen.",
     "Product details, price and what members say.": "Produktdetails, Preis und was Mitglieder sagen.",
-    "Product drafts: {var:1} row{suffix:1} from “{var:2}”.": "Produktentwürfe: {var:1} Zeilen aus „{var:2}“.",
+    "Product drafts: {var:1} row{suffix:1} from “{var:2}”.": "Produktentwürfe: {var:1} Zeile(n) aus „{var:2}“.",
     "Product feed tokens": "Produkt-Feed-Tokens",
     "Product feeds": "Produkt-Feeds",
     "Product feeds become available once the database upgrade has run.": "Produkt-Feeds sind verfügbar, sobald das Datenbank-Upgrade gelaufen ist.",

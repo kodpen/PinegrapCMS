@@ -359,7 +359,8 @@ function pg_subscription_skip_customer_heard($row)
 
 /**
  * What a skip does, asked before it is made: which charge is left out, when
- * the next one is and what it takes.
+ * the next one is, what it takes, and what the customer holds that ends before
+ * it (pg_subscription_skip_ends_text()).
  *
  * @param array    $row
  * @param callable $date unix time => date text
@@ -367,10 +368,12 @@ function pg_subscription_skip_customer_heard($row)
  */
 function pg_subscription_skip_question($row, $date)
 {
-    return lang(array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+    return rtrim(lang(array(
         'string' => 'Nothing is charged or sent on {var:1}. The next charge is on {var:2}.',
         'vars'   => array((string) call_user_func($date, (int) $row['next_charge_at']), (string) call_user_func($date, pg_subscription_skip_date($row))),
-    )) . ' ' . pg_subscription_skip_amount_text($row, pg_subscription_skip_date($row));
+    )) . ' ' . pg_subscription_skip_amount_text($row, pg_subscription_skip_date($row)) . ' ' . pg_subscription_skip_ends_text($row, $date));
 }
 
 /**

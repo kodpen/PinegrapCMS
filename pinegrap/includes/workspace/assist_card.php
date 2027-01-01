@@ -572,12 +572,15 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['foot']['dismiss'] = $dismiss;
         $card['foot']['time_left'] = ws_assist_card_time_left((int) ($job['decide_until'] ?? 0), $now);
 
-        // What the reader may not decide waits for the person the flow runs
-        // for, and says so; a page's design for whoever may change the page.
+        // What the reader may not decide waits for the people the box names,
+        // else for the person the flow runs for, and says so; a page's design
+        // for whoever may change the page.
         $pending = (int) $counts['pending'] - $designs;
 
-        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
-            $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ((string) ($reader['actor'] ?? '') !== '') ? (string) $reader['actor'] : lang('the person the flow runs for')));
+        $whom = (string) ($reader['waits_for'] ?? ($reader['actor'] ?? ''));
+
+        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0) && (($reader['waits_for'] ?? null) !== '')) {
+            $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ($whom !== '') ? $whom : lang('the person the flow runs for')));
         } elseif (($approve + $asked) < $pending) {
             $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked));
         }
@@ -1443,6 +1446,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['design_undo'] = isset($designed[(int) $job['id']]) ? count(ws_assist_design_undo_ids($viewer, $job)) : 0;
         $reader['design'] = ws_assist_design_waits($viewer, $designed[(int) $job['id']] ?? array(), $job);
         $reader['told'] = ws_assist_told($viewer, $job);
+
+        if (ws_assist_decide_routed(ws_assist_job_settings($job))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+            $reader['waits_for'] = ws_assist_decide_waits_for($job, array_keys(array_filter($entries, function ($entry) {
+                return (string) ($entry['status'] ?? '') === 'pending';
+            })));
+        }
 
         // Who answers each open question (assist_answers.php).
         if ((string) $job['status'] === 'waiting') {

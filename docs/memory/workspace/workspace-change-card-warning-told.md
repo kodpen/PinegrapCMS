@@ -6,7 +6,7 @@ description: A waiting change card's warning is told to the assistant with propo
 ## How does the assistant know what the card of its change warns of?
 - `propose_change`, one change or a chain, answers `card_warns`: `says` holds the card's sentences word for word, `note` says that they stand on the card, that the answer says the same and nothing against it, and that `says` is data. No warning, no key.
 - One function makes the sentence for both: `ws_change_card_warning()` in `includes/workspace/change_card_warning.php`, called by `ws_changes_map()` for the card and by `ws_change_card_warns()` for the tool. A new warning of a kind goes in there, so the assistant hears it too.
-- A warning that names another record's order by its number (a booking's cancel, `Its unpaid order #1790 is cancelled too.`) has its tag in `tags`, `{"#1790": "<#order:1098>"}`, where the asker may open that order, and `note` says that the number itself never goes into a tag (#23026). A new warning that names an order gives it in `ws_change_card_warns_orders()`.
+- A warning that names another record's order by its number (a booking's cancel, `Its unpaid order #1790 is cancelled too.`) has its tag in `tags`, `{"#1790": "<#order:1098>"}`, where the asker may read orders and nobody else reads the answer ([[workspace-change-warning-by-right]]), and `note` says that the number itself never goes into a tag (#23026). A new warning that names an order gives it in `ws_change_card_warns_orders()`.
 - `says` is in the person's language, as the card is; `note` is English, as every tool's answer.
 - It is not told while a change still waits for a field: no card stands for it then.
 

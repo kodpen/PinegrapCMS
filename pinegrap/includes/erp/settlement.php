@@ -350,8 +350,9 @@ function erp_invoice_exchange_received($invoice_id)
  *
  * Every order the invoice stands for follows it: all of them are paid with
  * the invoice and none by a part of it, and all wait again once it is short.
- * One of several orders whose lines all went back is not paid by the money of
- * the others, as its own invoice would not be.
+ * One of several orders whose lines all went back is left as it was, as its
+ * own invoice would leave it: the money of the others does not pay it, and it
+ * waits for none of what the invoice is short of.
  *
  * The order of an exchange follows the buyer's own money on the invoice
  * instead of its status, which the return's part keeps open
@@ -430,7 +431,7 @@ function erp_invoice_refresh_paid($invoice_id, $exchange_before = null)
     if ($updated) {
         $orders = erp_invoice_orders(array('id' => $invoice_id) + $invoice);
 
-        if (($status === 'paid') && (count($orders) > 1)) {
+        if ((count($orders) > 1) && (($status === 'paid') || erp_invoice_stops_being_paid((string) $invoice['status'], $status, $due))) {
             $orders = array_diff($orders, erp_invoice_orders_given_back($invoice_id));
         }
 
@@ -538,7 +539,9 @@ function erp_txn_orders_to_wait($account_txn_id)
             continue;
         }
 
-        foreach ($of[(int) $row['invoice_id']] as $order_id) {
+        $kept = (count($of[(int) $row['invoice_id']]) > 1) ? erp_invoice_orders_given_back((int) $row['invoice_id']) : array();
+
+        foreach (array_diff($of[(int) $row['invoice_id']], $kept) as $order_id) {
             if (!isset($paid[$order_id]) || isset($exchanges[$order_id])) {
                 continue;
             }

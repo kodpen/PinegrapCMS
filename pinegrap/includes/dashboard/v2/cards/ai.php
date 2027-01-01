@@ -240,6 +240,7 @@ function pg_dashboard_v2_ai_proposals($viewer)
     };
 
     if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
         $types = ws_change_types();
 
         foreach ((array) db_items("SELECT * FROM ws_ai_changes
@@ -252,6 +253,11 @@ function pg_dashboard_v2_ai_proposals($viewer)
                     continue;
                 }
             } elseif (($task_id <= 0) || !ws_can_see_task($viewer, ws_task($task_id))) {
+                continue;
+            }
+
+            // A job's change that others decide does not wait for the person.
+            if (!ws_assist_decide_mine($viewer, $change)) {
                 continue;
             }
 

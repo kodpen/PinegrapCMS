@@ -11,6 +11,8 @@ module: counter_handover
 ## Which counter line waits?
 - One with a pre-order day whose `show_shipped_quantity` is 1 and `shipped_quantity` is below its quantity: `pg_counter_line_waits_sql()` / `pg_counter_line_wait()` (`includes/fn/counter_handover.php`), read by every other place.
 - The mark is written at the sale, for goods only (no access, ticket, service). Lines sold before that have none and stay handed over.
+- A pre-order sold past the pieces in the shop (1 there, 2 sold) waits for the rest; the units its sale took count as handed over. Architect (2026-12-31), on part 461: a unit not on the shelf, of a product whose day is ahead, is sold on pre-order too. Before, nobody was told it was owed (#23995, PR #24010).
+- `pg_counter_line_wait_short()` asks after the stock is taken, of the line's own `stock_taken`. Of a set, one is handed over when every tracked part was taken. The cart at the till names the day before the sale (`pg_counter_cart_labels()`).
 - A counter line on plain back order, with no pre-order day, stays handed over.
 
 ## What happens when the goods come in?
@@ -20,7 +22,7 @@ module: counter_handover
 - A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
 
 ## What if the buyer does not want a unit that waits?
-- Refund on View Order, by lines, with the ERP on: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
+- Refund on View Order, by lines: `counter-sale-refund-by-lines.md` (#23899). The unit waits no more, and goods that come in are not kept for it.
 
 ## What do the other screens say?
 - The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.

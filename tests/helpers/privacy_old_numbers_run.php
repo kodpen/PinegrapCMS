@@ -58,10 +58,14 @@ $wanted = array(
 	'privacy_people.php' => null,
 	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'contact_number_since.php' => null,
 	'person_marks.php' => null,
 	'audit.php' => null,
 );
+
+$declared = array();
 
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
@@ -78,10 +82,14 @@ foreach ($wanted as $file => $names) {
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
 			// Each site of this run has a trail of its own.
 			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
-			eval('namespace PgPrivacyOldNumbers; ' . str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code));
+			$declared[$name] = str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace PgPrivacyOldNumbers; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 

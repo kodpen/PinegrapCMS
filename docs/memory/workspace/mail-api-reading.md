@@ -9,7 +9,7 @@ description: A chat reading Workspace e-mail over the API and MCP (MT2): one mai
 - `workspace.mail_conversations.get` takes `text_max` (0, the default, keeps each text whole); `text_cut` says a text was cut, in characters (`ws_api_mail_text_cut()`, pure).
 
 ## What does every mail carry now? (`ws_api_mail_present()`)
-- `conversation_id`, `outside` (`ws_message_outside('mail', direction)`: true for mail that came in), `has_html`, `html` (null in a conversation), `bcc` (an out mail's only; null for incoming), `files` [{message_id, name, size, content_type}] (`WorkspaceMailFile`).
+- `conversation_id`, `outside` (`ws_message_outside('mail', direction)`: true for mail that came in), `has_html`, `html` (null in a conversation), `bcc` (an out mail's, for its writer only: `ws_mail_missed_is_writer()`; null for everybody else and for incoming), `files` [{message_id, name, size, content_type}] (`WorkspaceMailFile`).
 - The files are `ws_messages` rows with `sender_kind` mail, `sender_id` the mail, `file_id` > 0, not deleted (`ws_api_mail_files_map()`, grouped by the pure `ws_api_mail_files_group()`).
 - An out mail's `text` is what its writer typed: name, Signature and quote are added when it leaves.
 

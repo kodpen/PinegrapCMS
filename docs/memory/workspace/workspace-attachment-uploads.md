@@ -4,7 +4,7 @@ description: How the Workspace screen sends channel and note attachments: a form
 ---
 
 ## How does a channel or note attachment travel? (PR #3774, decision #3745)
-- `apiUpload(action, fields, file, name, onProgress)` in workspace.js: a `FormData` (action, token, the fields, the file as part `file`) posted to `CFG.api_url` over XMLHttpRequest, because fetch() reports no upload progress. Answer read as `api()` reads it; nginx 413 / IIS 404.13 read as "larger than this server accepts in one request".
+- `apiUpload(action, fields, file, name, onProgress)` in workspace.js: a `FormData` (action, token, the fields, the file as part `file`) posted to `CFG.api_url` over XMLHttpRequest, because fetch() reports no upload progress. Answer read as `api()` reads it; nginx 413 / IIS 404.13 read as "larger than this server accepts in one request"; a 502 or 504 page is a lost answer, so the file is sent again under the same key and posted once.
 - Both doors use it: the channel's paperclip, drop, paste and voice (`uploadFiles()` → `ws_attach`) and a note's drop, picker and recording (`attach()` → `ws_note_file`). No FileReader, no base64: no third more on the wire, no JSON memory ceiling.
 - In a channel or discussion a pasted, dropped or picked file (a file manager copy too, `ws_library_attach`) first waits in the writing box as a chip and goes with Send (`sendWaiting()` → `uploadFiles()`): `workspace-editor-pasted-files.md`. A recording and a note's file go at once.
 

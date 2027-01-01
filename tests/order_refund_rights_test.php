@@ -94,6 +94,10 @@ function test_order_refund_rights_each_unit_once()
 	pg_assert_same(array(30, 30), array($run['recorded']['lessons'], $run['recorded']['member']), 'recorded alone takes its unit');
 	pg_assert_same(array(30, 30), array($run['recorded_then_lines']['lessons'], $run['recorded_then_lines']['member']), 'and by lines afterwards nothing more');
 	pg_assert_same(array(array(1, 1), array(1)), array_map(function ($list) { return array_map('intval', $list); }, $run['cancel_takes']), 'a cancel takes the units still held');
+	pg_assert_same(-10, $run['ran_out']['lessons'], 'the kept unit ended ten days ago, and the row says so');
+	pg_assert_same(array('Access to the folder Lessons ends now.'), $run['ran_out']['box']['texts']);
+	pg_assert_same(true, $run['profile_running']);
+	pg_assert_same(false, $run['profile_ended'], 'the days ended with their recurring profile');
 }
 
 function test_order_refund_rights_what_others_gave_stays()

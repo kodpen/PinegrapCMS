@@ -4,7 +4,8 @@
  *
  * Tests for what the order screen's cancel box says a cancel does
  * (pg_order_cancel_effects()) and what a counter sale's Payment card says
- * (pg_order_view_counter_payment()), both in includes/fn/order_view.php.
+ * (pg_order_view_counter_payment()), both in includes/fn/order_view.php, and
+ * for the payment and the folders of the box (includes/fn/order_cancel_box.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -335,4 +336,110 @@ function test_order_cancel_effects_view_order_wires_them()
 	pg_assert_contains('\'invoice_shared\' => is_array($erp_refund_invoice) && (erp_order_shared_invoice($id) !== null)', $source, 'the box is told of an invoice of several orders');
 	pg_assert_contains('pg_order_view_counter_payment(array(', $source, 'a counter sale\'s Payment card reads its receipts');
 	pg_assert_contains("lang('Sold by')", $source, 'the operator is named as the seller');
+	pg_assert_contains('pg_order_cancel_box_payment($cancel_payment_plan, $refund_credit_owed, $cancel_counter_note !== null)', $source, 'the box names what the cancelled order will owe');
+	pg_assert_contains('$cancel_credit_offer = $order_cents($refund_credit_owed[\'total\'])', $source, 'and offers no more as store credit');
+	pg_assert_contains('pg_order_folder_access_back(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id)', $source, 'the folders follow the plan of the cancel');
+}
+
+/** The payment line of the box for a plan and what the cancelled order owes. */
+function _order_cancel_box_payment(array $plan, array $owed, $by_hand, array $facts)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+	$plan = pg_order_cancel_box_payment($plan, $owed + array('gift_card' => 0, 'total' => $owed['payment'], 'sent' => 0), $by_hand);
+
+	foreach (pg_order_cancel_effects($facts + array('payment' => $plan, 'refunded_text' => $plan['refunded'], 'remaining_text' => $plan['remaining'])) as $effect) {
+		if ($effect['key'] === 'payment') {
+			return array($effect['text']['string'], $effect['text']['vars'] ?? array());
+		}
+	}
+
+	return null;
+}
+
+function test_order_cancel_box_names_a_counter_sales_money()
+{
+	// A counter sale paid in full names no method, so the cancel flags nothing.
+	$plan = pg_order_cancel_payment_plan(3995, 0, '', '', '', true, 1700000000, false, 3995);
+	pg_assert_same('none', $plan['action'], 'the cancel itself leaves a paid counter sale without a flag');
+
+	pg_assert_same(array('The payment will NOT be refunded automatically. Give the amount back to the customer.', array()),
+		_order_cancel_box_payment($plan, array('payment' => 3995), true, array('counter' => true)), 'paid at the till: by hand');
+	pg_assert_same(null, _order_cancel_box_payment($plan, array('payment' => 3995), false, array('counter' => true)), 'the Payment card asks for nothing: no line');
+}
+
+function test_order_cancel_box_names_what_the_till_paid_back()
+{
+	$part = '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. ';
+
+	$plan = pg_order_cancel_payment_plan(11985, 0, '', '', '', true, 1700000000, false, 11985);
+	pg_assert_same(array($part . 'Give it back to the customer.', array('3995', '7990')),
+		_order_cancel_box_payment($plan, array('payment' => 7990, 'sent' => 3995), true, array('counter' => true)), 'a counter sale');
+
+	$plan = pg_order_cancel_payment_plan(11985, 1000, 'Offline Payment', '', '', true, 1700000000, false, 11985);
+	pg_assert_same(array($part . 'Send it back to the customer by bank transfer.', array('4995', '6990')),
+		_order_cancel_box_payment($plan, array('payment' => 6990, 'sent' => 3995), false, array('transfer' => true)), 'beside a refund the order counts');
+
+	$plan = pg_order_cancel_payment_plan(3995, 0, 'Offline Payment', '', '', true, 1700000000, false, 3995);
+	pg_assert_same(array('The payment was already refunded in full. Cancelling the order does not touch it.', array()),
+		_order_cancel_box_payment($plan, array('payment' => 0, 'sent' => 3995), false, array('transfer' => true)), 'all of it went back');
+}
+
+function test_order_cancel_box_leaves_the_other_payments()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+	$owed = array('payment' => 3995, 'gift_card' => 0, 'total' => 3995, 'sent' => 0);
+
+	foreach (array(
+		'manual'  => pg_order_cancel_payment_plan(3995, 0, 'Offline Payment', '', '', true, 1700000000),
+		'deposit' => pg_order_cancel_payment_plan(9000, 0, 'Offline Payment', '', '', true, 0, false, 3995),
+		'void'    => pg_order_cancel_payment_plan(3995, 0, 'Credit/Debit Card', 'pi_1', 'stripe', true, 1700000000),
+	) as $name => $plan) {
+		pg_assert_same($plan, pg_order_cancel_box_payment($plan, $owed, false), $name);
+	}
+
+	$void = pg_order_cancel_payment_plan(3995, 0, 'Credit/Debit Card', 'pi_1', 'stripe', true, 1700000000);
+	pg_assert_same($void, pg_order_cancel_box_payment($void, array('payment' => 2995, 'sent' => 1000) + $owed, false), 'a void gives the whole payment back, whatever the till paid');
+
+	$unpaid = pg_order_cancel_payment_plan(3995, 0, 'Offline Payment', '', '', true, 0);
+	pg_assert_same($unpaid, pg_order_cancel_box_payment($unpaid, array('payment' => 0, 'total' => 0) + $owed, false), 'an unpaid transfer names no money');
+}
+
+function test_order_cancel_box_folder_lines()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+	$lines = pg_order_cancel_folder_effects(array(
+		7 => array('action' => 'delete', 'expiration_date' => '', 'end' => '0000-00-00'),
+		8 => array('action' => 'update', 'expiration_date' => '2026-05-10', 'end' => '2026-06-09'),
+		9 => array('action' => 'update', 'expiration_date' => '2026-04-30', 'end' => '2026-06-09'),
+		10 => array('action' => 'update', 'expiration_date' => '2026-05-01', 'end' => '2026-05-02'),
+	), function ($folder) {
+		return 'F' . $folder;
+	}, function ($date) {
+		return '[' . $date . ']';
+	}, '2026-05-01');
+
+	pg_assert_same(array('folder', 'folder', 'folder', 'folder'), _order_cancel_effects_keys($lines), 'a line for each folder');
+	pg_assert_same(array(
+		array('string' => 'Access to the folder {var:1} ends now.', 'vars' => array('F7')),
+		array('string' => 'Access to the folder {var:1} ends on {var:2}, {var:3} day(s) earlier.', 'vars' => array('F8', '[2026-05-10]', 30)),
+		array('string' => 'Access to the folder {var:1} ends now.', 'vars' => array('F9')),
+		array('string' => 'Access to the folder {var:1} ends on {var:2}, {var:3} day(s) earlier.', 'vars' => array('F10', '[2026-05-01]', 1)),
+	), array_column($lines, 'text'), 'gone, shorter, an end already past, and an end that is today');
+	pg_assert_same(array(), pg_order_cancel_folder_effects(array(), 'strval', 'strval', '2026-05-01'), 'nothing changes: no line');
+}
+
+function test_order_cancel_box_folders_stand_before_the_membership()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_box.php');
+	$effects = pg_order_cancel_effects(array('event_places' => 1, 'invoice' => 'A1'));
+
+	foreach (array_merge(
+		pg_order_cancel_folder_effects(array(7 => array('action' => 'delete', 'expiration_date' => '', 'end' => '')), 'strval', 'strval', '2026-05-01'),
+		array(pg_order_membership_cancel_effect('close', '', ''))
+	) as $line) {
+		$effects = pg_order_membership_cancel_effects_with($effects, $line);
+	}
+
+	pg_assert_same(array('mail', 'folder', 'membership', 'event_places', 'invoice'), _order_cancel_effects_keys($effects), 'folders, membership, then the places and the invoice');
 }

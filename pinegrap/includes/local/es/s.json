@@ -4108,7 +4108,7 @@
     "Show your prescription to the pharmacist on duty.": "Muestre su receta al farmacéutico de guardia.",
     "Show your receipt": "Muestre su recibo",
     "Show {var:1} more": "Mostrar {var:1} más",
-    "Show {var:1} more picture{suffix:1}": "Mostrar {var:1} imágenes más",
+    "Show {var:1} more picture{suffix:1}": "Mostrar más imágenes: {var:1}",
     "Show {var}": "Función {var}",
     "Show-up rate": "Tasa de asistencia",
     "Show/Hide Search Box": "Mostrar/ocultar cuadro de búsqueda",

@@ -304,7 +304,7 @@ function test_order_discount_donation_is_read_by_the_invoice_queries()
 {
 	$files = array(
 		'includes/erp/order_bridge.php',
-		'includes/erp/order_refund.php',
+		'includes/fn/order_refund_lines.php',
 		'includes/erp/profit.php',
 		'includes/erp/api_documents.php',
 		'includes/fn/accounting_sync_xero.php',

@@ -217,6 +217,54 @@ function test_mail_missed_bcc_is_for_the_writer()
 	pg_assert_false(strpos(ws_mail_send_badge_html($failed + array('reader_id' => 6)), 'hidden@') !== false, 'nor in a reason');
 }
 
+// The API gives a reader no more of a blind copy than the card does.
+function test_mail_missed_api_bcc_and_reason_by_reader()
+{
+	$read = function ($item, $viewer) {
+		$mail = ws_api_mail_present(ws_api_mail_read_by($item, $viewer));
+
+		return array($mail['bcc'], $mail['send_error']);
+	};
+	$reason = 'Failed: a@example.com, hidden@example.com: 550';
+	$failed = _mail_missed_item(array('send_state' => 'failed', 'send_error' => $reason));
+
+	pg_assert_same(array(null, 'Failed: a@example.com, …: 550'), $read($failed, array('id' => 6)), 'another member of the channel');
+	pg_assert_same(array('hidden@example.com', $reason), $read($failed, array('id' => 5)), 'the writer');
+	pg_assert_same(array('hidden@example.com', $reason), $read(array('sent_app_id' => 3) + $failed, array('id' => 5)), 'the owner of the job that wrote it');
+	pg_assert_same(array(null, 'Failed: a@example.com, …: 550'), $read($failed, array('id' => 5, 'answers_in' => array('alone' => false))), 'an answer others read');
+	pg_assert_same(array(null, 'Failed: a@example.com, …: 550'), $read($failed, array('id' => 5, 'both' => array('viewer' => array('id' => 6), 'channel' => 0))), 'a second person reads it as well');
+	pg_assert_same(array('hidden@example.com', $reason), $read($failed, array('id' => 5, 'both' => array('viewer' => array('id' => 5), 'channel' => 0))));
+
+	pg_assert_same(null, $read(array('bcc_list' => '') + _mail_missed_item(), array('id' => 6))[0], 'the same with nobody in Bcc');
+	pg_assert_same('', $read(array('bcc_list' => '') + _mail_missed_item(), array('id' => 5))[0]);
+	pg_assert_same(null, $read(_mail_missed_item(array('direction' => 'in')), array('id' => 5))[0]);
+
+	// The same text as the card's, for each reader.
+	foreach (array(5, 6) as $reader) {
+		pg_assert_contains(h($read($failed, array('id' => $reader))[1]), ws_mail_send_badge_html($failed + array('reader_id' => $reader)));
+	}
+}
+
+// No part of a blind copied address is left in a reason.
+function test_mail_missed_reason_keeps_no_part_of_a_bcc()
+{
+	$shown = function ($bcc, $reason) {
+		return ws_mail_missed_reason_shown(array('bcc_list' => $bcc, 'send_error' => $reason, 'reader_id' => 6) + _mail_missed_item());
+	};
+
+	pg_assert_same('No: …, …', $shown('n@example.com, very-n@example.com', 'No: very-n@example.com, n@example.com'), 'one address inside another');
+
+	$cut = str_repeat('x', 490) . ' hidden@ex';
+	pg_assert_same(str_repeat('x', 490) . ' …', $shown('hidden@example.com', $cut), 'a reason cut inside the address');
+	pg_assert_same('No such hidden', $shown('hidden@example.com', 'No such hidden'), 'a whole reason is not touched');
+}
+
+// Somebody else who presses Send again is not told a blind copied address.
+function test_mail_missed_send_again_refusal()
+{
+	pg_assert_contains("\$refuse(\$limits['error'], ws_mail_missed_reason_shown(", pg_test_function_source('ws_mail_resend'));
+}
+
 // The line is on the message's card and on the E-mails screen, escaped.
 function test_mail_missed_line_is_drawn()
 {

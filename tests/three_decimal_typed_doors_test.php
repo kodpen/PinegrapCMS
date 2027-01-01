@@ -150,7 +150,7 @@ $out = array("good" => $ask("1{$m}250"), "bad" => $ask("1{$m}255"), "percent" =>
 	}
 
 	foreach (array(
-		'view_order.php' => "'typed'           => \$refund_by_lines ? null : \$liveform->get_field_value('refund_amount')",
+		'view_order.php' => "'typed'           => !\$refund_typed_counts ? null : \$liveform->get_field_value('refund_amount')",
 		'includes/fn/order_refund.php' => "\$plan['remaining'], \$ask['typed'] ?? null)",
 		'view_return.php' => "\$refund_asked['suggested'], \$refund_typed)",
 		'edit_contact_group.php' => "pg_minimum_order_of_group(\$id), \$_POST['minimum_order'] ?? '')",

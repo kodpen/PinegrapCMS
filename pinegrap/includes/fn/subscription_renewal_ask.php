@@ -111,6 +111,21 @@ function pg_subscription_renewal_asked_outcome($answer, $sent_at, $now)
 }
 
 /**
+ * Whether a charge was sent and nothing at all came back: the driver's code
+ * for a service it did not hear from. A service that answers with an error of
+ * its own is there. Pure.
+ *
+ * @param array $answer pg_payment_answer() of charge_renewal()
+ * @return bool
+ */
+function pg_subscription_renewal_silent($answer)
+{
+    $code = (is_array($answer) && is_scalar($answer['raw']['code'] ?? null)) ? (string) $answer['raw']['code'] : '';
+
+    return (pg_subscription_renewal_outcome($answer) === 'unclear') && (($code === 'unreached') || (strpos($code, 'curl_') === 0));
+}
+
+/**
  * Which charge an answer is about. A renewal message is taken only for the
  * subscription it belongs to: it carries the reference of the charge and the
  * first order's own. A message about a charge sent without them, before the
@@ -147,6 +162,27 @@ function pg_subscription_renewal_message_about($answer, $row, array $io)
     $own = is_array($first) ? (string) ($first['order']['reference_code'] ?? '') : '';
 
     return (($own !== '') && ($code !== '') && hash_equals($own, $code)) ? 'other' : 'foreign';
+}
+
+/**
+ * Whether a row waits for the outcome a message or an answer brings: held, or
+ * still due because the run that sent the charge was cut short before it
+ * could write anything. Asked under the renewal lock.
+ *
+ * @param array|null $row
+ * @param string     $driver
+ * @param array      $io sent_open
+ * @return bool
+ */
+function pg_subscription_renewal_awaits($row, $driver, array $io)
+{
+    if (pg_subscription_renewal_is_held($row, $driver)) {
+        return true;
+    }
+
+    return is_array($row) && isset($io['sent_open'])
+        && in_array((string) $row['status'], array('active', 'past_due'), true) && ((string) $row['driver'] === (string) $driver)
+        && pg_subscription_renewal_note_is_current(call_user_func($io['sent_open'], (int) $row['id']), $row);
 }
 
 /**
@@ -293,10 +329,10 @@ function pg_subscription_renewal_wait($row, $reason, $detail, $now, array $io)
    --------------------------------------------------------------------------- */
 
 /**
- * The query of the rows held by a pending or an unanswered charge, after the
- * last one read. A row that waits for the customer's confirmation is not
- * asked about: its outcome is the customer's to give. Placeholders: the last
- * id, and how many.
+ * The query of the held rows, after the last one read: a pending or an
+ * unanswered charge, and one the customer has to confirm, as they may have
+ * done so on the service's page without its message reaching this site.
+ * Placeholders: the last id, and how many.
  *
  * @return string
  */
@@ -306,7 +342,7 @@ function pg_subscription_renewal_asked_sql()
         FROM subscriptions AS s
         INNER JOIN subscription_events AS h ON h.id = (SELECT MAX(e.id) FROM subscription_events AS e
             WHERE (e.subscription_id = s.id) AND (e.kind IN ('confirm_needed', 'renewal_pending', 'renewal_unclear')))
-        WHERE (s.status IN ('active', 'past_due')) AND (s.next_charge_at = 0) AND (h.kind IN ('renewal_pending', 'renewal_unclear'))
+        WHERE (s.status IN ('active', 'past_due')) AND (s.next_charge_at = 0)
             AND (s.id > ?)
         ORDER BY s.id ASC
         LIMIT ?";
@@ -357,6 +393,11 @@ function pg_subscription_renewal_ask_row($found, $now, array $io)
     $answer = pg_subscription_renewal_question($row, $driver_row, $open, $io, $held_at);
     $outcome = pg_subscription_renewal_asked_outcome($answer, is_array($open) ? (int) $open['created_at'] : $held_at, $now);
 
+    // The customer has the page and the mail already.
+    if (($outcome === 'confirm') && (($found['kind'] ?? '') === 'confirm_needed')) {
+        $outcome = 'wait';
+    }
+
     if ($outcome === 'none') {
         $parts = is_array($open) ? pg_subscription_renewal_reference_parts($open['detail']) : null;
         $at = ($parts !== null) ? $parts['next_charge_at'] : $held_at;
@@ -386,7 +427,8 @@ function pg_subscription_renewal_ask_row($found, $now, array $io)
 }
 
 /**
- * Asks about every held row's charge. A service not reached three times in a
+ * Asks about every held row's charge, after the charges no row waits for any
+ * more (includes/fn/subscription_renewal_left.php). A service not reached three times in a
  * row is not asked again in this run.
  *
  * @param int   $now
@@ -405,6 +447,13 @@ function pg_subscription_renewals_ask_held($now, array $io)
     $io['waited'] = function ($reason, $since) use (&$again) {
         $again = $since;
     };
+
+    // First the charges no row waits for: a row a run left held without its
+    // event is one of the held rows from then on.
+    if (isset($io['left'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_left.php');
+        pg_subscription_renewals_left_run($now, $io + pg_subscription_renewal_left_io());
+    }
 
     while ($rows = call_user_func($io['held'], $last, 25)) {
         foreach ($rows as $found) {
@@ -479,6 +528,19 @@ function pg_subscription_renewal_ask_io()
         'unsent_since' => function ($id, $since) {
             return (int) db_value("SELECT MIN(created_at) FROM subscription_events
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'renewal_unsent') AND (created_at >= '" . e((int) $since) . "')");
+        },
+        // The rows of includes/fn/subscription_renewal_left.php.
+        'left' => function ($now, $after_id, $count) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal_left.php');
+            $result = db_q(pg_subscription_renewal_left_sql(), array((int) $now - pg_subscription_renewal_ask_wait(),
+                (int) $now - pg_subscription_renewal_left_days() * 86400, (int) $after_id, (int) $count));
+            $rows = array();
+
+            while ($result && ($found = mysqli_fetch_assoc($result))) {
+                $rows[] = $found;
+            }
+
+            return $rows;
         },
         'card_unknown_noted' => 'pg_subscription_card_unknown_noted',
         'held' => function ($after_id, $count) {

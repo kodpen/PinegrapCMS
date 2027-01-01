@@ -172,6 +172,7 @@ function erp_waybill_addresses_preorder(array $order_ids)
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE ship_tos.order_id IN (" . implode(', ', $order_ids) . ")" . $active . "
             AND " . pg_preorder_line_waits_sql($today) . "
+            AND " . pg_order_line_units_left_sql('order_items') . "
             AND " . pg_preorder_address_waits_sql($today, $active) . "
         GROUP BY order_items.ship_to_id") as $row) {
         $days[(int) $row['ship_to_id']] = substr((string) $row['day'], 0, 10);

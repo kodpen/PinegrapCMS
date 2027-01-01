@@ -106,6 +106,8 @@ $wanted = array(
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
@@ -115,6 +117,8 @@ $wanted = array(
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),
 	'audit.php' => null,
 );
+
+$declared = array();
 
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
@@ -131,10 +135,14 @@ foreach ($wanted as $file => $names) {
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
 			// Each site of this run has a trail of its own.
 			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
-			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
+			$declared[$name] = str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace ' . __NAMESPACE__ . '; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 
@@ -387,7 +395,9 @@ foreach (array('write', 'read') as $how) {
 // --- a Workspace conversation ---
 shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 0, 0)"));
 $out['talk_of_nobody'] = gone(array(1));
-shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0), (42, 1, '', '', '491711234567', 2, 0)"));
+shop($phones, array("ws_mail_conversations VALUES (42, 1, '', 'Somebody', '491711234567', 2, 0)"));
 $out['talk_of_a_contact'] = gone(array(1));
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0)"));
+$out['talk_of_the_gone'] = gone(array(1));
 
 echo json_encode($out);

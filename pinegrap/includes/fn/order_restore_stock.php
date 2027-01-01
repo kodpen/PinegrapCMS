@@ -99,7 +99,8 @@ function pg_order_stock_again_rows($order_id)
  * @param array  $had      product id => units the stock has for the order
  * @param string $location the order's stock location, '' without locations
  * @param string $closed   the same when it is closed to sale, else ''
- * @return array rows of product_id, label (plain text), asked, had, closed
+ * @return array rows of product_id, name (plain text), label (the name with
+ *               the location), asked, had, closed
  */
 function pg_order_stock_restore_products(array $rows, array $had, $location = '', $closed = '')
 {
@@ -117,6 +118,7 @@ function pg_order_stock_restore_products(array $rows, array $had, $location = ''
             $name = ($name !== '') ? $name : (string) $row['name'];
             $products[$product_id] = array(
                 'product_id' => $product_id,
+                'name'       => $name,
                 'label'      => $name . ((((string) $location !== '') && ((string) $closed === '')) ? ' (' . $location . ')' : ''),
                 'asked'      => 0,
                 'had'        => max(0, (int) ($had[$product_id] ?? 0)),

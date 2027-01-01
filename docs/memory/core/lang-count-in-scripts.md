@@ -13,8 +13,9 @@ description: Singular and plural of a count text a Workspace script fills: {suff
 
 ## What do the other languages do?
 - Turkish, German, Spanish and French leave the English ending out of their values. A `_one` key has its own singular in each of them.
+- In German, Spanish and French a bare plural beside the figure reads "1 Zeilen" at one: write "Zeile(n)", "Datensatz/-sätze", "tarea(s)", "canal/canaux", or put the figure last ("Wartende Freigaben: 1") where an adjective or a verb has to agree. "3 of 8" and "3 / 8" keep the plural.
 
 ## Which test holds it?
-- `tests/workspace_count_texts_test.php`: the fillers know the ending, and no count of the channel screen stands beside a bare plural.
+- `tests/workspace_count_texts_test.php`: the fillers know the ending, no count of the channel screen stands beside a bare plural, and no Workspace wording of the three other packs does.
 
 Related: docs/memory/core/lang-function-syntax.md

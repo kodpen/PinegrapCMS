@@ -346,7 +346,7 @@ if ($_POST) {
         ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
         : lang('The booking has been saved.') . ((pg_booking_time_freed($after) && !pg_booking_time_freed($booking)) ? ' ' . lang('The remaining time was freed.') : ''));
 
-    $order_notice = $cancel ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($booking_id)) : null;
+    $order_notice = $cancel ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($booking_id), pg_booking_cancel_order_named($user)) : null;
 
     if ($order_notice !== null) {
         if ($order_notice['warning']) {
@@ -807,9 +807,7 @@ if ($deposit['state'] !== 'none') {
     $facts[lang('Deposit')] = '<span class="badge badge-subtle ' . pg_booking_deposit_tone($deposit) . '">' . h(pg_booking_deposit_label($deposit)) . '</span>'
         . (($deposit['paid_at'] > 0) ? (in_array($deposit['state'], array('paid', 'refund'), true) ? ' ' : '<br>' . h(lang('Paid')) . ': ') . h(pg_booking_agenda_time($deposit['paid_at'], true)) : '')
         . ((pg_booking_deposit_amounts($deposit) !== '') ? '<br>' . h(pg_booking_deposit_amounts($deposit)) : '')
-        . '<br>' . ((((int) $user['role'] <= 2) || !empty($user['manage_ecommerce']))
-            ? '<a href="view_order.php?id=' . (int) $deposit['order_id'] . '">' . $order_label . '</a>'
-            : $order_label)
+        . (pg_booking_cancel_order_named($user) ? '<br><a href="view_order.php?id=' . (int) $deposit['order_id'] . '">' . $order_label . '</a>' : '')
         . (($deposit['state'] === 'refund')
             ? '<div class="small fg-secondary mt-4">' . h(lang('It was paid after its hold ran out, when the time had been taken. Get in touch with the customer: refund the deposit, or confirm this booking if its time is free again.')) . '</div>'
             : '');
@@ -859,7 +857,7 @@ if (!pg_booking_cancel_tells_customer($booking, $booking_now)) {
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
     ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link)
         // A save that was refused shows the switch as it was left.
-        . pg_booking_cancel_order_html(pg_booking_cancel_order_read($booking), empty($liveform->get_field_value('cancel_order_shown')) || !empty($liveform->get_field_value('cancel_order')))
+        . pg_booking_cancel_order_html(pg_booking_cancel_order_read($booking), empty($liveform->get_field_value('cancel_order_shown')) || !empty($liveform->get_field_value('cancel_order')), pg_booking_cancel_order_named($user))
         . '</div>'
     : '';
 

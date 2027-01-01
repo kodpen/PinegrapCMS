@@ -44,6 +44,48 @@ function pg_order_sent_again($order, $totals)
 }
 
 /**
+ * Keeps a cart that this visit's own payment completed as the order it has
+ * placed. A payment service's message completes the order while the visitor is
+ * away, and init.php lets go of it: without this the visitor who had paid came
+ * back to a receipt page with no order, and the checkout page sent once more
+ * said that there are no items. Somebody else's order is not named: only the
+ * visit that started the payment, while nobody opened the cart since.
+ *
+ * @param array $order the row let go of: id, status
+ * @param array $io    stand-ins: mine, forget
+ * @return bool whether the order is kept
+ */
+function pg_order_paid_while_away($order, array $io = array())
+{
+    if (!in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+    $io += array(
+        'mine'   => 'pg_order_payment_is_mine',
+        'forget' => function ($form_name) {
+            include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+            $form = new liveform($form_name);
+            $form->remove_form();
+        },
+    );
+
+    if (!$io['mine']((int) $order['id'])) {
+        return false;
+    }
+
+    $_SESSION['ecommerce']['completed_order_id'] = (int) $order['id'];
+
+    // What was typed for this order is not the next one's.
+    $io['forget']('order_preview');
+    $io['forget']('express_order');
+
+    return true;
+}
+
+/**
  * Leads a checkout sent once more, after its order was placed, to that
  * order's receipt and ends the request: the cart is empty because the order
  * went through, and submit_order() would say only that there are no items.

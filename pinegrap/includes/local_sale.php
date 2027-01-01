@@ -2167,6 +2167,8 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
         return (int) $line['inventory'] === 1;
     }));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+    $preorders += pg_counter_cart_labels($lines, $stocks, pg_preorder_today());
 
     foreach ($lines as $key => $line) {
         $number++;

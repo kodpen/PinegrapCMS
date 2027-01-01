@@ -148,6 +148,26 @@ function test_storefront_checkout_lists_what_is_missing()
 	pg_assert_same(array(), $fields($order, array(array('arrival_date_id' => null, 'arrival_date' => null) + $recipient)), 'a shop that offers none asks for none');
 }
 
+// A site without a page for the billing details asks them on its Order
+// Preview: who the buyer is, the address only where something reads it.
+function test_storefront_checkout_asks_what_the_order_preview_asks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+	$facts = array('lines' => 1, 'recipients' => 0);
+	$needs = array('state' => true, 'zip_code' => true);
+	$fields = function ($asked) use ($needs) {
+		return array_column(api_storefront_checkout_missing(array('billing_country' => 'US'), $needs, array(), array(), true, '2027-01-01', array(), $asked), 'field');
+	};
+
+	pg_assert_same(array('email', 'first_name', 'last_name', 'phone'), $fields(pg_order_preview_billing_columns($facts)));
+	pg_assert_same(array('email', 'first_name', 'last_name', 'address_1', 'city', 'state', 'zip', 'phone'), $fields(pg_order_preview_billing_columns(array('tax_unshipped' => true) + $facts)), 'a taxed file');
+	pg_assert_same($fields(array()), $fields(pg_order_preview_billing_columns(array('billing_page' => true) + $facts)), 'a page of the site takes them all');
+
+	// The checkout asks the page's own question, and the order takes the address of its one recipient as there.
+	pg_assert_contains('pg_order_preview_billing_asked($order_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php'));
+	pg_assert_contains('pg_order_preview_billing_from_recipient($order_id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_confirm.php'));
+}
+
 function test_storefront_checkout_names_the_empty_forms_of_its_products()
 {
 	$order = array_fill_keys(pg_order_billing_columns(), 'x');

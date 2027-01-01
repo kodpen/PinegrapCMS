@@ -20,6 +20,7 @@ module: order_billing
 
 ## What does `missing` list?
 - What `submit_order.php` and `express_order.php` would refuse, each by the name a call sends (`field`, `recipient_id`): `pg_order_billing_missing()`, a recipient without a method, one without an arrival date while the store offers any. `tests/order_billing_test.php` holds the list against `submit_order.php`.
+- On a site without a page that takes the billing details, only what its Order Preview asks for this cart (`pg_order_preview_billing_asked()`, `commerce/order-preview-asks-billing-rule.md`): the address where a tax or a payment service reads it.
 - An arrival date no longer offered, or whose day is over, is asked again.
 - Not asked: the custom fields and forms of an express order page, since a call has no page.
 - `form` with `line_id`: a required answer of a product, or of a set's part, still empty (`pg_product_form_cart_missing()`); it is filled in on the website.

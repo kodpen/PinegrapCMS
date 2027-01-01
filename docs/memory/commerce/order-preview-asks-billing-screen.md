@@ -39,6 +39,6 @@ module: order_preview_billing
 - A real payment service's own refusal of an empty field (iyzico, PayTR), PayPal and the other card gateways: stand-in services alone.
 
 ## Which page of the user documentation tells it?
-- `/commerce`, the checkout steps (`workflow/user-docs-pages.md`).
+- `/pages-cont#order-preview-billing` (`workflow/user-docs-pages.md`).
 
 Related: docs/memory/commerce/order-preview-asks-billing-rule.md, docs/memory/commerce/order-preview-asks-billing-widget.md, docs/memory/commerce/order-without-billing-page-hunt.md, docs/memory/commerce/express-order-tax-address.md
