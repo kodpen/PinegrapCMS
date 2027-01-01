@@ -58,3 +58,23 @@ function test_translated_page_files_are_asked_together()
 	pg_assert_true($many['page ran'] <= 10, '1,400 addresses: ' . $many['page ran']);
 	pg_assert_same(2, $many['again ran'], 'only an address not asked before asks later');
 }
+
+function test_translated_page_addresses_under_files_and_pages()
+{
+	$cases = array(
+		'files' => '/de/files', 'pages' => '/de/pages', 'Files' => '/de/Files', 'PAGES' => '/de/PAGES',
+		'pages#section' => '/de/pages#section', 'files?x=1' => '/de/files?x=1', 'pages?x=1#section' => '/de/pages?x=1#section',
+		'files/' => '/de/files/', 'pages/' => '/de/pages/', 'pages/?x=1' => '/de/pages/?x=1',
+		'files/picture.jpg' => '/files/picture.jpg', 'Files/picture.jpg' => '/Files/picture.jpg', 'pages/shop' => '/pages/shop',
+		'PAGES/shop?x=1' => '/PAGES/shop?x=1', 'pages//shop' => '/pages//shop',
+		'pinegrap' => '/pinegrap', 'robots.txt' => '/robots.txt', 'sitemap.xml' => '/sitemap.xml',
+	);
+	$command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/translated_page_files_run.php') . ' 0 ';
+
+	$with = json_decode((string) shell_exec($command . escapeshellarg(json_encode(array_keys($cases))) . ' 2>&1'), true);
+	pg_assert_same($cases, $with, 'pages named files and pages');
+
+	// Without such pages nothing stands at the prefixed address.
+	$without = json_decode((string) shell_exec($command . escapeshellarg(json_encode(array('files', 'pages', 'files/', 'pages#section'))) . ' none 2>&1'), true);
+	pg_assert_same(array('files' => '/files', 'pages' => '/pages', 'files/' => '/files/', 'pages#section' => '/pages#section'), $without, 'no such page');
+}
