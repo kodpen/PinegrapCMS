@@ -372,9 +372,10 @@ function test_customer_order_cancel_refused_before_anything_is_done()
  * @return array action (void: the payment service is asked; manual: staff),
  *               asked (whether the money's other invoices were looked at),
  *               told (the reason staff read), asks (somebody may confirm),
- *               page (whether the page speaks of a refund by hand)
+ *               page (whether the page speaks of a refund by hand); with
+ *               $sent, what a till paid back already, also left and back
  */
-function _coc_refund($switch, $unread, $attempt = null, array $order = array(), $elsewhere = 0, $driver = 'stripe', $confirmed = null)
+function _coc_refund($switch, $unread, $attempt = null, array $order = array(), $elsewhere = 0, $driver = 'stripe', $confirmed = null, $sent = 0)
 {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php';
 	$dir = sys_get_temp_dir() . '/pgcocr' . getmypid();
@@ -383,6 +384,7 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 	// An order that no return paid and no exchange took from.
 	file_put_contents($dir . '/includes/fn/order_return_paid.php', '<?php function pg_order_exchanged_away() { return 0; } function pg_order_money_asked($o) { return (int) $o["total"]; } function pg_order_cancel_plan_kept($plan) { return $plan; }');
 	file_put_contents($dir . '/includes/fn/order_refund_attempts.php', '<?php function pg_refund_attempt_open() { return null; }');
+	copy(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php', $dir . '/includes/fn/order_cancel_paid_back.php');
 	$order += array('id' => 5, 'total' => 5000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'T', 'paid_at' => 900, 'uncharged' => false);
 	$file = $dir . '/run.php';
 	file_put_contents($file, "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND', " . var_export($switch, true) . ");\n"
@@ -390,19 +392,21 @@ function _coc_refund($switch, $unread, $attempt = null, array $order = array(), 
 		. "function pg_payment_cancel_driver() { return " . var_export($driver, true) . "; }\nfunction pg_order_card_uncharged(\$o) { return \$o['uncharged']; }\n"
 		. "function pg_order_payment_may_pend(\$m) { return \$m === 'PayPal Checkout'; }\nfunction pg_refund_elsewhere() { global \$asked; \$asked = true; return array('amount' => " . (int) $elsewhere . "); }\n"
 		. "function pg_schema_has() { return true; }\nfunction pg_order_cancel_received() { return null; }\nfunction pg_payment_provider_select() { return ''; }\nfunction db_item() { global \$order; return \$order; }\n"
+		. "function pg_credit_refund_cancel_owed(\$o, \$owed) { \$sent = min(" . (int) $sent . ", \$owed['payment']); return array('payment' => \$owed['payment'] - \$sent, 'gift_card' => 0, 'total' => \$owed['total'] - \$sent, 'sent' => \$sent); }\n"
 		. pg_test_function_source('pg_refund_elsewhere_asks')
 		. "\n" . pg_test_function_source('pg_order_cancel_payment_plan')
 		. "\n" . pg_test_function_source('pg_order_cancel_row')
 		. "\n" . pg_test_function_source('pg_order_cancel_settle')
 		. "\n" . pg_test_function_source('pg_order_cancel_leaves_refund')
 		. "\n\$plan = pg_order_cancel_settle(\$order, " . var_export($unread, true) . ", " . var_export($attempt, true) . ", " . var_export($confirmed, true) . ");\n"
-		. "\$looked = \$asked;\necho json_encode(array('action' => \$plan['action'], 'asked' => \$looked, 'told' => \$plan['unread'], 'asks' => \$plan['asks'], 'page' => pg_order_cancel_leaves_refund(5, " . var_export($unread, true) . ")));");
+		. "\$looked = \$asked;\necho json_encode(array('action' => \$plan['action'], 'asked' => \$looked, 'told' => \$plan['unread'], 'asks' => \$plan['asks'], 'page' => pg_order_cancel_leaves_refund(5, " . var_export($unread, true) . "))" . (($sent > 0) ? " + array('left' => \$plan['remaining'], 'back' => \$plan['refunded'])" : '') . ");");
 	$out = array();
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
 	unlink($dir . '/includes/fn/refund_money_elsewhere.php');
 	unlink($dir . '/includes/fn/order_return_paid.php');
 	unlink($dir . '/includes/fn/order_refund_attempts.php');
+	unlink($dir . '/includes/fn/order_cancel_paid_back.php');
 	rmdir($dir . '/includes/fn');
 	rmdir($dir . '/includes');
 	rmdir($dir);
@@ -445,6 +449,28 @@ function test_customer_order_cancel_money_on_another_invoice()
 	pg_assert_same(array('manual', true, true), array($left['action'], $left['asks'], $left['page']), 'nobody to ask: staff refund it, and the page says so');
 	pg_assert_same(array('void', false), array_values(array_intersect_key(_coc_refund(true, false, null, array(), 700, 'stripe', 700), array('action' => 1, 'asks' => 1))), 'confirmed');
 	pg_assert_same(true, _coc_refund(true, false, null, array(), 700, 'stripe', 600)['asks'], 'another amount asks again');
+}
+
+// What a till paid back already counts as a refund of a part: no void, which
+// would give the whole payment back, and nothing once all of it went back.
+function test_customer_order_cancel_money_a_till_paid_back()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$said = function ($run) {
+		return array($run['action'], $run['left'], $run['back'], $run['page'], $run['asked']);
+	};
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '');
+
+	pg_assert_same(array('manual', 3000, 2000, true, false), $said(_coc_refund(true, false, null, array(), 0, 'stripe', null, 2000)), 'a part: the rest is staff\'s, no service is asked');
+	pg_assert_same(array('manual', 3000, 2000, true, false), $said(_coc_refund(true, false, true, array(), 700, 'stripe', 700, 2000)), 'whoever asks for the void or confirms');
+	pg_assert_same(array('none', 0, 5000, false, false), $said(_coc_refund(true, false, null, array(), 0, 'stripe', null, 5000)), 'all of it: nothing is voided or asked for');
+	pg_assert_same(array('none', 0, 5000, false, false), $said(_coc_refund(false, true, null, $transfer, 0, '', null, 5000)), 'a transfer sent back whole');
+	pg_assert_same(array('manual', 4000, 1000, true, false), $said(_coc_refund(true, false, null, $transfer, 0, '', null, 1000)), 'a transfer sent back in part');
+	pg_assert_same(array('manual', 2000, 3000, true, false), $said(_coc_refund(true, false, null, array('refunded_amount' => 1000), 0, 'stripe', null, 2000)), 'after a refund of a part by the service');
+	pg_assert_same('none', _coc_refund(true, false, null, array('paid_at' => 0) + $transfer, 0, '', null, 2000)['action'], 'a transfer that never arrived stays none');
 }
 
 // The page speaks of a refund by hand where the cancel leaves staff one.

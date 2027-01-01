@@ -322,9 +322,10 @@ function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed)
 /**
  * What store credit may give of what a cancelled order owes: all of it but
  * the payment money that a payment out of a till gave back already
- * (pg_credit_refund_sent_part()).
+ * (pg_credit_refund_sent_part()). A cancellation's plan reads the same part
+ * (pg_order_cancel_paid_back()).
  *
- * @param array $order orders row
+ * @param array $order orders row with its id
  * @param array $owed  pg_order_cancel_refund_owed()
  * @return array payment, gift_card, total and sent (minor units)
  */
@@ -333,8 +334,17 @@ function pg_credit_refund_cancel_owed(array $order, array $owed)
     $order_id = (int) ($order['id'] ?? 0);
     $sent = 0;
 
-    if (($order_id > 0) && ((int) $owed['payment'] > 0) && defined('ERP_ENABLED') && ERP_ENABLED) {
+    // Asked with the ERP off too: what it recorded as paid back stays paid
+    // back. An order without such a payment loads nothing of it.
+    if (($order_id > 0) && ((int) $owed['payment'] > 0) && pg_schema_has('erp_cash_transactions', 'order_id')
+        && db_value("SELECT 1 FROM erp_cash_transactions WHERE order_id = '" . $order_id . "' AND direction = 'out' AND doc_type = 'payment' LIMIT 1")) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        // The rate of an order charged in another currency, for a caller's
+        // row that does not carry it.
+        if (pg_order_charged_ready() && (!array_key_exists('charged_currency', $order) || !array_key_exists('charged_rate', $order) || !array_key_exists('order_date', $order))) {
+            $order = (array) db_item("SELECT charged_currency, charged_rate, order_date FROM orders WHERE id = '" . $order_id . "'") + $order;
+        }
 
         $money = erp_order_invoice_currency($order, erp_base_currency());
         $paid_out = array_sum(array_column(erp_store_credit_receipts($order_id, $money['currency'], (float) $money['rate']), 'out'));

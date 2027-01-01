@@ -523,11 +523,14 @@ if (!empty($_POST['orders'])) {
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
+            // What is left of each payment a part of which went back before.
+            $bulk_left_texts = array();
             // The cancelled orders whose stock went back.
             $bulk_put_back = array();
             $bulk_cancelled_ids = array();
             // The one switch for the bookings the orders are the deposits of,
             // null when the question drew none; what became of each.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
             $bulk_cancel_booking = pg_order_cancel_stock_asked($_POST['cancel_booking_shown'] ?? '', $_POST['cancel_booking'] ?? '');
             $bulk_bookings = array();
 
@@ -562,6 +565,8 @@ if (!empty($_POST['orders'])) {
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                         'payment_by_hand' => !empty($res['payment_by_hand']),
                     );
+                    $bulk_order_now = end($bulk_cancelled_refunds)['order'];
+                    $bulk_left_texts[pg_order_log_number($bulk_order_now)] = pg_order_cancel_left_text($bulk_order_now, $res);
                     if (is_array($res['booking'] ?? null)) {
                         $bulk_bookings[] = $res['booking'];
                     }
@@ -630,6 +635,9 @@ if (!empty($_POST['orders'])) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Order(s) {var:1}: {var:2}',
                     'vars'   => array($bulk_numbers($bulk_refunds['counter']), pg_order_refund_instruction('')))));
+            }
+            foreach (array_filter($bulk_left_texts, 'strlen') as $bulk_number => $bulk_left_text) {
+                $liveform_view_orders->add_warning(h('#' . $bulk_number . ': ' . $bulk_left_text));
             }
             if ($bulk_refunds['gift_card']) {
                 $liveform_view_orders->add_warning(lang(array(
