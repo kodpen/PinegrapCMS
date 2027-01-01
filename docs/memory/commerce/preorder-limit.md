@@ -26,7 +26,7 @@ module: preorder
 - Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale, API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
 - A unit box larger than what is left: "Only N can still be pre-ordered; please lower the quantity."
 - A product another one requires is not added once full: the cart says it is not available.
-- When full: the note "The pre-order is full" in place of the date, and the product feeds say `out_of_stock`; the old catalog RSS still in stock.
+- When full: the note "The pre-order is full" in place of the date, and the product feeds, the page's own feed and its Product block say out of stock (#24111).
 
 ## Two buyers at the last piece?
 - `pg_stock_hold_place()` counts again under the product's lock right before the payment and claims the pieces in `stock_holds`, location 0 (`pg_stock_hold_claims()`): the second buyer goes back to the checkout, uncharged.

@@ -8,7 +8,7 @@ module: order_refund_state
 - Architect (message 5321, point 5): when what was paid came back whole, the payment and the part gift cards or store credit paid. `orders.total` and `orders.refunded_amount` hold payment money alone, so `refunded_amount >= total` does not say it.
 - "Partially refunded": some of either came back. An order cards paid whole (`total` 0) reads "Paid", and "Refunded" once the cards' part is back; before #20425 it had no payment pill. A free order still has none.
 - What the cards gave and what is still owed of it: `gift-card-part-owed.md`. A card that failed at checkout gave nothing and holds nothing back.
-- `refund_status` `refunded` (a void, "Mark refund as processed") writes no amount and counts as all of it: such a cancelled order read "Paid" on View Order while My Account said "Refunded".
+- `refund_status` `refunded` (a void of an order no card paid, "Mark refund as processed") writes no amount and counts as all of it: such a cancelled order read "Paid" on View Order while My Account said "Refunded".
 - An order cancelled before its payment came waits for no payment money: with the cards' part back it is Refunded. Without `paid_at`, or for an old transfer nobody knows of, the payment counts as made.
 
 ## Where is the rule?

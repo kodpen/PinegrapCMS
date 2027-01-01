@@ -26,5 +26,6 @@ module: cart_left_flow, store_credit_events
 ## When does nothing go to the customer?
 - Cart: ordered or gone, nothing in it can be ordered now, places lapsed, another order since, its reminder cancelled (also [[staff-filled-cart]]), the account disabled. Card ending soon: spent, taken back or ended, the account disabled. The box says why, `sent` 0, and the run goes on.
 - A typed address or a contact group gets the mail all the same, these fields empty.
+- An SMS or WhatsApp box to the record's person asks the same, in every family (#24108); a left cart's number is the one typed in the cart, else the contact's mobile.
 
 Tests: `tests/cart_left_flow_test.php` (the pass really run), `tests/workspace_flow_mail_fields_shop_test.php`. Related: [[workspace-flows-mail-starts]], [[workspace-flows-email-record-fields]].

@@ -424,9 +424,10 @@ function pg_sign_in_landing($send_to, $user_id)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 
         $sales = pg_order_access_sales($folder_id);
+        $ordered = pg_order_access_ordered($folder_id, $user_id);
 
-        if ($sales !== array()) {
-            (new liveform('my_account'))->add_notice(pg_order_access_came_for_html($sales));
+        if (($sales !== array()) || ($ordered !== array())) {
+            (new liveform('my_account'))->add_notice(pg_order_access_came_for_html($sales, $ordered));
         }
     }
 

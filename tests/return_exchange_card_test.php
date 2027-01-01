@@ -197,6 +197,20 @@ function test_return_exchange_press_keeps_the_answers_of_the_piece_that_came_bac
 	pg_assert_contains("'pieces'     => (array) (\$item['pieces'] ?? array())", pg_test_function_source('pg_return_exchange_order_read'));
 }
 
+// A wrong size comes back a second time from the same line and nobody said
+// which piece it is: the new shirt never bears a name an earlier one has.
+function test_return_exchange_press_takes_no_piece_another_return_means()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
+
+	pg_assert_same(array(2), pg_return_exchange_press_pieces(array(), 1, 4, array('held' => array(1), 'open' => 0)), 'the first was named by another return');
+	pg_assert_same(array(3), pg_return_exchange_press_pieces(array(), 1, 4, array('held' => array(1), 'open' => 1)), 'and one before it took the second');
+	pg_assert_same(array(4, 3), pg_return_exchange_press_pieces(array(4), 2, 4, array('held' => array(1), 'open' => 1)), 'one of two said');
+	pg_assert_same(array(2, 3), pg_return_exchange_press_pieces(array(), 2, 3, array('held' => array(), 'open' => 2)), 'never fewer names than pieces while there are some');
+	pg_assert_same(array(1, 2), pg_return_exchange_press_pieces(array(), 2, 4), 'no other return: the first ones');
+	pg_assert_contains('pg_return_exchange_press_others(', pg_test_function_source('pg_return_exchange_order_make_locked'));
+}
+
 // The press keeps why the goods came back in the new order's staff note.
 function test_return_exchange_press_says_why_the_goods_came_back()
 {

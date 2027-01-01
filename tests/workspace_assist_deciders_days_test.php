@@ -85,6 +85,9 @@ function ws_assist_log($id, $kind, $values) { $GLOBALS["log"][] = array("kind" =
 function db_value($sql) { return ""; }
 function ws_message_touch($id) {}
 function ws_keeper_job_is($job) { return false; }
+function ws_assist_decide_written($on) {}
+function ws_assist_decide_waits($job) { return ""; }
+function ws_assist_decide_waits_label($waits) { return ""; }
 function settings($need = "all", $ids = array(6, 7, 9)) { return array("deciders" => array("kind" => "chosen", "ids" => $ids, "need" => $need), "partial" => "go", "on_close" => "apply"); }
 $gone = array(); $left = array(); $log = array(); $pending = array(11, 12); $settings = settings();
 $job = array("id" => 1, "actor_id" => 5, "channel_id" => 3, "message_id" => 30, "log" => "");

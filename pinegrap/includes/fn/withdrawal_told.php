@@ -75,7 +75,7 @@ function pg_withdrawals_told($order_id)
         $ids += $statement['lines'];
     }
 
-    $names = pg_withdrawal_line_names(array_keys($ids));
+    $names = pg_withdrawal_line_names(array_keys($ids), true);
 
     foreach ($statements as $id => $statement) {
         $status = (string) $statement['status'];

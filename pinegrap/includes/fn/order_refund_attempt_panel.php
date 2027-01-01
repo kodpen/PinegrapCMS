@@ -158,7 +158,7 @@ function pg_refund_attempt_act($action, $attempt_id, $order_id, array $user)
     if ($action === 'again') {
         $sent = pg_refund_attempt_send_again((int) $attempt['id'], $user_id);
 
-        return array('ok' => $sent['ok'], 'text' => $sent['ok'] ? lang('The refund was sent again.') : $sent['error'], 'settled' => null);
+        return array('ok' => $sent['ok'], 'text' => $sent['ok'] ? trim(lang('The refund was sent again.') . ' ' . $sent['short']) : $sent['error'], 'settled' => null);
     }
 
     if (($action !== 'ask') && !pg_refund_attempt_may_check($user)) {

@@ -184,14 +184,16 @@ function ws_step_sms_phone_of($kind, $row)
 /**
  * The mobile number of the person of a run's record the flow's owner may
  * reach (ws_flow_mail_person_source() names the record): a submitted form
- * and a received e-mail give their contact's, a sales quote its account's
+ * and a received e-mail give their contact's, a left cart with no number its
+ * contact's too, a sales quote its account's
  * (ws_flow_quote_person()), marketing only through the account's contact.
  *
  * @param array $owner     the flow's owner, on the staff
  * @param array $run       ws_flow_runs row
  * @param bool  $marketing whether what is written is marketing
- * @return array number (E.164 digits), error ('' when found); a sales
- *               quote's with the language its customer is written to in
+ * @return array number (E.164 digits), error ('' when found); not_due (true)
+ *               when nobody is to be written to any more, by e-mail either; a
+ *               sales quote's with the language its customer is written to in
  */
 function ws_step_sms_person($owner, $run, $marketing = false)
 {
@@ -203,7 +205,7 @@ function ws_step_sms_person($owner, $run, $marketing = false)
         return $none;
     }
 
-    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), (int) ($run['id'] ?? 0));
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), $run);
     $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {
@@ -242,6 +244,16 @@ function ws_step_sms_person($owner, $run, $marketing = false)
         }
     }
 
+    // What the run was started for may have passed while it waited: a cart
+    // ordered, credit spent, access bought again. The e-mail box asks the same.
+    $not_due = ws_flow_record_not_due($owner, $run);
+
+    if ($not_due !== '') {
+        $unread = ($not_due === lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.'));
+
+        return array('number' => '', 'error' => $unread ? $out['error'] : $not_due, 'not_due' => true);
+    }
+
     switch ($kind) {
         case 'order':
             $row = db_item("SELECT billing_phone_number, billing_country, type FROM orders WHERE id = '" . (int) $id . "'");
@@ -270,6 +282,16 @@ function ws_step_sms_person($owner, $run, $marketing = false)
 
     $countries = array_merge(array(is_array($row) ? (string) ($row['billing_country'] ?? '') : ''), pg_sms_contact_countries($row));
     $number = pg_sms_number(ws_step_sms_phone_of($kind, is_array($row) ? $row : null), $countries);
+
+    // A cart left before its billing step has no number yet: its contact's,
+    // whom the e-mail box writes to (ws_flow_mail_cart_person()).
+    $context = ws_flow_run_context($run);
+
+    if (($number === '') && ((string) ($context['event'] ?? '') === 'order.abandoned')) {
+        $contact_id = (int) ws_flow_mail_cart_person((array) ($context['event_payload'] ?? array()))['contact_id'];
+        $row = ($contact_id > 0) ? db_item("SELECT mobile_phone, home_country, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
+        $number = is_array($row) ? pg_sms_number(ws_step_sms_phone_of('contact', $row), pg_sms_contact_countries($row)) : '';
+    }
 
     if ($number === '') {
         return array('number' => '', 'error' => lang('The person of the record the run is about has no mobile number an SMS can be sent to.'));

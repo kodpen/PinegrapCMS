@@ -46,7 +46,7 @@ function counter_sale_buyer_phone_call($function, $rows, $arguments)
 			. ' function ws_step_record_get_read($owner, $kind, $id) { return array("id" => $id); }'
 			. ' function ws_flow_run_context($run) { return array("event" => "order.created", "event_payload" => array("id" => 12)); }';
 
-		foreach (array('pg_counter_sale_phone', 'pg_feedback_record_facts', 'pg_sms_checkout_order_sql', 'pg_counter_sale_left_out_sql', 'ws_step_sms_person', 'ws_step_whatsapp_person') as $name) {
+		foreach (array('pg_counter_sale_phone', 'pg_feedback_record_facts', 'pg_sms_checkout_order_sql', 'pg_counter_sale_left_out_sql', 'ws_flow_reservation_over_line', 'ws_step_sms_person', 'ws_step_whatsapp_person') as $name) {
 			$code .= "\n" . pg_test_function_source($name);
 		}
 

@@ -24,10 +24,11 @@ if (!defined('PG_TEST_RUNNER')) {
 // (the account bought it), 'pages' (the site has its order and account page),
 // 'designed' (its order page is a designed one: 'plain', or 'reorder' with the
 // reorder link), 'on_sale' (the bought product still is), 'shop' (the switch),
-// 'locations' (two stock locations sell).
+// 'locations' (two stock locations sell), 'contact' (the account's contact,
+// whose counter sales are the account's too).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0);
 
 	$script = <<<'PHP'
 <?php
@@ -97,6 +98,7 @@ function db_item($query) {
 }
 function db_value($query) {
 	global $site;
+	if (strpos($query, 'SELECT user_contact FROM user') === 0) { return $site['contact']; }
 	if (strpos($query, 'aclfolder') !== false) {
 		if (strpos($query, "'17'") === false) { exit('ERROR another account'); }
 		return $site['until'];
@@ -143,6 +145,13 @@ function test_file_access_ended_names_the_day_and_the_order()
 	pg_assert_same('Your access to this page ended on 12/20/2026. ' . FILE_ACCESS_ENDED_TEST_ORDER, _file_access_ended_run('access', array('date_format' => 'month_day')), 'the site\'s date format');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('order' => false)), 'access given by hand');
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('pages' => false)), 'no page shows an order');
+}
+
+// Nearly every customer has a contact: the orders of both are asked.
+function test_file_access_ended_for_an_account_with_a_contact()
+{
+	pg_assert_contains('Your access to this page ended on 20/12/2026. ', _file_access_ended_run('access', array('designed' => 'plain', 'contact' => 5)));
+	pg_assert_contains('Your membership ended on ', _file_access_ended_run('membership', array('designed' => 'plain', 'contact' => 5)));
 }
 
 // Who never had access reads which product on sale opens the folder.

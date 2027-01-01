@@ -2438,6 +2438,7 @@
     "Its pages, shared components, e-mail designs, scripts and stylesheets are read once.": "Seine Seiten, gemeinsamen Komponenten, E-Mail-Designs, Skripte und Stylesheets werden einmal gelesen.",
     "Its parent is not a flex container; the {var} rows are hidden.": "Das übergeordnete Element ist kein Flex-Container; die {var}-Zeilen sind ausgeblendet.",
     "Its parent product ({var:1}) is not in the file.": "Das übergeordnete Produkt ({var:1}) ist nicht in der Datei.",
+    "Its part of invoice {var:1}, which also stands for other orders, was returned in full: {var:2}. Cancel the return invoice so that the invoice counts this order again.": "Ihr Anteil an der Rechnung {var:1}, die auch für andere Bestellungen gilt, wurde vollständig zurückgenommen: {var:2}. Stornieren Sie die Retourenrechnung, damit die Rechnung diese Bestellung wieder zählt.",
     "Its parts are bought": "Seine Teile werden eingekauft",
     "Its parts look different.": "Seine Teile sehen unterschiedlich aus.",
     "Its payment was made or is on its way, so its order stays. Please contact us about it.": "Die Zahlung ist erfolgt oder unterwegs, daher bleibt die Bestellung. Bitte kontaktieren Sie uns dazu.",

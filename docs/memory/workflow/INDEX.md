@@ -955,7 +955,7 @@
 - unit-test-copied-functions.md: A test runs product functions beside stand-ins: tests/helpers/function_text.php follows their calls, so no list of copied names breaks in a merge train; which kind a new test uses
 - unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out
-- unit-test-file-of-a-test.md: tools/test.php runs a test under the file that declares it, so a test file another one requires (at its top or inside a test) still runs; before #16948 its tests were skipped in the full run
+- unit-test-file-of-a-test.md: tools/test.php loads each test file in a scope of its own and runs a test under the file that declares it, also when another file required it; a file without a test makes the run red
 - unit-test-filter-speed.md: php tools/test.php <filter> answers in one to six seconds since #20391: it loads files up to the last match and lists the functions only at a match; why the files before a match are still loaded
 - unit-test-invented-numbers.md: Which telephone numbers and server addresses a test, a sample file or a tool may carry: one invented form, 0555 555 55 55 counting up, and addresses of the documentation ranges; the test that keeps it
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone

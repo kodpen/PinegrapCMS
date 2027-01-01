@@ -31,6 +31,9 @@ define('WS_KEEPER_RESEARCH_CHECK_COST', 7500);
 /** The letters of a sentence that is no order and no evidence: undecided, and a rule set for texts. They have one consequence. */
 define('WS_KEEPER_RESEARCH_CHECK_NONE', 'ut');
 
+/** The letters of a sentence a fact may rest on: it speaks to nobody, or to the reader. The news is asked with them too. */
+define('WS_KEEPER_RESEARCH_CHECK_EVIDENCE', 'nr');
+
 /**
  * The sentences a fact is judged by, one by one: those its quote stands in and
  * those before them (ws_keeper_check_split()). Pure.

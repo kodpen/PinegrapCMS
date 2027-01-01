@@ -6652,7 +6652,8 @@ function pg_return_refund_plan($return)
     // Pieces the order screen's refund by lines gave the money of already: a
     // refund of this return would give it a second time.
     $went = 0;
-    $open = pg_return_units_open($quantities, array_column($figures['lines'], 'quantity', 'id'),
+    $freed = pg_order_return_freed_worth($return);
+    $open = ($freed !== null) ? $quantities : pg_return_units_open($quantities, array_column($figures['lines'], 'quantity', 'id'),
         pg_credit_points_lines_counted((int) $order['id'], (int) $return['id']));
 
     if ($open !== $quantities) {
@@ -6723,6 +6724,7 @@ function pg_return_refund_plan($return)
     // what an earlier refund of it gave already.
     $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
     $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
+    $went = ($freed !== null) ? max(0, (int) $estimate - $freed - $given) : $went;
     $rest = max(0, (int) $estimate - $went - $exchanged - $given);
 
     return array(
@@ -6993,8 +6995,10 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *               confirmed: 'elsewhere' holds pg_refund_elsewhere()),
  *               refund_unclear (an attempt of the order waits for a clear
  *               answer: 'attempt' is its id), not_written; '' when ok),
- *               amount, amount_text (the amount in the order's currency,
- *               when ok), method, mailed (null when notify was false),
+ *               amount (what went back, less than was asked for when the
+ *               payment service gave less), amount_text (the amount in the
+ *               order's currency, when ok), short (then the sentence about
+ *               the rest, else '', when ok), method, mailed (null when notify was false),
  *               erp (pg_return_refund_plan()'s),
  *               unclear (the driver's answer did not say; ok is false),
  *               credit (what the store credit card holds, minor units),
@@ -7278,6 +7282,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     $attempt = null;
+    $asked = $amount;
 
     if ($method === 'driver') {
         // A driver refund keeps only the service's own id of the refund: the
@@ -7353,6 +7358,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             if (!$freed) {
                 pg_return_unsent_clear($return['id']);
                 pg_return_later_paid_clear($return['id']);
+
+                // An order cancelled while the service was asked.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
+                pg_credit_points_return_undone($order_row, $return['id']);
             }
 
             if (is_array($attempt)) {
@@ -7366,6 +7375,19 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             return $fail(((string) $answer['error'] !== '') ? (string) $answer['error'] : lang('The refund could not be made.'), 'refused');
         } else {
             $reference = pg_return_text((string) $answer['refund_reference'], 255);
+
+            // The money that went back is what is booked and told; the rest
+            // of what was asked for stays on the order.
+            $amount = pg_order_refund_given($asked, $answer['amount'] ?? null, pg_order_money_step((int) $return['order_id']));
+
+            if ($amount < $asked) {
+                $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
+                $elsewhere = pg_refund_elsewhere((int) $return['order_id'], (int) $split['payment']);
+            }
+
+            if (is_array($attempt)) {
+                $attempt = pg_refund_attempt_given($attempt, $amount);
+            }
         }
     }
 
@@ -7376,6 +7398,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'plan'      => $plan,
         'split'     => $split,
         'amount'    => $amount,
+        'asked'     => $asked,
         'freed'     => $freed,
         'given'     => $given,
         'method'    => $method,
@@ -7419,8 +7442,9 @@ function pg_return_refund_stood(array $row)
  *
  * @param array $c what pg_return_refund() worked out: return (as read before
  *                 it moved), moved (after), before (the row, for the audit
- *                 trail), plan, split, amount, freed (it was refunded before
- *                 and its exchange order cancelled since), given (what that
+ *                 trail), plan, split, amount, asked (what the payment
+ *                 service was asked for; left out, the amount), freed (it was
+ *                 refunded before and its exchange order cancelled since), given (what that
  *                 refund gave), method, reference, credit,
  *                 unclear (pg_return_refund_unclear_lines() or null), attempt
  *                 (its row or null), how (pg_order_refund_book()'s), erp_on,
@@ -7542,8 +7566,8 @@ function pg_return_refund_book(array $c)
 
     // The returned lines' reward points go back with the refund, once: only
     // the request that moved the return to refunded, or the one that settled
-    // its attempt, gets here. An order cancelled meanwhile gave everything
-    // back with the cancellation.
+    // its attempt, gets here. An order cancelled meanwhile gave the rest back
+    // with the cancellation, which left this return's points to its refund.
     $stays = ((string) $plan['order']['status'] !== 'cancelled');
     $returned_quantities = array();
 
@@ -7551,9 +7575,11 @@ function pg_return_refund_book(array $c)
         $returned_quantities[(int) $item['order_item_id']] = ($returned_quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
     }
 
-    if ($stays && !$freed) {
+    if (!$freed) {
         pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
-    } elseif (!$stays) {
+    }
+
+    if (!$stays) {
         pg_refund_attempt_order_paid_back($return['order_id'], $reference);
     }
 
@@ -7597,6 +7623,12 @@ function pg_return_refund_book(array $c)
     }
 
     $release();
+
+    // The order was cancelled while this refund was on its way.
+    if ($unclear === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_cancelled_paid_back($return['order_id'], $reference);
+    }
 
     // The units that never left go back on sale.
     $stock_put_back = 0;
@@ -7663,6 +7695,12 @@ function pg_return_refund_book(array $c)
             : lang(array('string' => 'Return request {var:1} of order {var:2} was recorded as refunded another way: {var:3}.', 'vars' => $vars)), $log_user);
     }
 
+    $short = pg_order_refund_short_text(array('order' => $plan['order'], 'cents' => $amount, 'asked' => (int) ($c['asked'] ?? $amount)));
+
+    if ($short !== '') {
+        log_activity(lang(array('string' => 'Order #{var:1}', 'vars' => array(pg_order_log_number($plan['order'])))) . ': ' . $short, $log_user);
+    }
+
     $options = $c['options'];
     $notify = !empty($options['notify'] ?? true);
     $mailed = $notify ? false : null;
@@ -7682,6 +7720,7 @@ function pg_return_refund_book(array $c)
         'code'   => '',
         'amount' => $amount,
         'amount_text' => pg_return_money_text($amount, $plan['order']),
+        'short'  => $short,
         'method' => $method,
         'mailed' => $mailed,
         'mail_error' => $mail_error,

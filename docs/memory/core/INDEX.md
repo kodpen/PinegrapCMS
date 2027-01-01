@@ -309,6 +309,7 @@
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
 - form-welcome-mail-at-confirmation.md: What a press on the double opt-in link mails: the commercial "joined a contact group" mail of the account or membership, and the form's own commercial "custom form submitted" mail
+- former-address-followed.md: A personal data request follows the addresses and numbers the person had before a change, read from the audit trail - what is taken there, what is counted, what waits for a tick [decision: here]
 - function-file-every-path.md: A function's file is loaded on every path that calls it: where the load stands, what a load in a branch does to the other branch, and the faults mended on 2026-12-26 with who met them
 - function-file-reader.md: How the test reads that a function's file is loaded on every path that calls it: one strict pass over the product, what it follows, what gets a require_once instead, its cost
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it

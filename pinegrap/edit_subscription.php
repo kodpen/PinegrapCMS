@@ -120,6 +120,7 @@ if (($form['refusal'] === '') && $form['saves']) {
 }
 
 $facts = $record['row'];
+$next_charge = pg_subscription_operator_next_charge($facts);
 $title = lang('Subscription') . ' #' . $id;
 
 echo
@@ -183,7 +184,7 @@ echo
                             <div><dt>' . h(lang('Product')) . '</dt><dd class="text-break">' . h((string) $facts['product_name']) . '</dd></div>
                             <div><dt>' . h(lang('Quantity')) . '</dt><dd>' . (int) $facts['line_quantity'] . '</dd></div>
                             <div><dt>' . h(lang('Amount')) . '</dt><dd>' . h(trim(pg_money_figure((int) $facts['amount'] / 100, (string) $facts['currency']) . ' ' . (string) $facts['currency'])) . '</dd></div>
-                            <div><dt>' . h(lang('Next charge')) . '</dt><dd>' . h(get_absolute_time(array('timestamp' => (int) $facts['next_charge_at'], 'type' => 'date', 'format' => 'plain_text'))) . '</dd></div>
+                            <div><dt>' . h(((string) $facts['status'] === 'paused') ? lang('Next charge if resumed') : lang('Next charge')) . '</dt><dd>' . (($next_charge > 0) ? h(get_absolute_time(array('timestamp' => $next_charge, 'type' => 'date', 'format' => 'plain_text'))) : '–') . '</dd></div>
                         </dl>
                     </div>
                 </div>

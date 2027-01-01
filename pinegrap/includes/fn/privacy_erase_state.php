@@ -467,7 +467,16 @@ function pg_privacy_erase_lone_ids()
     }, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables())));
 
     // The trail's line that led to a deleted contact's records goes with them.
-    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())));
+    // So do the lines that led to the addresses they had before.
+    $former = array('former_orders_ids', 'former_chat_conversations_ids');
+
+    foreach (pg_privacy_erase_tables() as $entry => $spec) {
+        if (array_intersect($spec['find'], array('emails', 'tokens', 'phones', 'feedback_hashes', 'bounce_keys'))) {
+            $former[] = 'former_' . ($spec['table'] ?? $entry) . '_ids';
+        }
+    }
+
+    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())), array_values(array_unique($former)));
 }
 
 /**
@@ -851,7 +860,7 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  *
  * @param stdClass $work
  * @param array    $scope
- * @param array    $input     people, address_only, number_only; answer (a
+ * @param array    $input     people, address_only, number_only, former_only; answer (a
  *                            callable that sends the answer), kept (a
  *                            callable run once it has gone), language,
  *                            siblings (request ids), unsent, names_left,
@@ -871,7 +880,7 @@ function pg_privacy_erase_start($work, array $scope, array $input, $by, $request
         $work->id = bin2hex(random_bytes(8));
         $work->at = time();
         $work->by = (int) $by;
-        $work->choice = array('people' => is_array($input['people'] ?? null) ? array_values($input['people']) : array(), 'address_only' => !empty($input['address_only']), 'number_only' => !empty($input['number_only']));
+        $work->choice = array('people' => is_array($input['people'] ?? null) ? array_values($input['people']) : array(), 'address_only' => !empty($input['address_only']), 'number_only' => !empty($input['number_only']), 'former_only' => !empty($input['former_only']));
     }
 
     $work->request = ((int) $request > 0) ? (int) $request : $work->request;
@@ -1441,8 +1450,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // another name: the line counts them, the screens say them beside the
     // tick.
     $of_number = pg_privacy_number_left($found);
-    $left = $result['left'] + $of_number['left'];
-    $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
+    $left = $result['left'] + $of_number['left'] + pg_privacy_former_left($found)['left'];
+    $marks = array_merge($marks, pg_privacy_former_marks($found), array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
 
     if ($apply && $waits) {
         // Everything is read once more: a running import wrote until now. An

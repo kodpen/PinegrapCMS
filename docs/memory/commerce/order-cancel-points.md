@@ -31,6 +31,9 @@ module: store_credit_points
 ## Two people at once?
 - Taking and giving back run under the named lock `pg_order_points_<order id>` and act only while the order's status is the one their own step wrote; the record is closed by an `UPDATE` guarded by its open note.
 
+## And a return whose refund had no answer yet?
+- It counts as refunded, so a cancel leaves its units out. Their points go with the refund's outcome (PR #24064): paid, off the customer alone (`pg_credit_points_lines_refunded()`); not paid, off and added to the record (`pg_credit_points_return_undone()`). Before, the customer kept them for good.
+
 ## What is not covered?
 - Orders cancelled before this fix have no record: a restore gives them nothing. Not retroactive.
 - The other steps of a cancel and a restore (stock, commissions, issued gift cards) share no lock (#18508).

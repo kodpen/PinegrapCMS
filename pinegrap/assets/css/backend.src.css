@@ -16877,7 +16877,8 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 /* An MCP server's row (mcp.php) has up to five buttons: they go under the
    name where both do not fit, the name keeping 9rem, as .ws-settings-row
    does, so a long name is never squeezed to a word a line. On a phone they
-   take a line of their own under the name, summary and pill. */
+   take a line of their own under the name, summary and pill, and so does
+   "Finish the set-up", which left a name four letters beside it. */
 .ws-mcp-row {
   flex-wrap: wrap;
 }
@@ -16891,6 +16892,11 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   .ws-mcp-row > .ws-agset-edit {
     grid-column: 1 / -1;
     grid-row: auto;
+  }
+  .ws-agset-edit.ws-agset-finish {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: start;
   }
 }
 /* The agent card (workspace.js agentCardShow()): a floating .pg-card on

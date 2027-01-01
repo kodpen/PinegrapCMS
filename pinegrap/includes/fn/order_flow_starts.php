@@ -147,3 +147,83 @@ function pg_order_review_due_for_flows_alone($order_id)
         && !db_value("SELECT 1 FROM email_campaigns WHERE (order_id = '" . (int) $order_id . "') AND (action = 'order_shipped') LIMIT 1")
         && !db_value("SELECT 1 FROM email_campaign_profiles WHERE (action = 'order_shipped') AND (enabled = '1') LIMIT 1");
 }
+
+/**
+ * Whether a run that a due review started asks the customer for it: a message
+ * of it went out, or the run is open and one may still go. A box whose message
+ * was not due asks nothing. Pure.
+ *
+ * @param string  $graph  the run's version, JSON
+ * @param string  $status ws_flow_runs.status
+ * @param array[] $steps  ws_flow_run_steps rows: node_id, status, result
+ * @return bool
+ */
+function pg_order_review_run_asks($graph, $status, array $steps)
+{
+    $graph = json_decode((string) $graph, true);
+    $left = array();
+
+    foreach ((is_array($graph) && is_array($graph['nodes'] ?? null)) ? $graph['nodes'] : array() as $node) {
+        if (in_array($node['kind'] ?? '', array('email', 'sms', 'whatsapp'), true) && (($node['config']['recipient'] ?? '') === 'record_person')) {
+            $left[(string) ($node['id'] ?? '')] = true;
+        }
+    }
+
+    foreach ($steps as $step) {
+        if (!isset($left[(string) $step['node_id']]) || ((string) $step['status'] !== 'done')) {
+            continue;
+        }
+
+        $data = json_decode((string) $step['result'], true)['data'] ?? array();
+
+        if (((int) ($data['sent'] ?? 0) + (int) ($data['emailed'] ?? 0)) > 0) {
+            return true;
+        }
+
+        unset($left[(string) $step['node_id']]);
+    }
+
+    return $left && in_array((string) $status, array('running', 'waiting'), true);
+}
+
+/**
+ * Whether a flow asked the customer of an order for a review, or is about to
+ * (pg_order_review_run_asks()), as a campaign profile's request does. Read by
+ * the start key a due review gives each flow once.
+ *
+ * @param int $order_id
+ * @param int $since    runs started before it do not count
+ * @return bool
+ */
+function pg_order_review_flow_asked($order_id, $since)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_schema_has('ws_flow_run_steps') || !pg_schema_has('ws_scheduled_actions', 'flow_id')) {
+        return false;
+    }
+
+    $runs = db_items(
+        "SELECT ws_flow_runs.id, ws_flow_runs.status, ws_flow_runs.context, ws_flow_versions.graph
+        FROM ws_scheduled_actions
+        INNER JOIN ws_flow_runs ON ws_flow_runs.flow_id = ws_scheduled_actions.flow_id
+        INNER JOIN ws_flow_versions ON ws_flow_versions.id = ws_flow_runs.version_id
+        WHERE
+            (ws_scheduled_actions.flow_id > 0)
+            AND (ws_scheduled_actions.rules LIKE '%order.review_due%')
+            AND (ws_flow_runs.start_key = 'key:order.review_due:" . (int) pg_order_review_due_key($order_id) . "')
+            AND (ws_flow_runs.started_at >= '" . (int) $since . "')");
+
+    foreach (is_array($runs) ? $runs : array() as $run) {
+        // A renewal goes under the key of its subscription's first order.
+        $about = json_decode((string) $run['context'], true)['event_payload']['id'] ?? 0;
+        $steps = ((int) $about === $order_id)
+            ? db_items("SELECT node_id, status, result FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "'") : null;
+
+        if (is_array($steps) && pg_order_review_run_asks($run['graph'], $run['status'], $steps)) {
+            return true;
+        }
+    }
+
+    return false;
+}

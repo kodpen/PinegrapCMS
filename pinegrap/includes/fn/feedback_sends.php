@@ -622,6 +622,11 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')
                         AND (created_timestamp >= '" . (time() - PG_FEEDBACK_REST_DAYS * 86400) . "')
                     LIMIT 1");
+
+                if (!$row['review_requested']) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_flow_starts.php');
+                    $row['review_requested'] = pg_order_review_flow_asked($id, time() - PG_FEEDBACK_REST_DAYS * 86400);
+                }
             }
             break;
 

@@ -1090,6 +1090,11 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
     $lines = pg_pick_list_location_names(pg_pick_list_totals($rows, $gone), $names);
     $refunded = array();
 
+    if ($gone) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+        $titles = pg_pack_names_apart($titles, $rows);
+    }
+
     foreach ($gone as $product_id => $units) {
         $refunded[] = array('name' => $titles[$product_id], 'units' => $units);
     }

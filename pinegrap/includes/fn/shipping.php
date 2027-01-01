@@ -1877,7 +1877,7 @@ function pg_shipment_still_to_come($ship_to_ids)
     return (string) pg_auto_campaign_lang($order_id, function () use ($lines, $ship_to_ids, $several) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
 
-        $names = pg_withdrawal_line_names(array_keys($lines));
+        $names = pg_withdrawal_line_names(array_keys($lines), true);
 
         foreach ($lines as $id => $line) {
             $lines[$id]['name'] = $names[$id] ?? '';

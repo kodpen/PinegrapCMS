@@ -93,12 +93,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($result['result'] === 'done') {
+        $ends = ($action === 'cancel') && pg_subscription_cancelled_is_over(db_item(pg_subscription_with_skip_facts_sql($subscription_id)), time());
         $notices = array(
             'pause'  => lang('The subscription was paused. Nothing is charged until it is resumed.'),
             'resume' => lang('The subscription was resumed. It is charged again from its next charge date.'),
             'skip'   => lang('The next delivery is skipped. The subscription is charged again from its new next charge date.'),
             'unskip' => lang('The skip is taken back. The subscription is charged again from its next charge date.'),
-            'cancel' => lang('The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.'),
+            'cancel' => $ends ? lang('The subscription was cancelled. Nothing more is charged and it ends.')
+                : lang('The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.'),
         );
         $liveform->add_notice(h($notices[$action]));
     } else {
@@ -256,9 +258,9 @@ if ($subscription_id > 0) {
         'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
         'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_shop_question($row, $skip_date)),
         'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
-        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status !== 'past_due')
-            ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
-            : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')),
+        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => pg_subscription_cancel_ends_now($row)
+            ? lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')
+            : lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')),
     );
     $output_primary = '';
     $output_secondary = '';

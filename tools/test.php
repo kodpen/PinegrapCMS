@@ -17,14 +17,16 @@
  *         copies of the source, made when they start. The same tests run, each
  *         once, and any part that fails or ends early makes the run red.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
- *         filter matched nothing, or a test ended the run).
+ *         filter matched nothing, a test file declares no test, or a test
+ *         ended the run).
  *
  * Adding a test file: create tests/<subject>_test.php with the Pinegrap
  * header and the gate `if (!defined('PG_TEST_RUNNER')) { exit; }`, then write
  * one function per behaviour, named test_<subject>_<what_it_checks>. Every
  * function starting with test_ is picked up and run in the order it is
  * declared, files in name order. Function names share one global namespace
- * across all test files, so keep the subject prefix. Check results with
+ * across all test files, so keep the subject prefix. A variable at the top of
+ * a test file is that file's own, not a global one. Check results with
  * pg_assert_same() (strict ===), pg_assert_true(), pg_assert_false() and
  * pg_assert_contains(); a failed assertion is counted and the test carries
  * on, an exception (or a PHP warning/notice, which is turned into one) ends
@@ -134,8 +136,8 @@ function pg_test_part_files($files, $part)
 // What the parts of a run answered, put together. $answers holds for each
 // its exit code and what it wrote of itself (null when it ended before that),
 // $files the names of all test files. 'problems' says why the run is red
-// beside the tests that failed: a part that ended early, a file that ran in
-// none of them or in two.
+// beside the tests that failed: a part that ended early, a file that declares
+// no test, one that ran in none of them or in two.
 function pg_test_parts_total($answers, $files, $filter)
 {
 	$total = array('passed' => 0, 'failed' => 0, 'errors' => 0, 'assertions' => 0, 'red' => array(), 'slow' => array(), 'problems' => array());
@@ -157,7 +159,11 @@ function pg_test_parts_total($answers, $files, $filter)
 		$total['slow'] = array_merge($total['slow'], $told['slow']);
 		$ran = array_merge($ran, $told['files']);
 
-		if (($answer['code'] !== 0) && (($told['failed'] + $told['errors']) === 0)) {
+		foreach ($told['empty'] as $file) {
+			$total['problems'][] = $file . ' declares no test';
+		}
+
+		if (($answer['code'] !== 0) && (($told['failed'] + $told['errors'] + count($told['empty'])) === 0)) {
 			$total['problems'][] = 'part ' . ($part + 1) . ' ended with exit code ' . $answer['code'];
 		}
 	}
@@ -557,6 +563,14 @@ function pg_test_file_is_wanted($file_name, $source, $filter)
 	return false;
 }
 
+// Loads a test file in a scope of its own: what it assigns at its top, $file
+// for one, would otherwise change the run's variables, and its tests would be
+// left out without a word. The path has no name here for the same reason.
+function pg_test_file_load()
+{
+	require_once(func_get_arg(0));
+}
+
 // The functions $functions lists after the first $count, of which $last was
 // the last. PHP lists user functions in the order they were declared and
 // takes none out, so a new one is always at the end; comparing the whole list
@@ -638,6 +652,9 @@ $errors = 0;
 $red = array();
 $slow = array();
 
+// The test files that declare no test.
+$empty = array();
+
 // Product code that ends its request (exit() after an answer or an error
 // screen, as a query without a connection does) would end the run inside the test that called it, with exit code 0
 // and every later test left out. The run is red then, and names the test.
@@ -656,7 +673,7 @@ foreach ($files as $file) {
 	$file_name = basename($file);
 	$file_matches = ($filter === '') || (strpos($file_name, $filter) !== false);
 
-	require_once($file);
+	pg_test_file_load($file);
 
 	// Listing the functions takes longer than loading a file: those of the
 	// files between two matches are filed together at the next match.
@@ -689,7 +706,12 @@ foreach ($files as $file) {
 	$tests = array();
 	$real_file = (string) realpath($file);
 
-	foreach ((isset($tests_by_file[$real_file]) ? $tests_by_file[$real_file] : array()) as $function) {
+	if (!isset($tests_by_file[$real_file])) {
+		$empty[] = $file_name;
+		continue;
+	}
+
+	foreach ($tests_by_file[$real_file] as $function) {
 
 		if ($file_matches || (strpos($function, $filter) !== false)) {
 			$tests[] = $function;
@@ -771,12 +793,16 @@ echo "\n";
 // filter may have left it without a test.
 if ($part !== null) {
 	file_put_contents(sys_get_temp_dir() . '.json', json_encode(array('passed' => $passed, 'failed' => $failed, 'errors' => $errors,
-		'assertions' => $GLOBALS['pg_test_assertions'], 'red' => $red, 'slow' => $slow, 'files' => array_map('basename', array_keys($part_files)))));
+		'assertions' => $GLOBALS['pg_test_assertions'], 'red' => $red, 'slow' => $slow, 'empty' => $empty, 'files' => array_map('basename', array_keys($part_files)))));
 
-	exit((($failed + $errors) > 0) ? 1 : 0);
+	exit((($failed + $errors + count($empty)) > 0) ? 1 : 0);
 }
 
-if (($passed + $failed + $errors) === 0) {
+foreach ($empty as $file_name) {
+	echo 'STOPPED: ' . $file_name . " declares no test.\n";
+}
+
+if (($passed + $failed + $errors + count($empty)) === 0) {
 	echo (($filter !== '') ? 'No tests matched: ' . $filter : 'No tests found in tests/') . "\n";
 	exit(1);
 }
@@ -788,4 +814,4 @@ if (($filter === '') && (count($slow) > 0)) {
 echo 'Ran ' . $GLOBALS['pg_test_assertions'] . ' assertion(s).' . "\n";
 echo $passed . ' passed, ' . $failed . ' failed, ' . $errors . ' errors' . "\n";
 
-exit((($failed + $errors) > 0) ? 1 : 0);
+exit((($failed + $errors + count($empty)) > 0) ? 1 : 0);

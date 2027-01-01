@@ -352,7 +352,7 @@ return array(
 ';
 }
 
-if (realpath((string) $argv[0]) === __FILE__) {
+if (isset($argv[0]) && (realpath((string) $argv[0]) === __FILE__)) {
     $folder = rtrim((string) ($argv[1] ?? ''), '/');
     $java = is_file($folder . '/RegionDataConstants.java') ? (string) file_get_contents($folder . '/RegionDataConstants.java') : '';
     $core = json_decode((string) @file_get_contents($folder . '/cldr-core/supplemental/likelySubtags.json'), true);

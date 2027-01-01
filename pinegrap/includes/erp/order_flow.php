@@ -1373,8 +1373,9 @@ function erp_order_flow_money_count(array $receipts, array $refunds, $worth, $st
     if ((count($codes) === 1) && ($codes[0] !== $currency) && ($in > 0)) {
         $slack = 0;
         $paid = $sum($receipts, $codes[0]);
-        $worth = (int) round((int) $worth * $paid / $in);
-        $store_credit = (int) round((int) $store_credit * $paid / $in);
+        $step = pg_currency_minor_step($codes[0]);
+        $worth = (int) pg_round_to_step((int) round((int) $worth * $paid / $in), $step);
+        $store_credit = (int) pg_round_to_step((int) round((int) $store_credit * $paid / $in), $step);
         $currency = $codes[0];
         $in = $paid;
         $received_rate = ($paid > 0) ? (array_sum(array_map('intval', array_column($receipts, 'amount_base'))) / $paid) : 0.0;

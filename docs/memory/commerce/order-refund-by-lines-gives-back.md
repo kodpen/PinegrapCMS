@@ -23,6 +23,7 @@ module: order_refund_rights
 
 ## What does a return of the same pieces suggest?
 - Nothing more for them (`pg_return_units_open()`, `went` of the plan, #22680): `untried-shop-work-hunt.md`.
+- A return whose exchange order was cancelled keeps what that order had of it (`pg_order_return_freed_worth()`, #24099). Before, a unit refunded on the screen after the cancel came off the next return and off the freed one: of three units at 105.23 the buyer got two paid.
 
 ## And the stock?
 - The units not sent go back on sale: `order-refund-stock.md`.

@@ -69,6 +69,7 @@ $wanted = array(
 	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_merged_into.php' => null,
 	'privacy_accounts.php' => null,
 	'person_marks.php' => null,

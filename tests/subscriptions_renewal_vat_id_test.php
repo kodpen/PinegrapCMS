@@ -24,7 +24,7 @@ function subscriptions_vat_test_order(array $over = array())
 {
 	return array_merge(array(
 		'id' => '501', 'tax_exempt' => '1', 'vat_id' => 'FR40303265045', 'vat_checked_at' => (string) mktime(10, 0, 0, 12, 1, 2026),
-		'vat_request_id' => '', 'billing_country' => 'FR', 'tax_number' => '',
+		'vat_request_id' => '', 'billing_country' => 'FR', 'account_tax_number' => '',
 	), $over);
 }
 
@@ -106,7 +106,7 @@ function subscriptions_vat_test_days(array $days, array $order = array(), array 
 		$now = strtotime($day . ' 03:00:00');
 
 		if (isset($numbers[$day])) {
-			$order['tax_number'] = $numbers[$day];
+			$order = array_merge($order, is_array($numbers[$day]) ? $numbers[$day] : array('account_tax_number' => $numbers[$day]));
 		}
 
 		if (isset($answers['price'])) {
@@ -198,10 +198,10 @@ function test_renewal_new_vat_id_in_time_stops_the_change()
 	$run = subscriptions_vat_test_days(array('2027-01-16' => $gone, '2027-01-20' => array('FR40303265045' => 'valid'), '2027-02-01' => array('FR40303265045' => 'valid')));
 	pg_assert_same(array('10000@2027-02-01 tax 0 FR40303265045 2027-01-20'), $run['charged']);
 	$none = array('FR40303265045' => 'invalid', 'FR83404833048' => 'invalid');
-	$run = subscriptions_vat_test_days(array('2027-01-16' => $none, '2027-02-01' => $none), array('tax_number' => 'FR83404833048'));
+	$run = subscriptions_vat_test_days(array('2027-01-16' => $none, '2027-02-01' => $none), array('account_tax_number' => 'FR83404833048'));
 	pg_assert_same(array('12000@2027-02-01 tax 2000 taxed'), $run['charged']);
 	// VIES silent about the new id: what was told stays told.
-	$run = subscriptions_vat_test_days(array('2027-01-16' => array('FR40303265045' => 'invalid'), '2027-02-01' => array()), array('tax_number' => 'FR83404833048'));
+	$run = subscriptions_vat_test_days(array('2027-01-16' => array('FR40303265045' => 'invalid'), '2027-02-01' => array()), array('account_tax_number' => 'FR83404833048'));
 	pg_assert_same(array(), $run['told'], 'not called ended while the customer\'s own number is unanswered');
 }
 
@@ -214,6 +214,57 @@ function test_renewal_new_vat_id_after_the_tax_began()
 
 	pg_assert_same(array('12000@2027-02-01 vat_ended', '10000@2027-04-01 vat_confirmed'), $run['told']);
 	pg_assert_same(array('12000@2027-02-01 tax 2000 taxed', '12000@2027-03-01 tax 2000 taxed', '10000@2027-04-01 tax 0 FR83404833048 2027-04-01'), $run['charged']);
+}
+
+// The order names Jane, the card is John's and holds a valid id: the card is
+// not asked, and a number written on it later does not take the tax back. One
+// written on the order does. A company on the order, or the customer's own
+// name, leaves the card in.
+function test_renewal_vat_id_of_an_order_that_names_another_person()
+{
+	$answers = array('FR40303265045' => 'invalid', 'FR83404833048' => 'valid');
+	$days = array('2027-01-16' => $answers, '2027-02-01' => $answers, '2027-02-20' => $answers, '2027-03-01' => $answers, '2027-04-01' => $answers);
+	$jane = array('billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'account_first_name' => 'John', 'account_last_name' => 'Smith');
+	$card = array('account_tax_number' => 'FR83404833048');
+	$own = array('FR40303265045');
+	$asked = function ($run) {
+		return array_values(array_unique(array_map(function ($line) { return substr($line, 6); }, $run['asked'])));
+	};
+
+	foreach (array('from the start' => array($jane + $card, array()), 'written later' => array($jane, array('2027-02-20' => $card))) as $name => $case) {
+		$run = subscriptions_vat_test_days($days, $case[0], array(), $case[1]);
+		pg_assert_same($own, $asked($run), $name . ': the card is not asked');
+		pg_assert_same(array('12000@2027-02-01 vat_ended'), $run['told'], $name);
+		pg_assert_same(array('12000@2027-02-01 tax 2000 taxed', '12000@2027-03-01 tax 2000 taxed', '12000@2027-04-01 tax 2000 taxed'), $run['charged'], $name);
+	}
+
+	$run = subscriptions_vat_test_days($days, $jane, array(), array('2027-02-20' => array('order_tax_number' => 'FR83404833048')));
+	pg_assert_same(array('12000@2027-02-01 vat_ended', '10000@2027-04-01 vat_confirmed'), $run['told'], 'written on the order');
+	pg_assert_contains('10000@2027-04-01 tax 0 FR83404833048', $run['charged'][2]);
+
+	foreach (array('a company' => array('billing_company' => 'Doe SARL') + $jane, 'the customer' => array('billing_first_name' => ' JOHN', 'billing_last_name' => 'smith') + $jane) as $name => $order) {
+		$run = subscriptions_vat_test_days($days, $order + $card);
+		pg_assert_same(array(), $run['told'], $name);
+		pg_assert_contains('10000@2027-02-01 tax 0 FR83404833048', $run['charged'][0], $name);
+	}
+
+	// VIES silent about the order's own number: nothing changes.
+	$run = subscriptions_vat_test_days(array('2027-01-16' => array(), '2027-02-01' => array()), $jane + $card);
+	pg_assert_same(array(null, array()), array($run['detail'], $run['told']));
+	pg_assert_contains('10000@2027-02-01 tax 0 FR40303265045', $run['charged'][0]);
+}
+
+function test_renewal_vat_id_which_card_answers()
+{
+	$row = array('billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'billing_company' => '',
+		'account_tax_number' => ' 111 ', 'account_first_name' => 'John', 'account_last_name' => 'Smith',
+		'contact_tax_number' => '222', 'contact_first_name' => 'Jane', 'contact_last_name' => 'Doe');
+
+	pg_assert_same('222', pg_subscription_vat_card_number($row), 'the order\'s own contact is the person it names');
+	pg_assert_same('111', pg_subscription_vat_card_number(array('billing_company' => 'Doe SARL') + $row), 'the account\'s first');
+	pg_assert_same('222', pg_subscription_vat_card_number(array('billing_company' => 'Doe SARL', 'account_tax_number' => null) + $row));
+	pg_assert_same('', pg_subscription_vat_card_number(array('contact_first_name' => 'Eve') + $row), 'neither card is');
+	pg_assert_same('', pg_subscription_vat_card_number(array()), 'no card');
 }
 
 // A told decrease that comes before the tax is charged without tax, and a

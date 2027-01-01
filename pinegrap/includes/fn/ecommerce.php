@@ -15960,10 +15960,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // What gift cards paid of the order does not go back to them by itself,
     // and orders.total has it taken off already: an order paid by gift card
     // alone raised no flag above. The operator is told what to return to
-    // which card. The refund status stays what the payment step reported (a
-    // successful void keeps 'refunded', so the customer email, the webhook
-    // and the restore keep the record of it); only an order the payment step
-    // left without an outcome is flagged here.
+    // which card. The outcome stays what the payment step reported, for the
+    // customer email and the webhook; only an order the payment step left
+    // without one is flagged here. What a voided order itself reads:
+    // pg_order_void_beside_cards() below.
     $gift_card_refund_line = pg_order_gift_card_refund_line($order_log_number, (array) db_items(
         "SELECT code, gift_card_id, amount, givex FROM applied_gift_cards WHERE order_id = '" . e($order_id) . "' ORDER BY id"),
         pg_order_gift_card_owed($order_id), pg_order_card_rate_for((int) $order_id));
@@ -15984,6 +15984,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 " . pg_order_touch_sql() . "
              WHERE id = '" . e($order_id) . "'"
         );
+    }
+
+    // The voided payment is back, what gift cards and store credit paid is
+    // not: the order goes on waiting for that part.
+    if (($refund_status_outcome === 'refunded') && ($gift_card_refund_line !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_void_beside_cards($order_id, $payment_plan['remaining'], $refund_reference, $void_attempt);
     }
 
     // The order says how the void ended before its attempt does: a process
@@ -16766,12 +16773,15 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // Its reviews count again.
     pg_review_refresh_order($order_id);
 
-    // The folder access the cancellation took back.
-    pg_order_folder_access_restored($cancelled_order);
+    // The folder access the cancellation took back, and the membership days.
+    // One made before the update took neither: given again, a month bought
+    // once lasted two.
+    if (empty($found['before']['old'])) {
+        pg_order_folder_access_restored($cancelled_order);
 
-    // And the membership days.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
-    pg_order_membership_give_again($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+        pg_order_membership_give_again($order_id);
+    }
 
     // What still waits for the payment opens if the order is paid.
     pg_order_paid_access_open($order_id);

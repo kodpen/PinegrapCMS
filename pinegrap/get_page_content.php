@@ -2961,8 +2961,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld['mpn'] = $item['mpn'];
                             }
 
-                            if ($item['gtin'] != '') {
-                                $jsonld['gtin'] = $item['gtin'];
+                            // Digits with a right check digit, or none:
+                            // an ISBN is stored with its dashes.
+                            $jsonld_gtin = pg_product_feed_gtin($item['gtin']);
+
+                            if ($jsonld_gtin !== '') {
+                                $jsonld['gtin'] = $jsonld_gtin;
                             }
 
                             // The offer price everybody gets is the price

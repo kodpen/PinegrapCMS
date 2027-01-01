@@ -1,7 +1,7 @@
 ---
 name: order-returns-pieces
 description: Which of several personalised pieces of a line a return means: order_return_items.pieces, who ticks it, who is asked, whose texts are shown and what an erased customer leaves
-module: return_pieces, customer_order_switches
+module: return_pieces, return_exchange_press, customer_order_switches
 ---
 
 ## Which piece of a line does a return mean?
@@ -27,7 +27,7 @@ module: return_pieces, customer_order_switches
 
 ## What reads the pieces?
 - The refund of an event ticket line voids the tickets named (`event-tickets-returns.md`); the `order.return.*` events carry `pieces` beside `quantity`, null while not said (`order-returns-events.md`).
-- An exchange order carries the texts of the pieces that came back (`pg_return_exchange_press_lines()`, PR #22702); before, always those of the line's first pieces, so the third name was exchanged for a shirt with the first. While none is said it is still the first ones: name them under "Pieces that come back" before the press.
+- An exchange order carries the texts of the pieces that came back (`pg_return_exchange_press_lines()`, PR #22702); before, always those of the line's first pieces, so the third name was exchanged for a shirt with the first. While none is said it is the first ones no other return means (`pg_return_exchange_press_pieces()`): a second wrong size of one line got the first name again. Name them under "Pieces that come back" before the press.
 - Staff may name the tickets of a line that has no product form (`order-returns-without-delivery.md`); a customer is still asked only about pieces with a form.
 
 ## What does the external API do with it?
