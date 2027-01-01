@@ -443,6 +443,8 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     $order_id = (int) $plan['order']['id'];
     $plan['reference'] = (string) $reference;
     $plan['settled'] = (string) $how['by'];
+    // Somebody may have cancelled the order while the service was asked.
+    $plan['order']['status'] = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
     // A cancelled order gave everything back already: its money alone is
     // booked, with the lines noted.
     $stays = ((string) $plan['order']['status'] !== 'cancelled');

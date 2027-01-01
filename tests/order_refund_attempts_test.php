@@ -380,3 +380,20 @@ function test_refund_attempt_whose_order_is_cancelled_meanwhile_leaves_no_gift_c
 
 	pg_assert_contains('because order #1005 was cancelled. Its expiration date was', implode('', $run['meanwhile']['refused']['card_notes']), 'a restore reads the day it had');
 }
+
+function test_refund_whose_order_is_cancelled_before_the_service_answers()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	$whole = $run['meanwhile']['whole'];
+	pg_assert_same(array(9000, 'refunded', array()), array($whole['refunded'], $whole['refund_status'], $whole['cancels']), 'all of it is back: the cancelled order asks for no refund');
+	pg_assert_same(array(null, 1), array($whole['followed']['cancelled'], count($whole['mails'])), 'and the buyer hears of the money, which the cancellation\'s e-mail could not tell');
+
+	$part = $run['meanwhile']['part'];
+	pg_assert_same(array(300, 'manual_required', 1), array($part['refunded'], $part['refund_status'], count($part['mails'])), 'the rest of a part is still owed');
+	pg_assert_same(array(false, false), array(strpos((string) $part['notes'][0], 'Reward points'), strpos((string) $whole['notes'][0], 'Reward points')), 'the cancellation took the rest back already');
+}
