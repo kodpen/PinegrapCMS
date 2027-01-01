@@ -137,6 +137,7 @@ function test_open_screens_timers_ask_one_at_a_time()
 		'assets/js/site_keeper.js' => "window.pg_poll_while_visible(function () {\n            return window.pgTokenFetch({ action: 'ws_site_keeper_question' })",
 		'assets/js/style_designer.src.js' => 'window.pg_one_at_a_time(function () { return _collabBeatNow(); });',
 		'assets/js/workspace.js' => 'window.pg_poll_while_visible(function () { return loadList(false, true); }, 30000);',
+		'assets/js/pg_dash.js' => 'window.pg_poll_while_visible(refresh, seconds * 1000);',
 		'assets/js/chat_backend.src.js' => 'window.pg_one_at_a_time(refreshLists);',
 	) as $path => $text) {
 		pg_assert_true(strpos(str_replace("\r\n", "\n", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path)), $text) !== false, $path);
@@ -256,4 +257,42 @@ JS
 	if ($read !== null) {
 		pg_assert_same(array('seen' => 2, 'hidden' => 0, 'back' => 1), $read, 'an hour in a hidden tab costs nothing');
 	}
+}
+
+function test_open_screens_dashboard_keeps_its_figures()
+{
+	$read = open_screens_test_node(open_screens_test_page() . <<<'JS'
+var drawn = [], settle = null;
+var config = { cards: { visitors: {}, mail: {} } }, pgDash = {}, partsRead = {};
+var frames = { visitors: { drawn: true }, mail: { drawn: false } };
+var entries = [{ id: 'visitors', per: 1 }, { id: 'mail', per: 1 }];
+function partsNow() { return {}; }
+function draw(id, answer) { drawn.push(id + ':' + answer.status); }
+var $ = { ajax: function () {
+    var kept = { done: function (fn) { kept.yes = fn; return kept; }, fail: function (fn) { kept.no = fn; return kept; } };
+    return settle = kept;
+} };
+function told() { var was = drawn.join(' '); drawn = []; return was; }
+JS
+	. open_screens_test_function('assets/js/pg_dash.js', 'load') . <<<'JS'
+var out = {};
+load(entries, true); settle.no(); out.refreshFailed = told();
+load(entries, true); settle.yes({ cards: { visitors: { status: 'error' }, mail: { status: 'success', data: {} } } }); out.cardFailed = told();
+load(entries, true); settle.yes({ cards: { visitors: { status: 'denied' }, mail: { status: 'success', data: {} } } }); out.denied = told();
+load(entries); settle.no(); out.pressed = told();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($read !== null) {
+		pg_assert_same(array(
+			'refreshFailed' => 'mail:error',
+			'cardFailed'    => 'mail:success',
+			'denied'        => 'visitors:denied mail:success',
+			'pressed'       => 'visitors:error mail:error',
+		), $read, 'a refresh nobody pressed for takes no figure away');
+	}
+
+	pg_assert_contains("item.drawn = (answer.status === \"success\");", open_screens_test_function('assets/js/pg_dash.js', 'draw'), 'a card knows that it was drawn');
+	pg_assert_contains('pgDash.reload(current.entry, true);', open_screens_test_function('assets/js/pg_dash_cards_launch.js', 'redraw'), 'the launch card is looked at again the same way');
 }
