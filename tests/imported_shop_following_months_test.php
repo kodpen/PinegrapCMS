@@ -157,3 +157,15 @@ function test_imported_shop_old_product_address_finds_the_product()
     pg_assert_contains('skipped: No WooCommerce products file', $a['no_product'], 'told when there is none');
 }
 
+// ---- The group the categories go under ----
+
+function test_imported_shop_group_row_says_where_an_empty_choice_leads()
+{
+    foreach (array('woocommerce', 'shopify') as $kind) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/import/' . $kind . '.php');
+        $row = call_user_func('pg_import_' . $kind . '_mapping', '')['product_group'];
+        pg_assert_same('At the top of the catalog', $row['first'] ?? '', $kind . ': not "Leave out", as the categories are made there');
+        pg_assert_contains('choose the group your shop page lists', $row['help'] ?? '', $kind);
+    }
+}
+

@@ -58,7 +58,7 @@ function pg_import_woocommerce_mapping($file = '')
     }
 
     $rows = array(
-        'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
+        'product_group' => pg_import_product_group_row(),
         'file_folder'   => pg_import_folder_row('pictures'),
     );
 

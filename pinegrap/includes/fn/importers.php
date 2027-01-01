@@ -528,6 +528,24 @@ function pg_import_folder_row($what)
 }
 
 /**
+ * The mapping row of the product group a file's categories go under. Its
+ * first choice, the empty value, is the top of the catalogue, which a shop
+ * page for a group below it does not show.
+ *
+ * @return array
+ */
+function pg_import_product_group_row()
+{
+    return array(
+        'label'    => lang('Product group the categories go under'),
+        'type'     => 'product_group',
+        'required' => false,
+        'first'    => lang('At the top of the catalog'),
+        'help'     => lang('A shop page lists one group and what is below it: choose the group your shop page lists, or its visitors do not see the products.'),
+    );
+}
+
+/**
  * The value of a mapping row that leaves its kind out: a folder row's own
  * choice, any other row's empty one. Pure.
  *
