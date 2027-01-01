@@ -140,6 +140,8 @@ function pg_outside_mail_language(array $person)
     $account = '';
 
     if (($contact_id > 0) && pg_schema_has('erp_accounts', 'language')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
         $own = pg_contact_account_all($contact_id);
 
         // The one the contact's card names, before the others of the contact.

@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
 /* ---------------------------------------------------------------------------
    The row and its rules
    --------------------------------------------------------------------------- */

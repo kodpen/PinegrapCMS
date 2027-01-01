@@ -61,6 +61,8 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { exit($message); }
 function pg_folder_hidden($id, $person = null) { return false; }
 function pg_audience_ready() { return true; }
+// No merge is known; contact_booking_addresses_run.php tries one.
+function pg_audit_ready() { return false; }
 function pg_transliterate_to_ascii($text) { return strtr($text, array('ş' => 's', 'ı' => 'i')); }
 
 // The functions of a file by their names, out of files that do more than

@@ -507,6 +507,8 @@ function pg_subscription_renewals_unanswered_alert(array $unanswered)
  */
 function pg_subscription_renewal_ask_io()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
     return array(
         'ask' => function ($driver, $driver_row, $sent) {
             return pg_payment_call((string) $driver, 'renewal_result', array($driver_row, $sent));

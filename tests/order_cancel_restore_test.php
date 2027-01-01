@@ -109,7 +109,7 @@ function test_order_cancel_gift_card_note_languages()
 	pg_assert_same(array('tr', 'de'), pg_gift_card_cancel_note_languages('tr', 'de'), 'Turkish panel, German site');
 	pg_assert_same(array('tr'), pg_gift_card_cancel_note_languages('', ''), 'nothing known');
 
-	$code = pg_test_order_cancel_code(pg_test_function_source('process_order_cancellation_locked'));
+	$code = pg_test_order_cancel_code(pg_test_function_source('pg_order_cancel_gift_cards'));
 	pg_assert_contains("\$cancel_note = pg_log_lang(array(\n                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.'", $code, 'no date note in the software language');
 	pg_assert_contains("\$cancel_note = pg_log_lang(array(\n                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.'", $code, 'dated note in the software language');
 }

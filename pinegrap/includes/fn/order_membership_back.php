@@ -105,7 +105,9 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
  * refunded returns left, and the contact whose membership they renewed. An
  * order a marketplace sent gave no days (its import completes no lines), nor
  * did goods sent again or a line that waits for its payment. A line whose
- * recurring profile ended and expired the membership holds none any more.
+ * recurring profile ended and expired the membership holds none any more, nor
+ * does an order whose days fell away as contacts were merged
+ * (pg_contact_merged_orders()).
  *
  * @param int $order_id
  * @return array|null null for no order or no days sold; else id, status,
@@ -120,6 +122,7 @@ function pg_order_membership_sold($order_id)
         "SELECT
             order_items.id AS order_item_id,
             order_items.quantity,
+            " . (pg_order_paid_access_ready() ? "IF(order_items.preorder_date IS NULL, order_items.access_from, NULL)" : 'NULL') . " AS access_from,
             products.membership_renewal
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
@@ -147,10 +150,21 @@ function pg_order_membership_sold($order_id)
         return null;
     }
 
-    $order['contact_id'] = pg_order_rights_contact_id(pg_order_rights_user_id($order), $order['contact_id']);
+    $user_id = pg_order_rights_user_id($order);
+    $order['contact_id'] = pg_order_rights_contact_id($user_id, $order['contact_id']);
+
+    // The days of a site order with an account went to the account's contact,
+    // which no merge takes away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $merged = pg_order_came_with_merge($order_id);
+
+    if (($merged !== null) && !$merged['membership'] && ($merged['local'] || (pg_order_rights_contact_id($user_id, 0) === 0))) {
+        $lines = pg_order_merged_lines_given($lines, $merged);
+    }
+
     $order['lines'] = pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned']);
 
-    return ($order['contact_id'] > 0) ? $order : null;
+    return ($lines && ($order['contact_id'] > 0)) ? $order : null;
 }
 
 /**
@@ -160,7 +174,8 @@ function pg_order_membership_sold($order_id)
  * refunded returns left, in the form pg_order_folder_access_bought_until()
  * adds up. An order belongs to the contact pg_order_rights_contact_id()
  * names. A line whose recurring profile ended and expired the membership
- * gives nothing any more.
+ * gives nothing any more, nor does an order whose days fell away as contacts
+ * were merged.
  *
  * @param int[] $contact_ids     every contact with the member id: they are
  *                               renewed together
@@ -187,7 +202,8 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
             order_items.quantity,
             products.membership_renewal AS private_days,
             " . (pg_order_paid_access_ready() ? "IF(order_items.preorder_date IS NULL, order_items.access_from, NULL)" : 'NULL') . " AS access_from,
-            orders.order_date
+            orders.order_date,
+            ($site AND (orders.user_id IN ($account))) AS of_account
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
@@ -208,8 +224,15 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
     $returned = array();
     $bought = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $merged = $lines ? pg_contact_merged_orders($contact_ids) : array();
+
     foreach ($lines as $line) {
         $id = (int) $line['order_id'];
+
+        if (isset($merged[$id]) && !$merged[$id]['membership'] && empty($line['of_account']) && !pg_order_merged_lines_given(array($line), $merged[$id])) {
+            continue;
+        }
 
         if (!isset($returned[$id])) {
             $returned[$id] = pg_credit_points_order_refunded($id)['returned'];

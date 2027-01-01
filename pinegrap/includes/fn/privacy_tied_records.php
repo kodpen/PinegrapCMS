@@ -557,6 +557,8 @@ function pg_privacy_tied_accounts(array $scope)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('email', $scope['emails']),
         pg_schema_has('erp_accounts', 'invoice_email') ? _pg_privacy_export_in('invoice_email', $scope['emails']) : '',

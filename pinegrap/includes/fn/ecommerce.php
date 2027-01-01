@@ -15724,45 +15724,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     pg_review_refresh_order($order_id);
 
     // ── Expire gift cards issued by this order ──────────────────────────
-    // Folded in from the removed legacy cancel_order(). A cancelled order
-    // must not leave spendable gift cards behind, so we push their
-    // expiration to yesterday (immediately invalid) and leave an audit note.
-    // The note names the order and the date the card had, which is what a
-    // restore of the order puts back (pg_gift_card_expiration_before_cancel()).
-    // It is written in the software language, as the site log is: a
-    // customer's own cancel on the site would otherwise write it in the
-    // visitor's language, which a restore from the panel does not read.
-    // Rows that already expired earlier are left untouched.
-    $yesterday = date('Y-m-d', strtotime('-1 day', $now));
-    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
-    $expiring_gift_cards = db_items(
-        "SELECT id, expiration_date
-         FROM gift_cards
-         WHERE order_id = '" . e($order_id) . "'
-           AND (expiration_date = '0000-00-00' OR expiration_date > '" . $yesterday . "')"
-    );
-    foreach ((array) $expiring_gift_cards as $expiring_gift_card) {
-        if ($expiring_gift_card['expiration_date'] === '0000-00-00') {
-            $cancel_note = pg_log_lang(array(
-                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
-                'vars'   => array($order['order_number'])));
-        } else {
-            $cancel_note = pg_log_lang(array(
-                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
-                'vars'   => array($order['order_number'], $expiring_gift_card['expiration_date'])));
-        }
-        db(
-            "UPDATE gift_cards
-             SET
-                expiration_date = '" . $yesterday . "',
-                notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($cancel_note) . "')
-             WHERE id = '" . (int) $expiring_gift_card['id'] . "'"
-        );
-        // Its e-mail must not go out on the delivery date either.
-        if ($gift_card_campaigns) {
-            db(pg_gift_card_campaign_stop_sql($expiring_gift_card['id']));
-        }
-    }
+    pg_order_cancel_gift_cards($order_id, $order['order_number'], $now);
 
     // Lines name the order by its number, as the panel and the customer's
     // e-mails do (pg_order_log_number()).
@@ -17076,6 +17038,50 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
     return $restored;
 }
 
+// Expires the gift cards an order sold, as its cancellation at $now does.
+// Folded in from the removed legacy cancel_order(). A cancelled order
+// must not leave spendable gift cards behind, so we push their
+// expiration to yesterday (immediately invalid) and leave an audit note.
+// The note names the order and the date the card had, which is what a
+// restore of the order puts back (pg_gift_card_expiration_before_cancel()).
+// It is written in the software language, as the site log is: a
+// customer's own cancel on the site would otherwise write it in the
+// visitor's language, which a restore from the panel does not read.
+// Rows that already expired earlier are left untouched.
+function pg_order_cancel_gift_cards($order_id, $order_number, $now)
+{
+    $yesterday = date('Y-m-d', strtotime('-1 day', $now));
+    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
+    $expiring_gift_cards = db_items(
+        "SELECT id, expiration_date
+         FROM gift_cards
+         WHERE order_id = '" . e($order_id) . "'
+           AND (expiration_date = '0000-00-00' OR expiration_date > '" . $yesterday . "')"
+    );
+    foreach ((array) $expiring_gift_cards as $expiring_gift_card) {
+        if ($expiring_gift_card['expiration_date'] === '0000-00-00') {
+            $cancel_note = pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
+                'vars'   => array($order_number)));
+        } else {
+            $cancel_note = pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
+                'vars'   => array($order_number, $expiring_gift_card['expiration_date'])));
+        }
+        db(
+            "UPDATE gift_cards
+             SET
+                expiration_date = '" . $yesterday . "',
+                notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($cancel_note) . "')
+             WHERE id = '" . (int) $expiring_gift_card['id'] . "'"
+        );
+        // Its e-mail must not go out on the delivery date either.
+        if ($gift_card_campaigns) {
+            db(pg_gift_card_campaign_stop_sql($expiring_gift_card['id']));
+        }
+    }
+}
+
 // The statement that stops the e-mail of a gift card whose order is cancelled
 // (process_order_cancellation()): its 'gift_card_ordered' campaign, linked by
 // gift_cards.email_campaign_id, goes from 'ready' to 'paused'. A campaign that
@@ -17736,6 +17742,8 @@ function pg_erp_member_account()
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !$buyer['signed_in'] || ($contact_id <= 0)) {
         return $account;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 

@@ -76,6 +76,9 @@ function pg_order_refund_mail_send($order, $cents, $lines, $message) { $GLOBALS[
 // refund attempts is not there.
 function pg_refund_attempts_ready() { return false; }
 function pg_refund_attempt_order($order, $attempt) { return $order; }
+function pg_order_money_step($id) { return 1; }
+function pg_order_refund_given($asked, $said, $step) { return $asked; }
+function pg_order_refund_short_text($done) { return ''; }
 class db { public static $con = null; }
 eval(preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', file_get_contents($pg_dir . '/includes/fn/order_refund.php')));
 function pg_refund_elsewhere_log($number, $elsewhere, $user) {}

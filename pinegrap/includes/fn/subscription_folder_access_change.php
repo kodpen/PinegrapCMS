@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
 /**
  * The paid renewals of subscriptions that have an order, in the order they
  * were charged, each with the product of its order's first line.

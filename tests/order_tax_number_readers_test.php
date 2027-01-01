@@ -39,6 +39,15 @@ function order_tax_readers_test_cases()
 		'none of its own' => array(
 			array('contact_id' => '7', 'tax_number' => '', 'tax_office' => '', 'contact_tax_number' => '1234567808', 'contact_tax_office' => 'Beşiktaş'),
 			array('tax_number' => '1234567808', 'tax_office' => 'Beşiktaş')),
+		'another person' => array(
+			array('contact_id' => '7', 'tax_number' => '', 'tax_office' => '', 'contact_tax_number' => '1234567808', 'contact_tax_office' => 'Beşiktaş', 'contact_first_name' => 'John', 'contact_last_name' => 'Smith', 'billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'billing_company' => ''),
+			array('tax_number' => '', 'tax_office' => '')),
+		'another person, with a company' => array(
+			array('contact_id' => '7', 'tax_number' => '', 'tax_office' => '', 'contact_tax_number' => '1234567808', 'contact_tax_office' => 'Beşiktaş', 'contact_first_name' => 'John', 'contact_last_name' => 'Smith', 'billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'billing_company' => 'ACME'),
+			array('tax_number' => '1234567808', 'tax_office' => 'Beşiktaş')),
+		'the same person in other case' => array(
+			array('contact_id' => '7', 'tax_number' => '', 'tax_office' => '', 'contact_tax_number' => '1234567808', 'contact_tax_office' => 'Beşiktaş', 'contact_first_name' => 'John', 'contact_last_name' => 'Smith', 'billing_first_name' => ' JOHN', 'billing_last_name' => 'smith ', 'billing_company' => ''),
+			array('tax_number' => '1234567808', 'tax_office' => 'Beşiktaş')),
 		'a marketplace order whose buyer has a card without a number' => array(
 			array('type' => 'marketplace', 'contact_id' => '8', 'tax_number' => '10000000146', 'tax_office' => '', 'contact_tax_number' => '', 'contact_tax_office' => ''),
 			array('tax_number' => '10000000146', 'tax_office' => '')),
@@ -60,8 +69,8 @@ function test_order_tax_readers_one_query_answers_many_orders()
 		pg_assert_same($case[1], pg_order_tax_joined($case[0]), $name);
 	}
 
-	pg_assert_same('orders.tax_number, orders.tax_office, contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office', pg_order_tax_columns_sql(true));
-	pg_assert_same('contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office', pg_order_tax_columns_sql(false), 'before the columns');
+	pg_assert_same('orders.tax_number, orders.tax_office, orders.billing_first_name, orders.billing_last_name, orders.billing_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office', pg_order_tax_columns_sql(true));
+	pg_assert_same('orders.billing_first_name, orders.billing_last_name, orders.billing_company, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office', pg_order_tax_columns_sql(false), 'before the columns');
 }
 
 function test_order_tax_readers_the_api_order()
@@ -75,7 +84,7 @@ function test_order_tax_readers_the_api_order()
 		pg_assert_same($case[1], array('tax_number' => $order['tax_number'], 'tax_office' => $order['tax_office']), $name);
 	}
 
-	pg_assert_contains('orders.tax_number, orders.tax_office, contacts.tax_number AS contact_tax_number', api_order_select(array('tax_number')));
+	pg_assert_contains('orders.tax_number, orders.tax_office, orders.billing_first_name', api_order_select(array('tax_number')));
 	pg_assert_false(strpos(api_order_select(array()), 'orders.tax_number') !== false, 'an update that has yet to add the columns');
 	pg_assert_same(array('string', 'string'), array(api_order_schema()['tax_number'], api_order_schema()['tax_office']));
 }
@@ -140,7 +149,7 @@ function order_tax_readers_test_identity(array $order, array $card)
 	if (!function_exists('PgOrderTaxReaders\\_parasut_order_identity')) {
 		$code = '';
 
-		foreach (array('_parasut_order_identity', 'pg_order_tax', 'pg_order_tax_own', 'pg_order_tax_ready') as $function) {
+		foreach (array('_parasut_order_identity', 'pg_order_tax', 'pg_order_tax_own', 'pg_order_tax_ready', 'pg_order_tax_row', 'pg_order_tax_card', 'pg_order_tax_of') as $function) {
 			$code .= pg_test_function_source($function) . "\n";
 		}
 
@@ -168,6 +177,7 @@ function test_order_tax_readers_parasut()
 	pg_assert_same('3130557669', order_tax_readers_test_identity($order, $card), 'the order\'s own');
 	pg_assert_same('1234567808', order_tax_readers_test_identity(array('tax_number' => '', 'tax_office' => '') + $order, $card), 'the card\'s');
 	pg_assert_same('3130557669', order_tax_readers_test_identity(array('contact_id' => '0') + $order, $card), 'an order without a contact');
+	pg_assert_same('', order_tax_readers_test_identity(array('tax_number' => '', 'tax_office' => '', 'billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'billing_company' => '') + $order, $card + array('first_name' => 'John', 'last_name' => 'Smith')), 'another person');
 	pg_assert_same('', order_tax_readers_test_identity(array('contact_id' => '0', 'tax_number' => '', 'tax_office' => '') + $order, $card));
 
 	$sheets = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_orders.php');

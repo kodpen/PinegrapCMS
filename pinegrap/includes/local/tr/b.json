@@ -530,6 +530,7 @@
     "Begin": "Başla",
     "Begin Again": "Baştan Başla",
     "Begin Again: every row is imported anew with the choices you made now, also the ones that are done.": "Baştan Başla: tamamlananlar da içinde olmak üzere her satır, şimdiki seçimlerle yeniden içe aktarılır.",
+    "Begin a URL path with \"/\", such as /payment/return: it is then matched only from the start of an address, counted from the home page of this site. Without the \"/\" it is matched anywhere in an address and can cover more pages than you mean.": "URL yolunu \"/\" ile başlatın, örneğin /odeme/donus: böylece yalnızca adresin başından, bu sitenin ana sayfasından sayılarak eşleştirilir. \"/\" olmadan adresin herhangi bir yerinde eşleştirilir ve istediğinizden fazla sayfayı kapsayabilir.",
     "Begin checkout": "Ödemeye başlama",
     "Beginner": "Başlangıç",
     "Behind": "Geride",

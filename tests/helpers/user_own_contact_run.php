@@ -45,6 +45,8 @@ function pg_audit_fetch($table, $id) { return array('id' => $id); }
 function pg_audit_record($action, $table, $id, $before = null) { $GLOBALS['steps'][] = $action . ' ' . $table; }
 function pg_announce_contact_created($id) { $GLOBALS['steps'][] = 'announced'; }
 
+require(__DIR__ . '/stand_in_files.php');
+pg_test_stand_in_files(array('/includes/fn/contact_account.php'));
 $source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_own_contact.php'));
 eval(str_replace(array('<?php', PG_TEST_CONTACT_NUMBER_LOAD), '', $source));
 

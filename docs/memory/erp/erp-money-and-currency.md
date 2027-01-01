@@ -10,7 +10,8 @@ description: ERP money storage (integer minor units), the single rounding point 
 
 ## What is the home currency?
 - The store's main currency, not `'TRY'`: the ERP follows `BASE_CURRENCY_CODE` (`erp_base_currency()`, `includes/erp/fx.php`). Pinegrap installs worldwide; no country's rate source or tax rule enters the core.
-- Converted columns are `*_base` (`amount_base`, `grand_total_base`; renamed from `*_try` before 2026.4.4 shipped, migration 4.49).
+- Architect (2027-01-01): an e-document's lira rate ([[erp-edoc-lira-rate]]) is the site's own, fetched or typed, not the Central Bank's (a new feature, asked of the owner after the launch).
+- Converted columns are `*_base` (`amount_base`, `grand_total_base`).
 - Convert a booked value with `erp_home_value()` (`erp-home-figures-whole-units.md`); rate = home units per document unit. Whether to: `erp_document_in_base()`, not the code (`commerce/base-currency-move-erp.md`).
 - Display with `erp_money_out_currency($kurus, $code)` (symbol from `currencies`, read only for another currency); the visitor currency rate is NOT applied. `erp_money_out()` is its home-currency wrapper. Separators and other formats: erp-number-input-and-display.
 
@@ -23,7 +24,7 @@ description: ERP money storage (integer minor units), the single rounding point 
 ## How is the exchange difference posted?
 - For an invoice by `erp_fx_post_difference()` (an account at zero: `erp-fx-square-account.md`), inside the transaction that makes a foreign invoice `paid`: a receipt (`erp_post_receipt()`, `cash.php`), a later allocation (`erp_settlement_allocate()`, `settlement.php`) or a return (`erp_invoice_return()`). Only while `erp_fx_auto_diff()` (`config.erp_fx_auto_diff`, default 1; FX on or off).
 - One `kind='fx_diff'` row (`doc_type='fx_diff'`, `doc_id` = invoice as idempotency key). Amount: `erp_fx_difference()`, base collected − base of invoice less returns, no excess.
-- A return closes the invoice when what was collected now covers the rest (1,000 EUR invoiced at 30, 600 collected at 35, 400 returned: 21,000 − 18,000 = 3,000 difference). Until #1071 the return path posted nothing.
+- A return closes the invoice when what was collected now covers the rest.
 - `erp_settlement_after_reopen()` reverses it when the invoice leaves `paid` and works it out again when it stays paid with an allocation less (#18843). Details: erp-receipt-corrections-and-gift-card.
 
 Related: docs/memory/erp/erp-manual-invoice-draft-issue.md, docs/memory/erp/erp-number-input-and-display.md
