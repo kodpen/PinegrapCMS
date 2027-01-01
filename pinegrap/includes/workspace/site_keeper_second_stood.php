@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try_guard.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
 
 /** Under which name an item of the check lists them. */
 define('WS_KEEPER_STOOD_KEY', 'sentences that stood on the site before');
@@ -27,15 +28,15 @@ define('WS_KEEPER_STOOD_KEY', 'sentences that stood on the site before');
 /** Most of them in a change; the ones past it count as new. */
 define('WS_KEEPER_STOOD_MOST', 300);
 
-/** Words with a vowel that are written short; those without one are seen by that. */
-define('WS_KEEPER_STOOD_SHORT', array('no', 'vol', 'fig', 'inc', 'co', 'etc', 'approx', 'prof', 'rev', 'gen', 'gov', 'sen', 'ave', 'assoc', 'est', 'dept', 'art', 'abb', 'ca', 'evtl', 'inkl', 'exkl', 'usw', 'dipl', 'ing',
-    'jan', 'feb', 'apr', 'aug', 'sept', 'oct', 'okt', 'nov', 'dec', 'dez', 'doç', 'alb', 'cad', 'mah', 'sok', 'av', 'uzm', 'op', 'yy', 'şti', 'ör', 'sra', 'avda', 'pág', 'núm', 'tel', 'env', 'mme', 'mlle', 'janv', 'févr', 'déc'));
+/** Short forms that ws_keeper_sentence_ends() does not know in small letters. */
+define('WS_KEEPER_STOOD_SHORT', array('co', 'rev', 'abb', 'exkl', 'okt', 'dez', 'uzm', 'şti', 'tel', 'janv', 'févr', 'déc'));
 
 /**
  * Can the sentences of a paragraph be told apart? Not where one ends without
- * an end sign, in a number or what may be an abbreviation, where the next
- * begins with a small letter or a number, or where a tag, a quotation or
- * brackets go over its end. Pure.
+ * an end sign, in a short number or what may be an abbreviation, where the
+ * next begins with a small letter or a short number, or where a tag, a
+ * quotation or brackets go over its end. A number of four digits or more, a
+ * year, ends a sentence and begins one. Pure.
  *
  * @param string[]  $texts sentences (ws_keeper_try_pieces())
  * @param bool|null $read  ws_keeper_reading()
@@ -63,7 +64,7 @@ function ws_keeper_stood_apart($texts, &$read)
             return false;
         }
 
-        if (($at > 0) && ws_keeper_reading('match', '/\A[^\p{L}\p{N}]*(?:\p{Ll}|\p{N})/u', $plain, $read)) {
+        if (($at > 0) && ws_keeper_reading('match', '/\A[^\p{L}\p{N}]*(?:\p{Ll}|(?!\d{4})\p{N})/u', $plain, $read)) {
             return false;
         }
 
@@ -73,8 +74,9 @@ function ws_keeper_stood_apart($texts, &$read)
 
         $end = ws_keeper_reading('match', '/(\S*?)([.!?…]+)[^\p{L}\p{N}.!?…]*\z/u', $plain, $read);
 
-        // "3.", "e.g.", "Dr.", "etc." and "bzw." do not end a sentence for sure.
-        if (!$end || (($end[2] === '.') && ws_keeper_reading('match', '/\p{N}\z|\.|\A[^\p{L}]*(?:\p{L}|' . implode('|', WS_KEEPER_STOOD_SHORT) . '|[^aeiouyıöüäáàâéèêíîóôúû\P{L}]+)\z/iu', $end[1], $read))) {
+        // "3.", "e.g.", "Dr.", "etc." and "bzw." do not end a sentence for sure. In small letters, as "Rome." does.
+        if (!$end || (($end[2] === '.') && (!ws_keeper_sentence_ends(mb_strtolower($end[1], 'UTF-8'), $read)
+            || ws_keeper_reading('match', '/\p{N}(?<!\d{4})\z|\A[^\p{L}]*(?:' . implode('|', WS_KEEPER_STOOD_SHORT) . '|[^aeiouyıöüäáàâéèêíîóôúû\P{L}]+)\z/iu', $end[1], $read)))) {
             return false;
         }
     }
@@ -88,8 +90,9 @@ function ws_keeper_stood_apart($texts, &$read)
  *
  * @param string $value
  * @return array[]|null mark (its tags and words, letter for letter but for the
- *                      space between), text, heads (level => the place of each
- *                      heading it stands under); null where it cannot be read
+ *                      space between), text, run (the number of its paragraph),
+ *                      head (is it a heading), heads (level => the place of
+ *                      each heading it stands under); null where it cannot be read
  */
 function ws_keeper_stood_units($value)
 {
@@ -98,8 +101,10 @@ function ws_keeper_stood_units($value)
     $runs = (strpos((string) $value, '<') === false) ? ws_keeper_reading('split', '/\R\s*(?!\s|\p{Ll})/u', (string) $value, $read) : array((string) $value);
     $units = array();
     $heads = array();
-    $add = function ($around, $texts) use (&$units, &$heads, &$read) {
+    $number = 0;
+    $add = function ($around, $texts) use (&$units, &$heads, &$number, &$read) {
         $level = 0;
+        $number++;
 
         foreach ($around as $tag) {
             $level = in_array($tag['name'], array('h1', 'h2', 'h3', 'h4', 'h5', 'h6'), true) ? (int) $tag['name'][1] : $level;
@@ -114,7 +119,7 @@ function ws_keeper_stood_units($value)
         $whole = ($level > 0) || !ws_keeper_stood_apart($texts, $read);
 
         foreach ($whole ? array(implode(' ', $texts)) : $texts as $text) {
-            $units[] = array('mark' => md5(serialize(array(array_column($around, 'raw'), $whole, $whole ? $texts : $text))), 'text' => $text, 'heads' => $heads);
+            $units[] = array('mark' => md5(serialize(array(array_column($around, 'raw'), $whole, $whole ? $texts : $text))), 'text' => $text, 'run' => $number, 'head' => $level > 0, 'heads' => $heads);
         }
 
         if ($level > 0) {
@@ -201,11 +206,48 @@ function ws_keeper_stood_matched($was, $is)
 }
 
 /**
+ * Does something new stand right before a sentence? A new sentence in its
+ * paragraph, or a new paragraph as a whole. Not a sentence added to the end of
+ * the old paragraph before it, not what stands before a heading, and not a
+ * paragraph before the first old one of the text. Pure.
+ *
+ * @param array[] $units ws_keeper_stood_units() of the new text
+ * @param int[]   $pairs ws_keeper_stood_matched()
+ * @param int     $at    the place of the sentence
+ * @return bool
+ */
+function ws_keeper_stood_after_new($units, $pairs, $at)
+{
+    if (($at === 0) || isset($pairs[$at - 1])) {
+        return false;
+    }
+
+    $run = $units[$at - 1]['run'];
+
+    if ($run === $units[$at]['run']) {
+        return true;
+    }
+
+    if ($units[$at]['head']) {
+        return false;
+    }
+
+    for ($place = $at - 1; $place >= 0; $place--) {
+        if (isset($pairs[$place]) && !$units[$place]['head']) {
+            return $units[$place]['run'] !== $run;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The sentences of a text by whether they stood in the one before: the same
  * as a whole letter for letter, in the same order and under the same headings.
- * One new word makes a sentence new, a new one put beside it does not: that one
- * is weighed itself. Where the one right before it went or was altered it is
- * new, as nothing else may show what it says by now. Pure.
+ * One new word makes a sentence new. So does something new right before it
+ * (ws_keeper_stood_after_new()), and that the one before it went or was
+ * altered: whom or what it speaks of ("They were fined.") may hang on that
+ * one. Pure.
  *
  * @param string $was
  * @param string $is
@@ -226,7 +268,7 @@ function ws_keeper_stood_sentences($was, $is)
 
     foreach ($after as $at => $unit) {
         $old = $pairs[$at] ?? null;
-        $same = ($old !== null) && (($old === 0) || isset($kept[$old - 1])) && (array_map(function ($head) use ($pairs) {
+        $same = ($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at) && (array_map(function ($head) use ($pairs) {
             return $pairs[$head] ?? -1;
         }, $unit['heads']) === $before[$old]['heads']);
         $out[$same ? 'stood' : 'fresh'][] = $unit['text'];
@@ -378,4 +420,18 @@ function ws_keeper_stood_rules()
     return array(
         '- Where an item has "' . WS_KEEPER_STOOD_KEY . '", this site compared the two texts itself: visitors read those sentences there today, word for word. The change does not bring them, so that no quote or source states one of them is no reason against it, whatever a rule above says, and sentence lists none of them. That is all the list says: for every other reason they are judged as the rest is. Every sentence that is not on it is new and needs its source as before; it is never suitable because it stands beside old ones. Where a new sentence changes whom or what an old one speaks of, that old one is new too.',
     );
+}
+
+/**
+ * Where a run is told to put news, for a duty that may change an article by
+ * itself: an old sentence right after something new counts as new, so news put
+ * between two would wait for a person. Pure.
+ *
+ * @param array|null $duty
+ * @return string '' for every other duty
+ */
+function ws_keeper_stood_writer($duty)
+{
+    return (($duty['areas']['records'] ?? '') === 'apply')
+        ? "\n\n" . 'What you add to an article that is on the site goes at the top of it, at the end of one of its paragraphs or at its end, never between two paragraphs.' : '';
 }
