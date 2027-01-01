@@ -1,0 +1,67 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the sums of a dealer of building machines: an amount of a
+ * billion and more typed in an ERP box, a product's sales and an order's line
+ * drawn whole on a narrow screen, a goal of a year's sales, and the largest
+ * price named when one is refused.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_form.php');
+
+// Fifteen characters hold 999.999.999,99; a receipt of 1.180.000.000,35 was
+// cut to 1.180.000.000,3 while it was typed and booked as 1.180.000.000,30.
+function test_building_machines_dealer_amount_boxes_hold_a_billion()
+{
+	pg_assert_true(erp_amount_box_width() >= strlen('-9.999.999.999.999,99'), 'the largest amount the ERP books, with a sign');
+
+	$boxes = array(
+		'add_erp_receipt.php'           => array('amount'),
+		'add_erp_transfer.php'          => array('amount', 'amount_received'),
+		'add_erp_expense.php'           => array('amount', 'tax_amount'),
+		'erp_cheques.php'               => array('amount'),
+		'includes/erp/till_form.php'    => array('opening_balance'),
+		'includes/erp/account_form.php' => array('opening_amount'),
+	);
+
+	foreach ($boxes as $file => $names) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		foreach ($names as $name) {
+			$box = preg_match("/'name' => '" . $name . "'.{0,200}?'maxlength' => ([^,]+),/s", $source, $found) ? $found[1] : '';
+			pg_assert_contains('amount_box_width()', $box, $file . ' ' . $name);
+		}
+	}
+
+	pg_assert_contains('maxlength="\' . erp_amount_box_width() . \'" required', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_receipt.php'), 'a deposit given back');
+}
+
+function test_building_machines_dealer_too_large_an_amount_is_refused()
+{
+	pg_assert_same('', erp_amount_too_large_refusal(erp_kurus('1.180.000.000,35')));
+	pg_assert_same('', erp_amount_too_large_refusal(ERP_MAX_LINE_AMOUNT));
+	pg_assert_same('', erp_amount_too_large_refusal(-ERP_MAX_LINE_AMOUNT));
+	pg_assert_same('The amount is too large.', erp_amount_too_large_refusal(ERP_MAX_LINE_AMOUNT + 1));
+	// More digits than an integer holds: a float, which a cast would turn into another figure.
+	pg_assert_same('The amount is too large.', erp_amount_too_large_refusal(erp_kurus('9999999999999999999999')));
+	pg_assert_same('The amount is too large.', erp_amount_too_large_refusal(erp_kurus('-9999999999999999999999')));
+
+	pg_assert_same('', erp_till_opening_refusal('2.750.000.000,35'));
+	pg_assert_same('The amount is too large.', erp_till_opening_refusal('9999999999999999999999'));
+
+	foreach (array('add_erp_receipt.php', 'add_erp_transfer.php', 'add_erp_expense.php', 'erp_receipt.php') as $file) {
+		pg_assert_contains('erp_amount_too_large_refusal(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

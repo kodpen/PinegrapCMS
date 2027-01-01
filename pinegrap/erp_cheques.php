@@ -170,7 +170,7 @@ $output_new = (!$ready || $readonly) ? '' : '
                     </div>
                     <div class="col-6 md:col-3">
                         <label class="form-label" for="amount">' . lang('Amount') . '</label>
-                        ' . $liveform->output_field(array('type' => 'text', 'id' => 'amount', 'name' => 'amount', 'class' => 'form-control text-end', 'inputmode' => 'decimal', 'maxlength' => '15', 'required' => 'required')) . '
+                        ' . $liveform->output_field(array('type' => 'text', 'id' => 'amount', 'name' => 'amount', 'class' => 'form-control text-end', 'inputmode' => 'decimal', 'maxlength' => (string) erp_amount_box_width(), 'required' => 'required')) . '
                     </div>
                     <div class="col-6 md:col-3">
                         <label class="form-label" for="doc_date">' . lang('Date') . '</label>

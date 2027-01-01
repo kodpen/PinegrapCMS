@@ -120,7 +120,7 @@ if (!$_POST) {
                                         <span class="form-adorn-text text-truncate" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount', 'name' => 'amount',
-                                            'class' => 'form-ghost text-end', 'maxlength' => '15',
+                                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_amount_box_width(),
                                             'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                     </label>
                                 </div>
@@ -134,7 +134,7 @@ if (!$_POST) {
                                         <span class="form-adorn-text text-truncate" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount_received', 'name' => 'amount_received',
-                                            'class' => 'form-ghost text-end', 'maxlength' => '15',
+                                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_amount_box_width(),
                                             'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required',
                                             'aria-describedby' => 'erp_transfer_rate')) . '
                                     </label>
@@ -294,7 +294,8 @@ if (!$_POST) {
     $sent = array();
     foreach (array('amount' => array('from_id', lang('Amount')), 'amount_received' => array('to_id', lang('Amount that arrived'))) as $field => $side) {
         $side_currency = erp_till_id_money_currency((int) $liveform->get_field_value($side[0]));
-        if (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field), $side_currency), $side_currency, null, $liveform->get_field_value($field))) !== '') {
+        if ((($refusal = erp_amount_too_large_refusal(erp_kurus($liveform->get_field_value($field), $side_currency))) !== '')
+            || (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field), $side_currency), $side_currency, null, $liveform->get_field_value($field))) !== '')) {
             $liveform->mark_error($field, h($refusal));
             go($back);
         }
