@@ -1009,6 +1009,14 @@ function pg_layout_widget_held($page_type, array $row, array $field_names = arra
     return $held;
 }
 
+// The codes of pg_layout_widget_held() whose loss would let more people see
+// or do something than the classic page does: with one of them the page is
+// not converted by hand either. Pure.
+function pg_layout_held_refused(array $held)
+{
+    return array_values(array_intersect($held, array('filters', 'calendars', 'ordering_off')));
+}
+
 // The words for a code of pg_layout_widget_held(), as the dry run of the
 // move names it.
 function pg_layout_held_label($code)
@@ -1187,7 +1195,8 @@ function pg_layout_convert_state($type, $row)
 // whose type has a widget, page id => ['kind' => widget kind, 'cfg' =>
 // settings carried from the page's type settings, 'tree' => the settings
 // its layout takes (pg_layout_widget_tree_seed()), 'held' => the words for
-// the settings it cannot hold (pg_layout_widget_held())]: the visual designer offers
+// the settings it cannot hold (pg_layout_widget_held()), 'refused' => those
+// of them that refuse the conversion (pg_layout_held_refused())]: the visual designer offers
 // to put that widget beside the page's system region, never on its own.
 function pg_layout_widget_offers(array $layout_page_ids)
 {
@@ -1338,6 +1347,7 @@ function _pg_widget_offers_of(array $facts)
             'cfg'  => (object) $f['cfg'],
             'tree' => (object) $f['tree'],
             'held' => array_map('pg_layout_held_label', $f['held']),
+            'refused' => array_map('pg_layout_held_label', pg_layout_held_refused($f['held'])),
         );
     }
 

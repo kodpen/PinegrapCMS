@@ -13,7 +13,8 @@ module: layouts
 - A new setting of a classic type gets one of the three and a line in `tests/converted_page_settings_test.php`.
 
 ## And in the editor?
-- "Convert to design elements" carries the same settings. For one the widget cannot hold its confirm names it ("The page loses it.") and the designer decides.
+- "Convert to design elements" and "Put a widget beside it" carry the same settings.
+- Architect (2027-01-01): a setting whose loss would let more people see or do something refuses both (`pg_layout_held_refused()`, a toast says which). Any other is named in the confirm ("The page loses it.") and the designer decides.
 
 ## When are Tax number and Tax Office drawn?
 - When the classic page draws them: the layout's `pg_vat_tax_boxes_offered()` becomes the flag `asks_tax_number` of the Billing Information and Express Order widgets, answered on every request by the store's country (Turkey, the EU).

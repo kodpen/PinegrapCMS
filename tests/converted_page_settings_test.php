@@ -179,3 +179,46 @@ function test_converted_tax_boxes_follow_the_store()
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(2, substr_count($js, "['asks_tax_number',"), 'the editor offers the condition on both widgets');
 }
+
+// A setting whose loss would let more people see or do something refuses the
+// conversion by hand too; any other is named in the confirm.
+function test_converted_page_by_hand_is_refused_where_it_would_open_more()
+{
+	$offer = function ($held) {
+		return _pg_widget_offers_of(array(7 => array('kind' => 'form_list_view', 'cfg' => array(), 'tree' => array(), 'held' => $held)))[7];
+	};
+	foreach (array('filters', 'calendars', 'ordering_off') as $code) {
+		pg_assert_same(array(pg_layout_held_label($code)), $offer(array('columns', $code))['refused'], $code);
+	}
+	$narrows = array('featured_items', 'new_items', 'columns', 'advanced_search', 'sort', 'sort_3', 'header', 'footer', 'browse', 'results_on_search',
+		'edit_by_members', 'edit_by_submitter', 'hook_code', 'search_folder', 'custom_fields', 'po_number', 'quick_add', 'billing_form', 'shipping_form');
+	pg_assert_same(array(), $offer($narrows)['refused'], 'the designer decides');
+	pg_assert_same(count($narrows), count($offer($narrows)['held']), 'and is told');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	foreach (array('_sdLayoutWidgetPlace', '_sdClassicConvert') as $name) {
+		pg_assert_same(1, preg_match('/\n    function ' . $name . '\(.*?\n    }\n/s', $js, $m), $name);
+		$asked = strpos($m[0], 'if (_sdClassicRefused(o)) return;');
+		pg_assert_true($asked !== false, $name . ' asks');
+		foreach (array('window.confirm(', '_swCreateRow(', '_sdRegionToWidget(', '_sdClassicFileConvert(') as $step) {
+			pg_assert_true((strpos($m[0], $step) === false) || ($asked < strpos($m[0], $step)), $name . ': before ' . $step);
+		}
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0 || !pg_assert_same(1, preg_match('/\n    function _sdClassicRefused\(.*?\n    }\n/s', $js, $m))) {
+		return;
+	}
+	$file = tempnam(sys_get_temp_dir(), 'pgcps');
+	file_put_contents($file, 'var said = []; function esc(s) { return s; } function _sdT(s, v) { return s.replace("{var}", v); } function sdToast(s) { said.push(s); }'
+		. $m[0] . 'console.log(JSON.stringify([_sdClassicRefused({refused: ["Filters"]}), _sdClassicRefused({refused: []}), _sdClassicRefused({}), said]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$res = json_decode(implode("\n", $out), true);
+	pg_assert_same(array(true, false, false), array_slice((array) $res, 0, 3));
+	pg_assert_same(1, count($res[3] ?? array()), 'said once');
+	pg_assert_contains('Filters', $res[3][0] ?? '');
+}

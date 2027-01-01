@@ -68684,6 +68684,7 @@ const StyleDesigner = (function () {
         var o = _sdLayoutWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         var cfg = _sdLayoutWidgetCfg(o);
         var start = _sdAnyParent(regionNode);
         var name = _swAutoName(o.kind, null, { target: start ? start.parent : null });
@@ -68791,12 +68792,23 @@ const StyleDesigner = (function () {
     // Dropped pieces listed before "Show all N".
     var SD_CLASSIC_DROPPED_SHOWN = 5;
 
+    // A page with a setting whose loss would let more people see or do
+    // something (o.refused, pg_layout_held_refused()) gets no widget: says
+    // which setting and answers true.
+    function _sdClassicRefused(o) {
+        var refused = (o && Array.isArray(o.refused)) ? o.refused : [];
+        if (!refused.length) return false;
+        sdToast(esc(_sdT('This page stays classic: the widget has no setting for {var}, and without it more people could see or do things on the page.', refused.join(', '))), 'warning', 12000);
+        return true;
+    }
+
     // The page's own system region becomes the widget of its page type, in
     // its place; one undo step, after asking.
     function _sdClassicConvert(regionNode) {
         var o = _sdClassicWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         if (o.file) { _sdClassicFileConvert(regionNode, o); return; }
         var label = _swTypeInfo(o.kind).label;
         var ask = _sdT('Put a "{var}" widget in the place of the classic region? The widget draws the page from then on; undo brings the region back.', label);
