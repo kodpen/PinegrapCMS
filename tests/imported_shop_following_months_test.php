@@ -46,6 +46,18 @@ function test_imported_shop_product_without_a_price_is_not_sold()
     pg_assert_same(1, $a['free']['enabled'], 'a price of 0 is a free product');
 }
 
+// ---- The barcode as GTIN ----
+
+function test_imported_shop_barcode_is_the_gtin_too()
+{
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('4006381333931', '4006381333931'), array($a['barcode']['gtin'], $a['barcode']['barcode']), 'the feeds read the GTIN, the till the barcode');
+    pg_assert_same(array('', 'CUP-77'), array($a['own_code']['gtin'], $a['own_code']['barcode']), 'the shop\'s own code is no GTIN');
+}
+
 // ---- The categories of a product with variations ----
 
 function test_imported_shop_set_goes_into_one_category()

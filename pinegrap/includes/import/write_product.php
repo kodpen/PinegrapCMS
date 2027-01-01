@@ -1016,10 +1016,11 @@ function pg_import_product_option_told($attribute_id, $label, $made)
 }
 
 /**
- * The barcode of a made product, kept where the product screen keeps it
- * (product_barcodes) when this site uses barcodes; a code that does not fit
- * the site's barcode type or another product holds is a note. A site without
- * barcodes keeps an EAN or UPC as the product's GTIN.
+ * The barcode of a made product. An EAN or UPC is the product's GTIN, which
+ * the product feeds and the product page's structured data read. A site that
+ * uses barcodes keeps it also where the product screen does
+ * (product_barcodes); a code that does not fit the site's barcode type or
+ * another product holds is a note.
  *
  * @param int      $product_id
  * @param string   $barcode
@@ -1033,13 +1034,13 @@ function pg_import_product_barcode($product_id, $barcode, &$notes)
         return;
     }
 
+    $gtin = pg_product_feed_gtin($barcode);
+
+    if ($gtin !== '') {
+        db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
+    }
+
     if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
-        $gtin = pg_product_feed_gtin($barcode);
-
-        if ($gtin !== '') {
-            db("UPDATE products SET gtin = '" . e($gtin) . "' WHERE id = '" . (int) $product_id . "'");
-        }
-
         return;
     }
 
