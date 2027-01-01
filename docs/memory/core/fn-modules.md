@@ -823,6 +823,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_gift_cards`: [[api-storefront-checkout-hunt]]
 - `order_gift_cards_paid`: [[gift-card-sent-when-paid]]
 - `order_group_left`: [[contact-group-joins-when-paid]]
+- `order_invoice_kept`: [[order-invoice-kept]]
 - `order_key_code`: [[order-cancel-key-code]]
 - `order_line_answers`: [[api-line-answers-write]], [[order-line-answers-edit]], [[printed-to-order-hunt]]
 - `order_line_apart`: [[large-shop-new-year-hunt]], [[order-line-sizes-apart]], [[uniform-maker-hunt]]

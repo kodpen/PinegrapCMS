@@ -496,6 +496,7 @@
 - featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - feedback-survey-hunt.md: Bug hunt of the survey editor and its list (edit_feedback_survey.php, messages_surveys.php, feedback_surveys.php, 2026-12-18): a form survey's choice field tied to its form, what read clean
+- few-rights-after-december-hunt.md: Bug hunt of what was added since 15 December 2026 as staff with few rights meet it (2027-01-01): six accounts on a sandbox, what was walked, fixed (#24139), read clean and left
 - field-caption-links.md: Captions tied to their fields on the code-field screens, Generate Layout, Create File and the order tracking numbers; why chips need a label, not an aria-label
 - field-form-checks.md: What the form field screens refuse on save (type, a required field without choices, number boxes, blank choices) and which pages the form view and field screens open for
 - field-help-describedby.md: pgBindFieldHelp() in backend.src.js ties a panel field's .form-text help to the field with aria-describedby at runtime: which field, what is skipped, when it runs, what is left

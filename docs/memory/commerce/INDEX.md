@@ -837,6 +837,7 @@
 - order-history-next-page-notice.md: Which form carries the Reorder / Retrieve notice of the order history to the retrieve order next page, a designer page with a cart or express order widget included (pg_order_history_notice_form())
 - order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589) [decision: here]
 - order-hundred-lines-hunt.md: Bug hunt (2026-12-23, PR #18421): an order of 100 lines with long names and SKUs, from the cart to prints, PDFs, return and API; PHP max_input_vars
+- order-invoice-kept.md: View Order's Refund and Cancel windows on an invoiced order, for staff who may not issue an invoice: the sentence that somebody who uses the ERP takes the invoice back
 - order-invoice-print.md: The buyer's printed order summary (order_invoice_print.php): who may print it, one answer for a guessed id, totals rows, lines charged later apart, address lines, browser print
 - order-largest-total.md: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000,000.00), its reckoning, why the live columns are asked, which places follow it, which amounts keep a lower limit
 - order-legal-documents-install.md: Which new sites start with the checkout legal documents on: those in Türkiye, on every install path; no country named, the language's home country; backup and upgrade off [decision: decisions-made-product-419.md]
