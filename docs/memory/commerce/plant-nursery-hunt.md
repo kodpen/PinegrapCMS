@@ -22,7 +22,7 @@ module: units_to_send, preorder
 - The gardener's order takes a place of the limit and gives it back when cancelled; the moved day is named, and no day once it is cancelled.
 
 ## What was left?
-- #24200: an order from stock with a requested arrival date more than 90 days ahead leaves the waves before its day; needs a decision (an index).
+- An order from stock with a requested arrival date more than 90 days ahead left the waves before its day: fixed by #24210 (`arrival-date-counts-the-days.md`).
 - #24201: half of a line came and the rest never will: on an unpaid order on the account nothing closes the rest; needs a decision.
 - Goods by weight or length are whole units in an order ([[sale-by-weight-hunt]]); "piece" stands on their papers.
 - A shop that records no shipment and puts a product on pre-order again within a year sees the first run's lines again ([[preorder-ship-dates]]), now with the rest of their address.

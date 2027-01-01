@@ -117,6 +117,7 @@ function test_garden_centre_old_advance_lines_are_read()
 		'CREATE TABLE order_items (id INT, order_id INT, product_id INT, preorder_date TEXT, ship_to_id INT)',
 		'CREATE TABLE order_item_components (order_item_id INT, product_id INT)',
 		'CREATE TABLE products (id INT, preorder_date TEXT)',
+		'CREATE TABLE ship_tos (id INT, arrival_date TEXT)',
 		'INSERT INTO orders VALUES (1, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (2, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (3, ' . mktime(12, 0, 0, 3, 5, 2027) . '), (4, ' . mktime(12, 0, 0, 1, 5, 2026) . '),
 			(5, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (6, ' . mktime(12, 0, 0, 1, 5, 2027) . '), (7, ' . mktime(12, 0, 0, 1, 5, 2027) . ')',
 		"INSERT INTO products VALUES (1, '2027-04-10'), (2, NULL), (3, '2027-01-10')",

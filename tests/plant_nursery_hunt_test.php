@@ -66,6 +66,7 @@ function test_plant_nursery_goods_beside_a_pre_order_are_read()
 		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, preorder_date TEXT)',
 		'CREATE TABLE order_item_components (order_item_id INT, product_id INT)',
 		'CREATE TABLE products (id INT, preorder_date TEXT)',
+		'CREATE TABLE ship_tos (id INT, arrival_date TEXT)',
 		"INSERT INTO products VALUES (1, '2027-04-10'), (2, NULL), (3, '2027-01-10')",
 		'INSERT INTO orders VALUES (1, ' . $january . '), (2, ' . $january . '), (3, ' . mktime(12, 0, 0, 1, 5, 2026) . ')',
 		// Order 1: maples and yews for address 7, yews for 8, a service.

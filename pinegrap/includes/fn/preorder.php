@@ -1093,7 +1093,11 @@ function pg_preorder_line_moved_sql($day, $line = 'order_items', $parts = null)
  * moved since the sale counts as the line's (pg_preorder_line_moved_sql()),
  * and the other lines of its address wait with it. Those are looked for only
  * while a pre-order is or was lately out (pg_preorder_out_lately(), asked when
- * $ready is null).
+ * $ready is null). A line to an address with a requested arrival date counts
+ * from that day in the same way (pg_arrival_day_recent_sql()); with both, the
+ * later day decides. That is not asked first: the callers name their lines by
+ * product or order, and the address is looked up by its id for the old ones
+ * alone.
  *
  * @param  int       $days
  * @param  int       $now
@@ -1107,9 +1111,12 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
 {
     $since = (int) $now - ((int) $days * 86400);
     $recent = $order . ".order_date >= " . $since;
+    $wanted = "EXISTS (SELECT 1 FROM ship_tos AS wanted
+                WHERE wanted.id = " . $line . ".ship_to_id AND " . pg_arrival_day_recent_sql($days, $now, 'wanted') . ")";
+    $year = $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400));
 
     if (!(($ready === null) ? pg_order_item_preorder_ready() : $ready)) {
-        return $recent;
+        return "(" . $recent . " OR (" . $year . " AND " . $wanted . "))";
     }
 
     $day = date('Y-m-d', $since);
@@ -1120,8 +1127,8 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
             OR (" . $line . ".ship_to_id > 0 AND EXISTS (SELECT 1 FROM order_items AS beside
                 WHERE beside.ship_to_id = " . $line . ".ship_to_id AND beside.preorder_date IS NOT NULL AND (" . $advance('beside') . ")))";
 
-    return "(" . $recent . " OR (" . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400))
-        . " AND (" . $advance($line) . $beside . ")))";
+    return "(" . $recent . " OR (" . $year . " AND (" . $advance($line) . $beside . "
+            OR " . $wanted . ")))";
 }
 
 /**
@@ -1182,9 +1189,10 @@ function pg_preorder_out_lately($days, $ready_days, $now)
 }
 
 /**
- * The answers pg_preorder_out_lately() gave in this request.
+ * The answers pg_preorder_out_lately() and pg_arrival_day_lately() gave in
+ * this request.
  *
- * @return array "days since" => now, out; by reference
+ * @return array "days since", "arrival days since" => now, out; by reference
  */
 function &pg_preorder_out_kept()
 {
@@ -1221,6 +1229,65 @@ function pg_preorder_order_days($days, $ready_days, $now)
 
     return pg_preorder_out_lately($days, $ready_days, $now)
         ? max($days, PG_PREORDER_ORDER_DAYS) : $days;
+}
+
+/**
+ * The condition that an address asked for its goods on a day in the last
+ * $days or still ahead. Only a real day passes: an address that asked for
+ * none, or for a choice without a day ("as soon as possible"), holds
+ * 0000-00-00.
+ *
+ * @param  int    $days
+ * @param  int    $now
+ * @param  string $address the ship_tos row's name in the query, trusted SQL
+ * @return string
+ */
+function pg_arrival_day_recent_sql($days, $now, $address = 'ship_tos')
+{
+    return $address . ".arrival_date >= '" . date('Y-m-d', (int) $now - ((int) $days * 86400)) . "'";
+}
+
+/**
+ * The read that finds one order placed before the last $days, but within
+ * PG_PREORDER_ORDER_DAYS, with an address that asked for a day in them or
+ * still ahead. It starts at the addresses, as pg_preorder_lines_out_sql()
+ * starts at the lines.
+ *
+ * @param  int $days
+ * @param  int $now
+ * @return string
+ */
+function pg_arrival_day_lately_sql($days, $now)
+{
+    return "SELECT 1
+        FROM ship_tos
+        STRAIGHT_JOIN orders ON orders.id = ship_tos.order_id
+        WHERE " . pg_arrival_day_recent_sql($days, $now) . "
+            AND orders.order_date >= '" . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "'
+            AND orders.order_date < '" . ((int) $now - ((int) $days * 86400)) . "'
+            AND orders.status IN ('complete', 'exported')
+        LIMIT 1";
+}
+
+/**
+ * Whether an order older than $days may still wait for the day its address
+ * asked for: only then is the year looked through. An answer serves the
+ * request as pg_preorder_out_lately()'s does.
+ *
+ * @param  int $days
+ * @param  int $now
+ * @return bool
+ */
+function pg_arrival_day_lately($days, $now)
+{
+    $kept = &pg_preorder_out_kept();
+    $key = 'arrival ' . (int) $days . ' ' . date('Y-m-d', (int) $now - ((int) $days * 86400));
+
+    if (!isset($kept[$key]) || (abs((int) $now - $kept[$key]['now']) > PG_PREORDER_OUT_SECONDS)) {
+        $kept[$key] = array('now' => (int) $now, 'out' => (bool) db_value(pg_arrival_day_lately_sql($days, $now)));
+    }
+
+    return $kept[$key]['out'];
 }
 
 /**

@@ -109,6 +109,8 @@ define('PG_PICK_WAITING_DAYS', 90);
 define('PG_PREORDER_ORDER_DAYS', 365);
 function pg_order_item_active_sql() { return ''; }
 function pg_order_item_preorder_ready() { return false; }
+// No address here asked for a day.
+function pg_arrival_day_recent_sql() { return '(1 = 0)'; }
 function pg_returns_ready() { return true; }
 function pg_pack_orders_loose(array $order_ids) { return array(); }
 function pg_catalog_bin_ready() { return false; }
@@ -147,6 +149,7 @@ $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_desc
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INTEGER, type TEXT, order_date INTEGER, status TEXT DEFAULT 'cancelled', stock_location_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, quantity INTEGER, shipped_quantity INTEGER, show_shipped_quantity INTEGER,
 	stock_taken INTEGER, stock_returned INTEGER, product_name TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INTEGER, arrival_date TEXT)");
 $pdo->exec("CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER, stock_returned INTEGER)");
 $pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, number TEXT, status TEXT, source TEXT, delivered_at INTEGER, shipped_at INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, received_at INTEGER, refunded_at INTEGER, refund_amount INTEGER DEFAULT 1, shipped_at INTEGER DEFAULT 0)");

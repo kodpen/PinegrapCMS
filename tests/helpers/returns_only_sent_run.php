@@ -62,6 +62,8 @@ function pg_order_item_preorder_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_shipment_rows_ready() { return true; }
 function pg_preorder_line_moved_sql() { return '(1 = 0)'; }
+// No address here asked for a day.
+function pg_arrival_day_recent_sql() { return '(1 = 0)'; }
 function pg_return_undelivered_line($row, $shipping_on) { return pg_return_counter_goods($row, $shipping_on); }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
 function pg_return_pieces_lines($lines) { return $lines; }
@@ -129,6 +131,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 	foreach (array(
 		"CREATE TABLE orders (id INT, status TEXT, type TEXT, order_date INT)",
 		"CREATE TABLE order_item_components (order_item_id INT, product_id INT, product_title TEXT)",
+		"CREATE TABLE ship_tos (id INT, order_id INT, arrival_date TEXT)",
 		"CREATE TABLE products (id INT, name TEXT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",

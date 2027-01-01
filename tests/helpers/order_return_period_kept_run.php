@@ -67,7 +67,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php';
 $pdo->exec("CREATE TABLE orders (id INTEGER, type TEXT, order_date INTEGER" . ($case['column'] ? ", return_period_days INTEGER DEFAULT NULL" : "") . ")");
 $pdo->exec("CREATE TABLE shipping_methods (id INTEGER, carrier TEXT)");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER, order_id INTEGER, ship_to_name TEXT DEFAULT '', first_name TEXT DEFAULT 'Ann', last_name TEXT DEFAULT 'Lee',
-	ship_date TEXT, delivery_date TEXT, shipping_method_code TEXT DEFAULT '', shipping_method_id INTEGER DEFAULT 0, delivered_told_at INTEGER DEFAULT 0)");
+	arrival_date TEXT DEFAULT '0000-00-00', ship_date TEXT, delivery_date TEXT, shipping_method_code TEXT DEFAULT '', shipping_method_id INTEGER DEFAULT 0, delivered_told_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, ship_to_id INTEGER, quantity INTEGER, shipped_quantity INTEGER, show_shipped_quantity INTEGER)");
 $pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, number TEXT, carrier TEXT DEFAULT 'ups', tracking_url TEXT DEFAULT '',
 	status TEXT, status_at INTEGER DEFAULT 0, shipped_at INTEGER, delivered_at INTEGER, created_at INTEGER, source TEXT, format_warning INTEGER DEFAULT 0)");
