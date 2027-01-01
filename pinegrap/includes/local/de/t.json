@@ -11713,6 +11713,7 @@
     "The terms of the account chosen could not be read: check the prices, the discounts, the VAT rates and the currency, or choose the account again.": "Die Bedingungen des gewählten Kontos konnten nicht gelesen werden: Prüfen Sie die Preise, die Rabatte, die MwSt.-Sätze und die Währung oder wählen Sie das Konto erneut.",
     "The terms of using the community: your account, the photos you share, the guidelines and moderation.": "Die Nutzungsbedingungen der Community: Ihr Konto, die Fotos, die Sie teilen, die Richtlinien und die Moderation.",
     "The terrace over the bay, for a drinks reception or a summer party with the sea behind it.": "Die Terrasse über der Bucht, für einen Sektempfang oder ein Sommerfest mit dem Meer im Hintergrund.",
+    "The test could not be sent ({var:1}). A manager can check the campaign mail server.": "Der Test konnte nicht gesendet werden ({var:1}). Ein Manager kann den Kampagnen-Mailserver prüfen.",
     "The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.": "Der Test konnte nicht gesendet werden ({var:1}): Prüfen Sie den Kampagnen-Mailserver unter Website-Einstellungen › E-Mail › Kampagnen-E-Mail.",
     "The test could not be sent to {var:1}: check the mail server in E-mail sending.": "Der Test konnte nicht an {var:1} gesendet werden: Prüfen Sie den Mailserver unter „E-Mail-Versand“.",
     "The test could not be started.": "Der Test konnte nicht gestartet werden.",

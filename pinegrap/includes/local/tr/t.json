@@ -11757,6 +11757,7 @@
     "The terms of the account chosen could not be read: check the prices, the discounts, the VAT rates and the currency, or choose the account again.": "Seçilen carinin koşulları okunamadı: fiyatları, iskontoları, KDV oranlarını ve para birimini kontrol edin ya da cariyi yeniden seçin.",
     "The terms of using the community: your account, the photos you share, the guidelines and moderation.": "Topluluğu kullanma koşulları: hesabınız, paylaştığınız fotoğraflar, kurallar ve moderasyon.",
     "The terrace over the bay, for a drinks reception or a summer party with the sea behind it.": "Bir kokteyl ya da arkasında denizin olduğu bir yaz partisi için koya bakan teras.",
+    "The test could not be sent ({var:1}). A manager can check the campaign mail server.": "Deneme gönderilemedi ({var:1}). Kampanya posta sunucusunu bir menajer kontrol edebilir.",
     "The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.": "Deneme gönderilemedi ({var:1}): Site Ayarları › E-posta › Kampanya e-postası bölümündeki kampanya posta sunucusunu kontrol edin.",
     "The test could not be sent to {var:1}: check the mail server in E-mail sending.": "Deneme {var:1} adresine gönderilemedi: E-posta gönderimi'ndeki posta sunucusunu denetleyin.",
     "The test could not be started.": "Test başlatılamadı.",
