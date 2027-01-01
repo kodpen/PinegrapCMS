@@ -17,7 +17,7 @@ priority: 7
 
 ## What is the owner's part?
 - The package tool is the vendor's, copied byte for byte (`release/release-packages.md`). It leaves `pinegrap/includes/local/<code>/` of the pack languages out of `pinegrap_software_update.zip`, builds `pinegrap_language_<code>.zip` and lists each in `manifest.json` as `{"kind":"language","code":"de","file":…,"size":…,"sha256":…}`; the workflow uploads the packs before the manifest.
-- Until he gives that tool his line of 2026-12-25 holds ("nothing changes in the package"): a release is built full and the steps change nothing on a site.
+- Owner (2027-01-01, poll 14744): "Bu sürümde değişmesin": 2026.11.0 is built full, as he said on 2026-12-25. The steps land in it; a site changes once a later release lists packs.
 
 ## How are the screens put together?
 - Site Settings › General, "Software Language": every catalogue language the column stores is offered; one whose wording is not on the site carries "downloaded when saved" after its name. Save fetches the pack first; if that fails the language stays as it was and the notice gives the reason.
