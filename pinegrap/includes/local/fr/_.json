@@ -596,7 +596,7 @@
     "@{var:1} could not answer": "@{var:1} n’a pas pu répondre",
     "@{var:1} could not answer.": "@{var:1} n’a pas pu répondre.",
     "@{var:1} could not be reached: {var:2}": "Impossible de joindre @{var:1} : {var:2}",
-    "@{var:1} did not answer in time. It may still be working on this: look on its own side before you ask again.": "@{var:1} n’a pas répondu à temps. Il y travaille peut-être encore : regardez du côté de l’agent avant de redemander.",
+    "@{var:1} did not answer in time. It may still be working on this: look on its own side before you ask again.": "@{var:1} n’a pas répondu à temps. Il y travaille peut-être encore : regardez du côté de l’agent avant de redemander.",
     "@{var:1} did not finish the work within a day.": "@{var:1} n’a pas fini le travail en un jour.",
     "@{var:1} edited your canvas in {var:2}": "@{var:1} a modifié votre canevas dans {var:2}",
     "@{var:1} has no account connected for {var:2}. {var:3}": "@{var:1} n’a aucun compte connecté pour {var:2}. {var:3}",
