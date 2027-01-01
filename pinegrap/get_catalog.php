@@ -289,7 +289,8 @@ function get_catalog($properties) {
             if ($editable == TRUE) {
                 $full_description = add_edit_button_for_images('product_group', $current_product_group_id, $full_description, 'full_description');
             }
-            $output_full_description = '<div class="full_description">' . $full_description . '</div>';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+            $output_full_description = '<div class="full_description">' . pg_rich_text_fit($full_description) . '</div>';
         }
         
         // prepare cell width that will be used for featured and new items right sidebar and the more items table below it
@@ -393,7 +394,8 @@ function get_catalog($properties) {
                         $top_item['full_description'] = add_edit_button_for_images(str_replace(' ' , '_', $top_item['type']), $top_item['id'], $top_item['full_description'], 'full_description');
                     }
                     
-                    $output_top_item_full_description = '<div class="full_description">' . $top_item['full_description'] . '</div>';
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                    $output_top_item_full_description = '<div class="full_description">' . pg_rich_text_fit($top_item['full_description']) . '</div>';
                 }
                 
                 $output_top_item_keywords = '';
@@ -1454,6 +1456,9 @@ function get_catalog($properties) {
             if ($full_description and $editable) {
                 $full_description = add_edit_button_for_images('product_group', $current_product_group_id, $full_description, 'full_description');
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+            $full_description = pg_rich_text_fit($full_description);
 
             // Get the product groups and products of the page shown: a group
             // with more items than one page holds is read page by page.

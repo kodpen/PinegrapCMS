@@ -7394,13 +7394,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     // as text unless its key holds markup (HTML_FIELDS there:
                     // the rich text and the formatted prices), as the tokens
                     // below escape the same text once.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
                     $vproducts[$_pid] = array(
                         'id'              => $_pid,
                         'name'            => (string)$_vr['product_name'],
                         'address_name'    => (string)$_vr['product_address'],
                         'short_description' => pg_product_store_name($_vr['product_short_desc'], $_vr['product_name']),
-                        'description'     => pg_version_html_answer($_vr['product_full_desc']),
-                        'details'         => pg_version_html_answer($_vr['product_details']),
+                        'description'     => pg_rich_text_fit(pg_version_html_answer($_vr['product_full_desc'])),
+                        'details'         => pg_rich_text_fit(pg_version_html_answer($_vr['product_details'])),
                         // Price tokens — `price` reflects the EFFECTIVE
                         // price (after discount when one applies);
                         // `price_formatted` and `price_range` are what the

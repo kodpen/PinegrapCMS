@@ -1295,7 +1295,8 @@ function get_form_item_view($properties) {
                                     $rich_text_profile = pg_record_rich_text_profile($submitted_form['id']);
                                 }
 
-                                $data = pg_sanitize_rich_text($data, $rich_text_profile);
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+                                $data = pg_rich_text_fit(pg_sanitize_rich_text($data, $rich_text_profile));
                             }
 
                             break;

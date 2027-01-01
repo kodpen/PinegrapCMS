@@ -145,6 +145,10 @@ function get_calendar_event_view_screen_content($properties)
             $calendar_event['full_description'] = add_edit_button_for_images('calendar_event', $calendar_event['id'], $calendar_event['full_description']);
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
+        $calendar_event['full_description'] = pg_rich_text_fit($calendar_event['full_description']);
+        $calendar_event['notes_content'] = pg_rich_text_fit($calendar_event['notes_content']);
+
         $output_notes = '';
         
         // if notes are enabled for this calendar event view and the notes for this calendar event are not blank, then prepare to output notes
