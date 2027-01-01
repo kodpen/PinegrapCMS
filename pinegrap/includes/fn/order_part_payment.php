@@ -118,7 +118,9 @@ function pg_order_cancel_received_sql($base = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
 
-    $bill = erp_order_last_invoice_sql('orders.id');
+    // Asked of the receipt's row, which is the order's: MySQL 5.7 does not know
+    // the orders row in the ON of the join below.
+    $bill = erp_order_last_invoice_sql('cash.order_id');
     $spent = pg_erp_settled_receipt_sql('cash.id');
 
     $settled = pg_erp_settled_sql("(orders.erp_invoice_id > 0) AND (e.invoice_id = orders.erp_invoice_id)

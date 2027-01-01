@@ -52,6 +52,7 @@
 - db-q-converted-zones-currencies-jobs.md: Tax zone, state, currency, add, order edit and payment job screens converted to db_q(): PR, bare ids bound as int, what stayed raw, guard test.
 - db-q-overview.md: Start file for the db-q-* files: db_q() and pg_db_bind() (? placeholders, false on failure), the rule for new code, the converted areas grouped, what stays raw, how a file is converted
 - db-q-placeholder-helper.md: db_q($sql, $params) and its binder pg_db_bind(): how each ? is filled, what is refused, why it returns false like mysqli_query() instead of ending the request, the new-code rule.
+- december-on-mysql-hunt.md: Bug hunt of the features of December 2026 on MySQL 8.4 and 5.7 instead of MariaDB (2027-01-01): what was fixed, what ran the same on all three, how three servers are compared, what was left
 - designer-page-queries.md: Queries per designer-built page (2026-11-01 sandbox measure, four design templates): what repeated, the request-scope reads that removed it (PR #4403), what is left, why no fragment cache yet
 - duplicate-menu-hunt.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
 - files-type-column-width.md: files.type is four characters wide, so long extensions are stored cut (webmanifest as webm); the file manager, picker and image editor lists check the name; which views still read the column
@@ -76,6 +77,7 @@
 - site-other-time-zone-hunt.md: Bug hunt of a site in another time zone than the server, read by a person in a third (2026-12-22, PR #17906): the eight faults, the rules they broke, what read clean, what was left
 - slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name [decision: here]
 - sql-mysql8-reserved-words.md: A column or table alias that MySQL 8 reserves (stored, rank, row, groups…) runs on MariaDB and is a syntax error on MySQL 8; the guard test, the two Workspace queries it broke.
+- sql-outer-name-in-on.md: MySQL 5.7 refuses a subquery that names a table of the query around it in the ON of a join; the condition stands in WHERE. GET_LOCK() names end at 64 letters. The guard tests
 - sql-silent-wrong-results.md: SQL that runs without an error but reads or writes the wrong thing: an INT or DATE compared to '', GREATEST() of a number and '', SET order, SELECT * vs a column list, migration columns, table traps.
 - sql-unsigned-subtraction.md: Subtracting an INT UNSIGNED column (created_timestamp and the like) fails with error 1690 when the result is below zero, before GREATEST(0, …) sees it; the forms to write instead (#20994)
 - start-and-end-times-hunt.md: Bug hunt of what starts and ends at a set time (2026-12-23): offers, gift cards, events, programmes and feeds in the minutes around both ends; what was fixed, what read clean, what was left

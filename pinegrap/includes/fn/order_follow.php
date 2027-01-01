@@ -219,12 +219,14 @@ function pg_order_follow_columns(array $first, $kind, $code, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+
     $order = $first['order'];
     $columns = array(
         'status'           => 'incomplete',
         'reference_code'   => (string) $code,
         'user_id'          => pg_order_rights_user_id($order),
-        'contact_id'       => (int) $order['contact_id'],
+        'contact_id'       => pg_order_contact_there((int) $order['id']),
         'currency_code'    => (string) $order['currency_code'],
         'follows_order_id' => (int) $order['id'],
         'follows_kind'     => (string) $kind,
@@ -693,7 +695,7 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
 {
     $order_id = (int) $order_id;
     $order = $first['order'];
-    $written = db_item("SELECT reference_code, user_id, follows_kind FROM orders WHERE (id = '" . $order_id . "') AND (status = 'incomplete')");
+    $written = db_item("SELECT reference_code, user_id, contact_id, follows_kind FROM orders WHERE (id = '" . $order_id . "') AND (status = 'incomplete')");
 
     if (!is_array($written) || !$written) {
         return null;
@@ -748,7 +750,7 @@ function pg_order_follow_complete($order_id, array $first, array $amounts, $now)
     $order_number = pg_order_complete($order_id, $values, array(), array(
         'lines'            => pg_order_follow_lines_given($lines, $left_out),
         'order'            => array_intersect_key($order, array_flip(pg_order_follow_billing_columns())),
-        'contact_id'       => (int) $order['contact_id'],
+        'contact_id'       => (int) $written['contact_id'],
         'reference_code'   => (string) $written['reference_code'],
         'receipt'          => $settings['receipt'],
         'renewal'          => true,
