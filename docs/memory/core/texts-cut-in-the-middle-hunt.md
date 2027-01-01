@@ -5,7 +5,7 @@ description: Bug hunt of texts cut in the middle of a letter and the answers the
 
 ## What was fixed?
 - The search index and a cell of an HTML table (.xls, .html): `\v` without `u` took half of "х", "Å", "ą". A search for "мех" found 0 of 27 indexed rows. A page indexed before is right after the next full pass of the search index job.
-- `trim(…, ' ·')` and `trim(…, " \t-–—:,")`: a word ending in "з" or "р", a text beginning with "£" or "€". Seen in a task written with /task, the # list's order and document lines, the counter's invoice line (a name ending in "з" printed nothing). Now `pg_trim_letters()` (`multibyte-trim.md`).
+- `trim(…, ' ·')` and `trim(…, " \t-–—:,")`: a word ending in "з" or "р", a text beginning with "£" or "€". Seen in `/task Купить сахар`, refused as a task without words, the # list's order and document lines, the counter's invoice line (a name ending in "з" printed nothing). Now `pg_trim_letters()` (`multibyte-trim.md`).
 - `\R` without `u`: the title of a note without one, a Markdown file's preview, a message's tables, the base rates of a shipping method on a change card.
 - Error texts kept for later, cut by 255, 300 or 500 bytes: webhook, push and chat queues, ad conversions, the accounting service, the storage's last test and failures, the cloud backup's sentence, the licence answer. Cut by letters now.
 - A body with half an emoji (`"\ud83c"`): a screen cuts by UTF-16 units and `json_decode()` refuses all of it. `api.php`, `booking_slots.php` and `image_editor_api.php` drop the half letter and read the rest (`pg_json_whole_letters()`).
