@@ -35,6 +35,7 @@ function server_config_long_scripts_test_doors()
 		'includes/fn/record_import.php'                      => 'import_submitted_forms job',
 		'includes/fn/reseal.php'                             => 'settings_security api_settings',
 		'includes/fn/server_rules_ask.php'                   => 'api install',
+		'includes/fn/sms_codes.php'                          => '',
 		'includes/fn/submitted_form_list_edit.php'           => 'view_submitted_forms',
 		'includes/fn/update.php'                             => 'api',
 		'includes/fn/video_frame.php'                        => '',
