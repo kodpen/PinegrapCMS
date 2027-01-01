@@ -28,6 +28,7 @@ function test_outside_text_in_the_country_page()
 	pg_assert_same('Kaya Mahalleç', pg_outside_text("Kaya Mahalle\xE7", 'tr'), 'at the end');
 	pg_assert_same('Gül Şahin, çığ öğle', pg_outside_text("G\xFCl \xDEahin, \xE7\xFD\xF0 \xF6\xF0le", 'tr'), 'every letter');
 	pg_assert_same('TÜBİTAK’ın İ’si', pg_outside_text("T\xDCB\xDDTAK\x92\xFDn \xDD\x92si", 'tr'), 'two bytes that look like a UTF-8 letter by chance');
+	pg_assert_same("Bir ş\nGül Şahin çığ\nUç", pg_outside_text("Bir ş\nG\xFCl \xDEahin \xE7\xFD\xF0\nU\xE7", 'tr'), 'a line that is UTF-8 keeps its letters');
 	pg_assert_same('Привет', pg_outside_text("\xCF\xF0\xE8\xE2\xE5\xF2", 'ru'), 'a Russian site');
 }
 

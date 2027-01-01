@@ -9,7 +9,7 @@ module: outside_text
 
 ## Which function reads a text from outside?
 - `includes/fn/outside_text.php`, loaded by its callers and never by `functions.php`.
-- `pg_outside_text()`: a text wholly in a code page is read in the page of the site's language. A UTF-8 text with a damaged letter keeps its other letters and gets U+FFFD there, also when its last letter is cut. The two are told apart by counting: a code page when the broken bytes are more than twice the whole letters.
+- `pg_outside_text()`: a text wholly in a code page is read in the page of the site's language, a line of it that is UTF-8 stays. A UTF-8 text with a damaged letter keeps its other letters and gets U+FFFD there, also when its last letter is cut. The two are told apart by counting: a code page when the broken bytes are more than twice the whole letters.
 - `pg_outside_json()`, `pg_outside_answer()`: a JSON body; half an emoji written as `\ud83d` too, which `json_decode()` refuses as well. A body that is no JSON keeps its bytes.
 - `pg_outside_file()`: a file in its place, in parts; `pg_outside_xml()`: an XML text. An XML that says another set is left to its reader.
 

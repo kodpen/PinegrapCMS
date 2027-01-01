@@ -65,8 +65,9 @@ function pg_outside_in_page($whole, $broken, $end)
 
 /**
  * A text from outside as UTF-8. One that is UTF-8 comes back as it is, one in
- * a code page is read in the page of the site's language, and a damaged
- * letter in a UTF-8 text becomes the replacement mark with the rest kept.
+ * a code page is read in the page of the site's language but for its lines
+ * that are UTF-8, and a damaged letter in a UTF-8 text becomes the replacement
+ * mark with the rest kept.
  *
  * @param string      $text
  * @param string|null $language the site's own when null
@@ -86,7 +87,7 @@ function pg_outside_text($text, $language = null)
         return pg_json_utf8_substitute($text);
     }
 
-    return pg_json_utf8_substitute(pg_text_set_utf8($text, pg_outside_set($text, $language)));
+    return pg_json_utf8_substitute(pg_text_file_utf8($text, pg_outside_set($text, $language)));
 }
 
 /**
@@ -283,7 +284,7 @@ function pg_outside_file($file, $page = true, $language = null)
     $bytes = 0;
 
     foreach ($written ? pg_outside_file_parts($file) : array() as $part) {
-        $part = pg_json_utf8_substitute(($set !== '') ? pg_text_set_utf8($part, $set) : $part);
+        $part = pg_json_utf8_substitute(($set !== '') ? pg_text_file_utf8($part, $set) : $part);
         $bytes += strlen($part);
 
         if (!($written = pg_stream_write_all($to, $part))) {
