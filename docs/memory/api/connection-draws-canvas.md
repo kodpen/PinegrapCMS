@@ -14,11 +14,11 @@ description: An application connected by sign-in (OAuth, MCP) draws and edits ca
 - A save into Files is a card at every tier (`ws_channel_agent_tier_of()` gives a connection tier 1).
 
 ## How are its versions kept and shown?
-- Source `agent` (the picture may wait for a browser), the document's `by` is `{"id":0,"kind":"person","handle":""}`: the API and the card's Versions name the person, `agent` null. The application's name is not on a version yet: it goes into the same `by`, with no column (architect, 2027-01-01, channel message 14606).
-- Under the picture: "Edited by a connected application" with Undo (`canvas_edit.handle` is ''). Undo needs the version before drawn, as for an agent: of several edits in a row before anybody opened the channel, on a server that draws nothing, the last cannot be undone.
+- Source `agent` (the picture may wait for a browser), the document's `by` has the kind `person` and the application's number and name: the API and the card's Versions name both, `agent` null (`connection-makes-live-page.md`).
+- Under the picture: "Edited through <application>" with Undo (`canvas_edit.app`, `handle` is ''). Undo needs the version before drawn, as for an agent: of several edits in a row before anybody opened the channel, on a server that draws nothing, the last cannot be undone.
 
 ## Which tools does its list leave out?
-- Routes marked `'agents_only' => true`: the three live page writes and the three routes of an assistant's job that need its token. Offered to a connection only when its application is an active agent (`pg_mcp_caller_agents_open()`); a call by name is 403 `agents_only`. The guide and the missing-permission answers leave them out too.
+- Routes marked `'agents_only' => true`: the three routes of an assistant's job that need its token. Offered to a connection only when its application is an active agent (`pg_mcp_caller_agents_open()`); a call by name is 403 `agents_only`. The guide and the missing-permission answers leave them out too.
 - Without `workspace:write` no canvas write is listed; a call says which permission and where it is ticked.
 
 ## Whose is its poll?

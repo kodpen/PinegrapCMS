@@ -147,9 +147,20 @@ function test_ws_guest_page_reached_refuses_a_deleted_line()
 
 function test_ws_guest_page_reached_refuses_a_person_or_a_guest_carrying_a_page()
 {
-	// Only the page routes keep a page, under an application's line.
+	// A person's page, made with a connected application, never runs here.
 	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
+}
+
+// It is named without a frame, so the page draws no Open for it.
+function test_ws_guest_names_a_persons_page_without_a_frame()
+{
+	$payload = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+	pg_assert_true(strpos($payload, "\$message['page'] = array('name' => (string) \$row['file_name'], 'by' => '', 'frame' => '', 'sandbox' => '');") !== false);
+
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$draw = substr($script, (int) strpos($script, 'function drawPage(message)'));
+	pg_assert_true(strpos($draw, 'if (!page.frame) {') < strpos($draw, "t('page_open')"), 'left before Open is made');
 }
 
 function test_ws_guest_page_reached_refuses_a_page_over_the_frames_bound_or_empty()

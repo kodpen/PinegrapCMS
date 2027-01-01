@@ -47,8 +47,7 @@
 // new route of that kind the same way.
 //
 // 'agents_only' => true marks a route that no permission opens to a person's
-// connection: a live page (an agent of the channel makes it) and the work of
-// an assistant's job (its token goes to the agent). The MCP server offers it
+// connection: the work of an assistant's job (its token goes to the agent). The MCP server offers it
 // to an app connected by sign-in only when that application is an agent
 // (pg_mcp_caller_agents_open()), and refuses it by name otherwise.
 

@@ -1385,6 +1385,7 @@
     "Only a lesson?": "¿Solo una clase?",
     "Only a live flow can be paused.": "Solo se puede pausar un flujo activo.",
     "Only a live flow can be run.": "Solo se puede ejecutar un flujo activo.",
+    "Only a live page the person posted is changed for them. Read this one and post the changed copy as a new page that answers it (POST /workspace/channels/{id}/pages with parent_id).": "Solo se cambia en nombre de la persona una página en vivo que ella publicó. Lea esta y publique la copia cambiada como una página nueva que le responda (POST /workspace/channels/{id}/pages con parent_id).",
     "Only a manager can say how a refund attempt ended.": "Solo un gestor puede decir cómo terminó un intento de reembolso.",
     "Only a manager can undo a check-in.": "Solo un gestor puede deshacer un registro de llegada.",
     "Only a manager of a private channel can add an agent to it.": "Solo un gestor de un canal privado puede añadirle un agente.",

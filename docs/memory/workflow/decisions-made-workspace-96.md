@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-96
-description: Decisions made, workspace part 96 (2027-01-01): an application connected by sign-in draws and edits canvases in the person's channels; a poll names the application that really asked
+description: Decisions made, workspace part 96 (2027-01-01): an application connected by sign-in makes canvases and live pages in the person's channels; a poll names who really asked
 ---
 
 ## Where are the rules and the earlier parts?
@@ -16,6 +16,6 @@ description: Decisions made, workspace part 96 (2027-01-01): an application conn
 ## What did the architect add? (architect, 2027-01-01, agent channel message 14551)
 - No new column. First the version history names the person alone and the message the application; the application's name then goes into the version document's `by` (channel message 14606).
 - Undoing an agent's edit stays the person's, never a tool of a connection.
-- Live pages stay with the channel's agents here; opening them to a connection is a step of its own.
+- Live pages, which the owner asked for in the same message, came in a PR of their own (#24301), under the canvases' rules and with no consent box: a page is untrusted whoever writes it and runs in the guarded frame only when a person opens it (channel message 14648).
 
-Built: `api/connection-draws-canvas.md`.
+Built: `api/connection-draws-canvas.md`, `api/connection-makes-live-page.md`.

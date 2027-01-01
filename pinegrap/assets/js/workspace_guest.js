@@ -1330,6 +1330,13 @@
         head.appendChild(words);
         card.appendChild(head);
 
+        // A page a person made with a connected application: its name alone.
+        if (!page.frame) {
+            words.appendChild(el('span', '', t('page_team')));
+
+            return card;
+        }
+
         // The agent's line sits outside the frame, in the card and in Full
         // screen: nothing in the page can cover it.
         var box = el('div', 'pg-guest-page-box');

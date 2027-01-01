@@ -22,13 +22,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page.php');
 
 /**
  * The card's state from a page's versions, oldest first: the newest
- * version, who made the page (the first version's agent), who made the
- * newest version when it is an agent's edit, and whether this reader may
- * undo it. Null for no versions. Pure.
+ * version, who made the page (the first version's agent, or the application
+ * the person's connection is), who made the newest version when it is an
+ * edit, and whether this reader may undo it. Null for no versions. Pure but
+ * for the application's name.
  *
  * @param array[] $rows     ws_page_versions()
  * @param bool    $may_undo may the reader write in the channel
- * @return array|null version, by, edited_by, can_undo, versions
+ * @return array|null version, by, app, edited_by, edited_app, can_undo, versions
  */
 function ws_page_card_state($rows, $may_undo)
 {
@@ -41,20 +42,24 @@ function ws_page_card_state($rows, $may_undo)
     $first = ws_page_version_by($rows[0]['doc_json'] ?? '');
     $newest = $rows[count($rows) - 1];
     $edited = '';
+    $edited_app = '';
 
-    // An edit is an agent's version after the first; an Undo (restore)
+    // An edit is an agent's or a connection's version after the first; an Undo (restore)
     // ends the mark, as a canvas's does.
     if ((count($rows) > 1) && ((string) $newest['source'] === 'agent')) {
         $by = ws_page_version_by($newest['doc_json'] ?? '');
         // A flow's job is named with its flow (assist_live.php).
         $edited = $by ? $by['handle'] . (isset($by['flow']) ? ' · ' . $by['flow'] : '') : '';
+        $edited_app = $by ? '' : ws_page_version_app($newest['doc_json'] ?? '');
     }
 
     return array(
         'version'   => (int) $newest['version_no'],
         'by'        => $first ? $first['handle'] : '',
+        'app'       => $first ? '' : ws_page_version_app($rows[0]['doc_json'] ?? ''),
         'edited_by' => $edited,
-        'can_undo'  => ($edited !== '') && (bool) $may_undo,
+        'edited_app' => $edited_app,
+        'can_undo'  => (($edited !== '') || ($edited_app !== '')) && (bool) $may_undo,
         'versions'  => count($rows),
     );
 }
@@ -125,13 +130,19 @@ function ws_page_source($message, $version)
         return array('ok' => false, 'error' => lang('That version could not be read.'));
     }
 
+    // created_at as a Unix time: the browser writes it in the reader's own.
+    $versions = ws_page_versions_read($rows);
+
+    foreach ($versions as $i => $row) {
+        $versions[$i]['person'] = ($row['app'] !== null) ? ws_person_name((int) $row['user_id']) : '';
+    }
+
     return array(
         'ok'       => true,
         'error'    => '',
         'html'     => $html,
         'version'  => (int) $picked['version_no'],
-        // created_at as a Unix time: the browser writes it in the reader's own.
-        'versions' => ws_page_versions_read($rows),
+        'versions' => $versions,
     );
 }
 
@@ -164,7 +175,7 @@ function ws_page_undo($viewer, $message, $version, $check_only = false)
     $rows = ws_page_versions((int) $message['file_id']);
     $state = ws_page_card_state($rows, true);
 
-    if (!$state || ($state['edited_by'] === '') || ($state['version'] !== (int) $version)) {
+    if (!$state || !$state['can_undo'] || ($state['version'] !== (int) $version)) {
         return $refuse(lang('The page changed since. Look at it again.'), 409);
     }
 
@@ -173,7 +184,7 @@ function ws_page_undo($viewer, $message, $version, $check_only = false)
     pg_picture_load();
 
     $html = @file_get_contents(pg_file_versions_path($before));
-    $by = ws_page_version_by($before['doc_json'] ?? '');
+    $by = ws_page_version_maker($before['doc_json'] ?? '');
 
     if (!is_string($html) || ($html === '') || !$by) {
         return $refuse(lang('There is no version before this edit.'), 409);
@@ -199,6 +210,7 @@ function ws_page_card_js_strings()
 {
     return array(
         'page_by'          => ws_js_template('Live page by @{var:1}. It is the agent\'s work, not the panel\'s.', 1),
+        'page_by_app'      => ws_js_template('Live page made with {var:1}. It is the application\'s work, not the panel\'s.', 1),
         // The button, a verb: the shared lang('Open') is the state word.
         'page_open'        => lang('Open page'),
         'page_close'       => lang('Close'),
@@ -212,6 +224,7 @@ function ws_page_card_js_strings()
         'page_copy'        => lang('Copy'),
         'page_copied'      => lang('Copied.'),
         'page_edited_by'   => ws_js_template('Edited by @{var:1}', 1),
+        'page_edited_app'  => ws_js_template('Edited through {var:1}', 1),
         'page_undo'        => lang('Undo'),
         'page_undo_ask'    => lang('Put back the page as it was before this edit? The edit stays among the versions.'),
         'page_undone'      => lang('The page is back as it was.'),

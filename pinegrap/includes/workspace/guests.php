@@ -2317,6 +2317,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
                 'frame'   => $endpoint . '?page=' . $id,
                 'sandbox' => pg_guarded_frame_panel_sandbox('script'),
             );
+        } elseif (isset($pages[(int) $row['file_id']]) && ((string) $row['sender_kind'] === 'user') && ws_guest_file_reached($row, $channel_id, $floor, $agent_times)) {
+            // A page a person made with a connected application never runs
+            // for a guest: its name alone, so the line is not left empty.
+            $message['page'] = array('name' => (string) $row['file_name'], 'by' => '', 'frame' => '', 'sandbox' => '');
         }
 
         // An agent's line with nothing a guest reads is left out, and so is a
@@ -3225,6 +3229,7 @@ function ws_guest_page_strings()
         'group_more_files' => ws_js_template('{var:1} more file{suffix:1}', 1),
         'task'         => lang('Task'),
         'preview_not_ready' => lang('The preview is not ready yet.'),
+        'page_team'    => lang('Live page. Only the team can open it.'),
         'page_by'      => ws_js_template('Live page by @{var:1}. It is the agent\'s work, not the site\'s.', 1),
         'page_open'    => lang('Open page'),
         'page_close'   => lang('Close'),

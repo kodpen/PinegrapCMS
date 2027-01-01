@@ -359,6 +359,7 @@ function ws_api_canvas_returns()
             'user_id'    => 'integer?',
             'agent_id'   => 'integer?',
             'agent'      => 'string?',
+            'app'        => 'string?',
             'created_at' => 'datetime?',
         )),
     );
@@ -380,6 +381,20 @@ function ws_canvas_doc_agent($doc)
     }
 
     return array('id' => (int) ($by['id'] ?? 0), 'kind' => (string) ($by['kind'] ?? ''), 'handle' => $by['handle']);
+}
+
+/**
+ * The application connected by sign-in a version was written through
+ * (version_client.php), or null.
+ *
+ * @param mixed $doc decoded as arrays
+ * @return string|null
+ */
+function ws_canvas_doc_app($doc)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/version_client.php');
+
+    return ws_version_client_name(is_array($doc) ? ($doc['by'] ?? null) : null) ?: null;
 }
 
 /**
@@ -487,6 +502,7 @@ function ws_canvas_read($doc, $versions)
             'user_id'    => ((int) $row['user_id'] > 0) ? (int) $row['user_id'] : null,
             'agent_id'   => ($agent && ($agent['id'] > 0)) ? $agent['id'] : null,
             'agent'      => $agent ? $agent['handle'] : null,
+            'app'        => (((string) $row['source'] === 'agent') && !$agent) ? ws_canvas_doc_app($row['doc'] ?? null) : null,
             'created_at' => (int) $row['created_at'],
         );
     }
@@ -588,55 +604,67 @@ function ws_api_canvas_post_stop($viewer, $channel)
 }
 
 /**
- * The maker a canvas is kept under when a person's OAuth connection draws
- * it: no agent, so the version names the person alone. Pure.
+ * The maker a canvas or a live page is kept under when a person's OAuth
+ * connection makes it: no agent, so the version names the person, and the
+ * application with its name now.
  *
- * @return array id, kind, handle (the document's by)
+ * @param int $client oauth_clients id
+ * @return array id, kind, handle, client, name (the document's by)
  */
-function ws_api_canvas_person_by()
+function ws_api_canvas_person_by($client)
 {
-    return array('id' => 0, 'kind' => 'person', 'handle' => '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/version_client.php');
+    $names = ws_message_via_names(array(array('via_client_id' => (int) $client)));
+
+    return ws_version_client_by($client, $names[(int) $client] ?? '');
 }
 
 /**
- * Who draws a canvas in this channel: an agent of it (ws_api_canvas_agent()),
+ * Who draws a canvas or makes a live page in this channel: an agent of it (ws_api_canvas_agent()),
  * or the person an OAuth connection acts for, as its messages are theirs
  * (ws_api_message_writer()). A connection whose application is an agent of
  * the channel goes on as the agent. The caller has checked that the person
  * may write in the channel.
  *
- * @param array $channel
+ * @param array       $channel
+ * @param string|null $refused ws_api_canvas_agent()'s
  * @return array id, kind, handle (the document's by)
  */
-function ws_api_canvas_maker($channel)
+function ws_api_canvas_maker($channel, $refused = null)
 {
-    if (ws_api_message_writer()['via_client_id'] > 0) {
-        return ws_api_reaching_agent($channel) ?: ws_api_canvas_person_by();
+    $client = ws_api_message_writer()['via_client_id'];
+
+    if ($client > 0) {
+        return ws_api_reaching_agent($channel) ?: ws_api_canvas_person_by($client);
     }
 
-    return ws_api_canvas_agent($channel);
+    return ws_api_canvas_agent($channel, $refused);
 }
 
 /**
  * ws_api_canvas_maker() for a canvas that is there. An agent changes any of
  * its channel; an OAuth connection only what the person may put an edited
  * file in place of in the panel (ws_file_can_replace()): their own canvas.
+ * A live page is changed under the same rule.
  *
  * @param array $viewer
  * @param array $channel
  * @param array $message ws_messages row
+ * @param bool  $page    the live page is changed, not the drawing
  * @return array id, kind, handle
  */
-function ws_api_canvas_changer($viewer, $channel, $message)
+function ws_api_canvas_changer($viewer, $channel, $message, $page = false)
 {
-    $maker = ws_api_canvas_maker($channel);
+    $maker = ws_api_canvas_maker($channel, $page ? ws_api_page_refused_text() : null);
 
     if ($maker['kind'] !== 'person') {
         return $maker;
     }
 
     if (!ws_file_can_replace($viewer, $message, $channel)) {
-        api_fail(403, 'forbidden', lang('Only a canvas the person posted is changed for them. Read this one and post the changed copy as a new canvas that answers it (POST /workspace/channels/{id}/canvases with parent_id).'));
+        api_fail(403, 'forbidden', $page
+            ? lang('Only a live page the person posted is changed for them. Read this one and post the changed copy as a new page that answers it (POST /workspace/channels/{id}/pages with parent_id).')
+            : lang('Only a canvas the person posted is changed for them. Read this one and post the changed copy as a new canvas that answers it (POST /workspace/channels/{id}/canvases with parent_id).'));
     }
 
     if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
@@ -653,7 +681,7 @@ function ws_api_canvas_changer($viewer, $channel, $message)
  * person's own device draws in the panel's editor, not here; their OAuth
  * connection through ws_api_canvas_maker().
  *
- * The live page routes (api_page.php) ask the same, in their own words.
+ * The live page routes (api_page.php) name their own refusal.
  *
  * @param array       $channel
  * @param string|null $refused the refusal's words; the canvas's when null

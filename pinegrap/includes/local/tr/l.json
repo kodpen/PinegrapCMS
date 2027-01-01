@@ -1693,6 +1693,8 @@
     "Live page": "Canlı sayfa",
     "Live page by @{var:1}. It is the agent's work, not the panel's.": "@{var:1} tarafından hazırlanan canlı sayfa. Panelin değil, ajanın işidir.",
     "Live page by @{var:1}. It is the agent's work, not the site's.": "@{var:1} tarafından hazırlanan canlı sayfa. Sitenin değil, ajanın işidir.",
+    "Live page made with {var:1}. It is the application's work, not the panel's.": "{var:1} ile hazırlanan canlı sayfa. Panelin değil, uygulamanın işidir.",
+    "Live page. Only the team can open it.": "Canlı sayfa. Yalnızca ekip açabilir.",
     "Live rate service": "Canlı ücret servisi",
     "Live session: portfolio reviews": "Canlı oturum: portfolyo incelemeleri",
     "Live shipping rates at checkout": "Ödeme sayfasında canlı kargo ücretleri",

@@ -40,7 +40,6 @@ function ws_page_api_routes()
     return array(
         array(
             'id'          => 'workspace.channels.pages.create',
-            'agents_only' => true,
             'method'      => 'POST',
             'path'        => '/workspace/channels/{id}/pages',
             'scope'       => 'workspace:write',
@@ -49,8 +48,8 @@ function ws_page_api_routes()
             'status'      => 201,
             'returns'     => array('message' => 'WorkspaceMessage', 'page' => ws_api_page_returns()),
             'summary'     => 'Make a live page in a channel',
-            'description' => 'Posts a live page into a channel as the application: an HTML document a member opens and uses there. A still picture is a canvas (POST /workspace/channels/{id}/canvases). ' . $sandbox . ' Only an agent of the channel (GET /workspace/channels/{id}/agents) makes one (403 forbidden). 422 on html (none, over 500 KB, not UTF-8) or libraries (one the site lacks).',
-            'details'     => 'Examples of a live page: a chart that shows a value on hover, a filter or a small tool. It shows as a card naming the agent as its maker; it runs only when a member opens it and stops when they leave the channel. ' . $limit . ' An agent of the channel is an application with a row in GET /workspace/channels/{id}/agents (or Claude, where Claude may be asked), in a channel the owner may post in. The first 20 versions are not all kept: the first and the newest 19 are.',
+            'description' => 'Posts a live page into a channel: an HTML document a member opens and uses there. A still picture is a canvas (POST /workspace/channels/{id}/canvases). ' . $sandbox . ' For an agent of the channel (GET /workspace/channels/{id}/agents), or a connection, in its person\'s name (403 forbidden). 422 on html (none, over 500 KB, not UTF-8) or libraries (one the site lacks).',
+            'details'     => 'Examples of a live page: a chart that shows a value on hover, a filter or a small tool. It shows as a card naming the agent, or the application connected by sign-in, as its maker; it runs only when a member opens it and stops when they leave the channel. ' . $limit . ' An agent of the channel is an application with a row in GET /workspace/channels/{id}/agents (or Claude, where Claude may be asked), in a channel the owner may post in; an application connected by sign-in needs no row, only the person\'s right to post there. The first 20 versions are not all kept: the first and the newest 19 are.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'html', 'in' => 'body', 'type' => 'string', 'max_length' => 512000, 'required' => true, 'description' => 'The page, one whole HTML document.'),
@@ -69,7 +68,7 @@ function ws_page_api_routes()
             'handler'     => 'ws_api_page_get',
             'returns'     => ws_api_page_returns(),
             'summary'     => 'Read the live page of a message',
-            'description' => 'The live page a message carries, a canvas\'s page beside its drawing too: its HTML as it is now, the number of its newest version and who made each version kept (the agent\'s handle). A message that carries no live page answers 404 not_found.',
+            'description' => 'The live page a message carries, a canvas\'s page beside its drawing too: its HTML as it is now, the number of its newest version and who made each version kept (agent: the agent\'s handle; app: the application connected by sign-in a person\'s version came through). A message that carries no live page answers 404 not_found.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -77,7 +76,6 @@ function ws_page_api_routes()
 
         array(
             'id'           => 'workspace.messages.page.edit',
-            'agents_only'  => true,
             'method'       => 'PATCH',
             'also_accepts' => array('POST'),
             'path'         => '/workspace/messages/{id}/page',
@@ -86,8 +84,8 @@ function ws_page_api_routes()
             'dry_run'      => true,
             'returns'      => ws_api_page_returns(),
             'summary'      => 'Write a new version of a live page',
-            'description'  => 'Replaces a live page of the channel with a whole new document, kept as a new version made by the agent; a member may undo the edit. ' . $sandbox . ' version is the newest version you read (GET /workspace/messages/{id}/page): when the page changed since, 409 conflict; read it again and redo. Only an agent of the channel edits (403 forbidden).',
-            'details'      => 'The earlier versions stay among the versions; an undo keeps the version before as a newer one (source restore). ' . $limit . ' Only an agent of the channel edits, as for POST /workspace/channels/{id}/pages. POST is accepted as well.',
+            'description'  => 'Replaces a live page of the channel with a whole new document, kept as a new version; a member may undo the edit. ' . $sandbox . ' version is the newest version you read (GET /workspace/messages/{id}/page): when the page changed since, 409 conflict; read it again and redo. For an agent of the channel, or a connection on its person\'s page (403 forbidden).',
+            'details'      => 'The earlier versions stay among the versions; an undo keeps the version before as a newer one (source restore). ' . $limit . ' An agent of the channel edits any page there; an application connected by sign-in only one its person posted, through any connection. POST is accepted as well.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The newest version you read.'),
@@ -119,6 +117,7 @@ function ws_api_page_returns()
             'user_id'    => 'integer?',
             'agent_id'   => 'integer?',
             'agent'      => 'string?',
+            'app'        => 'string?',
             'size'       => 'integer',
             'created_at' => 'datetime?',
         )),
@@ -193,13 +192,14 @@ function ws_api_page_html($params)
 }
 
 /**
- * The refusal of a live page to a caller that is no agent of the channel.
+ * The refusal of a live page to a caller that is neither an agent of the
+ * channel nor an application connected by sign-in.
  *
  * @return string
  */
 function ws_api_page_refused_text()
 {
-    return lang('A live page is made here only by an agent of the channel. Add this application to the channel as an agent, or draw a canvas instead.');
+    return lang('A live page is made here by an agent of the channel or by an application connected by sign-in. Add this application to the channel as an agent.');
 }
 
 function ws_api_pages_create($params)
@@ -211,7 +211,7 @@ function ws_api_pages_create($params)
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
 
-    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
+    $agent = ws_api_canvas_maker($channel, ws_api_page_refused_text());
 
     pg_picture_load();
 
@@ -223,12 +223,12 @@ function ws_api_pages_create($params)
     $html = ws_api_page_html($params);
     $libraries = ws_api_page_libraries($params['libraries'] ?? null);
     $text = (string) ($params['text'] ?? '');
-    $app_id = ws_api_writer_app_id();
+    $writer = ws_api_channel_writer($channel);
     $name = ws_page_file_name($params['name'] ?? '');
 
     // The checks ws_message_send_file_bytes() makes but the refusal of an
     // .html upload: only this route keeps one.
-    $checked = ws_message_send_check($viewer, $channel, $text, array('app_id' => $app_id, 'file_id' => PHP_INT_MAX));
+    $checked = ws_message_send_check($viewer, $channel, $text, array('app_id' => $writer['app_id'], 'file_id' => PHP_INT_MAX));
 
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], 'text');
@@ -265,8 +265,7 @@ function ws_api_pages_create($params)
         api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
     }
 
-    $result = ws_message_send($viewer, $channel, $text, array(
-        'app_id'    => $app_id,
+    $result = ws_message_send($viewer, $channel, $text, $writer + array(
         'parent_id' => $parent_id,
         'file_id'   => $stored['file_id'],
         'file_name' => $stored['name'],
@@ -341,8 +340,8 @@ function ws_api_page_edit($params)
 }
 
 /**
- * Writes the page of a message anew, as the agent of its channel: the
- * version the call was made against is checked, then the document is kept
+ * Writes the page of a message anew, as the agent of its channel or for the
+ * person whose connection calls (ws_api_canvas_changer()): the version the call was made against is checked, then the document is kept
  * as the next version. The canvas's own address writes through here too
  * (api_canvases.php); the caller has checked that the person may post in
  * the channel. Never returns on a refusal.
@@ -354,7 +353,7 @@ function ws_api_page_edit($params)
  */
 function ws_api_page_new_version($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
+    $agent = ws_api_canvas_changer($viewer, $channel, $message, true);
     $rows = ws_page_versions((int) $message['file_id']);
 
     if (!$rows) {

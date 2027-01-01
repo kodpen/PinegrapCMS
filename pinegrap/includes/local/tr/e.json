@@ -782,6 +782,7 @@
     "Edited in the Options panel": "Seçenekler panelinden düzenlenir",
     "Edited on the page": "Sayfanın üzerinde düzenlenir",
     "Edited photos are ready within two weeks of your selection.": "Düzenlenmiş fotoğraflar seçiminizden sonraki iki hafta içinde hazır olur.",
+    "Edited through {var:1}": "{var:1} üzerinden düzenlendi",
     "Edited {var:1}": "Düzenlendi: {var:1}",
     "Editing": "Düzenleme",
     "Editing a scheduled message. Esc to stop.": "Zamanlanmış bir mesajı düzenliyorsunuz. Vazgeçmek için Esc.",

@@ -1693,6 +1693,8 @@
     "Live page": "Página en vivo",
     "Live page by @{var:1}. It is the agent's work, not the panel's.": "Página en vivo de @{var:1}. Es obra del agente, no del panel.",
     "Live page by @{var:1}. It is the agent's work, not the site's.": "Página en vivo de @{var:1}. Es obra del agente, no del sitio.",
+    "Live page made with {var:1}. It is the application's work, not the panel's.": "Página en vivo creada con {var:1}. Es obra de la aplicación, no del panel.",
+    "Live page. Only the team can open it.": "Página en vivo. Solo el equipo puede abrirla.",
     "Live rate service": "Servicio de tarifas en vivo",
     "Live session: portfolio reviews": "Sesión en vivo: revisión de portafolios",
     "Live shipping rates at checkout": "Tarifas de envío en tiempo real al finalizar la compra",
