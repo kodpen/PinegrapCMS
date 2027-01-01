@@ -793,8 +793,9 @@ function pg_preorder_line_date_now($stored, $row, $today, $ask = null)
 
 /**
  * The day a line sold on pre-order still waits for, by its product's day of
- * now; '' once it has its goods or was sent, and for an order older than the
- * readers of advance orders look back, whose product may be on a later run.
+ * now; '' once it has its goods, was sent or opened its access, and for an
+ * order older than the readers of advance orders look back: its product may be
+ * on a later run.
  *
  * @param  int    $order_item_id
  * @param  string $today
@@ -813,7 +814,7 @@ function pg_preorder_line_waits_for($order_item_id, $today)
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')
             AND (order_items.shipped_quantity < order_items.quantity)
-            AND (orders.order_date >= '" . (time() - PG_PREORDER_ORDER_DAYS * 86400) . "')
+            AND (orders.order_date >= '" . (time() - PG_PREORDER_ORDER_DAYS * 86400) . "')" . pg_preorder_line_closed_sql() . "
             AND " . pg_preorder_line_waits_sql($today)), 0, 10);
 }
 
@@ -1465,6 +1466,19 @@ function pg_preorder_line_opened_sql()
                             WHERE opened.id = order_items.product_id
                                 AND opened.grant_private_access = 1
                                 AND (opened.private_folder > 0 OR opened.send_to_page > 0))))";
+}
+
+/**
+ * That a line has not been handed over by its access yet, to add to a query on
+ * order_items and orders: the buyer of a file that opened does not wait for
+ * the product's next pre-order.
+ *
+ * @return string " AND NOT (...)", or '' before the upgrade
+ */
+function pg_preorder_line_closed_sql()
+{
+    return pg_preorder_access_ready() ? "
+            AND NOT " . pg_preorder_line_opened_sql() : '';
 }
 
 /**

@@ -101,6 +101,7 @@ function test_order_item_preorder_note_follows_a_moved_day()
 	$set = array('preorder' => '0', 'preorder_date' => null, 'preorder_parts_date' => null, 'preorder_set' => '1') + $row;
 	pg_assert_same('2027-06-01', pg_preorder_line_date_now('2027-02-01', $set, $today, $waits), 'a set that cannot be bought any more');
 	pg_assert_same('2027-02-01', pg_preorder_line_date_now('2027-02-01', $set, $today, $sent), 'and has all it waited for');
+	pg_assert_contains('pg_preorder_line_closed_sql()', pg_test_function_source('pg_preorder_line_waits_for'), 'a file that opened waits for no later run');
 	pg_assert_contains('pg_preorder_line_date_now($date, $row, $today)', pg_test_function_source('pg_preorder_order_line_label'));
 }
 
