@@ -182,9 +182,8 @@ eval($spread[0]);
 
 // The sync's own files answer for SQLite, without the functions above.
 foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout', 'accounting_sync_changes') as $file) {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+	$source = str_replace("PG_FUNCTIONS_DIR . '/data/temp/", "sys_get_temp_dir() . '/pg_books_" . getmypid() . "_", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php'));
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
-	$source = str_replace("PG_FUNCTIONS_DIR . '/data/temp/", "sys_get_temp_dir() . '/pg_books_" . getmypid() . "_", $source);
 	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
 	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|erp_on|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
