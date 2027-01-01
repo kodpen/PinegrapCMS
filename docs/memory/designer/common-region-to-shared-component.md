@@ -8,7 +8,8 @@ description: A common region made a shared component (R2): one _editable block o
 - `pg_common_region_component()` (`includes/designer_region_import.php`) gives back the component made before (category `common_region:<cregion_id>`, `pg_common_region_component_category()`), else inserts one: `content_editable = 1`, every `users_common_regions_xref` grant copied to `users_shared_components_xref`. Refused without the 11.0.8 schema: the region's editors would lose it.
 
 ## How is the content converted?
-- `pg_di_common_region_tree()`: the R3 converter (`pg_di_designer_region_tree()`, PHP and raw blocks lifted the same way) with every node put in one `semantic` div marked `_editable`, so managers and granted users edit all of it; code nodes stay as stored under the content merge. Placeholders inside stay region nodes (no nested component is made).
+- PHP written in it stays text, as on the classic page: `page-region-into-page-tree.md`.
+- `pg_di_common_region_tree()`: the R3 converter (`pg_di_designer_region_tree()`, raw blocks lifted the same way) with every node put in one `semantic` div marked `_editable`, so managers and granted users edit all of it; code nodes stay as stored under the content merge. Placeholders inside stay region nodes (no nested component is made).
 
 ## How is it drawn?
 - Owner 2026-10-27: the component is the one source. The common pass of `get_page_content.php` asks `pg_common_region_components()` (one query per request for the common regions on the page, cached) and draws the component with `pg_common_region_component_html()` (nested components, widgets, custom PHP: the page's own passes ran before). The row's content is no longer read, so a classic page, a designer `region` node and a placed `shared_ref` all show the same thing.
@@ -20,7 +21,7 @@ description: A common region made a shared component (R2): one _editable block o
 
 ## Which old paths stop?
 - Front-end inline editing (owner: accepted): a converted region gets no editor in edit mode, and `save_region_content.php` refuses a write.
-- `edit_common_region.php`: shows the component's name, no content field and no type change; a rename still works (the tag finds the row by name, the row the component by id). Its convert form posts no `name` and carries `disable_shortcut` (Ctrl+S would send it nameless); fixed in #2253, before which the button did nothing.
+- `edit_common_region.php`: shows the component's name, no content field and no type change; a rename still works (the tag finds the row by name, the row the component by id). Its convert form posts no `name` and carries `disable_shortcut` (Ctrl+S would send it nameless, #2253).
 - Left out of the other region paths (`pg_common_region_converted_ids()`, `pg_common_region_not_converted_sql()`, PR #2270): the user screens' common-region grant list (`edit_user.php` keeps the grants of converted regions for the undo), find and replace (`cregion_common`), the Artifact Canvas's `cregion` write. Find and replace does not search component trees.
 
 ## What does Duplicate make of it?

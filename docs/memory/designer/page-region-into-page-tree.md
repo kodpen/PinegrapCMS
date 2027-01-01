@@ -8,8 +8,12 @@ description: A page's own regions (pregion) moved into its designer tree: one _e
 - Server: `designer` sub-action `page_regions_import` (page_id, count; role 0-1; page cache clean, it writes nothing) answers `pg_page_region_blocks()` (`includes/designer_region_import.php`).
 
 ## How is the content converted?
-- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`, PHP lifted into code nodes when `PHP_REGIONS` runs it, placeholders inside kept as region nodes. Warnings are prefixed "Page region N".
+- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`, placeholders inside kept as region nodes. Warnings are prefixed "Page region N".
 - Rows are read as `get_page_content.php` fills `<pregion>` tags: the collection of the page's style, `ORDER BY pregion_order`, the Nth tag the Nth row. A node with no row gets an empty block; a row no node drew stays out.
+
+## What becomes of PHP written in the content?
+- PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only. A region converted before this keeps what it has.
+- `pg_di_content_region_text()` before the converter, `pg_di_content_region_inert()` on the tree after it, which the parser's decoded attribute values need (`core/php-regions-eval-and-content.md`).
 
 ## Why all nodes at once, and why refused inside a component?
 - Removing one node would make the next tag take the previous row. A page region inside a shared component or widget is filled from every placing page's rows, so a page holding one is refused (`_sdPageRegionNodes()` walks into components; an unfetched one asks to wait). The editor checks that the nodes are still in place when the answer comes (tab switch, undo).
