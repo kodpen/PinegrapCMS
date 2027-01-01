@@ -29,4 +29,4 @@ module: subscriptions
 ## How was it verified?
 - `tests/subscriptions_test.php`; the step was not run on a dev DB.
 
-Related: commerce/subscriptions-later-start.md, commerce/subscriptions-iyzico.md, commerce/payment-drivers.md, commerce/subscriptions-decisions.md
+Related: commerce/subscription-events-order-index.md, commerce/subscriptions-later-start.md, commerce/subscriptions-iyzico.md, commerce/payment-drivers.md, commerce/subscriptions-decisions.md
