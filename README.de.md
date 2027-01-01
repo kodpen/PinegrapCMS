@@ -188,7 +188,7 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
 <p align="center"><sub>Artifact Canvas: ein fertiges Design, in dessen Telefon eine Seite der Website steht.</sub></p>
 
 * **Page Design Studio:** Seiten per Drag-and-drop mit Bootstrap 5 oder eigenem CSS, Looks und Farbpaletten, gemeinsame Komponenten, Entwürfe und Versionsverlauf, ein Code-Editor neben der Arbeitsfläche, responsive Bilder als AVIF oder WebP, Interaktionen und klickbare Prototypen, die per Link geteilt werden.
-* **Designvorlagen:** mehr als 50 fertige Designs (Online Store, Restaurant, Hotel, Klinik, Kanzlei, Nachrichtenportal, Online-Kurse und viele mehr) zur Auswahl bei der Einrichtung, jedes mit Live-Vorschau, dazu HTML-/ZIP-Import und Importer für Exporte aus WordPress, WooCommerce und Shopify.
+* **Designvorlagen:** mehr als 50 fertige Designs (Online Store, Restaurant, Hotel, Klinik, Kanzlei, Nachrichtenportal, Online-Kurse und viele mehr) zur Auswahl bei der Einrichtung, jedes mit Live-Vorschau, dazu HTML-/ZIP-Import und Importer für Exporte aus WordPress, WooCommerce, Shopify, Squarespace (Seiten, Beiträge und Produkte), Webflow und Wix (Sammlungen und Produkte).
 * **Artifact Canvas:** der eigene Bildeditor von Pinegrap, überall dort, wo ein Bild bearbeitet wird: Ebenen und Gruppen, mehr als vierzig fertige Designs, Canva-Designs als Ebenen (.pptx), Textstile und Fotorahmen, Animationen, Videos und Präsentationen sowie Bilder, die zusammen mit der Website übersetzt werden.
 * **Dateien:** ein Dateimanager mit Word- und Excel-Vorschau, eine Auswahl für Dateien, Bilder und Seiten auf jeder Ansicht und Dateien direkt aus Google Drive, OneDrive und Dropbox.
 
@@ -196,7 +196,7 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
 
 * **Shop:** ein Katalog mit Varianten und Bundles, Kampagnen, Gutscheine, Geschenkkarten und Guthaben, Abonnements, Wunschlisten, Bewertungen verifizierter Käufer und Retouren; Märkte in der Währung des Käufers und EU-Mehrwertsteuer mit One-Stop-Shop-Bericht (OSS).
 * **Zahlung und Versand:** Stripe (Karte, Apple Pay, Google Pay, iDEAL, Klarna und weitere), PayPal, iyzico und PayTR; Versandetiketten und Live-Versandkosten, Lagerbestand pro Standort und eine Kassenansicht.
-* **Vertriebskanäle:** Produkt-Feeds für Google Merchant Center und KI-Einkaufsassistenten sowie Verkauf auf eBay, Etsy, Trendyol und n11.
+* **Vertriebskanäle:** Produkt-Feeds für Google Merchant Center und KI-Einkaufsassistenten sowie Verkauf auf Amazon, eBay, Etsy, TikTok Shop, Trendyol und n11.
 * **ERP:** Kunden- und Lieferantenkonten, Rechnungen, Angebote, Lieferscheine, Bestellungen beim Lieferanten, Lager, Kasse und Bank, Berichte, automatische Rechnungen für Webbestellungen, Xero-Synchronisierung sowie E-Rechnung / E-Archiv über Logo İşbaşı oder Paraşüt.
 
 ### Arbeitsbereich
@@ -297,6 +297,40 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
 </table>
 
 </details>
+
+---
+
+## Häufige Fragen
+
+**Ist der Onlineshop eingebaut, oder brauche ich ein Plugin?**<br>
+Er ist eingebaut. Varianten, Gutscheine, Geschenkkarten, Abonnements und eine Kassenansicht kommen mit derselben Installation wie die Seiten und der Blog.
+
+**Kann ich es anstelle von Shopify oder WooCommerce auf Shared Hosting nutzen?**<br>
+Ja. Ein gewöhnliches cPanel-Konto mit PHP 7.1 oder neuer und MySQL reicht aus. Es gibt keine monatliche Gebühr und keine Provision auf Ihre Verkäufe. Ihr Zahlungsanbieter berechnet weiterhin seine eigene Gebühr.
+
+**Brauche ich SSH, Composer oder Node.js?**<br>
+Nein. Laden Sie die Dateien per FTP hoch und öffnen Sie den Installer im Browser.
+
+**Kann ich Claude oder ChatGPT mit meiner Website verbinden?**<br>
+Ja. Der MCP-Server ist Teil des CMS. Sie melden sich aus der KI-App an Ihrer eigenen Website an, und die App arbeitet mit den Rechten Ihres Kontos, nie mit mehr.
+
+**Kann es Rechnungen und Lagerbestand verwalten?**<br>
+Ja. Kunden- und Lieferantenkonten, Rechnungen, Angebote, Bestellungen beim Lieferanten, Lager, Kasse und Bank sind im selben Control Panel. Eine bezahlte Webbestellung kann automatisch in Rechnung gestellt werden.
+
+**Läuft es auf Windows Server mit IIS?**<br>
+Ja, mit dem Modul URL Rewrite. Der Installer schreibt die `web.config` für Sie.
+
+**Kann ich Buchungen annehmen und Formulare erstellen?**<br>
+Ja. Terminbuchung, Kalender mit Reservierungen sowie Formulare mit Schritten, Bedingungen und einem Zahlungsschritt sind enthalten.
+
+**Kann ich meine WordPress- oder WooCommerce-Website umziehen?**<br>
+Beiträge, Seiten, Kommentare, Produkte und Kategorien kommen aus den Exportdateien, Bilder und Dateien werden von der alten Website geholt, solange sie noch online ist. Die alten Adressen von Beiträgen und Seiten werden weitergeleitet. Exporte aus Shopify, Squarespace, Webflow und Wix werden ebenfalls gelesen.
+
+**Kann ich eigenes PHP hinzufügen?**<br>
+Ja. Ein Administrator schreibt es in eine dynamische Region, und ein Administrator oder ein Designer setzt diese auf eine beliebige Seite. Es wird mit den Daten der Website gespeichert, ein Update überschreibt es also nicht.
+
+**Was ist kostenlos, was kostenpflichtig?**<br>
+Jede in diesen Antworten genannte Funktion ist kostenlos. Pinegrap Premium ist eine separate, kostenpflichtige Lizenz, die Pinegrap AI, 3D-Zeichnungen und den Site keeper hinzufügt.
 
 ---
 

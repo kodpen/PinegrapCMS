@@ -133,7 +133,7 @@ ChatGPT, Gemini ya da başka bir model mi kullanıyorsunuz? Kendi anahtarınızl
   </tr>
 </table>
 
-<p align="center"><sub>Pinegrap AI, 3B çizimler ve Site bekçisi Pinegrap Premium ile gelir; bekçi sizin asistanınızla da çalışabilir.</sub></p>
+<p align="center"><sub>Pinegrap AI, 3D çizimler ve Site bekçisi Pinegrap Premium ile gelir; bekçi sizin asistanınızla da çalışabilir.</sub></p>
 
 ### Site bekçisi
 
@@ -191,7 +191,7 @@ Siteyi görsel olarak kurun; görsellerini, animasyonlarını, videolarını ve 
 
 * **Sayfa Tasarım Stüdyosu:** Bootstrap 5 ya da kendi CSS'inizle sürükle-bırak sayfalar; görünümler ve renk paletleri, arka plan katmanları (renk, gradyan ve görsel), ortak bileşenler, etkileşimler (giriş efektleri, üzerine gelme ve tıklama, sabitleme, paralaks), videolu giriş alanları ve her ekranın ihtiyacı olan genişlikte AVIF ya da WebP olarak gönderilen duyarlı görseller. Tuvalin yanındaki kod editörü sayfanın HTML'ini ve tasarımın CSS ve JS dosyalarını açar; Emmet ile bul ve değiştir de içinde.
 * **Özenle yayınlayın:** taslaklar, önceki her yayını sayfayla karşılaştırıp geri yükleyen sürüm geçmişi, sayfanın yayına girip çıkacağı zaman, A/B deneyleri, seçilen kitlelere özel içerik ve incelemecilerin sayfalara yorum iğnelediği, bağlantıyla paylaşılan tıklanabilir prototipler.
-* **Hızlı başlayın:** siteyi birkaç kelimeyle anlatın; Pinegrap sayfaları planlar, sonra menü, üst ve alt bilgi ve temayla birlikte taslak bir tasarım olarak yapar. Ya da her biri canlı önizlemeli 50'den fazla tasarım şablonundan (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası) birini seçin, bir HTML / ZIP tasarımı ya da WordPress, WooCommerce veya Shopify dışa aktarımını içe alın.
+* **Hızlı başlayın:** siteyi birkaç kelimeyle anlatın; Pinegrap sayfaları planlar, sonra menü, üst ve alt bilgi ve temayla birlikte taslak bir tasarım olarak yapar. Ya da her biri canlı önizlemeli 50'den fazla tasarım şablonundan (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası) birini seçin, bir HTML / ZIP tasarımı ya da WordPress, WooCommerce, Shopify, Squarespace (sayfalar, yazılar ve ürünler), Webflow veya Wix (koleksiyonlar ve ürünler) dışa aktarımını içe alın.
 * **Yapıt Tuvali:** Pinegrap'in sıfırdan yazılmış kendi görsel editörü; bir görselin düzenlendiği her yerde kullanılır. Fotoğraf ve vektör araçları, katmanlar ve gruplar, Arka planı kaldır, bir alanı pikselleştiren, bulanıklaştıran ya da örten karartma, SVG açma ve kaydetme, kırktan fazla hazır tasarım, katman katman açılan Canva tasarımları (.pptx), metin stilleri ve yazı tipi eşleri, ikonlar, Unsplash ve Openverse'ten fotoğraflar; bir tasarım tek tıkla başka boyutlara uyarlanır.
 * **Animasyon, video ve sunum:** zaman çizelgesinde canlanan katmanlar, zaman akarken katmanı sürükleyerek kaydedilen hareketler, videodaki bir alanı takip eden katman, müzik ve sesler. Sonuç GIF, animasyonlu WebP, APNG, MP4 ya da WebM olarak kaydedilir; sahneler PowerPoint (.pptx) sunumu olarak kaydedilir.
 * **Her dilde görseller:** Yapıt Tuvali görselindeki metinler siteyle birlikte çevrilir ve her dilin sayfası, çevrilmiş metinlerle yeniden çizilmiş kendi görselini gösterir.
@@ -205,7 +205,7 @@ Kendi mağazanızda ve pazaryerlerinde satın, muhasebeyi aynı veritabanında t
 * **Satış:** kampanyalar, kuponlar, hediye kartları ve mağaza kredisi, kayıtlı kartlardan çekilen abonelikler, bağlantı olarak gönderilen sepet teklifleri, alıcının para birimi, yuvarlaması ve sabit fiyatlarıyla pazarlar, alıcının ülkesine göre AB KDV oranı ve tek durak (OSS) raporu.
 * **Ödemeler:** Stripe (3-D Secure'lu kart, Apple Pay, Google Pay, iDEAL, Bancontact, EPS, Przelewy24, Klarna, Afterpay / Clearpay), PayPal, iyzico ve PayTR; tezgâh için satış noktası ekranı.
 * **Kargo ve iadeler:** Shippo, Sendcloud ve diğer servislerle kargo etiketleri, kurye çağırma ve gümrük bilgileri, ödeme sayfasında canlı kargo ücretleri, misafirler için kargo takibi ve ödeme sağlayıcısı üzerinden geri ödemeli müşteri iadeleri.
-* **Pazaryerleri ve beslemeler:** stok, fiyat ve siparişleri eşitlenen eBay, Etsy, Trendyol ve n11 satışı; Google Merchant Center ve yapay zekâ alışveriş asistanları için günlük ürün beslemeleri.
+* **Pazaryerleri ve beslemeler:** stok, fiyat ve siparişleri eşitlenen Amazon, eBay, Etsy, TikTok Shop, Trendyol ve n11 satışı; Google Merchant Center ve yapay zekâ alışveriş asistanları için günlük ürün beslemeleri.
 * **ERP:** müşteri ve tedarikçi carileri, faturalar, teklifler, irsaliyeler, satın alma siparişleri, stok, kasa ve banka, raporlar. Web siparişleri ödendiğinde ya da kargolandığında kendiliğinden faturalanır; Xero senkronizasyonu; Logo İşbaşı ya da Paraşüt üzerinden e-Fatura / e-Arşiv.
 
 ### Çalışma Alanı
@@ -311,6 +311,37 @@ Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
 </table>
 
 </details>
+
+---
+
+## Sık sorulanlar
+
+**E-ticaret içinde mi geliyor, eklenti mi gerekiyor?**<br>
+İçinde geliyor. Varyantlar, kuponlar, hediye kartları, abonelikler ve satış noktası ekranı, sayfalar ve blogla aynı kurulumda.
+
+**Paylaşımlı hostingde çalışan ücretsiz bir PHP e-ticaret scripti mi?**<br>
+Evet. PHP 7.1 ya da üstü ve MySQL olan sıradan bir cPanel hesabı yeter. Aylık ücret ve satıştan komisyon yok. Ödeme kuruluşunuz kendi komisyonunu yine alır.
+
+**SSH, Composer ya da Node.js gerekiyor mu?**<br>
+Hayır. Dosyaları FTP ile yükleyin, kurulumu tarayıcıda açın.
+
+**iyzico, PayTR, Trendyol ve n11 var mı?**<br>
+Dördü de var. Ödemeyi iyzico ya da PayTR ile alırsınız. Trendyol ve n11'de stok, fiyat ve sipariş mağazanızla birlikte yürür.
+
+**E-fatura kesebilir miyim?**<br>
+Evet, Logo İşbaşı ya da Paraşüt hesabınız üzerinden. Cari, fatura, teklif, irsaliye, stok, kasa ve banka aynı panelde.
+
+**Claude ya da ChatGPT siteme bağlanabilir mi?**<br>
+Evet. MCP sunucusu yazılımın parçası. Yapay zekâ uygulamasından kendi sitenizde oturum açarsınız, sizin yetkinizin dışına çıkamaz.
+
+**WordPress ya da WooCommerce sitemi taşıyabilir miyim?**<br>
+Yazılar, sayfalar, yorumlar, ürünler ve kategoriler dışa aktarma dosyalarından gelir, görseller ve dosyalar eski site yayındayken oradan alınır. Yazı ve sayfaların eski adresleri yönlendirilir. Shopify, Squarespace, Webflow ve Wix dosyaları da okunur.
+
+**Windows Server ve IIS üzerinde çalışır mı?**<br>
+Evet, URL Rewrite modülüyle. `web.config` dosyasını kurulum yazar.
+
+**Ne ücretsiz, ne ücretli?**<br>
+Bu yanıtlarda adı geçen özelliklerin hepsi ücretsiz. Pinegrap Premium ayrı ve ücretli bir lisans. Pinegrap AI, 3D çizimler ve Site bekçisi onunla gelir.
 
 ---
 
