@@ -347,6 +347,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_preview_forms`: [[design-preview-forms]]
 - `design_preview_samples`: [[design-tour-samples]]
 - `design_previews`: [[design-live-pictures]], [[design-preview-address]], [[design-tour-page]], [[designer-home-pictures]], [[new-design-template-tab-hunt]]
+- `design_save_pages`: [[studio-several-pages-hunt]]
 - `design_style_guide`: [[bug-hunt-style-guide-theme]], [[design-style-guide-model]], [[designer-style-guide-rules]], [[designer-style-guide-sheet]]
 - `design_template_booking`: [[booking-mail-profiles]], [[design-template-booking]], [[design-template-booking-mail]]
 - `design_template_events`: [[design-template-events-key]]
