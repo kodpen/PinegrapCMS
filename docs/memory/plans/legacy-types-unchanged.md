@@ -1,6 +1,6 @@
 ---
 name: legacy-types-unchanged
-description: Plan (owner 2027-01-01): a classic page type becomes a widget in the bulk move only when its pages look and answer as before; the list by kind and layout source; steps LT1-LT11
+description: Plan (owner 2027-01-01): a classic page type becomes a widget in the bulk move only when its pages look and answer as before; the list by kind and layout source; steps LT1-LT12
 priority: 7
 ---
 
@@ -13,6 +13,7 @@ priority: 7
 - The aim is a converted page that looks and answers as the classic one, never a new behaviour.
 - A type setting the widget cannot hold keeps the page `held`; no setting is dropped in silence.
 - Done: the step's pages are the same on both starting sites at both widths, signed out and, where the page has content, signed in with content (a record for each form, an event, a filled cart).
+- A measurement serves jQuery from the site: with outside addresses closed a classic page that loads it from the CDN is drawn without its scripts, and some figures of the first measurement may be wrong for that.
 - No step adds a kind to `pg_ltd_type_kinds_measured()`; LT11 does.
 - An access or personal-data fault is written on GitHub as the rule and a count only.
 
@@ -27,6 +28,7 @@ priority: 7
 - LT8 (M) a page opened outside its flow answers as classic (message or sign-in); a record or event page without one answers 404 (architect, 2026-12-25).
 - LT9 (M) with content: comments form and list on record and event pages; the account profile's signed-in devices and two-step verification first; the items table of order preview and shipping method.
 - LT10 (S) the starter layout check refuses all 24 layouts: its reason goes to the architect before a fix.
+- LT12 (M) before LT11, after LT2: the share buttons above or under the System region stay, in their place and on classic's condition (twelve page types, a public page, the design's position setting; the site's own code where the setting is advanced), from one function for both pages, as elements a designer can remove.
 - LT11 (M) last: the list holds pairs, a kind and where its layout comes from (own file taken whole, or the stock layout); a page of another pair stays `look`. The measurement is run again and the pairs that are the same enter.
 
 ## Close-out
