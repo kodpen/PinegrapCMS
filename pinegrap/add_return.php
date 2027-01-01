@@ -119,10 +119,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $liveform->remove_form();
     $liveform_return = new liveform('view_return');
     $beside = pg_return_never_left_beside_text($recorded);
-    $liveform_return->add_notice(h(trim(pg_return_staff_notice($recorded) . ' ' . ($beside['ok'] ? $beside['text'] : ''))));
+    $liveform_return->add_notice(h(pg_return_staff_notice($recorded)));
 
     if (!$beside['ok']) {
         $liveform_return->add_warning(h($beside['text']));
+    } elseif ($beside['text'] !== '') {
+        $liveform_return->add_notice(h($beside['text']));
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/view_return.php?id=' . (int) $recorded['id']);
