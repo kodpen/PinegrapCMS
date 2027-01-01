@@ -29,7 +29,8 @@ description: An agent's or Claude's channel answer and the close of its request 
 
 ## Which other answers were looked at?
 - A run on a task (`ws_task_delegation_answer()`): text and close are one UPDATE; only the notice can be lost.
-- A flow job (`ws_assist_claude_answer()`) and a Site keeper question (`ws_keeper_question_answer()`) still close first and write after: a cut there loses the answer.
+- A Site keeper question: one transaction too (`ws_keeper_question_write()`, `site-keeper-agent-answer.md`).
+- A flow job (`ws_assist_claude_answer()`) still closes first and writes after: a cut there loses the answer (#24306).
 
 ## Tests
 - `tests/workspace_agent_answer_write_test.php`. On a sandbox (2027-01-01) the process was killed after each step, over HTTP with an agent's key.

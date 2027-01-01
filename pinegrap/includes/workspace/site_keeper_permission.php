@@ -521,9 +521,11 @@ function ws_keeper_permission_told($permission, $before, $code, $by, $now)
  *                          are another writer's and stay
  * @param int   $by
  * @param int   $now
+ * @param bool  $within the caller's transaction is open: none is begun or
+ *                      ended here, as a START TRANSACTION would commit it
  * @return bool
  */
-function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $report = null)
+function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $report = null, $within = false)
 {
     $before = ws_keeper_permission($keeper)['rev'];
     $text = json_encode(array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => $before + 1) + $permission, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -557,7 +559,11 @@ function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $rep
 
     // The waiting wakes of a duty that is no longer allowed go with it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
-    db("START TRANSACTION");
+
+    if (!$within) {
+        db("START TRANSACTION");
+    }
+
     $written = db_q("UPDATE ws_site_keepers SET " . $names . " WHERE id = ? AND living = 1 AND state = ? AND assistant = ? AND share = ? AND " . $read[0],
         array_merge(array_values($set), array($keeper['id'], $keeper['state'], $keeper['assistant'], $keeper['share']), $read[1]))
         && ((int) mysqli_affected_rows(db::$con) === 1);
@@ -568,7 +574,9 @@ function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $rep
         }), 'key'), $by, $now);
     }
 
-    db($written ? "COMMIT" : "ROLLBACK");
+    if (!$within) {
+        db($written ? "COMMIT" : "ROLLBACK");
+    }
 
     return $written;
 }
@@ -596,9 +604,10 @@ function ws_keeper_permission_open($viewer)
  * @param array|null $viewer
  * @param array      $plan   ws_keeper_ask()'s
  * @param int        $now
+ * @param bool       $within ws_keeper_permission_write()
  * @return array ok, error, mark, plan (whole), asks (ws_keeper_plan_difference())
  */
-function ws_keeper_propose($viewer, $plan, $now)
+function ws_keeper_propose($viewer, $plan, $now, $within = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
@@ -615,7 +624,7 @@ function ws_keeper_propose($viewer, $plan, $now)
 
     $permission = ws_keeper_permission_propose($open['keeper'], $plan, (int) $viewer['id'], $now);
 
-    if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now)) {
+    if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now, null, $within)) {
         return $fail(lang('The Site keeper has changed in the meantime. Look again.'));
     }
 
