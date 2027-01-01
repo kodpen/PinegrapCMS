@@ -980,7 +980,7 @@ description: Generated from the module field of the memory files: each includes/
 - `place_tiles`: [[designer-blocks-map]], [[designer-blocks-map-loading]]
 - `places`: [[place-packs]], [[tr-place-list]]
 - `post_vars`: [[order-hundred-lines-hunt]]
-- `preorder`: [[book-launch-hunt]], [[garden-centre-spring-hunt]], [[goods-kept-waiting-hunt]], [[late-december-shop-erp-hunt]], [[order-legal-preorder-delivery]], [[preorder-classic-pages]], [[preorder-limit]], [[preorder-line-other-doors]], [[preorder-not-shipped]], [[preorder-out-question-speed]], [[preorder-real-checkout-hunt]], [[preorder-said-everywhere]], [[preorder-ship-dates]], [[presale-campaign-hunt]], [[product-bundle-parts-told]], [[product-preorder]], [[small-publisher-hunt]], [[uniforms-ahead-and-by-class-hunt]]
+- `preorder`: [[book-launch-hunt]], [[garden-centre-spring-hunt]], [[goods-kept-waiting-hunt]], [[late-december-shop-erp-hunt]], [[order-legal-preorder-delivery]], [[preorder-classic-pages]], [[preorder-limit]], [[preorder-limit-count]], [[preorder-line-other-doors]], [[preorder-not-shipped]], [[preorder-out-question-speed]], [[preorder-real-checkout-hunt]], [[preorder-said-everywhere]], [[preorder-ship-dates]], [[presale-campaign-hunt]], [[product-bundle-parts-told]], [[product-preorder]], [[small-publisher-hunt]], [[uniforms-ahead-and-by-class-hunt]]
 - `preorder_access`: [[preorder-file-opens-on-its-day]], [[product-bundle-file-day]], [[site-walks-left-untried-hunt]], [[small-publisher-hunt]]
 - `preorder_restore`: [[order-restore]], [[preorder-real-checkout-hunt]]
 - `price_history`: [[bulk-price-change-points-to-offers]], [[market-price-history]], [[reference-price-before-first-price]], [[struck-price-whole-units]], [[widget-currency-symbol-once]]
