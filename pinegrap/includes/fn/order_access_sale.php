@@ -265,7 +265,8 @@ function pg_order_access_ended_way($message, $folder_id)
 /**
  * What a signed-in visitor reads on a private page or file their access to
  * which has ended: the last day, then what they have ordered already and when
- * it opens, else the way to buy it again.
+ * it opens, else the way to buy it again. Or that a delivery of their
+ * subscription is skipped.
  *
  * @param int $folder_id
  * @param int $user_id
@@ -273,6 +274,15 @@ function pg_order_access_ended_way($message, $folder_id)
  */
 function pg_order_access_ended_told($folder_id, $user_id)
 {
+    // Closed by a skipped delivery of a subscription, which opens it again:
+    // nothing to buy.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_skip.php');
+    $skipped = pg_subscription_folder_access_skip_told(pg_order_access_folder_and_above($folder_id), $user_id, pg_order_access_ended_until($folder_id, $user_id));
+
+    if ($skipped !== '') {
+        return $skipped;
+    }
+
     $ordered = pg_order_access_ordered($folder_id, $user_id);
 
     return ($ordered !== array())

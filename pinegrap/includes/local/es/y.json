@@ -850,6 +850,8 @@
     "Your academy registrations and trial requests, their status and our answers, newest first.": "Sus inscripciones en la academia y solicitudes de prueba, su estado y nuestras respuestas, las más recientes primero.",
     "Your access ends soon": "Su acceso termina pronto",
     "Your access to this course has ended.": "Su acceso a este curso ha terminado.",
+    "Your access to this page ended on {var:1}, as a delivery of your subscription was skipped. It opens again with the next payment, on {var:2}.": "Su acceso a esta página terminó el {var:1}, porque se omitió una entrega de su suscripción. Se abre de nuevo con el próximo pago, el {var:2}.",
+    "Your access to this page ended on {var:1}, as a delivery of your subscription was skipped. It opens again with the next payment.": "Su acceso a esta página terminó el {var:1}, porque se omitió una entrega de su suscripción. Se abre de nuevo con el próximo pago.",
     "Your access to this page ended on {var:1}.": "Su acceso a esta página terminó el {var:1}.",
     "Your access to this page has ended.": "Su acceso a esta página ha terminado.",
     "Your access to what you bought ended on {var:1}.": "Su acceso a lo que compró terminó el {var:1}.",

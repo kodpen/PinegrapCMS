@@ -854,7 +854,7 @@
     "Left behind": "Zurückgeblieben",
     "Left blank, it is the {var:1} of General: {var:2}.": "Leer gelassen gilt „{var:1}“ aus Allgemein: {var:2}.",
     "Left blank, nothing is told until the {var:1} in General names a country.": "Leer gelassen wird nichts mitgeteilt, bis „{var:1}“ in Allgemein ein Land nennt.",
-    "Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.": "Bleibt es leer, endet der Zugriff mit dem Abonnement. Geben Sie Tage nur für einen Zugriff ein, der früher oder später endet.",
+    "Left blank, the access ends with the subscription, and a period whose delivery is skipped has no access. Enter days only for an access that ends earlier or later.": "Bleibt es leer, endet der Zugriff mit dem Abonnement, und in einem Zeitraum, dessen Lieferung ausgelassen wird, besteht kein Zugriff. Geben Sie Tage nur für einen Zugriff ein, der früher oder später endet.",
     "Left carts": "Verlassene Warenkörbe",
     "Left carts the messages brought back, by channel": "Durch die Nachrichten zurückgeholte verlassene Warenkörbe, nach Kanal",
     "Left empty": "Leer gelassen",

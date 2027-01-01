@@ -18,7 +18,7 @@ module: subscription_skip_ends
 
 ## Where does it stand?
 - `pg_subscription_resume_question()` (My Account: "Resume" opens, then "Yes, resume it"), `pg_subscription_resume_shop_question()` (Subscriptions screen, the card of an assistant's proposal), `pg_subscription_skip_ends_beside()` (both screens' "Next charge"; it needs `resume_ends` in the row and reads nothing itself).
-- Not beside "Next charge if resumed" of a paused row: the question says it. The API's dry run gives no text, as for the skip.
+- Not beside "Next charge if resumed" of a paused row: the question says it. The API's dry run of a resume gives no text.
 
 Tests: `tests/subscription_skip_ends_test.php`.
 

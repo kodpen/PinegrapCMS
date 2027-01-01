@@ -172,7 +172,7 @@ if ($subscription_id > 0) {
     };
     $row['skip_ends'] = pg_subscription_skip_ends(array($row))[(int) $row['id']] ?? array();
     $row['resume_ends'] = pg_subscription_resume_ends(array($row))[(int) $row['id']] ?? array();
-    $skip_ends = pg_subscription_skip_ends_beside($row, $skip_date);
+    $skip_ends = pg_subscription_skip_ends_shop_beside($row, $skip_date);
 
     $facts = array(
         array(lang('Customer'), $output_customer($row)),

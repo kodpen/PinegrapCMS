@@ -691,7 +691,7 @@ function ws_record_site_subscription_rows($asker, $reader, &$state, $try, $id = 
     $rows = (array) api_rows(api_customer_subscriptions_select_sql() . ws_record_site_where_sql($where)
         . ' ORDER BY s.updated_at DESC, s.id DESC LIMIT ' . (int) WS_RECORD_SITE_MAX);
 
-    foreach (pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows)) as $row) {
+    foreach (api_subscription_rows_skip_ends(pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows))) as $row) {
         $line = ws_record_site_subscription_line($asker, $row, $reader['scopes']);
         $out[] = ($id > 0) ? $line + array('last_changed' => ws_ai_changed_told(array('__changed_at' => $row['updated_at']))) : $line;
         ws_record_site_seen($state, 'subscription', (int) $row['id']);
