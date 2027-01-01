@@ -22,7 +22,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-foreach (array('apply', 'news_alone', 'news_check', 'news_read', 'proof', 'research_check', 'research_record', 'second', 'second_control', 'second_facts') as $file) {
+foreach (array('apply', 'news_alone', 'news_check', 'news_read', 'proof', 'research_check', 'research_record', 'research_run', 'second', 'second_control', 'second_facts', 'twins') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_' . $file . '.php');
 }
 
@@ -69,7 +69,7 @@ function site_keeper_news_alone_test_change($numbers)
  *
  * @param array[] $configs by job; the change is job 7's
  * @param array   $to      sentence => letter of the answers
- * @param array   $world   ask, may (in place of an assistant that answers), asker (the site as ws_keeper_news_alone_asker() finds it, in place of both), before (called as the question is claimed)
+ * @param array   $world   ask, may (in place of an assistant that answers), asker (the site as ws_keeper_news_alone_asker() finds it, in place of both), before (called as the question is claimed), unread (the Sources line cannot be read to its end)
  * @param array|null $change
  * @return array came (what the ask says), why (what the change waits for then), asked (the sentences of each question), log, held, holds, configs
  */
@@ -82,7 +82,7 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 			$code .= preg_replace('/^\s*require_once\(.*$/m', '', $text) . "\n";
 		}
 
-		eval('namespace PgKeeperAloneTest; class S { public static $configs, $log, $held, $holds, $before, $asker; } ' . preg_replace("/'(ws_keeper_news_alone_\w+)'/", "'PgKeeperAloneTest\\\\\\\\$1'", $code) . '
+		eval('namespace PgKeeperAloneTest; class S { public static $configs, $log, $held, $holds, $before, $asker, $unread; } ' . preg_replace("/'(ws_keeper_news_alone_\w+)'/", "'PgKeeperAloneTest\\\\\\\\$1'", $code) . '
 			function ws_assist_job($id) { return array("id" => $id, "assistant" => "ai", "config" => json_encode(S::$configs[$id])); }
 			function ws_assist_config_change($id, $change) {
 				if (S::$before) { $before = S::$before; S::$before = null; $change(S::$configs[$id]); $before(); }
@@ -94,6 +94,7 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 			function ws_keeper_held_change($change) { S::$held = $change(S::$held); return true; }
 			function ws_keeper_second_article($change) { return array_column(json_decode($change["fields"], true), "to", "name"); }
 			function ws_keeper_facts_jobs($job, $changes) { return array_map(function ($config) { return array("assistant" => "ai", "config" => $config); }, S::$configs); }
+			function ws_keeper_change_sources($values) { return S::$unread ? null : \ws_keeper_change_sources($values); }
 			function ws_model_agent_id_of($agent) { return (int) substr($agent, 6); }
 			function ws_model_agent_row($id) { return S::$asker["model"]; }
 			function ws_keeper_agent_is($agent) { return strpos($agent, "mcp:") === 0; }
@@ -116,6 +117,7 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 	\PgKeeperAloneTest\S::$log = \PgKeeperAloneTest\S::$held = \PgKeeperAloneTest\S::$holds = array();
 	\PgKeeperAloneTest\S::$before = $world['before'] ?? null;
 	\PgKeeperAloneTest\S::$asker = $world['asker'] ?? null;
+	\PgKeeperAloneTest\S::$unread = !empty($world['unread']);
 	$change = $change ?? site_keeper_news_alone_test_change(array(1));
 	$job = function () {
 		return \PgKeeperAloneTest\ws_assist_job(7);
@@ -360,6 +362,87 @@ function test_site_keeper_news_alone_an_older_job_and_research()
 	$new = ws_keeper_news_alone_keep(array('read_facts' => $news), array(), array(array('part' => 1)));
 	pg_assert_same(2, count($new['read_alone']), 'what it read before keeps its turn');
 	pg_assert_same(array(), ws_keeper_news_alone_keep(array(), array(), array(array('part' => 1)))['read_alone']);
+}
+
+// A run that read news and searched the web is asked about its news alone,
+// whatever its article names, and one that only searched about nothing.
+function test_site_keeper_news_alone_a_run_that_read_news_and_searched()
+{
+	$page = 'https://study.example/a';
+	$sheet = array();
+
+	foreach (array('The sea is deep.', 'The sea is cold.') as $said) {
+		$sheet[] = array('url' => $page, 'time' => '', 'read' => '2026-12-31', 'fact' => $said, 'quote' => $said, 'sentence' => '', 'before' => '');
+	}
+
+	// As the run keeps them (ws_keeper_research_told(), ws_keeper_news_read()).
+	$searched = function ($config) use ($sheet, $page) {
+		$config['read_addresses'][] = $page;
+
+		return ws_keeper_facts_keep($config, ws_keeper_research_items($sheet, $page));
+	};
+	$news = function ($config, $mark = true) {
+		$items = array(array('part' => 1, 'url' => SITE_KEEPER_ALONE_TEST_URL . '1', 'time' => '', 'facts' => array(site_keeper_news_alone_test_fact(1), site_keeper_news_alone_test_fact(1, 2))));
+		$config['source_given'] = 900;
+		$config['read_addresses'][] = $items[0]['url'];
+
+		return ws_keeper_facts_keep($mark ? ws_keeper_news_alone_keep($config, array(1 => $items[0] + array('joint' => 'nn')), $items) : $config, $items);
+	};
+	$start = array('research' => array('sheet' => $sheet), 'read_apart' => 1);
+	$change = function ($links) {
+		$change = site_keeper_news_alone_test_change(array());
+		$change['fields'] = str_replace('The pier opens.', 'The pier opens. Sources: ' . str_replace('/', '\\/', implode(' ', $links)), $change['fields']);
+
+		return $change;
+	};
+	$paper = SITE_KEEPER_ALONE_TEST_URL . '1';
+	$entry = array(array('Pier 1 opens at 1.', 'Pier 1 opens at 2.'));
+
+	$alone = $searched($start);
+	pg_assert_same(2, count($alone['read_facts']));
+
+	foreach (array(array($page), array()) as $links) {
+		pg_assert_same(array('', null, '', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => $alone), array(), array(), $change($links))), 'a run that only searched');
+	}
+
+	foreach (array('research first' => $news($searched($start)), 'news first' => $searched($news($start)), 'before the mark' => $news($searched($start), false)) as $which => $both) {
+		pg_assert_same(4, count($both['read_facts']), $which);
+
+		foreach (array(array($page, $paper), array($paper), array()) as $links) {
+			pg_assert_same($entry, site_keeper_news_alone_test_run(array(7 => $both), array(), array(), $change($links))['asked'], $which);
+		}
+
+		pg_assert_same(array(), site_keeper_news_alone_test_run(array(7 => $both), array(), array(), $change(array($page)))['asked'], $which . ': an article of the research alone');
+	}
+
+	// An order in its news holds the article, whatever its research says.
+	pg_assert_same('second', site_keeper_news_alone_test_run(array(7 => $news($searched($start))), array('Pier 1 opens at 2.' => 'w'), array(), $change(array($page, $paper)))['why']);
+
+	// A refused address leaves both, and an entry that came back is asked about.
+	$less = $searched($news($start));
+	$less['read_facts'] = array_slice($less['read_facts'], 2);
+	pg_assert_same(array('', null, '', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => ws_keeper_news_alone_without($less, array($paper))), array(), array(), $change(array($page)))));
+	pg_assert_same($entry, site_keeper_news_alone_test_run(array(7 => $news(ws_keeper_news_alone_without($less, array($paper)))), array(), array(), $change(array($paper)))['asked']);
+
+	// Facts too long to keep: lost for a job that read news, no matter of one that only searched.
+	$long = array('read_facts' => array(), 'read_facts_long' => 1) + $start;
+	pg_assert_same(array(), ws_keeper_news_alone_of($long));
+	pg_assert_same(null, ws_keeper_news_alone_of(array('source_given' => 900) + $long));
+}
+
+// A change whose sources cannot be read is asked about all of its news, and
+// every letter counts.
+function test_site_keeper_news_alone_sources_that_cannot_be_read()
+{
+	$configs = array(7 => site_keeper_news_alone_test_config(array(1, 2)));
+	$text = site_keeper_news_alone_test_change(false);
+
+	foreach (array('an article' => site_keeper_news_alone_test_change(array(2)), 'a text on the site' => $text) as $which => $change) {
+		pg_assert_same(2, count(site_keeper_news_alone_test_run($configs, array(), array('unread' => true), $change)['asked']), $which);
+		pg_assert_same('sources', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'r'), array('unread' => true), $change)['why'], $which);
+	}
+
+	pg_assert_same('', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'r'), array(), $text)['why'], 'one that names none rests on no quote');
 }
 
 // The facts under the mark are a source's text: they go when read_facts goes.

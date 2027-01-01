@@ -81,7 +81,8 @@ function ws_keeper_news_alone_of($config)
         return is_array($config['read_alone']) ? $config['read_alone'] : null;
     }
 
-    if (!empty($config['read_facts_long']) && !$sheet) {
+    // Facts too long to keep are no more to be told apart; a job the site never read a source for had its research's alone.
+    if (!empty($config['read_facts_long']) && (!$sheet || !empty($config['source_given']))) {
         return null;
     }
 
@@ -199,25 +200,20 @@ function ws_keeper_news_alone_state($one, $facts, $now)
 }
 
 /**
- * The addresses an article names as its sources.
+ * The addresses outside the site that a change names as its sources.
  *
  * @param array $change ws_ai_changes row
- * @return string[]|null ws_keeper_link_key(); null where it names none that can be read
+ * @return string[]|null ws_keeper_link_key(), none where it names none; null where they cannot be read
  */
 function ws_keeper_news_alone_named($change)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
-    $fields = (ws_keeper_held_act($change) === 'publish') ? ws_keeper_second_article($change)
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+    $values = (ws_keeper_held_act($change) === 'publish') ? ws_keeper_second_article($change)
         : array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
-    $read = array_fill(0, 3, true);
+    $sources = is_array($values) ? ws_keeper_change_sources($values) : null;
 
-    $links = $fields ? ws_keeper_links_in(ws_keeper_sources_part(ws_keeper_change_texts($fields, $read[0]), $read[1]), $read[2]) : array();
-    $keys = array_map(function ($link) use (&$read) {
-        return ws_keeper_link_key($link, $read[0]);
-    }, $links);
-
-    return ($keys && !in_array(false, $read, true)) ? $keys : null;
+    return is_array($sources) ? array_map('strval', array_keys($sources)) : null;
 }
 
 /**
@@ -225,7 +221,7 @@ function ws_keeper_news_alone_named($change)
  * names its sources rests on those of them; one that names none, or none the
  * jobs read, on all. Behind a publication stand the jobs its text came
  * through, behind any other change its own job. One of those that names no
- * source rests on no quote.
+ * source rests on no quote; where the names cannot be read, it may.
  *
  * @param array $job    ws_assist_jobs row, as it is now
  * @param array $change ws_ai_changes row
@@ -241,7 +237,7 @@ function ws_keeper_news_alone_behind($job, $change, $now)
     $out = array();
     $addresses = array();
     $named = ws_keeper_news_alone_named($change);
-    $quotes = ($named !== null) || (ws_keeper_held_act($change) === 'publish');
+    $quotes = ($named !== array()) || (ws_keeper_held_act($change) === 'publish');
 
     foreach ($jobs as $id => $one) {
         $kept = is_array($one['config']) ? ws_keeper_news_alone_of($one['config']) : null;
@@ -258,7 +254,7 @@ function ws_keeper_news_alone_behind($job, $change, $now)
         }
     }
 
-    if (($named === null) || !array_intersect($named, array_map('ws_keeper_link_key', $addresses))) {
+    if (!$named || !array_intersect($named, array_map('ws_keeper_link_key', $addresses))) {
         return $out;
     }
 

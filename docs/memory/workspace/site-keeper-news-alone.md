@@ -12,7 +12,8 @@ description: Site keeper: before a text that rests on news is written by itself,
 
 ## Which entries?
 - Those the text names in its Sources line; where it names none, or none that was read, every one. For a publication those of all jobs behind it (`ws_keeper_facts_jobs()`), for another change those of its own job.
-- The research path is not asked: each of its pages was asked about alone. A job that read no news is outside this.
+- A Sources line that cannot be read to its end (`ws_keeper_change_sources()`) counts as all of them, and every letter counts then.
+- The research path is not asked: each of its pages was asked about alone. A job that read no news is outside this; of one that read news and searched, its news alone is asked about, and none where the text names pages of the research only.
 - A job without the mark (`read_alone` in its config) read before this: all of its news counts as not asked about alone.
 
 ## What does an answer do?
