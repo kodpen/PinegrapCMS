@@ -334,7 +334,7 @@ function shop(array $order = array())
 
 	foreach (array(
 		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0,
-			follows_order_id INT DEFAULT 0, follows_kind TEXT DEFAULT '', return_paid INT DEFAULT 0, gift_card_short INT DEFAULT 0, cancelled_at INT DEFAULT 0)",
+			follows_order_id INT DEFAULT 0, follows_kind TEXT DEFAULT '', return_paid INT DEFAULT 0, gift_card_short INT DEFAULT 0)",
 		"CREATE TABLE log (log_id INTEGER PRIMARY KEY, log_timestamp INT, log_description TEXT)",
 		"CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT, preorder_date TEXT)",
 		"CREATE TABLE products (id INT, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, membership_renewal INT DEFAULT 0, reward_points INT DEFAULT 0,

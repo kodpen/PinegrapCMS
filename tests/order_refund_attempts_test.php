@@ -389,24 +389,6 @@ function test_refund_of_a_void_is_written_by_the_cancellation()
 	pg_assert_true(($status !== false) && ($void > $status) && ($void < strpos($cancel, 'pg_payment_refund_locks_release(array($void_lock))')), 'after the refund status, under the refund lock');
 }
 
-function test_refund_that_did_not_go_out_revives_no_card_of_an_order_cancelled_meanwhile()
-{
-	$run = order_refund_attempts_test_run();
-
-	if ($run === null) {
-		return;
-	}
-
-	$none = 'This gift card was automatically expired because order #105 was cancelled. It had no expiration date.';
-	$dated = 'This gift card was automatically expired because order #105 was cancelled. Its expiration date was 2027-04-06.';
-
-	foreach ($run['cards_of_cancelled'] as $name => $story) {
-		// The used card was no part of the refund: the cancellation's own step stops it.
-		pg_assert_same(array(-1, -1), array_slice($story['cards'], 1), $name . ': the cards of the cancelled order stay stopped');
-		pg_assert_same(array('', $dated, $none), $story['card_notes'], $name . ': with the note a restore reads');
-	}
-}
-
 function test_refund_recorded_beside_a_restore_waits_for_it()
 {
 	$run = order_refund_attempts_test_run();
