@@ -446,6 +446,11 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     if ($next === 'wait') {
         ws_message_touch((int) $job['message_id']);
 
+        if ($settings['deciders']['kind'] === 'chosen') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+            ws_assist_deciders_settled(ws_assist_job((int) $job['id']));
+        }
+
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'waiting' => true);
     }
 

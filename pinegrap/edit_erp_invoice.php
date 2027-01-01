@@ -156,7 +156,15 @@ if ($_POST) {
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
         }
 
+        // Read while the allocation still names its receipt.
+        $freed_id = (int) db_value("SELECT t.doc_id FROM " . pg_erp_settlements_by_id_sql(array((int) ($_POST['settlement_id'] ?? 0))) . " s
+            INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection' LIMIT 1");
+
         $result = erp_settlement_remove((int) ($_POST['settlement_id'] ?? 0), (int) $user['id'], array('invoice_id' => $invoice_id));
+
+        if ($result['success']) {
+            erp_event_receipt_allocated($freed_id);
+        }
 
         if ($result['success'] && !empty($result['remainder'])) {
             $liveform->add_notice(lang('The remainder is open again.'));

@@ -24,7 +24,7 @@ module: assistant_panel
 - Undo, a proposed task and a flow's draft are each taken by one conditional UPDATE or lock; a write that dies is failed by `ws_change_sweep_stuck()`.
 
 ## What was left?
-- The people a job's box chooses are told nowhere but on its card in the channel: #24011.
+- The people a job's box chooses were told nowhere but on its card in the channel (#24011): a bell line and both lists since (`workspace-flows-assist-deciders-told.md`).
 - Not walked: a phone's app, a screen reader, an MCP server's call against a real server.
 
 Related: docs/memory/workspace/workspace-change-said-hunt.md, docs/memory/workspace/late-december-workspace-hunt.md

@@ -356,6 +356,12 @@ function test_subscription_operator_event_detail_in_the_panel_language()
 	pg_assert_same(lang(array('string' => 'Staff: {var:1}', 'vars' => array('admin'))), pg_subscription_operator_event_detail('status_paused', 'operator: admin (#118)', $date), 'the operator by name');
 	pg_assert_same(lang(array('string' => 'Staff: {var:1}', 'vars' => array('a (b) c'))), pg_subscription_operator_event_detail('status_paused', 'operator: a (b) c (#5)', $date), 'a name with brackets');
 	pg_assert_same(lang('Customer'), pg_subscription_operator_event_detail('status_cancelled', 'customer', $date), 'the customer');
+
+	$application = lang(array('string' => 'Application: {var:1}', 'vars' => array('Shop; app (b)')));
+	pg_assert_same($application, pg_subscription_operator_event_detail('status_paused', 'api: Shop; app (b) (#5)', $date), 'an application by name, as staff are');
+	pg_assert_same('D20.01.2027. ' . $application, pg_subscription_operator_event_detail('skipped', '2027-01-20 api: Shop; app (b) (#5)', $date), 'behind the day of a skip');
+	pg_assert_same(lang(array('string' => 'Application: {var:1}', 'vars' => array('Shop'))) . '. ' . lang('The form answers were changed.'), pg_subscription_operator_event_detail('changed', '2026-12-31; api: Shop (#5)', $date), 'in a change');
+	pg_assert_same(lang(array('string' => 'Application: {var:1}', 'vars' => array('Long name'))), pg_subscription_operator_event_detail('', 'api: Long name', $date), 'a name cut before its number');
 	pg_assert_same('D' . date('d.m.Y', mktime(0, 0, 0, 12, 1, 2026)), pg_subscription_operator_event_detail('price_notice', '2026-12-01', $date), 'the notice date in the panel format');
 	pg_assert_same('2026-13-45', pg_subscription_operator_event_detail('price_notice', '2026-13-45', $date), 'not a date stays');
 	pg_assert_same('2026-12-01', pg_subscription_operator_event_detail('charge_failed', '2026-12-01', $date), 'a date only for a price notice');

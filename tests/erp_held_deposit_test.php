@@ -113,6 +113,7 @@ function erp_overdue_orders($rows) { return array(); }
 function erp_overdue_shared_orders($orders) { return array(); }
 function erp_overdue_unpaid_documents($rows, $orders) { return $rows; }
 function erp_event_receipt($id, $event, $invoice = 0) {}
+function erp_event_receipt_allocated($id) {}
 function erp_event_invoice($id, $event) {}
 function erp_store_credit_ready() { return false; }
 function erp_cheques_ready() { return false; }

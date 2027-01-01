@@ -937,6 +937,7 @@
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line [decision: here]
+- person-leave-hunt.md: Bug hunt of one person's leave (2027-01-01, #24035), from who gives it to who feels it: five faults fixed, what was tried and clean, what was left
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
 - person-status-command.md: /mystatus (/durumum) in a Workspace writing box (PS4): a person sets, clears or reads their own status; the words it reads, the save it shares with the Status dialog, its live line
 - person-status-hunt.md: Bug hunt of a person's own status (PS1 to PS4: person_status.php, api_person_status.php, /mystatus, the People block, the agent question's away line), PR #14361: what it fixed and what read clean
@@ -1630,6 +1631,7 @@
 - workspace-flows-assist-claude.md: Claude as the assistant of the "Complete with an assistant" box (assistant claude): offered or dimmed, the job's request in Claude's queue, the hand-over, answer and fail, the card, unfinished jobs
 - workspace-flows-assist-cut.md: An assistant job cut by its token budget or its turns says so, one that applied its changes says that, and lists of Comments and Addresses not found run and open (#22003-#22005, #22358)
 - workspace-flows-assist-deciders-api.md: A change of an assistant's job approved over the site API is decided as in the panel: one function for both doors, in whose name the record is checked, what a refusal says, can_apply and can_dismiss [decision: here]
+- workspace-flows-assist-deciders-told.md: The "Chosen people" of a flow's assistant box are told that a job waits for them: one bell line a job (inbox kind assist_decide), and the Assistant card and my-day count it [decision: here]
 - workspace-flows-assist-deciders-unread.md: A person chosen on "Limits and approval" who may not read the kinds of records an assistant box proposes on: the warning as the flow is checked and published, the line on their work card
 - workspace-flows-assist-deciders.md: Who decides on an assistant job's proposals (flow's owner, chosen people one or all, everyone in the channel), When the time ends (Close / Apply), Partial approval
 - workspace-flows-assist-diff.md: Difference drawer of an assistant job's proposal ("See the difference"): head, field tabs, marked word diff, Why / Where it looked / Rule followed, Edit by a decider

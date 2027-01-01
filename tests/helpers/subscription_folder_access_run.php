@@ -85,6 +85,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
+	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_charged', 'pg_subscription_folder_access_left'),
 	'includes/fn/order_access_account.php' => array('pg_order_access_over_folders'),
 ), __NAMESPACE__);
 

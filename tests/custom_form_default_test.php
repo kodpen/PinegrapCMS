@@ -332,7 +332,7 @@ function test_custom_form_default_sender_list_at_save_and_on_the_screen()
 		pg_assert_contains("'office_use_only' =>", substr($source, strpos($source, $list), 160), 'the save knows the staff-only fields: ' . $list);
 	}
 	pg_assert_contains("'office_use_only' => !empty(\$row['office_use_only'])", $source, 'and reads which ones they were');
-	pg_assert_contains("['gone'] = !isset(\$kept[", $source, 'and which are no longer drawn');
+	pg_assert_contains("['gone'] = \$row['off'] || !isset(\$kept[", $source, 'and which are no longer drawn, or were not before this save');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains("pg_cf_sender_list_shortened(\$page_id, \$custom_form_properties['submitter_email_body'] ?? '')", $screen);
@@ -366,4 +366,15 @@ function test_custom_form_default_save_after_a_field_was_kept()
 
 	$sql = $written("Mail: ^^email^^", "Mail: ^^email^^\nDesk: ^^desk^^");
 	pg_assert_true(strpos($sql, '_email_body') === false, 'lists the operator changed are kept');
+}
+
+// A page of the visual editor has no edit mode (get_page.php), so nobody can
+// fill a staff-only field on it: the editor sends staff to the submission.
+function test_custom_form_default_staff_field_is_filled_in_the_panel()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('A page built in the visual editor has no edit mode', $page);
+	pg_assert_contains('Staff see and fill this on the submission in the panel', $editor);
+	pg_assert_same(false, strpos($editor, 'Staff who open the page in edit mode'), 'no advice that leads nowhere');
 }

@@ -300,21 +300,40 @@ function pg_payment_unanswered_held($set = null)
 }
 
 /**
+ * Writes what a marked charge takes on its order, or puts back what stood
+ * there: orders.total, which a started payment of the other services keeps its
+ * amount in too. Only while the order has that mark.
+ *
+ * @param int    $order_id
+ * @param string $mark
+ * @param int    $total minor units
+ * @return void
+ */
+function pg_payment_unanswered_amount($order_id, $mark, $total)
+{
+    db_q("UPDATE orders SET total = ? WHERE id = ? AND status = 'incomplete' AND transaction_id = ?",
+        array((string) (int) $total, (string) (int) $order_id, (string) $mark)) or output_error('Query failed.');
+}
+
+/**
  * Marks an order before its charge leaves. Under the order's payment lock.
  *
  * @param array  $order the orders row as this request read it
  * @param string $way
  * @param string $token Express: the payment's token
  * @param array  $io    leave(sentence): sends the buyer back and ends the
- *                      request; the rest are stand-ins for tests: change(order
- *                      id, from, to), started(order id), log(line), alert(line,
- *                      order), keep(order id), now
+ *                      request; total: what the charge takes, minor units; the
+ *                      rest are stand-ins for tests: change(order id, from,
+ *                      to), amount(order id, mark, total), started(order id),
+ *                      log(line), alert(line, order), keep(order id), now
  * @return bool false when the order did not take the mark: no charge may leave
  */
 function pg_payment_unanswered_begin($order, $way, $token, $io)
 {
     $io += array(
+        'total'   => 0,
         'change'  => 'pg_payment_wait_change',
+        'amount'  => 'pg_payment_unanswered_amount',
         'started' => 'pg_order_payment_started_here',
         'log'     => 'log_activity',
         'alert'   => function ($line, $order) {
@@ -331,6 +350,8 @@ function pg_payment_unanswered_begin($order, $way, $token, $io)
     if (!call_user_func($io['change'], (int) $order['id'], $from, $mark)) {
         return false;
     }
+
+    call_user_func($io['amount'], (int) $order['id'], $mark, (int) round((float) $io['total']));
 
     // The visit that started the payment keeps its cart.
     call_user_func($io['started'], (int) $order['id']);
@@ -349,6 +370,7 @@ function pg_payment_unanswered_lift()
     $held = pg_payment_unanswered_held();
 
     if ($held !== null) {
+        call_user_func($held['io']['amount'], (int) $held['order']['id'], $held['mark'], (int) ($held['order']['total'] ?? 0));
         call_user_func($held['io']['change'], (int) $held['order']['id'], $held['mark'], $held['from']);
         pg_payment_unanswered_held(false);
     }
@@ -447,8 +469,8 @@ function pg_payment_unanswered_taken($transaction_id)
  * @param int    $order_id
  * @param string $mark     the mark the screen showed
  * @param array  $io       stand-ins for tests: lock(order id), unlock(order
- *                         id), change(order id, from, to), stock(order id),
- *                         log(line)
+ *                         id), amount(order id, mark, total), change(order
+ *                         id, from, to), stock(order id), log(line)
  * @return array ok, text (plain)
  */
 function pg_payment_unanswered_staff_lift($order_id, $mark, $io = array())
@@ -458,6 +480,7 @@ function pg_payment_unanswered_staff_lift($order_id, $mark, $io = array())
             return pg_payment_order_lock($order_id, 0);
         },
         'unlock' => 'pg_payment_order_unlock',
+        'amount' => 'pg_payment_unanswered_amount',
         'change' => 'pg_payment_wait_change',
         'stock'  => function ($order_id) {
             pg_stock_hold_unclear($order_id, false);
@@ -468,6 +491,11 @@ function pg_payment_unanswered_staff_lift($order_id, $mark, $io = array())
 
     if (($read !== null) && !call_user_func($io['lock'], (int) $order_id)) {
         return array('ok' => false, 'text' => lang('A payment for this order is being processed right now. Open the order again in a few minutes.'));
+    }
+
+    // An open cart has no total of its own.
+    if ($read !== null) {
+        call_user_func($io['amount'], (int) $order_id, (string) $mark, 0);
     }
 
     $done = ($read !== null) && call_user_func($io['change'], (int) $order_id, (string) $mark, $read['token']);

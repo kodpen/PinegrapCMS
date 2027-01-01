@@ -3434,6 +3434,14 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
+    // The people its box names read no longer that it waits for them.
+    $chosen = (ws_assist_job_settings($job)['deciders']['kind'] === 'chosen');
+
+    if ($chosen) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+        ws_assist_deciders_settled($job);
+    }
+
     if (in_array((string) $job['status'], array('done', 'failed', 'stopped'), true)) {
         return ws_assist_step_settle($job);
     }
@@ -3498,11 +3506,16 @@ function ws_assist_job_settle($job_id)
 
             db("UPDATE ws_assist_jobs SET status = 'waiting', decide_until = '" . $until . "', proposed = '" . (int) $counts['proposed'] . "', updated_at = '" . $now . "'
                 WHERE id = '" . (int) $job['id'] . "' AND status = 'running'");
+            $began = ((int) mysqli_affected_rows(db::$con) === 1);
             ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until));
             db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $until) . "'
                 WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
             ws_keeper_card_post((int) $job['id']);
+
+            if ($chosen && $began) {
+                ws_assist_deciders_tell(ws_assist_job((int) $job['id']));
+            }
         }
 
         return false;

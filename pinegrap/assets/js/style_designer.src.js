@@ -3549,7 +3549,7 @@ const StyleDesigner = (function () {
                 _cfSwitch('sd-cf-required', _cfHasAttr(lead, 'required'), _sdT('Required field')) +
                 _cfSwitch('sd-cf-office', !!rec.office_use_only, _sdT('Hide from the visitor (staff only)')) +
                 (rec.office_use_only
-                    ? _cfHint(_sdT('Staff who open the page in edit mode see and fill this; on a visitor\'s submission the field\'s default value is saved (Input → Value).'))
+                    ? _cfHint(_sdT('Staff see and fill this on the submission in the panel; a visitor\'s submission is saved with the field\'s default value (Input → Value).'))
                     : '') +
                 '</div></div>';
 

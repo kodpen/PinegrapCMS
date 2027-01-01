@@ -136,6 +136,7 @@ function api_storefront_shopper()
 
 	return array('kind' => ($id > 0) ? 'customer' : 'guest', 'user_id' => $id, 'contact_id' => $id * 10, 'order_id' => 0);
 }
+function api_storefront_cart_waiting($user_id) { return array(); }
 function pg_cart_saved_of_account($user_id) { return api_row('SELECT id FROM orders WHERE user_id = ' . (int) $user_id . " AND status = 'incomplete' ORDER BY id DESC"); }
 
 // The lengths and the phone number are the form's own check's.

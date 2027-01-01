@@ -385,12 +385,29 @@ function pg_order_under_payment_door($order_id)
 }
 
 /**
+ * Whether an order's payment is left to the store: it got no answer from a
+ * service nobody can ask (payment_unanswered.php), and its request cannot run
+ * any more, which it may for five minutes. Until the store has looked, its
+ * buyer goes on with another cart. Pure.
+ *
+ * @param string|null $payment orders.transaction_id
+ * @param int         $now
+ * @return bool
+ */
+function pg_order_under_payment_left($payment, $now)
+{
+    $mark = pg_payment_unanswered_read($payment);
+
+    return ($mark !== null) && ((int) $now - $mark['at'] > 300);
+}
+
+/**
  * What the visitor reads whose cart is being paid for: nothing of the order or
  * of who pays. A payment that got no answer from a service nobody can ask
  * (payment_unanswered.php) cannot be finished anywhere: its account is asked
  * to wait for the store, and anybody else reads why the cart is closed. While
- * its request may still run, five minutes at most, the payment is open as any
- * other.
+ * its request may still run (pg_order_under_payment_left()), the payment is
+ * open as any other.
  *
  * @param bool        $own_account the visitor is signed in to the order's account
  * @param string|null $payment     orders.transaction_id
@@ -399,9 +416,7 @@ function pg_order_under_payment_door($order_id)
  */
 function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0)
 {
-    $mark = pg_payment_unanswered_read($payment);
-
-    if (($mark !== null) && ((int) $now - $mark['at'] > 300)) {
+    if (pg_order_under_payment_left($payment, $now)) {
         return $own_account
             ? lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.')
             : lang('This cart cannot be opened, because the store is checking a payment made for it. If you paid, please ask the store before you order again.');

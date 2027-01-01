@@ -21,6 +21,7 @@ description: Who changes or removes a leave on the Workspace plan, which of the 
 - `leave_told.php`, inbox kinds `leave_entered`, `leave_changed`, `leave_removed`. Somebody else entered, changed or removed it: each person it names. The person did: whoever entered it (its maker).
 - `ws_leave_news()` (pure) decides; nobody hears of what they did themselves, and a save that changes no day, title or note tells nobody. A leave of a whole department or the company tells nobody.
 - An unread line about the same leave is replaced, so one stands; `GET /workspace/inbox` names the three kinds and `timer_kept`; days moved by the same person before "entered" was read stay "entered".
+- "(was …)" names the days the reader last knew, also after several changes unread (`ws_leave_days_known()`). The unread line of whoever changes or removes the leave goes, whether somebody else is told or not.
 - The days are kept beside the line in `ws_scheduled_notices` as JSON, not as a sentence: a removed leave has no row left, and the reader's language is not the writer's. The device is woken after they are written (`batch`).
 
 ## How do the assignment warnings say days? (#19144)

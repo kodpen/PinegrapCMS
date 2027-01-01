@@ -222,6 +222,25 @@ function test_parasut_order_invoice_lines_leave_out_lines_not_charged()
 
 // A rate Paraşüt does not take (18% before 2023) is refused before anything
 // is sent; the rates it takes are not.
+// An order charged in euros went as the same figure in liras.
+function test_parasut_order_invoice_goes_in_the_currency_charged()
+{
+	$euro = array('charged_currency' => 'EUR', 'charged_rate' => '48.25000000', 'order_date' => 1798200000);
+	pg_assert_same(array('currency' => 'EUR', 'exchange_rate' => 48.25, 'error' => ''), parasut_order_invoice_money($euro, 'TRY'), 'at the order\'s own rate');
+	pg_assert_same(array('currency' => 'TRY', 'exchange_rate' => 0, 'error' => ''), parasut_order_invoice_money(array('charged_currency' => ''), 'TRY'), 'a home order as before');
+	pg_assert_same(array('currency' => 'EUR', 'exchange_rate' => 0, 'error' => ''), parasut_order_invoice_money($euro, 'USD'), 'a rate to the dollar is no rate to the lira');
+	pg_assert_contains('EUR', parasut_order_invoice_money(array('charged_rate' => '0') + $euro, 'TRY')['error'], 'without its rate it does not go');
+	pg_assert_contains('JPY', parasut_order_invoice_money(array('charged_currency' => 'JPY', 'charged_rate' => '0.27'), 'TRY')['error'], 'nor in a currency Paraşüt does not take');
+
+	$payload = erp_edoc_parasut_invoice_payload(array('order_id' => 1, 'order_number' => '1', 'order_date' => '2026-12-25', 'full_number' => '', 'issue_date' => '2026-12-25', 'due_date' => '2026-12-25',
+		'notes' => '', 'stock_taken' => array()) + parasut_order_invoice_money($euro, 'TRY'), array(), '555');
+	pg_assert_same(array('EUR', 48.25), array($payload['data']['attributes']['currency'], $payload['data']['attributes']['exchange_rate']), 'as Paraşüt reads it');
+
+	$source = pg_test_function_source('_parasut_create_invoice_claimed');
+	pg_assert_contains('parasut_order_invoice_money($order, erp_base_currency())', $source, 'Create Invoice asks it');
+	pg_assert_contains("'exchange_rate' => \$money['exchange_rate']", $source);
+}
+
 function test_parasut_order_invoice_refusal_names_a_rate_parasut_does_not_take()
 {
 	$refusal = parasut_order_invoice_refusal(array(array('tax_rate' => '18.000', 'line_total' => 1000, 'discount_amount' => 0, 'tax_total' => 180, 'product_id' => 0)), 'TRY', '9001');

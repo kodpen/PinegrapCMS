@@ -655,8 +655,11 @@ function pg_subscription_bulk_act(array $run, array $item, $user)
         return array('result' => 'refused', 'text' => pg_subscription_bulk_change_reason($made));
     }
 
-    return array('result' => 'done', 'text' => implode(' ', pg_subscription_change_shop_words($made['row'], $made['effect'],
-        $made['quantity'] . ' × ' . pg_product_store_name($made['product']['short_description'], $made['product']['name']))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+    return array('result' => 'done', 'text' => trim(implode(' ', pg_subscription_change_shop_words($made['row'], $made['effect'],
+        $made['quantity'] . ' × ' . pg_product_store_name($made['product']['short_description'], $made['product']['name'])))
+        . ' ' . pg_subscription_change_ends_text($made['row'], (int) $run['target'])));
 }
 
 /**

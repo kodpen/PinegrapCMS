@@ -1433,7 +1433,15 @@ function ws_event_save_check($viewer, $data)
         $named = ((int) ($data['id'] ?? 0) > 0) ? ws_event_named_ids((int) $data['id']) : array();
         $team = ws_team_ids();
 
-        foreach (ws_people_asked($data['people'] ?? array(), $named, $team)['people'] as $user_id) {
+        $asked = ws_people_asked($data['people'] ?? array(), $named, $team);
+
+        // Only people who left the team were named (a board still open, a
+        // request with an old id): never written for the writer instead.
+        if (empty($asked['people']) && !empty($asked['refused'])) {
+            return $fail(lang('That person is not in the team.'), 'people');
+        }
+
+        foreach ($asked['people'] as $user_id) {
             $people[$user_id] = $user_id;
         }
 

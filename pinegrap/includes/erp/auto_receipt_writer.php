@@ -496,10 +496,9 @@ function erp_auto_receipt_tie($order_id, $invoice_id, $created_by = 0)
 
         $tied += $amount;
 
-        // Announced without an invoice when it was written, so the connected
-        // accounting service has not heard of this payment.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
-        pg_accounting_sync_erp_event('erp.receipt.created', array('id' => (int) $receipt['id'], 'invoice_id' => (int) $invoice_id));
+        // The connected accounting service has not heard of this payment, or
+        // heard of it on an invoice that was cancelled since.
+        erp_event_receipt_allocated((int) $receipt['id']);
     }
 
     return $tied;

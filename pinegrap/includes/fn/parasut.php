@@ -3740,6 +3740,34 @@ function parasut_order_document_lower($order)
 }
 
 /**
+ * The currency and rate an order's invoice goes to Paraşüt in: those its ERP
+ * invoice is written in (erp_order_invoice_currency()). Paraşüt's rate is in
+ * liras, which the order's is only while the lira is the home currency; for
+ * any other home currency, and a home order, none is sent. Pure but for lang().
+ *
+ * @param array  $order orders row: charged_currency, charged_rate
+ * @param string $base  erp_base_currency()
+ * @return array currency, exchange_rate (0 for none), error ('' for none)
+ */
+function parasut_order_invoice_money(array $order, $base)
+{
+    $money = erp_order_invoice_currency($order, $base);
+    $abroad = ($money['source'] === 'order') && (parasut_currency_code($base) === 'TRL');
+    $error = '';
+
+    if (($money['source'] === 'order') && (parasut_currency_code($money['currency']) === '')) {
+        $error = lang(array('string' => 'The order was charged in {var:1}, which Paraşüt does not take: it takes invoices in TRY, USD, EUR and GBP.', 'vars' => array($money['currency'])));
+    } elseif ($abroad && ($money['error'] !== '')) {
+        $error = lang(array(
+            'string' => 'The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.',
+            'vars' => array($money['currency']),
+        ));
+    }
+
+    return array('currency' => $money['currency'], 'exchange_rate' => $abroad ? $money['rate'] : 0, 'error' => $error);
+}
+
+/**
  * Why an order's lines (parasut_order_invoice_lines()) cannot go to Paraşüt,
  * or '' when they can: a rate Paraşüt does not take, a line below zero
  * (erp_edoc_parasut_negative_line_refusal()), a total its VAT cannot come to
@@ -5039,9 +5067,15 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         ))];
     }
 
-    // The order's amounts are in the store's base currency; orders.currency_code
-    // is only the one the visitor was shown prices in.
-    $currency = erp_base_currency();
+    // The order's amounts are in the currency it was charged in;
+    // orders.currency_code is only the one the visitor was shown prices in.
+    $money = parasut_order_invoice_money($order, erp_base_currency());
+
+    if ($money['error'] !== '') {
+        return ['success' => false, 'parasut_invoice_id' => null, 'error' => $money['error']];
+    }
+
+    $currency = $money['currency'];
     $refusal = parasut_order_invoice_refusal($built['lines'], $currency);
 
     if ($refusal !== '') {
@@ -5135,7 +5169,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     // sent once more. A product card the build opens starts from the stock
     // before the order when the invoice takes the order's goods out at
     // Paraşüt (parasut_order_stock_taken()).
-    $build_invoice_body = function ($contact_id) use ($order, $built, $order_number, $issue_date, $currency) {
+    $build_invoice_body = function ($contact_id) use ($order, $built, $order_number, $issue_date, $money) {
         $invoice_body = erp_edoc_parasut_invoice_payload(array(
             'order_id' => (int) $order['id'],
             'order_number' => $order_number,
@@ -5143,8 +5177,8 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
             'full_number' => '',
             'issue_date' => $issue_date,
             'due_date' => $issue_date,
-            'currency' => $currency,
-            'exchange_rate' => 0,
+            'currency' => $money['currency'],
+            'exchange_rate' => $money['exchange_rate'],
             'notes' => '',
             'stock_taken' => parasut_order_stock_taken($order, $built['lines']),
         ), $built['lines'], $contact_id);
