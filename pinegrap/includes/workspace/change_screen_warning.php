@@ -36,6 +36,10 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
         return !empty($values['send']) ? lang('E-mails the customer') . '. ' . lang('An e-mail that was sent is not taken back.') : '';
     }
 
+    if (($type === 'task') && in_array($action, array('create', 'update'), true)) {
+        return ws_change_task_away($viewer, $id, $values);
+    }
+
     if ($id <= 0) {
         return '';
     }
@@ -178,6 +182,38 @@ function ws_change_options_leave($id, $lines)
     }
 
     return str_replace('{count}', (string) $products, pg_product_attribute_form_removed_text((string) pg_product_attribute_setting((int) $id)['role']));
+}
+
+/**
+ * Who is away on the days of the work a change gives them, as the task's
+ * window says before it saves that.
+ *
+ * @param array $viewer
+ * @param int   $id     0 for a new task
+ * @param array $values
+ * @return string
+ */
+function ws_change_task_away($viewer, $id, $values)
+{
+    if (!array_intersect_key((array) $values, array_flip(array('assignees', 'start_date', 'due_date', 'estimate_minutes', 'department_id')))) {
+        return '';
+    }
+
+    $task = ($id > 0) ? ws_task($id) : array('id' => 0, 'status' => 'todo');
+
+    if (!$task) {
+        return '';
+    }
+
+    foreach (array('start_date', 'due_date') as $name) {
+        $task[$name] = array_key_exists($name, $values) ? (ws_date_or_null($values[$name]) ?: null) : ($task[$name] ?? null);
+    }
+
+    foreach (array('estimate_minutes', 'department_id', 'status', 'title') as $name) {
+        $task[$name] = $values[$name] ?? ($task[$name] ?? '');
+    }
+
+    return ws_task_handover_away(ws_task_handover($viewer, $task, (array) ($values['assignees'] ?? (($id > 0) ? ws_task_assignee_ids($id) : array()))));
 }
 
 /**

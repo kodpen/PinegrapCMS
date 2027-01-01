@@ -262,3 +262,32 @@ function test_screen_warning_page_published_elsewhere_is_told()
 	pg_assert_contains("'notice' => \$said['note']", $write);
 	pg_assert_contains('pg_page_draft_folder_said(', (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_screen_warning.php'), 'and before the press');
 }
+
+// Work given to somebody who is away: the task's window asks, so does the card.
+function test_screen_warning_task_given_to_somebody_away()
+{
+	$file = PG_FUNCTIONS_DIR . '/includes/workspace/change_screen_warning.php';
+	$source = (string) file_get_contents($file);
+	pg_assert_contains('ws_change_task_away(', $source);
+
+	if (!preg_match('/^function ws_change_task_away\(.*?^\}/ms', $source, $found)) {
+		return;
+	}
+
+	$code = '
+		$asked = array();
+		function ws_task($id) { return array("id" => $id, "title" => "Pack", "status" => "todo", "start_date" => "2027-02-01", "due_date" => "2027-02-02", "estimate_minutes" => 60, "department_id" => 4); }
+		function ws_date_or_null($date) { return $date; }
+		function ws_task_assignee_ids($id) { return array(9); }
+		function ws_task_handover($viewer, $task, $people) { $GLOBALS["asked"][] = array($task["id"], $task["status"], $task["start_date"], $task["due_date"], (int) $task["department_id"], $people); return array("items" => array()); }
+		function ws_task_handover_away($check) { return "away"; }
+		' . $found[0] . '
+		echo json_encode(array(ws_change_task_away(array(), 5, array("title" => "x", "status" => "doing")), ws_change_task_away(array(), 5, array("due_date" => "2027-02-09")),
+			ws_change_task_away(array(), 0, array("assignees" => array(7), "due_date" => "2027-02-05")), $asked));';
+	$got = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1'), true);
+
+	pg_assert_same(array('', 'away', 'away', array(
+		array(5, 'todo', '2027-02-01', '2027-02-09', 4, array(9)),
+		array(0, 'todo', null, '2027-02-05', 0, array(7)),
+	)), $got, 'the task as it would be');
+}
