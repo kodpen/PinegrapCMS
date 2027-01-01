@@ -286,7 +286,7 @@ function ws_assist_pn_kinds()
             'create_reversible' => true,
         ),
         'page_publish' => array(
-            'label'   => lang('Publish a draft'),
+            'label'   => lang('Page publishing'),
             'area'    => 'pages', 'hint' => 'its draft',
             'right'   => '',
             'tag'     => 'page',

@@ -347,3 +347,10 @@ function test_screen_warning_answer_mail_is_marked_and_on_edit_comment()
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_comment.php');
 	pg_assert_contains("lang('Who asked is e-mailed the answer.')", $screen);
 }
+
+// One card puts a page on the site and another takes it off: the heading is
+// true of both.
+function test_screen_warning_page_card_heading_fits_both_ways()
+{
+	pg_assert_contains("'label'   => lang('Page publishing'),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php'));
+}
