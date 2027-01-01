@@ -1273,14 +1273,15 @@ function erp_order_profit_forget($order_id)
 }
 
 /**
- * The orders columns the pass reads.
+ * The orders columns the pass reads. refunded_amount is all the money that
+ * went back, what gift cards had paid with it (erp_profit_given_back_sql()).
  *
  * @return string
  */
 function erp_order_profit_order_columns()
 {
     return "orders.id, orders.status, orders.order_date, orders.total, orders.gift_card_discount, orders.tax,
-        orders.refunded_amount, orders.shipping, orders.surcharge, orders.installment_charges, orders.payment_method, orders.erp_invoice_id"
+        " . erp_profit_given_back_sql() . " AS refunded_amount, orders.shipping, orders.surcharge, orders.installment_charges, orders.payment_method, orders.erp_invoice_id"
         . (pg_schema_has('orders', 'follows_kind') ? ', orders.follows_kind' : '') . pg_order_card_rate_select_sql();
 }
 

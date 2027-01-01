@@ -377,10 +377,11 @@ function erp_order_profit_refund_notes($order_ids)
 
     if (pg_schema_has('order_refunds', 'notes')) {
         foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, notes FROM order_refunds
-            WHERE order_id IN (" . implode(',', $order_ids) . ") AND refund_type <> 'return_gift_card' ORDER BY id") as $refund) {
+            WHERE order_id IN (" . implode(',', $order_ids) . ") ORDER BY id") as $refund) {
             $refund['request'] = erp_order_profit_refund_request($refund);
 
-            // The rest a return gave later is money for the same units.
+            // The rest a return gave later is money for the same units, and so
+            // is the part that went back to a gift card.
             if (isset($firsts[$refund['request']])) {
                 $refunds[(int) $refund['order_id']][$firsts[$refund['request']]]['amount_cents'] += (int) $refund['amount_cents'];
                 continue;
@@ -473,7 +474,7 @@ function erp_order_profit_card_refunds_read($order, $items)
  */
 function erp_order_profit_refund_request($refund)
 {
-    if (!in_array((string) $refund['refund_type'], array('return', 'return_credit', 'return_manual'), true)) {
+    if (!in_array((string) $refund['refund_type'], array('return', 'return_credit', 'return_manual', 'return_gift_card'), true)) {
         return 0;
     }
 

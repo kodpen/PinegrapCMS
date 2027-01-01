@@ -1509,7 +1509,7 @@ function erp_profit_order_open_sql()
  * off its revenue by the same rule (erp_order_profit_revenue()). Pure.
  *
  * @param int   $amount  minor units of the order's currency
- * @param array $order   total, gift_card_discount, refunded_amount
+ * @param array $order   total, gift_card_discount, refunded_amount (erp_profit_given_back_sql())
  * @return int
  */
 function erp_profit_order_refunded($amount, $order)
@@ -1521,13 +1521,43 @@ function erp_profit_order_refunded($amount, $order)
 }
 
 /**
+ * What an order's returns gave back of the part gift cards or store credit
+ * paid, as SQL over the orders row, or '' before the rows exist.
+ * orders.refunded_amount holds payment money alone, while the revenue of an
+ * order takes in the part the cards paid.
+ *
+ * @return string
+ */
+function erp_profit_cards_back_sql()
+{
+    return pg_schema_has('order_refunds', 'refund_type')
+        ? "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'return_gift_card')"
+        : '';
+}
+
+/**
+ * All the money an order gave back, as SQL over the orders row: what the
+ * profit figures read as refunded_amount.
+ *
+ * @return string
+ */
+function erp_profit_given_back_sql()
+{
+    $cards = erp_profit_cards_back_sql();
+
+    return '(' . (pg_schema_has('orders', 'refunded_amount') ? 'COALESCE(orders.refunded_amount, 0)' : '0') . (($cards !== '') ? ' + ' . $cards : '') . ')';
+}
+
+/**
  * An amount of an order less the part its refunds gave back, in SQL over the
  * orders table: erp_profit_order_refunded() for a sum. Pure.
  *
  * @param string $amount        SQL over one order's amounts
  * @param bool   $has_refunded  orders.refunded_amount exists
- * @param string $exchanged     SQL of what the order's returns paid other
- *                              orders with, taken off as a refund is
+ * @param string $exchanged     SQL of what else went back, taken off as a
+ *                              refund is: the cards' part
+ *                              (erp_profit_cards_back_sql()), what the order's
+ *                              returns paid other orders with
  * @return string
  */
 function erp_profit_order_left_sql($amount, $has_refunded, $exchanged = '')
@@ -1559,7 +1589,7 @@ function erp_profit_uninvoiced_orders($from, $to)
 
     // An order kept in another currency counts in base units at its rate
     // (includes/fn/order_currency.php).
-    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS net
+    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'), erp_profit_cards_back_sql())) . "), 0) AS net
         FROM orders WHERE " . erp_profit_orders_where($from, $to));
 
     $count = is_array($row) ? (int) $row['count'] : 0;
@@ -1688,7 +1718,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
         $found = array();
         $discounts = pg_order_line_discounts($batch);
 
-        foreach (erp_order_profit_with_unsent(db_items("SELECT orders.*
+        foreach (erp_order_profit_with_unsent(db_items("SELECT orders.*, " . erp_profit_given_back_sql() . " AS refunded_amount
             FROM orders WHERE orders.id IN (" . $in . ")")) as $order) {
             $order['line_discounts'] = $discounts[(int) $order['id']] ?? array();
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());

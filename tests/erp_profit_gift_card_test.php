@@ -310,3 +310,64 @@ function test_erp_gift_card_order_has_no_cost_line()
 	pg_assert_same(array('gateway'), erp_order_profit_card_lines(array('cost_payment' => 330), $fee)[1]['sources']);
 	pg_assert_true(erp_order_profit_source_label('gift_card') !== '');
 }
+
+// An order the card paid, or paid a part of, whose goods come back: a return
+// gives the card's part back beside the payment money, in a row of its own
+// that orders.refunded_amount does not hold. The sale is undone all the same.
+function test_erp_gift_card_part_given_back_is_no_sale()
+{
+	$back = function ($order_id, $cents, $type) {
+		return array('order_id' => $order_id, 'amount_cents' => $cents, 'refund_type' => $type, 'notes' => 'Return request #' . $order_id);
+	};
+
+	$figures = erp_gift_card_test_shop(array(
+		'orders' => array(
+			erp_gift_card_test_order(1, array('total' => 0, 'gift_card_discount' => 12000, 'tax' => 2000)),
+			erp_gift_card_test_order(2, array('total' => 7000, 'gift_card_discount' => 3000, 'refunded_amount' => 7000)),
+			erp_gift_card_test_order(3, array('total' => 7000, 'gift_card_discount' => 3000, 'refunded_amount' => 1000)),
+		),
+		'order_items' => array(
+			erp_gift_card_test_item(11, 1, ERP_GIFT_CARD_TEST_CHAIR, array('tax_total' => 2000, 'tax_rate' => 20)),
+			erp_gift_card_test_item(12, 2, ERP_GIFT_CARD_TEST_CHAIR),
+			erp_gift_card_test_item(13, 3, ERP_GIFT_CARD_TEST_CHAIR),
+		),
+		'order_refunds' => array($back(1, 6000, 'return_gift_card'), $back(2, 7000, 'return_manual'), $back(2, 3000, 'return_gift_card'), array('order_id' => 3, 'amount_cents' => 1000)),
+	));
+
+	if ($figures === null) {
+		return;
+	}
+
+	pg_assert_same(5000, $figures['order'][1][0], 'half of an order the card paid whole');
+	pg_assert_same(0, $figures['order'][2][0], 'the payment and the card\'s part, all of it');
+	pg_assert_same(9000, $figures['order'][3][0], 'no part of the card went back');
+	pg_assert_same(14000, $figures['all']['revenue'], 'profit and loss');
+	pg_assert_same(14000, $figures['all']['orders'][1], 'the sum said beside it');
+	pg_assert_same(0, $figures['again'], 'the pass has nothing to compute again');
+}
+
+// A return invoice and the card's part of its money are the same goods.
+function test_erp_gift_card_part_given_back_and_credited_counts_once()
+{
+	$figures = erp_gift_card_test_shop(array(
+		'orders' => array(erp_gift_card_test_order(1, array('total' => 0, 'gift_card_discount' => 20000, 'erp_invoice_id' => 5))),
+		'order_items' => array(erp_gift_card_test_item(11, 1, ERP_GIFT_CARD_TEST_CHAIR, array('quantity' => 2))),
+		'order_returns' => array(array('id' => 1, 'order_id' => 1, 'received_at' => 0)),
+		'order_return_items' => array(array('return_id' => 1, 'order_item_id' => 11, 'quantity' => 1)),
+		'order_refunds' => array(array('order_id' => 1, 'amount_cents' => 10000, 'refund_type' => 'return_gift_card', 'notes' => 'Return request #1')),
+		'erp_invoices' => array(
+			array('id' => 5, 'order_id' => 1, 'issue_date' => '2026-03-01', 'currency' => 'TRY', 'grand_total' => 20000, 'grand_total_base' => 20000),
+			array('id' => 6, 'order_id' => 1, 'doc_type' => 'return', 'parent_invoice_id' => 5, 'issue_date' => '2026-03-05', 'currency' => 'TRY', 'grand_total' => 10000, 'grand_total_base' => 10000),
+		),
+		'erp_invoice_items' => array(
+			array('id' => 51, 'invoice_id' => 5, 'product_id' => ERP_GIFT_CARD_TEST_CHAIR, 'quantity' => 2, 'line_total' => 20000),
+			array('id' => 61, 'invoice_id' => 6, 'product_id' => ERP_GIFT_CARD_TEST_CHAIR, 'quantity' => 1, 'line_total' => 10000, 'parent_line_id' => 51),
+		),
+	));
+
+	if ($figures === null) {
+		return;
+	}
+
+	pg_assert_same(10000, $figures['order'][1][0]);
+}
