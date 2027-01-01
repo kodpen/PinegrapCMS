@@ -5629,6 +5629,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return pg_return_carrier_label($value);
     }
 
+    // So is the product a subscription is changed to.
+    if (($type === 'subscription') && ($name === 'product_id') && ((int) $value > 0)) {
+        return ws_subscription_product_name((int) $value);
+    }
+
     // A language and a group of texts by their names (ai_content_more_kinds.php).
     $more = function_exists('ws_ai_cm_show') ? ws_ai_cm_show($type, $name, $value) : null;
 

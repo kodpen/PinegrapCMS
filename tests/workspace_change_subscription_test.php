@@ -191,3 +191,23 @@ function test_workspace_change_subscription_warning_is_told()
 
 	pg_assert_same(array('Nothing is charged until the subscription is resumed. The customer is not e-mailed.'), $got['out']['told']);
 }
+
+// The card names the product it changes to, not the row it is stored in.
+function test_workspace_change_subscription_card_names_the_product()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+	$out = pg_test_php_run('
+function db_item($sql) { return array(80 => array("name" => "TEA-1", "short_description" => "Tea box"), 81 => array("name" => "TEA-2", "short_description" => ""))[(int) preg_replace("/[^0-9]/", "", $sql)] ?? null; }
+function pg_product_store_name($short, $name) { return ($short !== "") ? $short : $name; }
+' . pg_test_function_source('ws_subscription_product_name') . '
+echo json_encode(array_map("ws_subscription_product_name", array(80, 81, 82)));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('Tea box', 'TEA-2', '#82'), $out, json_encode($out));
+	pg_assert_contains('ws_subscription_product_name((int) $value)', pg_test_function_source('ws_change_show'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+	pg_assert_same('product', ws_change_named_fields()['subscription']['product_id'] ?? null, 'an application reads the name by its own scope');
+}

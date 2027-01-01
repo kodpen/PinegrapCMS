@@ -279,6 +279,20 @@ function ws_subscription_label($id)
 }
 
 /**
+ * The product a change puts in a subscription's place, as its card names it.
+ *
+ * @param int $id
+ * @return string its number for one that is gone
+ */
+function ws_subscription_product_name($id)
+{
+    $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $id . "'");
+    $name = is_array($product) ? trim(pg_product_store_name($product['short_description'], $product['name'])) : '';
+
+    return ($name !== '') ? $name : '#' . (int) $id;
+}
+
+/**
  * Makes the move as the person who applies the change. The day the proposal
  * named goes with it, so the check and the write mean the same delivery.
  *
