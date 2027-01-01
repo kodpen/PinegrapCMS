@@ -800,6 +800,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_cancel_settled`: [[order-cancel-void-beside-cards]], [[store-money-returns-hunt]]
 - `order_cancel_stock`: [[order-cancel-stock]]
 - `order_cancel_subscriptions`: [[order-cancel-subscriptions]]
+- `order_cancelled_before`: [[order-cancelled-before-update]], [[updated-shop-after-29-december-hunt]]
 - `order_card_data`: [[card-last-four-with-gateway]]
 - `order_cart`: [[cart-without-lines]]
 - `order_checks`: [[submit-order-checks-split]]

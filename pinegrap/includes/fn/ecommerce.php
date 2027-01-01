@@ -16773,12 +16773,15 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // Its reviews count again.
     pg_review_refresh_order($order_id);
 
-    // The folder access the cancellation took back.
-    pg_order_folder_access_restored($cancelled_order);
+    // The folder access the cancellation took back, and the membership days.
+    // One made before the update took neither: given again, a month bought
+    // once lasted two.
+    if (empty($found['before']['old'])) {
+        pg_order_folder_access_restored($cancelled_order);
 
-    // And the membership days.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
-    pg_order_membership_give_again($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+        pg_order_membership_give_again($order_id);
+    }
 
     // What still waits for the payment opens if the order is paid.
     pg_order_paid_access_open($order_id);

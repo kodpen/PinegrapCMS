@@ -48,6 +48,9 @@ function test_return_units_refunded_by_lines_pay_no_exchange()
 	pg_assert_same('', pg_return_exchange_order_refusal($return, array('went' => 0, 'rest' => 8335) + $plan, $lines, false));
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	// A unit the screen refunded came off two returns when one was freed.
+	pg_assert_contains('$open = ($freed !== null) ? $quantities : pg_return_units_open(', $source);
+	pg_assert_contains('$went = ($freed !== null) ? max(0, (int) $estimate - $freed - $given) : $went;', $source);
 	pg_assert_contains('$rest = max(0, (int) $estimate - $went - $exchanged - $given);', $source);
 	pg_assert_contains("(int) \$refund_plan['estimate'] > (int) \$refund_plan['went']", file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'));
 }

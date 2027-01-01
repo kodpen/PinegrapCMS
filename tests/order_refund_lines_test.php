@@ -253,3 +253,16 @@ function test_order_refund_lines_said_of_waiting_units()
 	pg_assert_contains('3', pg_order_refund_waiting_text(3));
 	pg_assert_true(pg_order_refund_waiting_text(1) !== '');
 }
+
+// The return priced the same unit with figures of its own: an order refunded
+// by both kept a cent and never closed.
+function test_order_refund_lines_and_a_return_come_to_the_whole()
+{
+	if (!($run = order_refund_lines_test_run())) {
+		return;
+	}
+
+	foreach (array('service', 'till') as $way) {
+		pg_assert_same(array(0), array_values(array_unique($run[$way]['beside_a_return'])), $way . ': no cent is left behind');
+	}
+}
