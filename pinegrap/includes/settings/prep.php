@@ -851,7 +851,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
                                                     <input type="text" inputmode="decimal" name="merchant_shipping_rate" id="merchant_shipping_rate" class="form-control" value="' . (($merchant_shipping_rate >= 0) ? h(sprintf('%01.2f', $merchant_shipping_rate / 100)) : '') . '" aria-describedby="merchant_shipping_rate_help"/>
-                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_shipping_rate_help">' . lang('Leave blank to leave shipping out of the markup. Enter 0 for free shipping.') . '</p>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_shipping_rate_help">' . lang('Left blank, the cost and the days come from the shipping methods. Enter 0 for free shipping.') . '</p>
                                                 </div></div>
                                                 <div class="col-12 md:col-6"><div>
                                                     <label for="merchant_transit_days_min" class="form-label">' . lang('Transit Time Min (days)') . '</label>
@@ -862,7 +862,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
                                                 <div class="col-12">
-                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . ($merchant_shipping_rate >= 0
+                                                        ? lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.')
+                                                        : lang('No rate is typed: Google is told the cost and the days of the shipping methods open to everyone, where the cost of one piece is certain. The two Transit Time boxes count only beside a typed rate.')) . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></p>
                                                 </div>
                                                 <div class="col-12">
                                                     <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>

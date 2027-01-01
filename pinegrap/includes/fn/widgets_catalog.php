@@ -9491,14 +9491,14 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         ) + pg_product_jsonld_stock($product, date('Y-m-d'));
 
         // Google's merchant listing facts ride on the offer (shipping cost and
-        // time, return policy). Site-wide values from Settings; nothing is added
-        // until the operator configures them, and nothing for digital products.
+        // time, return policy): the values of Settings, else the shipping
+        // methods'; nothing for digital products.
         if (pg_merchant_jsonld_configured()) {
             $merchant_shippable = isset($product['shippable'])
                 ? (int) $product['shippable']
                 : (int) db_value("SELECT shippable FROM products WHERE id = '" . e(isset($product['id']) ? $product['id'] : 0) . "'");
 
-            foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+            foreach (pg_product_merchant_jsonld_parts($merchant_shippable, $product_id, $data['offers']) as $merchant_key => $merchant_value) {
                 $data['offers'][$merchant_key] = $merchant_value;
             }
         }

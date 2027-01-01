@@ -161,6 +161,10 @@ function test_settings_seo_fold_merchant_partly()
 	pg_assert_same('returns', pg_seo_fold_merchant_told('TR', -1, 0), 'returns alone');
 	pg_assert_same('', pg_seo_fold_merchant_told('', 500, 14), 'no country: nothing told');
 	pg_assert_same('', pg_seo_fold_merchant_told('TR', -1, -1), 'neither filled');
+	pg_assert_same('methods', pg_seo_fold_merchant_told('', -1, -1, true), 'no rate: the shipping methods, for their own countries');
+	pg_assert_same('methods_returns', pg_seo_fold_merchant_told('TR', -1, 14, true), 'and the returns');
+	pg_assert_same('shipping', pg_seo_fold_merchant_told('TR', 0, -1, true), 'a typed rate wins');
+	pg_assert_same(lang('On') . ' · ' . lang('shipping told from the shipping methods'), pg_seo_fold_structured(true, 'methods')['line'], 'the row says where it comes from');
 
 	pg_assert_same(lang('On') . ' · ' . lang('shipping told to Google Merchant'), pg_seo_fold_structured(true, 'shipping')['line'], 'shipping alone is told');
 	pg_assert_same(lang('On') . ' · ' . lang('returns told to Google Merchant'), pg_seo_fold_structured(true, 'returns')['line'], 'returns alone are told');

@@ -2946,6 +2946,7 @@
     "No quote yet. \"New quote\" writes an offer to a customer.": "Henüz teklif yok. \"Yeni teklif\" ile müşteriye teklif yazılır.",
     "No rage click, dead click or form left was counted in this period.": "Bu dönemde öfke tıklaması, boşa tıklama ya da yarım bırakılan form sayılmadı.",
     "No rate": "Ücret yok",
+    "No rate is typed: Google is told the cost and the days of the shipping methods open to everyone, where the cost of one piece is certain. The two Transit Time boxes count only beside a typed rate.": "Ücret yazılmadı: Google'a, herkese açık nakliye yöntemlerinin ücreti ve günleri, tek parçanın ücreti kesin olduğunda bildirilir. İki Taşıma Süresi kutusu yalnızca yazılı bir ücretin yanında geçerlidir.",
     "No rate limit": "İstek hızı sınırı yok",
     "No ready setup matches “{var:1}”.": "“{var:1}” ile eşleşen bir hazır kurulum yok.",
     "No reason given.": "Gerekçe yazılmadı.",

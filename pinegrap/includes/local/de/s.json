@@ -8102,6 +8102,8 @@
     "shipping method ({var:1}) was created": "Versandart ({var:1}) wurde erstellt",
     "shipping method ({var:1}) was deleted": "Versandart ({var:1}) wurde gelöscht",
     "shipping method ({var:1}) was modified": "Versandart ({var:1}) wurde geändert",
+    "shipping told from the shipping methods": "Versand aus den Versandarten gemeldet",
+    "shipping told from the shipping methods, returns told too": "Versand aus den Versandarten gemeldet, Rücksendungen ebenfalls",
     "shipping told to Google Merchant": "Versand an Google Merchant gemeldet",
     "shipping zone ({var:1}) was created": "Versandzone ({var:1}) wurde erstellt",
     "shipping zone ({var:1}) was deleted": "Versandzone ({var:1}) wurde gelöscht",

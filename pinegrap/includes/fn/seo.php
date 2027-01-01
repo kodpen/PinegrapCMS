@@ -2348,13 +2348,28 @@ function pg_form_page_schema_type($form_page_id)
 }
 
 /**
- * True when the operator has configured the merchant facts at all.
+ * True when there may be a merchant fact to tell: one the operator typed, or
+ * the shipping methods of a shop that ships and typed no shipping rate.
  */
 function pg_merchant_jsonld_configured()
 {
-    return (pg_merchant_country() !== '')
-        && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
-            || (pg_return_period_told() >= 0));
+    return pg_merchant_shipping_from_methods()
+        || ((pg_merchant_country() !== '')
+            && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
+                || (pg_return_period_told() >= 0)));
+}
+
+/**
+ * Whether the shipping facts are read from the shipping methods: no Standard
+ * Shipping Rate is typed, the shop ships, and the structured data is written.
+ *
+ * @return bool
+ */
+function pg_merchant_shipping_from_methods()
+{
+    return defined('MERCHANT_SHIPPING_RATE') && (MERCHANT_SHIPPING_RATE < 0)
+        && defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING
+        && (!defined('STRUTURED_DATA') || (STRUTURED_DATA == true));
 }
 
 /**
@@ -2366,16 +2381,34 @@ function pg_merchant_jsonld_configured()
  * more piece of markup that says something untrue, which is exactly the class
  * of problem 2026.4.4 removes.
  *
- * Site-wide values rather than per product: the software's shipping engine
- * prices per order (weight, destination, method), and the markup format wants
- * one representative figure. The operator picks it in Settings; until then
- * nothing is emitted.
+ * A Standard Shipping Rate typed in Settings is told for every product, to
+ * the merchant country. Without one the shipping methods answer, for the
+ * countries of their zones, where the cost of one piece is certain
+ * (pg_shipping_markup()).
+ *
+ * @param int   $shippable  products.shippable
+ * @param int   $product_id
+ * @param array $offer      the product's Offer: priceCurrency and availability
+ * @return array shippingDetails and hasMerchantReturnPolicy, those there are
  */
-function pg_product_merchant_jsonld_parts($shippable)
+function pg_product_merchant_jsonld_parts($shippable, $product_id = 0, array $offer = array())
 {
     $parts = array();
 
-    $country = (((int) $shippable) === 1) ? pg_merchant_country() : '';
+    if (((int) $shippable) !== 1) {
+        return $parts;
+    }
+
+    $country = pg_merchant_country();
+
+    if (((int) $product_id > 0) && isset($offer['priceCurrency']) && pg_merchant_shipping_from_methods()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_markup.php');
+        $details = pg_shipping_markup($product_id, $offer, $country);
+
+        if ($details) {
+            $parts['shippingDetails'] = $details;
+        }
+    }
 
     if ($country === '') {
         return $parts;

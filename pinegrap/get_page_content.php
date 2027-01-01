@@ -2990,12 +2990,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 ) + pg_product_jsonld_stock($item, date('Y-m-d'));
 
                                 // Google's merchant listing facts (shipping, returns)
-                                // ride on the offer; site-wide values from Settings,
-                                // physical products only.
+                                // ride on the offer: the values of Settings, else the
+                                // shipping methods'; physical products only.
                                 if (pg_merchant_jsonld_configured()) {
                                     $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
 
-                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable, $item['id'], $jsonld['offers']) as $merchant_key => $merchant_value) {
                                         $jsonld['offers'][$merchant_key] = $merchant_value;
                                     }
                                 }

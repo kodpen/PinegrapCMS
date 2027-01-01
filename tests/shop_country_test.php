@@ -109,7 +109,10 @@ function test_shop_country_lines_are_drawn()
 	$prep = shop_country_test_source('includes/settings/prep.php');
 	pg_assert_contains('placeholder="\' . h(pg_shop_country_code($organization_country)) . \'" aria-describedby="merchant_country_help"', $prep, 'the organization\'s as the placeholder');
 	pg_assert_contains('id="merchant_country_help">\' . pg_merchant_country_help($organization_country)', $prep, 'with its line');
-	pg_assert_contains("lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.') . ' <a href=\"' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php')", $prep, 'the shipping promise names the shipping methods');
+	$line = (int) strpos($prep, "lang('Google is told this rate and time; the checkout charges by the shipping methods. Keep the two alike.')");
+	$without = (int) strpos($prep, "lang('No rate is typed: Google is told the cost and the days of the shipping methods");
+	$link = (int) strpos($prep, "OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php'", $line);
+	pg_assert_true(($line > 0) && ($without > $line) && ($link > $without), 'the shipping promise names the shipping methods, with a typed rate and without');
 	pg_assert_contains('pg_seo_fold_merchant_told(pg_merchant_country(', shop_country_test_source('includes/settings/seo.php'), 'the row says what is told');
 
 	$general = shop_country_test_source('includes/settings/general.php');
