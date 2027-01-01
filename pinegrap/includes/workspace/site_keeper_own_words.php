@@ -1,0 +1,644 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - are the words of the Site keeper's article its own? The longest
+ * run of the same words in a row between the article outside quotation marks
+ * and its sources is counted here, by the site and without a model. A run of
+ * WS_KEEPER_OWN_WORDS or more sends the article back to its writer once; one
+ * that still has such a run waits for a person.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
+
+/** So many words of a source in a row are not the writer's own. */
+define('WS_KEEPER_OWN_WORDS', 15);
+
+/** What a word weighs, and a letter of a language written without spaces: 25 of Chinese or Japanese, 50 of Thai and its kin stand for 15 words. */
+define('WS_KEEPER_OWN_WORDS_WEIGHT', array('word' => 10, 'han' => 6, 'thai' => 3));
+
+/** Tags that stand inside a word or a sentence. Every other one ends a paragraph, but for a line break and a picture. */
+define('WS_KEEPER_OWN_WORDS_INLINE', array('a', 'abbr', 'b', 'big', 'cite', 'code', 'del', 'dfn', 'em', 'font', 'i', 'ins', 'kbd', 'mark', 's', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr', '!'));
+
+/**
+ * The writer's part of the rule, in its task (ws_keeper_source_short()). Pure.
+ *
+ * @return string
+ */
+function ws_keeper_own_words_rule()
+{
+    return ' Never take ' . WS_KEEPER_OWN_WORDS . ' words or more in a row from a source: say it in your own words, or put the source\'s words in quotation marks and name the source beside them.';
+}
+
+/**
+ * The paragraphs of a text, tags and entities read. \x02 and \x03 stand where
+ * a quotation element (<blockquote>, <q>) begins and ends; one that is not
+ * closed is none. Pure.
+ *
+ * @param string $text
+ * @param bool   $read ws_keeper_reading()
+ * @return string[]
+ */
+function ws_keeper_own_words_paragraphs($text, &$read)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $text = ws_keeper_elements_cut(str_replace(array("\x01", "\x02", "\x03", "\r"), '', (string) $text), array('style', 'script'), ' ', '');
+    $out = array();
+    $open = array();
+
+    foreach (explode('<', $text) as $n => $part) {
+        $end = ($n > 0) ? strpos($part, '>') : false;
+        $tag = ($end === false) ? '' : strtolower(substr($part, 0, 1 + strcspn($part, " \t\n/>", 1)));
+
+        if (($tag === '') || (strspn($tag, 'abcdefghijklmnopqrstuvwxyz/!', 0, 1) === 0)) {
+            $out[] = (($n > 0) ? '<' : '') . $part;
+            continue;
+        }
+
+        $shuts = ($tag[0] === '/');
+        $name = ($tag[0] === '!') ? '!' : rtrim(ltrim($tag, '/'), '/>');
+        $mark = in_array($name, WS_KEEPER_OWN_WORDS_INLINE, true) ? '' : (in_array($name, array('br', 'img'), true) ? ' ' : "\n\n");
+
+        if (in_array($name, array('blockquote', 'q'), true)) {
+            $mark = ($name === 'q') ? '' : "\n\n";
+
+            if (!$shuts) {
+                // Written as a quotation once it is closed.
+                $open[$name][] = count($out);
+            } elseif (!empty($open[$name])) {
+                $out[array_pop($open[$name])] = $mark . "\x02";
+                $mark = "\x03" . $mark;
+            }
+        }
+
+        $out[] = $mark;
+        $out[] = (string) substr($part, $end + 1);
+    }
+
+    $text = implode('', $out);
+    // A broken letter would empty the text, which is no text without a run.
+    $read = $read && mb_check_encoding($text, 'UTF-8');
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    // An accent written apart is the letter's own.
+    if (class_exists('Normalizer')) {
+        $text = Normalizer::normalize($text, Normalizer::FORM_C) ?: $text;
+    }
+
+    // A hyphen that only shows at a line's end, and signs without a width.
+    $text = ws_keeper_reading('replace', '/[\x{00AD}\x{200B}-\x{200F}\x{2060}\x{FEFF}]/u', $text, $read, '');
+
+    return ws_keeper_reading('split', '/\n[^\S\n]*+\n\s*+/u', $text, $read);
+}
+
+/**
+ * A word as it is compared: no letter case, a Turkish I with or without its dot
+ * the same, no mark inside it. Pure.
+ *
+ * @param string $word
+ * @return string
+ */
+function ws_keeper_own_words_fold($word)
+{
+    $word = mb_strtolower(str_replace(array('I', 'İ', 'ı'), 'i', $word), 'UTF-8');
+
+    return str_replace(array("\u{0307}", 'ß', 'ς', "'", '’', 'ʼ', '`', '´', '.', ','), array('', 'ss', 'σ'), $word);
+}
+
+/**
+ * The words of a text in their order, with a gap ('' and no weight) where a
+ * quotation stood. Paragraphs and tags make no gap: a run goes over them.
+ *
+ * A quotation is a closed <blockquote> or <q>, or stands between two marks of
+ * one kind in one paragraph: “ ”, „ “, « », » «, ‘ ’, ‚ ‘, " ", ' ', ” ”, 「 」. A
+ * mark that is not closed there takes nothing out. Whether the quotation
+ * names its source is not asked. Pure.
+ *
+ * @param string $text
+ * @param bool   $quotes whether quotations are left out; a source is taken whole
+ * @param bool   $read   ws_keeper_reading()
+ * @return array[] key (as it is compared), weight, said (as it stands)
+ */
+function ws_keeper_own_words_of($text, $quotes, &$read)
+{
+    $closing = array('“' => array('”'), '„' => array('“', '”'), '«' => array('»'), '»' => array('«'), '‘' => array('’'), '‚' => array('‘', '’'), '‹' => array('›'), '›' => array('‹'),
+        '「' => array('」'), '『' => array('』'), '"' => array('"'), "'" => array("'"), '”' => array('”'), '’' => array('’'));
+    // These open at the start of a word alone; the others open wherever they stand.
+    $either = array('»', '›', '"', "'", '”', '’');
+    // These shut wherever they stand.
+    $shut = array('”', '»', '›', '」', '』');
+    $words = array();
+    $inside = 0;
+    $gap = array('key' => '', 'weight' => 0, 'said' => '');
+
+    foreach (ws_keeper_own_words_paragraphs($text, $read) as $paragraph) {
+        $signs = ws_keeper_reading('all', '/[\p{L}\p{N}\p{M}]++(?:(?:(?<=\p{N})[.,](?=\p{N})|[\'’ʼ`´](?=\p{L}))[\p{L}\p{N}\p{M}]++)*+|[\x02\x03“”„«»‘’‚‹›「」『』"\']/u', $paragraph, $read, PREG_OFFSET_CAPTURE);
+        $shuts = array();
+        $of = array();
+
+        foreach ($signs as $n => $sign) {
+            list($said, $at) = $sign[0];
+            $of[$n] = isset($closing[$said]) || in_array($said, array("\x02", "\x03", '」', '』'), true);
+            $after = $signs[$n + 1][0] ?? array('', -1);
+            $space = ($at === 0) || (strpos(" \t\n", $paragraph[$at - 1]) !== false) || (substr($paragraph, max(0, $at - 2), 2) === "\u{00A0}");
+
+            // One that may open too shuts nothing after a space or right before a letter.
+            if ($of[$n] && (in_array($said, $shut, true) || (!$space && (($after[1] !== $at + strlen($said)) || isset($closing[$after[0]]) || in_array($after[0], $shut, true))))) {
+                $shuts[$said][] = $n;
+            }
+        }
+
+        $until = -1;
+        // How many places of each mark are behind: none is looked at twice.
+        $behind = array();
+
+        foreach ($signs as $n => $sign) {
+            list($said, $at) = $sign[0];
+
+            if (!$of[$n]) {
+                if (!$quotes || (($inside === 0) && ($n > $until))) {
+                    foreach (ws_keeper_own_words_split($said, $read) as $word) {
+                        $words[] = $word;
+                    }
+                }
+
+                continue;
+            }
+
+            if (($said === "\x02") || ($said === "\x03")) {
+                $inside = max(0, $inside + (($said === "\x02") ? 1 : -1));
+                $words[] = $gap;
+                continue;
+            }
+
+            if (!$quotes || ($n <= $until) || ($inside > 0) || !isset($closing[$said])) {
+                continue;
+            }
+
+            $next = substr($paragraph, $at + strlen($said), 2);
+            $before = $signs[$n - 1][0] ?? array('', 0);
+
+            if (in_array($said, $either, true) && (($next === '') || (strpos(" \t\n", $next[0]) !== false) || ($next === "\u{00A0}") || (($n > 0) && !$of[$n - 1] && ($before[1] + strlen($before[0]) === $at)))) {
+                continue;
+            }
+
+            foreach ($closing[$said] as $end) {
+                $behind += array($end => 0);
+
+                while (isset($shuts[$end][$behind[$end]]) && ($shuts[$end][$behind[$end]] <= $n)) {
+                    $behind[$end]++;
+                }
+
+                $found = $shuts[$end][$behind[$end]] ?? 0;
+                $until = (($found > 0) && (($until <= $n) || ($found < $until))) ? $found : $until;
+            }
+
+            if ($until > $n) {
+                $words[] = $gap;
+            }
+        }
+    }
+
+    return $words;
+}
+
+/**
+ * One word; of a language written without spaces each letter. Pure.
+ *
+ * @param string $said
+ * @param bool   $read ws_keeper_reading()
+ * @return array[] key, weight, said
+ */
+function ws_keeper_own_words_split($said, &$read)
+{
+    $weight = WS_KEEPER_OWN_WORDS_WEIGHT;
+
+    // Every letter of these has three bytes.
+    if ((strlen($said) < 3) || !ws_keeper_reading('match', '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]/u', $said, $read)) {
+        return array(array('key' => ws_keeper_own_words_fold($said), 'weight' => $weight['word'], 'said' => $said));
+    }
+
+    $out = array();
+
+    foreach (ws_keeper_reading('all', '/([\p{Han}\p{Hiragana}\p{Katakana}])|([\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}])|[^\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]++/u', $said, $read) as $one) {
+        $out[] = array('key' => ws_keeper_own_words_fold($one[0]), 'weight' => $weight[isset($one[2]) ? 'thai' : (isset($one[1]) ? 'han' : 'word')], 'said' => $one[0]);
+    }
+
+    return $out;
+}
+
+/**
+ * Where a run of WS_KEEPER_OWN_WORDS words begins, and how many of the list it
+ * takes: the shortest that weighs enough. Each place is looked at once. Pure.
+ *
+ * @param array[] $words ws_keeper_own_words_of()
+ * @return array at => array(the words as one key, how many)
+ */
+function ws_keeper_own_words_windows($words)
+{
+    $needs = WS_KEEPER_OWN_WORDS * WS_KEEPER_OWN_WORDS_WEIGHT['word'];
+    $keys = array_column($words, 'key');
+    $out = array();
+    $end = 0;
+    $weighs = 0;
+
+    foreach ($words as $at => $word) {
+        while (($weighs < $needs) && isset($words[$end]) && ($words[$end]['weight'] > 0)) {
+            $weighs += $words[$end++]['weight'];
+        }
+
+        if ($weighs >= $needs) {
+            $out[$at] = array(implode("\n", array_slice($keys, $at, $end - $at)), $end - $at);
+        }
+
+        if ($end <= $at) {
+            // A gap: the next run begins after it.
+            $end = $at + 1;
+            $weighs = 0;
+        } else {
+            $weighs -= $word['weight'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The runs of WS_KEEPER_OWN_WORDS words or more that an article has in common
+ * with its sources, outside its quotations, the longest first. What stood
+ * there before counts for nothing. Pure.
+ *
+ * @param string[] $texts   the article's, one after the other: a run goes over them
+ * @param string[] $sources each by itself
+ * @param string[] $before  what stood there before this was written
+ * @param bool     $read    set to false where a text could not be read to its end
+ * @return array[] words (how many), text (as it stands in the article)
+ */
+function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = true)
+{
+    $of = function ($texts, $quotes) use (&$read) {
+        return ws_keeper_own_words_of(implode("\n\n", $texts), $quotes, $read);
+    };
+    $known = array();
+
+    foreach (array_unique($sources) as $source) {
+        // A source is read as plain text: it was told so.
+        foreach (ws_keeper_own_words_windows($of(array(str_replace('<', ' ', $source)), false)) as $window) {
+            $known[$window[0]] = true;
+        }
+    }
+
+    if (!$known) {
+        return array();
+    }
+
+    foreach ($before ? ws_keeper_own_words_windows($of($before, true)) : array() as $window) {
+        unset($known[$window[0]]);
+    }
+
+    $words = $of($texts, true);
+    $runs = array();
+    $from = null;
+    $last = $to = 0;
+
+    foreach (ws_keeper_own_words_windows($words) + array(count($words) => null) as $at => $window) {
+        $holds = $window && isset($known[$window[0]]);
+
+        if (($from !== null) && (!$holds || ($at !== $last + 1))) {
+            $run = array_slice($words, $from, $to - $from);
+            $count = (int) floor(array_sum(array_column($run, 'weight')) / WS_KEEPER_OWN_WORDS_WEIGHT['word']);
+            $text = '';
+
+            foreach ($run as $n => $word) {
+                $text .= ((($n > 0) && ($word['weight'] + $run[$n - 1]['weight'] === 2 * WS_KEEPER_OWN_WORDS_WEIGHT['word'])) ? ' ' : '') . $word['said'];
+            }
+
+            $runs[] = array('words' => $count, 'text' => $text);
+            $from = null;
+        }
+
+        if ($holds) {
+            $from = ($from === null) ? $at : $from;
+            $to = $at + $window[1];
+            $last = $at;
+        }
+    }
+
+    usort($runs, function ($one, $other) {
+        return $other['words'] - $one['words'];
+    });
+
+    return $runs;
+}
+
+/**
+ * What of its sources a writer was shown, word for word: the quotes, and the
+ * descriptions of their pictures. The whole sentence of a quote is not shown,
+ * but the fact beside it may say more of it than the quote does, so it is
+ * compared with too. Pure.
+ *
+ * @param array[] $configs of the jobs that wrote it
+ * @return string[]
+ */
+function ws_keeper_own_words_sources($configs)
+{
+    $out = array();
+
+    foreach ($configs as $config) {
+        foreach ((array) ($config['read_facts'] ?? array()) as $fact) {
+            $out[] = (string) ($fact['quote'] ?? '');
+
+            // A line for each place it stands at.
+            foreach (explode("\n", (string) ($fact['sentence'] ?? '')) as $sentence) {
+                $out[] = $sentence;
+            }
+        }
+
+        foreach ((array) ($config['source_pictures'] ?? array()) as $picture) {
+            $out[] = (string) ($picture['alt'] ?? '');
+        }
+    }
+
+    return array_values(array_unique(array_filter($out, 'strlen')));
+}
+
+/**
+ * The texts of a change's values, each by itself. Pure.
+ *
+ * @param mixed $values
+ * @param bool  $read   ws_keeper_change_texts()
+ * @return string[]
+ */
+function ws_keeper_own_words_texts($values, &$read)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
+    $out = array();
+
+    foreach ((array) $values as $name => $value) {
+        $list = is_string($value) && (strpos('[{', substr(ltrim($value), 0, 1) ?: ' ') !== false) ? json_decode($value, true) : $value;
+        $out = array_merge($out, is_array($list) ? ws_keeper_own_words_texts($list, $read) : array(ws_keeper_change_texts(array($name => $value), $read)));
+    }
+
+    return array_values(array_filter($out, 'strlen'));
+}
+
+/**
+ * Does a kind of change write the words of an article or a page? Pure.
+ *
+ * @param string $type
+ * @return string form | page | '' for none
+ */
+function ws_keeper_own_words_kind($type)
+{
+    $kinds = array('record_new' => 'form', 'form' => 'form', 'submission' => 'form', 'page_new' => 'page', 'page' => 'page', 'page_text' => 'page', 'page_publish' => 'page');
+
+    return $kinds[(string) $type] ?? '';
+}
+
+/**
+ * The texts of an article or a page as they stand on the site.
+ *
+ * @param string $kind form | page
+ * @param int    $id
+ * @return array|null null where there is none to read
+ */
+function ws_keeper_own_words_stored($kind, $id)
+{
+    if ($kind === 'form') {
+        return array_column((array) db_items("SELECT data FROM form_data WHERE form_id = '" . (int) $id . "' ORDER BY id"), 'data') ?: null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_text.php');
+    ws_assist_pt_load();
+    $row = db_item("SELECT page_title, page_meta_description FROM page WHERE page_id = '" . (int) $id . "'");
+    $page = $row ? pg_design_ai_page((int) $id) : null;
+
+    return $page ? array_merge(array_values($row), array_values(ws_assist_pt_words(pg_design_ai_tree($page['tree_json'])))) : null;
+}
+
+/**
+ * Lays a change of a run that read sources beside them: a publication with all
+ * that goes on the site by it and the sources of every job that wrote it, any
+ * other with what it writes and the run's own.
+ *
+ * @param array $job
+ * @param array $change ws_ai_changes row
+ * @return array[]|null ws_keeper_own_words_runs(); null where it could not be measured
+ */
+function ws_keeper_own_words_found($job, $change)
+{
+    $kind = ws_keeper_own_words_kind($change['record_type']);
+
+    if ($kind === '') {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    $puts = (ws_keeper_held_act($change) === 'publish');
+    $configs = $puts ? array_column(ws_keeper_facts_jobs($job, array($change)), 'config') : array(json_decode((string) $job['config'], true));
+    $sources = ws_keeper_own_words_sources($configs);
+
+    foreach ($configs as $config) {
+        // Facts that were too many to be kept are not there to compare with.
+        if (!is_array($config) || !empty($config['read_facts_long'])) {
+            return null;
+        }
+    }
+
+    if (!$sources) {
+        return array();
+    }
+
+    $read = true;
+    $fields = json_decode((string) $change['fields'], true);
+    $before = ws_keeper_own_words_texts(array_column((array) $fields, 'from', 'name'), $read);
+    $texts = is_array($fields) ? ws_keeper_own_words_texts(array_column($fields, 'to', 'name'), $read) : null;
+
+    if ($puts) {
+        // What stays of the text that is there, and what comes with this change.
+        $stored = ws_keeper_own_words_stored($kind, (int) $change['record_id']);
+        $texts = (($stored === null) || ($texts === null)) ? null : array_merge(array_diff($stored, $before), $texts);
+        $before = array();
+    }
+
+    $runs = ($texts === null) ? null : ws_keeper_own_words_runs($texts, $sources, $before, $read);
+
+    return $read ? $runs : null;
+}
+
+/**
+ * Why a change waits for a person by its words (from ws_keeper_held_why()). A
+ * new record or page is a draft, so it is written and says so on its card
+ * (ws_keeper_own_words_told()).
+ *
+ * @param array $job
+ * @param array $change ws_ai_changes row
+ * @return string '' | own_words | own_words_unread (they could not be measured)
+ */
+function ws_keeper_own_words_why($job, $change)
+{
+    $runs = ((string) $change['action'] === 'create') ? array() : ws_keeper_own_words_found($job, $change);
+
+    return ($runs === null) ? 'own_words_unread' : ($runs ? 'own_words' : '');
+}
+
+/**
+ * The longest run as a card names it. Pure but for lang().
+ *
+ * @param array[] $runs ws_keeper_own_words_runs()
+ * @return string
+ */
+function ws_keeper_own_words_named($runs)
+{
+    $text = $runs ? $runs[0]['text'] : '';
+
+    return ($text === '') ? '' : ' “' . mb_substr($text, 0, 60) . ((mb_strlen($text) > 60) ? '…' : '') . '”';
+}
+
+/**
+ * Says on the card of a change that was not held by its words, a draft or one
+ * that waits for another reason, that they stand in a source.
+ *
+ * @param array  $job
+ * @param array  $change ws_ai_changes row
+ * @param string $why    ws_keeper_apply_why()
+ * @param int    $item
+ */
+function ws_keeper_own_words_told($job, $change, $why, $item)
+{
+    // Asked again once the second check has answered; a publication has a reason of its own.
+    if (in_array($why, array('own_words', 'own_words_unread', 'second_waits'), true) || (ws_keeper_own_words_kind($change['record_type']) === '')) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
+    $runs = (ws_keeper_held_act($change) === 'publish') ? array() : ws_keeper_own_words_found($job, $change);
+
+    if ($runs === array()) {
+        return;
+    }
+
+    $code = ($runs === null) ? 'own_words_unread' : 'own_words';
+    $said = ws_keeper_why_said($code) . ws_keeper_own_words_named((array) $runs);
+    $row = db_item("SELECT status, error FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+    $had = (string) ($row['error'] ?? '');
+
+    if (!$row || !in_array($row['status'], array('pending', 'applied'), true) || (strpos($had, ws_keeper_why_said($code)) !== false)) {
+        return;
+    }
+
+    // Both reasons are told; the card has room for 250 letters.
+    db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = ?", array(mb_substr($said . (($had === '') ? '' : ' ' . $had), 0, 250), (int) $change['id'], (string) $row['status']));
+    ws_message_touch((int) $change['message_id']);
+    ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'],
+        'error' => mb_substr($said, 0, 255), 'why' => ($row['status'] === 'applied') ? 'draft' : 'keeper_' . $code, 'own_words' => (int) ($runs[0]['words'] ?? 0)), $item);
+}
+
+/**
+ * Has a run room to write an article once more: three turns, the last of which
+ * has no tools, and the tokens of two?
+ *
+ * @param array $job
+ * @param array $state
+ * @return bool
+ */
+function ws_keeper_own_words_room($job, $state)
+{
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id DESC LIMIT 1");
+
+    if (!$row) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $steps = (int) $row['ai_steps'];
+    $spent = (int) ($row['tokens_in'] ?? 0) + (int) ($row['tokens_out'] ?? 0);
+
+    return (ws_ai_request_turns($row, $state) - $steps >= 3) && (ws_keeper_run_left($job, time()) > 2 * $spent / max(1, $steps));
+}
+
+/**
+ * Sends an article back to its writer where it has a run of its source's words
+ * (from ws_keeper_call_refused(), once nothing else refused it): once in a job
+ * for its new article, and once for each record. Without room to write it
+ * again the call goes on, and what it proposes waits for a person.
+ *
+ * @param array  $job
+ * @param array  $state
+ * @param string $name the tool
+ * @param array  $args
+ * @return string what the writer is told, '' where the call goes on
+ */
+function ws_keeper_own_words_refused($job, $state, $name, $args)
+{
+    $type = strtolower(trim(is_scalar($args['type'] ?? null) ? (string) $args['type'] : ''));
+
+    if (($name !== 'propose_change') || (empty($args['chain']) && (ws_keeper_own_words_kind($type) === ''))) {
+        return '';
+    }
+
+    // Read anew: what it read since the turn began is a source too.
+    $job = ws_assist_job((int) ($job['id'] ?? 0));
+    $config = $job ? (json_decode((string) $job['config'], true) ?: array()) : array();
+    $sources = ws_keeper_own_words_sources(array($config));
+
+    if (!$sources) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+    $changes = !empty($args['chain']) ? ws_ai_chain_steps($args['chain']) : array(array('type' => $type, 'id' => $args['id'] ?? 0, 'fields' => (array) ws_ai_fields_sent($args)));
+
+    foreach ($changes as $change) {
+        $kind = ws_keeper_own_words_kind($change['type']);
+        $id = (int) (is_scalar($change['id'] ?? 0) ? ($change['id'] ?? 0) : 0);
+        $key = ($id > 0) ? $kind . ':' . $id : 'new';
+        $read = true;
+
+        if (($kind === '') || in_array($key, (array) ($config['own_words_back'] ?? array()), true)) {
+            continue;
+        }
+
+        $texts = ws_keeper_own_words_texts($change['fields'], $read);
+        $runs = ws_keeper_own_words_runs($texts, $sources, array(), $read);
+
+        // What the record holds already is read only where it may matter.
+        if ($runs && ($id > 0)) {
+            $runs = ws_keeper_own_words_runs($texts, $sources, ws_keeper_own_words_texts(ws_keeper_own_words_stored($kind, $id), $read), $read);
+        }
+
+        if (!$runs || !ws_keeper_own_words_room($job, $state)) {
+            continue;
+        }
+
+        // Kept before it is told: a mark that was not written would send it back again.
+        $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($key) {
+            $config['own_words_back'][] = $key;
+
+            return $config;
+        });
+
+        if (!$kept) {
+            continue;
+        }
+
+        ws_assist_log((int) $job['id'], 'refused', array('why' => 'own_words', 'record_type' => (string) $change['type'], 'record_id' => $id, 'words' => $runs[0]['words']));
+
+        return 'Refused, nothing was proposed: these words stand in a source just so, one after the other, outside quotation marks: ' . implode(' ', array_map(function ($run) {
+            return '"' . str_replace('"', '', mb_substr($run['text'], 0, 400)) . '"';
+        }, array_slice($runs, 0, 8))) . '. Write these sentences in your own words, or put the source\'s words in quotation marks and name the source beside them. Change nothing else, and propose it again whole. It is sent back for this once; after that it waits for a person.';
+    }
+
+    return '';
+}

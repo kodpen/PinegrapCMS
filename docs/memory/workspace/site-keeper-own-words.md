@@ -1,0 +1,32 @@
+---
+name: site-keeper-own-words
+description: Site keeper: an article with 15 words in a row of its source outside quotation marks goes back once, then waits for a person; what counts as a word and a quotation
+---
+
+## Why is it measured?
+- In a count with a real model 26 of 26 articles shared 12 words or more in a row with their source, 13 shared 20 or more, the longest run was 34.
+- Measured by the site, without a model: `site_keeper_own_words.php`, `WS_KEEPER_OWN_WORDS` = 15.
+
+## What is compared?
+- The article (every text field, one after the other) with the quotes of `read_facts`, the source's whole sentence kept beside each, and the descriptions of its pictures from 25 letters on (`source_pictures`, `alt`).
+- Not with the fact or the title: those are the reading model's own words.
+- Letter case, punctuation, tags, entities, line breaks and paragraphs count for nothing; I, ı, İ and i are one letter. Another figure is another word. A long official name or a list of names counts like any other words.
+- Chinese and Japanese are written without spaces: 25 letters stand for 15 words, 50 for Thai, Lao, Khmer and Burmese (`WS_KEEPER_OWN_WORDS_WEIGHT`).
+- Only what the run writes: a run that stood in the record before is left out.
+
+## What is a quotation?
+- A closed `<blockquote>` or `<q>`, or the text between two marks of one kind within one paragraph, in the marks of every language pack. A mark that is not closed there takes nothing out.
+- It is left out whether or not it names its source: the site cannot tell a name reliably. The writer is told to name it.
+
+## What happens at 15 words or more?
+- The writer's note says the rule in one sentence (`ws_keeper_source_short()`), on both ways: news, and the run that researches.
+- `ws_keeper_call_refused()` sends the proposal back with the passages named: once in a job for what is new, once for each record that exists (`own_words_back` in the job's config). It needs three turns and the tokens of two; without them nothing is sent back.
+- A publication that still has such a run waits for a person (`own_words`), asked before the second check is paid for. It is laid beside the sources of every job that wrote the text. What could not be measured waits too (`own_words_unread`).
+- A draft is written, and its card says it (`ws_keeper_own_words_told()`).
+
+## How is it counted in a run?
+- `ws_assist_log` lines: `refused` with why `own_words` and `words` (sent back); `not_applied` with why `keeper_own_words` and `own_words` (held), or why `draft` (written, said on its card).
+- Tokens of a run: `SELECT assist_job_id, SUM(tokens_in + tokens_out) FROM ws_ai_requests GROUP BY assist_job_id`.
+
+Tests: `tests/site_keeper_own_words_test.php`.
+Related: `site-keeper-short-source.md`, `site-keeper-second-door.md`, `site-keeper-second-facts.md`.

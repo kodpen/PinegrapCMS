@@ -509,8 +509,10 @@ function ws_keeper_source_chat($job, $most = 4000)
  */
 function ws_keeper_source_short()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+
     return 'A short source makes a short article: of two or three facts write two or three sentences, and never fill it up. No sentence explains, sums up or judges what the facts themselves do not.'
-        . ' Never tell the readers that a source does not say something: leave the matter out.';
+        . ' Never tell the readers that a source does not say something: leave the matter out.' . ws_keeper_own_words_rule();
 }
 
 /**

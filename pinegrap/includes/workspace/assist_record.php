@@ -370,6 +370,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: a person turned down its proposal on this subject'), 'detail' => array());
             }
 
+            // Its source's own words (site_keeper_own_words.php).
+            if ((string) ($values['why'] ?? '') === 'own_words') {
+                return array('text' => lang('Sent back once: it repeated a source word for word'), 'detail' => array(lang(array('string' => '{var:1} words in a row', 'vars' => (int) ($values['words'] ?? 0)))));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
             if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(

@@ -2806,6 +2806,7 @@
     "Sent as they are written": "Yazıldığı gibi gönderilecekler",
     "Sent as {var:1}, once a day. It is changed under {var:2}.": "Günde bir kez gönderiliyor ({var:1}). {var:2} altında değiştirilir.",
     "Sent back": "Geri gönderildi",
+    "Sent back once: it repeated a source word for word": "Bir kez geri gönderildi: bir kaynağı kelimesi kelimesine tekrarladı",
     "Sent back to Legacy": "Legacy'ye geri gönderildi",
     "Sent back to committee": "Komisyona geri gönderildi",
     "Sent before a confirmed booking starts, at the reminder hours of the booking settings.": "Onaylı bir randevu başlamadan önce, randevu ayarlarındaki hatırlatma saatlerinde gönderilir.",
