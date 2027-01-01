@@ -28,7 +28,11 @@ module: preorder, pick_waves, units_to_send, stock_count_held
 | 1 in 20 | 283 / 239 | 0.2 / 2.1 | 4,774 / – | 6,542 / 6,795 | 5,903 / 6,855 |
 | 19 in 20 | 306 / 236 | 0.2 / 21 | 5,116 / – | 7,316 / 8,044 | 6,987 / 7,735 |
 
-- The held units of one product: unchanged (5 ms; 1.3 s for a product with 122,000 lines). Making the index took 1.4 s.
+- The wider window costs about 2 s on that read when nearly every address has a day.
+- The held units of one product: unchanged (5 ms; 1.3 s for a product with 122,000 lines). Asking first there took one from 4 to 465 ms, so those readers do not ask.
+
+## Why has `ship_tos.arrival_date` no index?
+- Measured and not added (2027-01-01, #24210): it saves the question alone, 0.2 to 0.4 s of a read of 5 to 8 s at a million orders; the wider window costs the same with it. Not to be proposed again on these figures.
 
 Tests: `tests/arrival_date_waiting_test.php`.
 
