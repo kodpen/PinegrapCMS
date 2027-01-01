@@ -16,7 +16,7 @@ module: pack
 - The slip holds no price, total or link into the order for anybody. The delivery address and phone stay: they are the parcel's.
 
 ## What does the slip of a box closed short say?
-- "Missing from this parcel: Strawberries × 1" in a box above the lines (`pg_pack_slip_missing()`, #20422); the lines keep the units still to send. Before, the customer read two and found one. Gone once the pack is finished or the missing units are refunded.
+- "Missing from this parcel: Strawberries × 1" in a box above the lines (`pg_pack_slip_missing()`, #20422); the lines keep the units still to send. Before, the customer read two and found one. Gone once the pack is finished or the missing units are refunded. Two sizes of one name carry their code, "Work shirt (SHIRT-M) × 1" (`pg_pack_names_apart()`), on the order screen's "Missing" and the pick list's "not picked" too, also when only one size is missing.
 
 ## What does it say of goods not in the shop yet?
 - The quantity is what goes into this parcel (36 of 60), a line with nothing in it stands with 0, and "Not in this parcel: …" names the rest (`pick-pack-line-state.md`). The slip of a further parcel lists that parcel alone (`pg_pack_slip_parcel()`, `pick-pack-parcels.md`).
