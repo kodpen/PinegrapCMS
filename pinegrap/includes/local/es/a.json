@@ -9330,6 +9330,7 @@
     "Application received": "Solicitud recibida",
     "Application rejected": "Aplicación rechazada",
     "Application reviewers": "Evaluadores de solicitudes",
+    "Application still being judged": "Solicitud aún en evaluación",
     "Application {var:1}": "Solicitud {var:1}",
     "Application: {app} · Permission: {perm}": "Aplicación: {app} · Permiso: {perm}",
     "Application: {var:1}": "Aplicación: {var:1}",

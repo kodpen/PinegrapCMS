@@ -4081,6 +4081,7 @@
     "Commission ({var:1}) was set to {var:2} through the API by the application {var:3} (key {var:4}).": "Die Provision ({var:1}) wurde von der Anwendung {var:3} (Schlüssel {var:4}) über die API auf {var:2} gesetzt.",
     "Commission Rate": "Provisionssatz",
     "Commission Rate Limit": "Provisionssatz-Grenze",
+    "Commission not paid yet or still earned": "Provision noch nicht bezahlt oder noch laufend",
     "Commission {var:1} %": "Provision {var:1} %",
     "Commissionable": "Provisionsfähig",
     "Commissions": "Provisionen",

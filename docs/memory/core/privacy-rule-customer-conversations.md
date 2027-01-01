@@ -7,7 +7,7 @@ module: privacy_mail_conversations
 ## What does the rule pick?
 - `conversations` in `pg_privacy_rules_catalogue()`: every mailbox's conversations of the ticked kinds (`kinds` in the rule's setting: `mail`, `sms`, `whatsapp`; none ticked at first, on with none ticked is refused), whose last message, theirs or ours, is older than the period (2 years, 1-20).
 - The kind is the mailbox's transport; of a removed mailbox no number is e-mail, a Meta id (`wamid.`) WhatsApp, else SMS (`pg_privacy_mail_conversation_kind_sql()`).
-- Left alone whole: a conversation with an answer queued or scheduled, or a draft written inside the period.
+- Left alone whole: a conversation with an answer queued or scheduled, a draft written inside the period, or a reminder or plan dated in it or ahead.
 - Another tick loses the yes, as another period does.
 
 ## What goes?
