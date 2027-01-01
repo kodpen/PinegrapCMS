@@ -50,7 +50,13 @@ function ws_order_refund_plan($order, $facts, $values)
     }
 
     if ($facts['left'] <= 0) {
-        return $no((($facts['paid_back'] ?? 0) > 0) ? pg_order_refund_paid_back_text($order, $facts) : lang('There is nothing left to refund on this order.'));
+        if (($facts['paid_back'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
+            return $no(pg_order_refund_paid_back_text($order, $facts));
+        }
+
+        return $no(lang('There is nothing left to refund on this order.'));
     }
 
     if ($facts['by_lines'] && isset($values['amount']) && ((int) $values['amount'] !== $facts['cents'])) {
@@ -150,7 +156,11 @@ function ws_order_refund_warning($viewer, $read, $values)
 
     $id = (int) $read['state']['order']['id'];
     $texts = array(lang(array('string' => '{var:1} is sent back through {var:2}, which took the payment.', 'vars' => array(ws_order_money_out($read['state']['order'], $read['facts']['cents']), $read['facts']['service']))));
-    $texts[] = ($read['facts']['paid_back'] > 0) ? pg_order_refund_paid_back_text($read['state']['order'], $read['facts'], false) : '';
+
+    if ($read['facts']['paid_back'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+        $texts[] = pg_order_refund_paid_back_text($read['state']['order'], $read['facts'], false);
+    }
 
     if ($read['facts']['whole']) {
         $texts[] = $read['facts']['cards']
