@@ -18,6 +18,9 @@ description: The Site keeper's plan asked of an application agent over its queue
 - An answer that cannot be read is a 422 and leaves the question open, so the agent can correct it.
 - The newest question alone counts. A new one cancels the one that waits; after a day it lapses. An answer to either is 409 `closed` and writes nothing.
 
+## What happens when the server ends the process in the middle of the agent's answer?
+- The close of the question, a keeper made for it and the proposal are written in one transaction, so a cut leaves the question open and nothing written; the same answer can be sent again.
+
 ## What does the person see?
 - The third step waits and looks every 15 seconds; the page can be left. "Back" opens the duties as they were asked. A question that failed or lapsed says why on the step "Duties".
 
