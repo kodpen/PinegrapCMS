@@ -48,3 +48,30 @@ function test_order_sent_again_is_asked_before_the_checkout()
 		pg_assert_true($asked < strpos($source, 'submit_order(\'' . str_replace('_', ' ', $screen) . '\')'), $screen . ' asks first');
 	}
 }
+
+// PayTR's message, or Stripe's, completes the order while its buyer is away.
+function test_order_sent_again_paid_while_away_is_the_visits_order()
+{
+	$session = $_SESSION ?? null;
+	$ask = function ($status, $mine) {
+		$_SESSION = array('ecommerce' => array());
+		$forgotten = array();
+		$kept = pg_order_paid_while_away(array('id' => '42', 'status' => $status), array(
+			'mine'   => function ($order_id) use ($mine) { return $mine && ($order_id === 42); },
+			'forget' => function ($form) use (&$forgotten) { $forgotten[] = $form; },
+		));
+
+		return array($kept, $_SESSION['ecommerce']['completed_order_id'] ?? null, $forgotten);
+	};
+
+	pg_assert_same(array(true, 42, array('order_preview', 'express_order')), $ask('complete', true));
+	pg_assert_same(array(true, 42, array('order_preview', 'express_order')), $ask('exported', true));
+	pg_assert_same(array(false, null, array()), $ask('complete', false), 'an order somebody else paid');
+	pg_assert_same(array(false, null, array()), $ask('cancelled', true));
+	$_SESSION = $session;
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+	$let_go = (int) strpos($source, "if (!\$order or \$order['status'] != 'incomplete') {");
+	$kept = strpos($source, 'pg_order_paid_while_away($order);', $let_go);
+	pg_assert_true(($let_go > 0) && ($kept !== false) && ($kept < strpos($source, "unset(\$_SESSION['ecommerce']['order_id']);", $let_go)), 'where init.php lets go of it');
+}

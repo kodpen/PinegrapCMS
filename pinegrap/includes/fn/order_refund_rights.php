@@ -567,7 +567,7 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities, $reco
 
     foreach ($folders as $folder => $plan) {
         $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder . "'");
-        $texts[] = ($plan['action'] === 'delete')
+        $texts[] = (($plan['action'] === 'delete') || ($plan['expiration_date'] < date('Y-m-d')))
             ? lang(array('string' => 'Access to the folder {var:1} ends now.', 'vars' => array($name)))
             : lang(array('string' => 'Access to the folder {var:1} ends on {var:2}, {var:3} day(s) earlier.',
                 'vars' => array($name, prepare_form_data_for_output($plan['expiration_date'], 'date'), pg_order_refund_days_between($plan['expiration_date'], $plan['end']))));

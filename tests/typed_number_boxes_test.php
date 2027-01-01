@@ -244,7 +244,7 @@ function test_order_refund_amount_keeps_the_comma_typed()
 	pg_assert_same(1234.56, (float) pg_normalize_amount('1.234,56'));
 	pg_assert_false(is_numeric(pg_normalize_amount('5 lira')), 'words are no amount');
 
-	pg_assert_contains("'cents'           => (!\$refund_by_lines && is_numeric(\$typed_refund_amount)) ? (int) round((float) \$typed_refund_amount * 100) : null", $source, 'an unreadable amount is handed on as none');
+	pg_assert_contains("'cents'           => (\$refund_typed_counts && is_numeric(\$typed_refund_amount)) ? (int) round((float) \$typed_refund_amount * 100) : null", $source, 'an unreadable amount is handed on as none');
 	$plan = pg_test_function_source('pg_order_refund_plan');
 	$refusal = strpos($plan, "elseif (!isset(\$ask['cents'])) {");
 	pg_assert_true($refusal !== false, 'and refused');

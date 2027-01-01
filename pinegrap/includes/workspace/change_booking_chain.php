@@ -80,9 +80,11 @@ function ws_booking_link_write($record)
  * @param string $action
  * @param int    $booking_id 0 for a booking the change makes
  * @param array  $values     the change's fields
+ * @param array  $viewer     who reads it: the order is named to those who may
+ *                           read it
  * @return string plain text
  */
-function ws_booking_chain_warning($action, $booking_id, $values)
+function ws_booking_chain_warning($action, $booking_id, $values, $viewer = array())
 {
     if ((string) $action === 'email') {
         return lang('The customer gets the confirmation e-mail with the link again.') . ' ' . lang('An e-mail that was sent is not taken back.');
@@ -96,7 +98,13 @@ function ws_booking_chain_warning($action, $booking_id, $values)
 
     $order = ws_booking_chain_order($action, $booking_id, $values);
 
-    return trim(pg_booking_message_ahead_text($ways) . ' ' . (($order !== null) ? pg_booking_cancel_order_ahead_text($order) : ''));
+    if ($order === null) {
+        return pg_booking_message_ahead_text($ways);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+
+    return trim(pg_booking_message_ahead_text($ways) . ' ' . pg_booking_cancel_order_ahead_text($order, ws_change_warning_names($viewer, 'order', $order['order_id'])));
 }
 
 /**

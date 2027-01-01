@@ -32,6 +32,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/gift_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/commissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
@@ -174,4 +177,56 @@ function test_api_record_numbers_every_return_is_numbered()
 	}
 
 	pg_assert_contains('api_rows_numbered(', pg_test_function_source('ws_record_site_return_read'));
+}
+
+// The deposit's state, its payment and what went back are the booking's own.
+function test_api_record_numbers_booking()
+{
+	$row = array('id' => '12', 'service_id' => '3', 'staff_id' => '5', 'user_id' => '0', 'name' => 'Ada', 'email' => '', 'phone' => '', 'notes' => '',
+		'start_at' => '1793440800', 'end_at' => '1793442600', 'status' => 'confirmed', 'source' => 'site', 'hold_until' => '0', 'created_at' => '1793000000', 'updated_at' => '1793000100',
+		'order_id' => '1015', 'order_number' => '1729', 'paid_at' => '1793440000', 'deposit_back' => array('state' => 'partly', 'back' => 2500));
+	$present = function () use ($row) { return api_booking_present($row, array(), array()); };
+
+	$told = api_record_numbers_test_as(array('bookings:read', 'orders:read'), $present);
+	$untold = api_record_numbers_test_as(array('bookings:read'), $present);
+
+	pg_assert_same('1729', $told['order_number']);
+	pg_assert_same(null, $untold['order_number'], 'bookings:read alone');
+	pg_assert_same(1015, $untold['order_id']);
+	pg_assert_same(array('partly_refunded', 2500, true), array($untold['deposit_state'], $untold['deposit_refunded'], $untold['paid_at'] !== null), 'the deposit is told');
+	unset($told['order_number'], $untold['order_number']);
+	pg_assert_same($told, $untold, 'nothing else differs');
+}
+
+function test_api_record_numbers_commission_and_its_profile()
+{
+	$row = array('id' => '12', 'reference_code' => 'K7Q2M9', 'affiliate_code' => 'ayse', 'order_id' => '1015', 'order_number' => '1729', 'exchanged_order_number' => '1688',
+		'amount' => '1250', 'status' => 'payable', 'recurring_commission_profile_id' => '0', 'order_item_id' => '9001', 'enabled' => '1', 'start_date' => '2026-03-15',
+		'period' => 'monthly', 'number_of_commissions' => '0', 'product_name' => 'Hosting', 'product_short_description' => '', 'affiliate_contact_id' => null, 'affiliate_name' => null,
+		'created_username' => null, 'created_timestamp' => '1760000000', 'last_modified_username' => null, 'last_modified_timestamp' => '1760086400');
+
+	foreach (array('api_commission_present' => array('order_number' => '1729', 'exchange_for_order_number' => '1688'), 'api_commission_recurring_profile_present' => array('order_number' => '1729')) as $present => $numbers) {
+		$do = function () use ($present, $row) { return $present($row); };
+		$told = api_record_numbers_test_as(array('commissions:read', 'orders:read'), $do);
+		$untold = api_record_numbers_test_as(array('commissions:read'), $do);
+
+		pg_assert_same($numbers, array_intersect_key($told, $numbers), $present);
+		pg_assert_same(array_fill_keys(array_keys($numbers), null), array_intersect_key($untold, $numbers), $present . ' with commissions:read alone');
+		pg_assert_same(1015, $untold['order_id']);
+		pg_assert_same(array_diff_key($told, $numbers), array_diff_key($untold, $numbers), 'nothing else differs');
+	}
+}
+
+function test_api_record_numbers_event_reservation()
+{
+	$row = array('id' => '31', 'order_id' => '1015', 'order_number' => '1729', 'status' => 'complete', 'recurrence_number' => '0', 'quantity' => '1', 'order_date' => '1760000000');
+	$present = function () use ($row) { return api_calendar_reservation_present($row, false); };
+
+	$told = api_record_numbers_test_as(array('calendars:read', 'orders:read'), $present);
+	$untold = api_record_numbers_test_as(array('calendars:read'), $present);
+
+	pg_assert_same(1729, $told['order_number'], 'a whole number, as declared');
+	pg_assert_same(null, $untold['order_number'], 'calendars:read alone');
+	pg_assert_same(1015, $untold['order_id']);
+	pg_assert_same(null, api_record_numbers_test_as(array('orders:read'), function () use ($row) { return api_calendar_reservation_present(array('order_number' => '0') + $row, false); })['order_number'], 'none');
 }

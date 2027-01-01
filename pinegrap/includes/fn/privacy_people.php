@@ -805,7 +805,8 @@ function pg_privacy_address_names(array $emails)
  * staff have chosen it holds no more than the contact and the account asked
  * for by id, so a caller that cannot ask never takes several people.
  *
- * @param array      $found  person, users, contacts: everybody of the address
+ * @param array      $found  person, users, contacts: everybody of the address;
+ *                           merged of pg_privacy_merged_add()
  * @param array      $seed   pg_privacy_export_seed()
  * @param array      $input  people (the ticked keys), address_only
  * @param array|null $kept   pg_privacy_address_kept()
@@ -814,7 +815,14 @@ function pg_privacy_address_names(array $emails)
  */
 function pg_privacy_people_narrow(array $found, array $seed, array $input, $kept = null, array $names = array())
 {
-    $people = pg_privacy_people(array_values($found['contacts']), array_values($found['users']), array_column($names, 'name')) + array('kept' => $kept);
+    $people = pg_privacy_people(array_values($found['contacts']), array_values($found['users']), array_column($names, 'name'));
+
+    if (!empty($found['merged'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
+        $people = pg_privacy_merged_people($people, $found['merged'], $found['users']);
+    }
+
+    $people += array('kept' => $kept);
     $meant = pg_privacy_people_choice($people, $input['people'] ?? null, !empty($input['address_only']));
     $choose = ($meant === null);
 
@@ -1045,6 +1053,11 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
 
     $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
     $left_text = ($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
+    $merged_text = pg_privacy_merged_text($found);
+    $named_text = (($merged_text !== '') ? '
+            <div class="alert theme-info">' . h($merged_text) . '</div>' : '') . $named_text;
 
     if (empty($found['people'])) {
         return $named_text . $left_text;

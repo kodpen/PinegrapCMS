@@ -26,5 +26,7 @@ module: events
 
 ## Who sees it?
 - Whoever is sent the event: no permission is asked beyond the event's own, as for the events that had the number before.
+- Architect (2026-12-31): this stays, although an API answer gives an order's number only to a key that may read orders (`api-record-numbers.md`). The events with a number are released and running automations read it. An event tells the news of one record to an application connected for that event; an answer pages through every record.
+- Asking the record's permission for an event too would change a released behaviour: the owner's decision, not a fix.
 
 Related: docs/memory/api/api-webhook-event-payloads.md, docs/memory/api/api-webhook-event-scopes.md, docs/memory/workspace/assistant-record-numbers.md

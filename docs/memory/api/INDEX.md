@@ -243,6 +243,7 @@
 - api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route [decision: here]
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
+- api-storefront-beside-the-page-hunt.md: Bug hunt of the same cart ordered over the storefront API and on the website's own pages (2026-12-31, #24005): billing details, unanswered charges, amounts, mails, pre-orders; fixed, clean, left
 - api-storefront-card-fields.md: A storefront API order paid with Stripe's own card fields - payment-intent, confirm with a token, 202 and the bank, the signed return, which shop offers it
 - api-storefront-cart-account-hunt.md: Bug hunt of the storefront API's cart (token, lines, codes, shipping choice) and customer side (sign-in, profile, addresses, orders, returns): what was looked at, fixed and left
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
@@ -413,7 +414,7 @@
 - translations-api-record-texts.md: A form record's texts in the translation store are read by whoever may read the record: forms:read and the form's own rules; counts, writes, updates and Claude's jobs without it [decision: here]
 - translations-api-updates.md: Translation updates over the API (TS7): start, list, read with failed texts; the glossary delete; the Images and Cookie window groups; translation.update_finished
 - webhook-delivery-hunt.md: Bug hunt of outbound webhook delivery: expired application keys and scopes taken away after queueing are now refused at send time; what read clean (claim, retries, signature, SSRF guard, log address)
-- webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers
+- webhook-record-numbers.md: Every webhook event that names an order, invoice or quote by its id gives the number beside it (order_number, invoice_number, quote_number), null for none; where each is read, what a flow offers [decision: here]
 - workspace-api-channel-note-card-lines.md: A note card's other lines in the API and MCP (#14518): Copy to my notes, Send and Download as Word, the note window's Send as Word, the "posters may edit" switch; which are tools and why
 - workspace-api-link-preview.md: link_preview on a Workspace message read over the external API and MCP (LP3): the card's plain fields, the states and the switch that leave it null, which routes carry it
 - workspace-api-message-people.md: Workspace API routes for a message's readers (seen by and read receipts), bringing its mentioned people into the channel, and forwarding messages into a note (note_id on the forward route)

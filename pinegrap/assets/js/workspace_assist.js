@@ -29,7 +29,9 @@
 (function () {
     'use strict';
 
-    // The proposal open in the difference drawer.
+    // The proposal open in the difference drawer: change is the one drawn (0
+    // before the first answer), the one its buttons act on; asked the one read
+    // last and turn its number, so only that answer is drawn.
     var diff = null;
 
     // "See the difference": the drawer of one proposal, drawn on the server
@@ -39,7 +41,7 @@
 
         node.classList.add('ws-diff-drawer');
         node.style.setProperty('--pg-drawer-width', '60rem');
-        diff = { message: message.id, change: changeId, node: node, view: view, h: h };
+        diff = { message: message.id, change: 0, asked: 0, turn: 0, node: node, view: view, h: h };
 
         if (!node.getAttribute('data-ws-diff-bound')) {
             node.setAttribute('data-ws-diff-bound', '1');
@@ -47,29 +49,38 @@
             node.addEventListener('keydown', diffKey);
         }
 
-        loadDiff();
+        // The proposal the drawer showed last is not this one.
+        fillDiff({ said: ' ' });
+        loadDiff(changeId);
 
         if (!node.open) {
             h.showOffcanvas(node);
         }
     }
 
-    function loadDiff() {
+    function loadDiff(change) {
         var shown = diff;
         var body = shown.node.querySelector('.drawer-body');
+        var turn = ++shown.turn;
+
+        shown.asked = change;
+
+        // Until the answer is in, the one drawn stays and its buttons mean it.
+        function draw(answer) {
+            if ((diff === shown) && (turn === shown.turn)) {
+                shown.change = change;
+                fillDiff(answer);
+            }
+        }
 
         body.setAttribute('aria-busy', 'true');
 
-        shown.h.api('ws_assist_diff', { change_id: shown.change }).then(function (answer) {
-            if (diff === shown) {
-                fillDiff(answer || {});
-            }
+        shown.h.api('ws_assist_diff', { change_id: change }).then(function (answer) {
+            draw(answer || {});
         }).catch(function (error) {
             // A proposal that is gone says so in the server's words; a line
             // that failed says that, not that the proposal is gone.
-            if (diff === shown) {
-                fillDiff({ said: error && error.message });
-            }
+            draw({ said: error && error.message });
         });
     }
 
@@ -109,6 +120,11 @@
     function editMode(on) {
         var node = diff.node;
 
+        // Another proposal still on its way would take the boxes' place.
+        diff.turn++;
+        diff.asked = diff.change;
+        node.querySelector('.drawer-body').removeAttribute('aria-busy');
+
         node.querySelectorAll('.ws-diff-input').forEach(function (input) {
             input.hidden = !on;
             input.parentNode.querySelector('[data-ws-diff-shown]').hidden = on;
@@ -130,6 +146,7 @@
     // read again afterwards.
     function saveEdits(button) {
         var shown = diff;
+        var change = shown.change;
         var edits = [];
 
         shown.node.querySelectorAll('.ws-diff-input').forEach(function (input) {
@@ -151,7 +168,7 @@
 
         edits.reduce(function (chain, edit) {
             return chain.then(function () {
-                return shown.h.api('ws_assist_change_edit', { change_id: shown.change, field: edit.field, value: edit.value });
+                return shown.h.api('ws_assist_change_edit', { change_id: change, field: edit.field, value: edit.value });
             });
         }, Promise.resolve()).then(function () {
             shown.h.toast(shown.h.t('assist_edited'), 'success');
@@ -162,8 +179,8 @@
             button.disabled = false;
             shown.view.sync();
 
-            if ((diff === shown) && !kept) {
-                loadDiff();
+            if ((diff === shown) && (shown.asked === change) && !kept) {
+                loadDiff(change);
             }
         });
     }
@@ -222,6 +239,7 @@
 
     function decide(button, action) {
         var shown = diff;
+        var change = shown.change;
         var choices = (action === 'ws_ai_change_apply') ? chosen(shown.node) : [];
 
         if (!choices) {
@@ -230,14 +248,14 @@
 
         asksFirst(shown.h, button, shown.node).then(function (yes) {
             if (yes) {
-                decided(shown, button, action, choices);
+                decided(shown, change, button, action, choices);
             }
         });
     }
 
-    function decided(shown, button, action, choices) {
+    function decided(shown, change, button, action, choices) {
         button.disabled = true;
-        shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: shown.change, choices: choices } : { change_id: shown.change }).then(function (answer) {
+        shown.h.api(action, (action === 'ws_ai_change_apply') ? { change_id: change, choices: choices } : { change_id: change }).then(function (answer) {
             appliedSaid(shown.h, answer);
         }).catch(function (error) {
             shown.h.fail(error);
@@ -245,8 +263,9 @@
             button.disabled = false;
             shown.view.sync();
 
-            if (diff === shown) {
-                loadDiff();
+            // Moved on to another proposal meanwhile: that one stays.
+            if ((diff === shown) && (shown.asked === change)) {
+                loadDiff(change);
             }
         });
     }
@@ -269,8 +288,7 @@
                 document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
             });
         } else if (what === 'go') {
-            diff.change = parseInt(button.getAttribute('data-change') || '0', 10);
-            loadDiff();
+            loadDiff(parseInt(button.getAttribute('data-change') || '0', 10));
         } else if (what === 'apply') {
             decide(button, 'ws_ai_change_apply');
         } else if (what === 'dismiss') {
@@ -278,7 +296,7 @@
         } else if (what === 'edit') {
             editMode(true);
         } else if (what === 'cancel') {
-            loadDiff();
+            loadDiff(diff.change);
         } else if (what === 'save') {
             saveEdits(button);
         } else if (what === 'correct') {

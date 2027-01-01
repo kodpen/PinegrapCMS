@@ -15,7 +15,7 @@ description: The data of a chain's card (ws_change_chain_card): head, steps, mar
 - `file` (url, word, note): the document the step made, or null; `files` of the card: the tick that puts them in the channel: `assistant-chain-pdfs.md`.
 - `state`: waiting, running, done, failed, left, undone. `already`: the record was there before the step ran.
 - `marks` (key, text): "Cannot be undone", "E-mails the customer" (also a form step that completes a submission whose form writes to its visitor), "Calls the carrier", "Sent to the provider". `after`, `after_text`: the steps it waits for.
-- `choices` (key, form, label, off, on): what the person sets at the press, with its count of people; on a waiting, failed or stale step. `money` of the card: position, amount and where, of a step that gives money back. Both only for the person who asked.
+- `choices` (key, form, label, off, on): what the person sets at the press, with its count of people; on a waiting, failed or stale step. `money` of the card: position, amount, where, `with` and `instead`, of a step that gives money back (`assistant-chain-money-ahead.md`). Both only for the person who asked.
 - `hidden`: a reader without the kind's right gets the kind's word as its `title`, with no value, record, choice or money, and of the marks only "Cannot be undone".
 
 ## What does a list of changes show in its place?

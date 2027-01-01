@@ -140,9 +140,10 @@ function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_sa
  * @param array $member completed (bool), waits (bool), number (string),
  *                      number_shown (bool), account (bool: the account the
  *                      order went to holds the membership), url (the page a
- *                      membership is opened on, '' for none)
- * @return array order item id => array(number, where: 'account', 'page' or
- *               '', url)
+ *                      membership is opened on, '' for none), ended (its last
+ *                      day when that is over, Y-m-d, '' or absent while it runs)
+ * @return array order item id => array(number, where: 'account', 'page',
+ *               'ended' or '', url; with 'ended' the last day in ended)
  */
 function pg_order_receipt_member_lines(array $lines, array $member)
 {
@@ -161,6 +162,10 @@ function pg_order_receipt_member_lines(array $lines, array $member)
 
     if (($note['number'] === '') && ($note['where'] === '')) {
         return array();
+    }
+
+    if ((string) ($member['ended'] ?? '') !== '') {
+        $note = array('number' => $note['number'], 'where' => 'ended', 'url' => '', 'ended' => (string) $member['ended']);
     }
 
     $notes = array();
@@ -509,6 +514,7 @@ function pg_order_receipt_notes($order_id)
             'reference_code' => $order['reference_code'],
         )),
         'account'      => ($account_contact_id > 0),
+        'ended'        => (is_array($contact) && pg_membership_ended($contact['expiration_date'], date('Y-m-d'))) ? pg_date_input_iso($contact['expiration_date']) : '',
         'url'          => URL_SCHEME . HOSTNAME_SETTING . pg_order_receipt_member_path(),
     ));
 
@@ -559,6 +565,8 @@ function pg_order_receipt_member_text(array $notes, $order_item_id)
         $parts[] = lang('Your membership is open in your account.');
     } elseif ($note['where'] === 'page') {
         $parts[] = lang('Open your membership') . ': ' . $note['url'];
+    } elseif ($note['where'] === 'ended') {
+        $parts[] = pg_order_receipt_member_ended_text($note['ended']);
     }
 
     return '  ' . implode(' - ', $parts) . "\n";
@@ -643,9 +651,23 @@ function pg_order_receipt_member_words(array $note)
         $parts[] = h(lang('Your membership is open in your account.'));
     } elseif ($note['where'] === 'page') {
         $parts[] = '<a href="' . h($note['url']) . '">' . h(lang('Open your membership')) . '</a>';
+    } elseif ($note['where'] === 'ended') {
+        $parts[] = h(pg_order_receipt_member_ended_text($note['ended']));
     }
 
     return implode(' · ', $parts);
+}
+
+/**
+ * The sentence of a membership that is over. Plain text; pure but for lang()
+ * and the site's date format.
+ *
+ * @param string $ended its last day, Y-m-d
+ * @return string
+ */
+function pg_order_receipt_member_ended_text($ended)
+{
+    return lang(array('string' => 'Your membership ended on {var:1}.', 'vars' => array(prepare_form_data_for_output((string) $ended, 'date', false))));
 }
 
 /**

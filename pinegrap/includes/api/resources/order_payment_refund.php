@@ -809,8 +809,9 @@ function api_orders_refund_record($params) {
 }
 
 // The quantities a caller chose, refund line id => quantity as text, or a
-// refusal (field errors). $source is null where the refund is an amount. Pure.
-function api_order_refund_lines_read($raw, $source) {
+// refusal (field errors). $source is null where the refund is an amount;
+// $needed false lets the lines out, which leaves the amount. Pure.
+function api_order_refund_lines_read($raw, $source, $needed = true) {
 
 	$open = array();
 
@@ -832,8 +833,13 @@ function api_order_refund_lines_read($raw, $source) {
 
 	}
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	if (empty($raw) && !$needed) {
+
+		return array('quantities' => null, 'errors' => array());
+
+	}
+
+	pg_order_refund_lines_load();
 
 	if (empty($raw)) {
 
@@ -1050,7 +1056,7 @@ function api_orders_refund_service($params) {
 
 	$source = pg_order_refund_source($id, $app['owner']);
 
-	$lines = api_order_refund_lines_read(isset($params['lines']) ? $params['lines'] : array(), $source);
+	$lines = api_order_refund_lines_read(isset($params['lines']) ? $params['lines'] : array(), $source, pg_order_refund_lines_needed($app['owner']));
 
 	if (!empty($lines['errors'])) {
 

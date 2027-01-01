@@ -34,7 +34,7 @@ description: Bug hunt on a sandbox of what two hunts of 2026-12-29 only read: re
 - After "Close" of a card with rows waiting, the heading keeps the number proposed; the line under it says how many were written and left out.
 
 ## What was left?
-- Tried in tests only, not in a browser: the replies drawer, the difference, the earlier talk, a long upload, a late answer of the scheduled list.
+- The replies drawer, the difference, the earlier talk, a long upload and the scheduled list were opened in a browser later: `untried-december-hunt.md`.
 
 Tests: `failed_read_told_test.php`, `workspace_bulk_undo_test.php`.
 

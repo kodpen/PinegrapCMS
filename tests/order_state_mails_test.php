@@ -169,6 +169,49 @@ function test_order_state_mails_restore_mail_body()
 	pg_assert_contains('#1004', $body);
 	pg_assert_contains('Ada &lt;b&gt;', $body);
 	pg_assert_contains('Shop &amp; Co', $body);
+	pg_assert_contains(h(lang('You do not need to order again.')), $body, 'an order that came back whole');
+	pg_assert_same($body, pg_order_state_restored_mail_body(array('customer' => 'Ada <b>', 'order_number' => '1004', 'from_name' => 'Shop & Co', 'missing' => array('items' => array(), 'sentences' => array()))), 'nothing missing: the text as it was');
+}
+
+// What is missing stands where the customer was told not to order again.
+function test_order_state_mails_restore_mail_names_what_is_missing()
+{
+	$mail = array('customer' => 'Ada', 'order_number' => '1004', 'from_name' => 'Shop');
+	$items = array(array('name' => 'Lamp <5 W', 'units' => 2), array('name' => 'Harvest 3 May', 'units' => 1));
+	$again = h(lang('You do not need to order again.'));
+
+	$body = pg_order_state_restored_mail_body($mail + array('missing' => array('items' => $items, 'sentences' => array())));
+	pg_assert_contains('<li>Lamp &lt;5 W × 2</li><li>Harvest 3 May × 1</li>', $body);
+	pg_assert_false(strpos($body, $again) !== false, 'units missing');
+	pg_assert_contains('your order stands', $body, 'the order stands all the same');
+
+	$body = pg_order_state_restored_mail_body($mail + array('missing' => array('items' => array(), 'sentences' => array('Your booking stays cancelled: Fitting.'))));
+	pg_assert_contains('>Your booking stays cancelled: Fitting.</p>', $body);
+	pg_assert_false(strpos($body, '<ul') !== false, 'no empty list');
+	pg_assert_false(strpos($body, $again) !== false, 'a booking that stays cancelled');
+}
+
+// Read from what the restore found, in a process of its own.
+function test_order_state_mails_restore_missing_read()
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_restored_missing_run.php') . ' 2>&1');
+	$parts = explode('@@RESULT@@', $output);
+	$seen = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+	if (!is_array($seen) || (trim($parts[0]) !== '')) {
+		throw new Exception('The helper failed: ' . $output);
+	}
+
+	$whole = array('items' => array(), 'sentences' => array());
+	pg_assert_same($whole, $seen['nothing found'], 'nothing missing');
+	pg_assert_same($whole, $seen['all there'], 'stock enough, places free, the booking kept');
+	pg_assert_same(array('items' => array(array('name' => 'tr:Lamp', 'units' => 2)), 'sentences' => array()), $seen['stock'], 'the units missing, not what the shop has; no location');
+	pg_assert_same(array(array('name' => 'tr:Harvest 3 May 10:00 – 12:00', 'units' => 3)), $seen['places']['items']);
+	pg_assert_same(array('Your booking stays cancelled: tr:Fitting · 3 May.'), $seen['booking']['sentences']);
+	pg_assert_same(array('Your subscription to tr:Wax club is not started again.'), $seen['subscription']['sentences']);
+	pg_assert_same(array('Your subscriptions to tr:Wax club, tr:Tea club are not started again.'), $seen['two of them']['sentences'], 'one sentence');
+	pg_assert_same($whole, $seen['ended before'], 'stopped before this cancellation: nothing said');
+	pg_assert_same(array(2, 2), array(count($seen['all']['items']), count($seen['all']['sentences'])), 'all of them, each once');
 }
 
 function test_order_state_mails_shipped_mail_that_stands()
@@ -195,6 +238,7 @@ function test_order_state_mails_are_wired()
 	$restore = order_state_mails_test_source('pg_order_restore_cancelled_locked');
 	$guard = strpos($restore, 'mysqli_affected_rows(db::$con) < 1');
 	pg_assert_true(strpos($restore, 'pg_order_state_mails_restored($order_id, ') > $guard, 'by the request that restored it');
+	pg_assert_true(strpos($restore, "pg_order_state_mails_restored(\$order_id, \$cancelled_order['cancelled_at'] ?? 0, \$found)") > strpos($restore, "\$found['stock'] = "), 'with what the stock really gave');
 
 	pg_assert_contains('pg_order_state_review_on_payment($order_id)', order_state_mails_test_source('pg_order_paid_steps'));
 	pg_assert_contains("'order_id' => ", order_state_mails_test_source('pg_order_complete_campaigns'), 'Order Completed names its order');

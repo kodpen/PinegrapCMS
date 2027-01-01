@@ -15,4 +15,10 @@ description: A disabled person is not asked to approve (ws_approval_eligible()),
 ## A request that already waits for somebody disabled later?
 - It stays open. When nobody else can approve it, its channel and its asker are told (`gone-person-work.md`); the asker takes it back, or staff (role 2 or above) close it, and it is asked again of somebody else. Nobody answers in the gone person's place.
 
+## An approval given before its giver left or was disabled?
+- Architect (2026-12-31): it still counts, on an ordinary request and on an assistant box ("Everyone approves", "Apply none").
+- The last approver's right is asked as they press, the right to write as it is written. When the person the flow runs for is gone, nothing is written.
+- A refusal sets the row aside, whatever approvals it had.
+- When a chosen person left without approving, "Everyone approves" cannot be completed (`ws_assist_approvals_need()` counts the people saved in the box). When the time ends, the box's "When the time ends" works: Close sets the change aside as "Closed unanswered.", Apply writes it without the missing approval where the area is at "Applies" (confirmed 1, 2026-12-31).
+
 Tests: `tests/workspace_disabled_person_test.php`.

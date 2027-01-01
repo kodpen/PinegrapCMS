@@ -44,6 +44,8 @@ function test_storefront_confirm_asks_the_website_checks_and_places_once()
 	pg_assert_same('201 1001 nothing_due -', $run['nothing due'][0], 'no method is kept');
 	pg_assert_same('201 1001 awaiting_payment -', $run['card fell short'][0], 'a gift card that no longer covers it');
 	pg_assert_same('placed 100 Offline Payment  ', $run['no documents'][1][10], 'a shop without documents');
+	pg_assert_same(array('address of the recipient', 'contact, null'), array_slice($run['address not asked'][1], 8, 2), 'a site that asks no billing address');
+	pg_assert_same($run['placed'], $run['address asked']);
 	pg_assert_same(array('rehearsed placed', array_slice($checks, 0, 7)), $run['rehearsed'], 'a rehearsal holds no stock and writes no contact');
 }
 
@@ -98,6 +100,18 @@ function test_storefront_confirm_two_calls_at_once_make_one_order()
 	pg_assert_same($answers, $run['two at once']);
 	pg_assert_same($answers, $run['one after the other']);
 	pg_assert_same('410 cart_closed number 1001', $run['taken at the write'][0], 'the write finds the order taken');
+}
+
+// The first confirm was told to wait for the store: asked again, the payment
+// turns out to be taken and the order is placed, as a second press does on the
+// website.
+function test_storefront_confirm_after_a_lost_answer_places_the_paid_order()
+{
+	$run = _storefront_confirm_run();
+
+	pg_assert_same(array('410 cart_closed number 1001', array('service asked')), $run['paid before'], 'nothing is charged again');
+	pg_assert_same(array('409 cart_being_paid', 'incomplete'), $run['paid before, rehearsed'], 'a rehearsal places nothing');
+	pg_assert_same('409 cart_being_paid', $run['paid before, a gift card line'][0], 'no call of an application makes a gift card');
 }
 
 function test_storefront_confirm_a_retry_is_told_by_the_token_of_the_ordered_cart()

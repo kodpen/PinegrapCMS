@@ -120,7 +120,8 @@ foreach (array('assist_second', 'site_keeper_second_control', 'site_keeper_secon
 		if (!function_exists($name)) { eval(preg_replace('/^\s*require_once\(.*$/m', '', $text)); }
 	}
 }
-eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_functions_of_file('includes/workspace/assist_deciders.php')['ws_assist_decide_set_aside']));
+// How many it set aside is read by the caller of a person's refusal alone.
+eval(str_replace('mysqli_affected_rows(db::$con)', '0', preg_replace('/^\s*require_once\(.*$/m', '', pg_test_functions_of_file('includes/workspace/assist_deciders.php')['ws_assist_decide_set_aside'])));
 foreach (array('pg_ai_data_unframed', 'pg_ai_data_block') as $name) { eval(pg_test_functions_of_file('includes/fn/ai_prompts.php')[$name]); }
 
 $kinds_of = array('article' => array('form', 'update', '[{"name":"complete","to":true}]'), 'page' => array('page_publish', 'update', '[{"name":"published","to":true}]'), 'title' => array('page', 'update', '[{"name":"title","to":"x"}]'),

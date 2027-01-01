@@ -24,7 +24,7 @@ module: order_preview_billing, order_billing
 
 ## What was left?
 - A billing page put back while the page is open: what was typed is asked again there.
-- Not tried: a refused 3-D Secure and PayTR (`order-preview-asks-billing-widget.md` has them), bookings, tickets, pre-orders, VAT numbers, the invoice made automatically, the abandoned cart reminder, the storefront API beside the page.
+- 3-D Secure, PayTR, tickets, pre-orders, the automatic invoice, the cart reminder and the storefront API: `billing-asked-other-orders-hunt.md`.
 
 Tests: `tests/order_billing_test.php`, `tests/order_preview_billing_test.php`.
 

@@ -41,6 +41,10 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 function pg_refund_attempt_open($id) { return null; }
 function pg_order_refund_waits($status) { return $status === 'manual_required'; }
 function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'] - $order['refunded_amount'], 'gift_card' => 0); }
+function pg_order_cancel_row($id) { return db_item("SELECT * FROM orders WHERE id = " . (int) $id); }
+function pg_order_cancel_settle($order, $unread, $refund, $elsewhere) { return array('action' => 'manual', 'asks' => false, 'attempt' => null); }
+function pg_credit_refund_cancel_owed($order, $owed) { return $owed + array('sent' => 0); }
+function pg_order_cancel_effects($facts) { return array(array('key' => 'payment', 'text' => 'Give it back by hand.')); }
 function pg_payment_provider_name($order) { return ''; }
 function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_order_refund_instruction($method, $provider) { return 'NOT refunded.'; }
@@ -110,7 +114,7 @@ return array($before, $press, $half, $talk());');
 	pg_assert_same(array(true, true, ''), array($card['chain']['can_apply'], $card['chain']['can_leave'], $card['why']));
 	pg_assert_same(array('Cancel the order', 'Cancel the invoice'), array_column($card['chain']['steps'], 'title'), 'in the words of the screen');
 	pg_assert_same(array('Cannot be undone', 'E-mails the customer'), array_column($card['chain']['steps'][0]['marks'], 'text'), 'a cancellation refunds, so nothing brings it back');
-	pg_assert_same(array('TRY 3000'), array_column($card['chain']['money'], 'amount'), 'what is left of the payment is asked for first');
+	pg_assert_same(array(array('position' => 1, 'amount' => 'TRY 3000', 'where' => 'Give it back by hand.', 'with' => 0, 'instead' => 0)), $card['chain']['money'], 'what is left of the payment is asked for first');
 	pg_assert_same(array('ok', 'waiting', 1), $press);
 	pg_assert_same(array('pending', 'done', 'waiting'), array_merge(array($half[0]['status']), array_column($half[0]['chain']['steps'], 'state')));
 	pg_assert_same(array('applied', 'Applied · 2 steps · TRY 3000 to give back by hand · now'), array($after[0]['status'], $after[0]['line']));
@@ -391,6 +395,34 @@ JS
 	pg_assert_same(0, $out['sent'], 'a no sends nothing');
 	pg_assert_same(array(2, array(array('skip', 2, ''), array('step', 1, 'sure'))), $out['without'], 'a step left out moves no money');
 	pg_assert_contains('Something went wrong. Please try again.', $out['error']);
+}
+
+// Two steps about the same money name it once, and leaving one of them out
+// brings the other's own line back.
+function test_assistant_chain_card_names_the_same_money_once()
+{
+	$line = function ($position, $amount, $where, $with = 0, $instead = 0) {
+		return array('position' => $position, 'amount' => $amount, 'where' => $where, 'with' => $with, 'instead' => $instead);
+	};
+	$out = assistant_chain_card_test_page(array(
+		pg_test_chain_card(array('money' => array($line(1, '50.00', 'to the card'), $line(2, '71.00', 'by hand', 1), $line(2, '121.00', 'by hand', 0, 1), $line(2, '', 'A sentence alone.')))),
+	), <<<'JS'
+var node = window.pgAssistantChain.card(cards[0], given);
+yes = false;
+press(node, "Apply 2 steps");
+await settle();
+set(ticks(node)[0], false);
+press(node, "Apply 1 step");
+await settle();
+out.asked = asked.map(function (one) { return one.message; });
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('1. 50.00 – to the card 2. 71.00 – by hand 2. A sentence alone.', '2. 121.00 – by hand 2. A sentence alone.'), $out['asked']);
 }
 
 function test_assistant_chain_card_dismiss_and_the_other_member()

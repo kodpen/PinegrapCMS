@@ -1878,6 +1878,13 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 
+        // With a piece in the shop the pre-order did not run above; the units
+        // a counter sale fell short of wait for its day all the same.
+        if (($preorder_date === '') && ((string) ($order['type'] ?? '') === 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+            $preorder_date = pg_counter_line_wait_short($product['order_item_id'], $preorder_today);
+        }
+
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
         // while the forms, e-mails and campaigns below ran, and another
@@ -3303,7 +3310,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
- *               private_folder, private_days, send_to_page
+ *               private_folder, private_days, send_to_page, profile_ended
+ *               (its recurring profile ended and took the access back)
  */
 function pg_order_folder_access_lines($order_id)
 {
@@ -3317,7 +3325,11 @@ function pg_order_folder_access_lines($order_id)
             products.grant_private_access,
             products.private_folder,
             products.private_days,
-            products.send_to_page
+            products.send_to_page,
+            ((order_items.recurring_profile_id <> '')
+                AND (order_items.recurring_profile_enabled = '0')
+                AND (products.recurring_profile_disabled_perform_actions = '1')
+                AND (products.recurring_profile_disabled_revoke_private_access = '1')) AS profile_ended
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         INNER JOIN products ON products.id = order_items.product_id
@@ -3380,7 +3392,9 @@ function pg_order_folder_access_bought_until(array $lines)
 /**
  * What taking back a purchase leaves once the access other purchases still
  * give is counted: the access row is shared, and days another order paid for
- * must stay. The end never moves past the one the row has. Pure.
+ * must stay. The end never moves past the one the row has. When the time
+ * those purchases gave is over too, the row closes with its last day, which
+ * the order's page and My Account name. Pure.
  *
  * @param array  $plan            pg_order_folder_access_revoked()
  * @param string $expiration_date the row's expiration date
@@ -3397,7 +3411,7 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
         return $keep;
     }
 
-    if (($bought === '') || ($bought < (string) $today)) {
+    if ($bought === '') {
         return $plan;
     }
 
@@ -3642,7 +3656,8 @@ function pg_order_folder_access_cancelled(array $order)
 /**
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
- * home page is left as it is. What ended with its subscription stays closed.
+ * home page is left as it is. What ended with its subscription or its
+ * recurring profile stays closed.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3657,7 +3672,7 @@ function pg_order_folder_access_restored(array $order)
     }
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
-        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0)) {
+        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
             continue;
         }
 

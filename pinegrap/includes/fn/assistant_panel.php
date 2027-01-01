@@ -446,6 +446,7 @@ function pg_assistant_panel_words()
         'added_taken'   => lang('Taken into the work'),
         'late'       => lang('No answer yet. It will be here when it comes.'),
         'failed'     => lang('That could not be sent. Please try again.'),
+        'unread'     => lang('That could not be loaded. Please try again.'),
         'again'      => lang('Try again'),
         'none'       => lang('No assistant is switched on.'),
         // A run of lines asked in another place, folded: "Studio · Home

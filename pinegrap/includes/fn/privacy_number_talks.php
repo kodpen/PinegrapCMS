@@ -4,10 +4,10 @@
  *
  * The Workspace's SMS and WhatsApp conversations found by a phone number in a
  * personal data request. One goes by its contact or account, as every record
- * found by a number (includes/fn/privacy_numbers.php), and one of nobody by
- * the WhatsApp name it came in under, which is a profile name. A conversation
- * is never split: where a second person wrote in it, it goes whole and the
- * screens say so.
+ * found by a number (includes/fn/privacy_numbers.php), and one of nobody, or
+ * of a contact that is gone, by the WhatsApp name it came in under, which is a
+ * profile name. A conversation is never split: where a second person wrote in
+ * it, it goes whole and the screens say so.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -39,26 +39,6 @@ function pg_privacy_talk_rows(array $numbers)
 
     foreach ($rows as $index => $row) {
         $rows[$index] = array('table' => 'ws_mail_conversations', 'number' => (string) $row['value']) + $row;
-    }
-
-    return $rows;
-}
-
-/**
- * Rows with quiet set on the conversations that were tied to a contact which
- * is gone, or to an earlier holder of its number: they go with the number as
- * a record of nobody does, and their name asks nothing. Pure.
- *
- * @param array[] $rows  table, contact_id, user_id; was: the contact number
- *                       the row holds, where contact_id is worked out
- * @param array   $live  contacts, users: ids that still exist
- * @return array[]
- */
-function pg_privacy_talks_quiet(array $rows, array $live)
-{
-    foreach ($rows as $index => $row) {
-        $rows[$index]['quiet'] = ($row['table'] === 'ws_mail_conversations') && ((int) ($row['was'] ?? $row['contact_id']) > 0)
-            && !in_array((int) $row['contact_id'], $live['contacts'], true) && !in_array((int) $row['user_id'], $live['users'], true);
     }
 
     return $rows;
