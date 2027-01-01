@@ -223,7 +223,20 @@ function test_erp_shared_invoice_service_money_held_keeps_an_order_cancelled_unp
 {
 	$orders = erp_shared_invoice_service_money_test_orders(array(), array(2 => array(), 3 => array('status' => 'cancelled', 'cancelled_at' => strtotime('2026-12-05 12:00:00'))));
 
-	pg_assert_same(array(), erp_held_money_paid_credits(array(array('id' => 5, 'order_id' => 0, 'grand_total' => 26940, 'effective_due' => '2026-12-01')), $orders, '2026-12-31'));
+	$doc = array('id' => 5, 'order_id' => 0, 'direction' => 'sales', 'currency' => 'USD', 'exchange_rate' => 1, 'issue_date' => '2026-11-20',
+		'effective_due' => '2026-12-01', 'grand_total' => 26940, 'reductions' => array());
+	$credits = erp_held_money_paid_credits(array($doc), $orders, '2026-12-31');
+	pg_assert_same(array(), $credits);
+
+	// 100.00 came in on the 10th and is matched to no invoice.
+	$held = erp_held_money_day_sums(array(
+		array('day' => '2026-11-20', 'currency' => 'USD', 'at_par' => 1, 'position' => 26940),
+		array('day' => '2026-12-10', 'currency' => 'USD', 'at_par' => 1, 'position' => -10000),
+	), array($doc), $credits, 'USD', false)['held'];
+	pg_assert_same(array('2026-12-10' => array('USD' => 10000)), $held, 'all of it is held');
+
+	$covered = erp_held_money_cover(erp_late_fee_order_facts(array($doc), $orders, array()), $held, 'USD', false);
+	pg_assert_same(10400, 26940 - array_sum(array_column($covered[0]['reductions'], 'amount')), 'the fee counts what the reminder asks: 204.00 less 100.00');
 }
 
 // What the reminder asks on the last day is what that day's fee counts.

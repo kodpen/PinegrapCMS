@@ -17,7 +17,7 @@ description: Which receipt on an invoice of several orders is the money a paymen
 ## What does the late fee count of an order cancelled without being paid?
 - Architect (2027-01-01): from the day of the cancel (`orders.cancelled_at`) its amount is in no day's fee, whatever money came in, so each day's figure is the one the reminder asks. Receipts pay the orders that stand.
 - The days before the cancel keep their figure, and a fee already written stays. An order with no day of its cancel kept is read as on those days: no day is made up.
-- Held money keeps the cancelled order (`erp_held_money_paid_credits()` gives no day): its amount is still in the account's balance, so off the open invoices alone the customer's unmatched money read as 34.60 of 100.00, and the fee counted more than the reminder asks (confirmed 1, 2027-01-01).
+- Architect (2027-01-01): held money keeps the cancelled order (`erp_held_money_paid_credits()` gives no day): its amount is in the account's balance until the shop cancels or returns the invoice; off the open invoices alone the customer's unmatched money read as 34.60 of 100.00, and the fee counted more than the reminder asks (confirmed 1, 2027-01-01).
 - Restored, the order is owed for the days it was cancelled too: a restore clears the day.
 - Before, a receipt was taken for the cancelled order's money first: the others paid, the fee went on over the cancelled amount, which the reminder did not ask for.
 
