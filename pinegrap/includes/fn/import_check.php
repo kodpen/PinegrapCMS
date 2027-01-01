@@ -278,13 +278,72 @@ function pg_import_unplaced_add(&$unplaced, $item, $plan, $reason)
 }
 
 /**
+ * Whether the site has a design made in the Page Design Studio, the only
+ * kind an imported page can be placed in.
+ *
+ * @return bool
+ */
+function pg_import_has_design()
+{
+    return (int) db_value("SELECT COUNT(*) FROM style WHERE style_layout = 'visual_designer'") > 0;
+}
+
+/**
+ * Why a page cannot be placed on a site without a design.
+ *
+ * @return string
+ */
+function pg_import_no_design_reason()
+{
+    return lang('The site has no design to place the page in.');
+}
+
+/**
+ * How many pages the check could not place for want of a design, and the
+ * reason in the language the check ran in. The screen says it once, beside
+ * the choice of the pages' folder.
+ *
+ * @param array $unplaced array('groups' => array, 'lines' => array, 'more' => int)
+ * @return array{count:int,reason:string}
+ */
+function pg_import_no_design($unplaced)
+{
+    foreach ((array) ($unplaced['groups'] ?? array()) as $group) {
+        if (($group['kind'] === 'page') && ($group['reason'] === pg_import_no_design_reason())) {
+            return array('count' => (int) $group['count'], 'reason' => (string) $group['reason']);
+        }
+    }
+
+    return array('count' => 0, 'reason' => '');
+}
+
+/**
+ * Whether the site got its first design, or lost its last one, since the
+ * check: what it says of the pages is then no longer so. Pure.
+ *
+ * @param array $dry        the check as the import's report keeps it
+ * @param bool  $has_design the site has a design now
+ * @return bool
+ */
+function pg_import_check_design_changed($dry, $has_design)
+{
+    if (!isset($dry['no_design'])) {
+        return false;
+    }
+
+    return $has_design ? ((int) $dry['no_design']['count'] > 0) : ((int) ($dry['counts']['page']['made'] ?? 0) > 0);
+}
+
+/**
  * What the screen lists of the items that cannot be placed: a row a kind and
  * reason, with the names kept and how many more there are. Pure.
  *
- * @param array $unplaced as pg_import_dry_run() keeps it
+ * @param array $unplaced  as pg_import_dry_run() keeps it
+ * @param array $no_design pg_import_no_design(): its row is left out, the
+ *                         screen says it in a sentence of its own
  * @return array[] kind, reason, count, names, more
  */
-function pg_import_unplaced_rows($unplaced)
+function pg_import_unplaced_rows($unplaced, $no_design = array())
 {
     $rows = array();
 
@@ -300,7 +359,11 @@ function pg_import_unplaced_rows($unplaced)
 
     foreach ($rows as $index => $row) {
         $rows[$index]['more'] = max(0, $row['count'] - count($row['names']));
+
+        if (!empty($no_design['count']) && ($row['kind'] === 'page') && ($row['reason'] === $no_design['reason'])) {
+            unset($rows[$index]);
+        }
     }
 
-    return $rows;
+    return array_values($rows);
 }

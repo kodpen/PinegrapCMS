@@ -2826,6 +2826,7 @@
     "{var:1} page was updated": "{var:1} sayfa güncellendi",
     "{var:1} page(s)": "{var:1} sayfa",
     "{var:1} page(s) in it are now closed to visitors.": "İçindeki {var:1} sayfa artık ziyaretçilere kapalı.",
+    "{var:1} page(s) of this file cannot be placed, because the site has no design yet; a design is chosen or made in the Page Design Studio.": "Bu dosyadaki {var:1} sayfa alınamıyor, çünkü sitede henüz bir tasarım yok; tasarım Sayfa Tasarım Stüdyosu'nda seçilir veya yapılır.",
     "{var:1} page(s) were deleted": "{var:1} sayfa silindi",
     "{var:1} page(s) were imported into \"{var:2}\".": "{var:1} sayfa \"{var:2}\" içine aktarıldı.",
     "{var:1} page(s) were left out: a page is a record, not a file.": "{var:1} sayfa dışarıda bırakıldı: sayfa bir kayıttır, dosya değil.",

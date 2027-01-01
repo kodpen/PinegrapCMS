@@ -91,8 +91,8 @@ function pg_import_page_refusal($import)
         return lang('Only a designer or an administrator can import pages.');
     }
 
-    if ((int) db_value("SELECT COUNT(*) FROM style WHERE style_layout = 'visual_designer'") <= 0) {
-        return lang('The site has no design to place the page in.');
+    if (!pg_import_has_design()) {
+        return pg_import_no_design_reason();
     }
 
     return '';
@@ -108,9 +108,87 @@ function pg_import_page_refusal($import)
  */
 function pg_import_precheck_page($item, $import = array())
 {
-    $refusal = pg_import_page_refusal($import);
+    return pg_import_left_out($import, 'page_folder') ? lang('Pages are left out of this import.') : pg_import_page_refusal($import);
+}
 
-    return (($refusal === '') && pg_import_left_out($import, 'page_folder')) ? lang('Pages are left out of this import.') : $refusal;
+/**
+ * A page's name as plain text: exports keep entities ("Tips &amp; Tricks")
+ * and now and then markup in it. Pure.
+ *
+ * @param string $title
+ * @return string
+ */
+function pg_import_page_title($title)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
+    $title = html_entity_decode(pg_product_title_text($title), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $title));
+}
+
+/**
+ * Whether a page's text has an h1 that says something: words, or a picture
+ * with an alternative text. An empty one is none. Pure.
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_import_page_has_heading($html)
+{
+    if (stripos((string) $html, '<h1') === false) {
+        return false;
+    }
+
+    $document = new DOMDocument('1.0', 'UTF-8');
+    $before = libxml_use_internal_errors(true);
+    $document->loadHTML('<?xml encoding="UTF-8"><body>' . $html . '</body>', LIBXML_NONET);
+    libxml_clear_errors();
+    libxml_use_internal_errors($before);
+
+    foreach ($document->getElementsByTagName('h1') as $heading) {
+        $text = $heading->textContent;
+
+        foreach ($heading->getElementsByTagName('img') as $picture) {
+            $text .= $picture->getAttribute('alt');
+        }
+
+        if (preg_match('/[^\s\x{00A0}\x{200B}\x{FEFF}]/u', $text) === 1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A page's tree with its name as the first heading, inside the main element
+ * when the page brings one. A page without a name stays as it is. Pure.
+ *
+ * @param array  $tree
+ * @param string $title plain text
+ * @return array
+ */
+function pg_import_page_headed($tree, $title)
+{
+    if ($title === '') {
+        return $tree;
+    }
+
+    $heading = array('type' => 'content', 'props' => array('contentType' => 'heading', 'tag' => 'h1', 'text' => h($title), 'align' => '', 'cssClass' => ''), 'children' => array());
+    $tree['children'] = array_values((array) ($tree['children'] ?? array()));
+
+    foreach ($tree['children'] as $index => $node) {
+        if ((($node['type'] ?? '') === 'semantic') && (($node['props']['tag'] ?? '') === 'main')) {
+            $tree['children'][$index]['children'] = array_merge(array($heading), (array) ($node['children'] ?? array()));
+
+            return $tree;
+        }
+    }
+
+    array_unshift($tree['children'], $heading);
+
+    return $tree;
 }
 
 /**
@@ -139,7 +217,7 @@ function pg_import_write_page($item, $import)
     $style_id = pg_import_page_style($folder);
 
     $data = (array) ($item['data'] ?? array());
-    $title = trim((string) ($item['title'] ?? ''));
+    $title = pg_import_page_title((string) ($item['title'] ?? ''));
     $media = pg_import_media_localize($import, pg_import_related_ids($import), (string) ($data['body'] ?? ''));
     $name = get_unique_name(array('name' => pg_import_page_name($item), 'type' => 'page'));
 
@@ -151,6 +229,11 @@ function pg_import_write_page($item, $import)
 
     if (!is_array($page) || !is_array($page['tree'] ?? null)) {
         return $fail(lang('The page body could not be read as HTML.'));
+    }
+
+    // The old site's theme printed the page's name above its text.
+    if (!pg_import_page_has_heading($media['html'])) {
+        $page['tree'] = pg_import_page_headed($page['tree'], $title);
     }
 
     // The export holds the page's body only: the design's own header and

@@ -2826,6 +2826,7 @@
     "{var:1} page was updated": "{var:1} page mise à jour",
     "{var:1} page(s)": "{var:1} page(s)",
     "{var:1} page(s) in it are now closed to visitors.": "{var:1} page(s) du dossier sont maintenant fermées aux visiteurs.",
+    "{var:1} page(s) of this file cannot be placed, because the site has no design yet; a design is chosen or made in the Page Design Studio.": "{var:1} page(s) de ce fichier ne peuvent pas être placées, car le site n’a pas encore de design ; un design se choisit ou se crée dans Page Design Studio.",
     "{var:1} page(s) were deleted": "{var:1} page(s) supprimée(s)",
     "{var:1} page(s) were imported into \"{var:2}\".": "{var:1} page(s) importée(s) dans « {var:2} ».",
     "{var:1} page(s) were left out: a page is a record, not a file.": "{var:1} page(s) omise(s) : une page est un enregistrement, pas un fichier.",

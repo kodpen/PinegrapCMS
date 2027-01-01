@@ -17,7 +17,7 @@ module: importers, import_check
 
 ## What did it get wrong before?
 - Symptom (#22436): a second product with a SKU used earlier in the same file, a second contact with the same address, and a redirect whose name is taken counted as New, and the run skipped them. Products: check 15 new, run 9. Contacts: 5 and 3. Redirects: 12 and 7. A product varied by an attribute that is not a shopper's choice was unknown to the check too.
-- Pages without a design were already counted right (`import-pages-without-design.md`).
+- Pages without a design were already counted right; they have a sentence of their own, not a row (`import-pages-without-design.md`).
 
 ## What can only the run know?
 - A file that cannot be fetched, a save that fails, what changes on the site in between, and the form chosen after the check (`import-check-comments-records.md`).
