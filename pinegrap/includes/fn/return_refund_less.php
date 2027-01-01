@@ -80,17 +80,28 @@ function pg_return_rest_left(array $return)
         return 0;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $loaded['order_id'] . "'");
+    return pg_return_rest_waits($loaded) ? 0 : pg_return_refund_less_worth($plan);
+}
 
-    return (pg_refund_attempt_to_send_again((array) $order, (int) $loaded['id']) === null) ? pg_return_refund_less_worth($plan) : 0;
+/**
+ * Whether a refund of the return came back and waits to be sent again.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_rest_waits(array $return)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+    return pg_refund_attempt_to_send_again((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'"), (int) $return['id']) !== null;
 }
 
 /**
  * Why a return with a rest gives none of it: its order's ERP card holds money
  * paid back beyond the refunds the order counts. A refund made beside such a
  * payment would be read as recorded by it, and the same money could go out
- * once more. A payment that only records a refund closes nothing.
+ * once more. A payment that only records a refund closes nothing. The till's own
+ * payment for a refund that came back is not by hand: it waits to be sent again.
  *
  * @param array $return a row of order_returns
  * @return string plain text, '' for any other return
@@ -104,7 +115,7 @@ function pg_return_rest_by_hand_text(array $return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    if (((int) ($plan['paid_back'] ?? 0) <= 0) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status'])) {
+    if (((int) ($plan['paid_back'] ?? 0) <= 0) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_waits($loaded)) {
         return '';
     }
 
