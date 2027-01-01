@@ -435,7 +435,9 @@ function pg_stock_waiting_serve($product_id, $was_out)
  * Goods came in: the orders that already wait take their units, the rest is
  * on sale. Every writer that raises a product's stock calls it after its own
  * write (and its commit) and before it announces the product, and announces
- * the stock that is left. Nothing happens when the stock did not rise.
+ * the stock that is left. Nothing happens when the stock did not rise, unless
+ * the writer says that one of the product's locations got units while others
+ * lost as many or more ($raised).
  *
  * A product that starts to be tracked gives nothing: a line sold while it was
  * not tracked records 0 taken as well, and its units may have left long ago.
@@ -443,9 +445,11 @@ function pg_stock_waiting_serve($product_id, $was_out)
  * @param int      $product_id
  * @param int|null $before     the stock before the write, null when the
  *                             product was not tracked
+ * @param bool     $raised     a location open to sale got units, whatever the
+ *                             total did
  * @return int the units given to waiting orders
  */
-function pg_stock_give_waiting($product_id, $before)
+function pg_stock_give_waiting($product_id, $before, $raised = false)
 {
     if (((int) $product_id <= 0) || ($before === null) || !defined('DB_CONNECTED') || !pg_stock_taken_ready('order_items')) {
         return 0;
@@ -453,11 +457,34 @@ function pg_stock_give_waiting($product_id, $before)
 
     $product = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
 
-    if (!$product || ((string) $product['inventory'] !== '1') || ((int) $product['inventory_quantity'] <= (int) $before)) {
+    if (!$product || ((string) $product['inventory'] !== '1') || (!$raised && ((int) $product['inventory_quantity'] <= (int) $before))) {
         return 0;
     }
 
     return pg_stock_waiting_serve($product_id, (int) $before <= 0);
+}
+
+/**
+ * One save moved units from one location of a product to another and its total
+ * did not rise: the orders that wait at the location that got them take theirs,
+ * and with the same total left the bundles, pages and marketplaces that count
+ * by location are told, as after a transfer (pg_stock_transfer()). Called
+ * after the writer's own commit; another total is the caller's to announce.
+ *
+ * @param int $product_id
+ * @param int $before     the total before the save
+ * @return int the total now
+ */
+function pg_stock_moved_between($product_id, $before)
+{
+    pg_stock_give_waiting($product_id, $before, true);
+    $after = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
+
+    if ($after === (int) $before) {
+        pg_stock_web_moved($product_id);
+    }
+
+    return $after;
 }
 
 /**
