@@ -447,6 +447,7 @@ require_once(dirname(__FILE__) . '/../includes/install/upgrade_watch.php');
 // or locks anything.  Only loaded: the firewall itself (waf_run()) does not run on this
 // screen.
 require_once (dirname(__FILE__) . '/../waf.php');
+waf_send_server_cache_header();
 
 // The upgrade runner: the version list, the migration files, the schema helpers and the
 // loop that applies them.  It lives under includes/ so that it survives the install
