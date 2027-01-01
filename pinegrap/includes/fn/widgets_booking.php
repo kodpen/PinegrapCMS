@@ -1346,14 +1346,17 @@ function pg_booking_widget_offered($service, $staff, $start, $now, $policy)
  * pg_booking_widget_offered() by ids: the service bookable and the staff
  * member still taking it.
  *
- * @param int   $service_id
- * @param int   $staff_id
- * @param int   $start
- * @param int   $now
- * @param array $policy
+ * @param int        $service_id
+ * @param int        $staff_id
+ * @param int        $start
+ * @param int        $now
+ * @param array      $policy
+ * @param array|null $booking start_at and end_at of a booking made before: it
+ *                            needs the time it was made for, whatever the
+ *                            service's length is now
  * @return bool
  */
-function pg_booking_widget_still_offered($service_id, $staff_id, $start, $now, $policy)
+function pg_booking_widget_still_offered($service_id, $staff_id, $start, $now, $policy, $booking = null)
 {
     list($services, $staff) = pg_booking_widget_data();
     $service = null;
@@ -1367,6 +1370,11 @@ function pg_booking_widget_still_offered($service_id, $staff_id, $start, $now, $
     $staff = array_values(array_filter(($service !== null) ? pg_booking_service_staff($service, $staff) : array(), function ($row) use ($staff_id) {
         return (int) $row['id'] === (int) $staff_id;
     }));
+
+    if ($staff && ($booking !== null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+        $service = pg_booking_service_as_booked($service, $booking);
+    }
 
     return $staff && pg_booking_widget_offered($service, $staff, $start, $now, $policy);
 }

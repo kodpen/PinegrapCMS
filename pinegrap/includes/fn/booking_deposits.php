@@ -355,7 +355,7 @@ function pg_booking_deposit_event($from, $to)
  * lead time: the visitor picked it while it was offered. A time already
  * begun is not free. Asked under the staff member's lock.
  *
- * @param array $row bookings row: service_id, staff_id, start_at
+ * @param array $row bookings row: service_id, staff_id, start_at, end_at
  * @param int   $now
  * @return bool
  */
@@ -366,7 +366,7 @@ function pg_booking_deposit_time_free($row, $now)
     $policy['lead_minutes'] = 0;
 
     return ((int) $row['start_at'] > (int) $now)
-        && pg_booking_widget_still_offered((int) $row['service_id'], (int) $row['staff_id'], (int) $row['start_at'], (int) $now, $policy);
+        && pg_booking_widget_still_offered((int) $row['service_id'], (int) $row['staff_id'], (int) $row['start_at'], (int) $now, $policy, $row);
 }
 
 /**
@@ -426,7 +426,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
 
     $locked = pg_booking_staff_lock($staff_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
-    $before = db_item("SELECT id, service_id, staff_id, start_at, status, hold_until, " . pg_booking_row_takes_sql() . " AS takes FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
+    $before = db_item("SELECT id, service_id, staff_id, start_at, end_at, status, hold_until, " . pg_booking_row_takes_sql() . " AS takes FROM bookings WHERE order_id = '$order_id' AND paid_at = 0 LIMIT 1");
     $outcome = '';
     $result = false;
 

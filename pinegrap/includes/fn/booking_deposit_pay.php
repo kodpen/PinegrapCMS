@@ -280,13 +280,13 @@ function pg_booking_pay_keep_hold($booking_id, $now)
         return false;
     }
 
-    $row = db_item("SELECT id, service_id, staff_id, start_at, status, hold_until FROM bookings WHERE id = '" . (int) $booking_id . "' LIMIT 1");
+    $row = db_item("SELECT id, service_id, staff_id, start_at, end_at, status, hold_until FROM bookings WHERE id = '" . (int) $booking_id . "' LIMIT 1");
     $policy = pg_booking_widget_policy();
     $kept = false;
 
     if ($row && ($row['status'] === 'held')
         && (((int) $row['hold_until'] >= (int) $now)
-            || pg_booking_widget_still_offered((int) $row['service_id'], (int) $row['staff_id'], (int) $row['start_at'], $now, $policy))) {
+            || pg_booking_widget_still_offered((int) $row['service_id'], (int) $row['staff_id'], (int) $row['start_at'], $now, $policy, $row))) {
         $until = (int) $now + (max(1, (int) $policy['hold_minutes']) * 60);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
