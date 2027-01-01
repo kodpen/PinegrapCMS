@@ -626,6 +626,8 @@ function ws_keeper_second_start($row, $job)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_quotes.php');
     $changes = ws_keeper_own_fields_listed($job, $changes, $rows, $given['facts']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
+    $changes = ws_keeper_unmarked_changes($changes, $rows);
     $quotes = ws_keeper_own_quotes_given($job, $rows, $given['facts']);
     $own = ws_keeper_own_quotes_text($quotes, $changes);
     $items = ws_keeper_second_items($changes) + array('sources' => array_values(array_unique(array_column(array_merge((array) $given['facts'], $quotes), 'url'))));
