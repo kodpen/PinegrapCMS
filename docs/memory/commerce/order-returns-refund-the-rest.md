@@ -36,6 +36,7 @@ module: returns
 
 ## What is left?
 - With the ERP off the rest can also go out on View Order as an amount, which names no return: the card still offers it, with an empty box, at most what is left on the order.
+- Its exchange order cancelled after a refund for less: first the part that order had goes back, then, with another refund, the rest; until then the card calls the rest given back on the order screen.
 - An invoice written after refunds of one return by hand and as store credit, both with a gift card part, reads the last method alone (`erp_invoice_from_order_locked()`). Read, not tried.
 
 Tests: `tests/returns_without_goods_test.php`, `tests/return_refund_less_test.php`, `tests/erp_order_profit_returns_test.php`. Related: docs/memory/commerce/order-returns-refund-given-less.md, docs/memory/commerce/order-refund-attempts.md
