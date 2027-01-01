@@ -49,8 +49,8 @@
 },
 {
 "op": "text",
-"old": "- <strong>Rename</strong> (<code>F2</code>) edits the name in place. For a file, the name is its address on the site; see <a href=\"/files#edit-file\">Edit File</a>.",
-"new": "- <strong>Rename</strong> (<code>F2</code>) edits the name in place. For a file, the name is its address on the site, so you are asked whether visitors of the old address should be sent to the new one; see <a href=\"/files#edit-file\">Edit File</a>."
+"old": "For a file, the name is its address on the site; see",
+"new": "For a file, the name is its address on the site, so you are asked whether visitors of the old address should be sent to the new one; see"
 },
 {
 "op": "part-replace",
