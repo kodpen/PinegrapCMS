@@ -247,3 +247,34 @@ PHP
 		pg_assert_same(array(array(2, 7), array(2, 0)), $run, 'a channel they read is named, another is not');
 	}
 }
+
+// Named in a message and told, then the writer adds @everyone or their
+// department: the same message rang them a second time.
+function test_workspace_unread_an_edit_rings_nobody_twice()
+{
+	$run = workspace_unread_steps_run(array('workspace/messages.php' => array('ws_message_mentions_told', 'ws_message_notify_mentions', 'ws_mention_line_due')), <<<'PHP'
+function ws_department_member_ids($id) { return array(2, 3); }
+function ws_notify($user_id, $kind, $data) { $GLOBALS['told'][] = (int) $user_id; return 5; }
+db("INSERT INTO ws_channel_members (channel_id, user_id) VALUES (7, 3)");
+db("INSERT INTO ws_inbox (id, user_id, kind, message_id, read_at) VALUES (1, 2, 'mention', 40, 9), (2, 3, 'mention', 39, 9)");
+$writer = array('id' => 1);
+$known = ws_message_mentions_told(40, array(2, 3));
+ws_message_notify_mentions($writer, ws_channel(7), 40, array(), 0, true, $known);
+$everyone = $told; $told = array();
+ws_message_notify_mentions($writer, ws_channel(7), 40, array(array('type' => 'dept', 'id' => 1)), 0, false, $known);
+$dept = $told; $told = array();
+ws_message_notify_mentions($writer, ws_channel(7), 41, array(array('type' => 'user', 'id' => 2)));
+echo json_encode(array('known' => $known, 'everyone' => $everyone, 'dept' => $dept, 'new' => $told, 'none' => ws_message_mentions_told(40, array())));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(2), $run['known'] ?? $run, 'named before and told of this message; the other was named and got no line');
+		pg_assert_same(array(3), $run['everyone']);
+		pg_assert_same(array(3), $run['dept']);
+		pg_assert_same(array(2), $run['new'], 'a new message rings as before');
+		pg_assert_same(array(), $run['none']);
+	}
+
+	pg_assert_contains('ws_message_mentions_told($message[\'id\'], $mentioned_before)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'the edit asks');
+}
