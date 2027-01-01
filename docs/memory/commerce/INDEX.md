@@ -5,6 +5,7 @@
 - access-ending-mails.md: "Access Ends Soon" campaign profile action (access_ending): the e-mail before the last day of folder access an order gave, who gets it, when, once per end date, its fields and link [decision: here]
 - access-opens-when-paid.md: When the folder access and membership days of a product open for an unpaid order (bank transfer, gift card short): how a line waits, who opens it, what the buyer reads [decision: decisions-made-product-361.md]
 - account-cart-before-sign-in.md: An account's cart that the pg_cart cookie opens shows products, quantities and prices before the sign-in; recipients, addresses, form answers and billing wait for that account's sign-in [decision: here]
+- accounting-after-december-hunt.md: Bug hunt (2027-01-01) of what QuickBooks, Xero, Paraşüt and İşbaşı are sent after December's changes: shared invoices, restored orders, deposits, currencies; fixed, clean, left
 - accounting-sync-hunt.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - added-product-arrival-cutoff.md: A product added to a recipient whose shipping step is done (from the cart or by an offer): how validate_order_item_for_arrival_date() decides whether the requested arrival date still holds
 - address-autocomplete-hunt.md: Bug hunt of address autocomplete (2026-12-17, PR #16113): İl written as İlçe, picks past a box's maxlength, a malformed provider field ending the list; what read clean
@@ -1080,6 +1081,7 @@
 - payment-stripe-method-list.md: Stripe methods beside the card: list pg_payment_stripe_methods(), pure pg_payment_stripe_method_types() for page and intent, method_<type> switches in connect_apps
 - payment-stripe-method-named.md: The Stripe method that paid (iDEAL, Klarna, SEPA, BLIK, Link) kept in orders.card_type; View Order, the order mail and API payment.paid_with show it
 - payment-stripe-two-calls.md: A Stripe payment is opened, kept on the order, then confirmed; a lost confirm is read by its id and never repeated, what an earlier payment's state leads to, one open payment per order
+- payment-unanswered-mark-gateways.md: How the six frozen card gateways of submit_order.php tell the unanswered-payment mark what came back; what of them is outside it
 - payment-unanswered-mark.md: A charge of a gateway that cannot be asked about it (the six old ones, classic Stripe, PayPal Express) marks the order until it is answered or staff have checked [decision: here]
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, what a return's refund does with it and who honours it (#970, PR #1260)
