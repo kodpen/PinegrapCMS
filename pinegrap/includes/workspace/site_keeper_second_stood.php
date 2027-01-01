@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try_guard.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_sources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_links.php');
 
 /** Under which name an item of the check lists them. */
 define('WS_KEEPER_STOOD_KEY', 'sentences that stood on the site before');
@@ -93,7 +94,8 @@ function ws_keeper_stood_apart($texts, &$read)
  * @return array[]|null mark (its tags and words, letter for letter but for the
  *                      space between), text, run (the number of its paragraph),
  *                      head (is it a heading), heads (level => the place of
- *                      each heading it stands under); null where it cannot be read
+ *                      each heading it stands under), parts (the tags around
+ *                      it, is it a whole paragraph, its texts); null where it cannot be read
  */
 function ws_keeper_stood_units($value)
 {
@@ -120,7 +122,8 @@ function ws_keeper_stood_units($value)
         $whole = ($level > 0) || !ws_keeper_stood_apart($texts, $read);
 
         foreach ($whole ? array(implode(' ', $texts)) : $texts as $text) {
-            $units[] = array('mark' => md5(serialize(array(array_column($around, 'raw'), $whole, $whole ? $texts : $text))), 'text' => $text, 'run' => $number, 'head' => $level > 0, 'heads' => $heads);
+            $parts = array(array_column($around, 'raw'), $whole, $whole ? $texts : array($text));
+            $units[] = array('mark' => md5(serialize($parts)), 'text' => $text, 'run' => $number, 'head' => $level > 0, 'heads' => $heads, 'parts' => $parts);
         }
 
         if ($level > 0) {
@@ -237,35 +240,38 @@ function ws_keeper_stood_after_new($units, $pairs, $at, $end = array())
  * (ws_keeper_stood_after_new()), and that the one before it went or was
  * altered: whom or what it speaks of ("They were fined.") may hang on that
  * one. The line of sources and the note about AI that end an article speak of
- * nobody: as they stood before they stay old, whatever stands before them. Pure
- * but for the note's language.
+ * nobody: as they stood before they stay old, whatever stands before them. One
+ * that differs in links to open pages of the site alone is old too, and named
+ * apart. Pure but for the note's language and $open.
  *
  * @param string $was
  * @param string $is
  * @param callable $mark the note of a text, as for ws_keeper_marked_texts()
- * @return array stood, fresh (string[])
+ * @param callable|null $open ws_keeper_links_open(); null where a link makes a sentence new
+ * @return array stood, linked, fresh (string[])
  */
-function ws_keeper_stood_sentences($was, $is, $mark = 'ws_keeper_mark_said')
+function ws_keeper_stood_sentences($was, $is, $mark = 'ws_keeper_mark_said', $open = null)
 {
     $before = ws_keeper_stood_units($was);
     $after = ws_keeper_stood_units($is);
 
     if (($before === null) || ($after === null)) {
-        return array('stood' => array(), 'fresh' => array((string) $is));
+        return array('stood' => array(), 'linked' => array(), 'fresh' => array((string) $is));
     }
 
+    $after = $open ? ws_keeper_links_marked($before, $after, $open) : $after;
     $pairs = ws_keeper_stood_matched($before, $after);
     $kept = array_flip($pairs);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
     $end = ws_keeper_sources_places($after, $pairs, (string) $mark($was));
-    $out = array('stood' => array(), 'fresh' => array());
+    $out = array('stood' => array(), 'linked' => array(), 'fresh' => array());
 
     foreach ($after as $at => $unit) {
         $old = $pairs[$at] ?? null;
         $same = isset($end[$at]) || (($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at, $end) && (array_map(function ($head) use ($pairs) {
             return $pairs[$head] ?? -1;
         }, $unit['heads']) === $before[$old]['heads']));
-        $out[$same ? 'stood' : 'fresh'][] = $unit['text'];
+        $out[$same ? (empty($unit['linked']) ? 'stood' : 'linked') : 'fresh'][] = $unit['text'];
     }
 
     return $out;
@@ -279,10 +285,14 @@ function ws_keeper_stood_sentences($was, $is, $mark = 'ws_keeper_mark_said')
  * @param mixed $from  the answers before
  * @param mixed $after the changed answers
  * @param array $roles field => role (ws_keeper_article_form()['writes'])
+ * @param callable|null $open   ws_keeper_links_open(); null where a link makes a sentence new
+ * @param array         $linked set to those with such a link, as the rest is handed back
  * @return array field => sentences as they stand there
  */
-function ws_keeper_stood_of($from, $after, $roles)
+function ws_keeper_stood_of($from, $after, $roles, $open = null, &$linked = array())
 {
+    $linked = array();
+
     if (!is_array($from) || !is_array($after) || array_intersect(array_keys(array_intersect($roles, array('title'))), array_keys($after))) {
         return array();
     }
@@ -296,8 +306,8 @@ function ws_keeper_stood_of($from, $after, $roles)
         }
 
         $was = (in_array($roles[$name] ?? '', array('summary', 'text'), true) && is_string($from[$name] ?? null)) ? $from[$name] : null;
-        $found = ($was === null) ? array('stood' => array(), 'fresh' => array($value)) : ws_keeper_stood_sentences($was, $value);
-        $stood[$name] = $found['stood'];
+        $found = ($was === null) ? array('stood' => array(), 'linked' => array(), 'fresh' => array($value)) : ws_keeper_stood_sentences($was, $value, 'ws_keeper_mark_said', $open);
+        $stood[$name] = array('stood' => $found['stood'], 'linked' => $found['linked']);
         $fresh = array_merge($fresh, $found['fresh']);
     }
 
@@ -306,19 +316,23 @@ function ws_keeper_stood_of($from, $after, $roles)
         return ws_keeper_try_plain($text, $read);
     }, $fresh)));
     $room = WS_KEEPER_STOOD_MOST;
-    $out = array();
+    $out = array('stood' => array(), 'linked' => array());
 
-    foreach ($stood as $name => $sentences) {
-        foreach ($sentences as $sentence) {
-            $plain = mb_strtolower(ws_keeper_try_plain($sentence, $read));
+    foreach ($stood as $name => $lists) {
+        foreach ($lists as $list => $sentences) {
+            foreach ($sentences as $sentence) {
+                $plain = mb_strtolower(ws_keeper_try_plain($sentence, $read));
 
-            if (($plain !== '') && (strpos($news, $plain) === false) && ($room-- > 0)) {
-                $out[$name][] = $sentence;
+                if (($plain !== '') && (strpos($news, $plain) === false) && ($room-- > 0)) {
+                    $out[$list][$name][] = $sentence;
+                }
             }
         }
     }
 
-    return $read ? $out : array();
+    $linked = $read ? $out['linked'] : array();
+
+    return $read ? $out['stood'] : array();
 }
 
 /**
@@ -356,8 +370,9 @@ function ws_keeper_stood_on_site($job, $row)
 }
 
 /**
- * The changes as the check reads them, each with its old sentences and the old
- * source addresses beside it.
+ * The changes as the check reads them, each with its old sentences, those with
+ * a link of the site's own added or taken away by a run that read nothing on
+ * the web, and the old source addresses beside it.
  * It is told nothing it is not shown already: they all stand in the new text.
  * One with none, or too long with them, stays as it is.
  *
@@ -368,6 +383,13 @@ function ws_keeper_stood_on_site($job, $row)
  */
 function ws_keeper_stood_listed($job, $changes, $rows)
 {
+    $seen = array();
+    $open = ws_keeper_facts_read_outside(json_decode((string) ($job['config'] ?? ''), true)) ? null : function ($href) use (&$seen) {
+        $seen[$href] = $seen[$href] ?? ws_keeper_links_open($href);
+
+        return $seen[$href];
+    };
+
     foreach ($rows as $row) {
         $id = (int) $row['id'];
         $after = $changes[$id]['fields']['answers']['after'] ?? null;
@@ -380,7 +402,9 @@ function ws_keeper_stood_listed($job, $changes, $rows)
         $form = ws_keeper_article_form((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $row['record_id'] . "'"), true);
         $roles = (array) ($form['writes'] ?? array());
         $from = json_decode((string) $row['fields'], true)[0]['from'];
-        $lists = array(WS_KEEPER_STOOD_KEY => ws_keeper_stood_of($from, $after, $roles), WS_KEEPER_SOURCES_KEY => ws_keeper_sources_of($from, $after, 'kept'));
+        $linked = array();
+        $stood = ws_keeper_stood_of($from, $after, $roles, $open, $linked);
+        $lists = array(WS_KEEPER_STOOD_KEY => $stood, WS_KEEPER_LINKED_KEY => $linked, WS_KEEPER_SOURCES_KEY => ws_keeper_sources_of($from, $after, 'kept'));
 
         foreach (array_filter($lists) as $key => $list) {
             $with = $changes[$id] + array($key => $list);
