@@ -20,7 +20,7 @@ module: order_membership_back
 
 ## What does a restore do?
 - `pg_order_membership_give_again()`: each line's units still held go through `pg_order_complete_line_membership()`, from the end now or from today, and the contact joins the membership contact group, with every contact on its member id that has the same end (`pg_order_membership_joining()`; before, only the order's contact came back, though the cancel had taken a family's all out). A membership with no end gets nothing.
-- No record says what a cancel took (no schema change). An order cancelled after its days ran out, or before #17812 landed, gets its days in full when restored.
+- No record says what a cancel took (no schema change). An order cancelled after its days ran out gets its days in full when restored. One cancelled before the update gets none: `order-cancelled-before-update.md`.
 - What is taken back is read from the product as it is now: days changed after the sale change it.
 
 ## What does the cancel box say?
