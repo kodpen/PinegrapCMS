@@ -74,6 +74,56 @@ function test_coffee_roaster_the_report_reads_the_invoices_own_lines()
 	pg_assert_contains('erp_profitability_item_costs(', pg_test_function_source('pg_product_insights_margin'));
 }
 
+// A café's two orders on one invoice: the first of beans and filters, the
+// second of the same beans. What the beans of both cost is no cost of one.
+function test_coffee_roaster_orders_on_one_invoice_bear_their_own_goods()
+{
+	if (!function_exists('exec') || !extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$day = strtotime('2026-03-05 12:00:00 UTC');
+	$shop = array(
+		'base' => 'EUR',
+		'line_orders' => true,
+		'card' => 1,
+		'products' => array(array('id' => 76, 'name' => 'BEANS'), array('id' => 65, 'name' => 'FILTERS')),
+		'erp_product_costs' => array(array('product_id' => 76, 'avg_cost' => 600), array('product_id' => 65, 'avg_cost' => 100)),
+		'orders' => array(
+			array('id' => 1, 'order_number' => 101, 'order_date' => $day, 'subtotal' => 2500, 'total' => 2500, 'erp_invoice_id' => 9),
+			array('id' => 2, 'order_number' => 102, 'order_date' => $day + 60, 'subtotal' => 3000, 'total' => 3000, 'erp_invoice_id' => 9),
+		),
+		'order_items' => array(
+			array('id' => 11, 'order_id' => 1, 'product_id' => 76, 'quantity' => 2, 'price' => 1000),
+			array('id' => 12, 'order_id' => 1, 'product_id' => 65, 'quantity' => 1, 'price' => 500),
+			array('id' => 21, 'order_id' => 2, 'product_id' => 76, 'quantity' => 3, 'price' => 1000),
+		),
+		'erp_invoices' => array(array('id' => 9, 'issue_date' => '2026-03-06', 'currency' => 'EUR', 'grand_total' => 5500, 'grand_total_base' => 5500)),
+		'erp_invoice_items' => array(
+			array('id' => 91, 'invoice_id' => 9, 'line_no' => 1, 'product_id' => 76, 'quantity' => 2, 'line_total' => 2000, 'order_id' => 1),
+			array('id' => 92, 'invoice_id' => 9, 'line_no' => 2, 'product_id' => 65, 'quantity' => 1, 'line_total' => 500, 'order_id' => 1),
+			array('id' => 93, 'invoice_id' => 9, 'line_no' => 3, 'product_id' => 76, 'quantity' => 3, 'line_total' => 3000, 'order_id' => 2),
+		),
+		'erp_stock_moves' => array(
+			array('id' => 1, 'invoice_id' => 9, 'line_id' => 91, 'product_id' => 76, 'kind' => 'sale', 'quantity' => 2, 'cost_total' => 1200, 'unit_cost' => 600),
+			array('id' => 2, 'invoice_id' => 9, 'line_id' => 92, 'product_id' => 65, 'kind' => 'sale', 'quantity' => 1, 'cost_total' => 100, 'unit_cost' => 100),
+			array('id' => 3, 'invoice_id' => 9, 'line_id' => 93, 'product_id' => 76, 'kind' => 'sale', 'quantity' => 3, 'cost_total' => 1800, 'unit_cost' => 600),
+		),
+	);
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/erp_gift_card_profit_run.php') . ' ' . escapeshellarg(json_encode($shop)) . ' 2>&1', $lines);
+	$figures = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($figures), 'the run answers: ' . mb_substr(implode(' ', $lines), 0, 400));
+
+	if (!is_array($figures)) {
+		return;
+	}
+
+	ksort($figures['profitability']);
+	pg_assert_same(array(65 => array(500, 100, 400), 76 => array(5000, 3000, 2000)), $figures['profitability'], 'Profitability');
+	pg_assert_same(array(40.0, 80.0), array((float) $figures['margins'][76]['margin'], (float) $figures['margins'][65]['margin']), 'the product\'s margin');
+}
+
 function test_coffee_roaster_the_tax_inside_the_shipping_is_no_revenue()
 {
 	// 306.40 of coffee, 70.47 of tax on it, 77.70 of shipping holding 14.53.

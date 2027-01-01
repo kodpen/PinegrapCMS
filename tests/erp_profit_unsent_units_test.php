@@ -17,6 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+
 // A shop selling a chair that costs 60.00 and a lamp nobody knows the cost
 // of, worked out by helpers/erp_gift_card_profit_run.php; null where the run
 // is not possible.
@@ -155,4 +162,49 @@ function test_erp_profit_unsent_units_lost_in_a_return_are_counted_once()
 	$both = array('order_refunds' => array(array('order_id' => 1, 'amount_cents' => 10000, 'notes' => 'points-lines:11=2', 'created_at' => '2026-03-06 09:00:00'))) + $shop;
 	$totals = erp_profit_unsent_units_shop($both + erp_profit_unsent_units_order(array('refunded_amount' => 20000), $sent))['lost']['all']['totals'];
 	pg_assert_same(array(12000, 0, -2000), array($totals['cogs'], $totals['goods_lost'], $totals['net']), 'the one that never left is not the lost one');
+}
+
+// What By product says each product earned, by the product's id.
+function erp_profit_unsent_units_products($figures)
+{
+	ksort($figures['all']['products']);
+
+	return $figures['all']['products'];
+}
+
+// Two lamps given back whole, before they were sent: the chairs keep what they
+// were sold for, and the lamp earned nothing.
+function test_erp_profit_unsent_units_take_their_own_refund_by_product()
+{
+	$shop = erp_profit_unsent_units_order(array('subtotal' => 40000, 'total' => 40000, 'refunded_amount' => 10000));
+	$shop['order_items'][] = array('id' => 12, 'order_id' => 1, 'product_id' => 2, 'quantity' => 2, 'price' => 5000);
+	$shop['order_refunds'][0]['notes'] = 'points-lines:12=2';
+	$figures = erp_profit_unsent_units_shop($shop);
+
+	if ($figures === null) {
+		return;
+	}
+
+	pg_assert_same(array(1 => 30000, 2 => 0), erp_profit_unsent_units_products($figures), 'By product');
+	pg_assert_same(30000, $figures['all']['revenue']);
+	pg_assert_same(30000, $figures['profitability'][1][0], 'Profitability says the same of the chairs');
+
+	// One lamp of the two.
+	$shop['orders'][0]['refunded_amount'] = 5000;
+	$shop['order_refunds'][0] = array('amount_cents' => 5000, 'notes' => 'points-lines:12=1') + $shop['order_refunds'][0];
+	pg_assert_same(array(1 => 30000, 2 => 5000), erp_profit_unsent_units_products(erp_profit_unsent_units_shop($shop)));
+
+	// An amount names no line: every product bears its share.
+	$shop['order_refunds'][0]['notes'] = '';
+	pg_assert_same(array(1 => 26250, 2 => 8750), erp_profit_unsent_units_products(erp_profit_unsent_units_shop($shop)));
+}
+
+function test_erp_profit_refund_over_lines()
+{
+	pg_assert_same(array(0 => 500, 1 => 1500), erp_profit_refund_over_lines(2000, array(1000, 3000), array()), 'no unit named');
+	pg_assert_same(array(0 => 0, 1 => 1000), erp_profit_refund_over_lines(1000, array(1000, 3000), array(1 => 1 / 3)), 'a third of a line');
+	pg_assert_same(array(0 => 200, 1 => 3000), erp_profit_refund_over_lines(3200, array(1000, 3000), array(1 => 1)), 'more than the units were worth: the rest off what is left');
+	pg_assert_same(array(0 => 0, 1 => 700), erp_profit_refund_over_lines(700, array(1000, 3000), array(1 => 1)), 'less than they were worth: what was kept stays with them');
+	pg_assert_same(array(0 => 1000, 1 => 3000), erp_profit_refund_over_lines(4000, array(1000, 3000), array(0 => 1, 1 => 1)), 'all of it');
+	pg_assert_same(array(0 => 0, 1 => 0), erp_profit_refund_over_lines(0, array(1000, 3000), array(1 => 1)));
 }

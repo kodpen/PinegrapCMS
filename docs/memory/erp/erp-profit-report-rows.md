@@ -11,10 +11,10 @@ description: ERP profit and loss rows: the Excel workbook's first sheet says eve
 - Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss. Its `sort` ranks the products before `limit`.
 
 ## What does a unit refunded before sending cost?
-- Nothing, on an order without an invoice (#20748): `erp_profit_order_lines()` gives the quantity less `unsent` of `erp_order_profit_with_unsent()`, the reader of the order's Profit card and Profitability. The refund still comes off all lines by their share. By product counts the units left.
+- Nothing, on an order without an invoice (#20748): `erp_profit_order_lines()` gives the quantity less `unsent` of `erp_order_profit_with_unsent()`, the reader of the order's Profit card and Profitability. By product counts the units left, and the refund comes off their lines first, the rest off all lines by share (`erp_profit_refund_over_lines()`, #24047; before, a product refunded whole kept revenue with 0 units).
 - A line given back whole needs no cost and is no "no cost known" line. Before, the profit was too low by goods the shop still had.
 - An invoiced order goes by its documents: until a return invoice, its sale and cost stand whole, so the report shows more than the Profit card, which reads the refund.
-- Speed: `pg_orders_units_refunded()` asks two queries for every 500 orders. A year of 5,000 such orders, 500 of them refunded, whole screen: 90 queries and 0.37 s without the units, 140 and 0.43 s with them, memory the same (24 MB).
+- Speed: two queries for every 500 orders (`pg_orders_units_refunded()`); 5,000 such orders: 0.43 s.
 
 ## Which places has a By product quantity?
 - The four of a stored line: `erp_profit_product_figures()` rounds the sum (#23092), so the API says 11.5 hours, not 11.500000000000002.
