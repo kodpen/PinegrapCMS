@@ -353,6 +353,16 @@ function pg_oauth_authorize() {
 
 }
 
+// The sentence under the box of a permission whose name does not say what it
+// takes away, '' for any other.
+function pg_oauth_authorize_grant_note($scope) {
+
+	return ($scope === 'records:delete_permanently')
+		? lang('If this is ticked, the application can delete records beyond recovery. Otherwise what it deletes goes to the Recycle Bin.')
+		: '';
+
+}
+
 // What a preset's connection writes at once and what it only proposes as a
 // card, one sentence shown under the preset. A card needs the read of its
 // record (ws_proposal_scopes()), so each names the records the preset reads.
@@ -585,10 +595,13 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 			$id = 'grant_' . preg_replace('/[^a-z0-9]+/', '_', $scope);
 
+			$note = pg_oauth_authorize_grant_note($scope);
+
 			$rows .= '
 				<div class="form-field mb-1">
-					<input class="check" type="checkbox" name="grant[]" value="' . h($scope) . '" id="' . h($id) . '"' . (in_array($scope, $ticked, true) ? ' checked="checked"' : '') . '/>
-					<label class="" for="' . h($id) . '">' . h(lang($group['label'])) . ' <span class="fg-secondary">&middot; ' . h($label) . '</span></label>
+					<input class="check" type="checkbox" name="grant[]" value="' . h($scope) . '" id="' . h($id) . '"' . (in_array($scope, $ticked, true) ? ' checked="checked"' : '') . (($note !== '') ? ' aria-describedby="' . h($id) . '_note"' : '') . '/>
+					<label class="" for="' . h($id) . '">' . h(lang($group['label'])) . ' <span class="fg-secondary">&middot; ' . h($label) . '</span>' . (($note !== '') ? '
+						<span class="d-block small fg-secondary" id="' . h($id) . '_note">' . h($note) . '</span>' : '') . '</label>
 				</div>';
 
 		}

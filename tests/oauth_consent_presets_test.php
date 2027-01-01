@@ -367,3 +367,19 @@ function test_oauth_consent_preset_sentences()
 	pg_assert_same(count($sentences), count(array_unique($sentences)), 'one sentence a preset');
 	pg_assert_contains('no card comes', $sentences['workspace']);
 }
+
+// Deleting for good is a permission no preset ticks, "All" neither, and its
+// box alone has a sentence under it.
+function test_oauth_consent_no_preset_ticks_deleting_for_good()
+{
+	$groups = oauth_consent_presets_test_groups() + array('delete_permanently' => api_scope_groups()['delete_permanently']);
+
+	foreach (oauth_consent_presets_test_site($groups) as $key => $preset) {
+		pg_assert_false(in_array('records:delete_permanently', pg_oauth_consent_ticked(array('products:read', 'pages:write', 'records:delete_permanently'), $preset['scopes']), true), $key . ' leaves it to the person');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/oauth/authorize.php');
+
+	pg_assert_contains("(\$scope === 'records:delete_permanently')\n		? lang('If this is ticked, the application can delete records beyond recovery.", $source);
+	pg_assert_contains('$note = pg_oauth_authorize_grant_note($scope);', $source, 'the box asks for its sentence');
+}
