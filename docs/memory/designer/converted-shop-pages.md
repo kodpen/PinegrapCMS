@@ -29,10 +29,7 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 - Choosing and clearing an option, four adds to the cart and the back button answered alike.
 - Serve jQuery from a local copy: classic pages load it from `code.jquery.com`, and with every other host blocked classic runs no script (no picture, no cross-sell, no option choice). Animations need a clock that runs.
 
-## What still differs?
-- A search with results: the widget lists matching browse groups and each variant, classic the sets alone.
-- A group holding groups and products mixed by order: the widget lists the groups first.
-- A missing product has the widget's own message.
-- An old address with `<page id>_query` is not read: the widget's search is `query`.
+## How does a converted shop page list and answer?
+- As the classic page, in six cases where the widget has its own way: a search's result, a group of sub-groups and products, a missing product, an old search address, a product group's address, the product page without a product.
 
 Related: docs/memory/designer/layout-type-converter-catalog.md, docs/memory/designer/layout-type-converter-catalog-detail.md
