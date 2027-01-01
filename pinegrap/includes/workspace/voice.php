@@ -2335,7 +2335,7 @@ function ws_voice_ask($message_id)
 
 /**
  * Carries the queue on once the answer has gone back, where the server can
- * send it first (PHP-FPM); elsewhere the hourly job does
+ * send it first (PHP-FPM, LiteSpeed); elsewhere the hourly job does
  * (workspace_recurring_job.php). The session is closed first, so a call that
  * waits for the service does not hold the person's other screens up.
  */
@@ -2343,7 +2343,7 @@ function ws_voice_carry_on()
 {
     static $registered = false;
 
-    if ($registered || !function_exists('fastcgi_finish_request')) {
+    if ($registered || !pg_finish_request_works()) {
         return;
     }
 
@@ -2354,7 +2354,7 @@ function ws_voice_carry_on()
             session_write_close();
         }
 
-        fastcgi_finish_request();
+        pg_finish_request();
         ws_voice_kick();
     });
 }

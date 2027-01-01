@@ -211,3 +211,45 @@ function test_ini_set_helper_is_loaded_first()
 		pg_assert_true(($loaded !== false) && ($loaded < strpos($source, "pg_ini_set('")), $file);
 	}
 }
+
+// LiteSpeed's PHP has litespeed_finish_request(), PHP-FPM the other one: the
+// answer leaves first under both, and never on the command line.
+function test_ini_set_finish_request_under_every_server()
+{
+	$code = '
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+$called = array();
+%s
+echo json_encode(array(pg_finish_request_works("%s", %s), pg_finish_request("%s", %s), $called));
+';
+	$web = 'array("REQUEST_METHOD" => "GET", "REMOTE_ADDR" => "192.0.2.1")';
+	$line = 'array("argv" => array("job.php"), "SCRIPT_FILENAME" => "job.php")';
+	$run = function ($name, $sapi, $server) use ($code) {
+		$define = ($name === '') ? '' : 'function ' . $name . '() { $GLOBALS["called"][] = "' . $name . '"; return true; }';
+
+		return json_decode(ini_set_test_run(sprintf($code, $define, $sapi, $server, $sapi, $server), ''), true);
+	};
+
+	pg_assert_same(array(true, true, array('litespeed_finish_request')), $run('litespeed_finish_request', 'litespeed', $web), 'LiteSpeed');
+	pg_assert_same(array(true, true, array('fastcgi_finish_request')), $run('fastcgi_finish_request', 'fpm-fcgi', $web), 'PHP-FPM');
+	pg_assert_same(array(false, false, array()), $run('', 'cgi-fcgi', $web), 'a server that has neither');
+	pg_assert_same(array(false, false, array()), $run('litespeed_finish_request', 'litespeed', $line), 'lsphp in a crontab line');
+}
+
+// A place that names one server's function makes the visitors of the other wait.
+function test_ini_set_finish_request_only_through_the_helper()
+{
+	$found = array();
+
+	foreach (ini_set_test_own_files() as $path => $source) {
+		if (($path !== 'includes/fn/ini_set.php') && preg_match('/[\'"](fastcgi|litespeed)_finish_request[\'"]/', $source)) {
+			$found[] = $path;
+		}
+
+		if (($path !== 'includes/fn/ini_set.php') && ini_set_test_calls($source, array('fastcgi_finish_request', 'litespeed_finish_request'))) {
+			$found[] = $path;
+		}
+	}
+
+	pg_assert_same(array(), array_values(array_unique($found)), 'use pg_finish_request()');
+}

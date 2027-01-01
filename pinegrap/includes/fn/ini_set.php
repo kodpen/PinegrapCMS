@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A PHP setting and the time limit of one request, where the host may have
- * disabled ini_set(), set_time_limit() or ignore_user_abort().
+ * disabled ini_set(), set_time_limit() or ignore_user_abort(); whether PHP
+ * runs on the command line, and the answer sent before the work after it.
  *
  * On PHP 8 a function named in disable_functions does not exist: calling it
  * ends the request, and @ does not silence that. The installer, the router
@@ -103,4 +104,61 @@ function pg_ignore_user_abort($on = true)
     @ignore_user_abort((bool) $on);
 
     return true;
+}
+
+/**
+ * Whether PHP runs on the command line. LiteSpeed's own binary (lsphp) names
+ * itself "litespeed" there as in a web request; such a run has the script as
+ * its first argument and nothing a request always has. A web request never
+ * passes: the server sets its method and the visitor's address. Pure.
+ *
+ * @param string     $sapi   PHP_SAPI
+ * @param array|null $server $_SERVER
+ * @return bool
+ */
+function pg_command_line($sapi = PHP_SAPI, $server = null)
+{
+    if ($sapi !== 'litespeed') {
+        return $sapi === 'cli';
+    }
+
+    if ($server === null) {
+        $server = $_SERVER;
+    }
+
+    $argv = (isset($server['argv']) && is_array($server['argv'])) ? array_values($server['argv']) : array();
+
+    return !isset($server['REQUEST_METHOD']) && !isset($server['REMOTE_ADDR']) && !isset($server['REQUEST_URI'])
+        && isset($argv[0], $server['SCRIPT_FILENAME']) && ((string) $argv[0] === (string) $server['SCRIPT_FILENAME']);
+}
+
+/**
+ * Whether this server can send the answer before the request ends: PHP-FPM
+ * and LiteSpeed's PHP, each by a function of its own.
+ *
+ * @param string     $sapi   PHP_SAPI
+ * @param array|null $server $_SERVER
+ * @return bool
+ */
+function pg_finish_request_works($sapi = PHP_SAPI, $server = null)
+{
+    return (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))
+        && !pg_command_line($sapi, $server);
+}
+
+/**
+ * Sends the answer to the visitor and lets the request go on. Close the
+ * session first: PHP keeps it locked to the end of the request.
+ *
+ * @param string     $sapi   PHP_SAPI
+ * @param array|null $server $_SERVER
+ * @return bool whether the answer has left; false where the visitor waits
+ */
+function pg_finish_request($sapi = PHP_SAPI, $server = null)
+{
+    if (!pg_finish_request_works($sapi, $server)) {
+        return false;
+    }
+
+    return (bool) (function_exists('fastcgi_finish_request') ? @fastcgi_finish_request() : @litespeed_finish_request());
 }

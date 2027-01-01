@@ -180,8 +180,8 @@ define('TRUST_PROXY_SSL_HEADERS', false);
 // lower the sample rate rather than turning the monitor off entirely: a 10%
 // sample gives the same averages and percentiles for a tenth of the writes.
 //
-// Note: the "write after the response" trick relies on fastcgi_finish_request(),
-// which exists only under PHP-FPM. On mod_php, CGI or IIS the write happens
+// Note: the "write after the response" trick needs a server that can send
+// the answer first: PHP-FPM or LiteSpeed. On mod_php, CGI or IIS the write happens
 // before the response completes and the visitor waits for it — sample low.
 
 // Turn the monitor off completely.

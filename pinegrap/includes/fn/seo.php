@@ -7229,16 +7229,12 @@ function perf_monitor_shutdown()
     // Flush the response before doing DB work, so logging never sits on the
     // user-visible path.
     //
-    // fastcgi_finish_request() is PHP-FPM only. Under mod_php, CGI or IIS it
-    // does not exist, and everything below runs BEFORE the response is
+    // Only PHP-FPM and LiteSpeed can (pg_finish_request()). Under mod_php, CGI
+    // or IIS everything below runs BEFORE the response is
     // finished — the monitor then costs the visitor real milliseconds. Track
     // which case we are in so the expensive housekeeping can be skipped when
     // the visitor is still waiting.
-    $flushed = false;
-
-    if (function_exists('fastcgi_finish_request')) {
-        $flushed = (bool) @fastcgi_finish_request();
-    }
+    $flushed = pg_finish_request();
 
     if (!isset(db::$con) || !db::$con) {
         return;
@@ -7403,7 +7399,7 @@ function perf_monitor_shutdown()
     // Probed once, and only where the answer can change anything: a back-end
     // screen is not a scored record and a failure has already been folded into
     // a '[404]' label that identifies nothing. Under mod_php, CGI and IIS
-    // there is no fastcgi_finish_request(), so everything here still runs while
+    // the answer cannot leave first, so everything here still runs while
     // the visitor waits - a metadata round trip on every request would be new
     // cost on the public path for no answer.
     $has_entity_columns = false;
