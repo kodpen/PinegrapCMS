@@ -9,7 +9,7 @@ module: widgets
 
 ## Which names do the controls carry?
 - Search text box: `aria-label` = the search label (its placeholder is no label). The icon buttons: `aria-label` "Search" and "Clear search", icons `aria-hidden`.
-- Sort: the label has `for` = the select's `id` (`pg-sw-sort-<n>`, a static counter so two listings on one page differ).
+- Sort (drawn only with products to sort: [[catalog-sort-box-without-products]]): the label has `for` = the select's `id` (`pg-sw-sort-<n>`, a static counter so two listings on one page differ).
 - Price: `pmin` / `pmax` have `aria-label` "Minimum price" / "Maximum price"; "Price", "Min", "Max", "Apply" go through `lang()`.
 
 ## How does the price filter read an amount?

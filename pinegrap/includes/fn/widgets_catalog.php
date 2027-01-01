@@ -344,6 +344,20 @@ function pg_catalog_group_link($url, $filter_query)
 }
 
 /**
+ * Whether a Catalog List draws its sort box: the widget has it on and lists
+ * products that can stand in another order, so more than one. Pure.
+ *
+ * @param bool $enabled     the widget's setting
+ * @param bool $no_products the list draws no product
+ * @param int  $count       the products found, variant sets and groups not counted
+ * @return bool
+ */
+function pg_catalog_sort_shown($enabled, $no_products, $count)
+{
+    return $enabled && !$no_products && ((int) $count > 1);
+}
+
+/**
  * The value of ?stock= a click on "In stock only" asks for: '' where the
  * widget's default already is what the click wants. Pure.
  *
@@ -2810,6 +2824,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
     // ── Count total matching rows ─────────────────────────────────────────
     $total_records = 0;
+    $_pg_sorted_count = 0;
     $_pg_best_ids = array();
     if (!$no_products) {
         if ($_pg_best_first) {
@@ -2840,6 +2855,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                    $search_where"
             );
         }
+        // What the sort box sorts: the products, never the sets or the groups.
+        $_pg_sorted_count = $total_records;
         // The pages run through the items after the offset.
         $total_records = max(0, $total_records + $_pg_set_count - $offset_records);
         if ($total_records === 0) {
@@ -3431,8 +3448,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // a no-longer-valid page index.
 
     // Sort dropdown ----------------------------------------------------------
+    // Group cards keep the order the shop gave them, so the box comes only
+    // with products it can put in another order.
     $sort_html = '';
-    if ($sort_control_enabled) {
+    $_pg_sort_shown = pg_catalog_sort_shown($sort_control_enabled, $no_products, $_pg_sorted_count);
+    if ($_pg_sort_shown) {
         // Build options from the configured whitelist; preserve other GET params.
         $hidden_for_sort = _pg_sw_hidden_query_inputs(array('sort', (string)$page_param));
         $sort_labels = array(
@@ -3924,7 +3944,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             'href'  => '?' . _pg_sw_build_query('stock', '0', $page_param, ''),
         );
     }
-    if ($sort_url_key !== '') {
+    if ($sort_url_key !== '' && $_pg_sort_shown) {
         $sort_lbls = array(
             'sort_order' => lang('Default order'), 'name_asc' => lang('Name ↑'), 'name_desc' => lang('Name ↓'),
             'price_asc' => lang('Price ↑'), 'price_desc' => lang('Price ↓'), 'newest' => lang('Recently added'),
