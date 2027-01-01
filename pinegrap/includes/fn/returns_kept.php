@@ -775,7 +775,7 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
 
     if (pg_order_refund_erp_on() || pg_schema_has('order_refunds', 'notes')) {
-        $source = pg_order_refund_lines($order_id);
+        $source = pg_order_refund_lines($order_id, (int) $return_id);
         $map = ($source !== null) ? pg_return_erp_line_map($products, $source) : null;
         $figures['source'] = $source;
         $figures['map'] = $map;

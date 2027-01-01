@@ -44,8 +44,27 @@ function pg_order_cancel_plan_paid_back(array $plan, $sent)
 }
 
 /**
- * pg_order_cancel_plan_paid_back() of an order, by the figure its Refund
- * Pending banner names (pg_credit_refund_cancel_owed()).
+ * The payment money an order can still give back once the money its ERP card
+ * paid back ("Refund of the money") is taken off: such a payment moves no
+ * orders.refunded_amount. One that records a refund the order counts already
+ * comes off once (pg_credit_refund_sent_part()). The one measure of a cancel
+ * and of the rest of a return, by the figure the order's Refund Pending banner
+ * names (pg_credit_refund_cancel_owed()).
+ *
+ * @param array $order orders row with its id and refunded_amount
+ * @param int   $left  the payment money not refunded yet, minor units
+ * @return array left, paid_back (minor units of the order's currency)
+ */
+function pg_order_refund_left(array $order, $left)
+{
+    $left = max(0, (int) $left);
+    $back = (int) pg_credit_refund_cancel_owed($order, array('payment' => $left, 'gift_card' => 0, 'total' => $left))['sent'];
+
+    return array('left' => $left - $back, 'paid_back' => $back);
+}
+
+/**
+ * pg_order_cancel_plan_paid_back() of an order, by pg_order_refund_left().
  *
  * @param array $order orders row with its id and refunded_amount
  * @param array $plan  pg_order_cancel_payment_plan()
@@ -57,9 +76,7 @@ function pg_order_cancel_paid_back(array $order, array $plan)
         return $plan;
     }
 
-    $left = (int) $plan['remaining'];
-
-    return pg_order_cancel_plan_paid_back($plan, pg_credit_refund_cancel_owed($order, array('payment' => $left, 'gift_card' => 0, 'total' => $left))['sent']);
+    return pg_order_cancel_plan_paid_back($plan, pg_order_refund_left($order, (int) $plan['remaining'])['paid_back']);
 }
 
 /**

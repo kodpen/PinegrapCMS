@@ -35,12 +35,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
  * an invoice issued while such lines were still put on it may carry them.
  *
  * @param int $order_id
+ * @param int $return_id pg_order_refund_lines()
  * @return array|null  as pg_order_refund_lines_own(), with source 'invoice',
  *                     invoice_id, invoice_number and shared (the order, on an
  *                     invoice of several orders alone, else 0) on an invoice;
  *                     null when the order cannot be read
  */
-function erp_order_refund_lines($order_id)
+function erp_order_refund_lines($order_id, $return_id = 0)
 {
     $order_id = (int) $order_id;
     $read = pg_order_refund_lines_read($order_id);
@@ -54,7 +55,7 @@ function erp_order_refund_lines($order_id)
         : null;
 
     if (!is_array($invoice) || ((string) $invoice['doc_type'] !== 'invoice') || in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
-        return pg_order_refund_lines_own($read);
+        return pg_order_refund_lines_own($read, (int) $return_id);
     }
 
     // On an invoice of several orders, this one's lines alone.

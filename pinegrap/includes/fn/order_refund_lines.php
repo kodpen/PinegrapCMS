@@ -59,21 +59,23 @@ function pg_order_refund_lines_load()
  * order's own.
  *
  * @param int $order_id
+ * @param int $return_id a return whose own pieces do not count as given back,
+ *                       0 for none
  * @return array|null erp_order_refund_lines()
  */
-function pg_order_refund_lines($order_id)
+function pg_order_refund_lines($order_id, $return_id = 0)
 {
     pg_order_refund_lines_load();
 
     if (pg_order_refund_erp_on()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
-        return erp_order_refund_lines((int) $order_id);
+        return erp_order_refund_lines((int) $order_id, (int) $return_id);
     }
 
     $read = pg_order_refund_lines_read((int) $order_id);
 
-    return ($read === null) ? null : pg_order_refund_lines_own($read);
+    return ($read === null) ? null : pg_order_refund_lines_own($read, (int) $return_id);
 }
 
 /**
@@ -158,13 +160,14 @@ function pg_order_refund_lines_read($order_id)
  * matching order lines to refund lines (pg_return_erp_line_map()) can pass
  * over them.
  *
- * @param array $read pg_order_refund_lines_read()
+ * @param array $read      pg_order_refund_lines_read()
+ * @param int   $return_id pg_order_refund_lines()
  * @return array  ['source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
  *                 'lines' => array, 'left_out' => int[] order_items ids,
  *                 'step' => int the smallest unit of the lines' currency in hundredths,
  *                 'codes' => array product id => code]
  */
-function pg_order_refund_lines_own(array $read)
+function pg_order_refund_lines_own(array $read, $return_id = 0)
 {
     $order_id = (int) $read['order']['id'];
     $step = pg_order_money_step($order_id);
@@ -172,7 +175,7 @@ function pg_order_refund_lines_own(array $read)
     // The pieces a customer return paid back leave no note of their lines, and
     // without an invoice no return invoice counts them either.
     $given = erp_order_refund_add_quantities(erp_order_refund_noted_lines($read['notes'], $read['lines'], $read['noted_invoices']),
-        pg_return_refunded_quantities($order_id, 0, true));
+        pg_return_refunded_quantities($order_id, (int) $return_id, true));
 
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
         'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($read['built'], $read['charged'], $given, $step), $read['events']),
