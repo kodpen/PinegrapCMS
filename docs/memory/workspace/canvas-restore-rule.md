@@ -1,13 +1,13 @@
 ---
 name: canvas-restore-rule
-description: Who may put an earlier version of a canvas back, in the panel, the API and MCP: one rule that follows the right to edit; an agent's restore is an edit with its trace
+description: Who may put an earlier version of a canvas back, in the panel, the API and MCP: each part, drawing or page, follows its own edit right; an agent's restore of a drawing is an edit with its trace
 ---
 
 ## Who may put an earlier version of a canvas back?
-- Restoring follows the right to edit (architect, 2027-01-01).
-- A drawing alone in a person's message: its writer, while they may edit the message (`ws_message_edit_check()`, as Undo), and an agent of the channel with its own key, which may edit that drawing in place (`agent-canvas-edit.md`). No other member.
-- A drawing alone in an application's message: whoever may write in the channel.
-- A canvas that holds a page, either part: whoever may write in the channel.
+- Each part keeps its own versions, so each follows its own edit right, whatever stands beside it (architect, 2027-01-01).
+- The drawing in a person's message: its writer, while they may edit the message (`ws_message_edit_check()`, as Undo), and an agent of the channel with its own key, which may edit that drawing in place (`agent-canvas-edit.md`). No other member.
+- The page in a person's message: whoever may change that page. In the panel and on a person's own device that is whoever may write in the channel, as Undo of a page (`ws_page_undo()`, the panel's one change of a page); over the API an agent of the channel, and an application connected by sign-in on its person's own page (`ws_api_canvas_changer()`).
+- Either part in an application's message: whoever may write in the channel.
 - Nobody who may not write in the channel.
 
 ## Who is the caller over the API?
