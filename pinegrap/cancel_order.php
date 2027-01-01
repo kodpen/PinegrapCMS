@@ -159,6 +159,12 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             } elseif (!empty($result['payment_by_hand'])) {
                 $liveform_view_orders->add_notice(pg_order_refund_instruction(pg_order_refund_way($cancelled_order)));
 
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+                $cancelled_left = pg_order_cancel_left_text($cancelled_order, $result);
+                if ($cancelled_left !== '') {
+                    $liveform_view_orders->add_notice(h($cancelled_left));
+                }
+
                 $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order), $result['refund_refusal'] ?? '');
                 if ($cancelled_refusal !== '') {
                     $liveform_view_orders->add_notice($cancelled_refusal);

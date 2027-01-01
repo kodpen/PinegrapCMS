@@ -22,8 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The cancel's payment plan as the box words it, by the figure the cancelled
  * order's screen names. The plan knows neither a payment out of a till, which
  * moves no refunded_amount, nor the money of a counter sale paid in full: that
- * one names no payment method, so the cancel flags nothing. A void stays as it
- * is, it gives the whole payment back. Pure.
+ * one names no payment method, so the cancel flags nothing. A void is not sent
+ * once a till paid a part back (pg_order_cancel_plan_paid_back()). Pure.
  *
  * @param array $plan    pg_order_cancel_payment_plan()
  * @param array $owed    pg_credit_refund_cancel_owed(): payment and sent
@@ -34,7 +34,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_order_cancel_box_payment(array $plan, array $owed, $by_hand)
 {
     if ($plan['action'] === 'void') {
-        return $plan;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
+        return pg_order_cancel_plan_paid_back($plan, (int) $owed['sent']);
     }
 
     if ($by_hand && ($plan['action'] === 'none')) {
