@@ -800,6 +800,7 @@
     "In a box": "In einer Schachtel",
     "In a building from the turn of the last century": "In einem Gebäude aus der Zeit der vorletzten Jahrhundertwende",
     "In a call": "Im Gespräch",
+    "In a channel the 3D drawing of a request is read only by an agent of the channel: draw the canvas with POST /workspace/channels/{id}/canvases.": "In einem Kanal liest die 3D-Zeichnung einer Anfrage nur ein Agent des Kanals: Zeichnen Sie die Leinwand mit POST /workspace/channels/{id}/canvases.",
     "In a channel the answer is posted in your name and nobody can edit it.": "In einem Kanal wird die Antwort in Ihrem Namen gepostet, und niemand kann sie bearbeiten.",
     "In a channel the table is nobody's alone: the channel's managers decide about it from then on. Its columns, rows and shares stay.": "In einem Kanal gehört die Tabelle niemandem allein: Ab dann entscheiden die Manager des Kanals über sie. Ihre Spalten, Zeilen und Freigaben bleiben.",
     "In a channel you are not in": "In einem Kanal, in dem Sie nicht sind",

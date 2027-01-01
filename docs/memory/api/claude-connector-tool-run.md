@@ -12,7 +12,7 @@ description: Every MCP tool a connection by sign-in with the All preset is offer
 ## What came back?
 - No `server_error`, no JSON-RPC error, no answer that was not JSON; the slowest call took 1.4 s. A dry run wrote nothing (row counts checked).
 - 316 answered: 230 reads, 86 writes. 133 refused with a code and a sentence naming the record or the field: 98 `not_found` (records the sandbox lacks: ERP documents, mail, bookings, designs, campaigns), 20 `validation_failed`, 11 `forbidden`, four others.
-- The 11 `forbidden`: the canvas and live-page writes (only an agent of the channel draws: an OAuth connection passes when its application is one, `ws_api_canvas_agent()`), the general memory (only for whoever may write in an agent channel) and moving another person's note. Each says why.
+- The 11 `forbidden`: the canvas and live-page writes (since 2027-01-01 a connection draws canvases and the live-page tools are not listed: `connection-draws-canvas.md`), the general memory (only for whoever may write in an agent channel) and moving another person's note. Each says why.
 
 ## What was fixed?
 - A refused table write answered "Refused: name_empty." `ws_api_wtable_message()` now gives the table screen's sentence with the code in brackets ("Give it a name. (name_empty)"); a code with no sentence is still "Refused: <code>.". Test: `tests/workspace_api_wtables_test.php`.

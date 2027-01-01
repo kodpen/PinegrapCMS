@@ -1788,7 +1788,7 @@ function test_ws_api_poll_create_update_close_routes()
 	}
 
 	pg_assert_true(strpos(ws_api_test_handler_source('ws_api_polls_create'), 'ws_api_own_words_only(') === false, 'an application asks a poll as itself');
-	pg_assert_true(strpos(ws_api_test_handler_source('ws_api_polls_create'), 'ws_poll_create($viewer, $channel, $data, $app_id)') !== false, 'the poll is the application\'s');
+	pg_assert_true(strpos(ws_api_test_handler_source('ws_api_polls_create'), 'ws_poll_create($viewer, $channel, $data, $app_id, $writer[\'via_client_id\'])') !== false, 'a key\'s poll is the application\'s, a connection\'s the person\'s through its client');
 	pg_assert_true(strpos(ws_api_test_handler_source('ws_api_polls_close'), 'ws_api_poll_is_callers($poll)') !== false, 'an application closes its own poll');
 
 	pg_assert_same(array('PATCH'), $routes['workspace.polls.update']['also_accepts'], 'a change also answers PATCH');

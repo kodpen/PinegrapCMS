@@ -5,7 +5,7 @@ description: Take back and Ask again on a poll (poll_again.php): the asker (a pe
 
 ## Who may change, take back or ask again a poll?
 - Its asker (`ws_poll_is_asker()`): the person who asked, with the question their own message, or the application whose message the question is. An application's owner is not the asker of its poll.
-- Over the API `ws_api_poll_asker_app()`: the asking application with its key or connection (`ws_api_poll_is_callers()`, as the close), otherwise the person's own words (`ws_api_own_words_only()`). `workspace.polls.update`, `.withdraw` and `.again` stay off MCP.
+- Over the API `ws_api_poll_asker_app()`: the asking key, or its connection for the same person (`ws_api_poll_is_callers()`), otherwise the person's own words (`ws_api_own_words_only()`). `workspace.polls.update`, `.withdraw` and `.again` stay off MCP.
 - An agent changes its own poll's question as an edit of its own message (`ws_message_edit(..., $as_app)`); the tags the edit adds ask as the application's.
 
 ## What does taking back do?

@@ -4,7 +4,7 @@ description: The agent question on the server (agent_question.php, step 11.0.214
 ---
 
 ## What makes a poll an agent question?
-- `ws_polls.agent_question` (step 11.0.214, `upgrade_2026_11_0_ws_poll_agent_question()`), set by `ws_poll_create()` from `ws_agent_question_flag($app_id)`: any application asking (an agent's key, Claude's routine, an OAuth connection, an assistant) gives 1, a person 0. Never from the request (`workflow/decisions-made-schema-19.md`). Asking again by the application flags the new poll too.
+- `ws_polls.agent_question` (step 11.0.214, `upgrade_2026_11_0_ws_poll_agent_question()`), set by `ws_poll_create()` from `ws_agent_question_flag()`: any application asking (a key, Claude's routine, an assistant, an OAuth connection in its person's name) gives 1, a person 0. Never from the request (`workflow/decisions-made-schema-19.md`). Asking again by the application flags the new poll too.
 - `ws_agent_question_settings()` stores it with no anonymous vote and no closing time, at create and change. Before the upgrade every poll is a person's (`ws_agent_question_ready()`); no backfill.
 
 ## Who answers?

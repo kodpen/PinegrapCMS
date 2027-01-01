@@ -106,6 +106,7 @@ function ws_canvases_api_routes()
 
         array(
             'id'           => 'workspace.canvases.page.put',
+            'agents_only'  => true,
             'method'       => 'POST',
             'also_accepts' => array('PATCH'),
             'path'         => '/workspace/canvases/{id}/page',
@@ -129,7 +130,7 @@ function ws_canvases_api_routes()
             'dry_run'      => true,
             'returns'      => ws_api_canvas_one_returns() + ws_api_canvas_words_returns(),
             'summary'      => 'Write a new version of a canvas\'s drawing',
-            'description'  => 'Draws the canvas anew from SVG, kept as a new version made by the agent; a member may undo the edit. version is the number the drawing part has now (GET /workspace/canvases/{id}): when it changed since, 409 conflict. On a canvas with no drawing, version 0 adds one beside its page; a drawing added at the same moment by another call answers 409 conflict. The picture is drawn by the server where it can, else by the first member\'s browser that shows it (picture pending). Only an agent of the channel writes (403 forbidden).',
+            'description'  => 'Draws the canvas anew from SVG, kept as a new version; a member may undo the edit. version is the number the drawing part has now (GET /workspace/canvases/{id}): when it changed since, 409 conflict. On a canvas with no drawing, version 0 adds one beside its page; a drawing added at the same moment by another call answers 409 conflict. The picture is drawn by the server where it can, else by the first member\'s browser that shows it (picture pending). For an agent of the channel, or a connection on its person\'s canvas (403 forbidden).',
             'details'      => 'The same as POST /workspace/messages/{id}/canvas does with single operations, as one whole drawing; the earlier versions stay.',
             'params'       => ws_api_canvas_one_drawing_params($id),
         ),
@@ -479,7 +480,7 @@ function ws_api_canvas_one_or_404($viewer, $id)
  * the channel checked for a write; Claude's key writes only in the channel
  * of a request it works on, a table bound or a version put back as much as
  * a part drawn. The parts' own writers check who may write them
- * (ws_api_canvas_agent()).
+ * (ws_api_canvas_changer(), ws_api_canvas_agent() for a page).
  *
  * @param array $viewer
  * @param int   $id
@@ -490,10 +491,7 @@ function ws_api_canvas_one_write_target($viewer, $id)
     $found = ws_api_canvas_one_or_404($viewer, $id);
     $channel = ws_api_channel_or_404($viewer, $found['message']['channel_id']);
 
-    if (!ws_can_post_channel($viewer, $channel)) {
-        api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
-    }
-
+    ws_api_canvas_post_stop($viewer, $channel);
     ws_api_claude_write_hold($channel);
 
     return $found + array('channel' => $channel);
@@ -724,7 +722,7 @@ function ws_api_canvas_part_keep($message, $part, $file_id)
  */
 function ws_api_canvas_page_add($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel, lang('A live page is made here only by an agent of the channel.'));
+    $agent = ws_api_canvas_agent($channel, ws_api_page_refused_text());
     $html = ws_api_page_html($params);
     $libraries = ws_api_page_libraries($params['libraries'] ?? null);
     $name = ws_page_file_name((string) $message['file_name']);
@@ -763,7 +761,7 @@ function ws_api_canvas_page_add($viewer, $message, $channel, $params)
  */
 function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel);
+    $agent = ws_api_canvas_changer($viewer, $channel, $message);
     $words = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
     $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);

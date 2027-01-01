@@ -552,6 +552,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
         // application.
         if (isset($extra['proposals'][$id]) && function_exists('ws_proposal_sender')) {
             $sender = ws_proposal_sender($sender, $extra['proposals'][$id]);
+        } else {
+            $sender = ws_message_client_sender($row, $sender);
         }
     }
 
@@ -624,7 +626,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
         'sender'      => $sender,
         // The OAuth client a person's message was written through, drawn
         // as "via <client>" beside their name; '' for none.
-        'via'         => $agent ? '' : (string) ($extra['via'][(int) ($row['via_client_id'] ?? 0)] ?? ''),
+        'via'         => ($agent || ($row['sender_kind'] === 'app')) ? '' : (string) ($extra['via'][(int) ($row['via_client_id'] ?? 0)] ?? ''),
         'mine'        => $mine,
         // What a guest wrote is drawn with the few marks a guest may use
         // (guests.php), here as on their own page: a guest adds no table.
@@ -939,6 +941,37 @@ function ws_message_via_names($rows)
     }
 
     return $out;
+}
+
+/**
+ * The sender of an application's message that came through an OAuth
+ * connection: the client's own name, since every client writes through one
+ * application. A registered agent keeps its own.
+ *
+ * @param array      $row    ws_messages row
+ * @param array|null $sender ws_app_sender()
+ * @return array|null
+ */
+function ws_message_client_sender($row, $sender)
+{
+    $client = (int) ($row['via_client_id'] ?? 0);
+
+    return (($client > 0) && is_array($sender) && empty($sender['agent']) && function_exists('ws_proposal_sender')) ? ws_proposal_sender($sender, 'oauth:' . $client) : $sender;
+}
+
+/**
+ * Who a notice says wrote a person's message: the person and, for one that
+ * came through an OAuth connection, the client.
+ *
+ * @param array $row ws_messages row
+ * @return string
+ */
+function ws_message_person_writer($row)
+{
+    $name = ws_person_name((int) $row['sender_id']);
+    $client = (int) ($row['via_client_id'] ?? 0);
+
+    return ($client > 0) ? lang(array('string' => '{var:1} via {var:2}', 'vars' => array($name, ws_proposal_own_name('oauth:' . $client) ?: lang('OAuth connection')))) : $name;
 }
 
 /**
@@ -1477,9 +1510,11 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // An application posting a decision marks it as itself, never as the
     // person it acts for (channel_memory.php).
     $app_mark = $marked && ($app_id > 0) && ws_marks_kind_ready();
-    // The OAuth client a person's message came through (the "via" badge).
-    $via = (($app_id === 0) && ((int) ($options['via_client_id'] ?? 0) > 0) && function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready())
-        ? (int) $options['via_client_id'] : 0;
+    // The OAuth client it came through: the "via" badge of a person's
+    // message, the name an application's is shown under.
+    $via = (int) ($options['via_client_id'] ?? 0);
+    $via = (($via === 0) && function_exists('ws_api_connection_client')) ? ws_api_connection_client($app_id) : $via;
+    $via = (($via > 0) && function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? $via : 0;
 
     // A file joining a group (a head ws_file_group_head() checked) is
     // written into it; it sends no notice of its own.

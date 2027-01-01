@@ -990,7 +990,7 @@
             var item = h.el('div', 'd-flex align-items-start gap-2 border rounded px-3 py-2');
             var text = h.el('div', 'flex-grow-1');
             var top = h.el('div', 'd-flex align-items-center gap-2');
-            var who = (row.source === 'restore') ? h.t('page_restored') : (row.by ? '@' + row.by : '');
+            var who = (row.source === 'restore') ? h.t('page_restored') : (row.by ? '@' + row.by : (row.person || ''));
 
             text.style.minWidth = '0';
             item.appendChild(h.icon(row.part === 'page' ? 'bi-window' : 'bi-vector-pen'));

@@ -259,7 +259,7 @@ function ws_agent_question_lines_map($viewer, $rows)
 
     // The line is written right after closed_at, so the index of a channel's
     // polls (channel_id, closed_at) reads only those answered in these times.
-    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id
+    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id" . (ws_claude_sessions_ready() ? ', m.via_client_id' : '') . "
         FROM ws_polls p
         INNER JOIN ws_messages m ON m.id = p.message_id AND m.deleted_at = 0
         WHERE " . ws_agent_question_channels_sql($channel_ids) . "
@@ -334,6 +334,11 @@ function ws_agent_question_lines_map($viewer, $rows)
                 'answered_at' => (int) $poll['closed_at'],
             ),
         );
+
+        // Asked through a person's OAuth connection: both are named.
+        if (((string) $poll['sender_kind'] === 'user') && ((int) ($poll['via_client_id'] ?? 0) > 0)) {
+            $out[(int) $poll['result_message_id']]['card']['asker'] = array('name' => ws_message_person_writer($poll));
+        }
     }
 
     return $out;
@@ -570,6 +575,7 @@ function ws_question_stack_js_strings()
     return array(
         'qs_title'         => lang('Agent questions'),
         'qs_asks_you'      => ws_js_template('{var:1} asks you', 1),
+        'qs_via'           => ws_js_template('{var:1} via {var:2}', 2),
         'qs_thread'        => ws_js_template('Discussion: {var:1}', 1),
         'qs_wait_one'      => lang('1 question waits for you'),
         'qs_wait'          => ws_js_template('{var:1} questions wait for you', 1),

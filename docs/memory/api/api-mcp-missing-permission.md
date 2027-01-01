@@ -29,6 +29,6 @@ description: What a Claude (OAuth/MCP) connection may do per consent preset, why
 - The propose routes answer `url` (`ws_api_proposal_url()`): the message in its channel or discussion, or the task's drawer.
 
 ## What is never named?
-- A tool that does not exist or is an agent's own, one closed to a sign-in connection (`moves_money`, `makes_media`), a permission nobody can give that caller (`api_missing_never()`), a module switched off, and anything a record holds.
+- A tool that does not exist or is an agent's own, one closed to a sign-in connection (`moves_money`, `makes_media`, `agents_only`), a permission nobody can give that caller (`api_missing_never()`), a module switched off, and anything a record holds.
 
 Related: docs/memory/api/api-oauth-consent-presets.md, docs/memory/api/mcp-compact-list.md, docs/memory/api/agent-guide-tools-by-scope.md

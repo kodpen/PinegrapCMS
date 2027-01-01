@@ -45,6 +45,12 @@
 // sound with an AI model (the voice message): the MCP server closes it to
 // the same callers and refuses it by name with makes_media_closed. Mark a
 // new route of that kind the same way.
+//
+// 'agents_only' => true marks a route that no permission opens to a person's
+// connection: a live page (an agent of the channel makes it) and the work of
+// an assistant's job (its token goes to the agent). The MCP server offers it
+// to an app connected by sign-in only when that application is an agent
+// (pg_mcp_caller_agents_open()), and refuses it by name otherwise.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
