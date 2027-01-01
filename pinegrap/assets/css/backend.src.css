@@ -50533,11 +50533,11 @@ button.pg-var-chip:focus-visible {
   container: pg-order-box / inline-size;
 }
 .pg-line-list {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 8rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem minmax(8rem, max-content);
   margin: 20px 0 0;
 }
 .pg-line-list-ship {
-  --pg-line-cols: 44px minmax(0, 1fr) 8rem 12rem 8rem;
+  --pg-line-cols: 44px minmax(0, 1fr) 8rem 12rem minmax(8rem, max-content);
 }
 .pg-line-list:first-child {
   margin-top: 0;
@@ -50707,8 +50707,10 @@ button.pg-var-chip:focus-visible {
   .pg-line-head {
     display: none;
   }
+  /* To the row's end: beside a wide total the second column alone is too
+     narrow for a price of eight digits, which broke inside the figure. */
   .pg-line-amount {
-    grid-column: 2;
+    grid-column: 2 / -1;
     grid-row: 2;
     text-align: left;
   }

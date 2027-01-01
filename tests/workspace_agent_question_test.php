@@ -39,6 +39,7 @@ function test_ws_agent_question_flag()
 {
 	pg_assert_same(1, ws_agent_question_flag(12), 'an application');
 	pg_assert_same(0, ws_agent_question_flag(0), 'a person');
+	pg_assert_same(1, ws_agent_question_flag(0, 4), 'a person\'s OAuth connection');
 	pg_assert_same(0, ws_agent_question_flag(-3));
 	pg_assert_true(ws_agent_question_is(array('agent_question' => '1')));
 	pg_assert_false(ws_agent_question_is(array('agent_question' => 0)));
@@ -50,7 +51,7 @@ function test_ws_poll_create_sets_the_flag_from_the_app()
 {
 	$source = ws_agent_question_test_source('ws_poll_create');
 
-	pg_assert_contains('ws_agent_question_flag($app_id)', $source);
+	pg_assert_contains('ws_agent_question_flag($app_id, $via_client_id)', $source);
 	pg_assert_false(strpos($source, "\$data['agent_question']") !== false, 'the request never sets it');
 }
 

@@ -12,6 +12,8 @@ module: preorder
 - Architect (2027-01-01): every part of a set sold ahead counts, `order_item_components.stock_taken` is not subtracted. Limit of it: nothing stored tells a part that came from the stock at the sale from goods that came in later, so a part taken from the stock holds a place of a pre-order of it started later, until its set was sent and its day has passed. The shop sells fewer, never too many.
 - Left as it is: a second pre-order started before the first one's day still counts the sent lines; a line sent after its old day, while the date was moved, stops counting.
 
+- Restore Order asks the same count of its one order (`pg_preorder_restore_needs()`, #24231): units given back before the cancel take no place, a set takes the products it was sold with.
+
 ## When does `order_items.access_from` say "handed over"?
 - `pg_preorder_line_opened_sql()` answers it, never `IS NOT NULL` alone (PR #20350). An order not paid keeps its place after its day too: the column holds a mark while access or a gift card waits for the payment (`access-opens-when-paid.md`).
 - A line with an address whose product gives no access gets the day too when the product is out (`pg_preorder_access_none_close()`): there only sending counts. A counter line leaves once handed over.

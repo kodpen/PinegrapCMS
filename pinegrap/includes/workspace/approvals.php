@@ -1419,7 +1419,8 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
         // A disabled account keeps its role and rights, so it is still a
         // member here; nothing is written in its name.
         if ($asker['member'] && !pg_user_id_is_disabled((int) $approval['created_by']) && ws_can_post_channel($asker, $channel)) {
-            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $approval['message_id'], 'app_id' => $app_id, 'unattended' => true));
+            $sent = ws_message_send($asker, $channel, $body, array('kind' => 'decision', 'parent_id' => (int) $approval['message_id'], 'app_id' => $app_id, 'unattended' => true)
+                + array('via_client_id' => ($app_id > 0) ? (int) (ws_message($approval['message_id'])['via_client_id'] ?? 0) : 0));
             $result_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
             // Nobody edits it; staff alone may delete it or take its mark off.

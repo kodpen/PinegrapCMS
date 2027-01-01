@@ -2350,6 +2350,7 @@
     "docs-section": "section-de-la-documentation",
     "doctors": "medecins",
     "doctors, nurses and lab staff": "médecins, infirmiers et personnel du laboratoire",
+    "document ({var:1}) went to {var:2} at 1 {var:3} = {var:4} TRY, the rate of {var:5}": "le document ({var:1}) a été envoyé à {var:2} à 1 {var:3} = {var:4} TRY, le taux du {var:5}",
     "document, attach, file, upload": "document, joindre, fichier, téléverser",
     "document, birth certificate, report, file, upload": "document, acte de naissance, rapport, fichier, téléverser",
     "documentaries": "documentaires",

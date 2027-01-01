@@ -277,7 +277,7 @@ if (!$_POST) {
                                 <label for="amount" class="form-label">' . lang('Amount') . '</label>
                                 <label class="form-control form-adorn form-adorn-end">
                                     <span class="form-adorn-text" id="erp_expense_currency_label" aria-hidden="true">' . $currency_label . '</span>
-                                    ' . $liveform->output_field(array('type' => 'text', 'id' => 'amount', 'name' => 'amount', 'class' => 'form-ghost text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
+                                    ' . $liveform->output_field(array('type' => 'text', 'id' => 'amount', 'name' => 'amount', 'class' => 'form-ghost text-end', 'maxlength' => (string) erp_amount_box_width(), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                 </label>
                             </div>
                             <div class="col-12 md:col-3 my-3" data-tax-only="off">
@@ -293,7 +293,7 @@ if (!$_POST) {
                             </div>
                             <div class="col-12 md:col-3 my-3" data-tax-only="off">
                                 <label for="tax_amount" class="form-label">' . h(erp_tax_label('amount')) . '</label>
-                                ' . $liveform->output_field(array('type' => 'text', 'id' => 'tax_amount', 'name' => 'tax_amount', 'class' => 'form-control text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off', 'placeholder' => lang('worked out'))) . '
+                                ' . $liveform->output_field(array('type' => 'text', 'id' => 'tax_amount', 'name' => 'tax_amount', 'class' => 'form-control text-end', 'maxlength' => (string) erp_amount_box_width(), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'placeholder' => lang('worked out'))) . '
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <div class="d-flex align-items-center gap-3 mb-3">
@@ -880,8 +880,9 @@ if (!$_POST) {
     }
 
     foreach (array('amount' => array(lang('Amount'), 'total_amount'), 'tax_amount' => array(erp_tax_label('amount'), 'tax_amount')) as $field => $of) {
-        $refusal = pg_money_fraction_refusal($of[0], erp_kurus($liveform->get_field_value($field), $currency), $currency, is_array($existing) ? $existing[$of[1]] : null, $liveform->get_field_value($field));
-        if ($refusal !== '') {
+        $typed_amount = erp_kurus($liveform->get_field_value($field), $currency);
+        if ((($refusal = erp_amount_too_large_refusal($typed_amount)) !== '')
+            || (($refusal = pg_money_fraction_refusal($of[0], $typed_amount, $currency, is_array($existing) ? $existing[$of[1]] : null, $liveform->get_field_value($field))) !== '')) {
             $liveform->mark_error($field, h($refusal));
             go($back);
         }

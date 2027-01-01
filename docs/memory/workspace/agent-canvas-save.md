@@ -20,7 +20,7 @@ description: An agent saves a canvas into Files (POST messages/{id}/canvas/save)
 - A canvas whose newest version is still pending (`ws_canvas_message_state()`): 409 `conflict` on the route; the check again on apply (`ws_canvas_save_check()`), so a card applied before the picture is drawn fails.
 - A .pptx of several scenes where the server draws nothing (`ws_canvas_save_draws()`): 422 on `changes`; a scene the server cannot draw fails the write with its number and name.
 - On `changes` (422): a message that is no canvas or out of the person's reach, no folder, a folder in the recycle bin, a folder the person may not edit (`pg_folder_edit_access()`), a format the server does not write, `content` on a create.
-- Who: an application's agent of the channel (`ws_api_canvas_agent()`, then `ws_api_proposal_agent(true)`); Claude's key gets 403, Claude proposes in its answer. Scope workspace:write and files:read (`ws_api_proposal_scopes()`). The hourly proposal limit applies.
+- Who: an agent of the channel or a sign-in connection (always a card), then `ws_api_proposal_agent(true)`; Claude's key gets 403, Claude proposes in its answer. Scope workspace:write and files:read (`ws_api_proposal_scopes()`). The hourly proposal limit applies.
 
 ## Tests?
 - `tests/workspace_canvas_save_test.php`: name, change, refusals, tier, route row; `tests/workspace_agent_canvas_groups_test.php`: the slides, the JPEG, the writer read back. The kept document: `tests/helpers/workspace_canvas_save_run.php`; encode, files row and decision need a database.

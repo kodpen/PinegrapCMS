@@ -131,7 +131,7 @@ function ws_api_claude_drawing_request($params, $route)
     $in_channel = !ws_channel_is_assistant_talk($talk['channel']);
 
     if ($in_channel && !ws_api_is_claude()) {
-        api_fail(409, 'not_talk', lang('A canvas is drawn here only by an agent of the channel.'));
+        api_fail(409, 'not_talk', lang('In a channel the 3D drawing of a request is read only by an agent of the channel: draw the canvas with POST /workspace/channels/{id}/canvases.'));
     }
 
     return $talk + array('place' => $in_channel ? 'channel' : '');

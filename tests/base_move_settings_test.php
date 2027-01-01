@@ -120,7 +120,7 @@ function test_base_move_settings_goals()
 	$layout = '{"cards":{},"goals":[{"name":"Ciro","metric":"revenue","target":100000,"span":"month"},{"name":"Orders","metric":"orders","target":100000,"span":"month"},{"name":"Avg","metric":"aov","target":10,"span":"day"}],"zoom":1.0}';
 	pg_assert_same('{"cards":{},"goals":[{"name":"Ciro","metric":"revenue","target":2400,"span":"month"},{"name":"Orders","metric":"orders","target":100000,"span":"month"},{"name":"Avg","metric":"aov","target":1,"span":"day"}],"zoom":1.0}',
 		base_move_settings_test_values('dashboard_layout', 'layout', $layout, array(100000, 10))['set']['layout']);
-	pg_assert_same(PG_BASE_MOVE_GOAL_MAX, pg_base_move_settings_amount('goals', 900000000, array('rate' => '41', 'new' => 'TRY')), 'a higher one would be dropped by the card');
+	pg_assert_same(PG_BASE_MOVE_GOAL_MAX, pg_base_move_settings_amount('goals', 900000000000, array('rate' => '41', 'new' => 'TRY')), 'a higher one would be dropped by the card');
 }
 
 // A template without a currency is marked with the old one, its prices stay.

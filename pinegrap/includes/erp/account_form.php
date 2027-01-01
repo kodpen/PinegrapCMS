@@ -1001,7 +1001,7 @@ function erp_account_amount_fits($kurus)
  */
 function erp_account_amount_box_width()
 {
-    return strlen('-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.'));
+    return erp_amount_box_width();
 }
 
 /**

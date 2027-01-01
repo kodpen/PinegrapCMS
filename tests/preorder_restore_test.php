@@ -28,6 +28,14 @@ function test_preorder_restore_over()
 	pg_assert_same(array(), pg_preorder_restore_over(array(), array()));
 }
 
+// The units are those the limit counts, not the ordered ones: what was given
+// back before the cancellation holds no place.
+function test_preorder_restore_counts_as_the_limit_does()
+{
+	pg_assert_contains('pg_preorder_restore_needs($order_id)', pg_test_function_source('pg_preorder_restore_over_text'));
+	pg_assert_contains('pg_preorder_sold_counts($product_id, $order_id)', pg_test_function_source('pg_preorder_restore_needs'));
+}
+
 function test_preorder_restore_notice()
 {
 	pg_assert_same('', pg_preorder_restore_notice(''));

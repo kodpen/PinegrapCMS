@@ -6,6 +6,7 @@ description: php install/index.php install (PR #621): a site from PG_INSTALL_* v
 ## What does it do?
 - `php pinegrap/install/index.php install` installs a starter site (default `english_default`) into an empty database with the installation screen's own code; `includes/install_cli.php` turns the `PG_INSTALL_*` variables (`install_cli_variables()`) into the form's fields. The Docker `install` service runs it (`docker/install.sh`, platform/docker.md).
 - Required: `PG_INSTALL_DB_HOST`, `_DB_NAME`, `_DB_USER`, `_ADMIN_EMAIL`, `_ADMIN_PASSWORD`. Database values not set come from a data/config.php that names a database. An empty variable counts as not set.
+- Run by root: `site-user-root-runs.md`.
 - The problem report: `PG_INSTALL_PROBLEM_REPORT` (`problem-report-at-install.md`).
 - A new site in its country's region instead of the starter site (`PG_INSTALL_DESIGN=later`): [[install-command-line-country]].
 

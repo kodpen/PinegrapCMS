@@ -8,7 +8,7 @@ module: base_move_settings, base_move_copy
 - Rule: `base-currency-move-settings.md`. A setting with a row of its own is in `pg_base_move_settings_tables()`, a column of `config` in `pg_base_move_settings_config()`, a `config_text` value in `pg_base_move_settings_texts()`: a new setting with an amount of the base is added there. An old amount is told by the copy (`base-currency-move-copy.md`).
 - An amount inside JSON is found by its kind in `pg_base_move_settings_walk()`: a form's fee bounds, "Total spent" also in a nested set, a scheduled action's Sales today, Amount overdue and the money fields of a record, a goal of Revenue or Average order value. The copy holds the amounts, not the text; an amount that is not in it was typed since and stays.
 - `config` and `config_text` have no numbered key: a write with `key` '' (`pg_base_move_write_query()`), and a copy of their own beside them, `base_currency_move_settings_<name>`.
-- Typed in whole units, whole again: the two e-Fatura thresholds, the smallest order invoiced on its own, the payment notice's bound, goals (at most 1,000,000,000).
+- Typed in whole units, whole again: the two e-Fatura thresholds, the smallest order invoiced on its own, the payment notice's bound, goals (at most `PG_BASE_MOVE_GOAL_MAX`, the dashboard's own top).
 - It runs after `catalogue` and before `orders` and `erp`: a marketplace's price floor, which waits for `erp`, reads the cost rates.
 
 ## Who reads a setting before it is converted?

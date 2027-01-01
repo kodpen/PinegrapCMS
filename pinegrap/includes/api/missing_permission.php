@@ -123,7 +123,7 @@ function api_missing_map($schema, $scopes, $facts, $money = true) {
 
 		}
 
-		if (!$money && (!empty($route['moves_money']) || !empty($route['makes_media']))) {
+		if (!$money && (!empty($route['moves_money']) || !empty($route['makes_media']) || !empty($route['agents_only']))) {
 
 			continue;
 

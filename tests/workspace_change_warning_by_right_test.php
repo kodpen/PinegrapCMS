@@ -133,7 +133,8 @@ function test_workspace_change_warning_hands_the_reader_on()
 	$card = $read('change_card_warning');
 
 	pg_assert_contains('ws_booking_chain_warning($action, (int) $row[\'record_id\'], $values, $viewer)', $card);
-	pg_assert_contains('ws_order_booking_warning($viewer, (int) $row[\'record_id\'], $values)', $card);
+	pg_assert_contains('ws_order_cancel_warning($viewer, (int) $row[\'record_id\'], $values, ', $card);
+	pg_assert_contains('ws_order_booking_warning($viewer, (int) $order_id, $values)', $read('change_order_state_warning'));
 	pg_assert_contains('$viewer = ws_change_card_warns_viewer($request, $viewer);', $card, 'and what an assistant is told');
 	pg_assert_contains('ws_order_booking_warning($viewer, $id, $values)', $read('change_order_refund'));
 	pg_assert_contains('ws_order_refund_warning($viewer, $read, $values)', $read('change_order_money'));

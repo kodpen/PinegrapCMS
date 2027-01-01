@@ -339,3 +339,11 @@ function test_bundle_parts_told_when_its_file_opens()
 	pg_assert_same('', pg_bundle_file_note(array(), true), 'a row without the columns');
 	pg_assert_contains('pg_bundle_file_note($values, $file_waits)', bundle_parts_told_test_source('product_builder.php'), 'the Bundle card');
 }
+
+// "Sommaire" is a book's table of contents: a French receipt says what the set holds.
+function test_bundle_contents_word_in_french()
+{
+	$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/fr/c.json'), true);
+
+	pg_assert_same('Contenu', $words['Contents'] ?? $words['strings']['Contents'] ?? null);
+}

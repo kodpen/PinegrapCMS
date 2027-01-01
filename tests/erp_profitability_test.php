@@ -224,10 +224,37 @@ function test_erp_profitability_lines_charged_only()
 	);
 
 	pg_assert_same(array(
-		array('id' => 1, 'product_id' => 7, 'quantity' => 2.0, 'weight' => 6600),
+		array('id' => 1, 'product_id' => 7, 'quantity' => 2.0, 'weight' => 6600, 'worth' => 6000),
 	), erp_profitability_lines(strtotime('2026-01-10 12:00:00'), $items, false));
 
 	// Started on the order's day: charged with it.
 	$items[1]['recurring_start_date'] = '2026-01-10';
 	pg_assert_same(2, count(erp_profitability_lines(strtotime('2026-01-10 12:00:00'), $items, false)));
+}
+
+// A pallet of pellets at 19% beside its deposit at 0% and briquettes at 7%, prices with the
+// tax inside or added: each product keeps its own sum without tax, as Profit and loss has it.
+function test_erp_profitability_net_sales_by_what_a_line_is_worth_without_tax()
+{
+	$profit = array('order_id' => 5, 'channel' => 'web', 'state' => 'final', 'revenue' => 42500, 'cost_product' => 0,
+		'cost_payment' => 502, 'cost_marketplace' => 0, 'cost_shipping' => 0, 'cost_other' => 0, 'net' => 41998);
+	$sold = array(array(1, 1, 47600, 7600), array(2, 1, 1500, 0), array(3, 2, 535, 70));
+
+	foreach (array(1, 0) as $inside) {
+		$items = array();
+
+		foreach ($sold as list($id, $quantity, $price, $tax)) {
+			$items[] = array('id' => $id, 'product_id' => $id, 'quantity' => $quantity, 'price' => $price - ($inside ? 0 : (int) ($tax / $quantity)),
+				'tax_total' => $tax, 'prices_include_tax' => $inside);
+		}
+
+		$lines = erp_profitability_lines(0, $items);
+		$rows = erp_profitability_split($profit, $lines, array());
+		pg_assert_same(array(40000, 1500, 1000), array_column($rows, 'revenue'), 'inside ' . $inside);
+		pg_assert_same(array(476, 15, 11), array_column($rows, 'cost_payment'), 'a fee is taken on what was paid');
+
+		// One of the two packs was given back: half of its worth is left.
+		$rows = erp_profitability_split(array('revenue' => 42000) + $profit, erp_profitability_sold_lines($lines, array(3 => 1)), array());
+		pg_assert_same(array(40000, 1500, 500), array_column($rows, 'revenue'), 'one pack less, inside ' . $inside);
+	}
 }

@@ -27,7 +27,7 @@ date_default_timezone_set('UTC');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 
-$GLOBALS['set_run'] = array('audience' => 'screen', 'line' => array(), 'writes' => array());
+$GLOBALS['set_run'] = array('audience' => 'screen', 'line_day' => '', 'line' => array(), 'writes' => array());
 
 function e($value)
 {
@@ -100,9 +100,10 @@ function db_values($sql)
 	return (strpos($sql, 'product_bundle_items') !== false) ? array('81') : array();
 }
 
+// The day the line waits for by the products it was sold with.
 function db_value($sql)
 {
-	return '';
+	return (strpos($sql, "WHERE (order_items.id = '5')") !== false) ? $GLOBALS['set_run']['line_day'] : '';
 }
 
 // The one line, with the columns the query names and no other.
@@ -110,7 +111,7 @@ function db_items($sql)
 {
 	$row = $GLOBALS['set_run']['line'];
 
-	foreach (array('preorder_parts_date', 'preorder_limit', 'preorder_product_id') as $column) {
+	foreach (array('preorder_parts_date', 'preorder_set', 'preorder_limit', 'preorder_product_id') as $column) {
 		if (strpos($sql, $column) === false) {
 			unset($row[$column]);
 		}
@@ -129,9 +130,18 @@ require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 $day = date('Y-m-d', strtotime('+20 day'));
 $GLOBALS['set_run']['line'] = array('order_id' => '3', 'order_item_id' => '5', 'quantity' => '1', 'product_id' => '81', 'id' => '81', 'private_folder' => '5', 'name' => 'Print and e-book',
 	'sold_date' => $day, 'access_from' => null, 'preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '0',
-	'preorder_limit' => null, 'preorder_product_id' => '81', 'preorder_parts_date' => $day);
+	'preorder_limit' => null, 'preorder_product_id' => '81', 'preorder_parts_date' => $day, 'preorder_set' => '1');
 
 $result = array('day' => $day, 'page' => pg_preorder_receipt_messages(3), 'bought' => pg_preorder_bought_rows(7, pg_preorder_today()));
+
+// The set cannot be bought any more, so it names no day; the order sold before waits on.
+$GLOBALS['set_run']['line']['preorder_parts_date'] = null;
+$GLOBALS['set_run']['line_day'] = $day;
+$result['page sold out'] = pg_preorder_receipt_messages(3);
+$result['bought sold out'] = pg_preorder_bought_rows(7, pg_preorder_today());
+$GLOBALS['set_run']['line_day'] = '';
+$result['page out'] = pg_preorder_receipt_messages(3);
+$GLOBALS['set_run']['line']['preorder_parts_date'] = $day;
 
 // The receipt e-mail is drawn before the line keeps its day.
 $GLOBALS['set_run']['audience'] = 'customer';

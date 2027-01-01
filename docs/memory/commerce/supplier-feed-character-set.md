@@ -19,6 +19,7 @@ module: supplier_feed, supplier_feed_screen, supplier_feed_sync, unspaced_text
 
 ## What of XML and JSON feeds?
 - An XML feed that names its set in its declaration is read by it, whatever the server or the form says. One that names none and is not UTF-8 was refused as broken; the Content-Type's set is used for it, and for such a JSON feed. Nothing is guessed for them, and a pick is not used.
+- A UTF-8 feed with a letter cut in two is read: the letter becomes U+FFFD and every record comes in (`pg_supplier_feed_mend()`, `core/broken-letters-from-outside-hunt.md`). Before, no record of it did.
 
 ## Where is the choice kept?
 - "Character set" on Edit supplier feed, card Feed (`pg_csv_set_field()`), in the `mapping` JSON: `encoding`, and `set`, what the last reading of the fields read ("Read as …" under it). No column.

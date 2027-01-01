@@ -102,6 +102,10 @@ function test_settings_deep_links_name_a_listed_card()
 	// the file named here draws a drawer under exactly that id.
 	$records = array('pgset-ws-mcp-' => array('workspace_assistants', 'includes/workspace/mcp.php'));
 
+	// A window that is no card: the link names its whole id, and the file
+	// named here draws it.
+	$windows = array('pgset-ws-agent-0' => array('workspace_assistants', 'includes/workspace/assistants_add.php'));
+
 	foreach ($links as $link) {
 		list($file, $category, $card) = $link;
 		$category = isset($moved[$category]) ? $moved[$category] : $category;
@@ -109,6 +113,12 @@ function test_settings_deep_links_name_a_listed_card()
 		if (isset($records[$card])) {
 			pg_assert_same($records[$card][0], $category, $file . ' links the category that draws ' . $card);
 			pg_assert_contains("pg_settings_drawer('" . $card . "' . \$id,", settings_deep_links_test_source($records[$card][1]), $card . ' is a drawer');
+			continue;
+		}
+
+		if (isset($windows[$card])) {
+			pg_assert_same($windows[$card][0], $category, $file . ' links the category that draws ' . $card);
+			pg_assert_contains("pg_settings_drawer('" . $card . "',", settings_deep_links_test_source($windows[$card][1]), $card . ' is a drawer');
 			continue;
 		}
 

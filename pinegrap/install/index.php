@@ -157,6 +157,16 @@ if ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'automated_upgrade
 
 }
 
+// Run by root, the configuration, the pictures and the layouts would stay root's, and the
+// control panel could change none of them.
+if (($install_cli == true) || (($automated_upgrade == true) && ($automated_upgrade_via == 'cli'))) {
+
+	require_once(dirname(__FILE__) . '/../includes/site_user.php');
+
+	register_shutdown_function('pg_site_user_hand_over_site', dirname(dirname(__FILE__)));
+
+}
+
 if (isset($_SERVER['HTTPS']) &&
     ($_SERVER['HTTPS'] == 'on' || $_SERVER['HTTPS'] == 1) ||
     isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&

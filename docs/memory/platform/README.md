@@ -35,7 +35,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `cookie-consent-*`: 7 files.
 - `drawing-3d-*`: 10 files; start at `drawing-3d-overview.md`.
 - `encryption-key-*`: 6 files.
-- `file-manager-*`: 6 files.
+- `file-manager-*`: 7 files.
 - `get-file-*`: 7 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.

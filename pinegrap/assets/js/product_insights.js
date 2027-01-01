@@ -106,6 +106,12 @@
                 // Drawn and escaped by pg_product_insights_card_html().
                 body.innerHTML = answer.data.html;
                 body.setAttribute('aria-busy', 'false');
+
+                // A revenue too wide for its cell is drawn smaller (backend.src.js).
+                if (typeof window.pgFitFigures === 'function') {
+                    window.pgFitFigures(body);
+                }
+
                 return;
             }
 

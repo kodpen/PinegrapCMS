@@ -58,7 +58,7 @@ function erp_profitability_figures()
  *
  * @param array $profit      erp_order_profit row: order_id, channel, state, revenue, cost_*, net
  * @param array $lines       the order's lines: id, product_id, quantity, weight (the line's gross),
- *                           gift_card, costless (erp_profit_mark_costless())
+ *                           worth (the line without its tax, by which the revenue is shared), gift_card, costless (erp_profit_mark_costless())
  * @param array $item_costs  order_item_id => what the line's own goods cost (erp_profitability_item_costs())
  * @return array  one row per line: order_id, product_id, channel, state, quantity, the figures
  */
@@ -104,7 +104,19 @@ function erp_profitability_split($profit, $lines, $item_costs)
         $goods = array_fill_keys(array_keys($goods), 1);
     }
 
-    foreach (array('revenue' => $goods, 'cost_payment' => $weights, 'cost_marketplace' => $weights, 'cost_shipping' => $weights, 'cost_other' => $weights) as $figure => $by) {
+    // The revenue holds no tax, so lines of two tax rates share it by what
+    // they are worth without theirs.
+    $worth = array();
+
+    foreach ($goods as $index => $weight) {
+        $worth[$index] = max(0, (int) ($lines[$index]['worth'] ?? $weight));
+    }
+
+    if (array_sum($worth) <= 0) {
+        $worth = $goods;
+    }
+
+    foreach (array('revenue' => $worth, 'cost_payment' => $weights, 'cost_marketplace' => $weights, 'cost_shipping' => $weights, 'cost_other' => $weights) as $figure => $by) {
         $shares[$figure] = erp_allocate((int) ($profit[$figure] ?? 0), $by);
     }
 
@@ -897,7 +909,8 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
  *                                  recurring_payment_period, recurring_start_date, product_start, gift_card,
  *                                  costless
  * @param bool|null $clearcommerce  See erp_order_charged_items()
- * @return array  list of id, product_id, quantity, weight (the line's gross), and gift_card on a gift card's line,
+ * @return array  list of id, product_id, quantity, weight (the line's gross), worth (the same without its tax) on a
+ *                line that bears tax, gift_card on a gift card's line,
  *                costless on the line of a product that costs nothing without a cost
  */
 function erp_profitability_lines($order_date, $items, $clearcommerce = null)
@@ -905,12 +918,15 @@ function erp_profitability_lines($order_date, $items, $clearcommerce = null)
     $lines = array();
 
     foreach (erp_order_charged_items(array('order_date' => (int) $order_date), (array) $items, $clearcommerce) as $item) {
+        $gross = erp_order_profit_line_gross($item);
+        $tax = (int) ($item['tax_total'] ?? 0);
         $lines[] = array(
             'id' => (int) $item['id'],
             'product_id' => (int) $item['product_id'],
             'quantity' => (float) $item['quantity'],
-            'weight' => erp_order_profit_line_gross($item),
-        ) + (!empty($item['gift_card']) ? array('gift_card' => true) : array())
+            'weight' => $gross,
+        ) + (($tax !== 0) ? array('worth' => max(0, $gross - $tax)) : array())
+            + (!empty($item['gift_card']) ? array('gift_card' => true) : array())
             + (!empty($item['costless']) ? array('costless' => true) : array());
     }
 
@@ -991,7 +1007,8 @@ function erp_profitability_sold_lines($lines, $unsent)
         if (!isset($unsent[(int) $line['id']]) || ($quantity <= 0)) {
             $left[] = $line;
         } elseif ($sold > 0) {
-            $left[] = array('quantity' => $sold, 'weight' => (int) round($line['weight'] * $sold / $quantity)) + $line;
+            $left[] = array('quantity' => $sold, 'weight' => (int) round($line['weight'] * $sold / $quantity))
+                + (isset($line['worth']) ? array('worth' => (int) round($line['worth'] * $sold / $quantity)) : array()) + $line;
         }
     }
 

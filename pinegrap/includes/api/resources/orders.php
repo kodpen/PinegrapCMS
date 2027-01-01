@@ -2524,6 +2524,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// What the return's screen suggests giving back, where one return was
 		// asked for and it can be refunded (api_return_with_suggestion()).
 		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null,
+		// What was paid back by hand beside the order's refunds, for who is
+		// about to refund it through the payment service.
+		'paid_back_by_hand' => isset($row['paid_back_by_hand']) ? (int)$row['paid_back_by_hand'] : null,
 		// The order the return was exchanged for, null for none and for one
 		// cancelled since.
 		'exchange_order_id'     => ($made !== null) ? (int)$made['id'] : null,
@@ -3195,6 +3198,7 @@ function api_order_return_schema() {
 		'payment_recorded' => 'boolean?',
 		'refund_may_wait'  => 'boolean?',
 		'refund_suggested' => 'integer?',
+		'paid_back_by_hand' => 'integer?',
 		'exchange_order_id' => 'integer?',
 		'exchange_order_number' => 'string?'
 	);

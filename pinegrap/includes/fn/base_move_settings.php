@@ -33,8 +33,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_copy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 
 // The highest goal the dashboard keeps, in whole units
-// (pg_dashboard_v2_goals_clean()).
-define('PG_BASE_MOVE_GOAL_MAX', 1000000000);
+// (PG_DASHBOARD_V2_GOAL_MAX, pg_dashboard_v2_goals_clean()).
+define('PG_BASE_MOVE_GOAL_MAX', 1000000000000);
 
 /**
  * The tables with a row a setting, in the order they are converted, described

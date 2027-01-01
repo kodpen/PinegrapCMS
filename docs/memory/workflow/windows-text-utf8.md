@@ -10,7 +10,7 @@ description: Why an agent's channel text showed "?" for Turkish letters (2026-12
 ## What was the cause?
 - The session's client, not the site. The file was posted with `curl -F file=@… --form-string "text=…"` from Git Bash on Windows.
 - A Windows program takes its command-line arguments in the machine's ANSI code page. Measured on that machine with a local listener: `--form-string "text=ığş"` put the bytes `FD F0 FE` (Windows-1254) on the wire, not UTF-8; `-F "text=<file"` with a UTF-8 file put `C4 B1 C4 9F C5 9F`.
-- The site received bytes that are not UTF-8 and kept a "?" for each. The console's own code page (857 there) plays no part; `chcp 65001` does not change what curl receives as an argument.
+- The site received bytes that are not UTF-8 and, then, kept a "?" for each. The console's own code page (857 there) plays no part; `chcp 65001` does not change what curl receives as an argument.
 
 ## How does an agent on Windows send text?
 - Never as a command-line argument when it holds a letter outside ASCII: not `--form-string "text=…"`, not `-F "name=…"`, not `-d '{"text":"…"}'`.
@@ -23,7 +23,7 @@ description: Why an agent's channel text showed "?" for Turkish letters (2026-12
 - Its text: `PATCH /workspace/messages/{id}` with `{"text": …}` from a UTF-8 file; message 2155 was corrected that way.
 - A posted file's name has no route to change it: the names of the files of messages 2155 and 2156 stayed with their question marks. Deleting and posting again would change the message numbers other texts point at.
 
-## What is open on the site's side?
-- The API takes text that is not UTF-8 and stores question marks without a word. A refusal (422 naming the field) would have told the session at once. Not filed and not decided: a product question for the architect to put to the owner if it is wanted.
+## What does the site answer to such text?
+- 422 naming the field, code `not_utf8`, with nothing written (#24228, `api/api-file-form-part-write.md`). A site before that stores "?" or, with a person's tag in the text, answers 500 `server_error`.
 
 Related: docs/memory/workflow/agent-channel-language.md, docs/memory/workflow/github-rest-without-gh.md

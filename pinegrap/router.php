@@ -252,6 +252,17 @@ define('PATH', $url_path);
 
 define('REQUEST_URL', router_get_request_url());
 
+// A query the server's rewrite dropped is read back from the address, before
+// the firewall looks at it and before anything asks for a parameter
+// (pg_request_query_dropped()). A posted field keeps its place in $_REQUEST.
+$router_dropped_query = pg_request_query_dropped($_SERVER, $_GET);
+
+if ($router_dropped_query !== '') {
+    $_SERVER['QUERY_STRING'] = $router_dropped_query;
+    parse_str($router_dropped_query, $_GET);
+    $_REQUEST += $_GET;
+}
+
 // The widgets that take a back address or a send_to straight from
 // REQUEST_URI read it in UTF-8 too: on IIS it holds the path in the server's
 // ANSI code page (pg_request_uri_utf8()), and a link built from those bytes

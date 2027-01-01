@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,minimum-scale=1">
+<title>The dashboard's Assistant card in the product's own markup and stylesheets, one state a query: ?s=today, a, c or b; &amp;t=light for the light theme</title>
+<!-- The stylesheets come in the order the panel's head prints them. drawing.css holds the only new rules. -->
+<style>@layer colors, config, root, reboot, layout, content, forms, components, vendor, custom, helpers, utilities;</style>
+<link rel="stylesheet" href="../../../../pinegrap/assets/lib/bootstrap-6/css/bootstrap.min.css">
+<style>@import url("../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css") layer(vendor);</style>
+<link rel="stylesheet" href="../../../../pinegrap/assets/css/backend.min.css">
+<link rel="stylesheet" href="../../../../pinegrap/assets/css/pg_dash.min.css">
+<link rel="stylesheet" href="drawing.css">
+<style>
+/* The sheet's own marks, no part of the product: a numbered pin where a data-pin attribute names a line of the sheet's lists. */
+.dr-pin { --dr-amber: #f2b84b; position: absolute; z-index: 50; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 650 11px/1 Inter, sans-serif; color: #1a1205; background: var(--dr-amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dr-amber) 25%, transparent); pointer-events: none; }
+html[data-bs-theme="light"] .dr-pin { --dr-amber: #b7791f; }
+</style>
+<script>
+var drQuery = new URLSearchParams(location.search);
+if (drQuery.get("t") === "light") { document.documentElement.setAttribute("data-bs-theme", "light"); }
+</script>
+</head>
+<body class="setting welcome pg-assistant-on">
+<main id="content" class="container-fluid pg-dash" data-widget-theme="flat" data-panel-backdrop="none">
+<div class="pg-dash-grid" id="pg_dash_grid"></div>
+</main>
+
+<!-- Today: Claude is not connected, Pinegrap AI is on, the daily digest is off -->
+<template id="s-today">
+<section class="card pg-dash-card pg-dash-cardbox" data-card="ai" data-width="M" data-badge="1" data-category="general">
+<header class="pg-dash-card-head"><span class="pg-dash-card-icon" aria-hidden="true"><i class="bi bi-stars"></i></span><h2 class="pg-dash-card-title" tabindex="-1">Asistan</h2><span class="pg-dash-card-chip" data-tone="" data-pin="1">Claude · bağlı değil</span><span class="pg-dash-card-badge" hidden></span><span class="pg-menu-wrap pg-dash-card-menu"><button class="pg-dash-card-edit" type="button" aria-expanded="false" aria-label="Asistan için diğer"><i class="bi bi-three-dots" aria-hidden="true"></i></button></span></header>
+<div class="pg-dash-card-body">
+<div class="pg-dash-ai-digest-off"><p class="pg-dash-ai-digest-state">Günlük özet kapalı.</p><a class="pg-dash-btn-sm" href="#">Açın</a></div>
+<div class="pg-dash-ai-notice" data-pin="2"><span class="pg-dash-ai-notice-icon" aria-hidden="true"><i class="bi bi-plug"></i></span><div class="pg-dash-ai-notice-main"><strong class="pg-dash-ai-notice-title">Claude bağlı değil</strong><p class="pg-dash-ai-notice-text">Claude bağlanana kadar günlük özet yok, Claude'a iş de verilemez.</p></div><a class="pg-dash-btn-sm" href="#">Claude'u bağla</a></div>
+<h3 class="pg-dash-rows-title" data-pin="3" data-pin-at="gutter">Onayınızı bekleyen öneriler · 7</h3>
+<ul class="pg-dash-ai-chips"><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 12 numaralı randevunun saati (müşteri erteleme istedi)…</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 1042 numaralı siparişin teslimat adresi (müşteri yazdı)…</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: Yaz bakımı yazısının kapak görseli (metinsiz çizim)</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: Seramik kupa kısa açıklaması daha sıcak bir dille yeniden…</a></li></ul>
+<p class="pg-dash-card-note">Çalışma Alanı'nda 3 tane daha</p>
+<section class="pg-dash-ai-talk">
+<form class="pg-dash-ai-job pg-dash-ai-ask" data-pin="4"><label class="visually-hidden" for="pg_dash_ai_ask">Asistana sor</label><input class="pg-input pg-dash-ai-input" type="text" id="pg_dash_ai_ask" maxlength="4000" placeholder="Asistana sor" autocomplete="off"><button class="pg-icon-button pg-icon-button-fill pg-dash-ai-send" type="submit" aria-label="Gönder" title="Gönder"><i class="bi bi-arrow-up" aria-hidden="true"></i></button></form>
+<p class="pg-dash-card-note pg-dash-ai-status" role="status" aria-live="polite" hidden></p>
+<p class="pg-dash-ai-last"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span class="pg-dash-ai-last-text">Pinegrap AI · 28.12.2026 · Bu hafta en çok satan üç ürünü stoklarıyla birlikte listeledim…</span></p>
+<button class="pg-dash-ai-open-talk" type="button">Konuşmayı aç</button>
+</section>
+</div>
+</section>
+</template>
+
+<!-- New: Pinegrap AI works; the field asks -->
+<template id="s-a">
+<section class="card pg-dash-card pg-dash-cardbox" data-card="ai" data-width="M" data-badge="1" data-category="general">
+<header class="pg-dash-card-head"><span class="pg-dash-card-icon" aria-hidden="true"><i class="bi bi-stars"></i></span><h2 class="pg-dash-card-title" tabindex="-1">Asistan</h2><span class="pg-dash-card-chip" data-tone="good" data-pin="5 25"><img src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" aria-hidden="true">Pinegrap AI · hazır</span><span class="pg-dash-card-badge" hidden></span><span class="pg-menu-wrap pg-dash-card-menu"><button class="pg-dash-card-edit" type="button" aria-expanded="false" aria-label="Asistan için diğer"><i class="bi bi-three-dots" aria-hidden="true"></i></button></span></header>
+<div class="pg-dash-card-body">
+<div class="pg-dash-ai-chat" data-pin="6" data-pin-at="gutter"><img class="pg-dash-ai-picture" src="../../../../pinegrap/assets/images/pinegrap-ai.svg" alt="" width="32" height="32" aria-hidden="true"><div class="pg-dash-ai-bubble"><h3 class="pg-dash-rows-title">Bugünün özeti<span class="pg-dash-ai-digest-meta"> · 08:00 · Pinegrap AI</span></h3><ul class="pg-dash-ai-summary"><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Dün 14 sipariş geldi, ikisi ödeme bekliyor.</span></a></li><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Stoku biten üç ürün var, ilki Seramik kupa.</span></a></li><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Yarın dört randevu var, biri onaylanmadı.</span></a></li></ul><div class="pg-dash-ai-digest-actions"><button class="pg-dash-btn-sm" type="button">Bunu sor</button><a class="pg-dash-btn-sm" href="#">Aç</a></div></div></div>
+<h3 class="pg-dash-rows-title" data-pin="7" data-pin-at="gutter">Sizi bekleyenler · 9</h3>
+<ul class="pg-dash-ai-chips"><li><a class="pg-dash-ai-chip" data-kind="question" href="#">Soru: Yaz kampanyası hangi gün başlasın?</a></li><li><a class="pg-dash-ai-chip" data-kind="question" href="#">Soru: İade süresi 14 gün mü kalsın?</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 12 numaralı randevunun saati (müşteri erteleme istedi)…</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 1042 numaralı siparişin teslimat adresi (müşteri yazdı)…</a></li></ul>
+<p class="pg-dash-card-note" data-pin="8" data-pin-at="gutter">2 soru, 7 öneri · Çalışma Alanı'nda 5 tane daha</p>
+<section class="pg-dash-ai-talk">
+<form class="pg-dash-ai-box" data-pin="9"><label class="visually-hidden" for="pg_dash_ai_ask">Asistana sor</label><input class="pg-input pg-dash-ai-input" type="text" id="pg_dash_ai_ask" maxlength="4000" placeholder="Asistana sor" autocomplete="off"><div class="pg-dash-ai-box-row"><div class="pg-seg" role="radiogroup" aria-label="Ne yapılsın" data-pin="10"><label class="pg-seg-item"><input class="visually-hidden" type="radio" name="pg_dash_ai_mode" checked>Sor</label><label class="pg-seg-item"><input class="visually-hidden" type="radio" name="pg_dash_ai_mode">İş ver</label></div><span class="pg-assistant-who" data-pin="11 22" data-pin-at="above gutter"><button type="button" class="pg-assistant-pick" aria-haspopup="listbox" aria-expanded="false"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" width="20" height="20"><span>Pinegrap AI</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button></span><button class="pg-icon-button pg-icon-button-fill pg-dash-ai-send" type="submit" aria-label="Gönder" title="Gönder"><i class="bi bi-arrow-up" aria-hidden="true"></i></button></div></form>
+<p class="pg-dash-card-note pg-dash-ai-status" role="status" aria-live="polite" hidden></p>
+<p class="pg-dash-ai-last"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span class="pg-dash-ai-last-text">Pinegrap AI · 28.12.2026 · Bu hafta en çok satan üç ürünü stoklarıyla birlikte listeledim…</span></p>
+<button class="pg-dash-ai-open-talk" type="button">Konuşmayı aç</button>
+</section>
+<footer class="pg-dash-ai-team"><span class="pg-dash-ai-faces" data-pin="12 23" data-pin-at="gutter"><img src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/chatgpt.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/gemini.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/agent.svg" alt="" aria-hidden="true"></span><p class="pg-dash-ai-team-text"><strong>4 asistan çalışıyor</strong>Pinegrap AI, 2 model asistanı, 1 ajan · Claude bağlı değil</p><span class="pg-dash-ai-left" data-pin="13" data-pin-at="above"><span>Pinegrap AI payı <b>%62 duruyor</b></span><span class="pg-dash-ai-left-bar" style="--share:62%"><i></i></span></span><a class="pg-dash-btn-sm" href="#" data-pin="14">Asistanlar ve ajanlar</a></footer>
+</div>
+</section>
+</template>
+
+<!-- New: "İş ver" is chosen and the assistant list is open -->
+<template id="s-c">
+<section class="card pg-dash-card pg-dash-cardbox" data-card="ai" data-width="M" data-badge="1" data-category="general">
+<header class="pg-dash-card-head"><span class="pg-dash-card-icon" aria-hidden="true"><i class="bi bi-stars"></i></span><h2 class="pg-dash-card-title" tabindex="-1">Asistan</h2><span class="pg-dash-card-chip" data-tone="good"><img src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" aria-hidden="true">Pinegrap AI · hazır</span><span class="pg-dash-card-badge" hidden></span><span class="pg-menu-wrap pg-dash-card-menu"><button class="pg-dash-card-edit" type="button" aria-expanded="false" aria-label="Asistan için diğer"><i class="bi bi-three-dots" aria-hidden="true"></i></button></span></header>
+<div class="pg-dash-card-body">
+<div class="pg-dash-ai-chat"><img class="pg-dash-ai-picture" src="../../../../pinegrap/assets/images/pinegrap-ai.svg" alt="" width="32" height="32" aria-hidden="true"><div class="pg-dash-ai-bubble"><h3 class="pg-dash-rows-title">Bugünün özeti<span class="pg-dash-ai-digest-meta"> · 08:00 · Pinegrap AI</span></h3><ul class="pg-dash-ai-summary"><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Dün 14 sipariş geldi, ikisi ödeme bekliyor.</span></a></li><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Stoku biten üç ürün var, ilki Seramik kupa.</span></a></li><li><a class="pg-dash-ai-summary-line" href="#"><span class="pg-dash-ai-summary-text">Yarın dört randevu var, biri onaylanmadı.</span></a></li></ul><div class="pg-dash-ai-digest-actions"><button class="pg-dash-btn-sm" type="button">Bunu sor</button><a class="pg-dash-btn-sm" href="#">Aç</a></div></div></div>
+<h3 class="pg-dash-rows-title">Sizi bekleyenler · 9</h3>
+<ul class="pg-dash-ai-chips"><li><a class="pg-dash-ai-chip" data-kind="question" href="#">Soru: Yaz kampanyası hangi gün başlasın?</a></li><li><a class="pg-dash-ai-chip" data-kind="question" href="#">Soru: İade süresi 14 gün mü kalsın?</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 12 numaralı randevunun saati (müşteri erteleme istedi)…</a></li><li><a class="pg-dash-ai-chip" data-kind="change" href="#">Değiştir: 1042 numaralı siparişin teslimat adresi (müşteri yazdı)…</a></li></ul>
+<p class="pg-dash-card-note">2 soru, 7 öneri · Çalışma Alanı'nda 5 tane daha</p>
+<section class="pg-dash-ai-talk">
+<form class="pg-dash-ai-box"><label class="visually-hidden" for="pg_dash_ai_ask">Ne yapılsın?</label><input class="pg-input pg-dash-ai-input" type="text" id="pg_dash_ai_ask" maxlength="4000" placeholder="Ne yapılsın?" autocomplete="off"><div class="pg-dash-ai-box-row"><div class="pg-seg" role="radiogroup" aria-label="Ne yapılsın" data-pin="15"><label class="pg-seg-item"><input class="visually-hidden" type="radio" name="pg_dash_ai_mode">Sor</label><label class="pg-seg-item"><input class="visually-hidden" type="radio" name="pg_dash_ai_mode" checked>İş ver</label></div><span class="pg-assistant-who"><button type="button" class="pg-assistant-pick" aria-haspopup="listbox" aria-expanded="true"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/agent-marks/agent.svg" alt="" width="20" height="20"><span>Depo ajanı</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button><ul class="pg-assistant-pick-list" role="listbox" aria-label="Kime" data-pin="16"><li class="pg-assistant-pick-option" role="option" aria-selected="false"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" width="20" height="20"><span class="pg-assistant-pick-text">Pinegrap AI<small class="pg-text-meta">hazır</small></span></li><li class="pg-assistant-pick-option" role="option" aria-selected="false"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/agent-marks/chatgpt.svg" alt="" width="20" height="20"><span class="pg-assistant-pick-text">Atlas<small class="pg-text-meta">model asistanı</small></span></li><li class="pg-assistant-pick-option is-active" role="option" aria-selected="true"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/agent-marks/agent.svg" alt="" width="20" height="20"><span class="pg-assistant-pick-text">Depo ajanı<small class="pg-text-meta">ajan · #genel kanalında</small></span><i class="bi bi-check2" aria-hidden="true"></i></li><li class="pg-assistant-pick-option" role="option" aria-selected="false" aria-disabled="true"><img class="pg-assistant-face" src="../../../../pinegrap/assets/images/agent-marks/claude-plain.svg" alt="" width="20" height="20"><span class="pg-assistant-pick-text">Claude<small class="pg-text-meta">bağlı değil</small></span></li></ul></span><button class="pg-icon-button pg-icon-button-fill pg-dash-ai-send" type="submit" aria-label="Gönder" title="Gönder"><i class="bi bi-arrow-up" aria-hidden="true"></i></button></div></form>
+<p class="pg-dash-card-note" data-pin="17" data-pin-at="gutter"><strong>#genel</strong> kanalına yazılır, ekip de okur. Bir kaydı değiştirecekse önce onayınıza gelir.</p>
+</section>
+<footer class="pg-dash-ai-team"><span class="pg-dash-ai-faces"><img src="../../../../pinegrap/assets/images/pinegrap-ai-static.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/chatgpt.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/gemini.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/agent.svg" alt="" aria-hidden="true"></span><p class="pg-dash-ai-team-text"><strong>4 asistan çalışıyor</strong>Pinegrap AI, 2 model asistanı, 1 ajan · Claude bağlı değil</p><span class="pg-dash-ai-left"><span>Pinegrap AI payı <b>%62 duruyor</b></span><span class="pg-dash-ai-left-bar" style="--share:62%"><i></i></span></span><a class="pg-dash-btn-sm" href="#">Asistanlar ve ajanlar</a></footer>
+</div>
+</section>
+</template>
+
+<!-- New: no assistant works on the site -->
+<template id="s-b">
+<section class="card pg-dash-card pg-dash-cardbox" data-card="ai" data-width="M" data-badge="1" data-category="general">
+<header class="pg-dash-card-head"><span class="pg-dash-card-icon" aria-hidden="true"><i class="bi bi-stars"></i></span><h2 class="pg-dash-card-title" tabindex="-1">Asistan</h2><span class="pg-dash-card-chip" data-tone="" data-pin="18">Asistan yok</span><span class="pg-dash-card-badge" hidden></span><span class="pg-menu-wrap pg-dash-card-menu"><button class="pg-dash-card-edit" type="button" aria-expanded="false" aria-label="Asistan için diğer"><i class="bi bi-three-dots" aria-hidden="true"></i></button></span></header>
+<div class="pg-dash-card-body">
+<p class="pg-dash-ai-lead" data-pin="19" data-pin-at="gutter"><strong>Bu sitede henüz çalışan bir asistan yok</strong>Birini açın: günlük özeti yazar, sorularınızı yanıtlar, yapacağı değişiklikleri önce onayınıza getirir. Birden fazlası birlikte çalışabilir.</p>
+<ul class="pg-dash-ai-options" data-pin="20 24">
+<li class="pg-dash-ai-option"><img src="../../../../pinegrap/assets/images/pinegrap-ai.svg" alt="" aria-hidden="true"><span class="pg-dash-ai-option-name">Pinegrap AI<span class="pg-pill pg-tone-teal">Lisansınızla gelir</span></span><p class="pg-dash-ai-option-text">Dışarıda hesap ya da anahtar gerekmez. Açın, hemen çalışır.</p><a class="pg-dash-btn-sm" href="#">Pinegrap AI'ı açın</a></li>
+<li class="pg-dash-ai-option"><span class="pg-dash-ai-faces"><img src="../../../../pinegrap/assets/images/agent-marks/chatgpt.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/gemini.svg" alt="" aria-hidden="true"><img src="../../../../pinegrap/assets/images/agent-marks/mistral.svg" alt="" aria-hidden="true"></span><span class="pg-dash-ai-option-name">Model asistanı</span><p class="pg-dash-ai-option-text">OpenAI, Gemini, Mistral, xAI ve diğerleri, kendi anahtarınızla. Kısa bir denemeden sonra sorulabilir.</p><a class="pg-dash-btn-sm" href="#">Model bağlayın</a></li>
+<li class="pg-dash-ai-option"><img src="../../../../pinegrap/assets/images/agent-marks/claude.svg" alt="" aria-hidden="true"><span class="pg-dash-ai-option-name">Claude</span><p class="pg-dash-ai-option-text">Kendi Claude hesabınızla bağlanır. Kanalda iş alır, günlük özeti yazabilir.</p><a class="pg-dash-btn-sm" href="#">Claude'u bağlayın</a></li>
+<li class="pg-dash-ai-option"><img src="../../../../pinegrap/assets/images/agent-marks/agent.svg" alt="" aria-hidden="true"><span class="pg-dash-ai-option-name">Ajan</span><p class="pg-dash-ai-option-text">Kendi uygulamanız ya da dışarıdaki bir ajan. Anıldığı kanalda çalışır.</p><a class="pg-dash-btn-sm" href="#">Ajan bağlayın</a></li>
+</ul>
+<p class="pg-dash-card-note" data-pin="21" data-pin-at="gutter">Hepsi Site Ayarları › Asistanlar ve ajanlar'da durur.</p>
+</div>
+</section>
+</template>
+
+<script>
+// Draws the state the query names, then a pin at the top left corner of each part that carries data-pin.
+// With &p=1,2 only those pins are drawn; a part may carry two numbers, one for the wide board and one for the phone,
+// and data-pin-at says where each stands: on the corner, in the gutter left of the part, or above it.
+(function () {
+  var state = document.getElementById("s-" + (drQuery.get("s") || "a")) || document.getElementById("s-a");
+  var only = (drQuery.get("p") || "").split(",").filter(Boolean);
+  document.getElementById("pg_dash_grid").appendChild(state.content.cloneNode(true));
+
+  function pins() {
+    Array.prototype.forEach.call(document.querySelectorAll(".dr-pin"), function (old) { old.remove(); });
+    if (drQuery.get("p") === "0") { return; }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pin]"), function (part) {
+      var ids = part.getAttribute("data-pin").split(" ");
+      var id = only.length ? ids.filter(function (one) { return only.indexOf(one) !== -1; })[0] : ids[0];
+      if (!id) { return; }
+      var places = (part.getAttribute("data-pin-at") || "corner").split(" ");
+      var box = part.getBoundingClientRect();
+      var mark = document.createElement("span");
+      mark.className = "dr-pin";
+      mark.textContent = id;
+      var at = places[ids.indexOf(id)] || places[0];
+      var left = box.left - 11;
+      var top = box.top - 11;
+      if (at === "gutter") { left = box.left - 26; top = box.top + Math.min(Math.max((box.height - 20) / 2, -2), 8); }
+      if (at === "above") { left = box.left; top = box.top - 23; }
+      mark.style.left = Math.max(1, left + window.scrollX) + "px";
+      mark.style.top = Math.max(1, top + window.scrollY) + "px";
+      document.body.appendChild(mark);
+    });
+  }
+
+  // The sheet makes the frame as tall as the card: the card's foot plus the space above its head.
+  function tell() {
+    pins();
+    var box = document.querySelector(".pg-dash-cardbox").getBoundingClientRect();
+    if (window.parent !== window) {
+      window.parent.postMessage({ drFrame: location.search, height: Math.ceil(box.bottom + box.top + window.scrollY * 2) }, "*");
+    }
+  }
+
+  window.addEventListener("load", tell);
+  window.addEventListener("resize", tell);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(tell); }
+})();
+</script>
+</body>
+</html>

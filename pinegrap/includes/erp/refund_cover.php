@@ -105,7 +105,23 @@ function erp_order_credit_open($order_id, $returned)
 
     $read = erp_order_refund_pieces_read($order_id);
 
-    return ($read === null) ? (erp_order_returned_own($order_id, $returned) <= 0) : (bool) $read['open'];
+    return ($read === null) ? (erp_order_returned_own($order_id, $returned) <= 0) : (bool) erp_order_credit_units($read['open']);
+}
+
+/**
+ * The goods that came back unpaid and still wait for their return invoice. An
+ * order holds whole units, so a part of one is left only where staff credited
+ * a part of it on purpose (some wet bags of a pallet): that unit is settled.
+ * Pure.
+ *
+ * @param array $open invoice line id => pieces no return invoice carries
+ * @return array the same in whole units, without the lines that have none
+ */
+function erp_order_credit_units(array $open)
+{
+    return array_filter(array_map(function ($units) {
+        return floor((float) $units + 0.00001);
+    }, $open));
 }
 
 /**
@@ -367,7 +383,9 @@ function erp_return_order_preset(array $invoice, $order_id)
         return $shared ? erp_return_order_left(erp_returnable_lines((int) $invoice['id']), (int) $order['id']) : null;
     }
 
-    return erp_order_refund_pieces_read((int) $order['id'])['open'] ?? array();
+    $open = erp_order_refund_pieces_read((int) $order['id'])['open'] ?? array();
+
+    return ((int) $order['refunded_amount'] <= 0) ? erp_order_credit_units($open) : $open;
 }
 
 /**

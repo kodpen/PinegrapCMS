@@ -580,6 +580,7 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         $value = 0.0;
         $other = 0.0;
         $other_card = 0.0;
+        $credited = 0.0;
 
         foreach ((array) $refund['lines'] as $line_id => $quantity) {
             $sold = $all_sold[$line_id] ?? null;
@@ -601,10 +602,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
             if ($both > 0) {
                 $units[$line_id] -= $both;
                 $tied += $lines[$line_id]['net'] * $both / $lines[$line_id]['units'];
-                $tied_gross += $lines[$line_id]['gross'] * $both / $lines[$line_id]['units'];
+                $credited += $lines[$line_id]['gross'] * $both / $lines[$line_id]['units'];
                 $ties = true;
             }
         }
+
+        $tied_gross += $credited;
 
         if (($amount <= 0) || ($value <= 0)) {
             continue;
@@ -614,8 +617,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         // shipping for one: that part names nothing.
         $named = empty($refund['lump']) ? $amount : min($amount, (int) round($value));
         $free -= $named;
-        $beside += $named * $other / $value;
-        $card_gone += $named * $other_card / $value;
+        // A refund of less than its units are worth may be credited as a part of
+        // a unit: no more of it stands beside the return invoice than it has more.
+        $over = $named * ($other + $other_card) / $value;
+        $share = ($over > 0) ? min($over, max(0, $named - $credited)) / $over : 0;
+        $beside += $share * $named * $other / $value;
+        $card_gone += $share * $named * $other_card / $value;
     }
 
     $rest = array_sum(array_column($lines, 'net')) - (int) round($tied);

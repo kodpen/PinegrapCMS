@@ -463,7 +463,7 @@ function ws_mail_draft_create_check($viewer, $draft, $reached = null)
     } else {
         $box = null;
 
-        foreach (ws_mail_send_boxes($viewer) as $sendable) {
+        foreach (ws_mail_send_boxes_within($viewer, $reached) as $sendable) {
             if ((int) $sendable['box']['id'] === (int) ($draft['box_id'] ?? 0)) {
                 $box = $sendable['box'];
             }

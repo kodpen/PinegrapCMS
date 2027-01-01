@@ -94,7 +94,7 @@ $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, pay
 $pdo->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type TEXT, notes TEXT DEFAULT '', created_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, doc_date TEXT, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT DEFAULT '', created_by INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE order_refund_attempts (id INTEGER PRIMARY KEY, order_id INTEGER, order_refund_id INTEGER, created_at INTEGER, amount INTEGER, status TEXT)");
+$pdo->exec("CREATE TABLE order_refund_attempts (id INTEGER PRIMARY KEY, order_id INTEGER, order_refund_id INTEGER, created_at INTEGER, amount INTEGER, status TEXT, details TEXT)");
 $clock = 1;
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT, doc_id INTEGER, amount INTEGER)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, payment_method, transaction_id, paid_at, total) VALUES (9, '1009', 'complete', 'Credit/Debit Card', 'pi_1', 5, 10000)");
@@ -263,7 +263,14 @@ function test_erp_auto_receipt_back_beside_a_payment_by_hand()
 		erp_auto_receipt_back_for_order(9);
 		$out[] = $out_rows();',
 		array('nothing', array('1|40|9|2000|GBP||3', '1|40|9|1000|GBP|card|0')),
-		'the first refund of a return, and its rest');
+		'the first refund of a return that asked no ceiling, sent before it kept that it did: the payment is its record');
+	erp_auto_receipt_back_test_check('
+		$person(2000);
+		$refund(2000, "return", "Return request #4");
+		$pdo->exec("INSERT INTO order_refund_attempts (order_id, order_refund_id, created_at, amount, status, details) SELECT 9, id, created_at, 2000, \'paid\', \'{\"ceiling\":true}\' FROM order_refunds");
+		$out = array(erp_auto_receipt_back_for_order(9)["done"], erp_auto_receipt_back_for_order(9)["skipped"], $out_rows());',
+		array(true, 'nothing', array('1|40|9|2000|GBP||3', '1|40|9|2000|GBP|card|0')),
+		'one that asked it gave other money than the payment before it');
 	erp_auto_receipt_back_test_check('
 		$person(2000);
 		$out = array(erp_auto_receipt_back_for_order(9, 2000)["skipped"], count($out_rows()));',

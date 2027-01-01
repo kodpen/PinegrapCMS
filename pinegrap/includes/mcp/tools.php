@@ -610,10 +610,13 @@ function pg_mcp_route_on_site($route, $modules) {
 // false leaves out every route closed to an app connected by sign-in, marked
 // 'moves_money' or 'makes_media' (pg_mcp_money_open()). $modules: the modules
 // the site runs, read here when left out; a route is given as
-// pg_mcp_route_on_site() has it.
-function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true, $modules = null) {
+// pg_mcp_route_on_site() has it. $agents: whether the routes marked
+// 'agents_only' are open (pg_mcp_caller_agents_open()), as $money when left out.
+function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true, $modules = null, $agents = null) {
 
 	$routes = array();
+
+	$agents = ($agents === null) ? $money : $agents;
 
 	$modules = ($modules === null) ? pg_agent_guide_modules_on() : $modules;
 
@@ -625,7 +628,7 @@ function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true, $mod
 
 		}
 
-		if ((!$money && pg_mcp_route_closed_to_sign_in($route)) || api_route_shop_shut($route)) {
+		if ((!$money && pg_mcp_route_closed_to_sign_in($route)) || (!$agents && !empty($route['agents_only'])) || api_route_shop_shut($route)) {
 
 			continue;
 
@@ -681,7 +684,7 @@ function pg_mcp_routes() {
 
 	if ($routes === null) {
 
-		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), pg_mcp_caller_money_open());
+		$routes = pg_mcp_routes_for(api_schema(), api_current_scopes(), pg_mcp_caller_kind(), pg_mcp_caller_money_open(), null, pg_mcp_caller_agents_open());
 
 	}
 
@@ -710,6 +713,23 @@ function pg_mcp_caller_money_open() {
 	if ($open === null) {
 
 		$open = pg_mcp_money_open(function_exists('api_current_device') ? api_current_device() : null);
+
+	}
+
+	return $open;
+
+}
+
+// Whether the routes marked 'agents_only' are tools for this request's
+// caller: for an app connected by sign-in only when its application is an
+// agent of the Workspace.
+function pg_mcp_caller_agents_open() {
+
+	static $open = null;
+
+	if ($open === null) {
+
+		$open = pg_mcp_caller_money_open() || (function_exists('ws_api_connection_is_agent') && ws_api_connection_is_agent());
 
 	}
 
@@ -761,10 +781,19 @@ function pg_mcp_media_closed_refusal($field = null) {
 
 }
 
+// The refusal of a tool only an agent can use ('agents_only') to an app
+// connected by sign-in, as array(status, code, message, field).
+function pg_mcp_agents_only_refusal($field = null) {
+
+	return array(403, 'agents_only', 'This tool works only for an agent of the Workspace: no permission opens it to an app connected by sign-in. An administrator can add the application as an agent; a canvas can stand in for a live page.', $field);
+
+}
+
 // What a call of $name is refused with when a caller holding $scopes would be
 // offered it were the tools closed to a sign-in connection open to it: the
 // money refusal for a route marked 'moves_money', the media refusal for one
-// marked 'makes_media', null for any other name (an open or unknown tool).
+// marked 'makes_media', the agents' for one marked 'agents_only', null for any
+// other name (an open or unknown tool).
 function pg_mcp_closed_tool_refusal($schema, $scopes, $agent, $name, $field = null) {
 
 	$all = pg_mcp_routes_for($schema, $scopes, $agent, true);
@@ -784,6 +813,12 @@ function pg_mcp_closed_tool_refusal($schema, $scopes, $agent, $name, $field = nu
 	if (pg_mcp_route_makes_media($all[$name])) {
 
 		return pg_mcp_media_closed_refusal($field);
+
+	}
+
+	if (!empty($all[$name]['agents_only'])) {
+
+		return pg_mcp_agents_only_refusal($field);
 
 	}
 

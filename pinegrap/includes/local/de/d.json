@@ -2350,6 +2350,7 @@
     "docs-section": "dokumentationsbereich",
     "doctors": "aerzte",
     "doctors, nurses and lab staff": "Ärzte, Pflegekräfte und Laborpersonal",
+    "document ({var:1}) went to {var:2} at 1 {var:3} = {var:4} TRY, the rate of {var:5}": "Beleg ({var:1}) ging an {var:2} zu 1 {var:3} = {var:4} TRY, dem Kurs vom {var:5}",
     "document, attach, file, upload": "Dokument, anhängen, Datei, hochladen",
     "document, birth certificate, report, file, upload": "Dokument, Geburtsurkunde, Zeugnis, Datei, hochladen",
     "documentaries": "Dokumentarfilme",

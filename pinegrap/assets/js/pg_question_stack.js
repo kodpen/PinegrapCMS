@@ -37,6 +37,15 @@ window.pgQuestionStack = function (kit) {
     var touchScreen = kit.touchScreen;
     var focusIsLost = kit.focusIsLost;
 
+    // Who asks a question: an agent or a person, and for a person's question
+    // that came through an application they connected, the application too.
+    // Pure.
+    function askerName(t, message) {
+        var name = message.sender ? message.sender.name : '';
+
+        return message.via ? t('qs_via', name, message.via) : name;
+    }
+
     // Whether a key sends the words of a question's "Other" field, as in the
     // message box: Enter, alone or with Ctrl or Cmd. Shift+Enter never does,
     // nor the Enter that ends a word of an input method (Safari marks it by
@@ -917,7 +926,7 @@ window.pgQuestionStack = function (kit) {
             var said = !!last && ((messages || []).length <= 3) && (messages || []).some(function (message) { return message.id === last.message_id; });
 
             if (last && !said) {
-                self.sayQuestions(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
+                self.sayQuestions(t('qs_new', askerName(t, last.message), self.questionWords(last)));
             }
 
             // Nothing stood there and the reader is further up: the first
@@ -1593,7 +1602,7 @@ window.pgQuestionStack = function (kit) {
         questionSaid: function (item) {
             var message = item.message;
 
-            return [t('qs_asks_you', message.sender ? message.sender.name : ''), item.thread ? t('qs_thread', item.thread.title) : message.time];
+            return [t('qs_asks_you', askerName(t, message)), item.thread ? t('qs_thread', item.thread.title) : message.time];
         },
 
         // After the card was drawn, and after each tick and word in it.

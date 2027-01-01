@@ -103,7 +103,7 @@ function pg_preorder_select_sql($table, $ready, $bundles = null, $limits = null)
     $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
 
     return ', ' . $table . '.preorder, ' . $table . '.preorder_date, ' . pg_preorder_ships_sql($table, $bundles) . ' AS preorder_ships'
-        . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
+        . ($bundles ? ', ' . $table . '.bundle AS preorder_set' : '') . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
 }
 
 /**
@@ -368,7 +368,7 @@ function pg_preorder_today()
 }
 
 /**
- * A pre-order date as the site prints dates.
+ * A pre-order date as the site, or the language of the page, prints dates.
  *
  * @param  string $date YYYY-MM-DD
  * @return string
@@ -376,7 +376,7 @@ function pg_preorder_today()
 function pg_preorder_date_text($date)
 {
     if (function_exists('prepare_form_data_for_output')) {
-        return (string) prepare_form_data_for_output($date, 'date', false);
+        return function_exists('pg_tr_day_text') ? pg_tr_day_text($date) : (string) prepare_form_data_for_output($date, 'date', false);
     }
 
     return (string) $date;
@@ -765,7 +765,8 @@ function pg_preorder_order_line_label($row, $today, $line_ready, $audience = nul
  * The day a placed order's line ships from as its buyer reads it: the day it
  * was sold with, or its product's day of now while the line still waits for
  * goods whose day was moved since. The line's own query runs only when the
- * two days differ.
+ * two days differ. A set names no day of now once it cannot be bought any
+ * more, so its line is asked then too.
  *
  * @param  string        $stored YYYY-MM-DD, the line's own day
  * @param  array         $row    the product columns pg_preorder_active_date()
@@ -781,7 +782,7 @@ function pg_preorder_line_date_now($stored, $row, $today, $ask = null)
     $now = pg_preorder_active_date($row, $today);
     $order_item_id = (int) ($row['order_item_id'] ?? $row['item_id'] ?? $row['id'] ?? 0);
 
-    if (($now === '') || ($now === $stored) || ($order_item_id <= 0)) {
+    if ((($now === '') && empty($row['preorder_set'])) || ($now === $stored) || ($order_item_id <= 0)) {
         return $stored;
     }
 
@@ -792,8 +793,9 @@ function pg_preorder_line_date_now($stored, $row, $today, $ask = null)
 
 /**
  * The day a line sold on pre-order still waits for, by its product's day of
- * now; '' once it has its goods or was sent, and for an order older than the
- * readers of advance orders look back, whose product may be on a later run.
+ * now; '' once it has its goods, was sent or opened its access, and for an
+ * order older than the readers of advance orders look back: its product may be
+ * on a later run.
  *
  * @param  int    $order_item_id
  * @param  string $today
@@ -812,7 +814,7 @@ function pg_preorder_line_waits_for($order_item_id, $today)
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.id = '" . (int) $order_item_id . "')
             AND (order_items.shipped_quantity < order_items.quantity)
-            AND (orders.order_date >= '" . (time() - PG_PREORDER_ORDER_DAYS * 86400) . "')
+            AND (orders.order_date >= '" . (time() - PG_PREORDER_ORDER_DAYS * 86400) . "')" . pg_preorder_line_closed_sql() . "
             AND " . pg_preorder_line_waits_sql($today)), 0, 10);
 }
 
@@ -1534,6 +1536,19 @@ function pg_preorder_line_opened_sql()
 }
 
 /**
+ * That a line has not been handed over by its access yet, to add to a query on
+ * order_items and orders: the buyer of a file that opened does not wait for
+ * the product's next pre-order.
+ *
+ * @return string " AND NOT (...)", or '' before the upgrade
+ */
+function pg_preorder_line_closed_sql()
+{
+    return pg_preorder_access_ready() ? "
+            AND NOT " . pg_preorder_line_opened_sql() : '';
+}
+
+/**
  * The queries that count the units of a product sold on pre-order, one
  * number each: the placed lines of the product that keep a pre-order date,
  * and the units of it inside the bundles sold that way. Goods that came in for
@@ -1548,9 +1563,11 @@ function pg_preorder_line_opened_sql()
  * @param  string $today YYYY-MM-DD in the site's time zone.
  * @param  array  $has   array(returns, refunds, parts, access => bool): what the
  *                       database has
+ * @param  int    $order_id 0 for every placed order, else this order alone,
+ *                       whatever its status: what it counts once restored
  * @return array SQL strings
  */
-function pg_preorder_sold_sql($product_id, $today, array $has)
+function pg_preorder_sold_sql($product_id, $today, array $has, $order_id = 0)
 {
     $product_id = (int) $product_id;
     $today = pg_preorder_date_parse((string) $today);
@@ -1578,7 +1595,7 @@ function pg_preorder_sold_sql($product_id, $today, array $has)
     }
 
     $where = "order_items.preorder_date IS NOT NULL
-            AND orders.status IN ('complete', 'exported')
+            AND " . (((int) $order_id > 0) ? "orders.id = '" . (int) $order_id . "'" : "orders.status IN ('complete', 'exported')") . "
             AND NOT (order_items.preorder_date <= '" . $today . "'
                 AND (order_items.shipped_quantity >= order_items.quantity" . (empty($has['access']) ? '' : ' OR ' . pg_preorder_line_opened_sql()) . "))";
 
@@ -1619,9 +1636,10 @@ function pg_preorder_sold($product_id)
  * bundles.
  *
  * @param  int $product_id
+ * @param  int $order_id   as pg_preorder_sold_sql()
  * @return array array(alone => int, bundles => int)
  */
-function pg_preorder_sold_counts($product_id)
+function pg_preorder_sold_counts($product_id, $order_id = 0)
 {
     $counts = array('alone' => 0, 'bundles' => 0);
 
@@ -1634,7 +1652,7 @@ function pg_preorder_sold_counts($product_id)
         'refunds' => pg_schema_has('order_refunds', 'notes'),
         'parts'   => pg_bundles_ready(),
         'access'  => pg_preorder_access_ready(),
-    ));
+    ), $order_id);
 
     $counts['alone'] = (int) db_value($queries[0]);
     $counts['bundles'] = isset($queries[1]) ? (int) db_value($queries[1]) : 0;

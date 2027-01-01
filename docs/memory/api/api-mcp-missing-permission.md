@@ -6,7 +6,7 @@ description: What a Claude (OAuth/MCP) connection may do per consent preset, why
 ## Why did a connection list no task tool, though every preset ticks the Tasks?
 - The site's one sign-in application (Application Access, kind `oauth`) is the ceiling: the consent screen offers only what that application holds, the person may hand over and the client asked for. Workspace and Tasks are two rows there.
 - With Workspace ticked and Tasks not, all six presets gave a connection with `workspace_tasks_changes_propose` and no other task tool, and the screen dropped the Tasks box in silence (tried on a sandbox, 2026-12-23).
-- Now the screen says it under the presets: `pg_oauth_consent_base_missing()` (`includes/oauth/rules.php`) gives, for the Workspace and the Tasks, `site` (the sign-in application lacks it), `account` (the person has no right) or `asked` (the client asked for less).
+- Now the screen says it under the presets: `pg_oauth_consent_base_missing()` (`includes/oauth/rules.php`) gives, for the Workspace and the Tasks, `site` (the sign-in application lacks it), `account` (the person has no right) or `asked` (the client asked for less). The other permissions the sign-in application lacks: `api-oauth-consent-not-held.md`.
 - The New application card for sign-in opens with both rows ticked, from the presets' own list (`pg_oauth_consent_base_groups()`); before, it ticked nothing. An application made earlier is not changed.
 - A connection never gains a permission by itself: after the administrator ticks it, the person connects again. Tried: an older connection's tool list was the same before and after.
 
@@ -29,6 +29,6 @@ description: What a Claude (OAuth/MCP) connection may do per consent preset, why
 - The propose routes answer `url` (`ws_api_proposal_url()`): the message in its channel or discussion, or the task's drawer.
 
 ## What is never named?
-- A tool that does not exist or is an agent's own, one closed to a sign-in connection (`moves_money`, `makes_media`), a permission nobody can give that caller (`api_missing_never()`), a module switched off, and anything a record holds.
+- A tool that does not exist or is an agent's own, one closed to a sign-in connection (`moves_money`, `makes_media`, `agents_only`), a permission nobody can give that caller (`api_missing_never()`), a module switched off, and anything a record holds.
 
 Related: docs/memory/api/api-oauth-consent-presets.md, docs/memory/api/mcp-compact-list.md, docs/memory/api/agent-guide-tools-by-scope.md

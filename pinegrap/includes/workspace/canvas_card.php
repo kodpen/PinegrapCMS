@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array[] $parts part => file_versions rows oldest first (version_no,
  *                       source, user_id, created_at, and for an agent's
  *                       version its maker as by, the handle)
- * @return array[] part, version, source, by, user_id, created_at, current
+ * @return array[] part, version, source, by, person, user_id, created_at, current
  */
 function ws_canvas_card_versions($parts)
 {
@@ -45,6 +45,8 @@ function ws_canvas_card_versions($parts)
                 'version'    => (int) $row['version_no'],
                 'source'     => (string) $row['source'],
                 'by'         => (string) ($row['by'] ?? ''),
+                // The person an OAuth connection drew it for.
+                'person'     => !empty($row['by_person']) ? ws_person_name((int) $row['user_id']) : '',
                 'user_id'    => (int) $row['user_id'],
                 'created_at' => (int) $row['created_at'],
                 'current'    => ($i === $last),
@@ -97,6 +99,7 @@ function ws_canvas_card_drawing_rows_map($file_ids)
             'user_id'    => $row['user_id'],
             'created_at' => $row['created_at'],
             'by'         => ws_canvas_by_handle((string) $row['by_part']),
+            'by_person'  => ws_canvas_by_person((string) $row['by_part']),
         );
     }
 

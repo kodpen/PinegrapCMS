@@ -248,6 +248,33 @@ function test_erp_profit_goods_lost_refunded_without_the_goods()
 	pg_assert_same(0, erp_profit_goods_lost_test_shop($shop)['lost']['invoices']['totals']['goods_lost']);
 }
 
+// The return invoice credits a part of the chair (9 wet bags of a pallet of 66, 0.5 of a
+// piece): that part of its cost leaves the cost of goods and is lost, the rest stays there.
+function test_erp_profit_goods_lost_of_a_part_of_a_unit()
+{
+	$refunded = array('id' => 5, 'order_id' => 1, 'status' => 'refunded', 'received_at' => 0, 'refunded_at' => erp_profit_goods_lost_test_time('2026-04-10'));
+	$invoice = array('id' => 21, 'issue_date' => '2026-03-06', 'currency' => 'EUR', 'grand_total' => 30000, 'grand_total_base' => 30000);
+	$sold = array('id' => 31, 'invoice_id' => 21, 'product_id' => 1, 'quantity' => 3, 'line_total' => 30000);
+
+	foreach (array(array('0.1500', 900), array('0.5000', 3000)) as $case) {
+		list($quantity, $lost) = $case;
+		$credit = (int) round(10000 * (float) $quantity);
+		$figures = erp_profit_goods_lost_test_shop(array(
+			'order_returns' => array($refunded),
+			'order_return_items' => array(array('id' => 7, 'return_id' => 5, 'order_item_id' => 11, 'quantity' => 1)),
+			'erp_invoices' => array($invoice, array('id' => 22, 'doc_type' => 'return', 'parent_invoice_id' => 21, 'issue_date' => '2026-04-12', 'currency' => 'EUR', 'grand_total' => $credit, 'grand_total_base' => $credit)),
+			'erp_invoice_items' => array($sold, array('id' => 32, 'invoice_id' => 22, 'product_id' => 1, 'quantity' => $quantity, 'line_total' => $credit, 'parent_line_id' => 31)),
+		) + erp_profit_goods_lost_test_order(array('erp_invoice_id' => 21)));
+
+		if ($figures === null) {
+			return;
+		}
+
+		$report = $figures['lost']['invoices'];
+		pg_assert_same(array(18000 - $lost, $lost, 6000 - $lost), array($report['totals']['cogs'], $report['totals']['goods_lost'], $report['parts']['not_back']['held']), $quantity . ' of a unit');
+	}
+}
+
 // One of three chairs never left: no cost of goods holds it and nobody lost it.
 function test_erp_profit_goods_lost_of_units_that_never_left()
 {

@@ -716,6 +716,7 @@ function ws_inbox_describe($viewer, $row)
                     }
                 }
 
+                $sender = ws_message_client_sender($message, $sender);
                 $actor = (string) ($sender['name'] ?? $actor);
             }
 
@@ -1030,6 +1031,12 @@ function ws_inbox_describe($viewer, $row)
         case 'question_asked':
             $message = ((int) $row['message_id'] > 0) ? ws_message($row['message_id']) : null;
             $asker = ($message && ($message['sender_kind'] === 'app')) ? (string) (ws_app_sender((int) $message['sender_id'], (int) $message['created_at'])['name'] ?? '') : $actor;
+
+            // A person's question through their OAuth connection, or one of
+            // the connections' application: the client is named.
+            if ($message && ((int) ($message['via_client_id'] ?? 0) > 0)) {
+                $asker = ($message['sender_kind'] === 'user') ? ws_message_person_writer($message) : (string) ws_message_client_sender($message, ws_app_sender((int) $message['sender_id']))['name'];
+            }
 
             return array(
                 'title' => lang(array('string' => '{var:1} asks you in {var:2}', 'vars' => array($asker, $channel_name))),

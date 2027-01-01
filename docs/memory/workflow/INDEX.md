@@ -63,7 +63,7 @@
 - decisions-made-panel-10.md: Decisions list, panel part 10 (2026-11-17 on): new screens in the design language; an area's tab strip centred in the window; the Design Canvas renamed Artifact Canvas, its new icon
 - decisions-made-panel-11.md: Decisions list, panel part 11 (2026-11-20 on): the Site Settings dialog wider and taller, the Assistants and agents category tidied
 - decisions-made-panel-12.md: Decisions list, panel part 12 (2026-11-20 on): the owner's yes to three drawings: Application Access New application (poll 188), Edit application (poll 189), Assistants and agents (poll 190)
-- decisions-made-panel-13.md: Decisions list, panel part 13 (2026-11-21 on): the dashboard's Assistant card keeps the agent chat while Claude is off, with a notice at its top and a short note when no agent is connected
+- decisions-made-panel-13.md: Decisions list, panel part 13 (2026-11-21 on): the dashboard's Assistant card keeps the agent chat while Claude is off, a short note when no agent is connected; its notice went in product part 500
 - decisions-made-panel-14.md: Decisions list, panel part 14 (2026-11-21 on): yes to the E-mail settings drawing (poll 211), its parts into Design examples, no one-click Gmail broker now (poll 212)
 - decisions-made-panel-15.md: Decisions list, panel part 15 (2026-11-22 on): View Order, All Orders and Edit Product redrawn as their sheets show; Edit Product gets a Performance card with figures about the product
 - decisions-made-panel-16.md: Decisions list, panel part 16 (2026-11-22 on): the bell's drawer redrawn as drawn in ui/bell-redraw-drawing (poll 218): icon-button head, one selector, chips on one line, search in the head
@@ -526,6 +526,7 @@
 - decisions-made-product-499.md: Decisions made, product part 499 (2027-01-01): a skipped delivery closes the folder a subscription gives without days, until the next payment
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
 - decisions-made-product-50.md: Decisions list, product part 50 (2026-11-13 on): the site search on a page in another language is developed further, its gaps closed by a plan (#9216)
+- decisions-made-product-500.md: Decisions made, product part 500 (2027-01-01): the dashboard's Assistant card tells every assistant of a site, offers all four when none works, gives a job to any of them, shows the allowance left
 - decisions-made-product-51.md: Decisions list, product part 51 (2026-11-14 on): a Pinegrap plugin bundle for Claude's directory, so a site's owner connects Claude to the site quickly
 - decisions-made-product-52.md: Decisions made, product part 52: deleting a user ends the account's open store credit; a Void button for a card with no account; the add-on hook system and mobile API come after the running plans
 - decisions-made-product-53.md: Decisions made, product part 53: a team device gets the person's own plans scope; the Team devices ceiling gains four read scopes; M7 native push is moved forward with its one column
@@ -827,6 +828,7 @@
 - decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
 - decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
 - decisions-made-workspace-95.md: Decisions made, workspace part 95 (2026-12-28): on the Board tab's Timeline the rows follow the Board's hand order, and a row moved up or down changes that order or the column
+- decisions-made-workspace-96.md: Decisions made, workspace part 96 (2027-01-01): an application connected by sign-in draws and edits canvases in the person's channels; a poll names the application that really asked
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -846,7 +848,7 @@
 - dev-machine-unrun-steps.md: After a pull on dev.pinegrap.com: the open version's schema steps do not run by themselves, how to tell which are missing, and how they are run with the owner's go-ahead
 - dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again [decision: decisions-made-product-128.md]
 - docs-only-pr-checks.md: A pull request whose every changed file is under docs/ runs only the memory check and the branch guards in php-checks.yml; its jobs keep their names and end green [decision: decisions-made-workspace-49.md]
-- drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05) [decision: here]
+- drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05) [decision: decisions-made-product-500.md]
 - drawing-leaves-repo.md: A drawing's folder is deleted once the screen it was made for has landed; where a removed drawing is read (git at 592ad1f18a) and which drawings stay
 - drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08) [decision: here]
 - environment-variables-never-listed.md: A session never lists its environment variables, not even filtered: a key's value lands in the transcript. How a named variable is checked, what to do when a value was printed [decision: here]

@@ -21,7 +21,7 @@ module: returns
 - The order cancelled; the return recorded with 0, whose money went back from the order screen.
 
 ## What does the screen say?
-- Warning and a filled amount box only where the service gave less: `pg_return_fell_short()` reads the sum asked for, which a settled attempt keeps alone in `details` (`{"asked":4330}`), and takes off what went back since, by an amount on the order's screen too.
+- Warning and a filled amount box only where the service gave less: `pg_return_fell_short()` reads the sum asked for, which a settled attempt keeps in `details` (`{"asked":4330}`), and takes off what went back since, by an amount on the order's screen too.
 - Staff typed less: a plain sentence, an empty box.
 - One refunded before #24134 keeps no asked sum: the plain sentence.
 
