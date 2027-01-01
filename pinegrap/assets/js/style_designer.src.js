@@ -8625,7 +8625,7 @@ const StyleDesigner = (function () {
     /* @pg-site-output */
     var COMPONENTS = {
         navbar: {
-            label: _sdT('Navbar'), icon: 'bi-layout-navbar',
+            label: _sdT('Navbar'), icon: 'bi-menu-button-wide',
             defaultProps: { brand: _sdT('Brand'), theme: 'dark', bg: 'dark', expand: 'lg', fixed: '' },
         },
         hero: {
@@ -8735,7 +8735,7 @@ const StyleDesigner = (function () {
             defaultProps: { value: 50, max: 100, label: '', variant: 'primary', striped: false, animated: false },
         },
         modal: {
-            label: _sdT('Modal'), icon: 'bi-layout-modal-sidebar',
+            label: _sdT('Modal'), icon: 'bi-window-stack',
             defaultProps: { title: _sdT('Modal Title'), body: _sdT('Modal body text goes here.'), closable: true, size: '' }
         },
         dropdown: {
@@ -13284,7 +13284,7 @@ const StyleDesigner = (function () {
             var openCloseBtn = collapseId
                 ? '<button type="button" class="sd-ctx-btn' + (isOpen ? ' sd-ctx-active' : '') +
                   '" data-ctx-navbar-collapse="' + collapseId + '">' +
-                  '<span class="bi ' + (isOpen ? 'bi-layout-navbar-collapse' : 'bi-layout-navbar') + '"></span> ' +
+                  '<span class="bi ' + (isOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand') + '"></span> ' +
                   (isOpen ? esc(_sdT('Close')) : esc(_sdT('Open it'))) + '</button>'
                 : '';
 
@@ -92638,7 +92638,7 @@ const StyleDesigner = (function () {
     var SD_PROTO_PIC = { loading: 6, alive: 48, margin: 200 };
 
     var SD_PROTO_MARKS = {
-        tab: { icon: 'bi-file-earmark-arrow-right', text: function () { return _sdT('Opens a page of this design'); } },
+        tab: { icon: 'bi-box-arrow-in-right', text: function () { return _sdT('Opens a page of this design'); } },
         page: { icon: 'bi-globe2', text: function () { return _sdT('A site page outside this design'); } },
         anchor: { icon: 'bi-hash', text: function () { return _sdT('A place on the same page'); } },
         contact: { icon: 'bi-envelope', text: function () { return _sdT('E-mail, phone or text message'); } },
@@ -110231,7 +110231,7 @@ const StyleDesigner = (function () {
                 'bi-eye','bi-eye-fill','bi-eye-slash','bi-facebook','bi-file','bi-file-check','bi-file-code','bi-file-earmark',
                 'bi-file-earmark-code','bi-file-earmark-image','bi-file-earmark-pdf','bi-file-earmark-text','bi-file-earmark-zip',
                 'bi-file-fill','bi-file-image','bi-file-pdf','bi-file-text','bi-film','bi-filter','bi-fingerprint',
-                'bi-fire','bi-flag','bi-flag-fill','bi-folder','bi-folder-fill','bi-folder-open','bi-folder-plus',
+                'bi-fire','bi-flag','bi-flag-fill','bi-folder','bi-folder-fill','bi-folder2-open','bi-folder-plus',
                 'bi-forward','bi-funnel','bi-gear','bi-gear-fill','bi-gear-wide','bi-geo','bi-geo-alt','bi-geo-alt-fill',
                 'bi-geo-fill','bi-gift','bi-gift-fill','bi-github','bi-gitlab','bi-globe','bi-globe2','bi-google',
                 'bi-graph-down','bi-graph-up','bi-grid','bi-grid-3x3','bi-grid-3x3-gap','bi-grid-fill','bi-hand-thumbs-down',
@@ -110241,7 +110241,7 @@ const StyleDesigner = (function () {
                 'bi-key','bi-key-fill','bi-keyboard','bi-laptop','bi-layout-sidebar','bi-layout-split',
                 'bi-layout-three-columns','bi-lightning','bi-lightning-charge','bi-lightning-fill','bi-link-45deg',
                 'bi-linkedin','bi-list','bi-list-check','bi-list-columns','bi-list-ol','bi-list-task','bi-list-ul',
-                'bi-lock','bi-lock-fill','bi-lock-open','bi-map','bi-map-fill','bi-megaphone','bi-megaphone-fill',
+                'bi-lock','bi-lock-fill','bi-map','bi-map-fill','bi-megaphone','bi-megaphone-fill',
                 'bi-menu-app','bi-menu-button','bi-mic','bi-mic-fill','bi-mic-mute','bi-microsoft','bi-moon',
                 'bi-moon-fill','bi-mouse','bi-music-note','bi-music-note-beamed','bi-newspaper','bi-palette',
                 'bi-paperclip','bi-pause','bi-pause-circle','bi-pause-fill','bi-paypal','bi-pencil','bi-pencil-fill',
@@ -111192,9 +111192,9 @@ const StyleDesigner = (function () {
     // itself — nothing here is edited when one is added.
     function _sdBlockPaletteItems() {
         var items = [
-            { label: _sdT('Navbar: Brand + Links + CTA'), type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-light-cta' } },
-            { label: _sdT('Navbar: Search + Dropdown'),   type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-search' } },
-            { label: _sdT('Navbar: Dark, Center Links'),  type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-dark-center' } },
+            { label: _sdT('Navbar: Brand + Links + CTA'), type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-light-cta' } },
+            { label: _sdT('Navbar: Search + Dropdown'),   type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-search' } },
+            { label: _sdT('Navbar: Dark, Center Links'),  type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-dark-center' } },
             { label: _sdT('Hero: Centered'),                type: 'component', icon: 'bi-stars',        extra: { componentType: 'hero-centered' } },
             { label: _sdT('Hero: Split'),                 type: 'component', icon: 'bi-layout-split', extra: { componentType: 'hero-split' } },
             { label: _sdT('Hero: Image Background'),       type: 'component', icon: 'bi-image-alt',    extra: { componentType: 'hero-image-bg' } },
@@ -111238,9 +111238,9 @@ const StyleDesigner = (function () {
             { label: _sdT('Compare: VS'),                 type: 'component', icon: 'bi-arrow-left-right',      extra: { componentType: 'compare-vs' } },
             { label: _sdT('Compare: Table'),              type: 'component', icon: 'bi-table',                 extra: { componentType: 'compare-table' } },
             { label: _sdT('Compare: Side-by-Side'),       type: 'component', icon: 'bi-layout-split',          extra: { componentType: 'compare-side-by-side' } },
-            { label: _sdT('Footer: Minimal + Social'),    type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-minimal' } },
-            { label: _sdT('Footer: Multi-Column'),        type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-multi-col' } },
-            { label: _sdT('Footer: Newsletter'),          type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-newsletter' } },
+            { label: _sdT('Footer: Minimal + Social'),    type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-minimal' } },
+            { label: _sdT('Footer: Multi-Column'),        type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-multi-col' } },
+            { label: _sdT('Footer: Newsletter'),          type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-newsletter' } },
             { label: _sdT('Contact: Form'),               type: 'component', icon: 'bi-envelope-paper',        extra: { componentType: 'contact-form' } },
             { label: _sdT('Contact: Info'),               type: 'component', icon: 'bi-person-lines-fill',     extra: { componentType: 'contact-info' } },
             { label: _sdT('Contact: Map'),                type: 'component', icon: 'bi-geo-alt',               extra: { componentType: 'contact-map' } },
