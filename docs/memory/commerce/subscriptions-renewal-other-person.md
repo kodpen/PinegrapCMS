@@ -1,6 +1,6 @@
 ---
 name: subscriptions-renewal-other-person
-description: A reverse-charge subscription whose order names another person than the customer's card: the daily VAT check asks the order's own number alone, never the card's
+description: A reverse-charge subscription whose order names another person: the daily VAT check asks the order's own number alone; what the notice and the panel's "Tax" row say once it ends
 module: subscription_vat
 ---
 
@@ -12,10 +12,15 @@ module: subscription_vat
 
 ## What happens when the order's number is no longer confirmed?
 - The usual road: the notice 14 days ahead, then renewals with tax.
+- The notice's reason (e-mail, flow mail, My Account, the mail about a changed subscription) says that VAT is charged, why, and that the customer can write to the shop. It names no profile and promises no way on without VAT (architect, 2027-01-01): a number in the profile changes nothing here. Every other subscription keeps its sentence.
+- Before, it told the customer to enter a valid VAT id in the account's profile.
+- `pg_subscription_vat_profile_counts()` says whether the profile's number is asked; the sentence is `pg_subscription_notice_reason_text()`.
 
 ## How does such a subscription go without tax again?
+- The "Tax" row of the subscription's page in the panel says these ways once VIES no longer confirms the number.
+- The old number confirmed again takes the tax back by itself.
 - Staff write a valid number on the first order ("Correct the tax number" on View Order). A valid number written on the card, by staff or in My Account, does not take the tax back.
-- The first order's number is closed once a document was issued from it (`order-tax-number-correction.md`): then only its own id confirmed again ends the tax.
+- The first order's number is closed once a document was issued from it (`order-tax-number-correction.md`): then only its own id confirmed again ends the tax, or the subscription is ended and a new one sold.
 
 ## What is still asked whatever the names say?
 - The id the subscription already runs on: one that moved to the card's id while the order named the customer keeps it.
