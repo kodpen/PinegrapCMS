@@ -435,6 +435,7 @@ function ws_direct_action_classes()
         'ws_file_office_new'   => 'item',
         'ws_file_office_copy'  => 'item',
         'ws_page_source'       => 'item',
+        'ws_canvas_versions'   => 'item',
         'ws_canvas_restore'    => 'item',
         'ws_share_link_make'   => 'item',
         'ws_share_link_revoke' => 'item',

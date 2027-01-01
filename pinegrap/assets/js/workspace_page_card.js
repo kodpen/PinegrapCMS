@@ -943,11 +943,12 @@
     // The one list of versions over both parts (canvas_card.php): All, Page
     // or Drawing; a page version shows its source, any older version is put
     // back as the newest one (ws_canvas_restore).
-    function showVersions(message, pageMessage, h, opts, filter) {
-        var joinedCard = message.file.joined;
+    // listed: versions and can_restore, from the joined card or read by
+    // openVersions().
+    function showVersions(message, listed, h, opts, filter) {
         var drawer = h.offcanvas('ws-canvas-versions', h.t('page_versions'));
         var body = drawer.querySelector('.drawer-body');
-        var versions = joinedCard.versions || [];
+        var versions = listed.versions || [];
         var counts = { all: versions.length, page: 0, drawing: 0 };
 
         filter = filter || 'all';
@@ -974,11 +975,15 @@
             choice.appendChild(label);
             choice.setAttribute('aria-pressed', on ? 'true' : 'false');
             choice.addEventListener('click', function () {
-                showVersions(message, pageMessage, h, opts, pair[0]);
+                showVersions(message, listed, h, opts, pair[0]);
             });
             segment.appendChild(choice);
         });
-        body.appendChild(segment);
+
+        // A canvas of one part has nothing to choose between.
+        if (counts.page && counts.drawing) {
+            body.appendChild(segment);
+        }
 
         var list = h.el('div', 'd-flex flex-column gap-2');
 
@@ -1013,12 +1018,12 @@
 
                 show.addEventListener('click', function () {
                     h.hideOffcanvas(drawer);
-                    showSource(pageMessage, h, row.version);
+                    showSource(pageMessageOf(message), h, row.version);
                 });
                 actions.appendChild(show);
             }
 
-            if (!row.current && joinedCard.can_restore) {
+            if (!row.current && listed.can_restore) {
                 var restore = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('canvas_restore'), 'bi-arrow-counterclockwise');
 
                 restore.addEventListener('click', function () {
@@ -1031,7 +1036,7 @@
                         h.api('ws_canvas_restore', { message_id: message.id, part: row.part, version: row.version }).then(function (data) {
                             h.toast(h.t('canvas_restored'));
                             opts.replace(data.message);
-                            showVersions(data.message, pageMessage, h, opts, filter);
+                            openVersions(data.message, h, opts, filter);
                         }).catch(function (error) {
                             restore.disabled = false;
                             h.fail(error);
@@ -1052,6 +1057,34 @@
         h.showOffcanvas(drawer);
     }
 
+    // The message as the page card and View source take it: a page beside a
+    // drawing goes by the canvas's name and has no address of its own here.
+    function pageMessageOf(message) {
+        var joinedCard = message.file.joined;
+
+        return joinedCard ? { id: message.id, file: { name: joinedCard.name + '.html', url: '', page: joinedCard.page } } : message;
+    }
+
+    // The newest request of the drawer: an answer to an older one is dropped.
+    var versionsAsked = 0;
+
+    // The versions drawer of any canvas: a joined card brings its list with
+    // it, a canvas of one part asks for its own (ws_canvas_versions).
+    function openVersions(message, h, opts, filter) {
+        var asked = ++versionsAsked;
+
+        if (message.file.joined) {
+            showVersions(message, message.file.joined, h, opts, filter);
+            return;
+        }
+
+        h.api('ws_canvas_versions', { message_id: message.id }).then(function (data) {
+            if (asked === versionsAsked) {
+                showVersions(message, data, h, opts, filter);
+            }
+        }).catch(h.fail);
+    }
+
     // The joined card of a canvas with a drawing and a live page
     // (file.joined, includes/workspace/canvas_card.php): its name, the
     // parts as chips, the agent's line, a switch between Drawing and Page,
@@ -1068,7 +1101,7 @@
         // under it, where the name keeps the row.
         var chips = h.el('div', 'd-none sm:d-flex flex-wrap gap-1 ms-auto');
         var chipsUnder = h.el('div', 'd-flex sm:d-none flex-wrap gap-1 mt-2');
-        var pageMessage = { id: message.id, file: { name: joinedCard.name + '.html', url: '', page: page } };
+        var pageMessage = pageMessageOf(message);
         // The drawing part as the canvas picture's helpers take a file: its
         // drawing of the reader's rows (drawn) stays across the tabs.
         var drawingFile = { canvas_pending: joinedCard.drawing.pending, canvas_part: 'drawing', canvas_data: !!joinedCard.drawing.data, url: joinedCard.drawing.url };
@@ -1217,7 +1250,7 @@
         var versionsButton = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('page_versions'), 'bi-clock-history');
 
         versionsButton.addEventListener('click', function () {
-            showVersions(message, pageMessage, h, opts, 'all');
+            openVersions(message, h, opts, 'all');
         });
 
         // On a phone Full screen sits at the card's foot beside Versions
@@ -1245,5 +1278,5 @@
         return root;
     }
 
-    window.PGWsPageCard = { card: card, joined: joined, stopAll: stopAll, cardHeight: cardHeight };
+    window.PGWsPageCard = { card: card, joined: joined, versions: openVersions, stopAll: stopAll, cardHeight: cardHeight };
 })();

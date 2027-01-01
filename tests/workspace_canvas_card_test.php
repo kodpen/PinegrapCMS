@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_card.php');
 
 function test_workspace_canvas_card_versions()
@@ -73,4 +74,51 @@ function test_workspace_canvas_card_texts_and_hooks()
 	pg_assert_true(strpos($app, 'file.joined') < strpos($app, 'file.page && window.PGWsPageCard'), 'before a part\'s own card');
 	pg_assert_true(strpos($picture, "'&part=drawing'") !== false, 'a drawing part is drawn and posted as the part');
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/live_page.php'), "ws_canvas_part_message(\$message, 'page')") !== false, 'the frame runs the page part');
+}
+
+// Which canvases the message's menu offers Versions for, and to whom.
+function test_workspace_canvas_versions_offer()
+{
+	$edited = array('version_no' => 3, 'pending' => false);
+	$first = array('version_no' => 1, 'pending' => false);
+
+	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, null, 'user', true, true), 'a person\'s drawing: its writer, who has Undo');
+	pg_assert_same(null, ws_canvas_versions_offer($edited, null, null, 'user', true, false), 'nobody else, as Undo');
+	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, null, 'app', true, false), 'an application\'s drawing: whoever may write');
+	pg_assert_same(null, ws_canvas_versions_offer($edited, null, null, 'app', false, false), 'a reader has nothing to do with a drawing\'s list');
+	pg_assert_same(null, ws_canvas_versions_offer($first, null, null, 'user', true, true), 'no earlier version, no entry');
+	pg_assert_same(null, ws_canvas_versions_offer(null, null, null, 'user', true, true), 'a photo is no canvas');
+
+	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', true, false), 'a page alone');
+	pg_assert_same(array('can_restore' => false), ws_canvas_versions_offer(null, array('versions' => 2), null, 'app', false, false), 'a reader looks at a page\'s versions and puts none back');
+	pg_assert_same(null, ws_canvas_versions_offer(null, array('versions' => 1), null, 'app', true, false));
+
+	pg_assert_same(array('can_restore' => false), ws_canvas_versions_offer(null, null, array('can_restore' => false), 'app', false, false), 'two parts: as the card\'s own button');
+	pg_assert_same(array('can_restore' => true), ws_canvas_versions_offer($edited, null, array('can_restore' => true), 'user', true, false));
+}
+
+// The question of Undo names the entry by the labels the menu draws.
+function test_workspace_canvas_undo_names_the_versions_entry()
+{
+	$page = ws_page_card_js_strings();
+	$canvas = ws_canvas_js_strings();
+	$place = lang('More') . ' › ' . $page['page_versions'];
+	$app = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains($place, $canvas['canvas_undo_ask']);
+	pg_assert_contains($place, $page['page_undo_ask']);
+	pg_assert_true(preg_match('/if \(message\.file\.canvas_versions[^\n]*\n\s*items\.push\(\{[^\n]*label: t\(\'page_versions\'\), group: \'more\'/', $app) === 1, 'the entry stands in More under that label');
+	pg_assert_contains('window.PGWsPageCard.versions(message', $app, 'and opens the card\'s drawer');
+}
+
+// The panel answers an action only when it is registered.
+function test_workspace_canvas_versions_actions_are_registered()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+
+	$actions = pg_panel_actions();
+
+	foreach (array('ws_canvas_undo', 'ws_canvas_versions', 'ws_canvas_restore', 'ws_page_undo') as $action) {
+		pg_assert_true(isset($actions[$action]), $action);
+	}
 }

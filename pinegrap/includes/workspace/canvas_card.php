@@ -217,6 +217,67 @@ function ws_canvas_joined_card($message, $can_post, $viewer, $read = null)
 }
 
 /**
+ * Whether a message's menu offers Versions, and whether its drawer may put
+ * one back; null for no entry. A canvas of two parts has it always, as its
+ * card's foot does. A live page has it from its second version on for every
+ * reader, whom View source shows each of them. A drawing alone shows
+ * nothing but the way back, so it has it from its second version on for
+ * whoever may take that way: on a person's message its writer, as Undo does,
+ * on an application's whoever may write in the channel. Pure.
+ *
+ * @param array|null $drawing     ws_canvas_message_state() of the message's picture
+ * @param array|null $page        ws_page_card()
+ * @param array|null $joined      ws_canvas_joined_card()
+ * @param string     $sender_kind the message's sender kind
+ * @param bool       $can_post    may the reader write in the channel
+ * @param bool       $can_edit    may the reader edit the message
+ * @return array|null can_restore
+ */
+function ws_canvas_versions_offer($drawing, $page, $joined, $sender_kind, $can_post, $can_edit)
+{
+    if ($joined) {
+        return array('can_restore' => !empty($joined['can_restore']));
+    }
+
+    if ($page) {
+        return ((int) ($page['versions'] ?? 0) > 1) ? array('can_restore' => (bool) $can_post) : null;
+    }
+
+    $may = $can_post && (((string) $sender_kind === 'app') || $can_edit);
+
+    return ($may && ((int) ($drawing['version_no'] ?? 0) > 1)) ? array('can_restore' => true) : null;
+}
+
+/**
+ * The versions the drawer lists for a message whose menu offers them
+ * (ws_canvas_versions_offer()), read when it is opened.
+ *
+ * @param array $viewer
+ * @param array $message ws_messages row the reader may read
+ * @return array|null versions, can_restore; null where the menu offers none
+ */
+function ws_canvas_versions_open($viewer, $message)
+{
+    $payload = ws_message_payloads($viewer, array($message));
+    $file = $payload[0]['file'] ?? null;
+    $offer = $file['canvas_versions'] ?? null;
+
+    if (!$offer) {
+        return null;
+    }
+
+    if (!empty($file['joined'])) {
+        return array('versions' => $file['joined']['versions']) + $offer;
+    }
+
+    $file_id = (int) $message['file_id'];
+
+    return array('versions' => ws_canvas_card_versions(!empty($file['page'])
+        ? array('page' => ws_canvas_card_page_rows(ws_page_versions($file_id)))
+        : array('drawing' => ws_canvas_card_drawing_rows_map(array($file_id))[$file_id] ?? array()))) + $offer;
+}
+
+/**
  * Puts a chosen version of a part back as its newest one, as a new version
  * (source restore), so every version stays. Only for a member who may
  * write in the channel; the newest version is already there.
