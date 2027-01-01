@@ -3283,6 +3283,7 @@
     "Running low": "Quedan pocos",
     "Running low: {{record}}": "Quedan pocos: {{record}}",
     "Running out": "Por vencer",
+    "Running subscription": "Suscripción activa",
     "Running subscriptions charged through it: {var:1}. Their next payments wait until the keys are entered again; the customers are not told.": "Suscripciones activas que se cobran a través de él: {var:1}. Sus próximos pagos esperan hasta que se introduzcan las claves de nuevo; no se avisa a los clientes.",
     "Running subscriptions of this product: {var:1}. The move can be made on {var:2} of them now.": "Suscripciones en curso de este producto: {var:1}. La acción es posible ahora en {var:2} de ellas.",
     "Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.": "Suscripciones activas cuya cuenta se eliminó: {var:1}. Se siguen cobrando hasta que se cancelen aquí.",

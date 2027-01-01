@@ -360,6 +360,8 @@ function pg_privacy_inventory()
             'purpose' => 'Recipients of e-mail campaigns', 'ground' => 'consent', 'retention' => 'passive_contact', 'person' => array('email_address', 'text')),
         'mail_outbox' => array('categories' => array('contact', 'messages'), 'subjects' => array('customer', 'visitor', 'applicant', 'staff'),
             'purpose' => 'Mail waiting to be sent', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('recipient', 'text')),
+        'notifications' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'The bell in the panel: orders, money, messages and mail told to the staff', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         'mail_bounces' => array('categories' => array('contact'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Addresses whose mail bounced', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('address', 'text')),
         'sms_outbox' => array('categories' => array('contact', 'messages'), 'subjects' => array('customer'),

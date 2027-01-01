@@ -3283,6 +3283,7 @@
     "Running low": "Wird knapp",
     "Running low: {{record}}": "Wird knapp: {{record}}",
     "Running out": "Läuft ab",
+    "Running subscription": "Laufendes Abonnement",
     "Running subscriptions charged through it: {var:1}. Their next payments wait until the keys are entered again; the customers are not told.": "Laufende Abonnements, die darüber abgebucht werden: {var:1}. Ihre nächsten Zahlungen warten, bis die Schlüssel wieder eingegeben sind; die Kunden werden nicht benachrichtigt.",
     "Running subscriptions of this product: {var:1}. The move can be made on {var:2} of them now.": "Laufende Abonnements dieses Produkts: {var:1}. Bei {var:2} davon ist der Vorgang jetzt möglich.",
     "Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.": "Laufende Abonnements, deren Konto gelöscht wurde: {var:1}. Sie werden weiter abgebucht, bis sie hier gekündigt werden.",
