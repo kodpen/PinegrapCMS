@@ -7420,6 +7420,16 @@ CREATE TABLE `ws_agents` (
   KEY `idx_app` (`app_id`),
   KEY `idx_wake` (`wake_next_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_agents_deleted` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `app_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `kind` varchar(16) NOT NULL DEFAULT '',
+  `handle` varchar(32) NOT NULL DEFAULT '',
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `deleted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_ai_changes` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `request_id` int(10) unsigned NOT NULL DEFAULT 0,

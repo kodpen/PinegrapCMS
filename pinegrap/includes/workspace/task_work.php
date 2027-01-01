@@ -414,7 +414,7 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
                 // A list written by the guest of a room (guests.php).
                 $author = ws_guest_sender((int) $message['sender_id'])['name'];
             } else {
-                $author = ws_app_sender((int) $message['sender_id'])['name'];
+                $author = ws_app_sender((int) $message['sender_id'], (int) $message['created_at'])['name'];
             }
 
             $detail['message'] = array(
@@ -855,7 +855,7 @@ function ws_task_note_payload($viewer, $row, $refs, $people, $via = array())
     $mine = ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']);
     $sender = ($row['sender_kind'] === 'user')
         ? ($people[(int) $row['sender_id']] ?? array('id' => (int) $row['sender_id'], 'name' => ws_person_name($row['sender_id']), 'avatar' => ''))
-        : ws_app_sender((int) $row['sender_id']);
+        : ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
 
     $labels = array();
 

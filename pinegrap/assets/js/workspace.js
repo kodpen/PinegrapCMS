@@ -8675,15 +8675,15 @@
     // ws_agent_card_brief()). The state is drawn with the agents' one dot
     // (.ws-agent-dot, its colour map); ready, or a state the screen does not
     // know, draws no mark. Null for anything else: a person's, a guest's, Claude's,
-    // Pinegrap AI's, an MCP agent's, a plain application's, an agent's that
-    // is not in this channel. Pure.
+    // Pinegrap AI's, an MCP agent's, a plain application's, a deleted agent's,
+    // an agent's that is not in this channel. Pure.
     function messageAgentMarks(message, channel) {
         var sender = (message && message.sender) || {};
         var marked = ['working', 'waiting', 'late', 'paused'];
         var row = null;
 
         if (!message || (message.sender_kind !== 'app') || !sender.agent || !(sender.app_id > 0)
-            || sender.claude || sender.ai || sender.mcp || !channel) {
+            || sender.claude || sender.ai || sender.mcp || sender.deleted_agent || !channel) {
             return null;
         }
 
@@ -20881,8 +20881,9 @@
             var agentMarks = messageAgentMarks(message, self.channel);
             var picture = avatar(message.sender);
             // A registry agent of the channel: its name and picture open its
-            // card (agentCardHook()).
-            var cardAgent = (message.sender_kind === 'app' && message.sender) ? agentOfApp(self.channel, message.sender.app_id) : null;
+            // card (agentCardHook()). Not for a line of an agent deleted since,
+            // nor one its application wrote while it was no agent.
+            var cardAgent = (message.sender_kind === 'app' && message.sender && !message.sender.deleted_agent && message.sender.agent !== false) ? agentOfApp(self.channel, message.sender.app_id) : null;
 
             // An agent of this channel: its state dot in the picture's
             // corner, named for a screen reader and on hover.
@@ -20925,6 +20926,12 @@
             // An agent of this channel: its role in place of "(application)".
             if (agentMarks && agentMarks.role) {
                 meta.appendChild(el('span', 'pg-pill pg-tone-violet ws-msg-agent-role', agentMarks.role));
+            }
+
+            // An agent deleted since: what it was, and that it was deleted.
+            if (message.sender && message.sender.deleted_agent) {
+                meta.appendChild(el('span', 'pg-pill pg-tone-violet ws-msg-agent-role', message.sender.title));
+                meta.appendChild(el('span', '', message.sender.deleted_agent));
             }
 
             if (message.sender_kind === 'guest') {

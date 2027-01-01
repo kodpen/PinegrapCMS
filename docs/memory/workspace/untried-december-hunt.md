@@ -23,7 +23,7 @@ module: assistant_panel
 - "1 request" in an agent's drawer, in four languages.
 
 ## What was left?
-- A deleted agent's answers are gone from a guest's page: a `bug` issue, needs a decision.
+- A deleted agent's answers were gone from a guest's page: they stay now (`deleted-agent-lines.md`).
 - "Scheduled actions" with its filter is not reachable once Flows lists them, so a late answer of a filter was not tried; the person's own scheduled messages have no filter.
 - The settings save without its second read, and the page without the window, still take every field: known (`ui/site-settings-after-tidy-hunt.md`).
 

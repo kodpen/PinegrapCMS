@@ -204,7 +204,7 @@ function ws_talk_line_quotes($viewer, $rows)
         return array();
     }
 
-    $found = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, file_name, deleted_at FROM ws_messages
+    $found = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, file_name, deleted_at, created_at FROM ws_messages
         WHERE id IN (" . implode(',', array_keys($ids)) . ") AND channel_id = '" . $channel_id . "'");
     $people = ws_people(array_map(function ($row) { return ($row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0; }, $found));
     $out = array();
@@ -212,7 +212,7 @@ function ws_talk_line_quotes($viewer, $rows)
     foreach ($found as $row) {
         $name = ($row['sender_kind'] === 'user')
             ? (string) ($people[(int) $row['sender_id']]['name'] ?? ws_person_name($row['sender_id']))
-            : (string) (ws_app_sender((int) $row['sender_id'])['name'] ?? '');
+            : (string) (ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name'] ?? '');
         $text = ws_plain_excerpt($viewer, (string) $row['body'], 90);
 
         if (($text === '') && ((string) $row['file_name'] !== '')) {

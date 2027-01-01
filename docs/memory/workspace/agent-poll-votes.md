@@ -11,7 +11,7 @@ description: How an agent votes in a poll of its agent channel (poll_agent_votes
 
 ## Whose vote is it?
 - The application's: `ws_poll_votes.app_id`, with `user_id` and `guest_id` 0. The owner's own vote stands beside it; two keys of one application are one voter. It is changed, or taken back with an empty list, until the poll closes.
-- It is named as its messages are (`ws_app_sender()`), so a deleted application reads "Application"; two deleted ones stay two voters by their `app_id`. No name is kept with the vote (architect's choice, 2026-12-26).
+- It is named as its messages are (`ws_app_sender()` with the vote's time): a deleted agent by its old name (`deleted-agent-lines.md`), a deleted application that was no agent "Application"; two such stay two voters by their `app_id`. No name is kept with the vote (architect's choice, 2026-12-26).
 - The primary key holds `guest_id` as well as `app_id`: every guest's row has `user_id` 0 and every voter of a closed anonymous poll `user_id` 2147483647, so without it two of them on one option are a duplicate key (tried on MariaDB: error 1062).
 - To an agent's key `voted`, `mine` and `my_text` speak of the agent's vote where it may vote; elsewhere of its owner's, as before.
 

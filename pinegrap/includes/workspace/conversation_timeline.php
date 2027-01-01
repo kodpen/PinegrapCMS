@@ -183,9 +183,9 @@ function ws_conversation_timeline_sender($row, $people, $agent = null, $mail = a
     }
 
     if ($row['sender_kind'] === 'app') {
-        $app = ws_app_sender($id);
+        $app = ws_app_sender($id, (int) ($row['created_at'] ?? 0));
 
-        return array('key' => 'a' . $id, 'name' => (string) $app['name'], 'kind' => (!empty($app['agent']) || !empty($app['claude']) || !empty($app['ai'])) ? 'agent' : 'app', 'theme' => ws_conversation_timeline_theme($app));
+        return array('key' => 'a' . $id . (empty($app['deleted_agent']) ? '' : $app['name']), 'name' => (string) $app['name'], 'kind' => (!empty($app['agent']) || !empty($app['claude']) || !empty($app['ai'])) ? 'agent' : 'app', 'theme' => ws_conversation_timeline_theme($app));
     }
 
     if (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {

@@ -111,7 +111,7 @@ table('ws_approval_people', 'approval_id user_id decided_at', 'decision note');
 table('ws_ack_requests', 'message_id requested_by created_at'); table('ws_acks', 'message_id user_id acked_at');
 table('ws_ai_requests', 'id channel_id message_id note_id requested_by reply_message_id attempts created_at sent_at claimed_at answered_at task_id held_until', 'status agent session_url error ai_state');
 table('ws_agents', 'id app_id door_failures door_last_knock created_by seen_at', 'kind handle name avatar status door_kind door_error door_secret_sealed');
-table('ws_channel_agents', 'channel_id agent_id loop_guard'); table('ws_reactions', 'id message_id sender_id', 'emoji sender_kind'); table('ws_checks', 'id message_id line user_id checked_at app_id'); table('config', 'ws_voice_enabled ws_claude_enabled ws_claude_app_id ws_claude_hold_until', 'ws_claude_error ws_claude_routine_url ws_claude_token'); table('ws_ai_drafts', 'id message_id request_id', 'status'); table('config_text', 'id', 'name value');
+table('ws_channel_agents', 'channel_id agent_id loop_guard'); table('ws_reactions', 'id message_id sender_id created_at', 'emoji sender_kind'); table('ws_checks', 'id message_id line user_id checked_at app_id'); table('config', 'ws_voice_enabled ws_claude_enabled ws_claude_app_id ws_claude_hold_until', 'ws_claude_error ws_claude_routine_url ws_claude_token'); table('ws_ai_drafts', 'id message_id request_id', 'status'); table('config_text', 'id', 'name value');
 table('ws_mail_boxes', 'id channel_id');
 table('ws_mail_items', 'id box_id conversation_id message_id');
 table('ws_mail_conversations', 'id box_id message_id assignee_id', 'status');

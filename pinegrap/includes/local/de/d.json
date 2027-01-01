@@ -625,7 +625,7 @@
     "Delete them too": "Auch sie löschen",
     "Delete these rates": "Diese Sätze löschen",
     "Delete these tables and install": "Diese Tabellen löschen und installieren",
-    "Delete this agent? It leaves every channel it is in.": "Diesen Agenten löschen? Er verlässt jeden Kanal, in dem er ist.",
+    "Delete this agent? It leaves every channel it is in. What it wrote stays under its name.": "Diesen Agenten löschen? Er verlässt jeden Kanal, in dem er ist. Was er geschrieben hat, bleibt unter seinem Namen stehen.",
     "Delete this application": "Diese Anwendung löschen",
     "Delete this bundle? Its drafts stay in Drafts and nothing on the site changes.": "Dieses Paket löschen? Seine Entwürfe bleiben unter Entwürfe, und auf der Website ändert sich nichts.",
     "Delete this comment and its answers?": "Diesen Kommentar und seine Antworten löschen?",

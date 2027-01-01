@@ -256,7 +256,7 @@ function ws_message_quotes_map($viewer, $message_ids)
         return array();
     }
 
-    $links = (array) db_items("SELECT q.message_id, q.quoted_id, m.body, m.sender_kind, m.sender_id, m.deleted_at, m.file_name
+    $links = (array) db_items("SELECT q.message_id, q.quoted_id, m.body, m.sender_kind, m.sender_id, m.created_at, m.deleted_at, m.file_name
         FROM ws_message_quotes q
         LEFT JOIN ws_messages m ON m.id = q.quoted_id
         WHERE q.message_id IN (" . implode(',', $message_ids) . ")
@@ -273,7 +273,7 @@ function ws_message_quotes_map($viewer, $message_ids)
 
     foreach ($links as $row) {
         $deleted = ($row['body'] === null) || ((int) $row['deleted_at'] > 0);
-        $words = ws_forward_words($answers, $row['quoted_id'], $row['sender_kind'], $row['sender_id'], $row['body'], $people);
+        $words = ws_forward_words($answers, $row['quoted_id'], $row['sender_kind'], $row['sender_id'], $row['body'], $people, $row['created_at']);
         $sender = $words['sender'];
         $text = $deleted ? '' : ws_forward_quote_text(ws_plain_line($viewer, $words['text']), $row['file_name']);
 
@@ -593,7 +593,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
 
         // The note keeps what the one who forwards may read, an application by
         // its scopes.
-        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], ws_forward_body_as_read($viewer, $copy), $people);
+        $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], ws_forward_body_as_read($viewer, $copy), $people, $copy['source_created_at']);
         $sender = $words['sender'];
         $head = '**' . ($sender ? $sender['name'] : lang('Someone')) . '** · ' . pg_short_time_text($copy['source_created_at']) . $places[$place];
         $text = trim($words['text']);
@@ -709,7 +709,7 @@ function ws_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id];
-        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people, $row['source_created_at']);
         $open = $channel && ((int) db_value("SELECT deleted_at FROM ws_messages WHERE id = '" . (int) $row['source_message_id'] . "'") === 0);
 
         $out[(int) $row['message_id']][] = array(
@@ -738,12 +738,13 @@ function ws_message_forwards_map($viewer, $message_ids)
  * @param string $kind   user | app | guest
  * @param int    $id
  * @param array  $people ws_people() of the people among them
+ * @param int    $at     when it was written
  * @return array|null
  */
-function ws_forward_sender($kind, $id, $people)
+function ws_forward_sender($kind, $id, $people, $at = 0)
 {
     if ($kind === 'app') {
-        return ws_app_sender((int) $id);
+        return ws_app_sender((int) $id, (int) $at);
     }
 
     if (($kind === 'guest') && function_exists('ws_guest_sender')) {
@@ -807,13 +808,13 @@ function ws_forward_note_title($channel)
  * @param array   $people  ws_people() of the people among them
  * @return array sender (array or null), text
  */
-function ws_forward_words($answers, $id, $kind, $sender_id, $body, $people)
+function ws_forward_words($answers, $id, $kind, $sender_id, $body, $people, $at = 0)
 {
     if (($kind === 'user') && isset($answers[(int) $id])) {
         return ws_mcp_agent_answer_view($answers[(int) $id], (string) $body);
     }
 
-    return array('sender' => ws_forward_sender($kind, $sender_id, $people), 'text' => (string) $body);
+    return array('sender' => ws_forward_sender($kind, $sender_id, $people, $at), 'text' => (string) $body);
 }
 
 /**

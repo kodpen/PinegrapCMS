@@ -927,7 +927,7 @@ function ws_mark_by_name($row, $people)
     }
 
     if (ws_mark_by_app($row)) {
-        return (string) (ws_app_sender($id)['name'] ?? '');
+        return (string) (ws_app_sender($id, (int) ($row['marked_at'] ?? 0))['name'] ?? '');
     }
 
     return (string) ($people[$id]['name'] ?? '');

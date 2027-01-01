@@ -33,7 +33,7 @@ function test_ws_guest_quote_reached_reads_a_line_of_the_current_conversation()
 {
 	pg_assert_same(true, ws_guest_quote_reached(ws_guest_rooms_test_quote(), 7, 100, array()));
 	pg_assert_same(true, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array()));
-	pg_assert_same(true, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'app', 'sender_id' => 9, 'kind' => 'note')), 7, 100, array(9)));
+	pg_assert_same(true, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'app', 'sender_id' => 9, 'kind' => 'note')), 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_quote_reached_refuses_a_message_before_the_clear()
@@ -49,7 +49,7 @@ function test_ws_guest_quote_reached_refuses_what_the_page_does_not_list()
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('channel_id' => 8)), 7, 100, array()));
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('deleted_at' => 5)), 7, 100, array()));
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('kind' => 'task')), 7, 100, array()));
-	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'app', 'sender_id' => 4)), 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'app', 'sender_id' => 4)), 7, 100, array(9 => array(array(0, 0)))));
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'system', 'kind' => 'system')), 7, 100, array()));
 }
 

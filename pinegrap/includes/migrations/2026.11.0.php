@@ -456,6 +456,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_paid_units();      // 11.0.468
 	upgrade_2026_11_0_campaign_profile_flows_more(); // 11.0.469
 	upgrade_2026_11_0_subscription_events_order(); // 11.0.470
+	upgrade_2026_11_0_ws_agents_deleted();      // 11.0.471
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -17196,6 +17197,29 @@ function upgrade_2026_11_0_subscription_events_order() {
 	install_add_index('subscription_events', 'idx_order', "INDEX idx_order (order_id)");
 
 	install_note('Subscriptions: which subscription an order renews is found at once, however many subscriptions the shop has. No record is changed.', 'work');
+
+}
+
+// 11.0.471 - ws_agents_deleted: the name of an agent deleted under Site
+// Settings, for the lines it wrote. One row for each delete, as an application
+// may be made an agent again: created_at and deleted_at say which lines of the
+// application (app_id) were this agent's. Written by ws_agent_delete() and read
+// by includes/workspace/deleted_agents.php. An agent deleted before the step
+// has no row.
+function upgrade_2026_11_0_ws_agents_deleted() {
+
+	install_create_table('ws_agents_deleted', "CREATE TABLE ws_agents_deleted (
+		id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		app_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		kind       VARCHAR(16) NOT NULL DEFAULT '',
+		handle     VARCHAR(32) NOT NULL DEFAULT '',
+		name       VARCHAR(100) NOT NULL DEFAULT '',
+		created_at INT UNSIGNED NOT NULL DEFAULT 0,
+		deleted_at INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Workspace: what an agent wrote stays under its name after the agent is deleted, for the team and for a guest the channel is shared with.', 'work');
 
 }
 

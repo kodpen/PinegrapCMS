@@ -110,7 +110,7 @@ CREATE TABLE ws_note_groups (id INTEGER PRIMARY KEY, user_id INT, locked INT);
 CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, note_id INT, requested_by INT, agent TEXT, status TEXT, answered_at INT);
 CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, status TEXT DEFAULT 'todo', completed_at INT DEFAULT 0, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_task_links (task_id INT, blocked_by_task_id INT);
-CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT, body TEXT DEFAULT '', deleted_at INT DEFAULT 0);
+CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT, body TEXT DEFAULT '', created_at INT DEFAULT 0, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_task_time (id INTEGER PRIMARY KEY, task_id INT, user_id INT, minutes INT, billable INT);
 CREATE TABLE ws_voice (file_id INT, transcript TEXT, status TEXT);
 INSERT INTO ws_guests VALUES (1, 'Ada'), (2, 'Bo');
