@@ -108,3 +108,22 @@ function test_building_machines_dealer_goal_of_billions()
 	$move = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/base_move_settings.php');
 	pg_assert_contains("define('PG_BASE_MOVE_GOAL_MAX', " . PG_DASHBOARD_V2_GOAL_MAX . ');', $move, 'so does a move of the base currency');
 }
+
+// A crane of sixty million: the product form said "too large" and not how
+// much it takes, so nobody knew to sell it as a quantity of a lower price.
+function test_building_machines_dealer_largest_price_is_named()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+	$said = pg_product_price_too_large_text('Unit Price');
+	pg_assert_contains('Unit Price can be at most ', $said);
+	pg_assert_contains(pg_format_number(21474836.47, 2), $said);
+
+	foreach (array('product_builder.php', 'includes/explorer/handle_catalog_edit.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_product_price_too_large_text(', $source, $file);
+		// Counts and measures keep the plain sentence; no price does.
+		pg_assert_same(0, preg_match("/is too large\\.', 'vars' => array\\((lang\\('(Unit Price|Price|Compare-at Price|Extra Shipping Cost)'\\)|\\\$columns)/", $source), $file);
+	}
+}

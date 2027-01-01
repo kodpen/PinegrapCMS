@@ -5320,6 +5320,21 @@ function pg_product_price_too_large($minor)
 }
 
 /**
+ * The refusal of a price above products.price, with the largest one it
+ * takes. Plain text when the label is.
+ *
+ * @param string $label  The box's name, translated
+ * @return string
+ */
+function pg_product_price_too_large_text($label)
+{
+    return lang(array('string' => '{var:1} can be at most {var:2}.', 'vars' => array(
+        $label,
+        pg_format_number(PG_PRODUCT_PRICE_MAX / 100, pg_money_decimals(PG_PRODUCT_PRICE_MAX, pg_shop_currency_code())),
+    )));
+}
+
+/**
  * The largest amount of an order in minor units: ten thousand million in a
  * currency of two decimals. The columns are bigint; what ends first is a
  * number of the API's JSON, exact up to 2^53 - 1, so about nine thousand of
