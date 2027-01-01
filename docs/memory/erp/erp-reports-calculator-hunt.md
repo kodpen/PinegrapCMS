@@ -25,7 +25,7 @@ description: Bug hunt (2027-01-01, #24269) of every ERP report against a calcula
 - A refund that names more lines than the return invoice credits takes no more beside it than it has more.
 
 ## What was left?
-- Shipping of an order whose goods a discount takes whole is invoiced at 0 %: #24277, needs a decision.
+- Shipping of an order whose goods a discount takes whole was invoiced at 0 % (#24277, its own PR #24288).
 - A product without a known cost can show a product cost of 0.01: the order's rounding rest goes by weight.
 - Not tried: a marketplace order made by its own import, an exchange, goods sent again, a subscription, withholding and the second tax, a yen shop, an e-document, a refund the payment service makes, MySQL.
 
