@@ -4,7 +4,7 @@ description: Announcing webhook events: pg_announce() from any screen, contact h
 ---
 
 ## How does code announce something?
-- `pg_announce('<event>', array(...))` (`includes/fn/events.php`, loaded everywhere): a screen or form never calls the API's queue itself. It hands the event to the Workspace (`pg_event_record()`, only for the names in `pg_event_workspace_events()`) and queues it for the subscribers (`api_webhook_enqueue($event, $data, true)`). With no subscription listening to the event it returns before the Workspace's files are read (50 MB; #22989).
+- `pg_announce('<event>', array(...))` (`includes/fn/events.php`, loaded everywhere): it hands the event to the Workspace (`pg_event_record()`, only for the names in `pg_event_workspace_events()`) and queues it for the subscribers (`api_webhook_enqueue($event, $data, true)`). With no subscription listening to the event it returns before the Workspace's files are read (50 MB; #22989).
 - One door: no product file but `pg_announce()` calls `api_webhook_enqueue()`; quiet callers pass `array('listeners' => false)` (`api-announce-door.md`).
 - A model that writes under a lock or in a transaction announces after COMMIT and the lock (`pg_return_create()`); a status set before an outside call that may undo it (a refund before the payment service answers) is announced where the outcome stands, not by the move (commerce/order-returns-events.md).
 - A new contact: `pg_announce_contact_created($id)`, which reads the e-mail address back unless it is passed second. Contacts put into or taken out of a contact group: `pg_announce_contact_group_members()`, one event per change, none when nobody moved.
@@ -15,8 +15,9 @@ description: Announcing webhook events: pg_announce() from any screen, contact h
 - What `data` carries, field by field, with a sample: `api_webhook_event_payloads()` (`api-webhook-event-payloads.md`). A key added to an announcement gets its field and sample there, or the test fails.
 
 ## What is never announced?
-- Bulk paths (contact import, campaign upload, design or theme import): one listing tells a receiver more than five thousand queue rows. The catalogue says so.
+- Bulk paths (contact import, campaign upload, design or theme import): one listing tells a receiver more than five thousand queue rows.
 - Not a bulk path: Opt-In/Opt-Out Selected (Contacts). A receiver that mirrors consent must hear staff's no (architect, 2026-12-25): one event a changed address, at most `PG_LIST_SELECTION_MAX`.
+- Money back without a return, a customer gone from the panel: `events-what-is-left-out.md`.
 
 ## How is it delivered?
 - Queued, never sent in the request: `api_webhook_dispatch()` runs from `api_webhook_job.php` and the general `job.php`. Delivery goes through `api_http_request()` (https only, no redirects, no address inside the network), signed with `X-Pinegrap-Signature: t=<time>,v1=<HMAC-SHA256 of time.body>`.
