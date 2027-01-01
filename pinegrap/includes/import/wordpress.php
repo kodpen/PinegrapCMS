@@ -49,6 +49,23 @@ function pg_import_wp_children($node, $ns)
 }
 
 /**
+ * An item's name as it reads: the export keeps its entities ("Tips &amp;
+ * Tricks"). The writers take tags out of a name and decode it again, so what
+ * would become a tag or another entity there stays as written. Pure.
+ *
+ * @param SimpleXMLElement|string $title
+ * @return string
+ */
+function pg_import_wp_name($title)
+{
+    return trim(preg_replace_callback('/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);(?=(.{0,40}))/is', function ($match) {
+        $char = html_entity_decode($match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return (in_array($char, array('<', '>'), true) || (($char === '&') && (preg_match('/^(?:#\w+|[a-z]\w*);/i', $match[1]) === 1))) ? $match[0] : $char;
+    }, (string) $title));
+}
+
+/**
  * Post types that are WordPress internals or a shop's own records, never
  * content. WooCommerce keeps its variations, coupons and orders as posts too:
  * as articles a coupon's title would give its code away.
@@ -95,7 +112,7 @@ function pg_import_wp_product($item, $wp, $site)
         return array();
     }
 
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
 
     return array(array(
         'kind'       => 'redirect',
@@ -388,7 +405,7 @@ function pg_import_wp_item($item, $site)
     }
 
     $key = (string) $site['key'];
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
     $time = pg_import_wp_time((string) $wp->post_date_gmt, (string) $wp->post_date, (string) ($site['zone'] ?? ''));
 
     if ($type === 'attachment') {
@@ -749,7 +766,7 @@ function pg_import_wp_node($xml, $ns)
 // An item's number and title, what the last one read is known by.
 function pg_import_wp_mark($item, $ns)
 {
-    $title = trim((string) $item->title);
+    $title = pg_import_wp_name($item->title);
 
     return array('id' => trim((string) pg_import_wp_children($item, $ns)->post_id), 'title' => mb_substr(($title !== '') ? $title : trim((string) $item->link), 0, 200));
 }

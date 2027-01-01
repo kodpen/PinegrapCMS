@@ -23,6 +23,10 @@ module: importers
 ## Which namespaces does the file's reader take?
 - `pg_import_wp_children()` asks for the `http://` form, then `https://`, for the export's own, `excerpt/`, `content` and `dc` names: a search and replace over an export rewrites them with the addresses. Such a file was read as empty.
 
+## How is a name with entities shown?
+- WordPress writes "Tips &amp; Tricks" into the file. `pg_import_wp_name()` decodes a name where the reader gives it out, so the check's "First items" and the report show it as it reads (#24303).
+- `&lt;`, `&gt;` and an `&amp;` in front of another entity stay: the writers of records and pages take tags out and decode once more, and a name such as "Using the &lt;h1&gt; tag" would lose its word there.
+
 Tests: `tests/import_wordpress_test.php`.
 
 Related: docs/memory/platform/import-wordpress.md, docs/memory/platform/import-record-texts.md, docs/memory/platform/import-squarespace.md

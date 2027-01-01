@@ -288,3 +288,33 @@ function test_import_wp_https_namespaces()
 		}
 	}
 }
+
+// WordPress writes a name with its entities inside CDATA. The check and the
+// report show it as it reads; the writers, which take tags out and decode
+// again, store the same name as before.
+function test_import_wp_names_read_without_entities()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+
+	foreach (array(
+		'Tips &amp; Tricks'             => 'Tips & Tricks',
+		'Tips &#038; Tricks &#8211; 2'  => "Tips & Tricks \u{2013} 2",
+		'It&#8217;s &quot;here&quot;'   => "It\u{2019}s \"here\"",
+		'Using the &lt;h1&gt; tag'      => 'Using the &lt;h1&gt; tag',
+		'What &amp;lt; and &#38;amp; say' => 'What &amp;lt; and &#38;amp; say',
+		'R&D; 5 < 6'                    => 'R&D; 5 < 6',
+	) as $written => $shown) {
+		pg_assert_same($shown, pg_import_wp_name($written), $written);
+		pg_assert_same(pg_import_record_plain_text($written), pg_import_record_plain_text($shown), $written . ', stored');
+	}
+
+	foreach (array('post', 'page', 'attachment', 'product') as $type) {
+		$item = simplexml_load_string('<item xmlns:wp="http://wordpress.org/export/1.2/"><title><![CDATA[Tips &amp; Tricks]]></title><link>https://old.example.com/tips/</link>'
+			. '<wp:post_id>5</wp:post_id><wp:status>publish</wp:status><wp:post_type>' . $type . '</wp:post_type>'
+			. '<wp:postmeta><wp:meta_key>_stock_status</wp:meta_key><wp:meta_value>instock</wp:meta_value></wp:postmeta></item>');
+		$read = pg_import_wp_item($item, array('key' => 'old.example.com', 'authors' => array()))[0];
+
+		pg_assert_same('Tips & Tricks', $read['title'], $type);
+		pg_assert_same('Tips & Tricks', pg_import_wordpress_plan($read)['title'], $type . ', first items');
+	}
+}
