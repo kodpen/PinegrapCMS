@@ -5,7 +5,7 @@ module: widgets_cart
 ---
 
 ## What does a designed cart do with a quantity it cannot read?
-- `cart_action.php` marks `quantities[<order item id>]` with "Please enter a valid quantity.", as the classic cart does ([[cart-posted-quantity]]). The line keeps the quantity it had; the other lines are saved.
+- `cart_action.php` (`pg_cart_posted_lines_save()`) marks `quantities[<order item id>]` with "Please enter a valid quantity.", as the classic cart does ([[cart-posted-quantity]]). The line keeps the quantity it had; the other lines are saved.
 - The mark is a form error, so "Cart updated." is not said and Proceed to Checkout stays on the cart.
 - An emptied box, a sign, letters and a list are refused the same way; 0 removes the line. A gift line's box is read-only, so a figure posted for it is ignored without a word.
 - Before (#19487): the line was skipped without a word, and Checkout went on to the payment with the old quantity.

@@ -94,7 +94,7 @@ function test_cart_posted_quantity_space_and_no_grouping()
 // marks the box of a line it keeps.
 function test_cart_action_reads_quantity_through_the_helper()
 {
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
 
 	pg_assert_contains('$q = pg_cart_posted_quantity($q);', $source, 'helper used');
 	pg_assert_same(1, preg_match('/if \(\$q === null\) \{.*?mark_error\(.*?continue;\s+\}/s', $source), 'kept line marked');

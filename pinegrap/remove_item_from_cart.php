@@ -52,6 +52,10 @@ if ($order_item['order_id'] != ($_SESSION['ecommerce']['order_id'] ?? '')) {
 
 $ship_to_id = $order_item['ship_to_id'];
 
+// What was typed in the other lines' boxes before the link was pressed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+pg_cart_posted_lines_keep($order_item['order_id'], $_POST, $_GET['screen'] ?? '', $order_item['id']);
+
 // A gift the offer placed by itself would come straight back on the next cart
 // refresh, so a removal is remembered: this offer does not offer that product
 // again for the rest of the order.

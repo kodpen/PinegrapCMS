@@ -165,7 +165,7 @@ function test_every_door_checks_the_line_limits()
 		'includes/fn/ecommerce.php'              => 'pg_line_quantity_refusal($refusal)',
 		'shopping_cart.php'                      => 'pg_order_item_quantity_refusal(',
 		'express_order.php'                      => 'pg_order_item_quantity_refusal(',
-		'cart_action.php'                        => 'pg_order_item_quantity_refusal(',
+		'includes/fn/cart_posted_lines.php'      => 'pg_order_item_quantity_refusal(',
 		'submit_order.php'                       => 'pg_product_form_lines_over_limit(',
 		'includes/local_sale.php'                => 'pg_order_item_quantity_refusal(',
 		'includes/local_sale.php '               => 'pg_product_form_quantity_refusals(',

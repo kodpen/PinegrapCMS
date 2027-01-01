@@ -9,14 +9,20 @@
  * intermediate rendering steps, etc.) and the resulting "confirm form
  * resubmission" prompt was the visible symptom.
  *
- * Supported actions (mutually exclusive per POST):
+ * Supported actions (one button per POST):
  *   submit_update_cart           — quantities[item_id] map → UPDATE order_items;
  *                                  also product-form data (a File Upload
  *                                  field's file, multipart), gift-card
  *                                  recipient rows and the recurring schedule
  *                                  of every recurring row
- *   submit_special_offer_code    — the offer code box → orders.special_offer_code
+ *   submit_special_offer_code    — the update, then the offer code box →
+ *                                  orders.special_offer_code
  *   submit_checkout              — the update, then on to the checkout page
+ *   submit_save_for_later,
+ *   submit_restore_saved         — the update, then the line of save_item_id
+ *
+ * The update goes first with every button of the cart form: what was typed in
+ * it is kept, and the button's own work is judged on it.
  *
  * The offer code box is sent with every one of them; the update and the
  * checkout take it when it differs from the order's code.
@@ -99,113 +105,18 @@ $did_mutate = false;
 // "Proceed to Checkout" is the same save followed by the checkout page, so
 // nothing the visitor changed since the last Update is lost on the way.
 $checkout = isset($_POST['submit_checkout']);
-if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
-    $qty_arr = (isset($_POST['quantities']) && is_array($_POST['quantities'])) ? $_POST['quantities'] : array();
-    $applied = 0;
-    $shipping_due = array();
-    foreach ($qty_arr as $iid => $q) {
-        $iid = (int)$iid;
-        // Only a whole number is a quantity (pg_cart_posted_quantity()): an
-        // emptied box, a minus sign, a typo or quantities[<id>][]= read as 0
-        // through (int) and removed the row. The row keeps its quantity.
-        $typed = is_string($q) ? mb_substr(trim($q), 0, 50) : '';
-        $q = pg_cart_posted_quantity($q);
-        if ($iid <= 0) continue;
-        // Anti-tamper: the row must belong to THIS session's order.
-        $line = db_item("SELECT order_items.ship_to_id, order_items.quantity, order_items.added_by_offer, ship_tos.complete
-                         FROM order_items
-                         LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
-                         WHERE order_items.id = '$iid' AND order_items.order_id = '$oid' LIMIT 1");
-        if (!$line) continue;
-        // A gift line keeps the quantity its offer sets; only 0 removes it.
-        if (!pg_cart_line_takes_posted_quantity($q, $line['added_by_offer'])) continue;
-        if ($q === null) {
-            // The box says so and holds the checkout, which would go on to
-            // the payment with the old quantity.
-            $lf->assign_field_value('quantities[' . $iid . ']', $typed);
-            $lf->mark_error('quantities[' . $iid . ']', lang('Please enter a valid quantity.'));
-            continue;
-        }
-        if ($q <= 0) {
-            // 0 = remove, the way every removal goes: the recipient it leaves
-            // empty goes too (express order would ask an address for it and
-            // charge its shipping), and a gift is not put straight back.
-            pg_cart_remove_line($iid);
-            $applied++;
-        } elseif (($q_refusal = pg_order_item_quantity_refusal($iid, $q, 'cart')) !== '') {
-            // A gift card line, or one with a product form for each piece,
-            // over its limit keeps its quantity: it would be charged for
-            // cards it never issues or pieces nobody is asked about.
-            $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
-        } else {
-            pg_cart_line_quantity_write($oid, $iid, $q, $line['quantity']);
-            // A recipient that already has an address and a shipping method
-            // is charged for what it now holds.
-            if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {
-                $shipping_due[] = $line['ship_to_id'];
-            }
-            $applied++;
-        }
-    }
-    if ($shipping_due) {
-        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-        pg_shipping_costs_update($shipping_due);
-    }
-    // ── Donation rows ──────────────────────────────────────────────────
-    // Products with selection_type='donation' have no meaningful quantity —
-    // the visitor edits the AMOUNT, posted as donations[<order_item_id>].
-    // Legacy shopping_cart.php:228-247 does the same three steps: strip
-    // thousand separators, convert the visitor's currency back to the base
-    // currency, store as cents. A non-positive amount removes the row, which
-    // is how a visitor cancels a donation (there is no qty box to zero out).
-    $don_arr = (isset($_POST['donations']) && is_array($_POST['donations'])) ? $_POST['donations'] : array();
-    $don_applied = 0;
-    foreach ($don_arr as $iid => $raw) {
-        $iid = (int)$iid;
-        if ($iid <= 0) continue;
-        // An amount posted as an array parsed as 0, which removed the row;
-        // it keeps its amount instead.
-        if (!is_string($raw)) continue;
-        // Anti-tamper: the row must belong to THIS session's order.
-        $owns = db_item("SELECT id, price FROM order_items
-                         WHERE id = '$iid' AND order_id = '$oid' LIMIT 1");
-        if (!$owns || ((int)$owns['id'] !== $iid)) continue;
-
-        // A text with no figure in it is no amount: the gift stays as it is
-        // and the visitor is told, where 0 or a blank box takes it out.
-        if (pg_donation_amount_unreadable($raw)) {
-            $lf->mark_error('donations[' . $iid . ']', lang('Please enter an amount.'));
-            continue;
-        }
-
-        // "1.250,00" / "1,250.00" / "1250,5" all arrive depending on how the
-        // visitor types; the site language settles "1.250" vs "1,250".
-        $amount = pg_parse_amount($raw);
-
-        // The cart's own currency in a market's cart, else the visitor's
-        // display currency divided back into base, rounded (never cut); the
-        // figure the box was filled with keeps the stored amount.
-        $cents = pg_market_cart_typed_minor($amount, $owns['price']);
-
-        $too_large = ($amount > 0) ? pg_donation_amount_refusal($raw, max(1, $cents)) : '';
-
-        if ($too_large !== '') {
-            $lf->mark_error('donations[' . $iid . ']', $too_large);
-            continue;
-        }
-
-        if ($cents <= 0) {
-            if (function_exists('remove_order_item')) {
-                remove_order_item($iid);
-            } else {
-                db("DELETE FROM order_items WHERE id = '$iid' AND order_id = '$oid'");
-            }
-        } else {
-            db("UPDATE order_items SET price = '" . (int)$cents . "'
-                WHERE id = '$iid' AND order_id = '$oid'");
-        }
-        $don_applied++;
-    }
+$cart_update = isset($_POST['submit_update_cart']) || $checkout;
+// Every other button of the cart form saves it too, before its own work.
+// checkout_to is a field of that form alone: a code or save for later form of
+// a design's own sends no cart, and nothing of the lines is read from it.
+$cart_sent = isset($_POST['checkout_to'])
+    && (isset($_POST['submit_special_offer_code']) || isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_saved']));
+if (($cart_update || $cart_sent) && $oid > 0) {
+    // The quantities and the donation amounts first: what follows is judged on
+    // them. Update and Checkout write what the page shows; another button
+    // leaves a box nobody touched alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+    $cart_lines_changed = pg_cart_posted_lines_save($lf, $oid, $_POST, array('as_drawn' => $cart_update));
 
     // ── Per-item product-form data save ────────────────────────────────
     // The cart widget renders order-form fields for products carrying
@@ -557,7 +468,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // A rejected schedule field already speaks for itself; "Cart updated."
     // next to it would say the opposite of what happened to that row.
     // On the way to checkout the notice would wait for the next cart visit.
-    if (!$lf->check_form_errors() && !$checkout) {
+    // A button that does something else says it only when a line did change.
+    if (!$lf->check_form_errors() && !$checkout && ($cart_update || $cart_lines_changed)) {
         $lf->add_notice(lang('Cart updated.'));
     }
     $did_mutate = true;

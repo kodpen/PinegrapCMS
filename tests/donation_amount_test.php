@@ -76,7 +76,7 @@ function test_donation_amount_boxes_refuse()
 	pg_assert_contains("pg_donation_amount_refusal(\$typed_donation, \$donation_amount, pg_donation_amount_in_cart(\$product['id']))", $form, 'order form');
 	pg_assert_contains("pg_recurring_schedule_clashes(\$product['id']", $form, 'the schedule in the cart');
 	pg_assert_contains('pg_donation_amount_refusal($qa_typed, $qa_cents', $cart, 'quick add of the cart');
-	pg_assert_contains('pg_donation_amount_unreadable($raw)', $cart, 'a row of the cart');
+	pg_assert_contains('pg_donation_amount_unreadable($raw)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php'), 'a row of the cart');
 	pg_assert_contains('pg_donation_amount_refusal($typed_donation, $donation_amount', $express, 'quick add of express order');
 	pg_assert_contains("pg_donation_amount_unreadable(\$_POST['donations'][\$order_item['id']])", $express, 'a row of express order');
 }
