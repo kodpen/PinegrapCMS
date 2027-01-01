@@ -1,0 +1,21 @@
+{
+"slug": "store-automation",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Alerts go to administrators",
+"new": "Administrator"
+},
+{
+"op": "text",
+"old": "designers and managers",
+"new": "Designer, Manager"
+},
+{
+"op": "text",
+"old": "Stock still follows. The history of pulls",
+"new": "Stock still follows. If you keep stock at several locations, the supplier's figure goes to the default location and the others are left alone. The history of pulls"
+}
+]
+}
