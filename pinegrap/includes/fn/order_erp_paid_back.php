@@ -39,6 +39,7 @@ function pg_order_erp_paid_back(array $order)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/paid_back_apart.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_refunds.php');
 
     $back = erp_order_paid_back($order_id);
@@ -55,7 +56,8 @@ function pg_order_erp_paid_back(array $order)
         : (int) array_sum(array_column(erp_store_credit_receipts($order_id, $money['currency'], (float) $money['rate']), 'out'));
 
     return pg_credit_refund_sent_part($amount, (int) round((float) ($order['refunded_amount'] ?? 0)),
-        pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, $amount);
+        pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, $amount,
+        erp_order_paid_back_apart($order, $money['currency'], (float) $money['rate']));
 }
 
 /**

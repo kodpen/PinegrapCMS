@@ -230,6 +230,7 @@ function test_return_refund_gives_the_rest()
 	$by_hand = $run['by_hand'];
 	pg_assert_same(array(false, false, '2000'), array($by_hand['ok'], $by_hand['refundable'], $by_hand['row'][2]), 'nothing goes out beside a payment by hand');
 	pg_assert_contains('15.00 of this order was paid back by hand', $by_hand['error']);
+	pg_assert_same(array(true, ''), $run['beside_by_hand'], 'a refund that leaves the till by itself is told from that payment');
 	pg_assert_same($by_hand['error'], $by_hand['text'], 'every door says the same');
 	pg_assert_true($run['by_hand_cancelled'], 'open again');
 

@@ -42,6 +42,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-exchange-*`: 6 files.
 - `order-line-*`: 20 files; start at `order-line-overview.md`.
 - `order-preview-*`: 9 files.
+- `order-refund-*`: 6 files.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 41 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.

@@ -9,7 +9,7 @@
  * tests/erp_edoc_lira_rate_test.php.
  *
  * First argument, JSON: base, rates (rows of rate_date, base_code,
- * currency_code, rate) and invoices (columns, over a usual invoice). Prints
+ * currency_code, rate, and source for one no feed gave) and invoices (columns, over a usual invoice). Prints
  * for each invoice what each driver's body holds and what a send did.
  *
  * @author      Erdal Güral (Kodpen)
@@ -42,9 +42,10 @@ $pdo = pg_test_sqlite();
 $pdo->exec('CREATE TABLE currency_rates (rate_date, base_code, currency_code, rate REAL, source DEFAULT \'frankfurter\')');
 $pdo->exec('CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, parasut_invoice_id, parasut_edoc_id, parasut_job_id, parasut_job_expires_at INTEGER)');
 $pdo->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, name, short_description, price INTEGER, tax_rate, parasut_product_id)');
+$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, product_name, calendar_event_id INTEGER)');
 
 foreach ($shop['rates'] as $rate) {
-	$pdo->prepare('INSERT INTO currency_rates (rate_date, base_code, currency_code, rate) VALUES (?, ?, ?, ?)')->execute($rate);
+	$pdo->prepare('INSERT INTO currency_rates (rate_date, base_code, currency_code, rate, source) VALUES (?, ?, ?, ?, ?)')->execute(array_pad($rate, 5, 'frankfurter'));
 }
 
 function db_q($sql, $params = array())
@@ -139,6 +140,8 @@ foreach ($shop['invoices'] as $invoice) {
 	$isbasi = erp_edoc_isbasi_invoice_payload($invoice, array($line), array('party' => $party));
 	$row = array(
 		'parasut' => $parasut['error'] ?? array($parasut['data']['attributes']['currency'], $parasut['data']['attributes']['exchange_rate'] ?? null),
+		'parasut_error' => $parasut['error'] ?? '',
+		'isbasi_error' => $isbasi['error'] ?? '',
 		'parasut_lines' => $parasut['data']['relationships']['details'] ?? null,
 		'isbasi' => $isbasi['error'] ?? array($isbasi['currency'], $isbasi['exchangeRate']),
 	);

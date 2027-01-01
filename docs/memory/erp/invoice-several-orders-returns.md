@@ -26,7 +26,7 @@ module: returns, return_tickets, shipment_correction, order_refund_attempts, ref
 - `erp_order_flow_return_rest()` (the Workspace's "return invoice" change) takes what is left of the order's own lines, and measures "refunded in full" by what the order sold there. `ws_order_document_facts()` says the order's own amount left and counts only a return invoice that names the order as made.
 
 ## What of an order a payment service was paid for, with no receipt?
-- Its return, its refund and its credit note go as for any order: the refund is limited by the order's own total less `refunded_amount`, and the credit note takes its lines off the account.
+- Its return, its refund and its credit note go as for any order: the refund is limited by the order's own total less `refunded_amount` and what was paid back for that order, and the credit note takes its lines off the account.
 - `erp_invoice_cancel()` leaves `orders.paid_at` alone: the order stays paid, waits for an invoice again, and no receipt or refund is written. Its ERP card says so (`erp_auto_receipt_freed_note()`) until a receipt or a new invoice is there.
 
 ## What does Return an Invoice show for such an invoice?

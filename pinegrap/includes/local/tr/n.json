@@ -4157,6 +4157,7 @@
     "Not sent. The e-mail is back in its form as a draft.": "Gönderilmedi. E-posta taslak olarak formuna döndü.",
     "Not sent: everything this message asks about is reviewed already, refunded or no longer on sale.": "Gönderilmedi: bu iletinin sorduğu her şey zaten değerlendirilmiş, iade edilmiş ya da artık satışta değil.",
     "Not sent: the address bounced or complained.": "Gönderilmedi: adres geri döndü veya şikâyet etti.",
+    "Not sent: the document needs the Turkish lira rate of {var:1}, and the rate you set by hand is of {var:2}, more than {var:3} days older.": "Gönderilmedi: belgeye {var:1} gününün Türk lirası kuru gerekiyor; elle girdiğiniz kur ise {var:2} tarihli, {var:3} günden fazla eski.",
     "Not sent: {var:1}": "Gönderilmedi: {var:1}",
     "Not served": "Yayında değil",
     "Not served yet; its address is {var:1}": "Henüz sunulmuyor; adresi {var:1}",

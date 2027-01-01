@@ -78,6 +78,55 @@ function test_erp_edoc_lira_rate_missing_or_old_is_refused()
 	pg_assert_same(array(), $row['parasut_send']['asked']);
 }
 
+// A rate the shop set by hand too long before is named with its day, and the
+// way out is the one that works for the document at hand.
+function test_erp_edoc_lira_rate_set_by_hand_says_why_and_what_to_do()
+{
+	$today = date('Y-m-d');
+	$set_on = date('Y-m-d', strtotime($today . ' -19 days'));
+	$past = date('Y-m-d', strtotime($today . ' -5 days'));
+	$hand = array(array($set_on, 'USD', 'TRY', 0.025, 'store'));
+	$euro = array('currency' => 'EUR', 'exchange_rate' => '1.10000000', 'issue_date' => $today, 'exchange_rate_date' => $past);
+	$cases = array(
+		'its day is open' => array(array('currency' => 'USD', 'exchange_rate' => '1.00000000', 'issue_date' => $today), 'in Store > Currencies on ' . $today . ' or in the 7 days before it, then send the document again'),
+		'its day has passed' => array(array('currency' => 'USD', 'exchange_rate' => '1.00000000', 'issue_date' => $past), 'cancel this document and issue it again'),
+		'an order in the home currency' => array(array('currency' => 'USD', 'exchange_rate' => '1.00000000', 'issue_date' => $past, 'order_id' => 5, 'order_number' => '5', 'order_date' => $past, 'order_shipment_id' => '', 'order_parasut_invoice_id' => ''), 'cancel this document and issue it again'),
+		'a typed euro invoice' => array($euro, 'cancel this document and issue it again'),
+		'an order charged in euros' => array($euro + array('order_id' => 5, 'order_number' => '5', 'order_date' => $past, 'order_shipment_id' => '', 'order_parasut_invoice_id' => ''), 'issue it by hand in your accounting program'),
+		'several orders charged in euros' => array($euro + array('order_facts' => array(array('id' => 5))), 'issue it by hand in your accounting program'),
+		'the order screen, no document' => array(array('id' => 0, 'currency' => 'USD', 'exchange_rate' => '1.00000000', 'issue_date' => $past), 'issue it by hand in your accounting program'),
+	);
+	$rows = erp_edoc_lira_rate_test_run('USD', $hand, array_column(array_values($cases), 0));
+
+	foreach (array_keys($cases) as $index => $case) {
+		foreach (array('parasut', 'isbasi') as $code) {
+			$said = (string) $rows[$index][$code . '_error'];
+			pg_assert_contains('the rate you set by hand is of ' . $set_on . ', more than 7 days older', $said, $case);
+			pg_assert_contains($cases[$case][1], $said, $case);
+			pg_assert_false(strpos($said, 'no lira rate is recorded') !== false, $case);
+		}
+	}
+
+	pg_assert_same(array(false, array()), array($rows[0]['parasut_send']['success'], $rows[0]['parasut_send']['asked']), 'nothing leaves');
+}
+
+// A feed's old rate and a shop with none read no word of a rate set by hand.
+function test_erp_edoc_lira_rate_of_a_feed_says_nothing_of_by_hand()
+{
+	foreach (array(array(), array(array('2026-12-01', 'USD', 'TRY', 0.025))) as $rates) {
+		$said = erp_edoc_lira_rate_test_run('USD', $rates, array(array('currency' => 'USD', 'exchange_rate' => '1.00000000')))[0]['parasut_error'];
+		pg_assert_contains('no lira rate is recorded for 2026-12-26', $said);
+		pg_assert_false(strpos($said, 'set by hand') !== false);
+	}
+
+	$row = erp_edoc_lira_rate_test_run('TRY', array(array('2026-12-01', 'TRY', 'USD', 40, 'store')), array(array('currency' => 'USD', 'exchange_rate' => '41.00000000')))[0];
+	pg_assert_same('', $row['parasut_error'], 'a lira shop');
+	pg_assert_same(array('USD', 41), $row['parasut']);
+
+	$row = erp_edoc_lira_rate_test_run('USD', array(array('2026-12-19', 'USD', 'TRY', 0.025, 'store')), array(array('currency' => 'USD', 'exchange_rate' => '1.00000000')))[0];
+	pg_assert_same(array('USD', 40), $row['parasut'], 'set by hand seven days before');
+}
+
 // A lira shop sends the invoice's own rate, whatever is recorded.
 function test_erp_edoc_lira_rate_of_a_lira_shop_is_unchanged()
 {

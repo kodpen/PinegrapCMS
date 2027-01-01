@@ -18,6 +18,7 @@ module: order_auto_receipt
 - A provider's own message gives the total refunded on the payment so far: a refund made on the provider's screen leaves the till although the order does not record it. If the till refuses that one, only the Site Log says so.
 
 ## Which money counts?
+- A payment a person recorded after the refund is its record. One recorded before a refund that took it off its ceiling is other money, and the refund gets its own payment out (#24144, `commerce/order-refund-after-erp-paid-back.md`). Before, it counted as the record too.
 - A payment a person made from a till in another currency counts at the rate of its own day (`erp_fx_money_sum()`, #24033). Before, at the receipt's: ¥3,300 paid back in full with $22.00 took another ¥157.14 out of the yen till.
 - `refunded_amount` less store credit; all of `total` once a cancelled order reads refunded (a void and "Mark refund as processed" do not raise `refunded_amount`). A gift card's part is in neither. A cancel that waits for its refund takes nothing.
 - "Mark refund as processed" leaves the same till: the banner tells staff to give the money back the way it came.

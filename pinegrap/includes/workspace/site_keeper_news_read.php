@@ -611,10 +611,13 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
         return array('error' => 'This source could not be read now; the next run reads it again. Write nothing about it and go on with the others.');
     }
 
+    $texts = array_map(function ($part) {
+        return $part['text'];
+    }, $source['parts']);
     $source = ws_keeper_source_reached($source, $raw, $all);
     $unproved = $all ? array() : ws_keeper_source_unproved($duty, $read, $source);
     // What the check takes out was read: it does not wait for another run.
-    $checked = ws_keeper_news_checked($all, (ws_keeper_feed_entries($read['text']) !== null) ? $read['url'] : '', $ask, $may, $together);
+    $checked = ws_keeper_news_checked($all, $texts, (ws_keeper_feed_entries($read['text']) !== null) ? $read['url'] : '', $ask, $may, $together);
     $all = $checked['items'];
     $out = $checked['dropped'] || $checked['left'];
     $orders = $checked['orders'];

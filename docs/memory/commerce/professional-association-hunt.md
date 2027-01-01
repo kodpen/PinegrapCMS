@@ -26,7 +26,7 @@ module: order_access_sale
 - Committee rooms (`workspace/workspace-guests-shared-hunt.md`), pages opened on a day (`designer/content-planned-ahead-hunt.md`), mails to several groups (`core/newsletter-hunt.md`).
 
 ## What was left?
-- A member on file without an account who renews as a guest gets a second member number; the first stays listed as ended, and a merge keeps the new number: #24118, needs a decision.
+- A member on file without an account who renews as a guest gets a second member number; the first stays listed as ended until staff merge the two; the merge keeps the first number (`core/contact-merge-member-id.md`).
 
 ## What does the software not have (no fault)?
 - A membership that always ends on 31 December, half a fee from July, one order that names twenty members, a poll whose result waits for the close, a yearly list of training hours from events.

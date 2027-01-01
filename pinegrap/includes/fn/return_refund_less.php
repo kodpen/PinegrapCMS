@@ -119,7 +119,7 @@ function pg_return_rest_left(array $return)
     $loaded = isset($return['items']) ? $return : pg_return_load((int) $return['id']);
     $plan = $loaded ? pg_return_refund_plan($loaded) : null;
 
-    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || ((int) ($plan['paid_back'] ?? 0) > 0)
+    if (($plan === null) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_by_hand($plan)
         || (pg_return_refund_less_worth($plan) <= 0)) {
         return 0;
     }
@@ -141,10 +141,24 @@ function pg_return_rest_waits(array $return)
 }
 
 /**
+ * Whether the rest of a return is left to a person: its order's ERP card holds
+ * money paid back beyond the refunds the order counts, and no refund of the
+ * order writes a payment of its own (pg_order_auto_receipt_follows()).
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @return bool
+ */
+function pg_return_rest_by_hand(array $plan)
+{
+    return ((int) ($plan['paid_back'] ?? 0) > 0)
+        && !pg_order_auto_receipt_follows((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $plan['order']['id'] . "'"));
+}
+
+/**
  * Why a return with a rest gives none of it: its order's ERP card holds money
- * paid back beyond the refunds the order counts. A refund made beside such a
- * payment would be read as recorded by it, and the same money could go out
- * once more. A payment that only records a refund closes nothing. The till's own
+ * paid back by a person, and the payments of this order are recorded by hand,
+ * those of its refunds as well (pg_return_rest_by_hand()), or that money was
+ * all that was left. A payment that only records a refund closes nothing. The till's own
  * payment for a refund that came back is not by hand: it waits to be sent again.
  *
  * @param array $return a row of order_returns
@@ -161,6 +175,10 @@ function pg_return_rest_by_hand_text(array $return)
 
     if (((int) ($plan['paid_back'] ?? 0) <= 0) || ((int) $plan['rest'] <= 0) || !pg_return_refund_order_open($plan['order']['status']) || pg_return_rest_waits($loaded)) {
         return '';
+    }
+
+    if (!pg_return_rest_by_hand($plan)) {
+        return (pg_return_refund_less_worth($plan) > 0) ? '' : pg_return_rest_paid_back_text($plan) . ' ' . lang('There is nothing left to refund on this order.');
     }
 
     return lang(array(
@@ -198,13 +216,33 @@ function pg_return_rest_refusal(array $plan, $amount)
         return lang('The refund amount must be greater than 0.');
     }
 
-    if ((((int) ($plan['exchanged'] ?? 0) <= 0) && ((int) ($plan['given'] ?? 0) <= 0)) || ((int) $amount <= (int) $plan['rest'])) {
+    $most = !empty($plan['second']) ? pg_return_refund_less_worth($plan) : (int) ($plan['rest'] ?? 0);
+
+    if ((((int) ($plan['exchanged'] ?? 0) <= 0) && ((int) ($plan['given'] ?? 0) <= 0)) || ((int) $amount <= $most)) {
         return '';
     }
 
-    return lang(array(
+    return trim(pg_return_rest_paid_back_text($plan) . ' ' . lang(array(
         'string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.',
-        'vars'   => array(pg_return_money_text(!empty($plan['second']) ? pg_return_refund_less_worth($plan) : (int) $plan['rest'], $plan['order']))));
+        'vars'   => array(pg_return_money_text($most, $plan['order'])))));
+}
+
+/**
+ * What the order's ERP card paid back, for the rest of a return: it is not on
+ * the order any more.
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @return string plain text, '' when it takes nothing off
+ */
+function pg_return_rest_paid_back_text(array $plan)
+{
+    if (empty($plan['second']) || ((int) ($plan['paid_back'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+
+    return pg_order_erp_paid_back_text((int) $plan['paid_back'], pg_return_money_text((int) $plan['paid_back'], $plan['order']));
 }
 
 /**

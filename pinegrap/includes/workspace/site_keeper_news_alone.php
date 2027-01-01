@@ -48,20 +48,38 @@ function ws_keeper_news_alone_covers($change)
 }
 
 /**
- * An entry as a job keeps it. Pure.
+ * An entry as a job keeps it. The sentences its reader was shown are kept once
+ * for all of its facts; an entry of several in a question is never longer than
+ * WS_KEEPER_NEWS_CHECK_TEXT. Pure.
  *
  * @param string  $url
- * @param array[] $facts all it was asked about with, also those the check took out
+ * @param array[] $facts all it was asked about with, also those the check took out (ws_keeper_check_with())
  * @param string  $joint the letters the question of several gave, '' where nobody knows them
- * @return array one entry under its key: url, joint, facts
+ * @return array one entry under its key: url, joint, facts, and shown where the facts know it
  */
 function ws_keeper_news_alone_entry($url, $facts, $joint)
 {
+    $shown = array_slice(array_column($facts, 'shown'), 0, 1);
     $facts = array_map(function ($fact) {
         return array_intersect_key($fact, array('fact' => 0, 'quote' => 0, 'sentence' => 0, 'before' => 0));
     }, array_values($facts));
 
-    return array(md5($url . "\n" . json_encode($facts, JSON_PARTIAL_OUTPUT_ON_ERROR)) => array('url' => (string) $url, 'joint' => (string) $joint, 'facts' => $facts));
+    return array(md5($url . "\n" . json_encode(array_merge($facts, $shown), JSON_PARTIAL_OUTPUT_ON_ERROR)) => array('url' => (string) $url, 'joint' => (string) $joint, 'facts' => $facts)
+        + ($shown ? array('shown' => $shown[0]) : array()));
+}
+
+/**
+ * The facts of a kept entry as the check is asked about them: with all that the
+ * entry's reader was shown, where the job kept it. Pure.
+ *
+ * @param array $one of ws_keeper_news_alone_of()
+ * @return array[] ws_keeper_check_with()
+ */
+function ws_keeper_news_alone_facts($one)
+{
+    return ws_keeper_check_with(array_map(function ($fact) use ($one) {
+        return array('url' => $one['url']) + $fact;
+    }, $one['facts']), array_key_exists('shown', $one) ? array($one['url'] => $one['shown']) : array());
 }
 
 /**
@@ -166,7 +184,7 @@ function ws_keeper_news_alone_state($one, $facts, $now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
     $read = true;
-    $sentences = ws_keeper_research_check_sentences($one['facts'], $read);
+    $sentences = ws_keeper_research_check_sentences(ws_keeper_news_alone_facts($one), $read);
     $rests = array();
 
     foreach ($one['facts'] as $fact) {
@@ -304,39 +322,48 @@ function ws_keeper_news_alone_why($job, $change, $now)
 }
 
 /**
- * The letters of one entry, asked about alone as the reading asks: a second
- * time where the answer cannot be read or leaves a sentence out. Pure but for
- * the calls.
+ * The letters of one entry, asked about alone as the reading asks
+ * (ws_keeper_check_alone()): a second time where the answer cannot be read or
+ * leaves a sentence out. Pure but for the calls.
  *
- * @param array[]  $facts of the entry
+ * @param array[]  $facts ws_keeper_news_alone_facts()
  * @param callable $ask   given messages, answers as pg_ai_chat()
  * @param callable $may   may one more question be asked?
- * @return string|null '' for an answer that cannot be read; null where nobody answered
+ * @return string|null - for each sentence of a part whose answer cannot be read, '' for no answer that can; null where nobody answered for all of it
  */
 function ws_keeper_news_alone_letters($facts, $ask, $may)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
-    $letters = null;
-    $messages = ws_keeper_research_check_messages($facts);
 
-    for ($try = 0; $messages && ($try < 2) && $may(); $try++) {
-        $reply = $ask($messages);
-
-        if (empty($reply['ok'])) {
-            continue;
-        }
-
-        $answer = ws_keeper_research_check_answer($facts, array('json' => array('choices' => array(
-            array('message' => array('content' => (string) $reply['text']), 'finish_reason' => empty($reply['cut']) ? 'stop' : 'length')))));
-        $letters = (string) ($answer['to'] ?? '');
-
-        // An order in an answer that left a sentence out is one all the same.
-        if (($letters !== '') && ((strpos($letters, '-') === false) || (strpos($letters, 'w') !== false))) {
-            return $letters;
-        }
+    if (!ws_keeper_research_check_messages($facts)) {
+        return '';
     }
 
-    return $messages ? $letters : '';
+    $silent = array();
+    $said = ws_keeper_check_alone($facts, function ($part) use ($ask, &$silent) {
+        $reply = $ask(ws_keeper_research_check_messages($part));
+        $at = key($part['sentences']);
+
+        if (empty($reply['ok'])) {
+            $silent += array($at => true);
+            return null;
+        }
+
+        $silent[$at] = false;
+        $answer = ws_keeper_research_check_answer($part, array('json' => array('choices' => array(
+            array('message' => array('content' => (string) $reply['text']), 'finish_reason' => empty($reply['cut']) ? 'stop' : 'length')))));
+
+        // An order in an answer that left a sentence out is one all the same.
+        return ($answer && ((strpos($answer['to'], '-') === false) || (strpos($answer['to'], 'w') !== false))) ? $answer : null;
+    }, $may);
+    $letters = (string) ($said['to'] ?? '');
+
+    if (strpos($letters, 'w') !== false) {
+        return $letters;
+    }
+
+    // A part nobody answered for, or that there was no room to ask about.
+    return (in_array(true, $silent, true) || (count($silent) < count(ws_keeper_check_parts($facts)))) ? null : $letters;
 }
 
 /**
@@ -500,7 +527,7 @@ function ws_keeper_news_alone_refused($job, $change, $one, $item)
     $verdict = array('ok' => false, 'reason' => ws_keeper_second_source_told($about)) + $about;
     $left = array();
 
-    foreach (ws_keeper_research_check_sentences($one['one']['facts']) as $at => $said) {
+    foreach (ws_keeper_research_check_sentences(ws_keeper_news_alone_facts($one['one'])) as $at => $said) {
         if (($one['one']['own'][$at] ?? '') === 'w') {
             $left[] = array('url' => $url, 'why' => 'order', 'said' => $said, 'asked' => 'alone');
         }
@@ -546,7 +573,7 @@ function ws_keeper_news_alone_ask($job, $change, $item, $with = null)
         $ends = false;
 
         foreach ($mine as $one) {
-            $letters = $ends ? null : ws_keeper_news_alone_letters($one['one']['facts'], $with['ask'], $with['may']);
+            $letters = $ends ? null : ws_keeper_news_alone_letters(ws_keeper_news_alone_facts($one['one']), $with['ask'], $with['may']);
             ws_keeper_news_alone_answered($one, $letters);
             $out = ($letters === null) && !$ends ? 'unasked' : $out;
             // Nothing is paid for once the change waits for a person.
