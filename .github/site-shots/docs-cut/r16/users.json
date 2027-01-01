@@ -1,0 +1,147 @@
+{
+"slug": "users",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "<strong>[Never]</strong> for accounts that have not signed in). A check mark shows which rights the account has.",
+"new": "<strong>[Never]</strong> for accounts that have not signed in). A check mark shows which rights the account has. The same facts in one table, with each person's role, stand under <strong>Roles and Permissions</strong> in the view picker."
+},
+{
+"op": "text",
+"old": "Beside the username you may see two badges: <strong>Locked</strong> when signing in is locked after repeated failed attempts (hover for the minutes until it clears), and <strong>Google</strong> when the account can sign in with Google.",
+"new": "Beside the username you may see badges: <strong>Locked</strong> when signing in is locked after repeated failed attempts (hover for the minutes until it clears), <strong>Disabled</strong> for an account that has been switched off, and <strong>Google</strong>, <strong>Microsoft</strong> or <strong>Apple</strong> when the account can sign in with one of them."
+},
+{
+"op": "text",
+"old": "<strong>Create User</strong> adds an account, assigns its role and rights and can email the login details to the person.",
+"new": "<strong>Create User</strong> adds an account, assigns its role and rights and can email the person a link to set a password."
+},
+{
+"op": "text",
+"old": "name and badges for the role, <strong>Google</strong> (can sign in with Google), <strong>Online</strong> (active in the last five minutes) and <strong>Sign-in Locked</strong>.",
+"new": "name and badges for the role, for a connected sign-in such as <strong>Google</strong>, for <strong>Online</strong> (active in the last five minutes) and for <strong>Sign-in Locked</strong>."
+},
+{
+"op": "text",
+"old": "<strong>Reset &amp; Send Password</strong>: after confirmation, generates a new password, emails it to the user and signs the account out on all devices. You cannot reset your own password here; your own account shows <strong>Change Password</strong> instead when the site has a change password page.",
+"new": "<strong>Reset Password &amp; Send Link</strong>: after confirmation, the old password stops working, the account is signed out on all devices, and the user is emailed a link to set a new one. The link works once, for 24 hours. Nobody, you included, sees a password. Your own account shows <strong>Change Password</strong> instead, and a disabled account has to be enabled first."
+},
+{
+"op": "text",
+"old": "<strong>Workspace</strong>: conversations and tasks that mention this account, when the workspace is enabled (<a href=\"/workspace\">Workspace</a>).",
+"new": "<strong>Hand over the work</strong>: see <a href=\"/users#create-edit-user-hand-over\">Handing over a person's work</a>. <strong>Workspace</strong> lists the conversations and tasks that mention this account. Both need the workspace to be enabled (<a href=\"/workspace\">Workspace</a>)."
+},
+{
+"op": "text",
+"old": "For Administrator, Designer and Manager, the rights section is replaced by the notice <strong>This role carries every right.</strong>:",
+"new": "Under the cards, <strong>What this account can do</strong> says in plain sentences what the role and the rights you picked add up to. For Administrator, Designer and Manager, the rights section is replaced by the notice <strong>This role carries every right.</strong>:"
+},
+{
+"op": "text",
+"old": "Login details and password resets are sent to this address. When you create a user from a contact (<strong>Create an User</strong> on the contact), it is filled in and the new user is connected to that contact.",
+"new": "Password links are sent to this address. When you create a user from a contact (<strong>Create a user for this contact</strong>), it is filled in and the new user is connected to that contact."
+},
+{
+"op": "text",
+"old": "Useful to send staff to a portal page. With <strong>[None]</strong>, users",
+"new": "Useful to send staff to a portal page. Type to search, or pick the page with <strong>Browse</strong>. Left empty, users"
+},
+{
+"op": "text",
+"old": "Notify User: Send email with login info to User",
+"new": "Notify User: e-mail a link to set a password"
+},
+{
+"op": "text",
+"old": "Create screen only. Emails the user their login details, including the generated password and a link to the control panel or start page. Either way, the next screen shows you the password, so you can also pass it on yourself.",
+"new": "Create screen only. Emails the user their username and a link to set a password, which works once, for 24 hours. Leave it off and the next screen gives you that link, so you can pass it on yourself. If the link runs out, the user gets a new one with <strong>Forgot password</strong> on the sign-in page."
+},
+{
+"op": "text",
+"old": "Emails each imported user their login details with a generated password. If you leave it off, users can get in with the forgot password link on the login page.",
+"new": "Emails each imported user their username and a link to set a password. If you leave it off, they can set one with <strong>Forgot password</strong> on the sign-in page."
+},
+{
+"op": "text",
+"old": "After creating, a notice shows the generated password and whether it was emailed. On the edit screen,",
+"new": "After creating, a notice says whether the password link was emailed, or shows you the link to pass on. On the edit screen,"
+},
+{
+"op": "text",
+"old": "To connect a user to an existing contact, start from that contact and use <strong>Create an User</strong> there",
+"new": "To connect a user to an existing contact, start from that contact and use <strong>Create a user for this contact</strong> there"
+},
+{
+"op": "text",
+"old": "Deleting a user removes the account, its rights and its address book, and signs it out on every device at once. The user's contact is kept and stays in your contacts.",
+"new": "Deleting a user removes the account, its rights and its address book, and signs it out on every device at once. The user's contact is kept and stays in your contacts. Before you confirm, the question names what the person still has here, such as records they sent that visitors can read on the site. To keep everything and only close the door, disable the account instead (see <a href=\"/users#create-edit-user-status\">Status</a>)."
+},
+{
+"op": "text",
+"old": "This card shows when the <strong>Password</strong> was last changed, whether <strong>Sign in with Google</strong> is <strong>Connected</strong>, whether",
+"new": "This card shows when the <strong>Password</strong> was last changed, which sign-in providers (Google, Microsoft or Apple) are connected, whether"
+},
+{
+"op": "text",
+"old": "<strong>Disconnect Google</strong> removes the Google sign-in. The connection is tied to the Google account itself, not to the email address, so changing the email here does not remove it. An account that signs in with Google only must get a password first.",
+"new": "A connected provider has a <strong>Disconnect</strong> button, for example <strong>Disconnect Google</strong>. The connection is tied to the provider's account, not to the email address, so changing the email here does not remove it. An account that signs in only that way must get a password first."
+},
+{
+"op": "text",
+"old": "Accounts that can sign in through an external provider such as Google,",
+"new": "Accounts that can sign in through an external provider (Google, Microsoft or Apple),"
+},
+{
+"op": "text",
+"old": "Click <strong>Import</strong> on the users list to create many users at once from a CSV file. A contact",
+"new": "Click <strong>Import</strong> on the users list to create many users at once from a CSV file or a spreadsheet (<code>.xlsx</code>, <code>.ods</code> or <code>.xls</code>, up to 2 MB). A contact"
+},
+{
+"op": "text",
+"old": "<code>opt_in</code> defaults to <code>1</code>, <code>affiliate_approved</code> to <code>0</code>.",
+"new": "<code>opt_in</code> defaults to <code>1</code>, <code>affiliate_approved</code> to <code>0</code>. A <code>use_assistants</code> column with yes or no sets <strong>May use assistants</strong> person by person; an empty cell follows the switch on the screen."
+},
+{
+"op": "text",
+"old": "The CSV file with your users.",
+"new": "The file with your users. A workbook with several sheets asks which one to read. If letters such as ş, ñ or é come out wrong from a CSV file, pick the <strong>Character set</strong> it was saved in."
+},
+{
+"op": "text",
+"old": "<strong>Change workspace settings</strong>: departments, working hours and capacity.",
+"new": "<strong>Change workspace settings</strong>: departments, working hours and capacity. <strong>Manage team replies</strong> is one more right: adding, changing and deleting the saved replies everyone picks from."
+},
+{
+"op": "text",
+"old": "These rights apply to the whole store; there is no per-product selection.",
+"new": "These rights apply to the whole store; there is no per-product selection. For warehouse staff there is a smaller right on a row of its own, <strong>Packing only</strong>: the person sees the <a href=\"/commerce#pick-waves\">Pick Waves</a> and Pack screens and the packing slips, without prices or customer e-mail addresses."
+},
+{
+"op": "text",
+"old": "<strong>Common Regions the User may edit</strong> and <strong>Menus whose items the User may edit</strong> (the menu items, not the menu's properties).",
+"new": "<strong>Common Regions the User may edit</strong>, <strong>Shared components the User may edit</strong> and <strong>Menus whose items the User may edit</strong> (the menu items, not the menu's properties)."
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-user-rights"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-user-assistants\">Assistants</h3><p><strong>May use assistants</strong> decides whether the person can ask the site's assistants: in the panel, in the Page Design Studio, in the Artifact Canvas and in the Workspace. It is on for a new account and stands apart from the role, so you can switch it off for an Administrator too. With it off, the assistant's buttons are not drawn for that person. Flows that use an assistant on their own keep working. The same switch is listed person by person in <strong>Site Settings › Assistants and agents</strong> (see <a href=\"/site-settings#assistants-and-agents-who\">Who works</a>).</p><h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-user-status\">Status (edit only)</h3><p><strong>Account enabled</strong> is the door of the account. A disabled account cannot sign in by any means: not with a password, a passkey, Google or an API key it owns. What the person wrote stays, and switching the account on again brings it all back. Until then their running flows, scheduled messages and connected applications stand still; the question before you save names what is affected. Use it for somebody who is away for months, or while you decide about deleting. You cannot disable your own account or the last enabled Administrator.</p>",
+"ids": [
+"create-edit-user-assistants",
+"create-edit-user-status"
+]
+},
+{
+"op": "part-after",
+"arg": [
+"create-edit-user-contact"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-user-store-credit\">Store credit (edit only)</h3><p>With commerce on, a card at the foot shows the customer's store credit balance. Enter an <strong>Amount</strong>, a last day if it should run out, and a <strong>Reason</strong>, then click <strong>Issue Credit</strong>. The customer sees the reason on their account page and can spend the credit at checkout when signed in. See <a href=\"/commerce#gift-cards-store-credit\">Store credit</a>.</p>",
+"ids": [
+"create-edit-user-store-credit"
+]
+}
+]
+}
