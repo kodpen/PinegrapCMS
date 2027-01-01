@@ -77,7 +77,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             }
 
             $_SESSION['pg_privacy_request_draft'] = $requests_draft;
-        } elseif (($requests_action === 'send') && !pg_privacy_request_people_same((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+        } elseif (($requests_action === 'send') && !pg_privacy_request_people_same((int) $requests_request['id'], pg_privacy_people_input($_POST), pg_privacy_erase_left_of_request((int) $requests_request['id']) !== null)) {
             // The ticks were changed after the records were shown: those of
             // the people ticked now are shown first.
             pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST));
