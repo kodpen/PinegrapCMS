@@ -70,6 +70,7 @@ function test_install_cli_read_fills_the_form_fields()
 		'starter' => 'english_default',
 		'language' => 'en',
 		'hostname' => 'localhost',
+		'scheme' => '',
 		'path' => '/',
 		'server_software' => '',
 	), $read['settings']);
@@ -112,7 +113,7 @@ function test_install_writes_the_site_path()
 {
 	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains('db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain), (string) $_SERVER[\'HTTP_HOST\'], (string) PATH))', $installer, 'scheme, hostname and path in one update');
+	pg_assert_contains('db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme($install_scheme, $install_plain), (string) $_SERVER[\'HTTP_HOST\'], (string) PATH))', $installer, 'scheme, hostname and path in one update');
 }
 
 // A data/config.php that names the database fills in the database variables that are not set;
@@ -414,7 +415,7 @@ function test_install_cli_usage_lists_every_variable()
 		pg_assert_contains('  ' . $name . ' ', $usage, $name);
 	}
 
-	pg_assert_same(16, count(install_cli_variables()), 'variables');
+	pg_assert_same(17, count(install_cli_variables()), 'variables');
 
 	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE') as $name) {
 		pg_assert_true(isset(install_cli_variables()[$name]), $name);
@@ -525,13 +526,95 @@ function test_install_cli_read_refuses_a_starter_with_a_design()
 	pg_assert_same(array(), install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => 'later', 'PG_INSTALL_STARTER' => ''), array(), array('english_default' => 'en'))['problems'], 'an empty one is not set');
 }
 
-// The install service of the compose file hands every variable of the new path to the installer.
+// The install service of the compose file hands the optional variables to the installer.
 function test_install_cli_docker_passes_the_variables()
 {
 	$compose = (string) file_get_contents(dirname(PG_FUNCTIONS_DIR) . '/docker/docker-compose.yml');
 
-	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE') as $name) {
+	foreach (array('PG_INSTALL_DESIGN', 'PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE', 'PG_INSTALL_SCHEME') as $name) {
 		pg_assert_contains('      ' . $name . ': ${' . $name . ':-}' . "\n", str_replace("\r", '', $compose), $name);
 		pg_assert_contains('#   ' . $name . ' ', $compose, $name . ' in the header');
 	}
+}
+
+// PG_INSTALL_SCHEME says that the site is on https. Not set, nothing is said and the installer
+// records what it always did.
+function test_install_cli_read_scheme()
+{
+	$read = function ($set) {
+		return install_cli_read($set + install_cli_test_env(), array(), install_cli_test_starters());
+	};
+
+	foreach (array(array(), array('PG_INSTALL_SCHEME' => '')) as $unset) {
+		pg_assert_same('', $read($unset)['settings']['scheme'], 'not set');
+		pg_assert_same(array(), $read($unset)['problems']);
+		pg_assert_same(array(), $read($unset)['notes']);
+	}
+
+	$https = $read(array('PG_INSTALL_SCHEME' => 'HTTPS', 'PG_INSTALL_HOSTNAME' => 'example.com'));
+	pg_assert_same(array(), $https['problems']);
+	pg_assert_same('https://', $https['settings']['scheme']);
+	pg_assert_same('example.com', $https['settings']['hostname']);
+	pg_assert_same(1, count($https['notes']), 'the redirect that is not switched on is said');
+
+	// The note and the usage text both say what https asks for, what the line does and the way back.
+	foreach (array($https['notes'][0], install_cli_variables()['PG_INSTALL_SCHEME']) as $text) {
+		foreach (array('cannot be signed in to until', 'REQUIRE_SECURE_MODE', 'take it out once the certificate works', 'url_scheme', 'set to http://') as $part) {
+			pg_assert_contains($part, $text);
+		}
+	}
+
+	$http = $read(array('PG_INSTALL_SCHEME' => 'http'));
+	pg_assert_same('http://', $http['settings']['scheme']);
+	pg_assert_same(array(), $http['problems'], 'http needs no host name');
+	pg_assert_same(array(), $http['notes']);
+
+	foreach (array('https://', 'ftp', 'on') as $wrong) {
+		pg_assert_same(array('PG_INSTALL_SCHEME must be http or https.'), $read(array('PG_INSTALL_SCHEME' => $wrong))['problems'], $wrong);
+	}
+
+	pg_assert_same(1, count($read(array('PG_INSTALL_SCHEME' => 'https'))['problems']), 'https without a host name');
+}
+
+// The scheme's own port is not part of the address a browser sends; the other scheme's is a
+// contradiction.
+function test_install_cli_read_scheme_and_port()
+{
+	$read = function ($scheme, $hostname) {
+		return install_cli_read(array('PG_INSTALL_SCHEME' => $scheme, 'PG_INSTALL_HOSTNAME' => $hostname) + install_cli_test_env(), array(), install_cli_test_starters());
+	};
+
+	foreach (array(
+		array('https', 'example.com:443', 'example.com'),
+		array('http', 'example.com:80', 'example.com'),
+		array('https', 'example.com:8443', 'example.com:8443'),
+		array('http', 'localhost:8080', 'localhost:8080'),
+		array('https', '[2001:db8::1]:443', '[2001:db8::1]'),
+		array('https', '[2001:db8::443]', '[2001:db8::443]'),
+		array('', 'example.com:443', 'example.com:443'),
+	) as $case) {
+		$found = $read($case[0], $case[1]);
+		pg_assert_same(array(), $found['problems'], implode(' ', $case));
+		pg_assert_same($case[2], $found['settings']['hostname'], implode(' ', $case));
+	}
+
+	pg_assert_same(1, count($read('https', 'example.com:80')['problems']), 'https on port 80');
+	pg_assert_same(1, count($read('http', 'example.com:443')['problems']), 'http on port 443');
+}
+
+// https alone must not send every plain request to an address whose certificate may not be there
+// yet: data/config.php says so, and still runs.
+function test_install_cli_config_keeps_http_open()
+{
+	$content = install_cli_config_content("<?php\ndefine('DB_HOST', 'db');\n?>", 'https://');
+
+	pg_assert_contains("define('REQUIRE_SECURE_MODE', false);", $content);
+	pg_assert_true(strpos($content, 'REQUIRE_SECURE_MODE') < strrpos($content, '?>'), 'before the closing tag');
+	pg_assert_same("<?php\n?>", install_cli_config_content("<?php\n?>", 'http://'));
+	pg_assert_same("<?php\n?>", install_cli_config_content("<?php\n?>", ''), 'not set');
+
+	// Not set, the installer keeps the scheme of the request and of the loaded site.
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	pg_assert_contains("(\$install_cli_settings['scheme'] !== '')) ? \$install_cli_settings['scheme'] : db_value(\"SELECT url_scheme FROM config\")", $installer);
+	pg_assert_contains("if (\$install_cli_settings['scheme'] !== '') {", $installer);
 }
