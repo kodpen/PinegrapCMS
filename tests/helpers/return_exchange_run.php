@@ -291,6 +291,7 @@ $out['names'] = array(pg_return_exchange_names(array(2, 9, 0, 777)), pg_return_e
 db::$con->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT)');
 db::$con->exec("INSERT INTO order_items VALUES (11, 8, 1, 'S', 'Small')");
 db::$con->exec('CREATE TABLE order_return_items (id INT, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT, fit_quantity INT, fit_location_id INT, unsent_quantity INT)');
+db::$con->exec('CREATE TABLE order_returns (id INT, refunded_at INT)');
 db::$con->exec('INSERT INTO order_return_items VALUES (1, 4, 11, 1, NULL, 2, NULL, NULL, NULL)');
 $kept = pg_return_items_of(array(4))[4][0];
 $out['kept_wish'] = array($kept['exchange_product_id'], $kept['exchange'], pg_return_pieces_told($kept));

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
 
 /**
  * How many units of a returned line had not left the shop. A return names
@@ -33,9 +34,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * @param array $others   the line's other returns that count before it
  *                        (pg_return_unsent_names_sent()): returned (their
  *                        units), unsent (those of them that had not left)
+ * @param bool  $never_left staff said that the units never left
+ *                        (return_never_left.php): as many as still wait to
+ *                        be sent, even while sent ones are with the buyer
  * @return int|null null when nobody knows what was sent
  */
-function pg_return_unsent_units(array $line, $quantity, array $others)
+function pg_return_unsent_units(array $line, $quantity, array $others, $never_left = false)
 {
     if (empty($line['known'])) {
         return null;
@@ -46,7 +50,10 @@ function pg_return_unsent_units(array $line, $quantity, array $others)
     $with_buyer = max(0, $sent - max(0, (int) ($others['returned'] ?? 0) - $unsent));
     $quantity = max(0, (int) $quantity);
 
-    return min($quantity - min($quantity, $with_buyer), max(0, (int) $line['ordered'] - $sent - $unsent));
+    $here = max(0, (int) $line['ordered'] - $sent - $unsent);
+    $units = min($quantity - min($quantity, $with_buyer), $here);
+
+    return $never_left ? max($units, min($quantity, $here, max(0, (int) $line['to_send']))) : $units;
 }
 
 /**
@@ -100,13 +107,13 @@ function pg_return_unsent_count(array $return)
         if (pg_return_unsent_names_sent($row, isset($waived[(int) $row['id']]), $received)) {
             $id = (int) $row['order_item_id'];
             $others[$id]['returned'] = ($others[$id]['returned'] ?? 0) + (int) $row['quantity'];
-            $others[$id]['unsent'] = ($others[$id]['unsent'] ?? 0) + (((int) $row['refunded_at'] > 0) ? (int) $row['unsent_quantity'] : 0);
+            $others[$id]['unsent'] = ($others[$id]['unsent'] ?? 0) + (int) $row['unsent_quantity'];
         }
     }
 
     foreach ($items as $item) {
         $id = (int) $item['order_item_id'];
-        $out[$id] = pg_return_unsent_units($lines[$id] ?? array(), $item['quantity'], $others[$id] ?? array());
+        $out[$id] = pg_return_unsent_units($lines[$id] ?? array(), $item['quantity'], $others[$id] ?? array(), !empty($item['never_left']));
     }
 
     return $out;
@@ -132,15 +139,17 @@ function pg_return_unsent_keep($return_id, array $units)
 
 /**
  * Takes the figures off a return whose refund did not go out: it is counted
- * again when its money does go back.
+ * again when its money does go back. What staff said of its units before the
+ * refund stands again.
  *
- * @param int $return_id
+ * @param int   $return_id
+ * @param int[] $never_left pg_return_never_left_lines() before the refund
  * @return void
  */
-function pg_return_unsent_clear($return_id)
+function pg_return_unsent_clear($return_id, array $never_left = array())
 {
     if (pg_return_unsent_ready()) {
-        db("UPDATE order_return_items SET unsent_quantity = NULL WHERE return_id = '" . (int) $return_id . "'");
+        db("UPDATE order_return_items SET unsent_quantity = " . ($never_left ? "CASE WHEN order_item_id IN (" . implode(',', array_map('intval', $never_left)) . ") THEN quantity ELSE NULL END" : "NULL") . " WHERE return_id = '" . (int) $return_id . "'");
     }
 }
 

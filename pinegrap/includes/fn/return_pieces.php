@@ -362,7 +362,8 @@ function pg_return_piece_label(array $line, $piece)
  *
  * @param array $line forms, texts, tickets, shared, pieces (the ones that
  *                    come back), exchange and coming (pg_return_items_of()),
- *                    event, kept and kept_whole (pg_return_rows_parts())
+ *                    event, kept and kept_whole (pg_return_rows_parts()),
+ *                    never_left
  * @return string[] plain text
  */
 function pg_return_pieces_told(array $line)
@@ -385,6 +386,10 @@ function pg_return_pieces_told(array $line)
         $last[] = !empty($line['kept_whole'])
             ? lang(array('string' => 'Nothing of it came back. Kept by the buyer: {var:1}', 'vars' => $kept))
             : lang(array('string' => 'Kept by the buyer: {var:1}', 'vars' => $kept));
+    }
+
+    if (!empty($line['never_left'])) {
+        $last[] = lang('Never sent: nothing to send back');
     }
 
     if ((string) ($line['exchange'] ?? '') !== '') {

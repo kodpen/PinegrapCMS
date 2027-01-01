@@ -14,6 +14,9 @@
  * have not left, that has no known date or whose return period has ended is
  * shown with a warning and can still be recorded.
  *
+ * A line sent in part also asks how many of the units never left the shop;
+ * those are recorded as a return of their own (includes/fn/return_never_left.php).
+ *
  * The request is saved by pg_return_staff_record() (includes/fn/returns.php),
  * which writes the audit trail and the activity log; staff then land on the
  * request's own screen (view_return.php) to answer it.
@@ -71,6 +74,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $asked = pg_return_staff_asked($lines, $_POST);
 
+    // Of a line sent in part: the units that never left the shop.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+    $split = pg_return_never_left_split($lines, pg_return_never_left_rooms($order_id, $lines), $asked['quantities'], $_POST);
+    $asked['errors'] += $split['errors'];
+
     if ($asked['errors']) {
         // The box is marked, the sentence stands at the top alone: under a box
         // this narrow it would run to ten lines.
@@ -85,10 +93,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
 
-    $recorded = pg_return_staff_record(
+    $recorded = pg_return_never_left_record(
         $order_id,
         $ship_to_id,
-        $asked['quantities'],
+        $split,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
         array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'parts' => pg_return_later_posted(pg_return_later_typed($lines, $_POST)), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
@@ -110,7 +118,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $liveform->remove_form();
     $liveform_return = new liveform('view_return');
-    $liveform_return->add_notice(h(pg_return_staff_notice($recorded)));
+    $beside = pg_return_never_left_beside_text($recorded);
+    $liveform_return->add_notice(h(trim(pg_return_staff_notice($recorded) . ' ' . ($beside['ok'] ? $beside['text'] : ''))));
+
+    if (!$beside['ok']) {
+        $liveform_return->add_warning(h($beside['text']));
+    }
+
     go(PATH . SOFTWARE_DIRECTORY . '/view_return.php?id=' . (int) $recorded['id']);
 }
 
@@ -260,6 +274,8 @@ if ($order_id <= 0) {
     }
 
     $typed = pg_return_later_typed($delivery['lines'], $fields);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+    $never_left_rooms = pg_return_never_left_rooms($order_id, $delivery['lines']);
 
     foreach (pg_return_exchange_lines($delivery['lines'], $order_id) as $line) {
         $id = (int) $line['id'];
@@ -277,7 +293,8 @@ if ($order_id <= 0) {
         $output_lines .= '
                                 <tr' . (($output_exchange !== '') ? ' style="border-color:transparent"' : '') . '>
                                     <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
-                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . pg_return_later_form_html($line, $typed[$id] ?? array(), array($liveform, 'check_field_error')) . '</td>
+                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . pg_return_later_form_html($line, $typed[$id] ?? array(), array($liveform, 'check_field_error'))
+                                        . pg_return_never_left_form_html($line, $never_left_rooms[$id] ?? array(), array($liveform, 'get_field_value'), array($liveform, 'check_field_error')) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>')
                                         . (!empty($line['withdrawn']) ? '<div class="small fg-secondary text-wrap">' . h(lang('Already withdrawn')) . '</div>' : '') . '</td>

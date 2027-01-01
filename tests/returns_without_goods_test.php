@@ -269,6 +269,11 @@ function test_returns_without_goods_units_that_never_left()
 	}
 
 	pg_assert_same(array(array($counted), array(null, null)), $run['refused']);
+	pg_assert_same(array('2', null), $run['said_refused'], 'what staff said before stands again');
+	pg_assert_same(array('2', null), $run['said_not_paid'], 'also where the answer came later');
+	pg_assert_same(array('1', null), $run['said_paid'], 'the refund has the last word');
+	pg_assert_same(array('never_left', 'approved', true, array('2'), true), $run['said_moves'], 'nothing can be sent back, and the mail says why');
+	pg_assert_same(array(null), $run['said_received'], 'goods that are here had left');
 	pg_assert_same(array(array(), array('2')), $run['freed_paid'], 'its goods were settled by the first refund');
 	pg_assert_same(array(array(), array('2')), $run['freed_not_paid']);
 }
