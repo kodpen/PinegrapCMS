@@ -85,3 +85,26 @@ function test_building_machines_dealer_order_line_price_in_one_piece()
 
 	pg_assert_same(1, preg_match('/\.pg-line-amount \{\s*grid-column: 2 \/ -1;\s*grid-row: 2;/', substr($narrow, 0, 900)));
 }
+
+// A goal of a year's sales of 18 billion was refused by the box, and dropped
+// by the save without a word.
+function test_building_machines_dealer_goal_of_billions()
+{
+	if (!defined('PG_DASHBOARD_V2')) {
+		define('PG_DASHBOARD_V2', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/personal.php');
+
+	$goal = array('name' => 'Ciro', 'metric' => 'revenue', 'target' => '18000000000', 'span' => 'year');
+	$kept = pg_dashboard_v2_goals_clean(array($goal), array('revenue'));
+	pg_assert_same(18000000000, $kept[0]['target'] ?? null);
+
+	$goal['target'] = PG_DASHBOARD_V2_GOAL_MAX + 1;
+	pg_assert_same(array(), pg_dashboard_v2_goals_clean(array($goal), array('revenue')), 'above the top');
+
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_personal.js');
+	pg_assert_contains('target.max = "' . PG_DASHBOARD_V2_GOAL_MAX . '";', $script, 'the box takes what the save takes');
+	$move = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/base_move_settings.php');
+	pg_assert_contains("define('PG_BASE_MOVE_GOAL_MAX', " . PG_DASHBOARD_V2_GOAL_MAX . ');', $move, 'so does a move of the base currency');
+}
