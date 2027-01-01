@@ -3074,7 +3074,7 @@
     "Order items": "Articles de la commande",
     "Order line": "Ligne de commande",
     "Order lines": "Lignes de commande",
-    "Order lines that wait for this product and now carry the new pre-order day: {var:1}.": "Lignes de commande qui attendent ce produit et portent désormais le nouveau jour de la précommande : {var:1}.",
+    "Order lines that wait for this product and now carry the new pre-order day: {var:1}.": "Lignes de commande qui attendent ce produit et portent désormais le nouveau jour de la précommande\\u00A0: {var:1}.",
     "Order more of {{record_title}}": "Commander davantage de {{record_title}}",
     "Order more of {{record_title}}?": "Commander davantage de {{record_title}} ?",
     "Order not checked out": "Commande non validée",
