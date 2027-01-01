@@ -63,7 +63,7 @@ function db_item($query) {
 		return ($site['legacy'] !== false && strpos($query, "'" . $site['legacy'] . "'") !== false) ? array('page_id' => 9) : null;
 	}
 	if (strpos($query, 'page_folder, page_style') !== false) {
-		return array('page_folder' => 3, 'page_style' => 2);
+		return array('page_folder' => 3, 'page_style' => 2, 'page_type' => 'standard');
 	}
 	$rows = db_items($query);
 	return $rows ? $rows[0] : null;

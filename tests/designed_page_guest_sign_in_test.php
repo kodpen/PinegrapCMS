@@ -51,6 +51,8 @@ function pg_sw_page_is_visual($id) { global $in; return $in['visual']; }
 function pg_multi_page_design_ready() { return true; }
 function db_value($q) { return 0; }
 function _pg_sw_open_widget_page_name($type, $style = 0, &$found = 0) { global $in; return $in['designed']; }
+function _pg_sw_open_classic_page($type, $style = 0) { global $in; return ($in['entrance'] === null) ? null : array('page_id' => 7, 'page_name' => $in['entrance']); }
+function _pg_sw_page_is_converted($id, $type) { return false; }
 function _pg_sw_page_base() { return '/'; }
 $cut = function ($file, $name) use ($dir) {
 	$source = str_replace("\r", '', file_get_contents($dir . '/' . $file));
