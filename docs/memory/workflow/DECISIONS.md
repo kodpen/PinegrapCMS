@@ -2138,6 +2138,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-94.md: How did the architect settle it? (architect, 2026-12-24)
 - decisions-made-workspace-95.md: What does a row moved up or down do on the Timeline? (owner, 2026-12-28, agent channel poll 610, message 11345)
 - decisions-made-workspace-95.md: What was the fault beside it?
+- decisions-made-workspace-96.md: Does an application connected by sign-in draw a canvas? (owner, 2027-01-01, agent channel message 14547)
+- decisions-made-workspace-96.md: What did the architect add? (architect, 2027-01-01, agent channel message 14551)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
@@ -2226,6 +2228,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/claude-plugin-overview.md: The Claude plugin "Pinegrap CMS" as a whole (2026-12-08): what it is, the decisions that bind it, its parts, which memory file holds what, how a skill or a later version is added
 - api/claude-plugin-refusal.md: The directory's refusal of the Claude plugin v1.0.0 (2026-12-09), "Reach that is declared but cannot be reviewed" (DP_TAG_BAN): what it rests on, the manifest warnings, the appeal
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
+- api/connection-draws-canvas.md: An application connected by sign-in (OAuth, MCP) draws and edits canvases and asks polls in the person's name: who may, what it is refused, which tools its list leaves out
 - api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
 - api/event-fields-second-permission.md: Event fields that need a permission beside the event's own (the name in credit.issued, credit.used, credit.expired): the one map, empty when queued and when sent, the flows unchanged

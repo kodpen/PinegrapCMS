@@ -828,6 +828,7 @@
 - decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
 - decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
 - decisions-made-workspace-95.md: Decisions made, workspace part 95 (2026-12-28): on the Board tab's Timeline the rows follow the Board's hand order, and a row moved up or down changes that order or the column
+- decisions-made-workspace-96.md: Decisions made, workspace part 96 (2027-01-01): an application connected by sign-in draws and edits canvases in the person's channels; a poll names the application that really asked
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
