@@ -8,7 +8,7 @@ module: widgets_order_form
 - `order_form.php` (the handler), `get_order_form.php` (classic page), `includes/fn/widgets_order_form.php` (the widget, [[order-form-widget]]), and the helpers they call: `pg_cart_posted_quantity()`, `pg_order_form_posted_quantity()`, `pg_parse_amount()`, `pg_market_cart_*()`, `validate_date()`.
 
 ## What is the number of payments now?
-- `pg_of_payments_check($value, $credit_card, $gateway)` returns the number to store and the error: blank is no limit (0); else 1 to 9 digits, "Number of Payments must be a whole number." otherwise; ClearCommerce 2-999 and First Data 1-99 while the card is a payment method.
+- `pg_of_payments_check($value, $credit_card, $gateway)` returns the number to store and the error: blank is no limit (0); a typed 0 is refused (`storefront-whole-number-boxes.md`); else 1 to 9 digits, "Number of Payments must be a whole number." otherwise; ClearCommerce 2-999 and First Data 1-99 while the card is a payment method.
 - The handler stores that number, never the posted text. Symptom fixed: on any other gateway "3.5", "-2", "abc" or a blank box reached the unsigned `order_items.recurring_number_of_payments` after the line was added; a strict MySQL refused the update and the visitor saw "Query failed." with a line without its schedule in the cart.
 
 ## How is a drop-down donation priced now?

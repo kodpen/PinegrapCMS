@@ -14,6 +14,13 @@ module: ecommerce, widgets_order_form, store_credit_points, store_credit_account
 - A refused number leaves the line the number it had. Before, the classic cart and Express Order wrote the typed text into the number column, and only the two gateways' ranges were asked.
 - A design saved with a number box needs no change: `pg_sw_cart_schedule_control()` sets the type (kind `whole`).
 
+## What does a typed 0 do as the number of payments?
+- It is refused on the order form, the cart and the express order, classic and designed: "Number of Payments may not be 0. Leave it empty for no limit." (architect, 2027-01-01). "00", "0,0" and " 0 " are the same 0.
+- Why: 0 is stored for "no limit", so who typed 0 started payments without an end and was not told.
+- An empty box is still no limit. ClearCommerce and First Data need a number, so a 0 there gets their range ("requires a value from 2-999.") and no advice to leave the box empty.
+- Stored zeros stay. Every screen shows a stored 0 as an empty box, so a line posted back untouched is not refused.
+- The storefront API and the customer's subscription page take no number of payments; they use the product's. In the panel and the key API, 0 on a product stays "until it is cancelled".
+
 ## Who reads the points to convert?
 - `pg_credit_points_posted()`; plain digits pass whole, since a balance can have ten of them. `convert_reward_points.php` marks the field `points` of the `my_account` form.
 - `pg_credit_account_points_box()` gives the box its value and mark, read before the page prints its messages, which clears the form. Both classic layouts (`my_account.php`, `my_account_system.php`) and the designed section draw it.
