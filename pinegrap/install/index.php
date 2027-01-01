@@ -188,7 +188,6 @@ if (isset($_SERVER['HTTPS']) &&
 else {
   $protocol = 'http://';
 }
-define('URL_SCHEME', $protocol);
 
 //if there is no config file, create one.
 if (!file_exists(dirname(__FILE__) . '/../data/config.php')) {
@@ -222,9 +221,18 @@ if ($install_cli == true) {
 
 	}
 
-	install_cli_begin($install_cli_starter_sites);
+	$install_cli_settings = install_cli_begin($install_cli_starter_sites);
+
+	// The command line has no request to take the scheme from: PG_INSTALL_SCHEME names it.
+	if ($install_cli_settings['scheme'] !== '') {
+
+		$protocol = $install_cli_settings['scheme'];
+
+	}
 
 }
+
+define('URL_SCHEME', $protocol);
 
 
 $output_enforcement ='';
@@ -6410,7 +6418,10 @@ else {
 		// run from the command line reads PATH from this column, so an installation
 		// from the command line linked its e-mails to /dev/ until the site was opened. The
 		// baseline leaves the scheme empty, and every redirect then lost its "http://".
-		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
+		// The command line may name the scheme (PG_INSTALL_SCHEME).
+		$install_scheme = (($install_cli == true) && ($install_cli_settings['scheme'] !== '')) ? $install_cli_settings['scheme'] : db_value("SELECT url_scheme FROM config");
+
+		$result = db_q("UPDATE config SET url_scheme = ?, hostname = ?, path = ?", array(pg_install_url_scheme($install_scheme, $install_plain), (string) $_SERVER['HTTP_HOST'], (string) PATH)) or exit(mysqli_error(db::$con));
 
 		// A backup restored on another address: its campaigns waiting to be sent hold the
 		// address they were made on in their stored links.
@@ -6834,6 +6845,12 @@ else {
 
 		// A restore over the site's own file keeps its other settings.
 		$config_data = pg_install_config_content($install_new_site_language, (string) @file_get_contents(CONFIG_FILE_PATH), $config_data, get_defined_constants(true)['user']);
+
+		if ($install_cli == true) {
+
+			$config_data = install_cli_config_content($config_data, $install_cli_settings['scheme']);
+
+		}
 
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,

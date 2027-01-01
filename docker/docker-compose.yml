@@ -63,6 +63,11 @@
 #                              (english_default); not with PG_INSTALL_DESIGN
 #   PG_INSTALL_LANGUAGE        en, tr, de, es or fr (the starter site's)
 #   PG_INSTALL_HOSTNAME        the site's address (localhost:PG_HTTP_PORT)
+#   PG_INSTALL_SCHEME          http or https (http). The web container speaks
+#                              http: https is for a proxy in front of it that
+#                              holds the certificate, at the address
+#                              PG_INSTALL_HOSTNAME then has to name. The control
+#                              panel cannot be signed in to until it works
 #
 # @author      Erdal Güral (Kodpen)
 # @link        https://kodpen.com
@@ -159,6 +164,7 @@ services:
       PG_INSTALL_STARTER: ${PG_INSTALL_STARTER:-}
       PG_INSTALL_LANGUAGE: ${PG_INSTALL_LANGUAGE:-}
       PG_INSTALL_HOSTNAME: ${PG_INSTALL_HOSTNAME:-}
+      PG_INSTALL_SCHEME: ${PG_INSTALL_SCHEME:-}
     depends_on:
       db:
         condition: service_healthy
