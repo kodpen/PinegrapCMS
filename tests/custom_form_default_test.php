@@ -367,3 +367,14 @@ function test_custom_form_default_save_after_a_field_was_kept()
 	$sql = $written("Mail: ^^email^^", "Mail: ^^email^^\nDesk: ^^desk^^");
 	pg_assert_true(strpos($sql, '_email_body') === false, 'lists the operator changed are kept');
 }
+
+// A page of the visual editor has no edit mode (get_page.php), so nobody can
+// fill a staff-only field on it: the editor sends staff to the submission.
+function test_custom_form_default_staff_field_is_filled_in_the_panel()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('A page built in the visual editor has no edit mode', $page);
+	pg_assert_contains('Staff see and fill this on the submission in the panel', $editor);
+	pg_assert_same(false, strpos($editor, 'Staff who open the page in edit mode'), 'no advice that leads nowhere');
+}
