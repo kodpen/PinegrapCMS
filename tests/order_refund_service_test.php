@@ -72,6 +72,7 @@ function pg_payment_refund_locks_release($names) { $GLOBALS['sql'][] = 'released
 function pg_order_refund_moved_error($was, $order) { return ((int) $was === (int) $order['refunded_amount']) ? '' : 'moved'; }
 function pg_order_refunded_add_expr($cents) { return 'COALESCE(refunded_amount, 0) + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
+function pg_order_money_step($id) { return 1; }
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_money($order, $cents) { return '$' . number_format($cents / 100, 2); }
 function pg_event_tickets_return_refunded($id, $lines) { return 0; }

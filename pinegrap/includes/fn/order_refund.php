@@ -319,7 +319,9 @@ function pg_order_refund_remaining(array $order)
  *               service gave no clear answer: it may have sent the money, and
  *               nothing is booked until the attempt is settled), attempt (the
  *               row the refund was written down as), reference (the service's),
- *               refunded_total (after this refund) and stock_put_back (units;
+ *               asked (minor units sent to the service, above cents where
+ *               it gave back less), refunded_total (after this refund) and
+ *               stock_put_back (units;
  *               those of a refund that cancels the order are in the
  *               cancellation's answer); a refusal by the
  *               service has the code 'refused' or 'unclear'
@@ -407,6 +409,15 @@ function pg_order_refund_send_locked(array $plan, array $ask, $log_user)
         }
 
         return array('ok' => false, 'code' => $answer['unclear'] ? 'unclear' : 'refused', 'unclear' => (bool) $answer['unclear'], 'error' => (string) $answer['error']) + $plan;
+    }
+
+    // The money that went back is what is booked and told; the rest of what
+    // was asked for stays refundable, as with lines whose sum was lowered.
+    $plan['asked'] = (int) $plan['cents'];
+    $plan['cents'] = pg_order_refund_given($plan['asked'], $answer['amount'] ?? null, pg_order_money_step($order_id));
+
+    if (is_array($plan['attempt'])) {
+        $plan['attempt'] = pg_refund_attempt_given($plan['attempt'], $plan['cents']);
     }
 
     return pg_order_refund_book($plan, (string) $answer['refund_reference'], array('by' => '', 'user_id' => 0, 'message' => ''), $log_user);
@@ -616,6 +627,12 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
                 ? 'Recorded {var:1} {var:2} as refunded for order #{var:3}: that refund had got no clear answer and the payment service said later that the money went out. Nothing was sent again.'
                 : 'Refunded {var:1} {var:2} for order #{var:3}.'),
         'vars' => array(pg_format_number($done['cents'] / 100, pg_money_decimals($done['cents'] / 100, $currency)), $currency, pg_order_log_number($order)))), $log_user);
+    $short = pg_order_refund_short_text($done);
+
+    if ($short !== '') {
+        log_activity('#' . pg_order_log_number($order) . ': ' . $short, $log_user);
+    }
+
     pg_refund_elsewhere_log(pg_order_log_number($order), $done['elsewhere'], $log_user);
 
     $cancelled = null;

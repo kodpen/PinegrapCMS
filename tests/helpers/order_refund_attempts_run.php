@@ -333,4 +333,16 @@ db("UPDATE gift_cards SET balance = 4000 WHERE id = 3");
 $out['spent']['one'] = array_map('PgRefundRights\\lang', pg_order_refund_cards_spent_texts(5));
 $out['spent']['whole'] = send(array('cents' => 9000));
 
+// The service gives back less than it was asked for.
+shop();
+answered(array('amount' => 180));
+$short = pg_order_refund_send(5, ask($lines));
+$out['short'] = booked($short) + array('row' => last_attempt(), 'cents' => $short['cents'], 'text' => pg_order_refund_short_text($short));
+$out['short_came_back'] = came_back()['refunded'];
+$back = pg_refund_attempt_send_again(1, 9);
+$out['short_again'] = booked($back);
+shop();
+answered(array('amount' => 300));
+$out['not_short'] = pg_order_refund_short_text(pg_order_refund_send(5, ask($lines)));
+
 echo '@@RESULT@@' . json_encode($out);

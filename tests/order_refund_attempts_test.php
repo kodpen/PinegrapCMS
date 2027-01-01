@@ -340,3 +340,28 @@ function test_refund_attempt_and_the_services_message()
 	pg_assert_contains('refund attempt 8', end($said['log']));
 	pg_assert_same($outcome, pg_payment_notify_open_attempt($outcome, null), 'nothing is said of it without one');
 }
+
+function test_refund_attempt_given_back_in_part()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 180, 180, array(180), '180'), array($run['short']['ok'], $run['short']['cents'], $run['short']['refunded'], $run['short']['amounts'], $run['short']['row']['amount']), 'what the service gave back is booked, not what was asked');
+	pg_assert_contains('lines:11=1,12=1,13=1', $run['short']['notes'][0], 'for the lines chosen');
+	pg_assert_contains('can be refunded again', $run['short']['text']);
+	pg_assert_same('', $run['not_short']);
+	pg_assert_same(array(0, 180), array($run['short_came_back'], $run['short_again']['refunded']), 'and it comes back and goes again as that sum');
+}
+
+function test_order_refund_given_sum()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+	$given = function ($said, $step = 1) { return pg_order_refund_given(4330, $said, $step); };
+	pg_assert_same(array(2165, 4329, 4330, 4330), array_map($given, array(2165, 4329, 4330, 9999)));
+	pg_assert_same(array(4330, 4330, 4330), array_map($given, array(null, 0, -5)), 'a service that names no sum gave what was asked');
+	pg_assert_same(array(4330, 4200), array($given(4300, 100), $given(4200, 100)), 'the part of a yen no service counts is no difference');
+}
