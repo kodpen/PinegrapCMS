@@ -8305,6 +8305,7 @@
     "The order has no e-mail address, so the buyer gets no mail: show the proof another way and approve it for them here.": "Siparişte e-posta adresi yok, alıcıya e-posta gitmez: provayı başka bir yolla gösterin ve onayını buradan onun adına kaydedin.",
     "The order has no e-mail address: the buyer is told by text message.": "Siparişte e-posta adresi yok: alıcıya kısa mesajla haber verilir.",
     "The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order's document card.": "Siparişin henüz faturası yok. Faturalandığında bu kalemler için siparişin belge kartından iade faturası kesin.",
+    "The order has no invoice yet. Once it is invoiced, someone who uses the ERP must issue a return invoice for these lines.": "Siparişin henüz faturası yok. Faturalandığında bu kalemlerin iade faturasını ERP'yi kullanan birinin kesmesi gerekir.",
     "The order has no issued invoice to take back.": "Siparişin geri alınacak kesilmiş bir faturası yok.",
     "The order has no number to name the customs invoice.": "Siparişin gümrük faturasına yazılacak numarası yok.",
     "The order has not been cancelled yet.": "Sipariş henüz iptal edilmedi.",

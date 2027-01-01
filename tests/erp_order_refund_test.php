@@ -499,3 +499,26 @@ function test_erp_order_refund_dialog_offers_the_fraction_left_on_a_line()
 	$half = erp_order_refund_order_lines($built['lines'], $items, array(100 => 1.38));
 	pg_assert_same(array('0.62' => 3720), erp_order_refund_line_prices($half[0]), 'less than one piece left');
 }
+
+// The accountant chooses the lines and issues nothing: the window promises
+// the return invoice only to who can save it.
+function test_erp_order_refund_dialog_tells_the_accountant_who_issues()
+{
+	if (!defined('BASE_CURRENCY_SYMBOL')) {
+		define('BASE_CURRENCY_SYMBOL', '$');
+	}
+
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(2, 1000)), 0);
+	$source = pg_test_erp_order_refund_source($order, $items);
+
+	$writer = erp_order_refund_dialog($source, 7, 0, 2000);
+	$reader = erp_order_refund_dialog($source, 7, 0, 2000, '', false, false);
+
+	pg_assert_contains('document card', $writer);
+	pg_assert_contains('someone who uses the ERP must issue a return invoice', $reader);
+	pg_assert_contains('name="refund_qty[100]"', $reader, 'the lines are still chosen');
+	pg_assert_false(strpos($reader, 'document card'));
+
+	$screen = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
+	pg_assert_same(3, substr_count($screen, 'pg_return_erp_hand_off($user)'), 'the window, the refund and the settled attempt ask who issues');
+}
