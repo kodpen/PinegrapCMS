@@ -959,6 +959,8 @@ if ($refund_plan !== null) {
         $output_second = ($fell_short === null) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.', 'vars' => $vars))) . '</p>' : '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The payment service gave back {var:1} of the {var:2} asked for. {var:3} can still be given back to the customer here.', 'vars' => $vars))) . '</div>';
+        $output_second .= ($refund_plan['paid_back'] > 0) ? '
+                    <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} of this order was paid back from its ERP card as well; it is taken off what is left.', 'vars' => array(pg_return_money_text($refund_plan['paid_back'], $refund_plan['order']))))) . '</p>' : '';
     }
 
     // Paid in part: the way to record the rest, when it did arrive.

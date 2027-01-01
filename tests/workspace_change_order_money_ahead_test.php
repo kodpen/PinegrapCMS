@@ -35,7 +35,7 @@ function workspace_change_order_money_ahead_test_run($script)
 	$real = '';
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php';
 
-	foreach (array('pg_order_cancel_paid_back', 'pg_order_cancel_plan_paid_back', 'pg_order_cancel_settle', 'pg_order_cancel_payment_plan', 'pg_order_cancel_plan_kept', 'pg_order_money_kept', 'pg_order_cancel_refund_owed', 'pg_order_cancel_effects',
+	foreach (array('pg_order_refund_left', 'pg_order_cancel_paid_back', 'pg_order_cancel_plan_paid_back', 'pg_order_cancel_settle', 'pg_order_cancel_payment_plan', 'pg_order_cancel_plan_kept', 'pg_order_money_kept', 'pg_order_cancel_refund_owed', 'pg_order_cancel_effects',
 		'pg_payment_provider_cancel_effects', 'pg_order_cancel_parts_lines', 'pg_refund_elsewhere_asks') as $name) {
 		$real .= preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', pg_test_function_source($name)) . "\n";
 	}

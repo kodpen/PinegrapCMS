@@ -6610,7 +6610,9 @@ function pg_return_units_open(array $quantities, array $sold, array $counts)
  *                    paid the order the return was exchanged into), given
  *                    (what a refund of this return gave back already), rest
  *                    (the estimate less the three), second (bool: the
- *                    refund would be the rest of one that gave less), went (what of the
+ *                    refund would be the rest of one that gave less), paid_back (what the
+ *                    order's ERP card paid back, taken off remaining for
+ *                    such a refund alone), went (what of the
  *                    estimate the order screen's refunds by lines gave back
  *                    already), suggested, part (null, or
  *                    for an order paid in part
@@ -6748,13 +6750,26 @@ function pg_return_refund_plan($return)
         }
     }
 
+    // The rest of a refund that gave less: what the order's ERP card paid back
+    // meanwhile is not on the order any more.
+    $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
+    $second = ($given > 0) && !pg_return_exchange_freed($return);
+    $paid_back = 0;
+
+    if ($second) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+        $left = pg_order_refund_left($order, $remaining);
+        $remaining = $left['left'];
+        $paid_back = $left['paid_back'];
+        $driver = ($remaining > 0) ? $driver : '';
+        $definition = ($driver !== '') ? $definition : null;
+    }
+
     // What the order it was exchanged into took of the return's worth, and
     // what an earlier refund of it gave already.
     $exchanged = pg_order_return_paid_now((int) ($return['exchange_order_id'] ?? 0));
-    $given = ((int) ($return['refunded_at'] ?? 0) > 0) ? max(0, (int) ($return['refund_amount'] ?? 0)) : 0;
     $went = ($freed !== null) ? max(0, (int) $estimate - $freed - $given) : $went;
     $rest = max(0, (int) $estimate - $went - $exchanged - $given);
-    $second = ($given > 0) && !pg_return_exchange_freed($return);
 
     if ($second) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
@@ -6796,6 +6811,7 @@ function pg_return_refund_plan($return)
         // What the return is still worth, whatever is left on the order.
         'rest'             => $rest,
         'second'           => $second,
+        'paid_back'        => $paid_back,
         // The form opens on the driver when there is one, which can give
         // back payment money alone.
         'suggested'        => min($rest, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),

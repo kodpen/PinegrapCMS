@@ -10,7 +10,7 @@ module: returns
 - `pg_return_rest_open()` opens it, `pg_return_rest_refusal()` (`return_refund_less.php`) is the one check of the amount, and `pg_return_refund()` walks the road of a return whose exchange order was cancelled (`freed`), marked `second`.
 
 ## How much can it give?
-- What the goods come to less what paid an exchange order and what its refunds gave, at most what is left on the order. Shipping is no part of it.
+- What the goods come to less what paid an exchange order and what its refunds gave, at most what is left on the order less what its ERP card paid back: `pg_order_refund_left()`, which a cancel reads too. Shipping is no part of it.
 - A rest of one or two of the smallest units a line is rounding and opens nothing: the same pieces come to another cent once others of their line went back.
 - Payment and gift card are split as at the first refund. Less given again leaves a rest again.
 
@@ -36,7 +36,7 @@ module: returns
 
 ## What is left?
 - With the ERP off the rest can also go out on View Order as an amount, which names no return: the card still offers it, with an empty box, at most what is left on the order.
-- Its exchange order cancelled after a refund for less: first the part that order had goes back, then, with another refund, the rest; until then the card calls the rest given back on the order screen.
+- Its exchange order cancelled after a refund for less: first the part that order had goes back, then, with another refund, the rest.
 - An invoice written after refunds of one return by hand and as store credit, both with a gift card part, reads the last method alone (`erp_invoice_from_order_locked()`). Read, not tried.
 
 Tests: `tests/returns_without_goods_test.php`, `tests/return_refund_less_test.php`, `tests/erp_order_profit_returns_test.php`. Related: docs/memory/commerce/order-returns-refund-given-less.md, docs/memory/commerce/order-refund-attempts.md

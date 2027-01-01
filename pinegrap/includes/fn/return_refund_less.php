@@ -125,7 +125,7 @@ function pg_return_rest_refusal(array $plan, $amount)
 /**
  * What the payment service still owes of a return's refund: what it was asked
  * for less what it gave, less the refunds since that may have given the rest,
- * those by an amount on the order's screen too. A smaller amount that staff
+ * those by an amount on the order's screen and from its ERP card too. A smaller amount that staff
  * asked for is none.
  *
  * @param array $return a row of order_returns
@@ -153,7 +153,7 @@ function pg_return_fell_short(array $return, array $plan)
     $since = (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds
         WHERE (order_id = '" . (int) $return['order_id'] . "') AND (id > '" . (int) $attempt['order_refund_id'] . "')
             AND ((notes = 'Return request #" . (int) $return['id'] . "') OR ((refund_type = 'refund') AND (COALESCE(notes, '') NOT LIKE '%lines%')))");
-    $owed = min($asked - (int) $attempt['amount'] - $since, pg_return_refund_less_worth($plan));
+    $owed = min($asked - (int) $attempt['amount'] - $since - (int) ($plan['paid_back'] ?? 0), pg_return_refund_less_worth($plan));
 
     return ($owed > 0) ? array('given' => (int) $attempt['amount'], 'asked' => $asked, 'owed' => $owed) : null;
 }
