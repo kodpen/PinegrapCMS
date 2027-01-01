@@ -183,8 +183,7 @@ function pg_privacy_old_lines(array $emails, array $contact_ids, $numbers = null
             continue;
         }
 
-        $before = json_decode((string) $row['before_json'], true);
-        $before = is_array($before) ? $before : array();
+        $before = pg_privacy_old_before($row);
         $lines[] = array(
             'id'         => (int) $row['id'],
             'contact_id' => (int) $row['entity_id'],
@@ -216,6 +215,47 @@ function pg_privacy_old_lines(array $emails, array $contact_ids, $numbers = null
     }
 
     return $lines;
+}
+
+/**
+ * What a line of the trail says a record held before it. Pure.
+ *
+ * @param array $row  before_json
+ * @return array
+ */
+function pg_privacy_old_before(array $row)
+{
+    $before = json_decode((string) $row['before_json'], true);
+
+    return is_array($before) ? $before : array();
+}
+
+/**
+ * The lines of the trail that say which address or numbers some contacts or
+ * accounts had before a change, with the delete lines that part one holder of
+ * a number from the next. By the index on the record.
+ *
+ * @param string $type  contact or user
+ * @param int[]  $ids
+ * @return array  id => list of id, action, at, before (the fields that
+ *                changed as they were), the newest first
+ */
+function pg_privacy_old_changes($type, array $ids)
+{
+    $where = _pg_privacy_export_in('entity_id', _pg_privacy_export_ids($ids));
+    $changes = array();
+
+    if (($where === '') || !pg_audit_ready()) {
+        return $changes;
+    }
+
+    $fields = ($type === 'user') ? "(before_json LIKE '%\"user_email\"%')" : "(before_json LIKE '%\"email_address\"%') OR (before_json LIKE '%phone\"%')";
+
+    foreach ((array) db_items("SELECT id, entity_id, action, created_at, before_json FROM audit_log WHERE (entity_type = '" . (($type === 'user') ? 'user' : 'contact') . "') AND " . $where . " AND ((action = 'delete') OR " . $fields . ") ORDER BY id DESC") as $row) {
+        $changes[(int) $row['entity_id']][] = array('id' => (int) $row['id'], 'action' => (string) $row['action'], 'at' => (int) $row['created_at'], 'before' => array_filter(pg_privacy_old_before($row), 'is_scalar'));
+    }
+
+    return $changes;
 }
 
 /**
