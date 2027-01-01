@@ -57,6 +57,8 @@ require_once($root . '/includes/fn/application_repeats.php');
 require_once($root . '/includes/fn/person_marks.php');
 \pg_sms_site_country('DE');
 
+$declared = array();
+
 foreach (array(
 	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_named_orders_where', 'pg_privacy_erase_order_ids'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
@@ -64,6 +66,8 @@ foreach (array(
 	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_own_forms_asked'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'contact_number_since.php' => null,
 	'contact_account.php' => null,
 	'privacy_number_talks.php' => null,
@@ -90,10 +94,14 @@ foreach (array(
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
-			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
+			$declared[$name] = str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace ' . __NAMESPACE__ . '; ' . implode("\n", $declared));
 
 /** The entries the tables here stand for. */
 function pg_privacy_erase_tables()
@@ -191,13 +199,15 @@ foreach (array(
 	'CREATE TABLE ws_mail_conversations (id INT, box_id INT DEFAULT 1, customer_email TEXT DEFAULT \'\', customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT, created_at INT)',
 	'CREATE TABLE ws_mail_items (id INT, conversation_id INT, direction TEXT, from_name TEXT)',
 	"INSERT INTO contacts (id, first_name, last_name, email_address, mobile_phone) VALUES (20, 'Hasan', 'Ay', 'hasan@example.com', '0171 5000010'), (21, 'Ilke', 'Er', 'ilke@example.com', '0171 5000011'), (22, 'Jale', 'Un', 'jale@example.com', '0171 5000012'),
-		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014')",
+		(23, 'Kaan', 'Su', 'kaan@example.com', '0171 5000013'), (24, 'Lale', 'Oz', 'lale@example.com', '0171 5000014'), (25, 'Mert', 'Oz', 'mert@example.com', '0171 5000014'),
+		(26, 'Nihal', 'Er', 'nihal@example.com', '0171 5000015')",
 	"INSERT INTO ws_mail_conversations (id, customer_name, customer_phone, contact_id, user_id, created_at) VALUES (801, 'Ayla', '491715000010', 1, 0, 300), (802, 'Haso', '491715000010', 20, 0, 300), (803, 'HASAN ay', '491715000010', 0, 0, 300), (804, 'Zeki', '491715000010', 99, 0, 300),
 		(805, '', '491715000010', 0, 9, 300), (806, 'Eski', '491715000010', 3, 0, 450), (807, 'Cem', '491715000010', 3, 0, 700),
 		(811, 'Ilk', '491715000011', 21, 0, 300), (812, 'ILK', '491715000011', 0, 0, 300), (813, 'Baska Biri', '491715000011', 0, 0, 300), (814, 'ilk abla', '491715000011', 0, 0, 300), (815, 'Ilk abla', '491719999998', 21, 0, 300),
 		(821, '', '491715000012', 0, 0, 300), (822, 'Jale Un', '491715000012', 0, 0, 300),
 		(831, 'Kaan', '491715000013', 23, 0, 300), (832, 'Kaan', '491715000013', 23, 0, 300), (833, 'Kaan', '491715000013', 23, 0, 300), (834, 'Ayla', '491715000013', 1, 0, 300),
-		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300)",
+		(841, '', '491715000014', 24, 0, 300), (842, '', '491715000014', 25, 0, 300), (843, '', '491715000014', 0, 0, 300), (844, 'Zeki', '491715000014', 99, 0, 300),
+		(851, 'NIHAL er', '491715000015', 99, 0, 300), (852, '', '491715000015', 99, 0, 300), (853, 'Nihos', '491715000015', 3, 0, 450), (854, 'nihos', '491719999997', 26, 0, 300)",
 	"INSERT INTO ws_mail_items VALUES (1, 831, 'in', 'Kaan'), (2, 831, 'in', 'Ali V'), (3, 832, 'in', 'Kaan'), (4, 832, 'out', 'Staff'), (5, 833, 'in', 'Kaan'), (6, 833, 'in', 'kaan  SU'), (7, 833, 'in', 'Kaptan'), (8, 834, 'in', 'Ayla'), (9, 834, 'in', 'Ali V')",
 	"INSERT INTO whatsapp_inbox VALUES (640, 300, '491715000013', 'Kaptan', 23), (641, 300, '491715000013', 'Kaan', 23)",
 	"INSERT INTO record_revisions VALUES (1, 101, '{\"201\":[\"Line@example.com\"]}'), (2, 102, '{\"201\":[\"line@example.com\"],\"202\":[\"line@example.com\"]}'), (3, 103, '{\"202\":[\"line@example.com\"]}')",
@@ -308,7 +318,7 @@ function of_talks(array $input)
 	);
 }
 
-foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24) as $who => $id) {
+foreach (array('hasan' => 20, 'ilke' => 21, 'jale' => 22, 'kaan' => 23, 'lale' => 24, 'nihal' => 26) as $who => $id) {
 	$got['talks'][$who] = of_talks(array('contact_id' => $id));
 	$got['talks'][$who . '_ticked'] = of_talks(array('contact_id' => $id, 'number_only' => true));
 }

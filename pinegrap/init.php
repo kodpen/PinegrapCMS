@@ -1207,6 +1207,8 @@ if (ECOMMERCE == true) {
         if (!$order or $order['status'] != 'incomplete') {
             if ($order) {
                 pg_cart_quote_visit_ordered((int) $order['id']);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_sent_again.php');
+                pg_order_paid_while_away($order);
             }
 
             unset($_SESSION['ecommerce']['order_id']);

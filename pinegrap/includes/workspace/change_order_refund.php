@@ -76,7 +76,7 @@ function ws_order_refund_plan($order, $facts, $values)
 function ws_order_refund_ask($viewer, $order, $values)
 {
     $user = array('id' => (int) ($viewer['id'] ?? 0), 'role' => (int) ($viewer['role'] ?? 3), 'manage_erp' => !empty($viewer['erp']));
-    $source = pg_order_refund_source((int) $order['id'], $user);
+    $source = pg_order_refund_lines_needed($user) ? pg_order_refund_source((int) $order['id'], $user) : null;
     $lines = array();
 
     foreach (is_array($source) ? $source['lines'] : array() as $line) {
@@ -139,7 +139,7 @@ function ws_order_refund_facts($viewer, $order, $values)
  * @param array $read   ws_order_money_read() of "refund"
  * @return string plain text, '' when nothing would be sent
  */
-function ws_order_refund_warning($viewer, $read)
+function ws_order_refund_warning($viewer, $read, $values)
 {
     if ($read['run'] === '') {
         return '';
@@ -150,7 +150,7 @@ function ws_order_refund_warning($viewer, $read)
 
     if ($read['facts']['whole']) {
         $texts[] = lang('The full amount goes back, so the order is cancelled too.');
-        $texts[] = ws_order_booking_warning($viewer, $id);
+        $texts[] = ws_order_booking_warning($viewer, $id, $values);
     } elseif (!$read['facts']['by_lines']) {
         $texts[] = pg_order_refund_amount_text($id);
     }

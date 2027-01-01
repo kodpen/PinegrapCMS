@@ -64,8 +64,8 @@ function test_order_restore_said_products_once()
 	);
 
 	pg_assert_same(array(
-		array('product_id' => 4, 'label' => 'Lamp <5 W', 'asked' => 3, 'had' => 1, 'closed' => ''),
-		array('product_id' => 5, 'label' => 'SKU-4', 'asked' => 2, 'had' => 0, 'closed' => ''),
+		array('product_id' => 4, 'name' => 'Lamp <5 W', 'label' => 'Lamp <5 W', 'asked' => 3, 'had' => 1, 'closed' => ''),
+		array('product_id' => 5, 'name' => 'SKU-4', 'label' => 'SKU-4', 'asked' => 2, 'had' => 0, 'closed' => ''),
 	), pg_order_stock_restore_products($rows, array(4 => 1)));
 
 	pg_assert_same('Lamp <5 W (Depot)', pg_order_stock_restore_products(array($row), array(), 'Depot')[0]['label'], 'the location the figure is of');
@@ -113,6 +113,7 @@ function test_order_restore_said_list()
 	pg_assert_same(array('stock' => array('product' => 0), 'places' => array('calendar_event' => 3), 'booking' => array('booking' => 9), 'subscription' => array('subscription' => 0), 'preorder' => array('product' => 0), 'key_code' => array(), 'withdrawal' => array(), 'mail' => array()), array_column($seen['all'], 'names', 'kind'), 'the records each names');
 	pg_assert_same(array('calendar_event' => 0), $seen['two events'][0]['names'], 'two events: none in particular');
 	pg_assert_same('Lamp: 3 asked, 1 in stock now.', $seen['question'][0]['text']);
+	pg_assert_same(array('erp_money' => array('receipt' => 0), 'erp_invoice' => array('invoice' => 0)), array_column($seen['erp'], 'names', 'kind'), 'what the ERP already took back, read by who reads its receipts and invoices');
 	pg_assert_same($booking . ' <a href="edit_booking.php?id=9">Open the booking</a>', $seen['opens'][0]['html'], 'who may open it gets the link');
 	pg_assert_same($booking, $seen['opens not'][0]['html'], 'nobody else');
 }
@@ -145,7 +146,7 @@ function test_order_restore_said_stock_found()
 	}
 
 	foreach ($stories as $name => $story) {
-		$row = array(array('product_id' => 1, 'label' => 'Lamp', 'asked' => $story[1], 'had' => $story[2], 'closed' => ''));
+		$row = array(array('product_id' => 1, 'name' => 'Lamp', 'label' => 'Lamp', 'asked' => $story[1], 'had' => $story[2], 'closed' => ''));
 		pg_assert_same($row, $seen[$name]['preview'], $name . ': the question');
 		pg_assert_same($row, $seen[$name]['restored']['products'], $name . ': the restore');
 	}

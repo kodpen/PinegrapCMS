@@ -273,3 +273,9 @@ function test_ad_conversions_ga4_lead_and_counter_sale()
 	pg_assert_same(125.5, $body['events'][0]['params']['value'], 'the amount goes');
 }
 
+// The purchase's value is the order's total, which the gift cards' part is
+// not in: sent as a refund, it took more off the order than it was sent with.
+function test_ad_conversions_ga4_refunds_sql_leaves_the_gift_card_part_out()
+{
+	pg_assert_contains("r.refund_type <> 'return_gift_card'", pg_ad_conversion_ga4_refunds_sql(), 'only payment money is a refund of the purchase');
+}

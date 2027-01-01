@@ -277,6 +277,7 @@ function erp_audit_closed_sentence_keys()
         'Order (#{var:1}) was paid, but its receipt could not be written automatically: {var:2}' => 'receipt',
         'Order (#{var:1}) was paid: receipt #{var:2} was written into {var:3} automatically.' => 'receipt',
         'Receipt #{var:1} could not be tied to the invoice of its order: {var:2}' => 'receipt',
+        'The money of the returned invoice ({var:1}) could not be moved to the order\'s new invoice: {var:2}' => 'receipt',
     );
 }
 

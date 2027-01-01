@@ -32,7 +32,8 @@ define('BASE_CURRENCY_CODE', 'USD');
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $address = 'ship_to_name TEXT, salutation TEXT, first_name TEXT, last_name TEXT, company TEXT, address_1 TEXT, address_2 TEXT, city TEXT, state TEXT, zip_code TEXT, country TEXT, phone_number TEXT';
-$pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, selection_type TEXT)");
+$pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_description TEXT, selection_type TEXT, grant_private_access INTEGER, private_folder INTEGER, private_days INTEGER, membership_renewal INTEGER)");
+$pdo->exec("CREATE TABLE folder (folder_id INTEGER PRIMARY KEY, folder_parent INTEGER, folder_access_control_type TEXT)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_name TEXT, recurring_start_date TEXT, recurring_number_of_payments INTEGER, product_title TEXT NOT NULL DEFAULT '', product_id INTEGER, quantity INTEGER)");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, shipping_method_id INTEGER, district TEXT, " . $address . ")");
 $pdo->exec("CREATE TABLE address_book (id INTEGER PRIMARY KEY, user INTEGER, " . $address . ")");
@@ -40,7 +41,7 @@ $pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER,
 	amount INTEGER, currency TEXT, next_charge_at INTEGER, retry_count INTEGER, card_last4 TEXT, created_at INTEGER, cancelled_at INTEGER, ended_at INTEGER, address_book_id INTEGER, quantity INTEGER, line_answers TEXT)");
 $pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, amount INTEGER, detail TEXT, created_at INTEGER)");
 $pdo->exec("CREATE INDEX idx_subscription ON subscription_events (subscription_id, id)");
-$pdo->exec("INSERT INTO products VALUES (44, 'BOX', 'Coffee box', 'checkbox')");
+$pdo->exec("INSERT INTO products VALUES (44, 'BOX', 'Coffee box', 'checkbox', 0, 0, 0, 0)");
 $pdo->exec("INSERT INTO address_book (id, user, first_name, address_1, city) VALUES (5, 3, 'Ada', 'Chosen Street 1', 'Izmir'), (6, 4, 'Eve', 'Foreign Street 1', 'Izmir')");
 
 $queries = 0;

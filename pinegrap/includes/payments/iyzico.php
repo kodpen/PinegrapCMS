@@ -3596,6 +3596,12 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
         return $refusal;
     }
 
+    // Half an answer: a payment without its number could be neither found nor
+    // given back. iyzico is asked by the conversation id.
+    if ($payment_id === '') {
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'unreadable answer')));
+    }
+
     if ($paid->getFraudStatus() === -1) {
         return array('charge' => 'refused') + pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), array(pg_log_lang(array('string' => 'iyzico rejected the renewal of subscription #{var:1} as fraud (payment {var:2}).', 'vars' => array($id, $payment_id)))));
     }

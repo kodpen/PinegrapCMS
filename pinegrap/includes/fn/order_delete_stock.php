@@ -127,7 +127,16 @@ function pg_order_delete_stock_back($order_id, $put_stock_back = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
 
     $mark = pg_stock_put_back_mark();
-    $done['units'] = (int) pg_order_stock_put_back($order_id, 'cancel', pg_log_lang('The order was deleted.'), ($offer['here'] > 0) ? $offer['sent'] : array());
+
+    // The orders that wait take the units first, this one no more.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+    pg_stock_waiting_leaving($order_id);
+
+    try {
+        $done['units'] = (int) pg_order_stock_put_back($order_id, 'cancel', pg_log_lang('The order was deleted.'), ($offer['here'] > 0) ? $offer['sent'] : array());
+    } finally {
+        pg_stock_waiting_leaving(0);
+    }
 
     // Read now: the notes find the moves by the order's own row.
     if ($done['units'] > 0) {

@@ -379,6 +379,12 @@ function ws_step_result_data($kind, $config, $done)
         $out[$key] = $value;
     }
 
+    // How much of the sentence is the box's own where it also holds what the
+    // write had to say (ws_step_node_values()): no value of the box.
+    if (isset($done['own'])) {
+        $out['told'] = array('own' => mb_strlen(ws_flow_text($done['own'])));
+    }
+
     return $out;
 }
 
@@ -1497,7 +1503,10 @@ function ws_step_node_values($rows)
             }
         }
 
-        $out[(string) $row['node_id']] = ws_step_box_values(ws_flow_result_text($row['result'] ?? ''), $row, $values);
+        // What a change had to say beside itself is for who reads the run.
+        $text = ws_flow_result_text($row['result'] ?? '');
+        $own = $result['data']['told']['own'] ?? null;
+        $out[(string) $row['node_id']] = ws_step_box_values(is_int($own) ? mb_substr($text, 0, $own) : $text, $row, $values);
     }
 
     return $out;

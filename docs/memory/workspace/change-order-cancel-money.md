@@ -7,6 +7,7 @@ module: ecommerce, order_cancel_parts, order_refund_attempts
 ## What is said once a change cancels an order?
 - What became of its payment, in the order screen's own words: "To give back by hand: $81.02. The payment was NOT refunded automatically. …", the gift card and store credit sentences, "The payment has been refunded.", or, after "Refund as store credit", "The money of this order was given as store credit.". Before, the card ended with "Done" and "Applied" though the payment service gave nothing back (#21962).
 - Nothing where nothing was owed: a transfer that never arrived, a free order, one refunded in full before.
+- What a till paid back already (a return refunded from the ERP card before the cancel, `pg_credit_refund_cancel_owed()`) is left out of the sum and named: "$33.00 was paid back already, as the ERP records.". All of it paid back: "Mark the refund as processed on the order's screen." (PR #23985).
 - While a refund attempt has no clear answer, nobody is told to send the money: the sentence names the attempt to settle on the order's screen.
 
 ## Which function says it?

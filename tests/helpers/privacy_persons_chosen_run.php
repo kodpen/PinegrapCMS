@@ -67,9 +67,13 @@ $wanted = array(
 	'privacy_people.php' => null,
 	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'privacy_accounts.php' => null,
 	'person_marks.php' => null,
 );
+
+$declared = array();
 
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
@@ -84,10 +88,14 @@ foreach ($wanted as $file => $names) {
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
-			eval('namespace PgPrivacyPersonsChosen; ' . str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code));
+			$declared[$name] = str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace PgPrivacyPersonsChosen; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 

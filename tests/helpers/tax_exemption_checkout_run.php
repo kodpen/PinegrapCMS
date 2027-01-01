@@ -188,6 +188,13 @@ foreach ($case['steps'] as $step) {
 			pg_checkout_exempt_drawn(50, $step[1]);
 			break;
 
+		case 'preview':
+			// The Order Preview that asks the billing details, drawn.
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+			$answer = pg_checkout_exempt_settle(50);
+			pg_order_preview_billing_exempt(50);
+			break;
+
 		case 'post':
 			$answer = pg_checkout_exempt_posted($step[1], 50);
 			db_q('UPDATE orders SET tax_exempt = ? WHERE id = 50', array($answer));
@@ -195,6 +202,10 @@ foreach ($case['steps'] as $step) {
 
 		case 'goes':
 			db_q('UPDATE ship_tos SET country = ?, state = ? WHERE id = ?', array($step[2], $step[3], $step[1]));
+			break;
+
+		case 'bill':
+			db_q('UPDATE orders SET billing_country = ?, billing_state = ? WHERE id = 50', array($step[1], $step[2]));
 			break;
 
 		case 'settle':

@@ -104,8 +104,8 @@ function test_privacy_left_behind_a_number()
 	pg_assert_same(array(array(21, 22), array(32, 33)), array($got['changed_number_ticked']['sms'], $got['changed_number_ticked']['chats']), 'and takes them with the tick');
 }
 
-// A Workspace conversation of nobody carries the number alone; one of a
-// contact, there or gone, does not make the number shared.
+// A Workspace conversation without a living owner carries the number alone; one
+// of a contact that is there does not make the number shared.
 function test_privacy_left_behind_a_conversation()
 {
 	if (($got = _privacy_left_behind_run()) === null) {
@@ -113,6 +113,7 @@ function test_privacy_left_behind_a_conversation()
 	}
 
 	pg_assert_same(array(array(array('491711234567')), array()), array($got['talk_of_nobody'], $got['talk_of_a_contact']));
+	pg_assert_same($got['talk_of_nobody'], $got['talk_of_the_gone'], 'one whose contact is gone is one of nobody');
 }
 
 function test_privacy_number_two_living_people()

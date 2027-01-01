@@ -885,7 +885,9 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  *                choose and meant (pg_privacy_people_narrow()); with a shared
  *                number also number (pg_privacy_people_with_numbers()); with
  *                records of a contact deleted before also old
- *                (pg_privacy_old_records())
+ *                (pg_privacy_old_records()), those of a merged one among them
+ *                (pg_privacy_merged_rows()); merged_found, whether a merge led
+ *                to records
  */
 function pg_privacy_export_find(array $input)
 {
@@ -937,8 +939,15 @@ function pg_privacy_export_find(array $input)
     // The contacts that had the address and were deleted before: their names
     // count with the others', their records are found by their old numbers.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+    // So are those of a contact it was merged into, which may carry another
+    // name.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
     pg_privacy_address_left(null, array(), true);
     pg_privacy_address_left_by(null, true);
+    $merges = pg_privacy_merged_add($found);
+    $found = array_intersect_key($merges, $found) + array('merged_found' => $merges['merged_found']);
+    $contacts = $found['contacts'] + array_column(array_filter(array_column($merges['merged'], 'row')), null, 'id');
+    $users = $found['users'];
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
 
     foreach (($where !== '') ? (array) db_items("SELECT * FROM contacts WHERE " . $where . " ORDER BY id LIMIT 500") : array() as $row) {
@@ -948,17 +957,20 @@ function pg_privacy_export_find(array $input)
     // A number they have now may have been somebody else's before.
     $live = array_intersect($found['person']['contact_ids'], array_keys($contacts));
     $held = pg_privacy_held_numbers($found['person']['contact_ids'], $live);
-    $lines = pg_privacy_old_lines($found['person']['emails'], array_diff($found['person']['contact_ids'], $live, array_keys($held)));
+    $plain = array_diff($found['person']['contact_ids'], $live, array_keys($held));
+    $lines = array_values(array_filter($merges['lines'], function ($line) use ($plain) {
+        return !in_array($line['contact_id'], $plain, true);
+    }));
     // So does a name on a record of the address that no contact and no account
     // holds: whoever had the address before may have left it.
-    $names = pg_privacy_address_names($found['person']['emails']);
+    $names = pg_privacy_merged_names(pg_privacy_address_names($found['person']['emails']), $merges['merged']);
     $named = array_values($contacts);
 
     foreach ($names as $one) {
         $named[] = array('first_name' => $one['counts'] ? $one['name'] : '');
     }
 
-    $kept = pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails']));
+    $kept = pg_privacy_merged_kept(pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails'])), $merges['merged']);
 
     if (($kept === null) && !pg_privacy_people_shared($named)) {
         return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
@@ -969,9 +981,12 @@ function pg_privacy_export_find(array $input)
         _pg_privacy_export_in('user_email', $found['person']['emails']),
     )));
 
-    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts), pg_privacy_export_seed($input), $input, $kept, $names);
+    $seed = pg_privacy_export_seed($input);
+    $led = array('merged_found' => $found['merged_found']);
+    $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts, 'merged' => $merges['merged']), $seed, $input, $kept, $names) + $led;
+    $found = pg_privacy_merged_rows(pg_privacy_old_add($found, $lines, $held), $merges['merged'], $held);
 
-    return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
+    return pg_privacy_people_with_numbers($found, $input, $names);
 }
 
 /**

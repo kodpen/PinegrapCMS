@@ -57,8 +57,10 @@ $places = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_view
 $start = strpos($places, 'function pg_order_view_restore_places_text(');
 eval('namespace PgOrderRestoreSaid; ' . substr($places, $start, strpos($places, "\n}\n", $start) + 3 - $start));
 
-$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
-eval('namespace PgOrderRestoreSaid; ?>' . preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source));
+foreach (array('order_restore_erp', 'order_restore_said') as $module) {
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+	eval('namespace PgOrderRestoreSaid; ?>' . preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source));
+}
 
 $lamp = array('label' => 'Lamp', 'asked' => 3, 'had' => 1, 'closed' => '');
 $short = array('stock' => array($lamp));
@@ -74,6 +76,7 @@ $stories = array(
 	'booking'      => array($booking, array()),
 	'subscription' => array(array('subscriptions' => 1), array()),
 	'all'          => array($all, $everything),
+	'erp'          => array(array(), array('erp' => array('paid_back' => '15.00 USD', 'returned' => true))),
 	'two events'   => array(array(), array('places' => array(array('event_id' => 3, 'label' => 'Harvest', 'asked' => 4, 'free' => 2), array('event_id' => 5, 'label' => 'Walk', 'asked' => 1, 'free' => 0)))),
 	'question'     => array($all, $everything, false),
 	'opens'        => array($booking, array(), true, array('staff_id' => 2)),

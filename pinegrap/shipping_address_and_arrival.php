@@ -635,6 +635,9 @@ if ($liveform->check_form_errors() == false) {
                 billing_phone_number = ?
              WHERE id = ?";
         $result = db_q($query, array((string) ($liveform->get_field_value('salutation')), (string) $first_name_with_case_preserved, (string) $last_name_with_case_preserved, (string) $company_with_case_preserved, (string) ($liveform->get_field_value('address_1')), (string) ($liveform->get_field_value('address_2')), (string) ($liveform->get_field_value('city')), (string) ($liveform->get_field_value('state')), (string) ($liveform->get_field_value('zip_code')), (string) ($liveform->get_field_value('country')), (string) ($liveform->get_field_value('phone_number')), (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+        pg_order_preview_billing_same_as_shipping((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $_POST['ship_to_id']);
     }
     
     // No shipping method page: the address stays saved and the visitor comes

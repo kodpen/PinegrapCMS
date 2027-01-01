@@ -84,6 +84,8 @@ function test_order_membership_back_leaves_the_days_other_orders_paid_for()
 		pg_order_membership_back_plan('M1', '2026-07-11', 30, '2026-07-01', $today), 'cut to what the other order gives');
 	pg_assert_same(array('action' => 'update', 'expiration_date' => '2026-09-01'),
 		pg_order_membership_back_plan('M1', '2026-10-01', 30, '2026-07-01', $today), 'days staff added stay');
+	pg_assert_same(array('action' => 'close', 'expiration_date' => '2026-01-31'),
+		pg_order_membership_back_plan('M1', '2026-07-01', 30, '2026-01-31', $today), 'the days that stay are over: closed with their last day');
 }
 
 // Two units, one returned and refunded, then the order cancelled: each unit

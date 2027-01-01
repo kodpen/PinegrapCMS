@@ -1127,7 +1127,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                accounts left out, pg_privacy_person_accounts()), old_left
  *                (pg_privacy_old_left_text()), number_named (records of the
  *                number under another name), number_talks
- *                (pg_privacy_talks_said()), lists (pg_privacy_request_gather_lists()),
+ *                (pg_privacy_talks_said()), merged
+ *                (pg_privacy_merged_text()), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
@@ -1161,10 +1162,11 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'merged' => pg_privacy_merged_text($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1174,7 +1176,8 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
     }
 
     $found = pg_privacy_export_find($input);
-    $out = array('people' => $found['people'] ?? array(), 'choice' => $choice, 'left' => 0, 'mode' => $mode, 'status' => 'ok', 'lists' => pg_privacy_request_gather_lists($mode, array()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
+    $out = array('people' => $found['people'] ?? array(), 'choice' => $choice, 'left' => 0, 'merged' => pg_privacy_merged_text($found), 'mode' => $mode, 'status' => 'ok', 'lists' => pg_privacy_request_gather_lists($mode, array()));
 
     if (pg_privacy_export_is_empty($found['person'])) {
         $out['status'] = 'empty';
@@ -1710,6 +1713,10 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     $left = pg_privacy_address_left_text(is_array($gathered) ? (int) ($gathered['left'] ?? 0) : 0);
     $left = ($left !== '') ? '<div class="alert theme-warning small py-3">' . h($left) . '</div>' : '';
 
+    // Said on both steps: the gather step is folded once it is done.
+    $merged = (is_array($gathered) && (($gathered['merged'] ?? '') !== '')) ? '<div class="alert theme-info small py-3">' . h($gathered['merged']) . '</div>' : '';
+    $left = $merged . $left;
+
     if (is_array($gathered) && !empty($gathered['accounts_left'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_accounts_left_text($gathered['accounts_left'])) . '</div>';
@@ -1804,7 +1811,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
 
-    $gather = $people . $gather;
+    $gather = $merged . $people . $gather;
 
     // Done and folded, the gather says on its line what it found.
     $found = pg_privacy_request_gather_line($gathered);

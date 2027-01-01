@@ -30,6 +30,8 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 
 function api_calendar_locations_test_source($relative)
 {
@@ -134,7 +136,9 @@ function test_api_calendar_locations_presenters()
 		'billing_first_name' => 'Ada', 'billing_last_name' => 'Lovelace', 'billing_email_address' => 'ada@example.com',
 	);
 
+	api_current_scopes(array('orders:read'));
 	$with = api_calendar_reservation_present($row, true);
+	api_current_scopes(array());
 
 	pg_assert_same(array_keys(api_calendar_reservation_schema()), array_keys($with), 'the reservation presenter answers the declared fields');
 	pg_assert_same(array('contact_id' => 7, 'name' => 'Ada Lovelace', 'email' => 'ada@example.com'), $with['customer'], 'the customer of the order');
