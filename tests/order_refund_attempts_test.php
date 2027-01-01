@@ -340,3 +340,51 @@ function test_refund_attempt_and_the_services_message()
 	pg_assert_contains('refund attempt 8', end($said['log']));
 	pg_assert_same($outcome, pg_payment_notify_open_attempt($outcome, null), 'nothing is said of it without one');
 }
+
+function test_refund_of_a_void_leaves_the_part_gift_cards_paid_owed()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	$read = function ($story) use ($run) {
+		$order = $run[$story]['order'];
+
+		return array((int) $order['refunded_amount'], $order['refund_status'], $order['refund_reference']);
+	};
+
+	pg_assert_same(array(9000, 'manual_required', ''), $read('void_cards_paid'), 'a void settled as paid: the payment is back, the cards\' part waits');
+	pg_assert_same(array(array(9000), '1'), array($run['void_cards_paid']['amounts'], $run['void_cards_paid']['row']['order_refund_id']), 'with a row the attempt names');
+	pg_assert_same(array(0, 'manual_required', ''), $read('void_cards_back'), 'given up by the service later, the payment is owed again');
+	pg_assert_same(array(0), $run['void_cards_back']['amounts']);
+	pg_assert_same(array(0, 'manual_required', ''), $read('void_cards_not_paid'), 'one that did not go out changes nothing');
+
+	pg_assert_same(array(true, false), array($run['void_cards_at_once'][0], $run['void_cards_at_once'][1]), 'written once');
+	pg_assert_same(array(9000, 'manual_required', ''), $read('void_cards_at_once'), 'the same where the void was answered at once');
+	pg_assert_same(array(array('amount_cents' => '9000', 'refund_type' => 'refund', 'transaction_id' => 're_void')), $run['void_cards_at_once']['refunds']);
+
+	pg_assert_same(false, $run['void_no_cards'][0], 'an order no card paid keeps what the void wrote');
+	pg_assert_same(array(0, 'refunded', 're_void'), $read('void_no_cards'));
+}
+
+function test_refund_credit_offer_of_the_cancel_box_beside_a_void()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+	$owed = array('payment' => 4000, 'gift_card' => 8000, 'total' => 12000, 'sent' => 0);
+
+	pg_assert_same(array('payment' => 0, 'total' => 8000), pg_order_cancel_credit_owed(array('action' => 'void'), $owed), 'a voided payment is not offered again');
+	pg_assert_same(array('payment' => 4000, 'total' => 12000), pg_order_cancel_credit_owed(array('action' => 'manual'), $owed));
+	pg_assert_same(array('payment' => 0, 'total' => 0), pg_order_cancel_credit_owed(array('action' => 'void'), array('gift_card' => 0) + $owed));
+}
+
+function test_refund_of_a_void_is_written_by_the_cancellation()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$cancel = (string) strstr($source, 'function process_order_cancellation_locked(');
+	$status = strpos($cancel, 'refund_reference = \'" . escape($refund_reference)');
+	$void = strpos($cancel, 'pg_order_void_beside_cards($order_id,');
+
+	pg_assert_true(($status !== false) && ($void > $status) && ($void < strpos($cancel, 'pg_payment_refund_locks_release(array($void_lock))')), 'after the refund status, under the refund lock');
+}

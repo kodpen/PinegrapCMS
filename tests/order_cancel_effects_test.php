@@ -337,7 +337,8 @@ function test_order_cancel_effects_view_order_wires_them()
 	pg_assert_contains('pg_order_view_counter_payment(array(', $source, 'a counter sale\'s Payment card reads its receipts');
 	pg_assert_contains("lang('Sold by')", $source, 'the operator is named as the seller');
 	pg_assert_contains('pg_order_cancel_box_payment($cancel_payment_plan, $refund_credit_owed, $cancel_counter_note !== null)', $source, 'the box names what the cancelled order will owe');
-	pg_assert_contains('$cancel_credit_offer = $order_cents($refund_credit_owed[\'total\'])', $source, 'and offers no more as store credit');
+	pg_assert_contains('$cancel_credit_owed = pg_order_cancel_credit_owed($cancel_payment_plan, $refund_credit_owed)', $source, 'and offers no more as store credit');
+	pg_assert_contains('$cancel_credit_offer = $order_cents($cancel_credit_owed[\'total\'])', $source);
 	pg_assert_contains('pg_order_folder_access_back(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id)', $source, 'the folders follow the plan of the cancel');
 }
 

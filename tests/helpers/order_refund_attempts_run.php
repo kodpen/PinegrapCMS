@@ -315,6 +315,22 @@ $out['void_paid'] = settle(true) + array('order' => the_order());
 void_shop('unclear');
 $out['void_not_paid'] = settle(false) + array('order' => the_order());
 
+// Beside 4,000 that gift cards paid: the order goes on owing that part.
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_paid'] = settle(true) + array('order' => the_order(), 'row' => last_attempt());
+$out['void_cards_back'] = came_back(array('key' => last_attempt()['attempt_key'])) + array('order' => the_order());
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_not_paid'] = settle(false) + array('order' => the_order());
+// The cancellation's own void, answered at once; asked twice it is one.
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+db::$card_owed = 4000;
+$out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), pg_order_void_beside_cards(5, 9000, 're_void'))
+	+ array('order' => the_order(), 'refunds' => db_items("SELECT amount_cents, refund_type, transaction_id FROM order_refunds"));
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+$out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
+
 // The order is deleted, and one whose upgrade has not run.
 unclear_shop();
 pg_refund_attempts_delete_for_order(6);
