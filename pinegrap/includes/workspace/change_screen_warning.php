@@ -1,0 +1,97 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the screen of an action asks before it is done, said on
+ * the card of a proposed change that does the same: a campaign released, a
+ * flow run, an e-mail answered, a cart quote's link ended, a page put on the
+ * site or taken off it, and what goes with a deletion. Each sentence is the
+ * screen's own where it has one. Loaded by change_card_warning.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The sentences of one waiting change, for a reader who sees its values.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $action
+ * @param int    $id     0 for a record an earlier step makes
+ * @param array  $values field => new value
+ * @return string '' for none
+ */
+function ws_change_screen_warning($viewer, $type, $action, $id, $values)
+{
+    $id = (int) $id;
+
+    if ($id <= 0) {
+        return '';
+    }
+
+    if ($action !== 'update') {
+        return '';
+    }
+
+    switch ($type) {
+        case 'campaign':
+            $campaign = db_item("SELECT id, type, status, start_time FROM email_campaigns WHERE id = '" . $id . "'");
+
+            return is_array($campaign) ? ws_change_campaign_goes($campaign, $values,
+                (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE email_campaign_id = '" . $id . "' AND complete = '0'"), email_campaign_job_enabled(), time()) : '';
+    }
+
+    return '';
+}
+
+/**
+ * When a campaign's e-mails go out and to how many, for a change that
+ * releases it or moves the time of one that is released. Pure but for lang().
+ *
+ * @param array $campaign email_campaigns row: type, status, start_time
+ * @param array $values
+ * @param int   $waiting  recipients it has not been sent to
+ * @param bool  $job_on   the site sends its campaigns by itself
+ * @param int   $now
+ * @return string '' for a change that sends nothing
+ */
+function ws_change_campaign_goes($campaign, $values, $waiting, $job_on, $now)
+{
+    $was = (string) $campaign['status'];
+    $becomes = (string) ($values['status'] ?? $was);
+
+    if (($becomes !== 'ready') || ($was === 'complete') || (!isset($values['status']) && !array_key_exists('send_at', $values))) {
+        return '';
+    }
+
+    if ((int) $waiting <= 0) {
+        return lang('No recipient of this campaign waits for it, so nobody is e-mailed.');
+    }
+
+    if (!$job_on) {
+        return lang('This site does not send campaigns by itself: nobody is e-mailed until Send Campaign is pressed on Edit Campaign.');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+    $start = (string) ($values['send_at'] ?? $campaign['start_time']);
+
+    if ((string) $campaign['type'] === 'manual') {
+        $start = pg_email_campaign_released_start($start, $was, $becomes, $now);
+    }
+
+    $at = pg_messages_campaign_start_time($start);
+    $suffix = ((int) $waiting === 1) ? '' : 's';
+    $said = ($at > (int) $now)
+        ? lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} from {var:2} on.', 'vars' => array((int) $waiting, ws_change_show('campaign', 'send_at', date('Y-m-d H:i', $at))), 'suffix' => $suffix))
+        : lang(array('string' => 'The campaign is e-mailed to {var:1} recipient{suffix:1} right away.', 'vars' => array((int) $waiting), 'suffix' => $suffix));
+
+    return $said . ' ' . lang('An e-mail that was sent is not taken back.');
+}

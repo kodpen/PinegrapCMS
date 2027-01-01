@@ -194,6 +194,12 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
         $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
     }
 
+    // What the action's own screen asks before it.
+    if ($sees && $pending) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_screen_warning.php');
+        $warning = trim(ws_change_screen_warning($viewer, $type, $action, (int) $row['record_id'], $values) . ' ' . $warning);
+    }
+
     return $warning;
 }
 
