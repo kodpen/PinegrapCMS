@@ -173,3 +173,22 @@ function test_docker_nginx_router_gets_the_query()
 		}
 	}
 }
+
+// The sample cannot know the site's fastcgi_pass, so it shows the PHP location
+// in its comments: the image's own, but for where PHP listens.
+function test_docker_nginx_sample_shows_the_php_location()
+{
+	$conf = docker_nginx_test_directives(docker_nginx_test_conf());
+	$image = array_slice($conf, (int) docker_nginx_test_php_location($conf));
+	$image = array_slice($image, 0, (int) array_search('}', $image, true) + 1);
+
+	$sample = (string) pg_server_config_default('nginx');
+	$shown = docker_nginx_test_directives(preg_replace('/^# ?/m', '', (string) strstr($sample, '# location ~ \.php(/|$) {')));
+
+	$listens = function ($line) {
+		return (strpos($line, 'fastcgi_pass ') === 0) ? 'fastcgi_pass' : $line;
+	};
+
+	pg_assert_true(count($image) > 5, 'the image has one');
+	pg_assert_same(array_map($listens, $image), array_map($listens, $shown));
+}

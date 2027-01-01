@@ -753,6 +753,27 @@ location ' . $path . ' {
 # on the pages that must not pass their address on. add_header would be
 # appended after it and win.
 add_header X-Content-Type-Options "nosniff" always;
+# PHP. The location that hands .php addresses to PHP-FPM is yours, with your
+# own fastcgi_pass, and stands below the rules above. The usual one, for
+# addresses that END in .php, is not enough: the API, the sign-in of other
+# applications and short links carry more after it
+# (integration.php/products, oauth.php/token) or name a file that is not there
+# (mcp.php), and they would be answered with a 404. Write it like this:
+#
+# location ~ \.php(/|$) {
+#     fastcgi_split_path_info ^(.+?\.php)(/.*)$;
+#     set $pinegrap_path_info $fastcgi_path_info;
+#     try_files $fastcgi_script_name ' . $path . $dir . '/router.php$is_args$args;
+#
+#     include fastcgi_params;
+#     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+#     fastcgi_param PATH_INFO $pinegrap_path_info;
+#     fastcgi_param HTTP_PROXY "";
+#     fastcgi_pass unix:/run/php/php-fpm.sock;
+#     fastcgi_read_timeout 300s;
+#     fastcgi_buffers 16 16k;
+#     fastcgi_buffer_size 32k;
+# }
 ';
     }
 
