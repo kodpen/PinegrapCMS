@@ -81,7 +81,7 @@ $refunded = array();
 function pg_credit_points_order_refunded($order_id) { global $refunded; return array('returned' => $refunded[$order_id] ?? array(), 'notes' => array()); }
 function pg_page_type_live_row($type) { return array('page_id' => 1); }
 function get_page_type_url($type) { return '/my-order'; }
-function prepare_form_data_for_output($data) { return $data; }
+function pg_tr_day_text($day) { return $day; }
 function pg_folder_private_access($folder_id, $user_id, $role) {
 	$until = pg_order_access_ended_until($folder_id, $user_id);
 	$expired = ($until !== '') && ($until < '2026-12-24');

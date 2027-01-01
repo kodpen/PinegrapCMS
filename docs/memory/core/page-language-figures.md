@@ -25,7 +25,7 @@ module: lang, ecommerce, geo
 
 ## What does not follow it?
 - Stored values, feeds, structured data, the API, webhooks and payment requests: machine format, no display writer in their files (the test reads them).
-- Dates: their order is a setting.
+- Dates: their order is a setting. On a translated page a told day takes the page language's form (`pg_tr_day_text()`, #24231), never a field.
 - The Data widget: its figures follow the page's language, unless the widget names a format (`en`, `tr`); its dates and the short K, M, B of a chart are English on any page but a Turkish one.
 
 ## How is a new visitor script kept in it?

@@ -186,7 +186,7 @@ function pg_order_view_preorders($order_id, $counter = false)
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
-            AND order_items.shipped_quantity < order_items.quantity
+            AND order_items.shipped_quantity < order_items.quantity" . pg_preorder_line_closed_sql() . "
             AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
         $lines[(int) $line['id']] = $line;
     }

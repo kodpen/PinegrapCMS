@@ -109,6 +109,17 @@ function test_publisher_set_file_names_the_day_of_the_print()
 	pg_assert_same(array(), $run['mail out'], 'a set whose print is out keeps its own message');
 }
 
+// A set that sold out, or takes no more orders, still owes its buyers the day.
+function test_publisher_set_sold_out_keeps_the_day_of_its_orders()
+{
+	$run = _small_publisher_set_run();
+	$opens = 'Opens on ' . $run['day'];
+
+	pg_assert_same(array('81' => '<p>Print and e-book: ' . $opens . '</p>'), $run['page sold out'], 'the order page');
+	pg_assert_same($opens, $run['bought sold out'][0]['opens'], 'My Account and the closed page');
+	pg_assert_same(array('81' => '<p>Print and e-book: Opens when it is released</p>'), $run['page out'], 'nothing is waited for');
+}
+
 // A folder added to a product after its day is for the buyers from then on.
 // The hourly pass finds a set by the products inside it that came out.
 function test_publisher_folder_added_to_a_set_later_opens_nothing_for_old_orders()

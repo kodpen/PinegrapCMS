@@ -1786,6 +1786,19 @@ function pg_tr_text($text, $format = 'text', $kind = 'content')
 }
 
 /**
+ * A stored day as a sentence tells it: in the form of the language the page or
+ * the e-mail is written in, as the order's own dates stand on it, else in the
+ * site's date order. Never for a field, which is read back in the site's order.
+ *
+ * @param string $day YYYY-MM-DD
+ * @return string plain text
+ */
+function pg_tr_day_text($day)
+{
+    return (string) prepare_form_data_for_output((string) $day, 'date', false, pg_tr_locale('date'));
+}
+
+/**
  * pg_tr_text() for a text a widget reads from the database for a list of
  * other places (a search result's title, another page's title, a keyword):
  * drawn in the current language when it has a translation, and never
