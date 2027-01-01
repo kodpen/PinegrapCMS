@@ -42,7 +42,7 @@ foreach (array(
     'imports (id INTEGER PRIMARY KEY, kind, file_name, status, mapping, counts, report, cursor, user_id INTEGER, created_at INTEGER, started_at INTEGER, finished_at INTEGER)',
     'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
     'recycle_bin (id INTEGER PRIMARY KEY, item_type, item_id INTEGER, original_parent_id INTEGER, deleted_at INTEGER, deleted_by INTEGER, item_data)',
-    'products (id INTEGER PRIMARY KEY, name COLLATE NOCASE, short_description, address_name, enabled INTEGER, recycled INTEGER DEFAULT 0, recycled_enabled INTEGER DEFAULT 0)',
+    'products (id INTEGER PRIMARY KEY, name COLLATE NOCASE, short_description, address_name, enabled INTEGER, gtin, recycled INTEGER DEFAULT 0, recycled_enabled INTEGER DEFAULT 0)',
     'product_barcodes (id INTEGER PRIMARY KEY, product_id INTEGER, barcode)',
     'product_groups (id INTEGER PRIMARY KEY, name, short_description, address_name, parent_id INTEGER, display_type, enabled INTEGER, user INTEGER, timestamp INTEGER, recycled INTEGER DEFAULT 0, recycled_enabled INTEGER DEFAULT 0)',
     'products_groups_xref (product INTEGER, product_group INTEGER)',
@@ -168,6 +168,7 @@ function pg_assign_product_barcode($id, $barcode)
 function pg_basename($path) { return basename($path); }
 function pg_sheet_shortened_number($value) { return false; }
 define('BARCODE_ENABLED', true);
+function pg_product_feed_gtin($value) { return $value; }
 
 // The bin and the SKU's holder are read from the module itself.
 require_once(__DIR__ . '/function_text.php');

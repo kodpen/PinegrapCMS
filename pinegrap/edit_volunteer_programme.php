@@ -473,7 +473,7 @@ if ($vp_person !== null) {
 
     foreach (array_slice($vp_person['signups'], 0, 10) as $signup) {
         $when = ($signup['shift_start'] !== null) ? get_absolute_time(array('timestamp' => strtotime($signup['shift_start']), 'format' => 'plain_text')) : lang('Outside a shift');
-        $shifts .= $line($when, h(trim(($vp_role_names[$signup['role']] ?? '') . ' · ' . (string) $signup['place'], ' ·')));
+        $shifts .= $line($when, h(pg_trim_letters(($vp_role_names[$signup['role']] ?? '') . ' · ' . (string) $signup['place'], ' ·')));
     }
 
     $buttons = '';

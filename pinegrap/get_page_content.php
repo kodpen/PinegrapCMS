@@ -6829,9 +6829,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     }
 
     // On paper a page is its content. A design without the look engine gets
-    // the print stylesheet ahead of its theme, whose own print rules win.
+    // the print stylesheet ahead of its theme, whose own print rules win. In a
+    // contrast theme its ticks and chosen parts stay seen.
     if (!$email && function_exists('pg_design_print_link')) {
         $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
+        $stylesheet = pg_design_contrast_style() . $stylesheet;
     }
 
     // On a dark page without a palette coloured words get a readable ink.

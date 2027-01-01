@@ -3120,7 +3120,9 @@ function pg_shipping_postcode_province_text($province)
  *                          pg_shipment_left_shop(); absent: true), lines
  *                          (rows with quantity, shipped_quantity,
  *                          show_shipped_quantity), name (the recipient's),
- *                          told (pg_delivery_told(), absent: 0)
+ *                          told (pg_delivery_told(), absent: 0), waits_to
+ *                          and waits_all (pg_sw_order_addresses_wait(),
+ *                          absent: waits for no pre-order)
  * @return array shipped => {ts, estimate}, delivered => {ts, estimate,
  *               arrived, parcels} (how many of the order's parcels arrived);
  *               ts 0 is no step; returned => a list of {ts, name}, one for
@@ -3167,8 +3169,10 @@ function pg_shipment_timeline_steps($addresses)
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         // Goods on back order have no day: the address gives no estimate.
         $has_estimate = empty($address['back_order']);
-        $shipped_estimate = $earliest($shipped_estimate, $has_estimate ? $ship_day : 0);
-        if ($progress['waits'] && $has_estimate) {
+        // Nor does a day before the one the goods can leave, or left.
+        $ships_early = !empty($address['waits_all']) && pg_shipment_estimate_too_early($address['ship_date'] ?? '', $address);
+        $shipped_estimate = $earliest($shipped_estimate, ($has_estimate && !$ships_early) ? $ship_day : 0);
+        if ($progress['waits'] && $has_estimate && !pg_shipment_estimate_too_early($address['delivery_date'] ?? '', $address)) {
             $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
         }
 
@@ -3224,6 +3228,30 @@ function pg_shipment_timeline_steps($addresses)
         ),
         'returned'  => $returned,
     );
+}
+
+/**
+ * Whether an estimated day falls before the day the address's goods can
+ * leave, or left: its pre-order was put off, or it was sent late, after the
+ * day was worked out. The day of a parcel's number is not asked: a parcel
+ * that follows late keeps the estimate. Pure.
+ *
+ * @param  mixed $date    Y-m-d, '' or '0000-00-00'
+ * @param  array $address waits_to (Y-m-d, '' when nothing waits) and
+ *                        ship_date, each may be absent
+ * @return bool
+ */
+function pg_shipment_estimate_too_early($date, $address)
+{
+    $date = substr((string) $date, 0, 10);
+
+    if (($date === '') || ($date === '0000-00-00')) {
+        return false;
+    }
+
+    $first = max((string) ($address['waits_to'] ?? ''), substr((string) ($address['ship_date'] ?? ''), 0, 10));
+
+    return strcmp($date, $first) < 0;
 }
 
 /**

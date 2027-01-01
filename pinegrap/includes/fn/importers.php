@@ -528,6 +528,24 @@ function pg_import_folder_row($what)
 }
 
 /**
+ * The mapping row of the product group a file's categories go under. Its
+ * first choice, the empty value, is the top of the catalogue, which a shop
+ * page for a group below it does not show.
+ *
+ * @return array
+ */
+function pg_import_product_group_row()
+{
+    return array(
+        'label'    => lang('Product group the categories go under'),
+        'type'     => 'product_group',
+        'required' => false,
+        'first'    => lang('At the top of the catalog'),
+        'help'     => lang('A shop page lists one group and what is below it: choose the group your shop page lists, or its visitors do not see the products.'),
+    );
+}
+
+/**
  * The value of a mapping row that leaves its kind out: a folder row's own
  * choice, any other row's empty one. Pure.
  *
@@ -699,6 +717,27 @@ function pg_import_report_tax_exempt($report, $contact_id)
     }
 
     return pg_import_report_count($report, 'tax_exempt_no_contact');
+}
+
+/**
+ * What the check says of the prices in a shop's file before they are taken as
+ * they stand: no file tells whether they hold their tax, and a price that
+ * does would be taxed a second time where the tax is added at the checkout.
+ * Pure but for lang().
+ *
+ * @param bool $tax_on  the shop charges tax
+ * @param bool $include its prices hold their tax
+ * @return string '' for a shop that charges none
+ */
+function pg_import_price_tax_sentence($tax_on, $include)
+{
+    if (!$tax_on) {
+        return '';
+    }
+
+    return $include
+        ? lang('The file does not say whether its prices hold their tax. This shop\'s prices do: a customer pays the price in the file. If the old shop added the tax at the checkout, look at Prices include tax in Site Settings › Ecommerce › Store before you start.')
+        : lang('The file does not say whether its prices hold their tax. This shop adds the tax to them at the checkout. If the old shop\'s prices held it already, customers would pay it twice: look at Prices include tax in Site Settings › Ecommerce › Store before you start.');
 }
 
 /**

@@ -16,4 +16,10 @@ module: xlsx_write
 ## What happens to NAN and INF?
 - `pg_xlsx_sheet_rows()` wrote `<v>nan</v>` and `<v>inf</v>`, which Excel repairs. A float or `array('money' => …)` that is not finite is now written as text (`NAN`, `INF`, `-INF`), as `pg_xlsx_write_layout()` already did.
 
+## How wide are the columns?
+- As wide as their amounts, numbers and dates (`pg_xlsx_value_width()`, `pg_xlsx_cols_xml()`); a column of text keeps the sheet's own 8.43. The accountant's workbook keeps its laid out widths and only grows them (`erp_accountant_sheet_widths()`).
+- Before (#24257), "Export to Excel" named no width: every date with a time and every amount from 10,000.00 was shown as `###` in Excel and LibreOffice until the reader widened the column; the accountant's pack, VAT report, Profit and loss and Expenses did the same from about a hundred million up.
+- `pg_xlsx_write_book()` streams its rows, so it keeps blanks for a hundred columns before `<sheetData>` and writes the widths there afterwards.
+- Test: `tests/xlsx_column_width_test.php`.
+
 Related: docs/memory/platform/list-excel-export-limits.md, docs/memory/platform/xlsx-export-hunt.md

@@ -338,7 +338,7 @@ function pg_ad_conversion_ga4_validation_answer(array $http)
         return $outcome;
     }
 
-    return array('ok' => false, 'status' => 400, 'error' => substr(implode(' ', $lines), 0, 500));
+    return array('ok' => false, 'status' => 400, 'error' => mb_substr(implode(' ', $lines), 0, 500, 'UTF-8'));
 }
 
 /**

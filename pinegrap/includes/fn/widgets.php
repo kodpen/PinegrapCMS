@@ -10573,9 +10573,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $st_addresses = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
     $st_back_orders = pg_pack_back_order_addresses(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
+    $st_waits = pg_sw_order_addresses_wait(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
-        $st_addresses[$_st_id] = array(
+        $st_addresses[$_st_id] = ($st_waits[$_st_id] ?? array()) + array(
             'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
