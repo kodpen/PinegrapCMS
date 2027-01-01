@@ -144,6 +144,8 @@ function test_site_keeper_own_words_the_largest_article_is_read_to_its_end()
 		$source = array(); for ($n = 0; $n < 100; $n++) { $source[] = $words($n * 130, $n * 130 + 129); }
 		$out = array(); $times = array();
 		foreach (array("plain" => "<p>" . $words(20000, 60000) . "</p>", "marks" => str_repeat("\" \u{201D}a \u{201C}b \'c \u{00AB} <q> ", 10000), "signs" => str_repeat("<a <", 60000), "opens" => str_repeat("<blockquote>", 30000), "blanks" => str_repeat(" \n\t", 100000) . ".", "same" => str_repeat("boat1 ", 40000)) as $name => $text) {
+			// What the text before this one left behind is not this one\'s.
+			$runs = null; gc_mem_caches();
 			$read = true; $at = microtime(true);
 			$runs = ws_keeper_own_words_runs(array($text . "<p>" . $words(1, 20) . "</p>"), $source, array(), $read);
 			$out[$name] = array($read, $runs[0]["words"] ?? 0); $times[$name] = microtime(true) - $at;
