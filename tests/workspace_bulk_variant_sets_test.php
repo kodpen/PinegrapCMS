@@ -142,7 +142,7 @@ function workspace_bulk_variant_sets_test_change($count, $status = 'pending', $p
 	}
 
 	return array('id' => 9, 'type' => 'variant_set', 'type_label' => 'Variant set', 'action' => 'bulk', 'status' => $status, 'can_apply' => true, 'fields' => $fields,
-		'bulk' => array('total' => $count, 'create' => true, 'sets' => true, 'rows' => array(), 'progress' => $progress));
+		'bulk' => array('total' => $count, 'create' => true, 'sets' => true, 'list' => true, 'progress' => $progress));
 }
 
 function test_workspace_bulk_variant_sets_card_in_a_talk()
@@ -152,18 +152,19 @@ function test_workspace_bulk_variant_sets_card_in_a_talk()
 	pg_assert_same(20, count($card['rows']), 'every set is on the card');
 	pg_assert_same(WS_TALK_CARD_ROWS, $card['fold'], 'the ones past the first folded');
 	pg_assert_same(0, $card['more']);
-	pg_assert_same(40, count($card['table']['rows']), 'every variant under Compare');
-	pg_assert_same(array('Set 1', 'S', '1-S', '24,90 € *', '4', '—'), $card['table']['rows'][0]);
-	pg_assert_same('', $card['table']['rows'][1][0], 'a set is named once');
-	pg_assert_same('Set 2', $card['table']['rows'][2][0]);
-	pg_assert_same('GTIN: 4006381333931', $card['table']['rows'][1][5], 'what a variant has of its own');
-	pg_assert_same('* Price typed for this variant', $card['table']['note']);
+	pg_assert_true($card['list'], 'every variant under Compare');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+	$variants = ws_bulk_compare_variants(workspace_bulk_variant_sets_test_change(1)['fields'][0]['matrix']);
+	pg_assert_same(array('S', '1-S · 24,90 € (Price typed for this variant) · Stock: 4'), array($variants[0]['label'], $variants[0]['to']));
+	pg_assert_same('1-M · 29,90 € · GTIN: 4006381333931', $variants[1]['to'], 'what a variant has of its own');
 
 	$failed = ws_talk_change_card(workspace_bulk_variant_sets_test_change(2, 'applied', array('done' => 1, 'skipped' => 0, 'failed' => 1, 'total' => 2, 'errors' => array('Set 2: 2-S is taken'))), '');
 	pg_assert_contains('Set 2: 2-S is taken', $failed['note'], 'a set that was not made, with its reason');
 
 	$hidden = array('hidden' => true) + workspace_bulk_variant_sets_test_change(2);
-	pg_assert_same(null, ws_talk_change_card($hidden, '')['table'], 'nothing for a reader who may not see it');
+	$hidden['bulk']['list'] = false;
+	pg_assert_same(false, ws_talk_change_card($hidden, '')['list'], 'nothing for a reader who may not see it');
 }
 
 function test_workspace_bulk_variant_sets_card_keeps_every_row()

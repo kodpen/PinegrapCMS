@@ -39,6 +39,7 @@ function db_rows($sql)
 }
 
 function db($sql) { return $GLOBALS['pdo']->exec($sql); }
+function db_items($sql) { return db_rows($sql); }
 function db_item($sql) { return $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC) ?: ''; }
 function db_values($sql) { return array_column(db_rows($sql), 0); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
@@ -139,7 +140,7 @@ function bulk_reach_load($file, $functions)
 // What the loaded functions would load beside them.
 function bulk_reach_part($file)
 {
-	if (in_array($file, array('bulk_reach.php', 'change_difference.php', 'change_way_back.php', 'change_plain_fields.php'), true)) {
+	if (in_array($file, array('bulk_reach.php', 'bulk_compare.php', 'change_difference.php', 'change_way_back.php', 'change_plain_fields.php'), true)) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	}
 }

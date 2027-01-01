@@ -663,6 +663,12 @@ function ws_change_twin_without($row, $keys, $done)
             return !in_array((int) ($shown['id'] ?? 0), array_map('intval', $keys), true);
         }));
         $state['matched'] = max(0, (int) ($state['matched'] ?? 0) - count($keys));
+
+        // Those of the rest that write over a filled field.
+        if (isset($spec['over'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+            $spec['over'] = count(ws_bulk_over_ids((array) ws_change_viewer_for_id((int) ($row['requested_by'] ?? 0)), $spec, ws_bulk_match($spec)['ids']));
+        }
     }
 
     $what = $done ? 'done' : 'held';

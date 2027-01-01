@@ -494,18 +494,20 @@ function ws_change_compare_rows($fields, $action)
 /**
  * "Compare" on a proposed change's card: its values whole with what differs
  * marked, for a reader of the talk or the task it was proposed in, within
- * the rights its card is drawn by.
+ * the rights its card is drawn by. Of a change of many records a part of its
+ * list (ws_bulk_compare()).
  *
- * @param array $viewer
- * @param int   $change_id
+ * @param array       $viewer
+ * @param int         $change_id
+ * @param string|null $asked     the records of a later part of a list
  * @return array ok, error, create (no side from before), rows
  */
-function ws_change_compare($viewer, $change_id)
+function ws_change_compare($viewer, $change_id, $asked = null)
 {
     $gone = array('ok' => false, 'error' => lang('That proposal could not be found.'), 'create' => false, 'rows' => array());
     $change = ws_changes_ready() ? db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
 
-    if (!is_array($change) || in_array((string) $change['action'], array('bulk', 'draft'), true) || !isset(ws_change_types()[(string) $change['record_type']])) {
+    if (!is_array($change) || ((string) $change['action'] === 'draft') || !isset(ws_change_types()[(string) $change['record_type']])) {
         return $gone;
     }
 
@@ -522,6 +524,12 @@ function ws_change_compare($viewer, $change_id)
 
     $by = ((int) $change['message_id'] > 0) ? 'message_id' : 'request_id';
     $entry = ws_changes_map($viewer, array((int) $change[$by]), $by, (int) $change['id'])[(int) $change[$by]][0] ?? null;
+
+    if (is_array($entry) && !empty($entry['bulk']['list'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+
+        return ws_bulk_compare($viewer, $change, $entry, $asked);
+    }
 
     if (!is_array($entry) || !empty($entry['hidden']) || empty($entry['fields'])) {
         return $gone;

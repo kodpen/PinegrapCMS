@@ -444,14 +444,16 @@ function ws_bulk_pictures_input($asker, $bulk)
             'from'  => '',
             'to'    => ws_bulk_pictures_text($has, $new, $mode, $tiles),
             'row'   => $id,
-        );
+        ) + ((($mode === 'replace') && ws_bulk_pictures_less($has, $tiles)) ? array('over' => true) : array());
     }
 
     if ($wrong) {
         return $fail(implode(' · ', $wrong));
     }
 
-    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => count($sample), 'sample' => $sample);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_compare.php');
+
+    return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => count($sample), 'sample' => ws_bulk_over_rows_first($sample));
 }
 
 /**

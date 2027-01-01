@@ -29,7 +29,7 @@ description: Work given out or changed as one bulk card (AA5): task and plan_ite
 - Each row is saved as it goes back; an Undo cut off is offered again after ten minutes for the rest (`ws_bulk_work_undo_release()`, #22610). Rows this person may not change stay applied, and the card keeps its Undo for whoever may (#23528). A leave applies the card when each row could be applied by it (`ws_bulk_work_leave_may()`).
 
 ## Who reads it?
-- The person who asked sees the rows `ws_change_sees()` gives them, a new one always (`workspace-change-asker.md`); another reader the first five, and of them those it gives. The decision names counts and picked values, never words a person wrote.
+- The person who asked sees the rows `ws_change_sees()` gives them, a new one always (`workspace-change-asker.md`); another reader the first five on the card, and under "Compare" all that it gives (`bulk-card-every-record.md`). The decision names counts and picked values, never words a person wrote.
 
 ## Where is it tested?
 - `tests/workspace_bulk_work_test.php`, `workspace_bulk_undo_test.php`. PR #20007.

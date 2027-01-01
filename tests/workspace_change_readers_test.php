@@ -134,7 +134,7 @@ function test_workspace_change_readers_the_asker_follows_the_record()
 	}
 
 	// Bulk work is kept to the rows its asker could read one by one.
-	pg_assert_contains('array_filter($asker ? $bulk[\'rows\']', pg_test_function_source('ws_bulk_work_rows_for'));
+	pg_assert_contains('array_filter($bulk[\'rows\']', pg_test_function_source('ws_bulk_work_rows_for'));
 
 	// The card names the record to them by its number, and promises to keep
 	// what a deleted one held only where the reader's right does not go with it.

@@ -239,8 +239,8 @@
 
     // One side of a compared value: its words, those that differ marked
     // (ws_change_compare_rows()). Text alone, markup in it is read, not drawn.
-    function side(parts, words) {
-        var cell = el("td", parts.length ? "" : "pg-text-meta", parts.length ? "" : words.nothing);
+    function side(parts, words, said) {
+        var cell = el("td", parts.length ? "" : "pg-text-meta", parts.length ? "" : (said || words.nothing));
         parts.forEach(function (part) {
             cell.appendChild((part.kind === "same") ? document.createTextNode(part.text) : el(part.kind, "", part.text));
         });
@@ -265,6 +265,121 @@
         });
 
         return node;
+    }
+
+    // A record of a change of many: its name over every field it changes, the
+    // field's name in each cell where there are several.
+    function recordLines(row, answer, words) {
+        var parts = row.parts.length ? row.parts : [null];
+
+        return parts.map(function (part, index) {
+            var line = el("tr", "");
+            if (!index) {
+                var name = el("th", "", row.label);
+                name.scope = "row";
+                name.rowSpan = parts.length;
+                if (row.over) {
+                    name.appendChild(el("span", "ws-bulk-mark is-over", row.over));
+                }
+                if (row.note) {
+                    name.appendChild(el("span", "ws-bulk-mark", row.note));
+                }
+                line.appendChild(name);
+            }
+            if (answer.gone) {
+                return line;
+            }
+            (answer.create ? ["to"] : ["from", "to"]).forEach(function (key) {
+                var cell = part ? side(part[key], words, row.said[key]) : el("td", "");
+                if (part && part.name) {
+                    cell.insertBefore(el("span", "ws-bulk-mark", part.name), cell.firstChild);
+                }
+                line.appendChild(cell);
+            });
+
+            return line;
+        });
+    }
+
+    // Every record of a change of many, a part at a time: the next one is
+    // asked for as the end of the list comes into view, or with the button.
+    function records(box, data, words) {
+        var body = null;
+        var keys = null;
+        var done = 0;
+        var busy = false;
+        var foot = el("div", "pg-assistant-compare-foot");
+        var said = el("p", "pg-text-meta", words.working);
+        var next = button("pg-button-quiet", words.list_next, "bi-chevron-down");
+        said.setAttribute("role", "status");
+        next.hidden = true;
+        foot.appendChild(said);
+        foot.appendChild(next);
+        box.parentNode.appendChild(foot);
+
+        function load() {
+            if (busy || !foot.isConnected) {
+                return;
+            }
+            busy = true;
+            next.disabled = true;
+            var asks = {action: "ws_change_compare", change_id: data.id};
+            if (keys) {
+                asks.keys = keys.slice(done, done + 50).join(",");
+            }
+            post(asks).then(function (answer) {
+                if (!foot.isConnected) {
+                    return;
+                }
+                if (!keys) {
+                    keys = answer.keys || [];
+                    var node = table(answer.gone ? [words.record] : (answer.create ? [words.record, words.field_value] : [words.record, words.before, words.after]), [], words);
+                    node.classList.add("is-marked");
+                    body = node.tBodies[0];
+                    box.appendChild(node);
+                    if (answer.note) {
+                        foot.appendChild(el("p", "pg-text-meta", answer.note));
+                    }
+                }
+                (answer.rows || []).forEach(function (row) {
+                    recordLines(row, answer, words).forEach(function (line) {
+                        body.appendChild(line);
+                    });
+                });
+                // One that left the list meanwhile answers nothing: passed by.
+                done += answer.read || Math.min(50, keys.length - done);
+                said.textContent = String(words.list_read || "").replace("{shown}", done).replace("{n}", keys.length);
+                over();
+            }, function (message) {
+                said.textContent = message || words.failed;
+                over(true);
+            });
+        }
+
+        function over(failed) {
+            var held = (document.activeElement === next);
+            busy = false;
+            next.disabled = false;
+            next.hidden = !failed && !!keys && (done >= keys.length);
+            if (held) {
+                (next.hidden ? foot : next).focus();
+            }
+            if (watch) {
+                watch.unobserve(next);
+                if (!failed && !next.hidden) {
+                    watch.observe(next);
+                }
+            }
+        }
+
+        var watch = window.IntersectionObserver ? new window.IntersectionObserver(function (seen) {
+            if (seen.some(function (one) { return one.isIntersecting; })) {
+                load();
+            }
+        }, {rootMargin: "200px"}) : null;
+        foot.tabIndex = -1;
+        next.addEventListener("click", load);
+        load();
     }
 
     var keptChoices = {};
@@ -308,7 +423,8 @@
     // End of the kept choices.
 
     // A change's fields before and after, or every row of a card that holds
-    // a list (data.table: a variant set, a bulk change, a new record's lines).
+    // a list (data.table: a variant set, a new record's lines; data.list: a
+    // change of many records, whose list is asked for).
     // The card holds its values cut: the whole ones are asked for here, but
     // for a card that carries them (data.whole).
     function compare(data, words) {
@@ -328,7 +444,7 @@
 
         var list = data.table;
 
-        compareDialog.title.textContent = list ? words.rows_title : words.compare_title;
+        compareDialog.title.textContent = (list || data.list) ? words.rows_title : words.compare_title;
         compareDialog.body.textContent = "";
         if (data.name) {
             compareDialog.body.appendChild(el("p", "pg-text-2", data.name));
@@ -337,7 +453,12 @@
         // its own box, never the window.
         var box = el("div", "table-responsive");
         compareDialog.body.appendChild(box);
-        if (list) {
+        if (data.list) {
+            if (data.reach) {
+                compareDialog.body.insertBefore(el("p", "", data.reach), box);
+            }
+            records(box, data, words);
+        } else if (list) {
             box.appendChild(table(list.head, list.rows, words, list.keep));
         } else if (data.whole) {
             box.appendChild(compared(data.whole, words));
@@ -359,9 +480,6 @@
                     return [row.label, row.from, row.to];
                 }), words));
             });
-        }
-        if (list && list.more) {
-            compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));
         }
         if (list && list.note) {
             compareDialog.body.appendChild(el("p", "pg-text-meta", list.note));
@@ -523,6 +641,11 @@
         var folded = [];
         var takes = [];
 
+        // How many of its records write over a filled field.
+        if (data.reach) {
+            facts.push(el("div", "pg-assistant-card-row", data.reach));
+        }
+
         data.rows.forEach(function (row, index) {
             var line = el("div", "pg-assistant-card-row");
             var drawn = line;
@@ -561,6 +684,9 @@
                 line.appendChild(el("div", "pg-text-meta", row.about));
             }
             line = drawn;
+            if (row.over) {
+                line.appendChild(el("span", "ws-bulk-mark is-over", row.over));
+            }
             // What a row of a card of work came to (bulk_work.php).
             if (row.mark) {
                 line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
@@ -825,7 +951,7 @@
                 act("open", deciding());
             }});
         }
-        if ((data.compare && data.compare.length) || data.table) {
+        if ((data.compare && data.compare.length) || data.table || data.list) {
             buttons.push({rank: "other", text: words.compare, run: function () {
                 compare(data, words);
             }});
