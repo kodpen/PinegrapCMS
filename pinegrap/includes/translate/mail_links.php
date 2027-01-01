@@ -42,12 +42,13 @@ function pg_tr_mail_link_pattern()
  */
 function pg_tr_mail_link_protected($link)
 {
-    return '<script id="software_email_link_script">software.output_email_link(\'' . base64_encode(str_rot13($link)) . '\')</script><noscript>'
+    return '<script>software.output_email_link(\'' . base64_encode(str_rot13($link)) . '\')</script><noscript>'
         . lang('You may enable JavaScript to see this email address.') . '</noscript>';
 }
 
 /**
- * Puts the protected mail links of a page back in place.
+ * Puts the protected mail links of a page back in place. A page drawn before
+ * the script lost its id is read as well.
  *
  * @param string $content
  * @param array  $opened  receives the links that were protected, link => true
@@ -57,12 +58,12 @@ function pg_tr_mail_links_open($content, &$opened)
 {
     $opened = array();
 
-    if (strpos($content, 'software_email_link_script') === false) {
+    if (strpos($content, 'software.output_email_link(') === false) {
         return $content;
     }
 
     return preg_replace_callback(
-        '~<script id="software_email_link_script">software\.output_email_link\(\'([A-Za-z0-9+/=]+)\'\)</script><noscript>[^<]*</noscript>~',
+        '~<script(?: id="software_email_link_script")?>software\.output_email_link\(\'([A-Za-z0-9+/=]+)\'\)</script><noscript>[^<]*</noscript>~',
         function ($match) use (&$opened) {
             $link = str_rot13((string) base64_decode($match[1]));
 

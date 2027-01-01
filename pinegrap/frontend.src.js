@@ -7658,11 +7658,37 @@ var software = {
     // Create a function that will be responsible for taking an encrypted email link, decrypting it,
     // and then outputting it.  This function is used in order to protect email addresses from harvesters.
     output_email_link: function(email_link) {
-        document.write(this.get_rot13(this.Base64.decode(email_link)));
+        var link = this.get_rot13(this.Base64.decode(email_link));
+
+        // Whether a script is one of the page's own that writes this link.
+        var writes_link = function(script) {
+            return !!script && !!document.body && document.body.contains(script)
+                && (script.text.trim().indexOf('software.output_email_link(\'' + email_link + '\')') === 0);
+        };
+        var script = document.currentScript;
+
+        if (document.readyState === 'loading' && writes_link(script)) {
+            document.write(link);
+
+        // jQuery runs the scripts of content it puts into the page from a copy in the head, or with no
+        // current script at all. Writing to the document then would leave a blank page or put the link
+        // in another place, so the link goes where the page's own script stands.
+        } else {
+            if (!writes_link(script)) {
+                script = Array.prototype.filter.call(document.scripts, writes_link)[0];
+            }
+
+            if (!script) {
+                return;
+            }
+
+            script.insertAdjacentHTML('beforebegin', link);
+        }
 
         // Remove script tag that called this function in order to avoid a bug, where a blank white page appears,
         // if this content is located in a dynamic area that is processed by jQuery (e.g. tab content).
-        software_$('#software_email_link_script').remove();
+        // jQuery's own copy is left to jQuery, which takes it away itself.
+        script.parentNode.removeChild(script);
     }
 
 };

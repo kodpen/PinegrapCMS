@@ -186,3 +186,15 @@ function test_comment_form_send_button_is_never_locked()
 
 	pg_assert_contains('/assets/js/pg_send_once.js', $source, 'the script that holds a second press');
 }
+
+// The classic block's places to land at are ids, each under the name the
+// links and the handlers end at.
+function test_comment_form_classic_block_lands_at_ids()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	foreach (array('software_comments' => 2, 'software_add_comment' => 2, 'software_watcher' => 2, 'software_allow_or_disallow_new_comments' => 1) as $anchor => $places) {
+		pg_assert_same($places, substr_count($source, '<a id="' . $anchor . '"></a>'), $anchor);
+		pg_assert_same(0, substr_count($source, 'name="' . $anchor . '"'), $anchor . ': no named anchor');
+	}
+}
