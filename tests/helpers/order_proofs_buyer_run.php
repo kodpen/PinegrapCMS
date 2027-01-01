@@ -56,9 +56,15 @@ class db
 	public static $asked = array();
 	public static $closed = array();
 	public static $queries = 0;
+	public static $typed = array();
 }
 
 function pg_order_item_preorder_ready() { return false; }
+// What the buyer typed for a line's pieces: order_line_apart_run.php reads it.
+function pg_return_pieces_lines(array $lines)
+{
+	return array_map(function ($line) { return $line + array('texts' => db::$typed[$line['order_item_id']] ?? array()); }, $lines);
+}
 function lang($value)
 {
 	foreach (is_array($value) ? $value['vars'] : array() as $at => $var) {
@@ -138,7 +144,7 @@ require(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 eval('function pg_booking_deposit_ready() { return true; }');
 
 // What the modules load is here already, or has its stand-in above.
-foreach (array('order_line_title', 'order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
+foreach (array('order_line_title', 'order_line_apart', 'order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgOrderProofsBuyer; ' . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 }
@@ -237,6 +243,12 @@ $first = pg_order_proof_send(101, 1, "See the \"A\"\n<b>", 7, $now)['proof']['id
 $result['mail sent'] = array(pg_order_proof_mail_sent($first), $mails());
 $result['page sent'] = $page(101);
 $result['refused'] = array($answer(101, $first, 'approved', ''), $answer(101, $first, 'changes', 'Ada', ' '), $answer(101, $first, '', 'Ada'), $answer(101, 999, 'approved', 'Ada'), $answer(101, 0, 'approved', 'Ada'), count(db::$mails));
+
+// Two rings of one product, each with a name to engrave.
+db::$typed = array(101 => array(1 => 'Name: Ann'), 102 => array(1 => 'Name: <Ben>'));
+pg_order_proof_mail_sent($first);
+$result['alike'] = array($mails()[0][2], $page(102), array_column(pg_order_proof_buyer_rows(10, false), 'product'));
+db::$typed = array();
 
 db::$gone = array('ring one.png');
 $result['file gone'] = array($page(101), $answer(101, $first, 'approved', 'Ada'));

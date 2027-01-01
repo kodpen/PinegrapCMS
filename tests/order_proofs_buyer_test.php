@@ -100,6 +100,17 @@ function test_order_proofs_buyer_page_after_the_answer()
 	pg_assert_contains('Another typeface', $html, 'with what was asked for');
 }
 
+// Each line has a mail and a page of its own: of several lines of one product
+// they say which one they are about.
+function test_order_proofs_buyer_lines_of_one_product()
+{
+	list($mail, $page, $names) = _order_proofs_buyer_run()['alike'];
+
+	pg_assert_contains('Ring &lt;gold&gt; (Name: Ann)', $mail);
+	pg_assert_contains('Ring &lt;gold&gt; (Name: &lt;Ben&gt;)', $page);
+	pg_assert_same(array('Ring <gold> (Name: Ann)', 'Ring <gold> (Name: <Ben>)'), array_slice($names, 0, 2), 'the order page');
+}
+
 function test_order_proofs_buyer_mails()
 {
 	$run = _order_proofs_buyer_run();

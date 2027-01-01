@@ -288,13 +288,17 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
 
     $order_open = pg_order_proof_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $order_id . "'"));
     $products = array();
+    // Each line has a proof, a mail and a page of its own: several shirts of
+    // one order read the same without their size and the name on them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
+    $apart = pg_order_line_apart_told(array_keys($lines));
 
     foreach ((array) db_items(
         "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(',', array_map('intval', array_keys($lines))) . ")") as $row) {
-        $products[(int) $row['id']] = (string) pg_tr_data_text(pg_product_store_name($row['short_description'], $row['product_name']));
+        $products[(int) $row['id']] = pg_order_line_apart_name(pg_tr_data_text(pg_product_store_name($row['short_description'], $row['product_name'])), $apart[(int) $row['id']] ?? '');
     }
 
     $files = array();
