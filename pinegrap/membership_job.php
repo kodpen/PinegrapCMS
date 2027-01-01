@@ -88,6 +88,10 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
         // A member whose account was disabled is not written to.
         $warning_account_sql = pg_membership_warning_account_sql(pg_schema_has('user', 'user_disabled_at'));
 
+        // Nor one whose subscription renews the membership by itself.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+        $warning_account_sql .= pg_access_ending_membership_renewed_sql(pg_subscriptions_ready());
+
         // get all members that should receive expiration warning e-mail
         $query =
             "SELECT
