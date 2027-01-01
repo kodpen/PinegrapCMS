@@ -114,17 +114,12 @@ function test_subscription_changed_access_follows_every_change()
 	));
 }
 
-function test_subscription_changed_access_of_an_earlier_change_closes_at_the_next_charge()
-{
-	_subscription_changed_access_check(array(
-		'before'      => array(20 => '', 30 => ''),
-		'before_next' => array(array(20 => false, 30 => ''), array('Basic')),
-	));
-}
-
 function test_subscription_changed_access_closes_once()
 {
-	_subscription_changed_access_check(array('by_hand' => array(array(20 => '', 30 => ''), array('Basic'))));
+	_subscription_changed_access_check(array(
+		'by_hand'      => array(array(20 => '', 30 => ''), array('Basic')),
+		'kept_by_hand' => array(array(20 => '', 30 => ''), array(20 => false, 30 => ''), array(20 => '', 30 => '')),
+	));
 }
 
 function test_subscription_changed_access_at_the_end()
@@ -171,7 +166,7 @@ function test_subscription_changed_access_is_asked_about_before()
 		'twice'            => array('Product 1'),
 		'back'             => array(),
 		'after_charge'     => array('Product 2'),
-		'caught_up'        => array('Product 1', 'Product 2'),
+		'kept_then'        => array('Product 2'),
 	)));
 }
 

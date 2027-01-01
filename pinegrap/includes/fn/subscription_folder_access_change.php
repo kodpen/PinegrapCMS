@@ -75,27 +75,10 @@ function pg_subscription_folder_access_left($row, array $charged)
 }
 
 /**
- * Those of them whose folders are still to be closed: not the ones the
- * history says were closed (folder_closed) since the product was left. What
- * the shop opened again by hand after that stays open.
- *
- * @param int   $id
- * @param int[] $left pg_subscription_folder_access_left()
- * @return int[] order ids
- */
-function pg_subscription_folder_access_due($id, array $left)
-{
-    $closed = $left ? (int) db_value("SELECT MAX(id) FROM subscription_events WHERE (subscription_id = '" . (int) $id . "') AND (kind = 'folder_closed')") : 0;
-
-    return array_keys(array_filter($left, function ($event_id) use ($closed) {
-        return $event_id > $closed;
-    }));
-}
-
-/**
  * Closes the folders of the products a subscription has left, called by the
- * write of each paid renewal. A change charged before this was done at all is
- * caught up with at the next one.
+ * write of each paid renewal: those this charge left. A folder that stayed
+ * open then, as another purchase gave it, closes with that one, and what the
+ * shop opens by hand afterwards stays open.
  *
  * @param int $id
  * @param int $order_id the renewal's order, 0 when it could not be written:
@@ -107,7 +90,7 @@ function pg_subscription_folder_access_changed($id, $order_id)
     $id = (int) $id;
     $charged = ((int) $order_id > 0) ? pg_subscription_folder_access_charged(array($id))[$id] ?? array() : array();
     $row = $charged ? db_item(pg_subscription_folder_access_sql("s.id = '" . $id . "'")) : null;
-    $due = is_array($row) ? pg_subscription_folder_access_due($id, pg_subscription_folder_access_left($row, $charged)) : array();
+    $due = is_array($row) ? array_keys(pg_subscription_folder_access_left($row, $charged), (int) end($charged)['event_id'], true) : array();
     $folders = $due ? pg_subscription_folder_access_close($row, $due) : array();
 
     if ($folders) {
@@ -133,16 +116,16 @@ function pg_subscription_folder_access_closing($row, $product_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
     $id = (int) $row['id'];
-    $day = date('Y-m-d', (int) $row['next_charge_at']);
     $first = db_item(pg_subscription_folder_access_sql("s.id = '" . $id . "'"));
 
     if (!is_array($first)) {
         return array();
     }
 
+    $day = date('Y-m-d', (int) $row['next_charge_at']);
     $charged = pg_subscription_folder_access_charged(array($id))[$id] ?? array();
     $charged[] = array('event_id' => PHP_INT_MAX, 'order_id' => 0, 'product_id' => (int) $product_id);
-    $due = pg_subscription_folder_access_due($id, pg_subscription_folder_access_left($first, $charged));
+    $due = array_keys(pg_subscription_folder_access_left($first, $charged), PHP_INT_MAX, true);
     $new = (int) db_value("SELECT private_folder FROM products WHERE (id = '" . (int) $product_id . "') AND (grant_private_access = '1')");
     $sold = array_column($charged, 'product_id', 'order_id');
     $products = array();
