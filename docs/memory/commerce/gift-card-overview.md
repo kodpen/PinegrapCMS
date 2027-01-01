@@ -23,4 +23,4 @@ description: Start file for the gift-card-* files: what a gift card is, the scre
 - Credit and plain cards never pay for a gift card line: `gift-card-line-credit-cap.md`.
 - What the cards gave an order and what it owes back: `gift-card-part-owed.md`, `order-gift-card-owed.md`; a cancelled order's cards: `order-cancel-gift-cards.md`.
 - A sold card in the sales figures: `gift-card-sales-apart.md`.
-- Bug hunts of the area: `gift-cards-hunt.md`.
+- Bug hunts of the area: `gift-cards-hunt.md`, `store-money-returns-hunt.md`.
