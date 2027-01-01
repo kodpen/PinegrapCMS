@@ -10,7 +10,8 @@ module: accounting_sync_exchange
 - Xero: a credit note and its payout; QuickBooks: a RefundReceipt. It comes out of the account the exchange order's sale went into (bank for `Offline Payment`, else clearing), so that account ends with the money really taken. It waits until that sale is sent.
 
 ## Which tax does it carry?
-- The returned lines' own, at the first order's rates, never the exchange order's. `pg_accounting_sync_exchange_walk()` goes through the credits of a return oldest first (exchange orders, their cancellations, `order_refunds` rows whose notes name the return); each takes its share, the last the remainder, so the parts add up to the lines' total and tax. A refund of money beside an exchange uses the same walk (`pg_accounting_sync_refund_shares()`); any other refund is shared as before.
+- The returned lines' own, at the first order's rates, never the exchange order's. `pg_accounting_sync_exchange_walk()` goes through the credits of a return oldest first (exchange orders, their cancellations, `order_refunds` rows whose notes name the return); each takes its share, the last the remainder, so the parts add up to the lines' total and tax. A refund of money beside an exchange uses the same walk (`pg_accounting_sync_refund_shares()`).
+- A refund away from an exchange: [[accounting-sync-refund-lines]].
 - A kept part of a returned set that comes back later stands on a line of quantity 0: its worth (`pg_return_later_amounts()`) counts at its own line's rate, its tax counted down from the line's end, so set and parts make the line's tax (#23720). Without that its money was shared over the whole order's rates.
 - The rates of the first order are asked for on the Connections page while the row waits.
 

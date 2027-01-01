@@ -28,6 +28,9 @@
  * before the call, so an answer lost on the way is asked for again before
  * anything else is made.
  *
+ * The same walk over an order's returns shares every refund that names its
+ * lines (a return's, a refund by lines) at those lines' own rates and tax.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -120,7 +123,10 @@ function pg_accounting_sync_exchange_first_ids(array $order_ids)
  */
 function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $given = array(), array $worths = array(), array $before = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_report.php');
+
     $goods = array();
+    $step = (int) ($order['step'] ?? 1);
 
     foreach ($order['lines'] as $line) {
         $id = (int) ($line['order_item_id'] ?? 0);
@@ -138,13 +144,18 @@ function pg_accounting_sync_exchange_goods(array $order, array $pieces, array $g
         // Counted down from the line's end: the returned set took its tax
         // from the start, so together they make the line's.
         if ($worth > 0) {
-            $part = pg_line_tax_parts_back(array(array('amount' => (int) ($line['tax_total'] ?? 0))), $gross, $worth, array($kept - $worth), (int) ($order['step'] ?? 1));
+            $part = pg_line_tax_parts_back(array(array('amount' => (int) ($line['tax_total'] ?? 0))), $gross, $worth, array($kept - $worth), $step);
             $back['tax'] = (int) $part[0]['amount'];
         }
 
-        foreach (($count > 0) ? array('gross' => $gross, 'tax' => (int) ($line['tax_total'] ?? 0)) : array() as $name => $amount) {
-            $part = pg_line_tax_parts_back(array(array('amount' => $amount)), (int) $line['quantity'], $count, $given[$id] ?? array(), (int) ($order['step'] ?? 1));
-            $back[$name] += (int) $part[0]['amount'];
+        // The pieces' tax is the one the Tax Report takes off for them.
+        if ($count > 0) {
+            $tax = (int) ($line['tax_total'] ?? 0);
+            $sold = max(1, (int) $line['quantity']);
+            $part = pg_line_tax_parts_back(array(array('amount' => $gross)), $sold, $count, $given[$id] ?? array(), $step);
+            $back['gross'] += (int) $part[0]['amount'];
+            $back['tax'] += (int) array_sum(pg_tax_report_pieces(array('step' => $step, 'entries' => array(array('line' => $id, 'tax' => $tax)),
+                'lines' => array($id => array('taxable' => $gross - $tax, 'tax' => $tax, 'quantity' => $sold))), array($id => $count), $given)['tax']);
         }
 
         $key = pg_accounting_sync_part_key($line, $order['gift_card_products']);
@@ -190,19 +201,63 @@ function pg_accounting_sync_exchange_take(array &$left, $amount, array $order)
 }
 
 /**
- * Walks what an order's returns gave back, oldest first, and says how each
- * part is shared over the tax rates. Every credit takes from what the ones
+ * pg_accounting_sync_exchange_take() for a refund that names its lines: money
+ * above their worth comes off the order's charges, as in the Tax Report, and
+ * only what those do not hold is shared over the whole order. Pieces of a line
+ * are each worth a rounded share of it, so as little as a cent a piece above
+ * the goods stays with the goods. Pure.
+ *
+ * @param array $left    what is left of the named goods, lowered
+ * @param array $charges what is left of the order's shipping and surcharges, lowered
+ * @param int   $amount  minor units
+ * @param int   $pieces  how many pieces it names
+ * @param array $order   the order the goods are of
+ * @return array list of tax_rate_id, role, amount, tax
+ */
+function pg_accounting_sync_named_take(array &$left, array &$charges, $amount, $pieces, array $order)
+{
+    $from_goods = min((int) $amount, array_sum(array_column($left, 'gross')));
+    $above = (int) $amount - $from_goods;
+    $parts = pg_accounting_sync_exchange_take($left, $from_goods, $order);
+
+    if ($parts && ($above > 0) && ($above <= max(1, (int) $pieces) * (int) ($order['step'] ?? 1))) {
+        $parts[0]['amount'] += $above;
+
+        return $parts;
+    }
+
+    $joined = array();
+
+    foreach (array_merge($parts, pg_accounting_sync_exchange_take($charges, $above, $order)) as $part) {
+        $key = $part['tax_rate_id'] . '|' . $part['role'];
+
+        if (isset($joined[$key])) {
+            $part['amount'] += $joined[$key]['amount'];
+            $part['tax'] += $joined[$key]['tax'];
+        }
+
+        $joined[$key] = $part;
+    }
+
+    return array_values($joined);
+}
+
+/**
+ * Walks what an order's returns and refunds by lines gave back, oldest first,
+ * and says how each part is shared over the tax rates. Every credit takes from what the ones
  * before it left of its return, so a record worked out again later comes out
  * as it was sent. Pure.
  *
  * @param array $order   pg_accounting_sync_xero_order() of the first order
- * @param array $returns return id => (order line id => quantity)
+ * @param array $returns return id => (order line id => quantity); a refund by
+ *                       lines stands among them under a key of its own
  * @param array $events  list of at (Y-m-d H:i:s), turn (0 exchange, 1
  *                       cancellation, 2 money), key, return_id, amount
  * @param array $worths  return id => (order line id => minor units), the kept
  *                       parts of returned sets it brings back
- * @return array key => parts, of the returns that paid an exchange order;
- *               the key of a cancellation with ':held' is what it still holds
+ * @return array key => parts, of the returns that paid an exchange order and
+ *               of the refunds that name lines of the order; the key of a
+ *               cancellation with ':held' is what it still holds
  */
 function pg_accounting_sync_exchange_walk(array $order, array $returns, array $events, array $worths = array())
 {
@@ -215,6 +270,16 @@ function pg_accounting_sync_exchange_walk(array $order, array $returns, array $e
 
     foreach ($events as $event) {
         $exchanged[$event['return_id']] = !empty($exchanged[$event['return_id']]) || ($event['turn'] === 0);
+    }
+
+    $charges = array();
+
+    foreach ($order['lines'] as $line) {
+        if ((int) ($line['order_item_id'] ?? 0) <= 0) {
+            $key = pg_accounting_sync_part_key($line, $order['gift_card_products']);
+            $charges[$key] = array('gross' => ($charges[$key]['gross'] ?? 0) + pg_accounting_sync_line_gross($line),
+                'tax' => ($charges[$key]['tax'] ?? 0) + (int) ($line['tax_total'] ?? 0));
+        }
     }
 
     $left = array();
@@ -241,6 +306,15 @@ function pg_accounting_sync_exchange_walk(array $order, array $returns, array $e
 
         $key = $event['key'];
 
+        if (!$exchanged[$return_id]) {
+            // Goods the order does not hold name nothing.
+            if ($left[$return_id]) {
+                $parts[$key] = pg_accounting_sync_named_take($left[$return_id], $charges, $event['amount'], array_sum($returns[$return_id]), $order);
+            }
+
+            continue;
+        }
+
         // The return has its goods again, but for what is held of them.
         if ($event['turn'] === 1) {
             foreach ($taken[$key] ?? array() as $rate => $goods) {
@@ -259,9 +333,7 @@ function pg_accounting_sync_exchange_walk(array $order, array $returns, array $e
             $taken[$key][$rate] = array('gross' => $goods['gross'] - $left[$return_id][$rate]['gross'], 'tax' => $goods['tax'] - $left[$return_id][$rate]['tax']);
         }
 
-        if ($exchanged[$return_id]) {
-            $parts[$key] = $shares;
-        }
+        $parts[$key] = $shares;
     }
 
     return $parts;
@@ -277,15 +349,12 @@ function pg_accounting_sync_exchange_parts(array $order)
 {
     $order_id = (int) $order['order']['id'];
 
-    if (!pg_accounting_sync_exchange_ready()) {
-        return array();
-    }
-
+    $with_exchanges = pg_accounting_sync_exchange_ready();
     $order['step'] = pg_order_money_step($order_id);
     $returns = array();
     $followers = array();
 
-    foreach ((array) db_items("SELECT id, exchange_order_id FROM order_returns WHERE order_id = '" . $order_id . "' ORDER BY id") as $row) {
+    foreach (pg_schema_has('order_return_items') ? (array) db_items("SELECT id, " . ($with_exchanges ? "exchange_order_id" : "0 AS exchange_order_id") . " FROM order_returns WHERE order_id = '" . $order_id . "' ORDER BY id") : array() as $row) {
         $returns[(int) $row['id']] = array();
 
         if ((int) $row['exchange_order_id'] > 0) {
@@ -300,12 +369,12 @@ function pg_accounting_sync_exchange_parts(array $order)
 
     $events = array();
 
-    foreach ((array) db_items("SELECT follower.id, follower.status, follower.order_date, follower.cancelled_at, follower.return_paid,
+    foreach ($with_exchanges ? (array) db_items("SELECT follower.id, follower.status, follower.order_date, follower.cancelled_at, follower.return_paid,
             " . pg_order_return_paid_now_sql('follower') . " AS held
         FROM orders follower
         WHERE follower.follows_order_id = '" . $order_id . "' AND follower.follows_kind = 'exchange' AND follower.return_paid > 0
             AND follower.status <> 'incomplete'
-        ORDER BY follower.id") as $row) {
+        ORDER BY follower.id") : array() as $row) {
         // A cancelled one whose return was used again is named by no return;
         // an order's only return is the one that paid it.
         $return_id = $followers[(int) $row['id']] ?? ((count($returns) === 1) ? (int) key($returns) : 0);
@@ -321,13 +390,15 @@ function pg_accounting_sync_exchange_parts(array $order)
         }
     }
 
-    if (!$events) {
-        return array();
-    }
-
     foreach ((array) db_items("SELECT id, amount_cents, refund_type, notes, created_at FROM order_refunds
         WHERE order_id = '" . $order_id . "' AND amount_cents > 0 ORDER BY id") as $row) {
         $return_id = pg_accounting_sync_refund_return_id($row);
+
+        // A refund by lines is read as the Tax Report reads it.
+        if (((string) $row['refund_type'] === 'refund') && ($named = pg_credit_points_screen_noted(array($row['notes'])))) {
+            $return_id = 'refund:' . (int) $row['id'];
+            $returns[$return_id] = $named;
+        }
 
         if (isset($returns[$return_id])) {
             $events[] = array('at' => (string) $row['created_at'], 'turn' => 2, 'key' => 'refund:' . (int) $row['id'], 'return_id' => $return_id,
@@ -335,12 +406,16 @@ function pg_accounting_sync_exchange_parts(array $order)
         }
     }
 
+    if (!$events) {
+        return array();
+    }
+
     $worths = array();
 
     // Kept parts that came back later stand on a line of no units.
     if (array_filter($returns, function ($pieces) { return in_array(0, $pieces, true); })) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
-        $worths = pg_return_later_amounts(array_keys($returns));
+        $worths = pg_return_later_amounts(array_filter(array_keys($returns), 'is_int'));
     }
 
     return pg_accounting_sync_exchange_walk($order, $returns, $events, $worths);
@@ -360,9 +435,10 @@ function pg_accounting_sync_refund_return_id(array $refund)
 }
 
 /**
- * How a refund's money is shared over the tax rates: one given beside an
- * exchange takes the rest of the returned goods, any other its share of the
- * whole order.
+ * How a refund's money is shared over the tax rates: one that names its lines
+ * (a return's, a refund by lines) takes those lines' own rates and tax, one
+ * given beside an exchange the rest of the returned goods, and one that names
+ * none its share of the whole order.
  *
  * @param array $refund order_refunds row
  * @param array $order  pg_accounting_sync_xero_order()
@@ -376,12 +452,10 @@ function pg_accounting_sync_refund_shares(array $refund, array $order)
         return pg_accounting_sync_exchange_sale_back($order, (int) $refund['amount_cents']);
     }
 
-    if (pg_accounting_sync_refund_return_id($refund) > 0) {
-        $parts = pg_accounting_sync_exchange_parts($order)['refund:' . (int) $refund['id']] ?? array();
+    $parts = pg_accounting_sync_exchange_parts($order)['refund:' . (int) $refund['id']] ?? array();
 
-        if ($parts) {
-            return $parts;
-        }
+    if ($parts) {
+        return $parts;
     }
 
     $none = array();
