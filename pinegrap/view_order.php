@@ -1005,6 +1005,13 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     $order_units = pg_orders_units_to_send(array($id))[(int) $id] ?? array();
 
+    // A line with no address is in no pack, so its pre-order is told here, in
+    // an order that has an address for other lines too.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $no_address_notes = array_map(function ($note) {
+        return pg_pack_text_pills(array('waits' => $note));
+    }, pg_order_view_preorders($id, true));
+
     if ($ship_to_exists == true) {
         // get all custom shipping form data for this order
         $query =
@@ -1057,7 +1064,6 @@ if (!$_POST) {
 
         // What every address below asks of the whole order, read once.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
         $ship_marks_read = $ship_to_exists ? pg_order_ship_marks_read($id, 0, $order_units) : null;
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_setup_door.php');
@@ -1864,7 +1870,7 @@ if (!$_POST) {
                 $units_added_text = pg_units_left_added_text($units_left_marks[(int) $order_item_id] ?? null);
 
                 $output_line_row = pg_order_view_line(array(
-                    'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
+                    'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ($no_address_notes[(int) $order_item_id] ?? '')),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
                         pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
@@ -1972,9 +1978,6 @@ if (!$_POST) {
         
 
         // loop through order items in order to output them
-        // A line with no address is in no pack: a pre-order sold at the counter.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
-        $counter_preorders = pg_order_view_preorders($id, true);
         $counter_waiting = ($order_type === 'local') ? pg_counter_handover_lines($id) : array();
         $counter_handed = ($order_type === 'local') ? pg_counter_handed_lines($id) : array();
 
@@ -2175,7 +2178,7 @@ if (!$_POST) {
             // A line of an order with no address (a download, a
             // membership, a gift card): no shipped quantity.
             $unshipped_lines .= pg_order_view_line(array(
-                'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? '')))),
+                'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? ($no_address_notes[(int) $order_item_id] ?? '')),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled', $order_units[(int) $order_item_id]['refunded'] ?? 0),
