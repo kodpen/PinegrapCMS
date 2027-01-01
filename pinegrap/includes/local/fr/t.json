@@ -11316,6 +11316,7 @@
     "The storage service did not start the upload.": "Le service de stockage n’a pas lancé le téléversement.",
     "The storage test failed: {var:1}": "Le test du stockage a échoué : {var:1}",
     "The store accounts in your name, not mine": "Les comptes des stores à votre nom, pas au mien",
+    "The store asks for the tax number and tax office": "La boutique demande le numéro fiscal et le centre des impôts",
     "The store changed its payment service meanwhile.": "La boutique a entre-temps changé de service de paiement.",
     "The store credit actions wait for the database update that adds them.": "Les actions d’avoir attendent la mise à jour de la base de données qui les ajoute.",
     "The store credit card could not be found.": "La carte d’avoir est introuvable.",

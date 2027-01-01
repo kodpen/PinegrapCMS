@@ -61726,6 +61726,7 @@ const StyleDesigner = (function () {
             ['has_gift_card_code',          _sdT('Gift cards are accepted')],
             ['can_update_contact',          _sdT('The buyer is signed in')],
             ['has_referral_sources',        _sdT('The site lists referral sources')],
+            ['asks_tax_number',             _sdT('The store asks for the tax number and tax office')],
             ['cart_item_today',                       _sdT('Row: charged today')],
             ['cart_item_recurring',                   _sdT('Row: a recurring product')],
             ['cart_item_recurring_only',              _sdT('Row: a recurring product first charged later')],
@@ -62149,6 +62150,7 @@ const StyleDesigner = (function () {
             ['can_update_contact',   _sdT('A signed-in member may update their contact')],
             ['has_referral_sources', _sdT('The site has referral sources')],
             ['has_tax_exempt',       _sdT('Tax exemption can be asked for')],
+            ['asks_tax_number',      _sdT('The store asks for the tax number and tax office')],
             ['has_custom_fields',    _sdT('Custom field 1 or 2 has a label')]
         ],
         order_form: [
@@ -68847,14 +68849,16 @@ const StyleDesigner = (function () {
 
     // A widget's starter layout with the page type's layout settings put in
     // (o.tree, pg_layout_widget_tree_seed()): the column of its first loop
-    // area spans 12 / columns from the small screen up, and the image bound
-    // to the product picture gets the width and height. Twin of
+    // area spans 12 / columns from the small screen up, the image bound
+    // to the product picture gets the width and height, and the blocks shown
+    // under a flag of `without` go. Twin of
     // pg_layout_widget_tree_apply().
     function _sdClassicTreeSeed(tree, seed) {
         seed = (seed && typeof seed === 'object') ? seed : {};
         var columns = parseInt(seed.columns, 10) || 0;
         var width = parseInt(seed.image_width, 10) || 0;
         var height = parseInt(seed.image_height, 10) || 0;
+        var without = Array.isArray(seed.without) ? seed.without : [];
         var colDone = columns <= 0;
         var imageDone = width <= 0 && height <= 0;
         (function walk(node, inLoop) {
@@ -68874,6 +68878,12 @@ const StyleDesigner = (function () {
                 imageDone = true;
                 if (width > 0) props.width = String(width);
                 if (height > 0) props.height = String(height);
+            }
+            if (without.length && Array.isArray(node.children)) {
+                node.children = node.children.filter(function (c) {
+                    var b = c && c.props && c.props._bindings;
+                    return !(b && without.indexOf(b.eo_visible_if) !== -1);
+                });
             }
             (Array.isArray(node.children) ? node.children : []).forEach(function (c) { walk(c, inLoop || node.type === 'loop_area'); });
         })(tree, false);

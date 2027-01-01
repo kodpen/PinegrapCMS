@@ -666,8 +666,9 @@ function pg_layout_widget_kinds()
 // row of the type table, $field_names the custom form's field names by id
 // (a list ordered by a form field). The other widgets read their page's type row themselves
 // (checkout steps, order form, folder and gallery) or need nothing. What a
-// widget has no setting for (columns, image sizes, featured items, the
-// advanced search, a third sort) is not carried. Pure.
+// widget has no setting for (featured items, the advanced search, who may
+// edit a record) is named by pg_layout_widget_held(): a page that has it is
+// not converted by the move. Pure.
 function pg_layout_widget_seed($page_type, array $row, array $field_names = array())
 {
     $int = function ($key) use ($row) {
@@ -745,10 +746,43 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
                 $type = isset($row['order_by_' . $n . '_type']) ? (string) $row['order_by_' . $n . '_type'] : '';
                 $cfg['order_by' . $suffix . '_direction'] = (strpos($type, 'descending') === 0) ? 'DESC' : 'ASC';
             }
+            $filters = pg_layout_widget_filters($row, $field_names);
+            if ($filters) {
+                $cfg['filters'] = $filters;
+            }
             break;
 
         case 'form item view':
             $cfg['form_page_id'] = $int('custom_form_page_id');
+            if ($int('submitter_security') === 1) {
+                $cfg['access_control'] = 'submitter_only';
+            }
+            break;
+
+        case 'calendar view':
+        case 'calendar event view':
+            if (!empty($row['calendar_ids'])) {
+                $cfg['calendar_ids'] = array_map('intval', array_values((array) $row['calendar_ids']));
+            }
+            if (in_array($row['default_view'] ?? '', array('monthly', 'weekly', 'upcoming'), true)) {
+                $cfg['default_view'] = $row['default_view'];
+            }
+            foreach (array('number_of_upcoming_events' => 'number_of_upcoming_events', 'calendar_event_view_page_id' => 'event_page_id') as $key => $setting) {
+                if ($int($key) > 0) {
+                    $cfg[$setting] = $int($key);
+                }
+            }
+            break;
+
+        case 'search results':
+            if (isset($row['search_catalog_items'])) {
+                $cfg['search_scope'] = ($int('search_catalog_items') === 1) ? 'all' : 'pages';
+            }
+            foreach (($int('search_catalog_items') === 1) ? array('product_group_id', 'catalog_detail_page_id') : array('search_folder_id') as $key) {
+                if ($int($key) > 0) {
+                    $cfg[$key] = $int($key);
+                }
+            }
             break;
 
         case 'folder view':
@@ -784,14 +818,60 @@ function pg_layout_widget_order_field(array $row, $n, array $field_names)
     return (($field_id > 0) && isset($field_names[$field_id])) ? (string) $field_names[$field_id] : '';
 }
 
+// The stored filters of a classic form list view ($row 'filters',
+// form_list_view_filters) as the list widget keeps them
+// (pg_sw_form_list_filter_sql()); a row with no field is blank. Null when one
+// cannot be carried: its field is gone, a standard field and a form field
+// share the name, so the widget may compare the other, or there are more
+// than the fifty it applies. Pure.
+function pg_layout_widget_filters(array $row, array $field_names)
+{
+    $standard = pg_sw_standard_fields();
+    $own = array_map(function ($name) { return mb_strtolower((string) $name, 'UTF-8'); }, $field_names);
+    $filters = array();
+
+    foreach ((array) ($row['filters'] ?? array()) as $filter) {
+        $name = (string) $filter['standard_field'];
+        $field_id = (int) $filter['form_field_id'];
+
+        if (($name === '') && ($field_id === 0)) {
+            continue;
+        }
+
+        $field = ($name !== '') ? $name : (string) ($field_names[$field_id] ?? '');
+        $is_standard = isset($standard[$field]) && ($standard[$field]['sql'] !== '');
+        $same_name = count(array_keys($own, mb_strtolower($field, 'UTF-8'), true));
+
+        if (($field === '') || (($name !== '') ? (!$is_standard || $same_name) : ($is_standard || ($same_name > 1)))) {
+            return null;
+        }
+
+        $filters[] = array(
+            'field'                   => $field,
+            'operator'                => (string) $filter['operator'],
+            'value'                   => (string) $filter['value'],
+            'dynamic_value'           => (string) $filter['dynamic_value'],
+            'dynamic_value_attribute' => (int) $filter['dynamic_value_attribute'],
+        );
+    }
+
+    return (count($filters) > 50) ? null : $filters;
+}
+
 // What a classic page's type settings set in the widget's layout rather than
-// in its config: the catalog's number of columns and its image size, as
+// in its config: an event page that shows no notes leaves their block out
+// ('without' => the flags of the blocks that go), and the catalog's number
+// of columns and its image size, as
 // array('columns' => n, 'image_width' => px, 'image_height' => px), each
 // only when set. A column count the grid cannot split twelve by (5, more
 // than 6) is left out; pg_layout_widget_held() names it. Pure.
 function pg_layout_widget_tree_seed($page_type, array $row)
 {
     $seed = array();
+
+    if (((string) $page_type === 'calendar event view') && isset($row['notes']) && ((int) $row['notes'] !== 1)) {
+        $seed['without'] = array('has_notes');
+    }
 
     if ((string) $page_type !== 'catalog') {
         return $seed;
@@ -818,9 +898,15 @@ function pg_layout_widget_tree_seed($page_type, array $row)
 // this order: the catalog's featured and new items and a column count the
 // grid cannot split twelve by; the form list's advanced search, a first or
 // second sort the widget has no order for, a third sort, its header and its
-// footer. A page that holds one stays a System region in the move's run.
+// footer, a filter the widget cannot apply, the browse form and a list shown
+// only after a search; who may edit a record on its page; a calendar page
+// with no calendar (the widget then shows every one); a search of one folder
+// and the catalog together; a product page that takes no order; code run
+// after the page's form was sent; an express order's own forms, its quick
+// add box and the fields only its layout file draws ($file: the page draws
+// one). A page that holds one stays a System region in the move's run.
 // Pure.
-function pg_layout_widget_held($page_type, array $row, array $field_names = array())
+function pg_layout_widget_held($page_type, array $row, array $field_names = array(), $file = false)
 {
     $int = function ($key) use ($row) {
         return isset($row[$key]) ? (int) $row[$key] : 0;
@@ -860,7 +946,64 @@ function pg_layout_widget_held($page_type, array $row, array $field_names = arra
                     $held[] = $key;
                 }
             }
+            if (pg_layout_widget_filters($row, $field_names) === null) {
+                $held[] = 'filters';
+            }
+            if ($int('browse') === 1) {
+                $held[] = 'browse';
+            }
+            if (isset($row['show_results_by_default']) && ($int('show_results_by_default') !== 1) && (($int('search') === 1) || ($int('browse') === 1))) {
+                $held[] = 'results_on_search';
+            }
             break;
+
+        case 'form item view':
+            if ($int('submitted_form_editable_by_registered_user') === 1) {
+                $held[] = 'edit_by_members';
+            }
+            if ($int('submitted_form_editable_by_submitter') === 1) {
+                $held[] = 'edit_by_submitter';
+            }
+            break;
+
+        case 'calendar view':
+        case 'calendar event view':
+            if (isset($row['calendar_ids']) && !$row['calendar_ids']) {
+                $held[] = 'calendars';
+            }
+            break;
+
+        case 'search results':
+            if (($int('search_folder_id') > 0) && ($int('search_catalog_items') === 1)) {
+                $held[] = 'search_folder';
+            }
+            break;
+
+        case 'catalog detail':
+            if (isset($row['allow_customer_to_add_product_to_order']) && ($int('allow_customer_to_add_product_to_order') !== 1)) {
+                $held[] = 'ordering_off';
+            }
+            break;
+
+        case 'express order':
+            if (!$file && (trim(($row['custom_field_1_label'] ?? '') . ($row['custom_field_2_label'] ?? '')) !== '')) {
+                $held[] = 'custom_fields';
+            }
+            if (!$file && ($int('po_number') === 1)) {
+                $held[] = 'po_number';
+            }
+            foreach (array('quick_add_product_group_id' => 'quick_add', 'form' => 'billing_form', 'shipping_form' => 'shipping_form') as $key => $code) {
+                if ($int($key) > 0) {
+                    $held[] = $code;
+                }
+            }
+            break;
+    }
+
+    // An order's code is run by the checkout's handler, which the widgets
+    // post to as the classic pages do.
+    if (in_array((string) $page_type, array('form item view', 'shopping cart'), true) && (trim((string) ($row['hook_code'] ?? '')) !== '')) {
+        $held[] = 'hook_code';
     }
 
     return $held;
@@ -887,6 +1030,34 @@ function pg_layout_held_label($code)
             return lang('Header');
         case 'footer':
             return lang('Footer');
+        case 'filters':
+            return lang('Filters');
+        case 'browse':
+            return lang('Browse');
+        case 'results_on_search':
+            return lang('Results shown only after a search');
+        case 'edit_by_members':
+            return lang('Allow any registered user to edit submitted form(s)');
+        case 'edit_by_submitter':
+            return lang('Allow submitter to edit his/her submitted form(s)');
+        case 'hook_code':
+            return lang('Hook Code');
+        case 'calendars':
+            return lang('No calendar chosen');
+        case 'search_folder':
+            return lang('A search of one folder and the products together');
+        case 'ordering_off':
+            return lang('Ordering switched off');
+        case 'custom_fields':
+            return lang('Custom Fields');
+        case 'po_number':
+            return lang('PO Number');
+        case 'quick_add':
+            return lang('Quick Add');
+        case 'billing_form':
+            return lang('Enable Custom Billing Form');
+        case 'shipping_form':
+            return lang('Enable Custom Shipping Form');
     }
 
     return (string) $code;
@@ -894,17 +1065,19 @@ function pg_layout_held_label($code)
 
 // A widget's layout with the settings of pg_layout_widget_tree_seed() put in:
 // the column of its first loop area spans 12 / columns from the small
-// screen up (one column: the whole row everywhere), and the image bound to
-// the product picture gets the width and height. The editor's twin is
+// screen up (one column: the whole row everywhere), the image bound to
+// the product picture gets the width and height, and the blocks shown under a
+// flag of 'without' go. The editor's twin is
 // _sdClassicTreeSeed(). Pure.
 function pg_layout_widget_tree_apply(array $tree, array $seed)
 {
     $columns = isset($seed['columns']) ? (int) $seed['columns'] : 0;
     $width = isset($seed['image_width']) ? (int) $seed['image_width'] : 0;
     $height = isset($seed['image_height']) ? (int) $seed['image_height'] : 0;
+    $without = (array) ($seed['without'] ?? array());
     $state = array('col' => ($columns <= 0), 'image' => (($width <= 0) && ($height <= 0)));
 
-    $walk = function (array $node, $in_loop) use (&$walk, &$state, $columns, $width, $height) {
+    $walk = function (array $node, $in_loop) use (&$walk, &$state, $columns, $width, $height, $without) {
         $type = isset($node['type']) ? (string) $node['type'] : '';
 
         if (!$state['col'] && $in_loop && ($type === 'col')) {
@@ -931,6 +1104,11 @@ function pg_layout_widget_tree_apply(array $tree, array $seed)
         }
 
         if (isset($node['children']) && is_array($node['children'])) {
+            if ($without) {
+                $node['children'] = array_values(array_filter($node['children'], function ($child) use ($without) {
+                    return !in_array($child['props']['_bindings']['eo_visible_if'] ?? '', $without, true);
+                }));
+            }
             foreach ($node['children'] as $i => $child) {
                 if (is_array($child)) {
                     $node['children'][$i] = $walk($child, $in_loop || ($type === 'loop_area'));
@@ -1209,6 +1387,9 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
         'shipping method'              => array('shipping_method_pages', ''),
         'update address book'          => array('update_address_book_pages', ''),
         'folder view'                  => array('folder_view_pages', ''),
+        'calendar view'                => array('calendar_view_pages', ''),
+        'calendar event view'          => array('calendar_event_view_pages', ''),
+        'search results'               => array('search_results_pages', ''),
     );
     $out = array();
 
@@ -1240,13 +1421,26 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
             }
         }
 
+        // The type's choices kept in a table of their own.
+        if ($type === 'form list view') {
+            $row['filters'] = (array) db_items("SELECT standard_field, form_field_id, operator, value, dynamic_value, dynamic_value_attribute FROM form_list_view_filters WHERE page_id = '" . $page_id . "' ORDER BY form_field_id, id");
+        } elseif (($type === 'calendar view') || ($type === 'calendar event view')) {
+            $row['calendar_ids'] = (array) db_values("SELECT calendar_id FROM " . (($type === 'calendar view') ? 'calendar_views_calendars_xref' : 'calendar_event_views_calendars_xref') . " WHERE page_id = '" . $page_id . "' ORDER BY calendar_id");
+        } elseif ($type === 'search results') {
+            // The classic page reads its folder in the advanced search alone;
+            // a folder that is gone or the top one is the whole site.
+            if ((SEARCH_TYPE !== 'advanced') || ((int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . (int) ($row['search_folder_id'] ?? 0) . "'") === 0)) {
+                $row['search_folder_id'] = 0;
+            }
+        }
+
         $out[$page_id] = array(
             'type'     => $type,
             'kind'     => $kinds[$type],
             'modified' => ($page['drawn'] === 'file'),
             'cfg'      => pg_layout_widget_seed($type, $row, $field_names),
             'tree'     => pg_layout_widget_tree_seed($type, $row),
-            'held'     => pg_layout_widget_held($type, $row, $field_names),
+            'held'     => pg_layout_widget_held($type, $row, $field_names, $page['drawn'] === 'file'),
             'state'    => pg_layout_convert_state($type, $row),
         );
     }
