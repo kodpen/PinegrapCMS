@@ -577,6 +577,15 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
     ws_keeper_rhythm_pressed(0);
     ws_assist_applying(false);
     ws_assist_deciding(false);
+
+    // The end of the time counts what it did write: a record may have changed
+    // since, and what stays pending is closed.
+    $wrote = ((int) $by > 0) ? 0 : count(array_filter(array_column($out, 'ok')));
+
+    if ($wrote > 0) {
+        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => $wrote));
+    }
+
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
 
@@ -669,7 +678,6 @@ function ws_assist_decide_close($job)
     $plan = ws_assist_close_plan($settings['on_close'], $settings['partial'], $pending);
 
     if (!empty($plan['apply'])) {
-        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => count($plan['apply'])));
         ws_assist_decide_apply($job, $plan['apply'], ws_agent_undo_ready() ? 'assist' : false, 0);
     }
 

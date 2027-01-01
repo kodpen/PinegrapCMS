@@ -185,3 +185,29 @@ function test_workspace_assist_deciders_days_foot_counts_who_else_is_waited_for(
 	pg_assert_same('', $others(array('held' => 'The person the flow runs for is gone.')));
 	pg_assert_same('Waiting for Bo, Cem to decide.', $others(array('record_gone' => true), false), 'who decides nothing');
 }
+
+// The end of the time says how many proposals it did write: one whose record
+// changed meanwhile, or that could not be written and is closed, is none.
+function test_workspace_assist_deciders_days_end_counts_what_it_wrote()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_decide_apply'), '
+function ws_assist_deciding($on) {} function ws_assist_applying($on) {} function ws_keeper_rhythm_pressed($by) {} function ws_assist_job_settle($id) { $GLOBALS["log"][] = "settled"; }
+function ws_keeper_words_pages($rows) { return array(); } function ws_keeper_words_within($job, $pages, $do) { return $do(); } function db_item($sql) { return array(); }
+function ws_change_apply($viewer, $id, $by_app) { return array("ok" => $id !== 11, "error" => ($id === 11) ? "The record changed." : ""); }
+$out = array(); foreach (array(array(11, 12, 13), array(11)) as $ids) { $log = array(); ws_assist_decide_apply($job, $ids, "assist", 0); $out[] = $log; } echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('kind' => 'decided', 'values' => array('applied_on_close' => 2)), 'settled'), $ran[0] ?? $ran, 'before the job ends');
+		pg_assert_same(array('settled'), $ran[1], 'nothing written, nothing said');
+	}
+
+	$became = function ($change, $status) {
+		return array('kind' => 'decided', 'values' => array('change' => $change, 'status' => $status));
+	};
+	$end = ws_assist_decided_by(array($became(11, 'stale'), $became(12, 'applied'), array('kind' => 'decided', 'values' => array('applied_on_close' => 1))), 1);
+	pg_assert_same(array(1, true), array($end['applied'], $end['failed']));
+	pg_assert_true(ws_assist_decided_by(array($became(11, 'stale')), 1)['failed'], 'though nobody approved it');
+	pg_assert_same(false, strpos(pg_test_function_source('ws_assist_decide_close'), 'applied_on_close'));
+}
