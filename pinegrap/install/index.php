@@ -7447,7 +7447,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		// One success block on both copies: the figures, the administrator, "Set up your site"
 		// first, then the notes on e-mail and on the stored database login.
-		$output_install_result = pg_install_ui_server_rules($install_rules_notice, $install_first_sign_in_key, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=server_rules') . pg_install_ui_result(
+		$output_install_result = pg_install_ui_result(
 			lang('The installation is complete'),
 			$install_result_details,
 			$install_admin_message,
@@ -7459,6 +7459,9 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			$install_result_copy,
 			$install_undone
 		);
+
+		// What the web server does not follow yet stands above everything else.
+		$output_install_result = pg_install_ui_server_rules($install_rules_notice, $install_first_sign_in_key, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=server_rules') . $output_install_result;
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
 		// because the wizard is still on screen and only needs the outcome.
