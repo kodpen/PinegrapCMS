@@ -329,7 +329,8 @@ function pg_submitted_form_flow_mails($page_id)
  * address. A campaign is of a record that is paid or has nothing to pay:
  * while the fee is owed it starts with the payment. A flow starts when the
  * record is completed, the fee owed or not, as form.submitted is announced
- * then.
+ * then. The page of the fee's product goes when completing writes the fee's
+ * order, also from a form that sends nothing itself.
  *
  * @param int   $page_id
  * @param int   $id
@@ -337,12 +338,15 @@ function pg_submitted_form_flow_mails($page_id)
  * @param array $given field id => the value being saved, over the stored one
  * @return array visitor (bool), staff (int), campaigns (bool), flow ('sure'
  *               when a live flow mails the sender at every run, 'maybe' when
- *               one may, else '')
+ *               one may, else ''), fee_page (bool: the e-mail of the fee's
+ *               product goes to the payer)
  */
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array())
 {
     $page_id = (int) $page_id;
-    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false, 'flow' => '');
+    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false, 'flow' => '', 'fee_page' => false);
+    $owed = pg_form_finish_staff_owed($page_id, $id, $given);
+    $sends['fee_page'] = ($owed !== null) && pg_typed_fee_mails_page($id, $owed['fee'], $given);
     $form = db_item("SELECT enabled, save, submitter_email, administrator_email, administrator_email_to_email_address, administrator_email_bcc_email_address
         FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
 
@@ -364,7 +368,7 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
 
     // While a fee is owed the form's own e-mails and campaigns wait for the
     // payment.
-    if (pg_form_finish_staff_owed($page_id, $id, $given) !== null) {
+    if ($owed !== null) {
         return $sends;
     }
 

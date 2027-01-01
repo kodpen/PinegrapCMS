@@ -2254,6 +2254,18 @@ function pg_order_receipt_email_labels_removed($html)
 }
 
 /**
+ * Whether a page still has its row, for what only asks: the activity log is
+ * told nothing.
+ *
+ * @param mixed $page_id
+ * @return bool
+ */
+function pg_order_mail_page_kept($page_id)
+{
+    return ((int) $page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . (int) $page_id . "'") > 0);
+}
+
+/**
  * Whether the page an e-mail is drawn from still has its row. A deleted page
  * draws an empty body, so its e-mail would go out blank; the activity log
  * then names the e-mail that needs another page. A page in the Recycle Bin
@@ -2265,9 +2277,7 @@ function pg_order_receipt_email_labels_removed($html)
  */
 function pg_order_mail_page_exists($page_id, $email)
 {
-    $page_id = (int) $page_id;
-
-    if (($page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $page_id . "'") > 0)) {
+    if (pg_order_mail_page_kept($page_id)) {
         return true;
     }
 

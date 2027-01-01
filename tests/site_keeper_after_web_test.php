@@ -227,14 +227,15 @@ function test_site_keeper_after_web_publishes_what_the_run_made()
 		$out["another post"] = $holds("form", "update", 51, array("complete" => true)); $out["another post\'s words"] = $holds("form", "update", 51, array("answers" => array("title" => "x")));
 		$out["another page"] = $holds("page_publish", "update", 80, array("published" => true)); $out["another page\'s words"] = $holds("page_text", "update", 80, array("words" => array()));
 		$out["another language"] = $holds("translation", "update", 80, array("de" => "x"));
-		$sends["staff"] = 1; $out["writes to staff"] = $holds("form", "update", 50, array("complete" => true));');
+		$sends["staff"] = 1; $out["writes to staff"] = $holds("form", "update", 50, array("complete" => true));
+		$sends["staff"] = 0; $sends["fee_page"] = true; $out["the fee product writes"] = $holds("form", "update", 50, array("complete" => true));');
 
 	if ($out === null) {
 		return;
 	}
 
 	pg_assert_same(array('publish', 'its words', 'its languages'), array_keys(array_filter($out)));
-	pg_assert_same(12, count($out));
+	pg_assert_same(13, count($out));
 }
 
 function test_site_keeper_after_web_a_canvas_is_no_file_yet()
