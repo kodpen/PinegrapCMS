@@ -43,6 +43,8 @@ define('PG_ACCOUNTING_SYNC_CLAIM', 600);
 // The longest wait a driver's answer may ask for, in seconds.
 define('PG_ACCOUNTING_SYNC_LONGEST_WAIT', 86400);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_changes.php');
+
 // How long a row waits after the service refused the connection's token
 // (401), in seconds: the connection is at fault, not the record.
 define('PG_ACCOUNTING_SYNC_AUTH_WAIT', 900);
@@ -982,7 +984,8 @@ function pg_accounting_sync_erp_event($event, array $payload)
     }
 
     if ($row['again']) {
-        return pg_accounting_sync_again($target, $row['kind'], $row['local_table'], $row['local_id']);
+        return (($row['kind'] === 'sale') ? pg_accounting_sync_invoice_freed((array) ($payload['order_ids'] ?? array())) : 0)
+            + pg_accounting_sync_again($target, $row['kind'], $row['local_table'], $row['local_id']);
     }
 
     if (($row['invoice_id'] > 0)

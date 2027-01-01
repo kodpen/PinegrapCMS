@@ -826,7 +826,8 @@ function pg_accounting_sync_receipt_settlements($receipt_id)
  * keyed by its settlement, so a retry sends none twice. A settlement whose
  * payment was made on an earlier try (paid) is left out. Pure.
  *
- * @param array $settlements id, kind (Invoice, CreditNote), remote_id, amount, paid (PaymentID or '')
+ * @param array $settlements id, kind (Invoice, CreditNote), remote_id, amount, paid (PaymentID or ''),
+ *                           before (what was kept of an earlier payment, pg_accounting_sync_operation())
  * @return array settlement, first, operation, kind, remote_id, amount
  */
 function pg_accounting_sync_xero_receipt_payments(array $settlements)
@@ -838,7 +839,7 @@ function pg_accounting_sync_xero_receipt_payments(array $settlements)
         $id = (int) $settlement['id'];
 
         if ((string) $settlement['paid'] === '') {
-            $payments[] = array('settlement' => $id, 'first' => $first, 'operation' => $first ? 'create' : 'create-' . $id,
+            $payments[] = array('settlement' => $id, 'first' => $first, 'operation' => pg_accounting_sync_operation($first ? 'create' : 'create-' . $id, $settlement['before'] ?? ''),
                 'kind' => (string) $settlement['kind'], 'remote_id' => (string) $settlement['remote_id'], 'amount' => (int) $settlement['amount']);
         }
 
@@ -2031,6 +2032,12 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
             $remote_id = $found['id'];
         }
 
+        $waits = (($remote_id !== '') && ($type === 'ACCREC')) ? pg_accounting_sync_xero_payments_first($context, $remote_id) : null;
+
+        if ($waits !== null) {
+            return $waits;
+        }
+
         return ($remote_id !== '')
             ? pg_accounting_sync_xero_void($context, $collection, $remote_id, pg_accounting_sync_key($row, 'void'))
             : array('ok' => true);
@@ -2109,15 +2116,22 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
         return pg_accounting_sync_xero_receipt_void($context, $row);
     }
 
-    if (xero_uuid_valid($row['remote_id'])) {
+    $sent = xero_uuid_valid($row['remote_id']);
+
+    if ($sent && ($receipt['direction'] === 'out')) {
         return array('ok' => true);
     }
 
     // Every invoice or return the receipt settled, and how much of each: all
-    // must be in Xero before any is paid.
+    // must be in Xero before any is paid. One issued before the connection has
+    // no row and never will be.
     $settlements = array();
 
     foreach (pg_accounting_sync_receipt_settlements((int) $receipt['id']) as $settled) {
+        if (pg_accounting_sync_invoice_row($context['target'], $settled['invoice_id']) === null) {
+            continue;
+        }
+
         $kind = 'Invoice';
         $paired = pg_accounting_sync_pair($context['target'], 'sale', 'erp_invoices', $settled['invoice_id']);
 
@@ -2147,8 +2161,21 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
         $settlements[] = array('id' => 0, 'kind' => 'CreditNote', 'remote_id' => $note['remote_id'], 'paid' => '', 'amount' => (int) $receipt['amount']);
     }
 
+    // A receipt that is sent is back in the queue only when its allocations
+    // changed (pg_accounting_sync_receipt_changed()).
+    if ($sent) {
+        $undone = pg_accounting_sync_xero_receipt_void($context, $row, true);
+
+        if (empty($undone['ok'])) {
+            return $undone;
+        }
+
+        $row = pg_accounting_sync_taken_back($row, $row['remote_id']);
+    }
+
     if ($settlements === array()) {
-        return pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
+        return ($receipt['direction'] === 'in') ? array('ok' => true)
+            : pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
     }
 
     $role = pg_accounting_sync_xero_payment_role($receipt['payment_method']);
@@ -2168,6 +2195,7 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
         }
 
         $settlements[$index]['paid'] = xero_uuid_valid($paid) ? $paid : '';
+        $settlements[$index]['before'] = $paid;
     }
 
     $own = $settlements[0]['paid'];
@@ -2206,9 +2234,11 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
  *
  * @param array $context
  * @param array $row
+ * @param bool  $again   the receipt stands and is paid again as it settles
+ *                       now: each pairing keeps the id it lost
  * @return array the driver's answer
  */
-function pg_accounting_sync_xero_receipt_void(array $context, array $row)
+function pg_accounting_sync_xero_receipt_void(array $context, array $row, $again = false)
 {
     $target = $context['target'];
     $pairs = array();
@@ -2224,14 +2254,14 @@ function pg_accounting_sync_xero_receipt_void(array $context, array $row)
     $answer = array('ok' => true);
 
     foreach (pg_accounting_sync_xero_receipt_voids($own, $pairs) as $void) {
-        $answer = pg_accounting_sync_xero_void($context, 'Payments', $void['id'], pg_accounting_sync_key($row, $void['operation']));
+        $answer = pg_accounting_sync_xero_void($context, 'Payments', $void['id'], pg_accounting_sync_key($row, $again ? 'void-' . $void['id'] : $void['operation']));
 
         if (empty($answer['ok'])) {
             return $answer;
         }
 
         if ($void['settlement'] > 0) {
-            pg_accounting_sync_pair_save($target, 'payment', 'erp_settlements', $void['settlement'], '', (string) (int) $row['local_id']);
+            pg_accounting_sync_pair_save($target, 'payment', 'erp_settlements', $void['settlement'], $again ? pg_accounting_sync_voided($void['id']) : '', (string) (int) $row['local_id']);
         }
     }
 

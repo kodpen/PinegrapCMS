@@ -1230,6 +1230,8 @@ function erp_held_deposit_set_against($cash_id, $invoice_id, $amount, $created_b
         return array('success' => false, 'error' => (string) $result['error']);
     }
 
+    erp_event_receipt_allocated((int) $receipt['id']);
+
     log_activity(pg_log_lang(array(
         'string' => 'erp movement (#{var:1}): {var:2} of the deposit was set against invoice ({var:3})',
         'vars' => array((int) $receipt['id'], pg_staff_lang(function () use ($amount, $receipt) {
