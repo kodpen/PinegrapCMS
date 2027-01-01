@@ -1,6 +1,6 @@
 ---
 name: my-account-subscriptions-placed
-description: A My Account page that names the subscriptions nowhere shows them under the orders to a person who has one, the classic page in every layout too; order with bought access and store credit, the saved page is not written
+description: A My Account page that names the subscriptions nowhere shows them under the orders, the classic page in every layout too; their order beside bought access and store credit
 module: widgets_account, my_account_orders
 ---
 

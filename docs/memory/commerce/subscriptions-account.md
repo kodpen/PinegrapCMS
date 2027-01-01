@@ -6,7 +6,7 @@ module: subscriptions_account
 
 ## Where does the customer see them?
 - The my_account system widget's section binding `subscriptions` (designer: "Subscriptions (shop sites; hidden when there are none)"), filled in `_pg_my_account_extras()` by `pg_subscription_customer_view_rows()` + `_view_html()`: product (`subscriptions-product-name.md`), amount + currency, status, next charge date (cancelled: "Runs until"; paused: "Next charge if resumed", nothing once that day has passed), card last 4, the last event.
-- Site output, Bootstrap 5.3.8. Ten design templates place it (Florist, Gym, Courses, News and others); every other My Account, the classic page too, shows it under the orders by itself (`my-account-subscriptions-placed.md`); the delivery address and its change: `subscriptions-address-my-account.md`. Which rows: `my-account-subscriptions-all-charging.md`.
+- Site output, Bootstrap 5.3.8. Where a design places none: `my-account-subscriptions-placed.md`; the delivery address and its change: `subscriptions-address-my-account.md`. Which rows: `my-account-subscriptions-all-charging.md`.
 - A past_due row whose latest renewal event is `confirm_needed` shows its https link ("Confirm the payment", `pg_subscription_customer_confirm_url()`).
 
 ## Which actions, from which status?
@@ -26,4 +26,4 @@ module: subscriptions_account
 ## Tests?
 - `tests/subscriptions_account_test.php`.
 
-Related: commerce/subscriptions.md, commerce/subscriptions-renewal.md, commerce/subscriptions-stripe.md, api/api-customer-subscriptions.md, commerce/subscriptions-decisions.md
+Related: commerce/subscriptions.md, commerce/subscriptions-stripe.md, api/api-customer-subscriptions.md, commerce/subscriptions-decisions.md
