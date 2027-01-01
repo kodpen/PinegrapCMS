@@ -89,7 +89,10 @@ function ws_assist_decide_laid($viewer, $change)
     $lines[] = array('kind' => 'approved', 'values' => array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    if (!$actor || (ws_assist_decide_next($context['settings'], $lines, ws_assist_decide_pending($job), (int) $change['id']) === 'wait')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    $in_hand = ($context['settings']['partial'] === 'none') && (ws_assist_decide_in_hand($job) !== '');
+
+    if (!$actor || (ws_assist_decide_next($context['settings'], $lines, ws_assist_decide_pending($job), (int) $change['id'], $in_hand) === 'wait')) {
         return array('ok' => (bool) $actor, 'error' => $actor ? '' : lang('The person the flow runs for is gone.'), 'stale' => false);
     }
 

@@ -1111,6 +1111,8 @@
     "{var:1} approved it.": "{var:1} onayladı.",
     "{var:1} approved the prototype of {var:2}.": "{var:1}, {var:2} prototipini onayladı.",
     "{var:1} approved version {var:2} of the proof of {var:3}, order #{var:4}.": "{var:1}, #{var:4} numaralı siparişteki {var:3} ürününün provasını onayladı (sürüm {var:2}).",
+    "{var:1} approved, waiting for the assistant to finish.": "{var:1} onaylandı, asistanın bitirmesini bekliyor.",
+    "{var:1} approved, waiting for the job's open question.": "{var:1} onaylandı, işin açık sorusunu bekliyor.",
     "{var:1} approved, waiting for the other deciders.": "{var:1} onaylandı, diğer karar verenler bekleniyor.",
     "{var:1} archived this channel": "{var:1} bu kanalı arşivledi",
     "{var:1} are closed.": "{var:1} kapalı.",

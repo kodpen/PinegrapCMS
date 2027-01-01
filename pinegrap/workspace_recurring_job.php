@@ -130,6 +130,13 @@ if (ws_enabled() && function_exists('ws_change_sweep_stuck')) {
     ws_change_sweep_stuck(50);
 }
 
+// Proposals of assistants' jobs whose run was stopped, closed when their
+// decision time ends (includes/workspace/assist_deciders_hold.php).
+if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_assist_ready')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    ws_assist_stopped_close(time());
+}
+
 // Concluded discussions whose time is up, deleted with what was said in
 // them (includes/workspace/threads.php).
 if (ws_enabled() && function_exists('ws_threads_purge')) {

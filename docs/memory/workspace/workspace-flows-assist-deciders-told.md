@@ -16,7 +16,8 @@ description: The "Chosen people" of a flow's assistant box are told that a job w
 ## What does it say?
 - "A flow waits for your decision", under it the flow's name, how many proposals wait for this reader and the channel. Never a record or a value, for anybody: the line goes to phones too, and there are not two texts by reader. The flow's name is not in the title, where a long one cut the verb off at 390 px.
 - It is drawn from the job as it stands. Settled, it reads as an approval request's (`approval-line-who-decided.md`): "Approved: <flow>" with "Bo approved it.", "Rejected: …", "Decided: …" with both names, "Closed without a decision: …" with "Closed unanswered.", "Applied: …" with "Applied when the decision time ended". Read from the job's log (`ws_assist_decided_by()`).
-- With "Everyone approves" a person who gave their own reads "You approved: <flow>", "Still waiting for: …".
+- With "Everyone approves" a person who gave their own reads "You approved: <flow>", "Still waiting for: …"; held by "Apply none" for the job itself, the words of the card's row (`assist-apply-none-whole-job.md`).
+- A proposal that has all its approvals waits for nobody: no line asks for it and no list counts it.
 - `ws_assist_deciders_settled()` marks it read for whoever nothing waits for any more: at every settle of the job, a stopped one's too, and after an approval that waits for the others.
 - It stands under "Asked of me" (`ui/bell-filters.md`); its button opens the card.
 
