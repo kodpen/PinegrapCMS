@@ -122,3 +122,13 @@ function test_workspace_canvas_versions_actions_are_registered()
 		pg_assert_true(isset($actions[$action]), $action);
 	}
 }
+
+// Put back asks the rule the drawer is drawn by before it writes.
+function test_workspace_canvas_restore_keeps_to_the_offer()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = substr($source, (int) strpos($source, "case 'ws_canvas_restore':"), 1600);
+	$asked = strpos($case, "['canvas_versions']['can_restore']");
+
+	pg_assert_true(($asked !== false) && ($asked < strpos($case, 'ws_canvas_part_restore(')), 'the offer is asked first');
+}
