@@ -2037,7 +2037,7 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
             $remote_id = $found['id'];
         }
 
-        $waits = (($remote_id !== '') && ($type === 'ACCREC')) ? pg_accounting_sync_xero_payments_first($context, $remote_id) : null;
+        $waits = ($remote_id !== '') ? pg_accounting_sync_xero_payments_first($context, $collection, $remote_id) : null;
 
         if ($waits !== null) {
             return $waits;
@@ -2126,8 +2126,18 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
 
     $sent = xero_uuid_valid($row['remote_id']);
 
+    // Money paid out is back in the queue once its credit note was cancelled
+    // (pg_accounting_sync_xero_payments_first()): it is taken off that one,
+    // and goes on the return written instead.
     if ($sent && ($receipt['direction'] === 'out')) {
-        return array('ok' => true);
+        $undone = pg_accounting_sync_xero_receipt_void($context, $row, true);
+
+        if (empty($undone['ok'])) {
+            return $undone;
+        }
+
+        $row = pg_accounting_sync_taken_back($row, $row['remote_id']);
+        $sent = false;
     }
 
     // Every invoice or return the receipt settled, and how much of each: all

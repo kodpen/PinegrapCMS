@@ -156,17 +156,18 @@ function pg_accounting_sync_invoice_freed(array $order_ids)
 }
 
 /**
- * Whether a cancelled invoice waits at Xero, which voids none that is paid,
- * for the payments this site made of it: each is put back in the queue, to
- * be brought to what its receipt settles now.
+ * Whether a cancelled invoice or return waits at Xero, which voids none that
+ * is paid, for the payments this site made of it: each is put back in the
+ * queue, to be brought to what its receipt settles now.
  *
  * @param array  $context
- * @param string $remote_id InvoiceID
- * @return array|null the driver's answer, null when the invoice can be voided
+ * @param string $collection Invoices or CreditNotes
+ * @param string $remote_id  InvoiceID or CreditNoteID
+ * @return array|null the driver's answer, null when the document can be voided
  */
-function pg_accounting_sync_xero_payments_first(array $context, $remote_id)
+function pg_accounting_sync_xero_payments_first(array $context, $collection, $remote_id)
 {
-    $call = pg_accounting_sync_xero_call($context, 'GET', '/Invoices/' . rawurlencode((string) $remote_id));
+    $call = pg_accounting_sync_xero_call($context, 'GET', '/' . $collection . '/' . rawurlencode((string) $remote_id));
 
     if (!$call['ok']) {
         return pg_accounting_sync_xero_failure($call);
@@ -174,7 +175,7 @@ function pg_accounting_sync_xero_payments_first(array $context, $remote_id)
 
     $wait = null;
 
-    foreach (array_column((array) ($call['data']['Invoices'][0]['Payments'] ?? array()), 'PaymentID') as $payment_id) {
+    foreach (array_column((array) ($call['data'][$collection][0]['Payments'] ?? array()), 'PaymentID') as $payment_id) {
         $result = db_q("SELECT local_table, local_id, status, sync_token FROM accounting_sync
             WHERE service = ? AND company = ? AND kind = 'payment' AND (remote_id = ? OR sync_token = ?) LIMIT 1",
             array((string) $context['target']['service'], (string) $context['target']['company'], strtolower((string) $payment_id), strtolower((string) $payment_id)));
@@ -189,8 +190,8 @@ function pg_accounting_sync_xero_payments_first(array $context, $remote_id)
             $row = pg_accounting_sync_pair($context['target'], 'payment', 'erp_cash_transactions', (int) $row['sync_token']);
         }
 
-        if (is_array($row) && ($row['status'] === 'sent')) {
-            pg_accounting_sync_receipt_changed((int) $row['local_id']);
+        if (is_array($row) && ($row['status'] === 'sent') && (pg_accounting_sync_receipt_changed((int) $row['local_id']) === 0)) {
+            pg_accounting_sync_again($context['target'], 'payment', 'erp_cash_transactions', (int) $row['local_id']);
         }
 
         $failed = is_array($row) && ($row['status'] === 'failed');

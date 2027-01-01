@@ -187,6 +187,24 @@ function test_accounting_payout_cancelled_or_gone()
 	}
 }
 
+// The return cancelled after its payment went: Xero voids no credit note that is paid out.
+function test_accounting_payout_of_a_return_cancelled_later()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		$steps = array(array('note', 60, array('grand_total' => 10000)), array('payout', 9, array('amount' => 10000)), array('run'), array('note_cancel', 60), array('run'), array('run'), array('run'));
+		$books = accounting_payout_books($service, $steps);
+		pg_assert_same(array(), $books['paid'], $service . ': the credit note is gone: ' . json_encode($books['rows']));
+		pg_assert_same('sent ', $books['rows']['refund erp_invoices 60'], $service);
+
+		$books = accounting_payout_books($service, array_merge($steps, array(array('note', 61, array('grand_total' => 10000)), array('run'), array('run'))));
+		pg_assert_same(-10000, $books['clearing'], $service . ': the money went out once, whatever return it is of');
+
+		if ($service === 'xero') {
+			pg_assert_same(array(array(10000, 10000)), $books['paid'], 'paid on the return written instead');
+		}
+	}
+}
+
 function test_accounting_payout_second_currency()
 {
 	foreach (array('xero', 'quickbooks') as $service) {
