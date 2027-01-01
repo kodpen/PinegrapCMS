@@ -169,3 +169,14 @@ function test_imported_shop_group_row_says_where_an_empty_choice_leads()
     }
 }
 
+// ---- Prices that hold their tax ----
+
+function test_imported_shop_check_says_how_prices_are_read()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+
+    pg_assert_contains('customers would pay it twice', pg_import_price_tax_sentence(true, false), 'the tax is added here');
+    pg_assert_contains('a customer pays the price in the file', pg_import_price_tax_sentence(true, true), 'the prices hold it here');
+    pg_assert_same('', pg_import_price_tax_sentence(false, true), 'no tax');
+}
+

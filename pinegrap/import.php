@@ -541,12 +541,15 @@ if ($import === null) {
             }
         }
 
+        $price_tax = !empty($dry['counts']['product']['made']) ? pg_import_price_tax_sentence(pg_tax_switched_on(), pg_prices_include_tax()) : '';
+
         // The dry run tallies what the writer will refuse under failed.
         $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Already here'), 'failed' => lang('Cannot be placed')), $by_rows)
             . $left_out
             . (!empty($dry['redirects']) ? '<p class="small fg-secondary">' . h(lang('The addresses the items had on the old site are redirected too. Those redirects are counted in the report.')) . '</p>' : '')
             . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
             <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
+            . (($price_tax !== '') ? '<p class="small fg-secondary">' . h($price_tax) . '</p>' : '')
             . (empty($dry['complete']) ? '<p class="small fg-secondary mb-0">' . h(lang('The file is large; only its first part was counted. The import reads all of it.')) . '</p>' : '')
             . '<p class="small fg-secondary mt-5 mb-0">' . h(lang('Nothing is overwritten: an item imported already is skipped and named in the report. Everything the import makes can be undone for 30 days.')) . '</p>
             <p class="small fg-secondary mt-3 mb-0">' . h(lang(array('string' => 'An upload that is not started is removed with its file after {var:1} days.', 'vars' => array(PG_IMPORT_UNSTARTED_DAYS)))) . '</p>');
