@@ -4099,6 +4099,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-outside-agent.md: The Site keeper when it is an application agent (site_keeper_outside.php): how a duty reaches it, what it reads and whose rows, its deadline, what its runs count as, never a deletion
 - workspace/site-keeper-oversight-parts.md: How people stay over the Site keeper: "Rehearse", "This week" and "Skip", a duty's cost a month, "Copy the duties", the look at the permission every 90 days; functions for its screen
 - workspace/site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried
+- workspace/site-keeper-own-words.md: Site keeper: an article with 15 words in a row of its source goes back once, then waits for a person; what counts as a word, how much may be quoted
 - workspace/site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it
 - workspace/site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant
 - workspace/site-keeper-page-template.md: The Site keeper makes a new page as a copy of one template page a person names (site_keeper_page.php): which page may be one, one a run, the save, Undo

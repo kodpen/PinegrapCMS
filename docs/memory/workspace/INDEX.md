@@ -1114,6 +1114,7 @@
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
 - site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried [decision: here]
 - site-keeper-own-quotes.md: Site keeper: the second check reads the quotes of the site's own earlier articles beside those of the sources (site_keeper_own_quotes.php): whose count, how much room, what still waits
+- site-keeper-own-words.md: Site keeper: an article with 15 words in a row of its source goes back once, then waits for a person; what counts as a word, how much may be quoted [decision: here]
 - site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md, decisions-made-product-424.md]
 - site-keeper-page-mending-mend.md: How "Mend the pages" writes a page's design by itself: what is asked first, the second check, the "Not done" line, Take back, and the look back by the hourly job after five whole days
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
