@@ -190,7 +190,9 @@ function test_ws_claude_write_hold_is_wired()
 	$page = $body('includes/workspace/api_page.php', 'ws_api_pages_create');
 	$hold = strpos($page, 'ws_api_claude_write_hold($channel, $parent_id)');
 	pg_assert_true(($hold !== false) && ($hold < strpos($page, 'api_dry_run_stop(')), 'a live page answers the request\'s message, checked in a dry run too');
-	pg_assert_contains('ws_api_canvas_agent($channel', $body('includes/workspace/api_page.php', 'ws_api_page_new_version'), 'a page edit is held as a canvas edit');
+	pg_assert_contains('ws_api_canvas_changer($viewer, $channel, $message, true)', $body('includes/workspace/api_page.php', 'ws_api_page_new_version'), 'a page edit is held as a canvas edit');
+	pg_assert_contains('ws_api_canvas_maker($channel', $body('includes/workspace/api_canvas.php', 'ws_api_canvas_changer'), 'through the maker');
+	pg_assert_contains('return ws_api_canvas_agent($channel', $body('includes/workspace/api_canvas.php', 'ws_api_canvas_maker'), 'to the agent\'s own check, which holds Claude');
 
 	$poll = $body('includes/workspace/api_resources.php', 'ws_api_polls_create');
 	$hold = strpos($poll, 'ws_api_claude_write_hold($channel)');

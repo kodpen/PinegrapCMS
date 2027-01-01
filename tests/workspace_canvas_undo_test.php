@@ -41,7 +41,7 @@ function test_workspace_canvas_edit_mark()
 {
 	$state = array('version_no' => 5, 'pending' => true, 'edited_by' => 'chatgpt');
 
-	pg_assert_same(array('handle' => 'chatgpt', 'version' => 5, 'can_undo' => true), ws_canvas_edit_mark($state, 'user', true));
+	pg_assert_same(array('handle' => 'chatgpt', 'app' => '', 'version' => 5, 'can_undo' => true), ws_canvas_edit_mark($state, 'user', true));
 	pg_assert_same(false, ws_canvas_edit_mark($state, 'user', false)['can_undo'], 'shown to every reader, Undo only to whoever may edit');
 	pg_assert_same(null, ws_canvas_edit_mark($state, 'app', true), 'an agent\'s own canvas carries no mark');
 	pg_assert_same(null, ws_canvas_edit_mark(array('version_no' => 1, 'pending' => true, 'edited_by' => ''), 'user', true), 'the version the agent made the canvas with, or a person\'s version');
