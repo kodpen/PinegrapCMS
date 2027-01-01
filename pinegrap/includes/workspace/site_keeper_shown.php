@@ -252,3 +252,101 @@ function ws_keeper_change_not_given($type, $action, $id, $fields, $made = false,
 
     return ws_keeper_fields_not_given($type, $fields, $asks ? ws_keeper_shown_fields($id, $duty) : null, ws_change_types());
 }
+
+/**
+ * The names of the fields a run is given that answers, or files, fill. Pure.
+ *
+ * @param array[] $rows  form_fields: id, name, type, multiple, options
+ * @param array   $shown ws_keeper_shown_fields()
+ * @param string  $part  answers | files
+ * @return string[]
+ */
+function ws_keeper_settable_of($rows, $shown, $part)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    return array_values(array_unique(array_column(array_filter((array) $rows, function ($row) use ($shown, $part) {
+        return ((string) $row['name'] !== '') && isset($shown[(int) $row['id']]) && (($part === 'files') ? ((string) $row['type'] === 'file upload') : ws_answer_fills($row));
+    }), 'name')));
+}
+
+/**
+ * The same of one record.
+ *
+ * @param int    $form_id forms.id
+ * @param string $part    answers | files
+ * @param string $duty    the duty that asks (d_<key>)
+ * @return string[]
+ */
+function ws_keeper_settable($form_id, $part, $duty = '')
+{
+    $shown = ((int) $form_id > 0) ? ws_keeper_shown_fields($form_id, $duty) : null;
+
+    if (!$shown) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $page_id = (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $form_id . "'");
+
+    return ws_keeper_settable_of(ws_answer_fields_optioned((array) db_items("SELECT id, name, type, multiple FROM form_fields WHERE page_id = '" . $page_id . "' ORDER BY sort_order, id"), $page_id), $shown, $part);
+}
+
+/**
+ * Why a change of a form record names a field its run may not set. A refused
+ * name is answered alike, whatever it is, with the names the run may set; a
+ * record not opened yet says to open it.
+ *
+ * @param array    $change type, action, id, fields
+ * @param string[] $opened the records the run opened, "kind:id"
+ * @param string   $duty   the duty that asks (d_<key>)
+ * @return array what (the name) and said; empty where none is refused
+ */
+function ws_keeper_field_refused($change, $opened, $duty = '')
+{
+    if (((string) $change['type'] !== 'form') || in_array((string) $change['action'], array('create', 'delete'), true)) {
+        return array();
+    }
+
+    $id = (int) $change['id'];
+    $type = ws_change_types()['form'];
+
+    foreach ((array) $change['fields'] as $name => $value) {
+        $name = (string) $name;
+        $shape = 'field answers, with value a JSON object of field name => answer, {"name": "answer"}';
+
+        if (!ws_change_field($type, $name)) {
+            return array('what' => $name, 'said' => 'Refused: ' . (($name === '') ? 'the change names no field.' : '"' . mb_substr($name, 0, 100) . '" is no field that a form record takes.') . ' Its answers go together in ' . $shape . '.');
+        }
+
+        if (!in_array($name, array('answers', 'files'), true)) {
+            continue;
+        }
+
+        $parts = is_string($value) ? json_decode($value, true) : $value;
+
+        if (!is_array($parts) || !$parts || isset($parts[0])) {
+            return array('what' => $name, 'said' => 'Refused: ' . $name . ' is no JSON object that names a field. ' . (($name === 'files')
+                ? 'The files of a form go in field files, with value a JSON object of field name => file.' : 'A form\'s answers go together in ' . $shape . '.'));
+        }
+
+        $can = ws_keeper_settable($id, $name, $duty);
+        $none = array_values(array_diff(array_map('strval', array_keys($parts)), $can));
+
+        if (!$none) {
+            continue;
+        }
+
+        if (($id > 0) && !in_array('form:' . $id, (array) $opened, true)) {
+            $then = 'Open the record with read_record for those you can set, or leave it out.';
+        } elseif (!$can) {
+            $then = 'You can set none of its ' . $name . ': leave it out, or hand the matter over.';
+        } else {
+            $then = 'Those you can set are: ' . implode(', ', array_slice($can, 0, 30)) . ((count($can) > 30) ? ' and ' . (count($can) - 30) . ' more' : '') . '. Use one of them, leave it out, or hand the matter over.';
+        }
+
+        return array('what' => $none[0], 'said' => 'Refused: there is no field named "' . mb_substr($none[0], 0, 100) . '" that you can set here. ' . $then);
+    }
+
+    return array();
+}

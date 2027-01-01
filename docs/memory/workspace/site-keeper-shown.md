@@ -16,7 +16,8 @@ description: The Site keeper is given a form record visitors read (an article, a
 - Its texts by id (`translations`, which `write_translation` asks for) come for the same fields: a use `r<record>:<field>` of `translation_uses` names its field (`ws_keeper_shown_texts()`). They were dropped once, so no post reached a second language (#22936).
 
 ## What can it not change?
-- A field it is not given: `ws_keeper_change_not_given()`, asked in `ws_keeper_unread_refused()` before the other questions. The refusal names the field and says that a person changes it. A new record replaces nobody's words and is not asked; what an action takes and nothing stores (a refund's amount) is no such field.
+- A field it is not given: `ws_keeper_change_not_given()`, asked in `ws_keeper_unread_refused()` before the other questions. A new record replaces nobody's words and is not asked; what an action takes and nothing stores (a refund's amount) is no such field.
+- Of a form record's `answers` and `files` a refused name is answered alike, with the names the run may set (at most 30, then a count), or that it may set none: `ws_keeper_field_refused()`, asked first, letter for letter. A value that is no JSON object is told the shape. A new such refusal uses it.
 - Nor write a translation of a text it is not given: the refusal names "text <id>".
 - Orders and contacts are in no area of a permission, so the gate alone keeps them as they are; this rule holds if one ever is.
 
