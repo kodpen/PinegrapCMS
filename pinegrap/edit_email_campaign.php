@@ -863,7 +863,7 @@ if (!$_POST || $drawn_again) {
             }
 
             if ($test_result['failed']) {
-                $edit_liveform->add_warning(lang(array('string' => 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.', 'vars' => array(implode(', ', $test_result['failed'])))));
+                $edit_liveform->add_warning(pg_campaign_test_failed_text($test_result['failed'], $user));
             }
         }
 

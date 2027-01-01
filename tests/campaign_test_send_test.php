@@ -16,6 +16,19 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// A person with the campaigns right alone opens no settings: the line says who
+// checks the mail server instead of sending them there.
+function test_campaign_test_failed_names_who_checks_the_mail_server()
+{
+	pg_assert_contains('Site Settings', pg_campaign_test_failed_text(array('a@example.com'), array('role' => 2)));
+
+	$text = pg_campaign_test_failed_text(array('a@example.com', 'b@example.com'), array('role' => 3));
+	pg_assert_contains('(a@example.com, b@example.com)', $text, 'the addresses');
+	pg_assert_contains('A manager can check', $text);
+	pg_assert_false(strpos($text, 'Site Settings'));
+	pg_assert_contains('pg_campaign_test_failed_text($test_result[\'failed\'], $user)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php'));
+}
+
 function test_campaign_test_addresses()
 {
 	$out = pg_campaign_test_addresses("a@example.com, b@example.com;\nme@example.com A@EXAMPLE.COM", 'me@example.com');

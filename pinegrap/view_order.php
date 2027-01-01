@@ -2341,6 +2341,11 @@ if (!$_POST) {
             : null;
     }
 
+    // The same invoice for a person who issues none: both windows then say who
+    // takes it back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_invoice_kept.php');
+    $invoice_kept = pg_order_invoice_kept((int) $id, $user);
+
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
@@ -2440,6 +2445,7 @@ if (!$_POST) {
         $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
         $output_refund_sum_texts = (($erp_refund_dialog === '') && ($refund_cards_text !== '')) ? '<p class="small fg-emphasis-warning mt-3 mb-0">' . h($refund_cards_text) . '</p>' : '';
         $output_refund_sum_texts .= ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
+        $output_refund_sum_texts .= ($erp_refund_dialog === '') ? pg_order_invoice_kept_refund_html($invoice_kept) : '';
         foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
             $output_refund_sum_texts .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
         }
@@ -2816,6 +2822,7 @@ if (!$_POST) {
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
             'invoice_shared' => is_array($erp_refund_invoice) && (erp_order_shared_invoice($id) !== null),
         ));
+        $cancel_effects = pg_order_invoice_kept_cancel_effects($cancel_effects, $invoice_kept);
 
         $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),
             $order_amount($cancel_payment_plan['refunded'] / 100), $order_amount($cancel_payment_plan['remaining'] / 100));

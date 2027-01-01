@@ -488,7 +488,7 @@ if ($vp_person !== null) {
             . '<button type="submit" form="vp_people_form" name="submit_left" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-danger" data-confirm-content="' . h(lang('The volunteer is marked as left and takes no new shifts. Their coming shifts are given up and go to the waitlist. Their hours stay.')) . '">' . h(lang('Mark as left')) . '</button>';
     }
 
-    $vp_links = pg_volunteer_person_links($vp_person, pg_can_open_contact($user, (int) $vp_person['card_id']));
+    $vp_links = pg_volunteer_person_links($vp_person, pg_can_open_contact($user, (int) $vp_person['card_id']), pg_volunteer_application_opens($user, (int) $vp_person['form_id']));
     $vp_profile = '
     <dialog class="drawer drawer-end" id="vp_profile" aria-labelledby="vp_profile_title" style="width:min(520px,100%);--pg-drawer-height:85vh" data-open="1">
         <div class="d-flex flex-column h-100">

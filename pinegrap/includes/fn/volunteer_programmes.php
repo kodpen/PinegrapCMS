@@ -910,14 +910,43 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
 }
 
 /**
- * The links of a volunteer's profile: the contact, while it is still theirs
- * and may be opened, and the application.
+ * Whether a person may open a volunteer's application as Edit Submitted Form
+ * does: the manager role and above, and below it the right to manage forms
+ * with edit access to the folder of the form's page. A coordinator needs
+ * neither to run a programme.
  *
- * @param array $person   pg_volunteer_people() row
- * @param bool  $may_open pg_can_open_contact()
+ * @param array $user    validate_user(): role, manage_forms
+ * @param int   $form_id
+ * @return bool
+ */
+function pg_volunteer_application_opens(array $user, $form_id)
+{
+    if ((int) ($user['role'] ?? 3) < 3) {
+        return true;
+    }
+
+    if (empty($user['manage_forms']) || ((int) $form_id <= 0)) {
+        return false;
+    }
+
+    $page = db_item("SELECT forms.page_id, page.page_folder
+        FROM forms
+        LEFT JOIN page ON page.page_id = forms.page_id
+        WHERE forms.id = '" . (int) $form_id . "'");
+
+    return !empty($page['page_id']) && (pg_page_edit_access((int) $page['page_id'], $page['page_folder']) == true);
+}
+
+/**
+ * The links of a volunteer's profile: the contact, while it is still theirs
+ * and may be opened, and the application for who may open it.
+ *
+ * @param array $person        pg_volunteer_people() row
+ * @param bool  $may_open      pg_can_open_contact()
+ * @param bool  $may_open_form pg_volunteer_application_opens()
  * @return string '' for none
  */
-function pg_volunteer_person_links(array $person, $may_open)
+function pg_volunteer_person_links(array $person, $may_open, $may_open_form)
 {
     $links = array();
 
@@ -925,7 +954,7 @@ function pg_volunteer_person_links(array $person, $may_open)
         $links[] = '<a class="pg-link" href="edit_contact.php?id=' . (int) $person['card_id'] . '">' . h(lang('Open the contact')) . '</a>';
     }
 
-    if ((int) $person['form_id'] > 0) {
+    if ($may_open_form && ((int) $person['form_id'] > 0)) {
         $links[] = '<a class="pg-link" href="edit_submitted_form.php?id=' . (int) $person['form_id'] . '">' . h(lang('Open the application')) . '</a>';
     }
 
