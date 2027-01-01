@@ -23,6 +23,7 @@ module: offline_payment_offer
 - With the box off every order is offered it, also an order made while the box was on or one staff unticked. Before, the classic pages read only the order's own flag, which an order takes from the box when it is made.
 
 ## What else follows the flag?
+- The product page's Checkout Options table names it only where a checkout would offer it: `product-page-payment-ways.md`.
 - A copy of a designed checkout page takes its original's whole row, its Terms Page too (`pg_page_copy_type_settings()`); an imported design has none and starts by the box.
 - Payment methods in Site Settings › Ecommerce names, with a link, the pages that offer it on every order while the box is on (`pg_offline_payment_always_pages()`, which asks `pg_checkout_page_offline_always()` for each).
 - The designed checkout has no box for staff: `express_order.php` leaves the order's own permission as it is there. Before, a member of staff who submitted the order took it away.
