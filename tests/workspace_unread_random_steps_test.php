@@ -116,3 +116,30 @@ PHP
 	$written = strpos($update, 'db("UPDATE ws_tasks SET " . implode');
 	pg_assert_true($written < strpos($update, 'ws_inbox_task_reach_lost($task[\'id\'])'), 'its channel or department changed, once written');
 }
+
+// "Mark as unread" on a bell row: the Workspace's line stayed read, so no row
+// of the list counted it, and the next line read there read the bell's again.
+function test_workspace_unread_marked_in_the_bell_stays_unread()
+{
+	$run = workspace_unread_steps_run(array('notifications.php' => array('pg_notification_mark_unread')), <<<'PHP'
+function pg_notification_reads_available() { return true; }
+function pg_notification_targets_available() { return true; }
+db("INSERT INTO ws_inbox (id, user_id, kind, read_at) VALUES (1, 2, 'mention', 9), (2, 2, 'mention', 9), (3, 3, 'mention', 9)");
+db("INSERT INTO notifications (id, action, target_user_id, reference_id) VALUES (11, 'workspace', 2, 1), (12, 'workspace', 3, 3), (13, 'order', 0, 2)");
+db("INSERT INTO notification_reads VALUES (11, 2, 9), (12, 3, 9), (13, 2, 9)");
+pg_notification_mark_unread(11, 2);
+$one = unread();
+pg_notification_mark_unread(12, 2);
+pg_notification_mark_unread(13, 2);
+echo json_encode(array('one' => $one, 'unread' => unread(), 'reads' => db_values('SELECT notification_id FROM notification_reads')));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(1), $run['one'] ?? $run);
+	pg_assert_same(array(1), $run['unread'], 'not another person\'s line, nor one that only shares a number');
+	pg_assert_same(array('12'), array_map('strval', $run['reads']));
+}
