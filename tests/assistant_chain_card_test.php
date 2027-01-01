@@ -43,7 +43,7 @@ function pg_order_refund_waits($status) { return $status === 'manual_required'; 
 function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'] - $order['refunded_amount'], 'gift_card' => 0); }
 function pg_order_cancel_row($id) { return db_item("SELECT * FROM orders WHERE id = " . (int) $id); }
 function pg_order_cancel_settle($order, $unread, $refund, $elsewhere) { return array('action' => 'manual', 'asks' => false, 'attempt' => null); }
-function pg_credit_refund_cancel_owed($order, $owed) { return $owed; }
+function pg_credit_refund_cancel_owed($order, $owed) { return $owed + array('sent' => 0); }
 function pg_order_cancel_effects($facts) { return array(array('key' => 'payment', 'text' => 'Give it back by hand.')); }
 function pg_payment_provider_name($order) { return ''; }
 function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
