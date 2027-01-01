@@ -830,6 +830,7 @@
     "Goods of this invoice's order not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on the order; its return invoice follows from there.": "Bu faturanın siparişinde henüz gönderilmemiş ürün: {var:1}. Burada yazılan iade yalnızca faturayı düzeltir: ürünler yine toplanır ve gönderilir. Onları iade almak için iadeyi siparişte kaydedin; iade faturası oradan gelir.",
     "Goods of this invoice's orders not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on their order; its return invoice follows from there.": "Bu faturanın siparişlerinde henüz gönderilmemiş ürün: {var:1}. Burada yazılan iade yalnızca faturayı düzeltir: ürünler yine toplanır ve gönderilir. Onları iade almak için iadeyi kendi siparişinde kaydedin; iade faturası oradan gelir.",
     "Goods of your order #{var:1} are sent to you again": "#{var:1} numaralı siparişinizdeki ürünler size yeniden gönderiliyor",
+    "Goods or access still to come": "Gönderilecek ürün veya açılacak erişim",
     "Goods received": "Teslim alınanlar",
     "Goods received back": "Ürünler geri alındı",
     "Goods returned from order {var:1}, exchanged in order {var:2}": "{var:1} numaralı siparişten iade edilen ve {var:2} numaralı siparişle değiştirilen ürünler",

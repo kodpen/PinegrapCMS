@@ -657,12 +657,13 @@ function ws_keeper_cut_said($cut)
     $figure = function ($name) use ($cut) {
         return pg_format_number((int) ($cut[$name] ?? 0), 0);
     };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
     $of = (string) ($cut['of'] ?? '');
-    $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
+    $why = ws_keeper_step_said($cut) ?: ((($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
         : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
         : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
         : (((($cut['why'] ?? '') === 'steps') && isset($cut['ceiling'])) ? lang(array('string' => 'It stopped at its ceiling of {var:1} turns.', 'vars' => $figure('ceiling')))
-        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut))));
+        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)))));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
         : lang(array('string' => 'Records it had opened: {var:1}, the last one “{var:2}”. Changes it proposed: {var:3}.', 'vars' => array($figure('looked'), (string) $cut['title'], $figure('changes')))));

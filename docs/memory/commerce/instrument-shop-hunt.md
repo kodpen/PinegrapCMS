@@ -27,7 +27,6 @@ module: subscription_first_orders, privacy_retention
 - A hold at the web checkout does not stop the counter (`stock-holds.md`).
 
 ## What was left?
-- The orders rule does not ask whether an order holds a ticket of an event still to come; an order placed a year or more before its event loses the buyer's name. Read only.
 - Not tried: a real card service, so neither the deposit's refund to the card nor the card page; a delivered e-mail; two browsers on one used instrument; goods out on approval; the hand-over between employees (read: `core/user-hand-over.md`, the answer of a quote); My Account as a page; MySQL.
 
 Related: docs/memory/commerce/rental-shop-hunt.md, docs/memory/commerce/music-school-hunt.md, docs/memory/erp/repair-counter-to-warranty-hunt.md

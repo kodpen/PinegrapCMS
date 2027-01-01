@@ -529,3 +529,67 @@ function test_core_get_mime_type_of_sounds_and_videos()
 	pg_assert_contains('$mimetype = pg_media_types() + array(', $src, 'get_file.php reads the shared list');
 	pg_assert_same(0, preg_match("~=>\\s*'(audio|video)/~", $src), 'no second list in get_file.php');
 }
+
+// A list that holds "·" or "–" takes whole letters: trim() took the last
+// byte of a letter that ends in one of theirs, or the first of "£" and "€".
+function test_core_trim_letters_takes_whole_letters()
+{
+	$dots = ' ·';
+	$dashes = " \t-–—:,";
+
+	foreach (array(
+		array('Заказ', $dots), array('£50.00', $dots), array('«Nord»', $dots), array('Bordeaux 🍷', $dots),
+		array('купить сахар', $dashes), array('ЗАВОД', $dashes), array('€500 fatura', $dashes), array('りんごさん', $dashes),
+		array('roket 🚀', $dashes), array('çığ', $dashes),
+	) as $case) {
+		list($text, $letters) = $case;
+
+		pg_assert_same($text, pg_trim_letters($text, $letters), $text);
+	}
+
+	pg_assert_same('£50.00', pg_trim_letters(' · £50.00', $dots));
+	pg_assert_same('Заказ', pg_trim_letters('Заказ · ', $dots));
+	pg_assert_same('сахар', pg_trim_letters('– сахар —,', $dashes));
+	pg_assert_same('’a', pg_trim_letters('’a’', '’', 'end'));
+	pg_assert_same('a’', pg_trim_letters('’a’', '’', 'start'));
+	pg_assert_same("\xD1", pg_trim_letters("\xD1", $dots));
+	pg_assert_same('', pg_trim_letters(' · ', $dots));
+}
+
+// No other call may hand trim() a list with a letter of more than one byte.
+function test_core_trim_lists_hold_single_bytes()
+{
+	$root = dirname(__DIR__) . '/pinegrap';
+	$files = array_merge(
+		glob($root . '/*.php'), glob($root . '/includes/*.php'), glob($root . '/includes/fn/*.php'), glob($root . '/includes/workspace/*.php'),
+		glob($root . '/includes/erp/*.php'), glob($root . '/includes/api/*.php'), glob($root . '/includes/api/resources/*.php'));
+	$found = array();
+
+	foreach ($files as $file) {
+		$code = (string) file_get_contents($file);
+
+		// A list as the last argument of a call: , ' ·')
+		if (!preg_match_all('/,\s*(\'[^\'\n]{0,40}[\x80-\xFF][^\'\n]{0,40}\'|"[^"\n]{0,40}[\x80-\xFF][^"\n]{0,40}")\)/', $code, $lists, PREG_OFFSET_CAPTURE)) {
+			continue;
+		}
+
+		foreach ($lists[0] as $list) {
+			for ($at = $list[1] - 1, $open = 0; ($at >= 0) && ($code[$at] !== ';'); $at--) {
+				if ($code[$at] === ')') {
+					$open++;
+				} elseif (($code[$at] === '(') && ($open-- === 0)) {
+					break;
+				}
+			}
+
+			if (($at > 0) && (preg_match('/(?<![\w>:])[lr]?trim$/D', substr($code, max(0, $at - 12), min(12, $at))) === 1)) {
+				$found[] = basename($file) . ':' . (substr_count($code, "\n", 0, $list[1]) + 1);
+			}
+		}
+	}
+
+	// A path of an address, and a value that is only asked whether it is empty.
+	pg_assert_same(array(), array_values(array_filter($found, function ($place) {
+		return strpos($place, 'site_keeper_proof.php:') !== 0;
+	})), 'trim() with a letter of more than one byte in its list: pg_trim_letters()');
+}

@@ -2117,6 +2117,8 @@ function ws_ai_step($row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
     ws_keeper_model_answered($row, $response['json'] ?? null, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+    ws_keeper_step_cost($row, $response['json'] ?? null);
     $problem = ws_ai_response_problem($response);
 
     if (!empty($state['looked']) && ($problem === '')) {

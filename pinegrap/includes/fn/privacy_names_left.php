@@ -144,6 +144,11 @@ function pg_privacy_names_left_kinds(array $scope)
         'guest_comments' => array('label' => lang('Guest comments under this name; may be somebody else with this name'), 'table' => 'comments', 'texts' => array('name'), 'exact' => true,
             'tied' => '', 'where' => 'created_user_id = 0' . (pg_schema_has('comments', 'remote_actor') ? " AND remote_actor = ''" : ''),
             'ref' => 'id', 'url' => 'edit_comment.php?id=', 'area' => 'manager'),
+        // An import leaves a comment's address out, so nobody can be told by
+        // it; with no name on file the list above has nothing to look for.
+        'imported_comments' => array('label' => lang('Comments brought in by an import came without an e-mail address: look for one of this person yourself'), 'table' => 'comments', 'texts' => array(), 'all' => true,
+            'tied' => (!$scope['names'] && pg_schema_has('import_items')) ? "id IN (SELECT item_id FROM import_items WHERE kind = 'comment')" : '', 'where' => 'created_user_id = 0',
+            'url' => 'view_comments.php', 'area' => 'manager'),
         // The person's own bookings lose their note, and their contact goes.
         'booking_notes' => array('label' => lang('Notes of other people\'s bookings'), 'table' => 'bookings', 'texts' => array('notes'),
             'tied' => '', 'skip' => $own_bookings, 'ref' => 'id', 'url' => 'edit_booking.php?id=', 'area' => 'manager'),

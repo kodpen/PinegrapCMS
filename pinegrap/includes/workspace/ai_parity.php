@@ -135,7 +135,7 @@ function ws_ai_parity()
         'mail' => array(
             'label'  => 'Mail',
             'area'   => 'workspace',
-            'routes' => array('workspace.mail_conversations.*', 'workspace.mail_drafts.*', 'workspace.mail_items.*', 'workspace.mail_messages.*', 'workspace.mail_signature.*', 'workspace.mail_blocks.*', 'workspace.mail_away.*'),
+            'routes' => array('workspace.mail_conversations.*', 'workspace.mail_drafts.*', 'workspace.mail_mailboxes.*', 'workspace.mail_items.*', 'workspace.mail_messages.*', 'workspace.mail_signature.*', 'workspace.mail_blocks.*', 'workspace.mail_away.*'),
             'tools'  => array('list_mail', 'read_mail_conversation', 'propose_change'),
         ),
         'memory' => array(

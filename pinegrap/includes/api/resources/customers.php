@@ -1123,7 +1123,7 @@ function api_subscription_address_choice_present($entry) {
 
 	pg_widget_load('account');
 
-	$who = trim(trim((string)$entry['first_name'] . ' ' . (string)$entry['last_name']) . ' · ' . (string)$entry['company'], ' ·');
+	$who = pg_trim_letters(trim((string)$entry['first_name'] . ' ' . (string)$entry['last_name']) . ' · ' . (string)$entry['company'], ' ·');
 
 	return array(
 		'address_book_id' => (int)$entry['id'],

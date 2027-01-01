@@ -51,6 +51,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+require_once(PG_FUNCTIONS_DIR . '/waf.php');
+
+// The page says what this one request brought.
+waf_send_server_cache_header();
 
 // The page's language code, read once.
 function tsm_language()

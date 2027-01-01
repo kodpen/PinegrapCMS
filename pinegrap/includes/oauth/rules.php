@@ -588,6 +588,81 @@ function pg_oauth_consent_base_missing(array $groups, array $asked, array $ceili
 
 }
 
+// The scopes the application is after, for naming what it cannot be given:
+// $scope is the request's scope value, $known every scope the site has,
+// $ceiling the sign-in application's (pg_oauth_ceiling()). All of them when
+// the request names none the site knows, and also when it names all of
+// $ceiling: that is the list the site publishes (scopes_supported), so such
+// an application asked for everything it was told of.
+function pg_oauth_consent_wanted($scope, array $known, array $ceiling) {
+
+	$asked = array_values(array_intersect($known, pg_oauth_scope_parse($scope)));
+
+	if (empty($asked) || (count(array_diff(array_intersect($ceiling, $known), $asked)) === 0)) {
+
+		return array_values($known);
+
+	}
+
+	return $asked;
+
+}
+
+// The permissions the screen has no box for because the site's sign-in
+// application does not hold them, one scope a group: its write, which brings
+// the read, or its read. Only what this person could hand over and the
+// application is after: $wanted is pg_oauth_consent_wanted(), $owner the
+// person's scopes (api_owner_scopes(), which leaves out a module that is
+// switched off), $never what sign-in gives nobody (api_missing_never()),
+// $told the group keys a notice of pg_oauth_consent_base_missing() names.
+// The groups the chosen preset ticks ($preset_scopes) come first, the rest
+// follow in $groups' order.
+function pg_oauth_consent_not_held(array $groups, array $wanted, array $ceiling, array $owner, array $never, array $told, array $preset_scopes) {
+
+	$missing = array_diff(array_intersect($wanted, $owner), $ceiling, $never);
+
+	$first = array();
+
+	$rest = array();
+
+	foreach ($groups as $key => $group) {
+
+		if (in_array($key, $told, true)) {
+
+			continue;
+
+		}
+
+		foreach (array('write', 'read') as $half) {
+
+			$scope = isset($group[$half]) ? (string)$group[$half] : '';
+
+			if (($scope === '') || !in_array($scope, $missing, true)) {
+
+				continue;
+
+			}
+
+			if (array_intersect(array((string)$group['read'], (string)$group['write']), $preset_scopes)) {
+
+				$first[] = $scope;
+
+			} else {
+
+				$rest[] = $scope;
+
+			}
+
+			break;
+
+		}
+
+	}
+
+	return array_merge($first, $rest);
+
+}
+
 // The redirect address with the answer added to its query string, keeping any
 // query it was registered with.
 function pg_oauth_redirect_with($redirect_uri, $params) {

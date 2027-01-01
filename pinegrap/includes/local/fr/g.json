@@ -830,6 +830,7 @@
     "Goods of this invoice's order not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on the order; its return invoice follows from there.": "Articles de la commande de cette facture pas encore envoyés : {var:1}. Un retour écrit ici corrige seulement la facture : ils seraient quand même préparés et envoyés. Pour les reprendre, enregistrez le retour sur la commande ; sa facture de retour en découle.",
     "Goods of this invoice's orders not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on their order; its return invoice follows from there.": "Articles des commandes de cette facture pas encore envoyés : {var:1}. Un retour écrit ici corrige seulement la facture : ils seraient quand même préparés et envoyés. Pour les reprendre, enregistrez le retour sur leur commande ; la facture de retour en découle.",
     "Goods of your order #{var:1} are sent to you again": "La marchandise de votre commande n° {var:1} vous est renvoyée",
+    "Goods or access still to come": "Articles ou accès encore à venir",
     "Goods received": "Marchandises reçues",
     "Goods received back": "Marchandises récupérées",
     "Goods returned from order {var:1}, exchanged in order {var:2}": "Marchandise rendue de la commande {var:1}, échangée dans la commande {var:2}",

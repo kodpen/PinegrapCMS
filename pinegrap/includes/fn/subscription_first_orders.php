@@ -21,7 +21,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * How many subscriptions that may be charged again began with one of these
- * orders. A paused one counts: a resume charges it again.
+ * orders. A paused one counts: a resume charges it again. So does a PayPal
+ * recurring profile that runs: PayPal goes on charging the buyer, and the
+ * membership or access it gave is ended through the order's account.
  *
  * @param int[] $order_ids
  * @return int
@@ -30,11 +32,20 @@ function pg_subscription_first_orders_running(array $order_ids)
 {
     $order_ids = array_filter(array_map('intval', $order_ids));
 
-    if (!$order_ids || !pg_schema_has('subscriptions', 'order_id')) {
+    if (!$order_ids) {
         return 0;
     }
 
-    return (int) db_value("SELECT COUNT(*) FROM subscriptions
+    $running = pg_schema_has('order_items', 'recurring_profile_enabled')
+        ? (int) db_value("SELECT COUNT(*) FROM order_items
+            WHERE (order_id IN (" . implode(', ', $order_ids) . ")) AND (recurring_profile_id <> '') AND (recurring_profile_enabled = '1')")
+        : 0;
+
+    if (!pg_schema_has('subscriptions', 'order_id')) {
+        return $running;
+    }
+
+    return $running + (int) db_value("SELECT COUNT(*) FROM subscriptions
         WHERE (order_id IN (" . implode(', ', $order_ids) . ")) AND (status IN ('active', 'past_due', 'paused'))");
 }
 

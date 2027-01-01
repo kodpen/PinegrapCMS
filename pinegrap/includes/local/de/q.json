@@ -284,6 +284,7 @@
     "Quote {var:1} has expired.": "Das Angebot {var:1} ist abgelaufen.",
     "Quote {var:1} saved.": "Angebot {var:1} gespeichert.",
     "Quote {var:1} was declined": "Angebot {var:1} wurde abgelehnt",
+    "Quote, approval, review or waiting list still open": "Angebot, Freigabe, Bewertung oder Warteliste noch offen",
     "Quote: Pull Quote": "Zitat: hervorgehobenes Zitat",
     "Quote: Spotlight": "Zitat: Spotlight",
     "Quoted text": "Zitierter Text",

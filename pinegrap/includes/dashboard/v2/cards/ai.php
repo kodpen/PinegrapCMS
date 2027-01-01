@@ -2,21 +2,22 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Assistant card. Connected (ws_claude_ready()): the proposals waiting
- * for the person (record changes they asked for, ws_ai_changes, and task
- * drafts from their requests, ws_ai_drafts) as chips opening each card, and
- * a box that gives Claude a job by posting "@Claude …" in a channel where
- * Claude may be asked. First of all, connected or not, the daily digest
- * Claude or Pinegrap AI writes (workspace/digest.php): today's lines, or
- * before they come yesterday's, or why today's failed, to who reads its
- * channel; to an administrator, that it is off. Not connected: a notice at the top
- * above the agent questions, the proposals and the field while any of them
- * holds something; else what connecting brings, Connect Claude (Workspace
- * settings) and Connections (Application Access) for the people who may
- * open them, and the MCP note. While no application agent is active a
- * short note at the foot says what an agent is and where one is connected.
+ * The Assistant card, for every assistant of the site. While one works
+ * (pg_dashboard_v2_ai_ready_ones()): the daily digest (workspace/digest.php),
+ * today's lines, or before they come yesterday's, or why today's failed, to
+ * who reads its channel, and to an administrator that it is off; what waits
+ * for the person as one list, agent questions first, then the proposals
+ * (record changes, ws_ai_changes, and task drafts, ws_ai_drafts), each chip
+ * opening its card; a box that gives Claude a job while Claude is connected;
+ * the field "Ask the assistant"; while no application agent is active a short
+ * note saying what an agent is and where one is connected. The head's chip
+ * names one of the assistants that work.
  *
- * Under the job box the field "Ask the assistant" writes into the person's
+ * While none works: a lead and four tiles of one weight, Pinegrap AI, a model
+ * assistant, Claude and an agent, each with the way to its settings for who
+ * may open them, and under them what still waits.
+ *
+ * The field "Ask the assistant" writes into the person's
  * own talk with the assistant (includes/workspace/assistant_talk*.php)
  * through api.php assistant_talk_send, with the place "dashboard", and
  * opens the panel's Assistant column on it; the answer is read there.
@@ -45,7 +46,8 @@ if (!defined('PG_DASHBOARD_V2_AI_JOB_MAX')) {
 }
 
 /**
- * The proposal chips shown; the count says how many wait in all.
+ * The chips shown, questions and proposals together; the count says how
+ * many wait in all.
  */
 if (!defined('PG_DASHBOARD_V2_AI_CHIPS')) {
     define('PG_DASHBOARD_V2_AI_CHIPS', 4);
@@ -782,53 +784,74 @@ function pg_dashboard_v2_ai_talk($viewer)
 }
 
 /**
- * The card when Claude is not connected: who may connect it gets the
- * buttons, everyone the note. Pure.
+ * The assistants that work on the site, in the order the card names them:
+ * those a person can talk with, then the active application agents. Empty,
+ * the card shows the ways to connect one. Pure.
  *
- * @param bool $settings may open the Workspace settings
- * @param bool $manager  may open Application Access
- * @return array
+ * @param array   $talks  key => name of the ws_talk_assistants() switched on
+ * @param array[] $agents ws_agents_list()
+ * @return array key (ai | claude | model:<id> | agent:<id>) => name
  */
-function pg_dashboard_v2_ai_offline($settings, $manager)
+function pg_dashboard_v2_ai_ready_ones($talks, $agents)
 {
-    $buttons = array();
+    $ready = (array) $talks;
 
-    if ($settings) {
-        $buttons[] = array('label' => lang('Connect Claude'), 'url' => pg_settings_workspace_link('ws-claude'), 'main' => true);
+    foreach ((array) $agents as $agent) {
+        if (pg_dashboard_v2_ai_agent_active(array($agent))) {
+            $ready['agent:' . (int) $agent['id']] = (string) ($agent['name'] ?? '');
+        }
     }
 
-    if ($manager) {
-        $buttons[] = array('label' => lang('Connections'), 'url' => 'api_settings.php', 'main' => false);
-    }
-
-    return array(
-        'connected' => false,
-        'chip'      => array('text' => lang('Claude · not connected'), 'tone' => ''),
-        'title'     => lang('Connect Claude'),
-        'text'      => lang('Once connected you see a daily summary here and give Claude jobs with @Claude in the channels. Claude changes nothing by itself; you approve its proposals.'),
-        'ask'       => $buttons ? '' : lang('An administrator connects Claude under Site Settings › Assistants and agents.'),
-        'buttons'   => $buttons,
-        'note'      => lang('The site is also open as an MCP server: Claude and other MCP applications can connect with OAuth.'),
-    );
+    return $ready;
 }
 
 /**
- * The line at the top of the card while Claude is not connected and the
- * card holds something else: Connect Claude, quiet, for who may open the
- * Workspace settings, else who connects it. Pure.
+ * Which of them the head's chip names, and whether it can answer: the
+ * digest's writer, else the first that can. One that is switched on but
+ * still lacks something (its key, its licence) cannot; the first of those is
+ * named when there is no other. Pure.
  *
- * @param bool $settings may open the Workspace settings
- * @param bool $digest   the daily digest is written all the same (by
- *                       Pinegrap AI), so only the jobs are missing
- * @return array title, text, button (label, url, main) or null, ask
+ * @param array    $ready  pg_dashboard_v2_ai_ready_ones()
+ * @param string[] $whole  keys of the talks' assistants that lack nothing
+ * @param string   $writer the digest's writer, '' while there is no digest
+ * @return array key (one of $ready, '' without one), able
  */
-function pg_dashboard_v2_ai_notice($settings, $digest = false)
+function pg_dashboard_v2_ai_named_one($ready, $whole, $writer)
 {
+    $keys = array_map('strval', array_keys((array) $ready));
+    $able = array_values(array_filter($keys, function ($key) use ($whole) {
+        return (strpos($key, 'agent:') === 0) || in_array($key, (array) $whole, true);
+    }));
+
+    if (!$able) {
+        return array('key' => $keys[0] ?? '', 'able' => false);
+    }
+
+    return array('key' => in_array((string) $writer, $able, true) ? (string) $writer : $able[0], 'able' => true);
+}
+
+/**
+ * The chip in the card's head: the assistant named and its face, ready or,
+ * without a tone, not ready; or that there is none. Pure.
+ *
+ * @param string $name '' when no assistant is switched on
+ * @param array  $face ws_agent_face()
+ * @param bool   $able it can answer
+ * @return array text, tone, and with an assistant name, avatar, avatar_kind
+ */
+function pg_dashboard_v2_ai_head_chip($name, $face, $able = true)
+{
+    if ((string) $name === '') {
+        return array('text' => lang('No assistant'), 'tone' => '');
+    }
+
     return array(
-        'title'  => lang('Claude is not connected'),
-        'text'   => $digest ? lang('No jobs for Claude until it is connected.') : lang('No daily summary and no jobs for Claude until it is connected.'),
-        'button' => $settings ? array('label' => lang('Connect Claude'), 'url' => pg_settings_workspace_link('ws-claude'), 'main' => false) : null,
-        'ask'    => $settings ? '' : lang('An administrator connects Claude under Site Settings › Assistants and agents.'),
+        'text'        => $able ? lang(array('string' => '{var:1} · ready', 'vars' => $name)) : lang(array('string' => '{var:1} · not ready', 'vars' => $name)),
+        'tone'        => $able ? 'good' : '',
+        'name'        => (string) $name,
+        'avatar'      => (string) ($face['avatar'] ?? ''),
+        // 'agent': a picture of its own, cut to the hexagon.
+        'avatar_kind' => (string) ($face['avatar_kind'] ?? ''),
     );
 }
 
@@ -870,94 +893,130 @@ function pg_dashboard_v2_ai_agent_active($agents)
 }
 
 /**
- * The questions' and the proposals' parts: their titles with the full
- * count, the newest chips and how many more wait. "Nothing is waiting" is
- * said only while Claude is ready. Pure.
+ * What waits for the person, as one list: agent questions first, then the
+ * proposals, each the newest first, at most PG_DASHBOARD_V2_AI_CHIPS in all;
+ * the title counts both, the line under the list says how many of each wait
+ * and how many more than are shown. Pure.
  *
  * @param array $chips     every proposal chip
  * @param array $questions every question chip
- * @param bool  $ready     Claude is ready
- * @return array proposals, questions
+ * @param bool  $ready     an assistant works: "nothing waits" is said
+ * @return array|null title, chips, count; none (the line) when nothing
+ *                    waits; null when nothing waits and nothing is said
  */
-function pg_dashboard_v2_ai_chip_parts($chips, $questions, $ready)
+function pg_dashboard_v2_ai_waiting($chips, $questions, $ready)
 {
+    $asked = count($questions);
+    $proposed = count($chips);
+
+    if (($asked + $proposed) === 0) {
+        return $ready ? array('none' => lang('Nothing is waiting for you.')) : null;
+    }
+
+    $shown = array_slice(array_merge(pg_dashboard_v2_ai_chips_order($questions), pg_dashboard_v2_ai_chips_order($chips)), 0, PG_DASHBOARD_V2_AI_CHIPS);
+    $kinds = array();
+
+    if ($asked > 0) {
+        $kinds[] = lang(array('string' => ($asked === 1) ? '{var:1} question' : '{var:1} questions', 'vars' => pg_format_number($asked, 0)));
+    }
+
+    if ($proposed > 0) {
+        $kinds[] = lang(array('string' => ($proposed === 1) ? '{var:1} proposal' : '{var:1} proposals', 'vars' => pg_format_number($proposed, 0)));
+    }
+
+    $count = implode(', ', $kinds);
+    $more = $asked + $proposed - count($shown);
+
+    if ($more > 0) {
+        $count .= ' · ' . lang(array('string' => '{var:1} more in the Workspace', 'vars' => pg_format_number($more, 0)));
+    }
+
     return array(
-        'proposals' => array(
-            'title' => lang(array('string' => 'Proposals waiting for your approval · {var:1}', 'vars' => pg_format_number(count($chips), 0))),
-            'chips' => pg_dashboard_v2_ai_chips_order($chips),
-            'more'  => (count($chips) > PG_DASHBOARD_V2_AI_CHIPS)
-                ? lang(array('string' => '{var:1} more in the Workspace', 'vars' => pg_format_number(count($chips) - PG_DASHBOARD_V2_AI_CHIPS, 0)))
-                : '',
-            'none'  => $ready ? lang('Nothing is waiting for your approval.') : '',
-        ),
-        'questions' => array(
-            'title' => lang(array('string' => 'Agent questions waiting for your answer · {var:1}', 'vars' => pg_format_number(count($questions), 0))),
-            'chips' => pg_dashboard_v2_ai_chips_order($questions),
-            'more'  => (count($questions) > PG_DASHBOARD_V2_AI_CHIPS)
-                ? lang(array('string' => '{var:1} more in the Workspace', 'vars' => pg_format_number(count($questions) - PG_DASHBOARD_V2_AI_CHIPS, 0)))
-                : '',
-        ),
+        'title' => lang(array('string' => 'Waiting for you · {var:1}', 'vars' => pg_format_number($asked + $proposed, 0))),
+        'chips' => $shown,
+        'count' => $count,
     );
 }
 
 /**
- * The card while Claude is not ready. The daily digest comes first when
- * there is one (Pinegrap AI writes it, or an administrator reads that it is
- * off). With nothing else to hold (no digest written, field, question or
- * proposal) it is the pitch as before; otherwise the notice comes first,
- * then the questions and proposals that wait and the field. Either way the
- * agent note closes it while no agent is active. Pure.
+ * The card while no assistant works: the lead, four ways of one weight in a
+ * fixed order, the note, and what still waits for the person. A person who
+ * may not open the Workspace settings gets no buttons, and in the note's
+ * place who turns an assistant on. Pure but for lang().
  *
- * @param bool  $settings may open the Workspace settings
- * @param bool  $manager  may open Application Access
- * @param array $parts    chips, questions, talk, agent_active, digest
+ * @param bool  $settings  may open the Workspace settings
+ * @param array $chips     every proposal chip
+ * @param array $questions every question chip
  * @return array
  */
-function pg_dashboard_v2_ai_off_data($settings, $manager, $parts)
+function pg_dashboard_v2_ai_none_data($settings, $chips, $questions)
 {
-    $talk = $parts['talk'] ?? null;
-    $chips = (array) ($parts['chips'] ?? array());
-    $questions = (array) ($parts['questions'] ?? array());
-    $digest = $parts['digest'] ?? null;
-    $written = $digest && (($digest['state'] ?? '') !== 'off');
+    $images = PATH . SOFTWARE_DIRECTORY . '/assets/images/';
+    $marks = $images . 'agent-marks/';
+    // The list's Add window: a model and an agent are both started there.
+    $add = $settings ? pg_settings_link('workspace_assistants', 'pgset-ws-agent-0') : '';
 
-    if (!$written && !$talk && empty($chips) && empty($questions)) {
-        $data = pg_dashboard_v2_ai_offline($settings, $manager);
-    } else {
-        $data = array_merge(array(
-            'connected' => false,
-            'chip'      => array('text' => lang('Claude · not connected'), 'tone' => ''),
-            'notice'    => pg_dashboard_v2_ai_notice($settings, $written),
-        ), pg_dashboard_v2_ai_chip_parts($chips, $questions, false));
+    $options = array(
+        array(
+            'name'   => lang('Pinegrap AI'),
+            'pill'   => lang('Comes with your licence'),
+            'text'   => lang('No account or key elsewhere is needed. Turn it on and it works at once.'),
+            'faces'  => array($images . 'pinegrap-ai.svg'),
+            'button' => $settings ? array('label' => lang('Turn Pinegrap AI on'), 'url' => pg_settings_workspace_link('ws-ai')) : null,
+        ),
+        array(
+            'name'   => lang('Model assistant'),
+            'pill'   => '',
+            'text'   => lang('OpenAI, Gemini, Mistral, xAI and others, on your own key. It can be asked after a short test.'),
+            'faces'  => array($marks . 'chatgpt.svg', $marks . 'gemini.svg', $marks . 'mistral.svg'),
+            'button' => $settings ? array('label' => lang('Connect a model'), 'url' => $add) : null,
+        ),
+        array(
+            'name'   => lang('Claude'),
+            'pill'   => '',
+            'text'   => lang('Connects with your own Claude account. It takes jobs in a channel and can write the daily digest.'),
+            'faces'  => array($marks . 'claude.svg'),
+            'button' => $settings ? array('label' => lang('Connect Claude'), 'url' => pg_settings_workspace_link('ws-claude')) : null,
+        ),
+        array(
+            // Not "Agent", whose Turkish is an estate agent's.
+            'name'   => lang('AI agent'),
+            'pill'   => '',
+            'text'   => lang('Your own application, or an agent from outside. It works in the channel where it is mentioned.'),
+            'faces'  => array($marks . 'agent.svg'),
+            'button' => $settings ? array('label' => lang('Connect an agent'), 'url' => $add) : null,
+        ),
+    );
 
-        if ($talk) {
-            $data['talk'] = $talk;
-        }
-    }
-
-    if ($digest) {
-        $data['digest'] = $digest;
-    }
-
-    if (empty($parts['agent_active'])) {
-        $data['agent'] = pg_dashboard_v2_ai_agent_note($settings);
-    }
-
-    return $data;
+    return array(
+        'ready'   => false,
+        'chip'    => pg_dashboard_v2_ai_head_chip('', array()),
+        'lead'    => array(
+            'title' => lang('No assistant works on this site yet'),
+            'text'  => lang('Turn one on: it writes the daily digest, answers your questions and brings the changes it would make to you for approval first. Several can work together.'),
+        ),
+        'options' => $options,
+        'note'    => $settings ? lang('They all stand under Site Settings › Assistants and agents.') : lang('An administrator turns an assistant on under Site Settings › Assistants and agents.'),
+        'waiting' => pg_dashboard_v2_ai_waiting((array) $chips, (array) $questions, false),
+    );
 }
 
 /**
- * The card while Claude is ready: the digest, questions, proposals, the
- * job box and the field; the agent note last while no agent is active. Pure.
+ * The card while an assistant works: the digest, what waits, the job box
+ * and the field; the agent note last while no agent is active. The job box,
+ * or the line saying why there is none, is drawn only while Claude is
+ * connected. Pure.
  *
- * @param array $parts chips, questions, digest, job_channel (id, name or
- *                     null), tag (Claude's), talk, agent_active, settings
- *                     (may open the Workspace settings)
+ * @param array $parts chip (pg_dashboard_v2_ai_head_chip()), chips, questions,
+ *                     digest, claude (Claude is connected), job_channel (id,
+ *                     name or null), tag (Claude's), talk, agent_active,
+ *                     settings (may open the Workspace settings)
  * @return array
  */
 function pg_dashboard_v2_ai_on_data($parts)
 {
-    $channel = $parts['job_channel'] ?? null;
+    $claude = !empty($parts['claude']);
+    $channel = $claude ? ($parts['job_channel'] ?? null) : null;
     $job = null;
 
     if ($channel) {
@@ -975,17 +1034,14 @@ function pg_dashboard_v2_ai_on_data($parts)
         );
     }
 
-    $chip_parts = pg_dashboard_v2_ai_chip_parts((array) ($parts['chips'] ?? array()), (array) ($parts['questions'] ?? array()), true);
-
     $data = array(
-        'connected' => true,
-        'chip'      => array('text' => lang('Claude · connected'), 'tone' => 'good'),
-        'proposals' => $chip_parts['proposals'],
-        'questions' => $chip_parts['questions'],
-        'digest'    => $parts['digest'] ?? null,
-        'job'       => $job,
-        'no_job'    => $job ? '' : lang('There is no channel where you may ask Claude. Somebody who manages a channel can allow it from the channel menu.'),
-        'talk'      => $parts['talk'] ?? null,
+        'ready'   => true,
+        'chip'    => $parts['chip'],
+        'waiting' => pg_dashboard_v2_ai_waiting((array) ($parts['chips'] ?? array()), (array) ($parts['questions'] ?? array()), true),
+        'digest'  => $parts['digest'] ?? null,
+        'job'     => $job,
+        'no_job'  => ($job || !$claude) ? '' : lang('There is no channel where you may ask Claude. Somebody who manages a channel can allow it from the channel menu.'),
+        'talk'    => $parts['talk'] ?? null,
     );
 
     if (empty($parts['agent_active'])) {
@@ -998,20 +1054,22 @@ function pg_dashboard_v2_ai_on_data($parts)
 /**
  * The card of a person whose "May use assistants" is off: the digest and
  * what waits stay; no field asks (no talk field, no job box, no "Ask about it"),
- * and the job box's place holds the note. Pure.
+ * and the job box's place holds the note. The card without an assistant has
+ * none of them and stays as it is. Pure.
  *
- * @param array  $data pg_dashboard_v2_ai_on_data() or _off_data()
+ * @param array  $data pg_dashboard_v2_ai_on_data() or _none_data()
  * @param string $note ws_assistants_off_note()
  * @return array
  */
 function pg_dashboard_v2_ai_switched_off($data, $note)
 {
-    unset($data['talk']);
-
-    if (!empty($data['connected'])) {
-        $data['job'] = null;
-        $data['no_job'] = (string) $note;
+    if (empty($data['ready'])) {
+        return $data;
     }
+
+    unset($data['talk']);
+    $data['job'] = null;
+    $data['no_job'] = (string) $note;
 
     if (isset($data['digest']) && is_array($data['digest']) && array_key_exists('ask', $data['digest'])) {
         $data['digest']['ask'] = null;
@@ -1029,31 +1087,44 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
     }
 
     $viewer = ws_viewer($user);
-    $ready = ws_claude_schema_ready() && ws_claude_ready();
     $settings = !empty($viewer['settings']);
+    $chips = pg_dashboard_v2_ai_proposals($viewer);
+    // Agent questions asked of the person (agent_question.php), above the proposals.
+    $questions = pg_dashboard_v2_ai_question_chips(function_exists('ws_agent_questions_for') ? ws_agent_questions_for($viewer, 20) : array());
+    $agents = function_exists('ws_agents_list') ? ws_agents_list() : array();
+    $talks = array();
+
+    foreach (ws_talk_assistants() as $key) {
+        if (ws_talk_assistant_on($key)) {
+            $talks[$key] = ws_talk_assistant_name($key);
+        }
+    }
+
+    $ready = pg_dashboard_v2_ai_ready_ones($talks, $agents);
+
+    if (!$ready) {
+        return array('status' => 'success', 'data' => pg_dashboard_v2_ai_none_data($settings, $chips, $questions));
+    }
+
     // "May use assistants" (ws_user_may_use_assistants()): off, the card
     // asks nothing (pg_dashboard_v2_ai_switched_off()).
     $may_use = ws_user_may_use_assistants($user);
-    $parts = array(
-        'chips'        => pg_dashboard_v2_ai_proposals($viewer),
-        // Agent questions asked of the person (agent_question.php), above the proposals.
-        'questions'    => pg_dashboard_v2_ai_question_chips(function_exists('ws_agent_questions_for') ? ws_agent_questions_for($viewer, 20) : array()),
-        'talk'         => pg_dashboard_v2_ai_talk($viewer),
-        'agent_active' => pg_dashboard_v2_ai_agent_active(function_exists('ws_agents_list') ? ws_agents_list() : array()),
-    );
-
-    $parts['digest'] = pg_dashboard_v2_ai_digest($viewer, $parts['talk']);
-
-    if (!$ready) {
-        $data = pg_dashboard_v2_ai_off_data($settings, ((int) $user['role'] < 3), $parts);
-
-        return array('status' => 'success', 'data' => $may_use ? $data : pg_dashboard_v2_ai_switched_off($data, ws_assistants_off_note()));
-    }
-
-    $parts['job_channel'] = $may_use ? pg_dashboard_v2_ai_job_channel($viewer) : null;
-    $parts['tag'] = ws_claude_tag();
-    $parts['settings'] = $settings;
-    $data = pg_dashboard_v2_ai_on_data($parts);
+    $talk = pg_dashboard_v2_ai_talk($viewer);
+    $digest = pg_dashboard_v2_ai_digest($viewer, $talk);
+    $named = pg_dashboard_v2_ai_named_one($ready, function_exists('ws_digest_writers') ? array_keys(ws_digest_writers()) : array(), (string) ($digest['writer'] ?? ''));
+    $claude = ws_claude_schema_ready() && ws_claude_ready();
+    $data = pg_dashboard_v2_ai_on_data(array(
+        'chip'         => pg_dashboard_v2_ai_head_chip($ready[$named['key']], ws_agent_face_of_key($named['key']), $named['able']),
+        'chips'        => $chips,
+        'questions'    => $questions,
+        'digest'       => $digest,
+        'claude'       => $claude,
+        'job_channel'  => ($claude && $may_use) ? pg_dashboard_v2_ai_job_channel($viewer) : null,
+        'tag'          => $claude ? ws_claude_tag() : '',
+        'talk'         => $talk,
+        'agent_active' => pg_dashboard_v2_ai_agent_active($agents),
+        'settings'     => $settings,
+    ));
 
     return array('status' => 'success', 'data' => $may_use ? $data : pg_dashboard_v2_ai_switched_off($data, ws_assistants_off_note()));
 }

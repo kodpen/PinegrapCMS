@@ -994,11 +994,11 @@ function erp_mail_defer($mail_id)
 
             // The page is answered first where the server allows it, so
             // the person who issued the invoice does not wait on the mail.
-            if (function_exists('fastcgi_finish_request')) {
+            if (pg_finish_request_works()) {
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_write_close();
                 }
-                fastcgi_finish_request();
+                pg_finish_request();
             }
 
             erp_mail_send_queue($ids);

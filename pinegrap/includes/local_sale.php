@@ -2511,7 +2511,7 @@ function local_sale_render_invoice_note($user)
         ? lang('Due today; the amount is owed on the account.')
         : lang(array('string' => 'Due {var:1}; the amount is owed on the account.', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($due), 'type' => 'date', 'format' => 'plain_text'))))));
 
-    return '<div class="pg-sale-inv"><i class="bi bi-receipt" aria-hidden="true"></i><span><b>' . lang('The invoice is issued') . '</b><small>' . h(trim($type . ' · ' . $party, ' ·')) . '</small></span></div>'
+    return '<div class="pg-sale-inv"><i class="bi bi-receipt" aria-hidden="true"></i><span><b>' . lang('The invoice is issued') . '</b><small>' . h(pg_trim_letters($type . ' · ' . $party, ' ·')) . '</small></span></div>'
         . '<div class="pg-sale-note" data-sale-when="later"><i class="bi bi-calendar3" aria-hidden="true"></i><span>' . h($due_text) . '</span></div>';
 }
 

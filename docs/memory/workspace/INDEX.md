@@ -540,6 +540,7 @@
 - change-kind-maintenance-page.md: Change kind maintenance_page: "Maintenance page on" as a card a person applies and undoes while the site is closed; its writer, its mark, when Undo refuses, how the Site keeper turns it on [decision: decisions-made-product-437.md]
 - change-list-refusals.md: Why a proposed list value (a form's fields, a poll's choices, answers, an offer's conditions, a product's options) is refused, told with the entry and what is wrong with it
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
+- change-order-state-card.md: What the card of a change that cancels or restores an order, or refunds a return, says before the press, which function gives each sentence, and when it says nothing (#24230)
 - change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier [decision: decisions-made-product-444.md]
 - changes-29-december-hunt.md: The Workspace, panel and designer changes of 29 December 2026 walked together - which pairs were tried in the browser, what was fixed, read clean and left
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
@@ -777,6 +778,7 @@
 - mail-answer-left.md: When a Workspace e-mail, WhatsApp or SMS counts as an answer: a cancelled or refused one gives back "waiting" and "Answered", a Send later one counts when it leaves; an unknown outcome
 - mail-api-html-files.md: HTML and files in Workspace e-mail sent or drafted over the API and MCP (MT5, #9541): html, file_ids, file right at Send, draft_files, draft_app_id [decision: decisions-made-schema-19.md]
 - mail-api-later-blocks-signature.md: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
+- mail-api-mailboxes.md: The mailboxes a caller may send from over the Workspace API and MCP (GET /workspace/mail/mailboxes), and the three refusals of a mailbox that cannot be sent from [decision: here]
 - mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation [decision: here]
 - mail-api-reading.md: A chat reading Workspace e-mail over the API and MCP (MT2): one mail whole, its cleaned HTML on request, its files listed and fetched as JSON, the outside mark, text_max
 - mail-api-reply.md: The API's plain-text answer to an e-mail conversation (POST …/reply without html or file_ids): sent at once by ws_mail_reply_send(), the bounce list and the hourly limit it keeps (#9674), its refusals
@@ -940,7 +942,9 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
+- order-cards-pressed-hunt.md: Bug hunt of the change cards about orders, returns, subscriptions, form records and contacts, opened and pressed by people in the Workspace: what was fixed, what reads clean, what was left (#24230)
 - order-search-own-address.md: Ctrl+K and the Workspace's search find an order by its own e-mail address, phone, parcel, payment number, reference code or its invoice's number: when each is asked, what it costs
+- other-cards-pressed-hunt.md: Bug hunt of the change cards beside orders (ERP, campaigns, flows, store settings, pages, tasks), held against their own screens and pressed: fixed, read clean, left (#24258)
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
@@ -1084,6 +1088,7 @@
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report [decision: here]
 - site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed [decision: here]
 - site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes [decision: here]
+- site-keeper-dangling-reference.md: Site keeper, a finding: some published articles hold an "according to it" that points at nothing, taken over from the source's own sentence; the second check does not look at it
 - site-keeper-date-line-count.md: The count of 2026-12-31 on the "Time: not known" line of the Site keeper's second check (#23850): wrong dates passed, real articles held, the two lists left unchanged [decision: here]
 - site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day [decision: here]
 - site-keeper-days-hunt.md: Bug hunt of the Site keeper from its set-up to its removal, without publishing (2026-12-28): what was fixed, what was walked and held, how to move a sandbox's clock for it, what was not tried [decision: decisions-made-product-433.md]
@@ -1166,7 +1171,9 @@
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: decisions-made-product-451.md]
+- site-keeper-sources-heading.md: Site keeper: which heading over the sources of an article the site recognises ("Source", "Sources", Kaynak, Kaynaklar, Quelle ...), in which language, and why a good article was refused twice [decision: here]
 - site-keeper-sources-own-address.md: Site keeper: which address may stand under "Sources" of an article - a news item's own, not the feed or list it stood in; what the refusal gives the run, and what the check cannot tell [decision: here]
+- site-keeper-step-room.md: Site keeper: a step begins only where the tokens left cover the dearest of its kind, room stays for one article's check, new articles are checked one after another (site_keeper_step_room.php) [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run [decision: here]
 - site-keeper-twins.md: No second article of the Site keeper beside its own draft, proposal or page, nor from the same news addresses; a draft of somebody else stops nothing; which titles a run is told [decision: here]
@@ -1948,6 +1955,7 @@
 - workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn [decision: decisions-made-workspace-80.md]
 - workspace-list-query-count.md: The Workspace list and the live look (ws_sync, every 4 s) read discussions and direct messages together: 305 queries to 63, the rule each read keeps, why the unread count is a UNION ALL
 - workspace-mail-settings-dialog.md: Site Settings › E-mail › Mailboxes (gate mail): what opens in drawers, the posted ws_mail names, the shared check and write, the .eml row's form of its own, a port never drawn as 0 [decision: decisions-made-product-78.md]
+- workspace-mcp-agent-conversation.md: How a Workspace MCP agent keeps its conversation: which argument of its tool counts as a text (anyOf / oneOf too), and what the channel says when its time runs out [decision: here]
 - workspace-mcp-agent-hunt.md: The bug hunt of a Workspace MCP server used as an agent (includes/workspace/mcp_agent.php, PR of 2026-12-05): the typed-mention fault fixed in its answer, what was read clean, what was left
 - workspace-mcp-agent-identity.md: One avatar and icon per MCP server asked by its alias ('mcp:<id>'), drawn the same by every server-side place (ws_mcp_agent_identity()); the catalogue entry found by URL; the name kept '@alias'
 - workspace-mcp-servers-api.md: The site's MCP servers in the Workspace API (api_mcp.php, PR #1800): list with state, add, probe, refresh, tool rules; administrators only, no MCP tool; checks and writes shared with the settings card

@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The wait a scheduled job started from the command line keeps before it
- * loads the application.
+ * loads the application, and the user it runs as: a job started by root goes
+ * on as the web server's (includes/site_user.php).
  *
  * Sites that share one hosting account run their cron lines on the same
  * schedule (every five minutes), so their jobs start on the same second and
@@ -112,6 +113,9 @@ function pg_cron_start_wait($path)
     if (defined('PG_CRON_STARTED')) {
         return;
     }
+
+    require_once(dirname(__FILE__) . '/site_user.php');
+    pg_site_user_take($path);
 
     $argv = (isset($_SERVER['argv']) && is_array($_SERVER['argv'])) ? $_SERVER['argv'] : array();
 

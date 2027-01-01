@@ -126,7 +126,7 @@ function pg_os_health_record(array $result)
 
         ftruncate($handle, 0);
         rewind($handle);
-        fwrite($handle, json_encode(pg_os_health_window($stored, $now, array($now, substr($message, 0, 300)))));
+        fwrite($handle, json_encode(pg_os_health_window($stored, $now, array($now, mb_substr($message, 0, 300, 'UTF-8')))));
         fflush($handle);
         flock($handle, LOCK_UN);
     }
@@ -164,7 +164,7 @@ function pg_os_health_test_save(array $test, $now)
     pg_config_text_save('object_storage_last_test', json_encode(array(
         'at'      => (int) $now,
         'ok'      => !empty($test['ok']),
-        'message' => empty($test['ok']) ? substr((string) (isset($test['message']) ? $test['message'] : ''), 0, 500) : '',
+        'message' => empty($test['ok']) ? mb_substr((string) (isset($test['message']) ? $test['message'] : ''), 0, 500, 'UTF-8') : '',
     )));
 }
 

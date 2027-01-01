@@ -2180,6 +2180,14 @@ function ws_assist_turn_ends($row, $state, $steps, $most)
     // The Site keeper's run has a ceiling of its own, and its share of the day.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $stop = ws_keeper_job_stop($job, count((array) ($state['proposals']['changes'] ?? array())), time());
+
+    // A turn of the research writes nothing and has limits of its own.
+    if (($stop === '') && empty($state['research']) && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+        $stop = ws_keeper_write_stop($job, count((array) ($state['proposals']['changes'] ?? array())), ws_keeper_job_duty($job), time());
+    }
+
     $budget = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? 0 : $budget;
     $spent = (($budget > 0) && ws_ai_tokens_ready())
         ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'") : 0;
@@ -2239,9 +2247,7 @@ function ws_assist_kick_later()
             return;
         }
 
-        if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
-            @fastcgi_finish_request();
-        }
+        pg_finish_request();
 
         if (function_exists('ignore_user_abort')) {
             pg_ignore_user_abort(true);
@@ -3221,13 +3227,20 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // A paused keeper has no rights left to ask the gate with. Used up tokens
     // alone do not hold what is ready to be written: that costs none.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
     $stop = ws_keeper_job_stop($job, null, time());
+    $short = ($stop === '') ? ws_keeper_check_stop($job, time()) : '';
+    $holds = false;
 
-    if ($stop !== '') {
+    if (($stop !== '') || ($short !== '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        // Too little for one more question of the check holds only what waits
+        // for it; the question about one source's news looks for itself.
+        $holds = ($stop !== '') ? ws_keeper_stop_holds($job, $change, $stop, time()) : (ws_keeper_apply_why($job, $change, time()) === 'second_waits');
+        $stop = $stop ?: $short;
     }
 
-    if (($stop !== '') && ws_keeper_stop_holds($job, $change, $stop, time())) {
+    if ($holds) {
         $level = ($stop === 'paused') ? ws_assist_area_level(ws_assist_job_settings($job)['areas'], (string) $change['record_type'], (string) $change['action'])
             : ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
 

@@ -31,6 +31,13 @@ if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
     // it: the whole body, or its first line when a file's bytes follow.
     $image_editor_request = json_decode($image_editor_body, true);
 
+    // A name or a text the editor cut inside an emoji: the half letter goes.
+    if (($image_editor_request === null) && (json_last_error() === JSON_ERROR_UTF16)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/json_whole_letters.php');
+        $image_editor_body = pg_json_whole_letters($image_editor_body);
+        $image_editor_request = json_decode($image_editor_body, true);
+    }
+
     if (!is_array($image_editor_request)) {
         list($image_editor_line) = pg_image_editor_binary_body($image_editor_body);
         $image_editor_request = json_decode($image_editor_line, true);

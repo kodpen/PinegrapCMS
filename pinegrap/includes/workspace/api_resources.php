@@ -2310,13 +2310,13 @@ function ws_api_message_wakes_agents($app_id, $kind, $via_client_id = 0)
 
 /**
  * Where an API call carries Pinegrap AI and an MCP agent on: 'after' the
- * answer has gone back, where the server can send it first (PHP-FPM);
+ * answer has gone back, where the server can send it first (PHP-FPM, LiteSpeed);
  * 'here', before the answer, where it cannot (IIS, mod_php) but the caller
  * is an open app that waits for news anyway (GET /workspace/sync); ''
  * otherwise, and the app's next sync, the screens that have the channel open
  * and the hourly job carry them on.
  *
- * @param bool $answer_first fastcgi_finish_request() exists
+ * @param bool $answer_first pg_finish_request_works()
  * @param bool $here         the call may be held while the work is done
  * @return string after | here | ''
  */
@@ -2343,7 +2343,7 @@ function ws_api_assistants_carry_on($asked, $here = false)
 
     $agent = !empty($asked['agent']) && function_exists('ws_mcp_agent_kick');
     $ai = (!empty($asked['ai']) || !empty($asked['models'])) && function_exists('ws_ai_kick');
-    $where = ws_api_carry_on_where(function_exists('fastcgi_finish_request'), $here);
+    $where = ws_api_carry_on_where(pg_finish_request_works(), $here);
 
     if ((!$agent && !$ai) || ($where === '')) {
         return;
@@ -2364,7 +2364,7 @@ function ws_api_assistants_carry_on($asked, $here = false)
     }
 
     register_shutdown_function(function () use ($agent, $ai) {
-        fastcgi_finish_request();
+        pg_finish_request();
 
         if ($agent) {
             ws_mcp_agent_kick();

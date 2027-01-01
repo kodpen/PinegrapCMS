@@ -52,6 +52,12 @@ $raw_request = @file_get_contents('php://input');
 
 $request = json_decode($raw_request, true);
 
+// A text a screen cut inside an emoji: the half letter goes, the rest is read.
+if (($request === null) && (json_last_error() === JSON_ERROR_UTF16)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/json_whole_letters.php');
+    $request = json_decode(pg_json_whole_letters($raw_request), true);
+}
+
 // A file sent as a form part (the Workspace screen's attachments): the body
 // is not in php://input, the fields are the request.
 $request_multipart = (isset($_SERVER['CONTENT_TYPE']) && (stripos($_SERVER['CONTENT_TYPE'], 'multipart/form-data') !== false));

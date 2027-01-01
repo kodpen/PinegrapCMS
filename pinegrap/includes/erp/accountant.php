@@ -1377,6 +1377,48 @@ function erp_accountant_cost($row, $column)
 }
 
 /**
+ * The column widths of a sheet: as laid out, wider where an amount or a
+ * number needs it, as one that does not fit is shown as # signs. Pure.
+ *
+ * @param array $columns  [['label', 'type', 'width']]
+ * @param array $rows     values as erp_accountant_cell() takes them
+ * @return int[]
+ */
+function erp_accountant_sheet_widths($columns, $rows)
+{
+    $widths = array();
+    $types = array();
+
+    foreach (array_values($columns) as $c => $column) {
+        $widths[$c] = max(6, (int) ($column['width'] ?? 12));
+        $types[$c] = (string) ($column['type'] ?? 'text');
+    }
+
+    foreach ($rows as $row) {
+        foreach (array_values((array) $row) as $c => $value) {
+            $type = $types[$c] ?? 'text';
+
+            if (is_array($value)) {
+                $type = (string) ($value['t'] ?? $type);
+                $value = $value['v'] ?? '';
+            }
+
+            if (!isset($widths[$c]) || ($value === '') || ($value === null)) {
+                continue;
+            }
+
+            if (($type === 'money') || ($type === 'money_bold')) {
+                $widths[$c] = max($widths[$c], pg_xlsx_value_width(((int) $value) / 100, 'money'));
+            } elseif ((($type === 'int') || ($type === 'number')) && is_numeric($value)) {
+                $widths[$c] = max($widths[$c], strlen(rtrim(rtrim(number_format((float) $value, 6, '.', ','), '0'), '.')) + 2);
+            }
+        }
+    }
+
+    return $widths;
+}
+
+/**
  * A workbook of several sheets. Each sheet has a bold heading row that stays
  * in view and carries filters, and column widths to suit its contents.
  *
@@ -1407,9 +1449,10 @@ function erp_accountant_write_workbook($sheets, $path)
         $last_column = erp_export_column_letter(max(0, count($columns) - 1));
         $last_row = count($rows) + 1;
 
+        $widths = erp_accountant_sheet_widths($columns, $rows);
         $cols = '<cols>';
-        foreach ($columns as $c => $column) {
-            $cols .= '<col min="' . ($c + 1) . '" max="' . ($c + 1) . '" width="' . max(6, (int) ($column['width'] ?? 12)) . '" customWidth="1"/>';
+        foreach ($widths as $c => $width) {
+            $cols .= '<col min="' . ($c + 1) . '" max="' . ($c + 1) . '" width="' . $width . '" customWidth="1"/>';
         }
         $cols .= '</cols>';
 

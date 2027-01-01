@@ -34,7 +34,13 @@
 // initialize_user() signed the request in as that manager, and every page was
 // drawn with their session (their cart, their signed-in view). Set before
 // init.php, which loads the user.
-if (PHP_SAPI !== 'cli') {
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
+if (!pg_command_line()) {
     define('PG_ANONYMOUS_RENDER', true);
 }
 
