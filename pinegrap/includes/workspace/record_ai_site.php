@@ -65,8 +65,9 @@ function ws_record_site_kind_info()
  * Whether the person holds the panel right a kind is read with, as
  * api_owner_scopes() gives its scope: comments from the manager role up,
  * campaigns with the e-mail right, returns with the store's right,
- * subscriptions with the contacts right, the addresses of a customer's
- * address book with the store's right beside it. Pure.
+ * subscriptions and the addresses of a customer's address book with the
+ * contacts and the store's right, as the Subscriptions screen is the
+ * store's. Pure.
  *
  * @param array  $viewer ws_viewer()
  * @param string $kind
@@ -85,8 +86,6 @@ function ws_record_site_right($viewer, $kind)
             return !empty($viewer['ecommerce']);
 
         case 'subscription':
-            return !empty($viewer['contacts']);
-
         case 'subscription_address':
             return !empty($viewer['contacts']) && !empty($viewer['ecommerce']);
     }
