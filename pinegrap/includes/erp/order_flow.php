@@ -360,6 +360,14 @@ function erp_order_flow_state($order_id)
         $seller = pg_invoice_seller_gaps_text(pg_invoice_seller_gaps(pg_organization_address(),
             defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '', (int) $order['tax']));
 
+        // Site Settings open from the manager role up. Who is below reads who
+        // can fill them in; in the background there is no reader.
+        $settings_open = defined('USER_ROLE') && is_numeric(USER_ROLE) && ((int) USER_ROLE < 3);
+
+        if (($seller !== '') && !$settings_open && !empty($_SESSION['sessionuserid'])) {
+            $seller .= ' ' . lang('A manager can fix this.');
+        }
+
         if (($step['action'] === 'invoice') && ($seller !== '')) {
             if (!empty($step['warn'])) {
                 $step['facts'][] = array('text' => $seller);
@@ -368,7 +376,9 @@ function erp_order_flow_state($order_id)
                 $step['reason'] = $seller;
             }
 
-            $step['links'][] = array('label' => lang('Organization'), 'url' => pg_settings_link('general', 'pgset-organization'));
+            if ($settings_open) {
+                $step['links'][] = array('label' => lang('Organization'), 'url' => pg_settings_link('general', 'pgset-organization'));
+            }
         }
     }
 
@@ -1887,7 +1897,7 @@ function erp_order_flow_card($order_id, $state = null)
                         ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
                         ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
-                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null)) : '') . '
+                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null, $order_id)) : '') . '
                     </div>
                     ' . (($output_step_buttons !== '') ? '<div class="d-flex flex-wrap gap-3">' . $output_step_buttons . '</div>' : '') . '
                 </li>';

@@ -36,7 +36,7 @@ function test_large_shop_ended_access_finds_the_subscription_by_the_order()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
 	pg_assert_contains('((s.order_id IN (" . implode(\', \', array_keys($orders)) . ")) AND (s.order_item_id IN (" . implode(\', \', $items) . ")))',
-		pg_test_function_source('pg_subscription_folder_access_ended_lines'));
+		pg_test_function_source('pg_subscription_folder_access_line_ends'));
 }
 
 // A name two products of an order share is looked for once an order. The

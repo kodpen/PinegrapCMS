@@ -4,7 +4,8 @@
  *
  * What a skipped delivery leaves without access: a product may give folder
  * access or a membership for a number of days, and the charge that would add
- * the next days moves one period on. The question before a skip
+ * the next days moves one period on. A folder given without days ends with the
+ * period paid for (subscription_folder_access_skip.php). The question before a skip
  * (subscription_skip.php) and the new date beside a skip that stands name what
  * ends before that charge. A resume that leaves a date of the series uncharged
  * leaves the same gap: the question before it and the next charge after it
@@ -44,8 +45,9 @@ function pg_subscription_skip_ends_at($row, $now = null)
 }
 
 /**
- * What the subscriptions give by days that ends before the charge of
- * pg_subscription_skip_ends_at().
+ * What the subscriptions give that ends before the charge of
+ * pg_subscription_skip_ends_at(): by days, or without them on the day left
+ * out.
  *
  * @param array[]  $rows subscriptions rows with pg_subscription_skip_facts_sql()
  * @param int|null $now  null is the current time
@@ -56,12 +58,18 @@ function pg_subscription_skip_ends_at($row, $now = null)
 function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
 {
     $ats = array();
+    $skips = array();
 
     foreach ($rows as $row) {
         $ats[(int) $row['id']] = pg_subscription_skip_ends_at($row, $now);
+
+        // A skip that stands has written its day already.
+        if (($ats[(int) $row['id']] > 0) && (pg_subscription_skip_left_out($row) === '')) {
+            $skips[(int) $row['id']] = date('Y-m-d', (int) $row['next_charge_at']);
+        }
     }
 
-    return pg_subscription_ends_before($rows, $ats, $together);
+    return pg_subscription_ends_before($rows, $ats, $together, $skips);
 }
 
 /**
@@ -157,11 +165,13 @@ function pg_subscription_resume_ends(array $rows, $now = null)
  * @param array[] $rows     subscriptions rows
  * @param int[]   $ats      the charge by subscription id, 0 for one not asked about
  * @param bool    $together whether all of them move to that charge at once
+ * @param array   $skips    by subscription id the delivery a skip would leave
+ *                          out (Y-m-d): a folder given without days ends then
  * @return array[] by subscription id: access and membership, each the last
  *                 day (Y-m-d) and only when it ends too early; a subscription
  *                 without a gap is not in it
  */
-function pg_subscription_ends_before(array $rows, array $ats, $together = false)
+function pg_subscription_ends_before(array $rows, array $ats, $together = false, array $skips = array())
 {
     $charges = array();
 
@@ -220,6 +230,7 @@ function pg_subscription_ends_before(array $rows, array $ats, $together = false)
         return $charge['day'];
     }, $charges) : array());
     $ends = array();
+    $untils = pg_subscription_skip_ends_untils($charges, $gives, $rights, $skips, $together);
 
     foreach ($charges as $id => $charge) {
         if (!isset($members[$charge['user']])) {
@@ -239,7 +250,13 @@ function pg_subscription_ends_before(array $rows, array $ats, $together = false)
 
         if ($folder > 0) {
             $opened = pg_subscription_skip_ends_opened($renewals[$charge['user']] ?? array(), $id, $charge['day'], $trees[$folder]);
-            $found['access'] = pg_subscription_skip_ends_access(array_intersect_key($rights[$charge['user']] ?? array(), array_flip($trees[$folder])), $folder, $opened);
+            $held = array_intersect_key($rights[$charge['user']] ?? array(), array_flip($trees[$folder]));
+
+            if (isset($untils[$id])) {
+                $held[$folder]['expiration_date'] = $untils[$id];
+            }
+
+            $found['access'] = pg_subscription_skip_ends_access($held, $folder, $opened);
         }
 
         if ((int) $given['membership'] > 0) {
@@ -256,6 +273,40 @@ function pg_subscription_ends_before(array $rows, array $ats, $together = false)
     }
 
     return $ends;
+}
+
+/**
+ * The last day a skip would write on the folder rights of customers whose
+ * subscription gives the folder without days. Only a view right that reaches
+ * further is asked about.
+ *
+ * @param array[]  $charges  by subscription id: user, product and day
+ * @param array[]  $gives    by product id: folder
+ * @param array[]  $rights   aclfolder rows by user id and folder id
+ * @param string[] $skips    by subscription id the delivery left out
+ * @param bool     $together
+ * @return string[] by subscription id, Y-m-d
+ */
+function pg_subscription_skip_ends_untils(array $charges, array $gives, array $rights, array $skips, $together)
+{
+    $asked = array();
+
+    foreach (array_intersect_key($charges, $skips) as $id => $charge) {
+        $folder = (int) ($gives[$charge['product']]['folder'] ?? 0);
+        $right = $rights[$charge['user']][$folder] ?? null;
+
+        if ($right && ((int) $right['aclfolder_rights'] === 1) && pg_order_access_folder_given(array($right), $charge['day'])) {
+            $asked[$id] = array('user' => $charge['user'], 'folder' => $folder, 'day' => $skips[$id]);
+        }
+    }
+
+    if (!$asked) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_skip.php');
+
+    return pg_subscription_folder_access_skip_until($asked, $together);
 }
 
 /**
@@ -453,6 +504,27 @@ function pg_subscription_skip_ends_beside($row, $date)
 }
 
 /**
+ * The same as the shop reads it on the subscription's page: the skip is named
+ * as the reason, and a pause that began while it stands does not hide it.
+ *
+ * @param array    $row  with skip_ends and resume_ends
+ * @param callable $date unix time => date text
+ * @return string plain text, '' when nothing ends
+ */
+function pg_subscription_skip_ends_shop_beside($row, $date)
+{
+    $skipped = pg_subscription_skip_left_out($row);
+    $ends = (($skipped !== '') && ((string) ($row['status'] ?? '') === 'paused'))
+        ? pg_subscription_resume_ends_text($row, 0, $date)
+        : pg_subscription_skip_ends_beside($row, $date);
+
+    return (($skipped === '') || ($ends === '')) ? $ends : lang(array(
+        'string' => 'The delivery of {var:1} is skipped.',
+        'vars'   => array((string) call_user_func($date, (int) strtotime($skipped))),
+    )) . ' ' . $ends;
+}
+
+/**
  * The sentences of a resume.
  *
  * @param array    $row  with resume_ends
@@ -534,9 +606,19 @@ function pg_subscription_change_ends_text($row, $product_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
-    $products = pg_subscription_folder_access_closing($row, $product_id);
+    $products = implode(', ', pg_subscription_folder_access_closing($row, $product_id));
 
-    return $products ? lang(array('string' => 'The access that comes with {var:1} ends with the next payment.', 'vars' => array(implode(', ', $products)))) : '';
+    if ($products === '') {
+        return '';
+    }
+
+    $first = db_item(pg_subscription_folder_access_sql("s.id = '" . (int) $row['id'] . "'"));
+    $skipped = is_array($first) ? pg_subscription_skip_left_out($first) : '';
+
+    return ($skipped === '')
+        ? lang(array('string' => 'The access that comes with {var:1} ends with the next payment.', 'vars' => array($products)))
+        : lang(array('string' => 'The access that comes with {var:1} ends on {var:2}, the day of the skipped delivery, and does not open again.',
+            'vars' => array($products, prepare_form_data_for_output($skipped, 'date', false))));
 }
 
 /**

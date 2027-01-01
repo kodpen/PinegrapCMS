@@ -251,6 +251,52 @@ function api_local_sale_customer_quantities($rows, $customer) {
 
 }
 
+// The sale's lines with what their products give: folder access and its days,
+// membership days.
+function api_local_sale_access_lines($rows) {
+
+	$gives = array();
+
+	foreach (api_rows("SELECT id, grant_private_access, private_folder, private_days, membership_renewal
+		FROM products
+		WHERE id IN ('" . implode("', '", array_map('intval', array_column($rows, 'product_id'))) . "')") as $row) {
+
+		$gives[(int)$row['id']] = array_diff_key($row, array('id' => 0));
+
+	}
+
+	return array_map(function($row) use ($gives) {
+
+		return $row + (isset($gives[(int)$row['product_id']]) ? $gives[(int)$row['product_id']] : array());
+
+	}, array_values($rows));
+
+}
+
+// The lines whose several pieces add their days up for the sale's customer, in
+// the words of the till's cart line. Days that go to nobody are said by
+// pg_local_order_rights_warnings(). Pure but for lang() and the site's number
+// format.
+function api_local_sale_adds_up($contact_id, $buyer_id, $lines) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+	$told = array();
+
+	foreach (pg_order_access_quantity_rows($lines) as $row) {
+
+		if ((($row['kind'] === 'membership') ? (int)$contact_id : (int)$buyer_id) > 0) {
+
+			$told[] = pg_tr_data_text($row['name']) . ': ' . local_sale_adds_up_text($row);
+
+		}
+
+	}
+
+	return $told;
+
+}
+
 function api_orders_create($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
@@ -452,6 +498,12 @@ function api_orders_create($params) {
 	$totals = local_sale_totals($lines);
 	$existing = ($customer !== null) && ($customer['match_id'] > 0) && !$customer['separate'];
 
+	// What the memberships and accesses sold give, and to whom.
+	$given_contact = ($customer === null) ? 0 : (int)$customer['contact_id'];
+	$given_user = pg_order_rights_user_id(array('id' => 0, 'type' => 'local', 'contact_id' => $given_contact));
+	$access_lines = api_local_sale_access_lines($rows);
+	$adds_up = api_local_sale_adds_up($given_contact, $given_user, $access_lines);
+
 	api_dry_run_stop('created', 'order', array(
 		'lines'    => count($lines),
 		'units'    => (int)$totals['units'],
@@ -461,7 +513,7 @@ function api_orders_create($params) {
 		'account'  => api_local_sale_account($user, ($customer === null) ? 0 : $customer['account_id'], $reads_accounts),
 		'existing_account' => $existing,
 		'invoice'  => local_sale_erp_on(),
-		'warnings' => ($checked['credit'] === '') ? array() : array($checked['credit'])
+		'warnings' => array_merge(pg_local_order_rights_warnings($given_contact, $given_user, $access_lines), $adds_up, ($checked['credit'] === '') ? array() : array($checked['credit']))
 	));
 
 	// 5. Written, then completed. A completion refused on the way (the stock
@@ -489,6 +541,7 @@ function api_orders_create($params) {
 	}
 
 	$result = $done['result'];
+	$result['warnings'] = array_merge($result['warnings'], $adds_up);
 
 	if ($checked['credit'] !== '') {
 

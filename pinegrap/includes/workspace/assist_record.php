@@ -360,6 +360,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
             }
 
+            // Without one checked fact (site_keeper_research_run.php).
+            if ((string) ($values['why'] ?? '') === 'factless') {
+                return array('text' => lang('Refused: no source gave a checked fact to write an article from'), 'detail' => array());
+            }
+
             // On a subject it wrote on before (site_keeper_twins.php).
             if ((string) ($values['why'] ?? '') === 'own_twin') {
                 return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
@@ -604,6 +609,11 @@ function ws_assist_record_sentence($line, $context)
 
             if (!empty($values['empty'])) {
                 $detail[] = lang('nothing to look at');
+            }
+
+            if (!empty($values['no_room'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+                $detail[] = ws_keeper_no_room_said(array('no_room' => array_fill(0, (int) $values['no_room'], '')));
             }
 
             return array('text' => lang('Job ended'), 'detail' => $detail);

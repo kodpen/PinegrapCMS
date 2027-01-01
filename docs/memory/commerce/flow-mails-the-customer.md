@@ -18,7 +18,7 @@ module: order_ship_mark
 - `pg_subscription_told_by_mail()`: whether the customers are told of a price change or a changed subscription (at every run; `workspace/workspace-flows-subscription-change.md`).
 - `pg_subscription_settle_flows()`: the card of a held renewal asks both, and is silent about a flow that only may mail (`subscriptions-held-card-mails.md`).
 - `pg_privacy_gift_buyer_mail()`: whether a typed Delivery Date mails the buyer (at every run; `core/privacy-gift-recipients.md`).
-- `pg_submitted_form_flow_mails()`: the card that completes a submission asks both, of one form alone: a third argument takes a flow's graph and gives the one to ask, null to leave the flow out (`workspace/workspace-change-form-complete-flows.md`).
+- `pg_submitted_form_flow_mails()`: the card that completes a submission asks both, of one form alone: a third argument takes a flow's graph and gives the one to ask, null to leave the flow out (`workspace/workspace-change-form-complete-flows.md`). `pg_submitted_form_fee_flow_mails()` asks the same of the order written for the form's fee (`workspace/workspace-change-form-complete-fee-flow.md`).
 
 ## What does a run do with a page that is gone?
 - Deleted: the box fails with "That page could not be found." and nobody is mailed.

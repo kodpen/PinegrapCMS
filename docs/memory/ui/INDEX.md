@@ -496,6 +496,7 @@
 - featured-new-items-paged.md: Edit Featured & New Items draws one page of 100 rows from the server (view, search, page in the address), so a save never passes max_input_vars; the empty state on All (#15118)
 - features-modules-hunt.md: Hunt of Site Settings › Features, the Modules board (2026-12-08): the Tickets row said On while no ticket could be given; what read clean
 - feedback-survey-hunt.md: Bug hunt of the survey editor and its list (edit_feedback_survey.php, messages_surveys.php, feedback_surveys.php, 2026-12-18): a form survey's choice field tied to its form, what read clean
+- few-rights-after-december-hunt.md: Bug hunt of what was added since 15 December 2026 as staff with few rights meet it (2027-01-01): six accounts on a sandbox, what was walked, fixed (#24139), read clean and left
 - field-caption-links.md: Captions tied to their fields on the code-field screens, Generate Layout, Create File and the order tracking numbers; why chips need a label, not an aria-label
 - field-form-checks.md: What the form field screens refuse on save (type, a required field without choices, number boxes, blank choices) and which pages the form view and field screens open for
 - field-help-describedby.md: pgBindFieldHelp() in backend.src.js ties a panel field's .form-text help to the field with aria-describedby at runtime: which field, what is skipped, when it runs, what is left
@@ -1162,6 +1163,7 @@
 - panel-radius-tokens.md: B10 radius (#4867): fields and buttons on Bootstrap 6's control radii, cards, dialogs and menus on --pg-radius-surface (radius-7), inner card corners from the card radius
 - panel-save-shortcut-dialogs.md: Dialogs and editors that save on Ctrl+S themselves (Site Settings, code dialog, visual designer) and how the panel shortcut leaves their key alone
 - panel-save-shortcut.md: Panel Ctrl+S (backend.src.js) and Return in a text field: which form and button each submits, the button hint, disable_shortcut forms, buttons on their own form
+- panel-screen-single-ids.md: Ids a panel page already carries (content, footer, header) and no field takes again; a block drawn twice has an id a place; no button of Design examples names a drawer it does not draw (#24221)
 - panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, telling what was seen [decision: here]
 - panel-script-number-format.md: Panel scripts and size labels write figures with pg_number_separators(), never toLocaleString() or a bare toFixed()
 - panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens [decision: decisions-made-workspace-48.md]

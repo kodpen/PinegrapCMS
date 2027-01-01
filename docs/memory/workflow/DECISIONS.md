@@ -1359,6 +1359,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-495.md: How does a refund name its lines on a site with the ERP off? (architect, 2026-12-31, issue #23931)
 - decisions-made-product-496.md: When are model assistants tried against a real provider? (owner, 2026-12-31, agent channel poll 695, message 14020)
 - decisions-made-product-497.md: When does the earlier product's folder close once a subscription is changed to another product? (owner, 2027-01-01, agent channel poll, message 14076)
+- decisions-made-product-498.md: Is an invoice sent with a lira rate fixed by hand long ago? (owner, 2027-01-01, agent channel message 14442)
+- decisions-made-product-499.md: Does a folder a subscription gives without days stay open in a period the customer skipped? (owner, 2027-01-01, agent channel, message 14448)
 - decisions-made-product-5.md: Which outside-account leftovers start in 2026.11.0? (#3180)
 - decisions-made-product-5.md: Do subscriptions start, and who runs the renewals? (#3183)
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
@@ -1659,6 +1661,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-144.md: Which version takes the order's own return period? (owner, 2026-12-30, poll 13533)
 - decisions-made-schema-145.md: Does an invoice line name its order? (owner, 2026-12-30, poll 13562)
 - decisions-made-schema-146.md: Does a later return keep the units its refund paid for? (owner, 2026-12-31, poll 693)
+- decisions-made-schema-147.md: Does subscription_events get an index on order_id? (owner, 2027-01-01, poll 14443)
+- decisions-made-schema-148.md: Does a guest go on reading what a deleted agent wrote? (owner, 2027-01-01, poll 14466)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2221,6 +2225,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
 - api/event-fields-second-permission.md: Event fields that need a permission beside the event's own (the name in credit.issued, credit.used, credit.expired): the one map, empty when queued and when sent, the flows unchanged
 - api/event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line
+- api/events-what-is-left-out.md: What no webhook event tells (money given back without a return, a customer merged, erased or deleted on the panel), where the catalogue says so, and the line beside the erase confirmation
 - api/form-submitted-source.md: The form.submitted event says where the record came from (source) and, for a record an order made, the order and its line; which doors announce it, which stay quiet, what an order-made record gives
 - api/gift-card-code-shown.md: What GET /gift-cards, the single card and a change answer as code and code_display: whole for a gift card, the last four digits for a store credit card; how a search by code finds each
 - api/mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select
@@ -2240,6 +2245,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test
 - commerce/amazon-order-pull-resume.md: Amazon order pull keeps its unfinished window and page token in the account's credentials (order_pull_resume) and resumes it on the next pass; stale or refused state halves the window
 - commerce/amazon-privacy-rule.md: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause
+- commerce/arrival-date-counts-the-days.md: An order wanted for a later day (Requested Arrival Date) is counted from that day, not from its own date, by the pick waves, "still to come" and a shelf count; the question asked first, its speed
 - commerce/arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced
 - commerce/back-in-stock-leftover-pass.md: Back-in-stock rows left waiting on a product that is back (past one announcement's limit, mail failed): the send plan per source, the general job's pass, the limit without the job (#15090)
 - commerce/back-in-stock-mail-language.md: The language of back-in-stock notices and waiting list mails: always the site's source language, whatever request sends them (#17069, PR #17065)
@@ -2299,9 +2305,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/credit-expiring-mail-not-due.md: A profile's Store Credit Expiring mail is not sent once its card is spent, taken back or ended, or its account is disabled; the campaign is cancelled and its recipient row says why
 - commerce/crown-dependencies-tax-shipping.md: Jersey, Guernsey and the Isle of Man (JE, GG, IM) in a new site's country list; the Isle of Man alone is taxed as the United Kingdom; a running site adds them by hand
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
-- commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
+- commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the rate update leaves alone, the same figure saved again as today's rate, what the ERP and feeds read, a new base
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
 - commerce/customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not
+- commerce/customer-cancel-parcel-closed.md: A parcel closed for pickup closes the customer's own cancel (reason parcel_ready); what counts as closed, what staff read before they cancel, what goes back to the stock
 - commerce/customer-cancel-proof-approved.md: A customer's own cancel is closed once a proof of one of the order's lines is approved: which approvals count, what lifts it, who is not held to it
 - commerce/customer-quantity-limit.md: Max. Quantity of a product may count the customer's earlier orders, all time or the last N days (products.maximum_quantity_scope): what counts, and the one function every door asks
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
@@ -2363,6 +2370,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/merchant-center-push.md: Per-product push to Google Merchant Center on the outbound marketplace layer (#4389, #4423): managed provider, mapping from the feed, queue, supplemental source
 - commerce/month-figures-hunt.md: Bug hunt of one month closed by a shop owner (2026-12-23): which places give the month's orders, revenue, tax and refunds, which orders and which day each counts, and why two places may differ
 - commerce/my-account-subscriptions-all-charging.md: My Account lists every subscription that can still charge, first and uncut; the 50 and a designed list's own limit count the cancelled and ended ones alone; the states, the reads in one set
+- commerce/my-account-subscriptions-placed.md: A My Account page that names the subscriptions nowhere shows them under the orders, the classic page in every layout too; their order beside bought access and store credit
 - commerce/n11-warehouse.md: Products n11 ships from its own warehouse (n11depom): read into the catalogue with sender=ALL and marked, their stock never pushed, their orders not pulled
 - commerce/new-item-lists.md: What a person is told on making a variant set no shop list shows, or a product that takes over a list of one product: the panel, the Workspace's card, which lists count
 - commerce/new-product-defaults.md: What a new product starts with when nobody said (tax, shipping, zones, commission): one function for the form, Import Products, the Site API, the Workspace and the other doors; where they still differ
@@ -2379,7 +2387,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked
 - commerce/order-access-sale.md: From a page only buyers may open to the product that opens it and back: the refusal and sign-in words, the products named, what a quantity of access gives, held at one, the way back after paying
 - commerce/order-cancel-access-ends.md: On a cancelled order the access a line gave ends, for a folder, membership days and a ticket with its place, with no exception for units whose refund has no clear answer; taken once, at the cancel
-- commerce/order-cancel-box-effects.md: The order screen's cancel box lists what process_order_cancellation() does to the order, a line per effect that applies (pg_order_cancel_effects()); the Cancelled rows
 - commerce/order-cancel-deposit-owed.md: An order cancelled with a deposit on it owes the deposit back in full, marked paid or not: which receipts count, who reads the figure, what the cancel box says (#20688)
 - commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
 - commerce/order-cancel-key-code.md: A cancelled order frees its one-use key code, a restore uses it again (#20753): orders.key_code, a code staff switched off stays off, the notice when another order has it
@@ -2413,6 +2420,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
 - commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
 - commerce/order-preview-asks-billing-screen.md: Where the Order Preview's billing fields stand on a site without a billing page, their order, when the address is asked, the page's states, what is never asked there and why
+- commerce/order-refund-after-erp-paid-back.md: A refund after the ERP card paid money back ("Refund of the money"): the ceiling every refund door asks, and when a payment by hand is the record of a refund or other money (#24144)
 - commerce/order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted
 - commerce/order-refund-cancels.md: When a refund on View Order cancels its order: an amount of all the money always, chosen lines not while gift cards or store credit still pay for goods left on it; the one function (#24071)
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
@@ -2425,6 +2433,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-returns-exempt-lines.md: What a customer may ask back, in My Account and over the API, of a product marked as having no right of withdrawal: a fault only, until the same last day; what the form says; staff not limited
 - commerce/order-returns-full-commission.md: A return's refund that gives back the last of an order's money voids its pending and payable affiliate commissions as a cancellation does (#18838); what counts as the last, what moves nothing
 - commerce/order-returns-goods-into-stock.md: Goods received of a return: per line the units fit for sale and the stock location that takes them, the unfit ones to a location closed to sale, what is moved once and put right later
+- commerce/order-returns-never-left.md: "Of these, never left the shop" of a return staff record: closing the rest of a line sent in part; its own return, where the answer waits, what the refund makes of it, API never_left
 - commerce/order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel
 - commerce/order-returns-refund-the-rest.md: Giving the rest of a return whose refund gave back less than was paid for the goods: the second refund on View Return, its ceiling, what it books again and what it does not (#24134)
 - commerce/order-returns-scope.md: What customer returns cover and leave out (staff make an exchange's order; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan
@@ -2472,7 +2481,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
 - commerce/place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country
-- commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left
+- commerce/preorder-limit-count.md: What counts as sold against "How many may be pre-ordered": unpaid and unsent orders, every part of a set even when its goods are in; what gives a place back, when a line was handed over
+- commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left
+- commerce/preorder-not-shipped.md: Which words a running pre-order is told with: "ships from" for a shipped product or a set with a shipped part, "available from" for a file, a course, a ticket or a service
 - commerce/price-changed-while-checkout-open.md: What a checkout page left open does when a price, a tax or an offer changes meanwhile: which change goes through at the amount shown and which sends the shopper back
 - commerce/product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock
 - commerce/product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086)
@@ -2539,7 +2550,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
+- commerce/subscription-events-order-index.md: subscription_events.idx_order (11.0.470): which subscription an order renews is found by the order, no longer by reading every event; the questions that use it, figures on four servers
 - commerce/subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own
+- commerce/subscription-skipped-month-closes.md: A skipped delivery ends the folder access a subscription gives without days on the day left out, until the next payment; why no job closes it, closed once, what the closed page and file say
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job
 - commerce/subscriptions-change-mail.md: The mail after a subscription's goods are changed: campaign profile action subscription_updated ("Subscription Changed"), sent once the lock is let go, which amount it names
@@ -2555,7 +2568,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-renewal-other-person.md: A reverse-charge subscription whose order names another person: the daily VAT check asks the order's own number alone; what the notice and the panel's "Tax" row say once it ends
 - commerce/subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426)
 - commerce/subscriptions-resume-says-gap.md: Access or a membership that ended during a pause and opens again with a later charge (#24089): the question before "Resume", the sentence beside the next charge, when there is none
-- commerce/subscriptions-skip-ends-access.md: The folder access or the membership a subscription gives by days that ends before the next charge after a skip (#23990): the sentence, where it stands, when there is none, the bulk skip
+- commerce/subscriptions-skip-ends-access.md: The folder access or membership a subscription gives that ends before the next charge after a skip (#23990): the sentence, where it stands, when there is none, the bulk skip
 - commerce/subscriptions-skip-then-cancel.md: When a subscription cancelled while a skip stands ends: with the paid period, on the day left out; which function says it, who reads it, why next_charge_at is not written
 - commerce/subscriptions-skip.md: "Skip next delivery" of a store-run subscription and its take back (#20546): who is offered it, what moves, one skip until the next charge, the day the form sends, no order, who is mailed, no column
 - commerce/subscriptions-start-day-midnight.md: A subscription starting tomorrow, ordered just before midnight, completed after it: judged by the day its total was made (legal_acceptance "at"); order_date, created_at follow (#22536)
@@ -2633,6 +2646,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
 - core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
 - core/contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it
+- core/contact-merge-member-id.md: Which member number stays when contacts are merged (that of the contact made first, the decision and its limit), and how the question of Merge Selected and Merge names it
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
 - core/contact-number-since.md: Since when a contact number is today's holder's: a reader of a person's records leaves out what was made before that day, and such a record takes nothing from today's card; lists, limits, speed
 - core/contact-number.md: A new contact never takes a number used before: pg_contact_insert() is the only INSERT INTO contacts, the kept value in config_text contact_number_highest, its lock, its first value (11.0.464)
@@ -3028,6 +3042,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/release-bundle.md: Start file of release bundles (Bundles screen, page_bundles.php): decisions, parts, which file holds what, B1-B18 as built, the gaps
 - designer/rich-text-marks.md: The Anchor button of a record's rich text editor on the site: a mark is printed as id="t-<name>", links in the same text follow it, and pg_text_marks.js leads #name to it
 - designer/rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output), staff (the shared allow-list), editor (staff with marks as typed); what each drops and who passes which.
+- designer/rich-text-team-record.md: Which filter a record's rich text prints through on the site: the team's when sender and last writer are of the team, else the visitor's; imported and given records, the places that follow
 - designer/search-results-order.md: The Search Results widget's "Order of results" (result_order): products first, pages first or by relevance; how a title matches in any language, which templates list pages first
 - designer/shared-component-content-editing.md: Shared components opened to content editors (the designer's common region): content_editable flag, users_shared_components_xref grants, the rule, content_update under the page merge, schema 11.0.8
 - designer/shared-component-edit-warning.md: The toast a selection inside a shared component or system widget shows: once per component a session, the widget wording, none for a widget placed only on this page (#17230)
@@ -4077,6 +4092,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured
 - workspace/site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits
 - workspace/site-keeper-check-count.md: Site keeper: what the check of sources gave with a real model (orders, rules for texts, clean pages and entries, tokens a question and an address), which figures were accepted, and what is still open
+- workspace/site-keeper-check-texts.md: Site keeper: the check of a source says of every sentence which text it speaks of, what the code makes of each answer, when a named work counts, and what a change of the wording needs
+- workspace/site-keeper-check-whole-page.md: Site keeper: the check of a source is asked about every sentence its reader was shown; how a long page is asked in parts, a part without an answer, and what it costs
 - workspace/site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages
 - workspace/site-keeper-checks-unread.md: What a check of a Site keeper's run says of a text a pattern could not read to its end (broken letters, a step limit): not clean, in every reading of site_keeper_proof.php that decides
 - workspace/site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report
@@ -4119,6 +4136,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes
 - workspace/site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside: an article known to be another hand's comes by number, dates and shape; how it is judged
 - workspace/site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check
+- workspace/site-keeper-research-own-sources.md: A Site keeper's duty with addresses of its own and web search on: what the research pass is told of them, and when a run whose research found too little keeps or loses its right to publish
 - workspace/site-keeper-research-pass.md: The Site keeper's research pass (site_keeper_research.php): two tools, only addresses its own searches found, checked facts with quotes on the sheet, how it ends
 - workspace/site-keeper-rhythm-proposal.md: The Site keeper proposes another rhythm for a duty of its own (site_keeper_rhythm.php, kind keeper_rhythm, tool propose_rhythm); a card with both costs, set by an administrator's press alone
 - workspace/site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown

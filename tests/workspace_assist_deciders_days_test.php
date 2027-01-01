@@ -189,6 +189,25 @@ function test_workspace_assist_deciders_days_foot_counts_who_else_is_waited_for(
 	pg_assert_same('Waiting for Bo, Cem to decide.', $others(array('record_gone' => true), false), 'who decides nothing');
 }
 
+// "Apply none" holds a change everybody approved until the others are decided:
+// nobody is waited for on its row, so the card's foot does not count it.
+function test_workspace_assist_deciders_days_an_approved_change_waits_for_nobody()
+{
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_decide_routed', 'ws_assist_approvals_of', 'ws_assist_approvals_need', 'ws_assist_approvals_label', 'ws_assist_decide_entries', 'ws_assist_decide_actor_refusal'), '
+function db_items($sql) { return array(array("id" => 11, "chain_id" => 0, "record_type" => "contact", "record_id" => 1), array("id" => 12, "chain_id" => 0, "record_type" => "contact", "record_id" => 2)); }
+function ws_assist_decider_may($viewer, $job, $settings, $change, $decision) { return true; }
+function ws_change_types() { return array("contact" => array("right" => "")); }
+function ws_change_allowed($viewer, $type, $id) { return true; }
+$yes = function ($id, $by) { return array("kind" => "approved", "at" => 1, "values" => array("change" => $id, "by" => $by)); };
+$settings = settings("all", array(6, 7));
+$look = function (array $log) { $GLOBALS["log"] = $log; $out = array(); foreach (ws_assist_decide_entries(array("id" => 6), $GLOBALS["job"], array(11 => array(), 12 => array())) as $entry) { $out[] = $entry["waits_job"]; } return $out; };
+echo json_encode(array($look(array($yes(11, 6))), $look(array($yes(11, 6), $yes(11, 7)))));');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array(false, false), array(true, false)), $ran, 'one of two yeses, both');
+	}
+}
+
 // The end of the time says how many proposals it did write: one whose record
 // changed meanwhile, or that could not be written and is closed, is none.
 function test_workspace_assist_deciders_days_end_counts_what_it_wrote()

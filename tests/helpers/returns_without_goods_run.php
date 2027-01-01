@@ -55,6 +55,7 @@ class db
 	public static $refund_locks = false;
 	public static $worth = null;
 	public static $paid_back = 0;
+	public static $follows = false;
 }
 
 // Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
@@ -186,6 +187,7 @@ function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$fol
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
 function pg_review_order_refunded($order_id) {}
+function pg_order_auto_receipt_follows($order) { return db::$follows; }
 function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $order_id; }
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
@@ -200,7 +202,7 @@ function pg_audit_record($action, $table, $id, $before) {}
 
 // What the refund does with the units that never left: one of line 11 did not.
 require_once __DIR__ . '/function_text.php';
-\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear')), 'PgReturnsWithoutGoods');
+\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear'), 'includes/fn/return_never_left.php' => array('pg_return_never_left', 'pg_return_never_left_lines', 'pg_return_never_left_gone_text', 'pg_return_never_left_approval_refusal')), 'PgReturnsWithoutGoods');
 function pg_return_unsent_ready() { return true; }
 function pg_return_unsent_count($return)
 {
@@ -436,6 +438,10 @@ $out['rest']['third'] = told(pg_return_refund(1, array('amount' => 1, 'method' =
 $first(2000);
 db::$paid_back = 1500;
 $out['rest']['by_hand'] = told(pg_return_refund(1, array('amount' => 100, 'method' => 'manual'), 3)) + array('row' => $row(), 'text' => pg_return_not_refundable_text(pg_return_load(1)));
+// Where the order's refunds leave the till by themselves it stays open.
+db::$follows = true;
+$out['rest']['beside_by_hand'] = array(pg_return_can_refund(pg_return_load(1)), pg_return_rest_by_hand_text(pg_return_load(1)));
+db::$follows = false;
 db::$paid_back = 0;
 $out['rest']['by_hand_cancelled'] = pg_return_can_refund(pg_return_load(1));
 // Staff asked for less themselves; refunded by an amount on the order's screen.
@@ -634,6 +640,32 @@ db::$unsent = array();
 db::$answer = array('success' => false, 'unclear' => false, 'log' => array(), 'refund_reference' => '', 'error' => 'No money', 'raw' => array());
 pg_return_refund(1, array('method' => 'driver') + $money, 3);
 $out['unsent']['refused'] = $unsent();
+
+// Staff said before that the two bulbs never left the shop.
+$said = function () { db_q("UPDATE order_return_items SET unsent_quantity = quantity WHERE order_item_id = 11"); };
+shop($back, $rows);
+$said();
+pg_return_refund(1, array('method' => 'driver') + $money, 3);
+$out['unsent']['said_refused'] = $unsent()[1];
+
+foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {
+	shop($back, $rows);
+	$said();
+	db::$answer = array('success' => false, 'unclear' => true, 'log' => array(), 'refund_reference' => '', 'error' => 'No answer', 'raw' => array());
+	pg_return_refund(1, array('method' => 'driver') + $money, 3);
+	$settle($paid);
+	$out['unsent']['said_' . $name] = $unsent()[1];
+}
+
+// And what the approval, and goods that come all the same, make of it.
+shop(array('status' => 'requested'));
+$said();
+$asked = pg_return_staff_move(1, 'approved', array('note' => 'Send it'), 3);
+$waived = pg_return_waive_goods(1, array(), 3);
+$told = end(db::$mails)['body'];
+$out['unsent']['said_moves'] = array($asked['code'], db_value("SELECT status FROM order_returns WHERE id = 1"), $waived['ok'], $unsent()[1], strpos($told, 'Never sent: nothing to send back') !== false);
+pg_return_staff_move(1, 'received', array(), 3);
+$out['unsent']['said_received'] = $unsent()[1];
 
 // Refunded again after its exchange order was cancelled: the figure stands.
 foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {

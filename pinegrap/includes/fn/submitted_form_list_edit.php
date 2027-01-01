@@ -300,25 +300,150 @@ function pg_submitted_form_flow_graph($graph, $page_id)
 }
 
 /**
- * Whether a live flow mails the sender of a form's record when it is
- * submitted (pg_event_flow_mails()).
+ * Whether a live flow on an event mails the event's person
+ * (pg_event_flow_mails()).
  *
- * @param int $page_id the custom form
+ * @param string   $event
+ * @param callable $of a flow's graph => the graph to ask, null to leave it out
  * @return string 'sure' at every run, 'maybe' when it may, '' for no flow
  */
-function pg_submitted_form_flow_mails($page_id)
+function pg_submitted_form_event_flow_mails($event, $of)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
-    $of_form = function ($graph) use ($page_id) {
-        return pg_submitted_form_flow_graph($graph, $page_id);
-    };
-
-    if (!pg_event_flow_mails('form.submitted', false, $of_form)) {
+    if (!pg_event_flow_mails($event, false, $of)) {
         return '';
     }
 
-    return pg_event_flow_mails('form.submitted', true, $of_form) ? 'sure' : 'maybe';
+    return pg_event_flow_mails($event, true, $of) ? 'sure' : 'maybe';
+}
+
+/**
+ * Whether a live flow mails the sender of a form's record when it is
+ * submitted.
+ *
+ * @param int $page_id the custom form
+ * @return string pg_submitted_form_event_flow_mails()
+ */
+function pg_submitted_form_flow_mails($page_id)
+{
+    return pg_submitted_form_event_flow_mails('form.submitted', function ($graph) use ($page_id) {
+        return pg_submitted_form_flow_graph($graph, $page_id);
+    });
+}
+
+/**
+ * A flow's graph with the Conditions whose answer is known before it starts
+ * taken out: the arrows into one go on to where its answer leads, and what
+ * only the other answer leads to is left out. Any other Condition stays, so
+ * a box behind it is not sure (pg_event_flow_box_sure()). Pure.
+ *
+ * @param array|null $graph a flow's published graph
+ * @param array      $told  the start's values that are known, by field
+ * @return array|null
+ */
+function pg_submitted_form_flow_graph_told($graph, array $told)
+{
+    $nodes = (array) ($graph['nodes'] ?? array());
+    $edges = (array) ($graph['edges'] ?? array());
+    $reached = array();
+
+    foreach ($nodes as $node) {
+        $id = (string) ($node['id'] ?? '');
+        $rule = (array) ($node['config']['rule'] ?? array());
+
+        if ((string) ($node['kind'] ?? '') === 'event') {
+            $reached[$id] = true;
+        }
+
+        if (((string) ($node['kind'] ?? '') !== 'condition') || ((string) ($rule['type'] ?? '') !== 'value')
+            || (preg_match('/^\{\{trigger\.([a-z_]+)\}\}\z/', (string) ($rule['ref'] ?? ''), $match) !== 1) || !array_key_exists($match[1], $told)) {
+            continue;
+        }
+
+        // Without the graph, which only words the answer's sentence.
+        $answer = ws_flow_condition_value_holds($rule + array('op' => 'eq', 'value' => ''), array(WS_STEP_TRIGGER => $told))['holds'] ? 'yes' : 'no';
+        $into = array();
+        $on = array();
+        $rest = array();
+
+        foreach ($edges as $edge) {
+            if ((string) $edge['to'] === $id) {
+                $into[] = $edge;
+            } elseif ((string) $edge['from'] !== $id) {
+                $rest[] = $edge;
+            } elseif (ws_flow_edge_takes($edge['on'] ?? '', $answer)) {
+                $on[] = $edge;
+            }
+        }
+
+        foreach ($into as $before) {
+            foreach ($on as $after) {
+                $rest[] = array('to' => $after['to']) + $before + array_intersect_key($after, array('back' => true));
+            }
+        }
+
+        $edges = $rest;
+    }
+
+    do {
+        $known = count($reached);
+
+        foreach ($edges as $edge) {
+            if (isset($reached[(string) $edge['from']])) {
+                $reached[(string) $edge['to']] = true;
+            }
+        }
+    } while (count($reached) > $known);
+
+    $graph['nodes'] = array_values(array_filter($nodes, function ($node) use ($reached) {
+        return isset($reached[(string) ($node['id'] ?? '')]);
+    }));
+    $graph['edges'] = $edges;
+
+    return $graph;
+}
+
+/**
+ * Whether a live flow mails the payer of the fee's order that completing a
+ * record writes: one on a placed order, or on an ordered product. Both start
+ * as the order is completed, before its money is recorded.
+ *
+ * @param int   $id    forms.id
+ * @param array $fee   an accepted fee that is owed
+ * @param array $given field id => the value being saved, over the stored one
+ * @return string pg_submitted_form_event_flow_mails()
+ */
+function pg_submitted_form_fee_flow_mails($id, array $fee, array $given = array())
+{
+    if (!filter_var(trim((string) pg_typed_fee_payer(pg_typed_fee_answers($id, $given))['email_address']), FILTER_VALIDATE_EMAIL)) {
+        return '';
+    }
+
+    $product = (array) db_item("SELECT id, name, short_description FROM products WHERE id = '" . (int) ($fee['product_id'] ?? 0) . "'");
+    $title = trim((string) ($product['short_description'] ?? ''));
+
+    // What both starts tell of such an order; its number comes with it.
+    $order = array('follows_kind' => '', 'follows_kind_text' => '', 'follows_order_number' => '');
+    $told = array(
+        'order.created'         => $order,
+        'order.product_ordered' => $order + array('product_id' => (string) ($product['id'] ?? ''), 'product_name' => ($title !== '') ? $title : (string) ($product['name'] ?? ''), 'quantity' => '1'),
+    );
+    $mails = '';
+
+    foreach ($told as $event => $values) {
+        $said = pg_submitted_form_event_flow_mails($event, function ($graph) use ($values) {
+            return pg_submitted_form_flow_graph_told($graph, $values);
+        });
+
+        if ($said === 'sure') {
+            return 'sure';
+        }
+
+        $mails = ($said !== '') ? $said : $mails;
+    }
+
+    return $mails;
 }
 
 /**
@@ -329,20 +454,27 @@ function pg_submitted_form_flow_mails($page_id)
  * address. A campaign is of a record that is paid or has nothing to pay:
  * while the fee is owed it starts with the payment. A flow starts when the
  * record is completed, the fee owed or not, as form.submitted is announced
- * then.
+ * then. The page of the fee's product goes, and a flow on a placed order
+ * starts, when completing writes the fee's order, also from a form that sends
+ * nothing itself.
  *
  * @param int   $page_id
  * @param int   $id
  * @param int   $contact_id
  * @param array $given field id => the value being saved, over the stored one
  * @return array visitor (bool), staff (int), campaigns (bool), flow ('sure'
- *               when a live flow mails the sender at every run, 'maybe' when
- *               one may, else '')
+ *               when a live flow on the record or on its fee's order mails
+ *               the sender at every run, 'maybe' when one may, else ''),
+ *               fee_page (bool: the e-mail of the fee's
+ *               product goes to the payer)
  */
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array())
 {
     $page_id = (int) $page_id;
-    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false, 'flow' => '');
+    $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false, 'flow' => '', 'fee_page' => false);
+    $owed = pg_form_finish_staff_owed($page_id, $id, $given);
+    $sends['fee_page'] = ($owed !== null) && pg_typed_fee_mails_page($id, $owed['fee'], $given);
+    $sends['flow'] = ($owed !== null) ? pg_submitted_form_fee_flow_mails($id, $owed['fee'], $given) : '';
     $form = db_item("SELECT enabled, save, submitter_email, administrator_email, administrator_email_to_email_address, administrator_email_bcc_email_address
         FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
 
@@ -350,7 +482,7 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
         return $sends;
     }
 
-    $flow = pg_submitted_form_flow_mails($page_id);
+    $flow = ($sends['flow'] === 'sure') ? '' : pg_submitted_form_flow_mails($page_id);
     $addressed = false;
 
     if ($form['submitter_email'] || ($flow !== '')) {
@@ -360,11 +492,11 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
             || (bool) array_filter(array_intersect_key($given, array_flip((array) $addresses)), 'strlen');
     }
 
-    $sends['flow'] = $addressed ? $flow : '';
+    $sends['flow'] = ($addressed && ($flow !== '')) ? $flow : $sends['flow'];
 
     // While a fee is owed the form's own e-mails and campaigns wait for the
     // payment.
-    if (pg_form_finish_staff_owed($page_id, $id, $given) !== null) {
+    if ($owed !== null) {
         return $sends;
     }
 

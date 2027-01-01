@@ -31,7 +31,7 @@ Measured on MariaDB 10.11 with a 128 MB buffer pool: 120,000 orders of 240,000 l
 - Data request of 5,000 records 1.8 s (1.55 before); merge of a contact with 4,000 orders 0.4 s, of 300 contacts 6 s as before; an invoice of 200 orders (50 is the limit) 1.9 s.
 
 ## What was left?
-- #24152: `subscription_events.order_id` has no index: 13 ms a question. #24153: tables converted or rebuilt elsewhere lose their statistics too.
+- #24152: `subscription_events.order_id` has no index: 13 ms a question. Tables converted or rebuilt outside the update lost their statistics too (#24153): `data/table-rebuild-statistics.md`.
 - Every panel page: the menu's count of overdue documents 0.033 s, 0.061 with 12,000 opening lines; with the settlements added up once it would be 0.025 less.
 - The API's `/returns` asks 20 queries a return (11 before): 1.0 s for 200. My Account asks 3 an order: 0.44 s with 400.
 - The flow runs are read whole for a merge: 14 ms a merged contact.

@@ -165,7 +165,7 @@ CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT DEFAULT 1, pare
 CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, channel_id INT DEFAULT 1, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title) VALUES (1, 'Call');
-CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT, sender_id INT, body TEXT, deleted_at INT DEFAULT 0);");
+CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT, sender_id INT, body TEXT, created_at INT DEFAULT 0, deleted_at INT DEFAULT 0);");
 // A line of each kind whose words can name contact 1: kind => its number.
 function named_lines($user)
 {

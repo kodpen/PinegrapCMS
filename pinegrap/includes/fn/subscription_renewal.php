@@ -1153,6 +1153,11 @@ function pg_subscription_renewal_io()
             if (($kind === 'renewed') && ($event_id > 0)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
                 pg_subscription_folder_access_changed($id, $order_id);
+
+                if ((int) $order_id <= 0) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_skip.php');
+                    pg_subscription_folder_access_skip_paid($id, $event_id);
+                }
             }
 
             return $event_id;

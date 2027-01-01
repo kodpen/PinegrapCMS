@@ -95,6 +95,7 @@ function pg_payment_refund_driver($order) { return ERP_ENABLED ? '' : (string) (
 function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_payment_refund_locks_take($names, $wait) { return true; }
 function pg_payment_refund_locks_release($names) {}
+function pg_order_rights_lock($order_id) { return function () {}; }
 function pg_order_refund_moved_error($was, $order) { return ''; }
 function pg_order_refunded_add_expr($cents) { return 'refunded_amount + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'id = id'; }
@@ -124,6 +125,9 @@ function pg_order_cancel_lock($order_id) { return true; }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_mail_address($order_id) { return 'buyer@example.test'; }
 function pg_order_refund_mail_send($order, $cents, $lines = array(), $message = '') { S::$mails[] = array($cents, array_column($lines, 'quantity', 'name')); return array('mailed' => true, 'error' => ''); }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
 // The rights have stories of their own (order_refund_rights_run.php).
 function pg_order_refund_rights_back($order_id, $units, $return = null) {}
 function pg_order_cancellation_mails_customer($order) { return true; }
@@ -199,12 +203,13 @@ foreach (array(
 	'CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, status TEXT DEFAULT \'complete\', type TEXT DEFAULT \'local\', order_date INT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, subtotal INT, tax INT DEFAULT 0, discount INT DEFAULT 0,
 		shipping INT DEFAULT 0, surcharge INT DEFAULT 0, installment_charges INT DEFAULT 0, gift_card_discount INT DEFAULT 0, total INT, refunded_amount INT DEFAULT 0, transaction_id TEXT DEFAULT \'\', payment_driver TEXT DEFAULT \'\', payment_method TEXT DEFAULT \'\',
 		paid_at INT DEFAULT 0, erp_invoice_id INT DEFAULT 0, prices_include_tax INT DEFAULT 0, tax_exempt INT DEFAULT 0, charged_currency TEXT DEFAULT \'\', gift_card_short INT DEFAULT 0)',
+	'CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, arrival_date TEXT)',
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT DEFAULT \'P\', quantity INT, price INT, tax INT DEFAULT 0, tax_total INT DEFAULT 0, tax_rate TEXT, tax_reason TEXT DEFAULT \'\', shipping INT DEFAULT 0,
 		saved_for_later INT DEFAULT 0, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, preorder_date TEXT, calendar_event_id INT DEFAULT 0, recurring_payment_period TEXT DEFAULT \'\',
 		recurring_start_date TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\')',
 	'CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT DEFAULT \'\', created_at TEXT)',
 	'CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
-	'CREATE TABLE product_bundle_items (bundle_product_id INT, product_id INT, quantity INT)',
+	'CREATE TABLE product_bundle_items (bundle_id INT, product_id INT, quantity INT)',
 	'CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT \'\')',
 	'CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT)',
 	'CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, order_id INT, product_id INT, line_no INT)',

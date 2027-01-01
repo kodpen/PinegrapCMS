@@ -259,7 +259,7 @@ function ws_agent_question_lines_map($viewer, $rows)
 
     // The line is written right after closed_at, so the index of a channel's
     // polls (channel_id, closed_at) reads only those answered in these times.
-    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id
+    $polls = (array) db_items("SELECT p.id, p.message_id, p.closed_at, p.closed_by, p.result_message_id, m.body, m.sender_kind, m.sender_id, m.created_at AS asked_at
         FROM ws_polls p
         INNER JOIN ws_messages m ON m.id = p.message_id AND m.deleted_at = 0
         WHERE " . ws_agent_question_channels_sql($channel_ids) . "
@@ -328,7 +328,7 @@ function ws_agent_question_lines_map($viewer, $rows)
                 'poll_id'     => (int) $poll['id'],
                 'message_id'  => (int) $poll['message_id'],
                 'by'          => array('id' => $by, 'name' => ws_person_name($by)),
-                'asker'       => ((string) $poll['sender_kind'] === 'app') ? ws_app_sender((int) $poll['sender_id']) : null,
+                'asker'       => ((string) $poll['sender_kind'] === 'app') ? ws_app_sender((int) $poll['sender_id'], (int) $poll['asked_at']) : null,
                 'question'    => ws_plain_text($viewer, (string) $poll['body'], $refs),
                 'answer'      => $chosen,
                 'answered_at' => (int) $poll['closed_at'],

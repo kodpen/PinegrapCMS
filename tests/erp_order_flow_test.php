@@ -337,3 +337,14 @@ function test_erp_order_flow_says_what_the_seller_lacks()
 	pg_assert_contains('tax number', pg_invoice_seller_gaps_text(array('number')));
 	pg_assert_contains('pg_invoice_seller_gaps(', pg_test_function_source('erp_order_flow_state'));
 }
+
+// Site Settings open from the manager role up: below it the step draws no way
+// there and says who fills the gap in.
+function test_erp_order_flow_leads_to_the_organization_only_who_may_open_it()
+{
+	$flow = preg_replace('/\s+/', ' ', pg_test_function_source('erp_order_flow_state'));
+
+	pg_assert_contains("\$settings_open = defined('USER_ROLE') && is_numeric(USER_ROLE) && ((int) USER_ROLE < 3);", $flow);
+	pg_assert_contains("if (\$settings_open) { \$step['links'][] = array('label' => lang('Organization')", $flow, 'the link');
+	pg_assert_contains("!\$settings_open && !empty(\$_SESSION['sessionuserid'])) { \$seller .= ' ' . lang('A manager can fix this.');", $flow, 'the sentence, never in the background');
+}

@@ -834,6 +834,67 @@ function pg_import_woocommerce_categories($cell)
 }
 
 /**
+ * The first and last day of a row's sale price as Y-m-d, '' for a side
+ * without a limit: an empty, zero or unreadable cell. Pure.
+ *
+ * @param array $row
+ * @return array{starts:string,ends:string}
+ */
+function pg_import_woocommerce_sale_days($row)
+{
+    $days = array();
+
+    foreach (array('starts', 'ends') as $side) {
+        $day = substr(trim((string) ($row['date sale price ' . $side] ?? '')), 0, 10);
+        $days[$side] = ((preg_match('/^\d{4}-\d{2}-\d{2}$/D', $day) === 1) && !pg_date_input_zero($day)) ? $day : '';
+    }
+
+    return $days;
+}
+
+/**
+ * What the report says of sale prices with days: a product here has no such
+ * days, so a sale that runs now does not end by itself, and one planned for
+ * later is not taken. '' when neither is the case. Pure.
+ *
+ * @param array[]     $rows  the product's row, or its variations' that are kept
+ * @param string|null $today Y-m-d, null for the server's today
+ * @return string
+ */
+function pg_import_woocommerce_sale_note($rows, $today = null)
+{
+    $today = ($today !== null) ? (string) $today : date('Y-m-d');
+    $ends = array();
+    $later = array();
+
+    foreach ($rows as $row) {
+        $sale = pg_import_woocommerce_sale_days($row);
+
+        if ((trim((string) ($row['sale price'] ?? '')) === '') || (($sale['ends'] !== '') && ($sale['ends'] < $today))) {
+            continue;
+        }
+
+        if ($sale['starts'] > $today) {
+            $later[] = $sale['starts'];
+        } elseif ($sale['ends'] !== '') {
+            $ends[] = $sale['ends'];
+        }
+    }
+
+    $notes = array();
+
+    if ($ends) {
+        $notes[] = lang(array('string' => 'The old shop ends its sale price on {var:1}. Here the price stays until you change it.', 'vars' => array(min($ends))));
+    }
+
+    if ($later) {
+        $notes[] = lang(array('string' => 'The sale price the old shop planned from {var:1} on was not taken.', 'vars' => array(min($later))));
+    }
+
+    return implode(' ', $notes);
+}
+
+/**
  * The money of a row in minor units: the price (the sale price when there
  * is one and $today is inside its "Date sale price starts/ends" days), the
  * compare-at price (the regular price above a sale price) and the refusal
@@ -874,10 +935,8 @@ function pg_import_woocommerce_money($row, $today = null)
 
     // A scheduled sale: WooCommerce writes its first and last day as Y-m-d.
     $today = ($today !== null) ? (string) $today : date('Y-m-d');
-    $starts = substr(trim((string) ($row['date sale price starts'] ?? '')), 0, 10);
-    $ends = substr(trim((string) ($row['date sale price ends'] ?? '')), 0, 10);
-    $day = '/^\d{4}-\d{2}-\d{2}$/';
-    $on_sale = !((preg_match($day, $starts) === 1) && ($starts > $today)) && !((preg_match($day, $ends) === 1) && !pg_date_input_zero($ends) && ($ends < $today));
+    $sale = pg_import_woocommerce_sale_days($row);
+    $on_sale = !(($sale['starts'] !== '') && ($sale['starts'] > $today)) && !(($sale['ends'] !== '') && ($sale['ends'] < $today));
 
     if (($amounts['sale price'] !== null) && $on_sale) {
         $money['price'] = $amounts['sale price'];
@@ -1107,10 +1166,10 @@ function pg_import_woocommerce_item($row, $children, $line)
         }
     }
 
-    $stock_note = pg_import_woocommerce_stock_note($counted);
-
-    if ($stock_note !== '') {
-        $data['notes'][] = $stock_note;
+    foreach (array(pg_import_woocommerce_stock_note($counted), pg_import_woocommerce_sale_note($counted)) as $note) {
+        if ($note !== '') {
+            $data['notes'][] = $note;
+        }
     }
 
     return array('kind' => 'product', 'source_key' => $key, 'title' => $name, 'data' => $data);

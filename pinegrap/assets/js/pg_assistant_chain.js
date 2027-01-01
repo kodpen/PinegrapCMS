@@ -32,6 +32,7 @@
     var INKS = {running: " fg-primary", done: " fg-success", failed: " fg-danger"};
     var SIGNS = {waiting: "bi-hourglass-split", running: "bi-arrow-repeat", done: "bi-check2", failed: "bi-exclamation-triangle", left: "bi-dash", undone: "bi-arrow-counterclockwise"};
     var held = {};
+    var fileRows = 0;
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -373,7 +374,9 @@
         var box = el("input", "pg-checkbox");
         var said = el("p", "pg-text-meta mb-0", offer.text);
 
-        said.id = "pg_chain_files_" + one.data.chain.id;
+        // A page may show one chain twice: the id counts the rows drawn.
+        fileRows++;
+        said.id = "pg_chain_files_" + one.data.chain.id + "_" + fileRows;
         box.type = "checkbox";
         box.checked = (one.files === undefined) ? offer.chosen : one.files;
         box.disabled = one.running;

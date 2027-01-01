@@ -255,7 +255,7 @@ function test_custom_form_rich_text_designer_switch()
 function test_custom_form_rich_text_raw_prints_defused()
 {
 	$widgets = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains('$data = pg_defuse_php_tags(pg_sanitize_rich_text($data));', $widgets, 'pg_sw_apply_tokens()');
+	pg_assert_contains('$data = pg_defuse_php_tags(pg_sanitize_rich_text($data, $custom[$name][\'rich_profile\'] ?? \'visitor\'));', $widgets, 'pg_sw_apply_tokens()');
 	$order = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
 	pg_assert_contains('prepare_form_data_for_output(pg_defuse_php_tags(pg_sanitize_rich_text($value)), $type, false)', $order, 'order form values');
 }

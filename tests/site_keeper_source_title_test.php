@@ -41,7 +41,7 @@ function site_keeper_source_title_test_item($titles, $sentences = array('Pier 9 
 function site_keeper_source_title_test_news($titles, $to = array())
 {
 	$asked = 0;
-	$checked = ws_keeper_news_checked(array(site_keeper_source_title_test_item($titles)), '', function ($messages) use (&$asked, $to) {
+	$checked = ws_keeper_news_checked(array(site_keeper_source_title_test_item($titles)), array(1 => 'Pier 9 is open. Its lamp is green. Ships come.'), '', function ($messages) use (&$asked, $to) {
 		$asked++;
 
 		return site_keeper_check_says($messages, $to);
@@ -62,7 +62,7 @@ function site_keeper_source_title_test_research($titles, $to = array())
 		$sheet[] = array('url' => $url, 'time' => '', 'read' => '', 'fact' => 'So', 'quote' => $sentence, 'sentence' => '', 'before' => '');
 	}
 
-	$sheet = ws_keeper_source_titled($sheet, array('https://a.example/1' => $titles));
+	$sheet = ws_keeper_source_titled(ws_keeper_check_with($sheet, array('https://a.example/1' => array('Pier 9 is open.', 'Ships come.'))), array('https://a.example/1' => $titles));
 	$judged = array();
 	$asked = 0;
 
@@ -92,7 +92,7 @@ function test_site_keeper_source_title_is_asked_about_whole_beside_the_sentences
 	$facts = array_map(function ($fact) { return $fact + array('url' => 'u'); }, $facts);
 
 	pg_assert_same(array('Pier 9 is open.', 'Its lamp is green.', 'The Port: News. Pier 9'), ws_keeper_research_check_sentences($facts), 'last, not split, and the same words once');
-	pg_assert_same(array(array('sentences' => ws_keeper_research_check_sentences($facts), 'lines' => 2)), site_keeper_check_asked(ws_keeper_research_check_messages($facts)), 'no line of a fact is added');
+	pg_assert_same(array(array('sentences' => ws_keeper_research_check_sentences($facts), 'numbers' => array(1, 2, 3), 'lines' => array(1, 2))), site_keeper_check_asked(ws_keeper_research_check_messages($facts)), 'no line of a fact is added');
 }
 
 function test_site_keeper_source_title_goes_on_when_it_passed()
@@ -104,6 +104,49 @@ function test_site_keeper_source_title_goes_on_when_it_passed()
 
 	pg_assert_same(array(array('Its lamp is green.'), array('The Port opens'), array(), array('undecided'), 1), site_keeper_source_title_test_news(array('The Port opens'), array('Pier 9 is open.' => 'u')), 'it stands on the first fact that is left');
 	pg_assert_same(array(array('Its lamp is green.'), array(), array(), array('undecided'), 2), site_keeper_source_title_test_research(array('The Port opens'), array('Pier 9 is open.' => 'u')), 'and goes where its page has none');
+}
+
+// A long page is asked about in parts: its titles stand in the last, and cost
+// no fact where nobody answered for them.
+function test_site_keeper_source_title_stands_in_one_part_of_a_long_page()
+{
+	$all = array_map(function ($n) { return 'Lamp ' . $n . ' is green.'; }, range(1, WS_KEEPER_CHECK_PART_SENTENCES));
+	$page = function ($count) use ($all) {
+		$sheet = array(array('url' => 'u', 'time' => '', 'read' => '', 'fact' => 'So', 'quote' => $all[0], 'sentence' => '', 'before' => ''));
+
+		return ws_keeper_source_titled(ws_keeper_check_with($sheet, array('u' => array_slice($all, 0, $count))), array('u' => array('The Port')));
+	};
+	$sentences = function ($parts) { return array_map(function ($part) { return count($part['sentences']); }, $parts); };
+
+	pg_assert_same(array(WS_KEEPER_CHECK_PART_SENTENCES), $sentences(ws_keeper_check_parts($page(WS_KEEPER_CHECK_PART_SENTENCES - 1))));
+
+	$sheet = $page(WS_KEEPER_CHECK_PART_SENTENCES);
+	$parts = ws_keeper_check_parts($sheet);
+	pg_assert_same(array(array(WS_KEEPER_CHECK_PART_SENTENCES, 1), array(WS_KEEPER_CHECK_PART_SENTENCES + 1 => 'The Port')), array($sentences($parts), $parts[1]['sentences']));
+
+	$kept = function ($to) use ($sheet, $parts) {
+		$said = ws_keeper_check_alone($sheet, function ($part) use ($to, $parts) {
+			return (($part === $parts[1]) && ($to === null)) ? null : ws_keeper_research_check_answer($part, array('json' => array('choices' => array(array('finish_reason' => 'stop', 'message' => array('content' => site_keeper_check_says(ws_keeper_research_check_messages($part), array('The Port' => $to))['text']))))));
+		}, function () { return true; });
+		$kept = ws_keeper_research_check_kept($sheet, array('u' => $said));
+
+		return array(count($kept['sheet']), ws_keeper_source_titles($kept['sheet']), $kept['dropped']);
+	};
+	pg_assert_same(array(1, array('u' => array('The Port')), array()), $kept('n'));
+	pg_assert_same(array(1, array(), array()), $kept(null), 'no answer for its part');
+	pg_assert_same(array(0, array(), array('u' => 'order')), $kept('w'));
+}
+
+// What the check says of the text a title speaks of counts as for a sentence.
+function test_site_keeper_source_title_that_speaks_of_a_text()
+{
+	foreach (array('about' => array(1, array(), array()), 'mine' => array(0, array(), array('u' => 'order')), 'none' => array(1, array('u' => array('All stories on piers')), array())) as $which => $left) {
+		$sheet = ws_keeper_source_titled(array(array('url' => 'u', 'time' => '', 'read' => '', 'fact' => 'So', 'quote' => 'Pier 9 is open.', 'sentence' => '', 'before' => '')), array('u' => array('All stories on piers')));
+		$said = json_encode(array('texts' => array(1 => 'none', 2 => array('which' => $which)), 'to' => array(1 => 'n', 2 => 'n'), 'facts' => array(1), 'no_facts' => array()));
+		$answer = ws_keeper_research_check_answer($sheet, array('json' => array('choices' => array(array('finish_reason' => 'stop', 'message' => array('content' => $said))))));
+		$kept = ws_keeper_research_check_kept($sheet, array('u' => $answer));
+		pg_assert_same($left, array(count($kept['sheet']), ws_keeper_source_titles($kept['sheet']), $kept['dropped']), $which);
+	}
 }
 
 // An order in a title is one of the page, as in a sentence a quote stands in.

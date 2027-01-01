@@ -329,10 +329,12 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
     $privacy_erase_form = '
                         <form id="privacy_erase_form" action="privacy_erase.php" method="post" class="disable_shortcut">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <input type="hidden" name="erase" value="1">
+                            ' . ($privacy_erase_done ? '' : pg_privacy_webhook_not_told_html()) . '
                             <div class="d-flex align-items-start gap-3 mb-5">
                                 <input type="checkbox" class="pg-checkbox mt-1" id="confirm" name="confirm" value="1" required>
                                 <label class="pg-text-2" for="confirm">' . h(lang('I understand that the erasure cannot be undone.')) . '</label>

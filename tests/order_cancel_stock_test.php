@@ -125,7 +125,8 @@ function test_order_cancel_stock_every_path()
 	pg_assert_contains("array('sent_stock_back' => !empty(\$params['put_sent_stock_back']))", _order_cancel_stock_source('includes/api/resources/orders.php'));
 	pg_assert_contains("array('sent_stock_back' => \$stock['sent'])", _order_cancel_stock_source('includes/workspace/changes.php'));
 	pg_assert_contains("array('sent_stock_back' => (\$cancel_put_sent_stock_back === true))", _order_cancel_stock_source('view_order.php'));
-	pg_assert_contains('pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local)', _order_cancel_stock_source('view_order.php'));
+	pg_assert_contains('$cancel_stock_offer = pg_order_cancel_stock_offer($cancel_order_id);', _order_cancel_stock_source('view_order.php'));
+	pg_assert_contains('pg_order_cancel_stock_switches($cancel_stock_offer, $order_is_local)', _order_cancel_stock_source('view_order.php'));
 
 	foreach (array('cancel_order.php', 'edit_orders.php', 'job.php', 'includes/fn/order_refund.php', 'includes/fn/form_fee_delete.php') as $path) {
 		pg_assert_false(strpos(_order_cancel_stock_source($path), 'sent_stock_back'), $path . ' asks nobody, so the sent units stay out');

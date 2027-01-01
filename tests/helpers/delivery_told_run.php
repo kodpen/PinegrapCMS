@@ -102,6 +102,7 @@ function pg_order_is_cod_sql() { return '(0 = 1)'; }
 function pg_audit() {}
 function pg_audit_ready() { return false; }
 function pg_preorder_address_ready() { return false; }
+function pg_preorder_ships_sql() { return '1'; }
 function pg_preorder_address_wait() { return array('day' => '', 'all' => false); }
 function pg_pack_line_states() { return array(); }
 function pg_pack_back_order_wait() { return array('waits' => false, 'all' => false); }

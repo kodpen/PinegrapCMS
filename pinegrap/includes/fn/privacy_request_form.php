@@ -525,7 +525,7 @@ function pg_privacy_request_form_card($on, $may_change)
 {
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/privacy_request.php';
     $meta = $on
-        ? h(lang('Visitors without an account can send a request at')) . ' <a href="' . h($url) . '" target="_blank" rel="noopener">' . h($url) . '</a>'
+        ? h(lang('Visitors without an account can send a request at')) . ' <a class="text-break" href="' . h($url) . '" target="_blank" rel="noopener">' . h($url) . '</a>'
         : h(lang('Off: only signed-in people send requests, from My Account.'));
 
     return
@@ -533,7 +533,7 @@ function pg_privacy_request_form_card($on, $may_change)
         . get_token_field()
         . '<input type="hidden" name="view" value="requests"><input type="hidden" name="action" value="public_form">'
         . '<div class="pg-card-inner-row"><span class="pg-icon-tile pg-icon-tile-lg ' . ($on ? 'pg-tone-teal' : 'pg-tone-gray') . '" aria-hidden="true"><span class="bi bi-globe"></span></span>'
-        . '<div class="flex-grow-1"><strong class="pg-list-row-title">' . h(lang('Public request form')) . '</strong><div class="pg-text-meta">' . $meta . '</div></div>'
+        . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title">' . h(lang('Public request form')) . '</strong><div class="pg-text-meta">' . $meta . '</div></div>'
         . '<input type="checkbox" class="pg-switch" name="public_form" value="1"' . ($on ? ' checked' : '') . ($may_change ? '' : ' disabled') . ' aria-label="' . h(lang('Public request form')) . '" data-privacy-submit>'
         . '</div></form>';
 }

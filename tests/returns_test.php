@@ -1026,7 +1026,8 @@ function test_returns_reminder_stamp_column()
 }
 
 // Who goes on to the ERP return invoice after a refund: the ERP must be on
-// and the person must be allowed to use it (role below 3 or manage_erp).
+// and the person must be allowed to write in it (role below 3, or manage_erp
+// without the accountant's read-only right).
 function test_returns_erp_hand_off()
 {
 	$manager = array('role' => 2, 'manage_erp' => 0);
@@ -1037,6 +1038,8 @@ function test_returns_erp_hand_off()
 	pg_assert_true(pg_return_erp_hand_off($erp_staff, true), 'staff with the ERP right');
 	pg_assert_true(pg_return_erp_hand_off(array('role' => '1'), true), 'role as a string, no right column');
 	pg_assert_false(pg_return_erp_hand_off($staff, true), 'staff without the ERP right');
+	pg_assert_false(pg_return_erp_hand_off($erp_staff + array('manage_erp_readonly' => true), true), 'the accountant reads the ERP and saves nothing');
+	pg_assert_true(pg_return_erp_hand_off($manager + array('manage_erp_readonly' => true), true), 'a manager is never read-only');
 	pg_assert_false(pg_return_erp_hand_off($manager, false), 'the ERP is off');
 	pg_assert_false(pg_return_erp_hand_off('x', true), 'not a user row');
 }

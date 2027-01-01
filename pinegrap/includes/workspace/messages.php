@@ -535,6 +535,9 @@ function ws_message_files_read($rows, $viewer = null)
  */
 function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
+    $refs = ws_agent_deleted_refs($refs, (int) $row['created_at']);
     $deleted = ((int) $row['deleted_at'] > 0);
     $id = (int) $row['id'];
     // A message of an earlier version of the conversation is read as it was
@@ -545,7 +548,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
     $sender = ($row['sender_kind'] === 'user') ? ($people[(int) $row['sender_id']] ?? null) : null;
 
     if ($row['sender_kind'] === 'app') {
-        $sender = ws_app_sender((int) $row['sender_id']);
+        $sender = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
 
         // A proposal an OAuth connection made is shown under the client's
         // own name (proposals.php): every client writes through one
@@ -943,14 +946,18 @@ function ws_message_via_names($rows)
 
 /**
  * How an application that wrote into a channel is shown: its own name, marked
- * as an integration, so nobody mistakes it for a colleague.
+ * as an integration, so nobody mistakes it for a colleague. A line a deleted
+ * agent wrote is shown under that agent's name (deleted_agents.php), which
+ * only the line's time tells.
  *
  * @param int $app_id
+ * @param int $at     created_at of what it wrote, 0 for the application today
  * @return array
  */
-function ws_app_sender($app_id)
+function ws_app_sender($app_id, $at = 0)
 {
     static $cache = array();
+    static $plain = array();
 
     // The application Claude works through writes as Claude.
     if (!isset($cache[$app_id]) && function_exists('ws_claude_config') && ((int) $app_id > 0) && ((int) $app_id === (int) ws_claude_config()['app_id'])) {
@@ -1010,7 +1017,22 @@ function ws_app_sender($app_id)
                 WHERE app_id = '" . (int) $app_id . "' AND kind IN ('app', 'model')
                 ORDER BY status <> 'active', id"));
 
+            $plain[$app_id] = array('agent' => false) + $cache[$app_id];
             $cache[$app_id] = (array) $face + $cache[$app_id];
+        }
+    }
+
+    if (((int) $at > 0) && empty($cache[$app_id]['claude']) && empty($cache[$app_id]['ai'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+        $line = ws_agent_deleted_line($app_id, $at);
+
+        if (is_array($line)) {
+            return ws_agent_deleted_sender($app_id, $line);
+        }
+
+        // Written between two agents of it: the application's own.
+        if ($line === 'app') {
+            return $plain[$app_id] ?? $cache[$app_id];
         }
     }
 
@@ -1127,7 +1149,7 @@ function ws_message_row_sender($row, $people, $mail = array())
         case 'user':
             return $people[$id] ?? null;
         case 'app':
-            return ws_app_sender($id);
+            return ws_app_sender($id, (int) ($row['created_at'] ?? 0));
         case 'guest':
             return function_exists('ws_guest_sender') ? ws_guest_sender($id) : null;
         case 'mail':
@@ -3594,7 +3616,7 @@ function ws_message_delete_traces_map($rows, $depth = 0)
         $of = $asked[(int) $row['of_id']];
 
         if ($row['sender_kind'] === 'app') {
-            $app = ws_app_sender((int) $row['sender_id']);
+            $app = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
             // Claude and Pinegrap AI answer people as an agent does.
             $row['agent'] = !empty($app['agent']) || !empty($app['claude']) || !empty($app['ai']);
         }

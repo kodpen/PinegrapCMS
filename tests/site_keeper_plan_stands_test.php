@@ -102,6 +102,28 @@ function test_site_keeper_stands_same_words_lose_nothing()
 	pg_assert_same(array('today'), array_keys(site_keeper_stands_again($allowed, array('mcp' => array(array('id' => 2, 'tools' => array('today', 'week')))) + site_keeper_stands_answer())['duties'][0]['mcp'][0]['tools']), 'a tool more would take the tick away');
 }
 
+// The figure kept from a duty that reads outside pages holds what the site
+// added, which goes no higher than what one run may spend now.
+function test_site_keeper_stands_keeps_a_figure_a_day_can_hold()
+{
+	$lists = site_keeper_stands_lists(array('run' => array('records' => 50, 'tokens' => 300000)));
+	$text = 'Every day write a blog post from https://paper.example/ and search the web.';
+	$answer = array('web' => array('https://paper.example/'), 'web_search' => true);
+	$figure = function ($ready, $was, $tokens, $answer) use ($lists, $text) {
+		$read = function ($tokens) use ($ready, $answer, $lists, $text) {
+			return ws_keeper_plan_check(array('duties' => array(array('duty' => 1, 'tokens' => $tokens) + $answer + site_keeper_stands_less())), array(array('key' => 'a1', 'text' => $text, 'ready' => $ready)), $lists, 'ai');
+		};
+		$allowed = $read(50000);
+		$allowed['duties'][0]['tokens_run'] = $was;
+
+		return ws_keeper_plan_stands($allowed, $read($tokens), $lists)['duties'][0]['tokens_run'];
+	};
+	pg_assert_same(300000, $figure('blog', 405000, 50000, $answer), 'over it: lowered');
+	pg_assert_same(290000, $figure('blog', 290000, 50000, $answer), 'under it: kept');
+	pg_assert_same(500000, $figure('blog', 405000, 500000, $answer), 'the assistant\'s own stays');
+	pg_assert_same(405000, $figure('', 405000, 50000, array()), 'a duty the site adds nothing to keeps its own');
+}
+
 // One reading after another, each allowed: the fault takes a right at the one
 // reading that leaves it out, and every later one starts from there.
 function test_site_keeper_stands_many_readings_in_a_row()

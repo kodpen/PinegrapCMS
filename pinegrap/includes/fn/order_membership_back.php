@@ -142,7 +142,7 @@ function pg_order_membership_sold($order_id)
     $typed = pg_schema_has('orders', 'type');
 
     $order = db_item(
-        "SELECT id, status, user_id, contact_id, order_number, reference_code, " . ($typed ? "type" : "'' AS type") . "
+        "SELECT id, status, user_id, contact_id, order_number, reference_code, order_date, " . ($typed ? "type" : "'' AS type") . "
         FROM orders
         WHERE (id = '$order_id')" . pg_order_gave_sql() . ($typed ? " AND NOT (type <=> 'marketplace')" : ""));
 
@@ -154,12 +154,16 @@ function pg_order_membership_sold($order_id)
     $order['contact_id'] = pg_order_rights_contact_id($user_id, $order['contact_id']);
 
     // The days of a site order with an account went to the account's contact,
-    // which no merge takes away.
+    // which no merge takes away, but it may take on another membership.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $merged = pg_order_came_with_merge($order_id);
 
-    if (($merged !== null) && !$merged['membership'] && ($merged['local'] || (pg_order_rights_contact_id($user_id, 0) === 0))) {
-        $lines = pg_order_merged_lines_given($lines, $merged);
+    $moved = ($merged !== null) && ($merged['local'] || (pg_order_rights_contact_id($user_id, 0) === 0));
+    $day = $moved ? ($merged['membership'] ? '' : $merged['dropped'])
+        : pg_order_membership_dropped_day(pg_contact_membership_dropped($order['contact_id']), $order_id, $order['order_date']);
+
+    if ($day !== '') {
+        $lines = pg_order_merged_lines_given($lines, array('day' => $day));
     }
 
     $order['lines'] = pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned']);
@@ -203,6 +207,8 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
             products.membership_renewal AS private_days,
             " . (pg_order_paid_access_ready() ? "IF(order_items.preorder_date IS NULL, order_items.access_from, NULL)" : 'NULL') . " AS access_from,
             orders.order_date,
+            orders.contact_id,
+            (SELECT user.user_contact FROM user WHERE user.user_id = orders.user_id) AS account_contact_id,
             ($site AND (orders.user_id IN ($account))) AS of_account
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -226,11 +232,20 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $merged = $lines ? pg_contact_merged_orders($contact_ids) : array();
+    $dropped = array();
 
     foreach ($lines as $line) {
         $id = (int) $line['order_id'];
 
-        if (isset($merged[$id]) && !$merged[$id]['membership'] && empty($line['of_account']) && !pg_order_merged_lines_given(array($line), $merged[$id])) {
+        if (isset($merged[$id]) && empty($line['of_account'])) {
+            $day = $merged[$id]['membership'] ? '' : $merged[$id]['dropped'];
+        } else {
+            $owner = (int) (empty($line['of_account']) ? $line['contact_id'] : $line['account_contact_id']);
+            $dropped[$owner] = $dropped[$owner] ?? pg_contact_membership_dropped($owner);
+            $day = pg_order_membership_dropped_day($dropped[$owner], $id, $line['order_date']);
+        }
+
+        if (($day !== '') && !pg_order_merged_lines_given(array($line), array('day' => $day))) {
             continue;
         }
 
@@ -385,6 +400,21 @@ function pg_order_membership_payment_ended($buyer_id, $member_id)
  * @return string the action taken: 'none', 'lifetime', 'update' or 'close'
  */
 function pg_order_membership_take_back($order_id, $quantities = null)
+{
+    $plan = pg_order_membership_back($order_id, $quantities);
+
+    if (!in_array($plan['action'], array('update', 'close'), true)) {
+        return $plan['action'];
+    }
+
+    return pg_order_access_in_turn('member', $plan['member_id'], function () use ($order_id, $quantities) {
+        return pg_order_membership_take_back_in_turn($order_id, $quantities);
+    });
+}
+
+// pg_order_membership_take_back()'s work, once there is something to take:
+// planned again, as another order of the member may have moved the end.
+function pg_order_membership_take_back_in_turn($order_id, $quantities)
 {
     $plan = pg_order_membership_back($order_id, $quantities);
 

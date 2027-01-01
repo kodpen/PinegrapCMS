@@ -291,7 +291,7 @@ function ws_mail_forward_quoted($viewer, $copies, $people, $answers, $polls, $re
     foreach ((array) $copies as $copy) {
         $id = (int) $copy['source_message_id'];
         $file_name = (string) $copy['file_name'];
-        $words = ws_forward_words($answers, $id, $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        $words = ws_forward_words($answers, $id, $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people, $copy['source_created_at']);
         $text = ws_mail_forward_plain($viewer, $words['text'], $refs);
 
         if (isset($polls[$id])) {

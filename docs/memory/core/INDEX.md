@@ -155,7 +155,7 @@
 - contact-merge-different-names.md: Contacts, All Duplicate Contacts: "Merge" leaves an address whose contacts have different first names (a family, an office); "Merge Selected" merges them and its question names them (#19096)
 - contact-merge-earlier-holder.md: Merging contacts: which records of the merged number stay where they are (those older than the day its holder got it), how many the question names, the tables without a day, the trail after it [decision: here]
 - contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (a second member ID, phone or address)
-- contact-merge-member-id.md: The question of Merge Selected and of Merge (All Duplicate Contacts) says which member number stays and which go (#24118); read from the function that decides, its limits and cost
+- contact-merge-member-id.md: Which member number stays when contacts are merged (that of the contact made first, the decision and its limit), and how the question of Merge Selected and Merge names it [decision: here]
 - contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note()) [decision: decisions-made-product-325.md]
 - contact-merge-open-things-hunt.md: Bug hunt of what stays open when a customer's contact is merged, deleted or erased (2027-01-01, #24034): subscription, counter sale, shared invoice, restore, return, late payment, booking
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn, different first names, a shared phone), why, and the one notice of both merge screens
@@ -548,6 +548,7 @@
 - privacy-engine-hunt.md: Second bug hunt of the Privacy centre (2026-12-22, #17679): the engine behind export, erasure and retention rules; eight faults fixed, what read clean, what was left as issues [decision: decisions-made-product-284.md]
 - privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip [decision: here]
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions [decision: decisions-made-product-394.md]
+- privacy-erasure-bell.md: What an erasure does to the bell's lines that hold the person's name or address: an order, money received, an answered quote, a WhatsApp message, an e-mail that could not be sent
 - privacy-erasure-can-be-finished.md: Finishing a personal data erasure (#21068): sections run on their own, "Finish the erasure", the last mark, state in config_text, the answer, audit lines, retention rules
 - privacy-erasure-kept-list.md: What a continued personal data erasure finds its records by: the ids written down when it began, the lists nothing else finds again, the Fediverse account, the order in which a comment goes
 - privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer [decision: decisions-made-product-142.md]
@@ -570,6 +571,7 @@
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
 - privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
 - privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
+- privacy-running-subscription.md: What the retention rules and another person's erasure leave alone while a subscription runs: its first order, its customer and the recipient its next order is sent to
 - privacy-waiting-events.md: An erasure and the events that wait, for a webhook or a flow: the one rule that says whether an event is about the person, the sender that reads after its claim, measured time
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - professional-chamber-hunt.md: Bug hunt along a professional chamber of 900 members (2026-12-29): the register from Excel, the application, the yearly certificate, dues, credits, the public register, an objection, an erasure
@@ -710,6 +712,7 @@
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]
 - users-hunt.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
+- valid-page-html.md: Valid HTML of a page: mail links without an id, required as a bare attribute, no size or maxlength on a number field, ids in place of named anchors
 - vanilla-calendar-library.md: The vendored vanilla-calendar-pro (assets/lib/vanilla-calendar-pro/, 3.4.0, unmodified) behind the one date-and-time control: why, how it loads once, how to update it [decision: decisions-made-panel-2.md, decisions-made-panel.md]
 - visa-consultancy-hunt.md: Bug hunt of a visa consultancy (2027-01-01, #24140): one account that applies for six people, files and dates from abroad, a list of workers, the erasure; fixed, read clean, left
 - visitor-account-pages-hunt.md: Bug hunt of a site visitor's account pages (2026-12-21, #17264): sign in, sign out, password pages, E-mail Preferences, address book; four fixes, what read clean, what was left

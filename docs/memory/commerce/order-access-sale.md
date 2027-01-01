@@ -7,7 +7,7 @@ module: order_access_sale, widgets_order_told
 ## What does a visitor read on a page of a private folder? (#19423)
 - Signed out: the sign-in page says "You need access to open this page. Sign in if you already have it." and "Get access:" with links. Signed in without access: the 403 says the same with the links; so does a file ("open this file"). The words fit a course, a club or a download as well as a magazine.
 - Signed in, and the folder is ordered already (a pre-order before its day, a payment that has not arrived): "You have ordered this already, and it is not open yet." with the product and "Opens on …" in place of the links, on the page and on My Account after signing in from it (`pg_order_access_ordered()`, #24111). So does a file's own address (#24157): page and file ask the same reader.
-- An access that ended keeps its own sentence; the links are added when it names no order or product to buy again.
+- An access that ended keeps its sentence; the links are added when it names nothing to buy again. Ordered again and not open yet: "Your access to this page ended on …. You have ordered this already, and it is not open yet." with the product and "Opens on …", and no link to buy again (`pg_order_access_ended_told()`, page and file).
 - The page's title and folder are never named.
 
 ## Which products are named?
@@ -21,7 +21,7 @@ module: order_access_sale, widgets_order_told
 - Days times quantity, for one account. Cart and checkout say it before payment for more than one piece: "Monthly access: 8 × 30 days for one account" (`pg_order_access_quantity_line()`); membership days too.
 - Access without an end is held at 1 in `check_quantity()`, with a sentence that says why, only where it is all a piece gives: a shippable product, a gift card, one that also sells membership days or has a minimum above 1 keeps its quantity (`pg_order_access_one_is_enough()`).
 - Create Order says it under the cart line: "20 × 365 days of membership, all for this one customer" (`local_sale_line_notes_html()`, #24113). Before, twenty fees sold to a firm in one line gave its contact twenty years and the screen said nothing.
-- `POST /orders` says nothing of it: its result's `warnings` name only what nobody was given.
+- `POST /orders` and its dry run say it in `warnings`, each line by its product's name, beside what nobody is given (`api_local_sale_adds_up()`, #24166).
 - Places for several people are a plan, not built.
 
 ## And the store API's cart?

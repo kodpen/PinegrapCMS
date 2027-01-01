@@ -18134,9 +18134,12 @@ function pg_carrier_number_field($value)
  * @param string $code       the driver code, its registry key
  * @param string $label      the provider's name
  * @param bool   $connected
+ * @param string $id         the block's id; '' for the provider's own. The card
+ *                           draws Paraşüt twice, in the ERP's list and under
+ *                           its switch, and the second needs an id of its own
  * @return string HTML
  */
-function pg_edoc_card_connection_html($code, $label, $connected)
+function pg_edoc_card_connection_html($code, $label, $connected, $id = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
@@ -18144,7 +18147,7 @@ function pg_edoc_card_connection_html($code, $label, $connected)
         . '/' . pg_connections_lead_url((string) $code, 'accounting', 'pgset-invoice');
 
     return '
-                                                                <div class="d-flex flex-column align-items-start gap-2" id="pgsub-edoc-' . h($code) . '-connection">
+                                                                <div class="d-flex flex-column align-items-start gap-2" id="' . h(($id !== '') ? $id : 'pgsub-edoc-' . $code . '-connection') . '">
                                                                     <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang(array('string' => '{var:1} connection', 'vars' => $label))) . '</span>' . ($connected
                                                                         ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
                                                                         : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>

@@ -136,6 +136,10 @@ function test_api_store_currency_kept_columns_unless_changed()
 	$values['exchange_rate'] = '0.02900';
 	pg_assert_same(array('base'), api_store_currency_kept($row, $values), 'a new rate is written');
 
+	$sent = api_store_currency_values($row, array('exchange_rate' => 0.028));
+	pg_assert_same(array('base'), api_store_currency_kept($row, $sent), 'the stored rate sent once more is written, and today\'s');
+	pg_assert_same(1, $sent['rate_today']);
+
 	$values['base'] = 1;
 	$values['exchange_rate'] = api_store_currency_rate_stored($values['exchange_rate'], $values['base']);
 	pg_assert_same(array(), api_store_currency_kept($row, $values), 'made the base: base and rate 1 written');
@@ -145,6 +149,7 @@ function test_api_store_currency_kept_columns_unless_changed()
 	$values['exchange_rate'] = api_store_currency_rate_stored($values['exchange_rate'], $values['base']);
 
 	pg_assert_same(array('exchange_rate', 'base'), api_store_currency_kept($base_row, $values), 'the base resent keeps both');
+	pg_assert_same(array('exchange_rate', 'base'), api_store_currency_kept($base_row, array('rate_today' => 1) + $values), 'a rate sent for the base too');
 	pg_assert_same(array(), api_store_currency_kept(null, $values), 'a create writes every column');
 }
 

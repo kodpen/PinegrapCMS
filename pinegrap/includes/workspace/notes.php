@@ -821,7 +821,7 @@ function ws_notes_present($viewer, $rows, $full = false)
     $alive = array();
 
     if (!empty($message_ids)) {
-        foreach ((array) db_items("SELECT id, sender_kind, sender_id FROM ws_messages
+        foreach ((array) db_items("SELECT id, sender_kind, sender_id, created_at FROM ws_messages
             WHERE id IN (" . implode(',', array_unique($message_ids)) . ") AND deleted_at = 0") as $message) {
             $alive[(int) $message['id']] = $message;
         }
@@ -849,7 +849,7 @@ function ws_notes_present($viewer, $rows, $full = false)
             if ((int) $row['source_user_id'] > 0) {
                 $sender = $people[(int) $row['source_user_id']] ?? null;
             } elseif ($message && ($message['sender_kind'] === 'app')) {
-                $sender = ws_app_sender((int) $message['sender_id']);
+                $sender = ws_app_sender((int) $message['sender_id'], (int) $message['created_at']);
             }
 
             $source = array(

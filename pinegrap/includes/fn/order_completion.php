@@ -2254,6 +2254,18 @@ function pg_order_receipt_email_labels_removed($html)
 }
 
 /**
+ * Whether a page still has its row, for what only asks: the activity log is
+ * told nothing.
+ *
+ * @param mixed $page_id
+ * @return bool
+ */
+function pg_order_mail_page_kept($page_id)
+{
+    return ((int) $page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . (int) $page_id . "'") > 0);
+}
+
+/**
  * Whether the page an e-mail is drawn from still has its row. A deleted page
  * draws an empty body, so its e-mail would go out blank; the activity log
  * then names the e-mail that needs another page. A page in the Recycle Bin
@@ -2265,9 +2277,7 @@ function pg_order_receipt_email_labels_removed($html)
  */
 function pg_order_mail_page_exists($page_id, $email)
 {
-    $page_id = (int) $page_id;
-
-    if (($page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $page_id . "'") > 0)) {
+    if (pg_order_mail_page_kept($page_id)) {
         return true;
     }
 
@@ -3173,6 +3183,49 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
 }
 
 /**
+ * The lock under which an order reads and writes a person's folder access or
+ * a membership. Pure when $database is given.
+ *
+ * @param string     $what     'folder' or 'member'
+ * @param int|string $whose    the account, or the member id
+ * @param string     $database null for this site's
+ * @return string at most 64 characters, as MySQL takes them
+ */
+function pg_order_access_lock_name($what, $whose, $database = null)
+{
+    if ($database === null) {
+        $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : '';
+    }
+
+    return 'pg_access_' . md5($database . ' ' . $what . ' ' . mb_strtolower(trim((string) $whose), 'UTF-8'));
+}
+
+/**
+ * Runs what reads the end of a person's access and writes another one, after
+ * those of the person's other orders that do so at this moment, so that each
+ * counts from what the other left. $work waits for no other lock by name.
+ * With the lock still busy after 5 seconds it runs anyway.
+ *
+ * @param string     $what  as pg_order_access_lock_name()
+ * @param int|string $whose
+ * @param callable   $work
+ * @return mixed what $work returns
+ */
+function pg_order_access_in_turn($what, $whose, $work)
+{
+    $lock = pg_order_access_lock_name($what, $whose);
+    $locked = ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") === 1);
+
+    try {
+        return call_user_func($work);
+    } finally {
+        if ($locked) {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        }
+    }
+}
+
+/**
  * For a membership renewal line: gives the contact a member id (the order's
  * reference code) when it has none, and moves the membership's expiration
  * date on by the line's days x quantity (pg_order_extended_until()) for
@@ -3190,6 +3243,16 @@ function pg_order_complete_line_membership(array $line, $contact_id, $reference_
         return false;
     }
 
+    $member_id = trim((string) db_value("SELECT member_id FROM contacts WHERE id = '" . (int) $contact_id . "'"));
+
+    return pg_order_access_in_turn('member', ($member_id !== '') ? $member_id : 'contact ' . (int) $contact_id, function () use ($line, $contact_id, $reference_code) {
+        return pg_order_complete_line_membership_in_turn($line, $contact_id, $reference_code);
+    });
+}
+
+// pg_order_complete_line_membership()'s work, for a line that renews.
+function pg_order_complete_line_membership_in_turn(array $line, $contact_id, $reference_code)
+{
     $result = db_q("SELECT member_id, expiration_date FROM contacts WHERE id = ?", array((string) $contact_id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
     $member_id = $row['member_id'];
@@ -3235,6 +3298,14 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
         return;
     }
 
+    pg_order_access_in_turn('folder', $user_id, function () use ($line, $user_id) {
+        pg_order_complete_line_folder_access_in_turn($line, $user_id);
+    });
+}
+
+// pg_order_complete_line_folder_access()'s work, for a line that grants.
+function pg_order_complete_line_folder_access_in_turn(array $line, $user_id)
+{
     $private_folder = (int) $line['private_folder'];
 
     $row = db_item(
@@ -3375,15 +3446,18 @@ function pg_order_folder_access_held(array $lines, array $returned)
 /**
  * How far the purchases of these lines reach on their own: each line's days
  * x quantity added in the order of the sales, as the completion added them
- * (pg_order_extended_until()). A line with no units left adds nothing. Pure.
+ * (pg_order_extended_until()). A line with no units left adds nothing, and one
+ * of a subscription that skips a delivery reaches to the day left out. Pure.
  *
  * @param array $lines rows, oldest sale first: day (Y-m-d of the sale),
- *                     private_days, quantity (the units still held)
+ *                     private_days, quantity (the units still held), until
+ *                     (pg_subscription_folder_access_running_lines())
  * @return string Y-m-d, '0000-00-00' when one of them never ends, '' for none
  */
 function pg_order_folder_access_bought_until(array $lines)
 {
     $end = '';
+    $skipped = '';
 
     foreach ($lines as $line) {
         if ((int) $line['quantity'] <= 0) {
@@ -3391,13 +3465,18 @@ function pg_order_folder_access_bought_until(array $lines)
         }
 
         if ((int) $line['private_days'] <= 0) {
-            return '0000-00-00';
+            if (!isset($line['until'])) {
+                return '0000-00-00';
+            }
+
+            $skipped = max($skipped, (string) $line['until']);
+            continue;
         }
 
         $end = pg_order_extended_until($end, $line['private_days'], $line['quantity'], $line['day']);
     }
 
-    return $end;
+    return max($end, $skipped);
 }
 
 /**
@@ -3626,17 +3705,28 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
     $count = 0;
 
     foreach (pg_order_lines_by_account($lines, $user_id) as $account => $own) {
-        foreach (pg_order_folder_access_back_from($own, $account, $except_order_id) as $folder => $change) {
-            $where = "(aclfolder_user = '" . $account . "') AND (aclfolder_folder = '" . (int) $folder . "')";
-
-            db(($change['action'] === 'delete')
-                ? "DELETE FROM aclfolder WHERE $where"
-                : "UPDATE aclfolder SET expiration_date = '" . e($change['expiration_date']) . "' WHERE $where");
-            $count++;
-        }
+        $count += pg_order_access_in_turn('folder', $account, function () use ($own, $account, $except_order_id) {
+            return pg_order_folder_access_take_back_in_turn($own, $account, $except_order_id);
+        });
     }
 
     return $count;
+}
+
+// pg_order_folder_access_take_back()'s work, for one account.
+function pg_order_folder_access_take_back_in_turn(array $lines, $user_id, $except_order_id)
+{
+    $changes = pg_order_folder_access_back_from($lines, $user_id, $except_order_id);
+
+    foreach ($changes as $folder => $change) {
+        $where = "(aclfolder_user = '" . (int) $user_id . "') AND (aclfolder_folder = '" . (int) $folder . "')";
+
+        db(($change['action'] === 'delete')
+            ? "DELETE FROM aclfolder WHERE $where"
+            : "UPDATE aclfolder SET expiration_date = '" . e($change['expiration_date']) . "' WHERE $where");
+    }
+
+    return count($changes);
 }
 
 /**
@@ -3654,8 +3744,14 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
  */
 function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
 {
-    $user_id = (int) $user_id;
-    $folder = (int) $folder;
+    return pg_order_access_in_turn('folder', (int) $user_id, function () use ($user_id, $folder, $order_id) {
+        return pg_order_folder_access_profile_ended_in_turn((int) $user_id, (int) $folder, $order_id);
+    });
+}
+
+// pg_order_folder_access_profile_ended()'s work.
+function pg_order_folder_access_profile_ended_in_turn($user_id, $folder, $order_id)
+{
     $where = "(aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')";
     $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
 
@@ -3709,7 +3805,8 @@ function pg_order_folder_access_cancelled(array $order)
  * A restored order grants its folder access again, through the completion
  * step, for the units its refunded returns did not take back. The user's
  * home page is left as it is. What ended with its subscription or its
- * recurring profile stays closed.
+ * recurring profile stays closed, and so does a folder in the period its
+ * subscription skips.
  *
  * @param array $order id, user_id, order_number
  * @return int the lines granted again
@@ -3729,11 +3826,18 @@ function pg_order_folder_access_restored(array $order)
             continue;
         }
 
-        if (($account <= 0) || ((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
+        if (($account <= 0) || ((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])
+            || (isset($line['until']) && ($line['until'] < date('Y-m-d')))) {
             continue;
         }
 
         pg_order_complete_line_folder_access(array('send_to_page' => 0) + $line, $account);
+
+        // The day left out is ahead: open to that day, as before the cancel.
+        if (isset($line['until'])) {
+            pg_order_folder_access_profile_ended($account, (int) $line['private_folder'], $order['id']);
+        }
+
         $granted++;
     }
 

@@ -4293,8 +4293,9 @@ function pg_pb_bin_location_ids()
 /**
  * The pre-order switch beside the back order one, with the date the stock
  * is expected and how many may be pre-ordered (includes/fn/preorder.php),
- * with how many already are; '' before the upgrade adds the columns. An ended pre-order is drawn off: saving it again would be
- * refused for its past date.
+ * with how many already are and how many of those are in bundles; '' before
+ * the upgrade adds the columns. An ended pre-order is drawn off: saving it
+ * again would be refused for its past date.
  *
  * @param  callable $v The screen's value reader.
  * @return string
@@ -4311,12 +4312,22 @@ function pg_pb_render_preorder_row($v)
     $limit = '';
 
     if (pg_preorder_limit_ready()) {
-        $sold = $running ? pg_preorder_sold((int) $v('id', 0)) : 0;
+        $so_far = '';
+
+        if ($running) {
+            $sold = pg_preorder_sold_counts((int) $v('id', 0));
+            $so_far = ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format(array_sum($sold), 0, '', pg_pb_thousands_separator()))));
+
+            if ($sold['bundles'] > 0) {
+                $so_far .= ' ' . lang(array('string' => 'In bundles: {var:1}; each holds its place even when its goods are already here.', 'vars' => array(number_format($sold['bundles'], 0, '', pg_pb_thousands_separator()))));
+            }
+        }
+
         $limit = '
                 <div class="col-12 pg-field-span-3 mt-3">
                     <label for="preorder_limit" class="form-label">' . lang('How many may be pre-ordered') . '</label>
                     <input type="number" min="1" max="999999999" step="1" inputmode="numeric" name="preorder_limit" id="preorder_limit" class="form-control" value="' . h($running ? (string) $v('preorder_limit', '') : '') . '" aria-describedby="preorder_limit_help" />
-                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . ($running ? ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format($sold, 0, '', pg_pb_thousands_separator())))) : '') . '</div>
+                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . $so_far . '</div>
                 </div>';
     }
 
@@ -5567,7 +5578,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $refused = '';
     $waits = '';
     $today = pg_preorder_today();
-    $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
+    $bundle_row = pg_preorder_product_row($product_id);
+    $ships_from = pg_preorder_active_date($bundle_row, $today);
     $file_waits = false;
 
     $items = pg_bundle_items($product_id);
@@ -5603,7 +5615,10 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
         // The product the bundle waits for.
         if (($ships_from !== '') && ($waits === '') && ($part_day === $ships_from)) {
-            $waits = '<div class="alert theme-info" role="status">' . lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => array(h(pg_preorder_date_text($ships_from)), h($label)))) . '</div>';
+            $vars = array(h(pg_preorder_date_text($ships_from)), h($label));
+            $waits = '<div class="alert theme-info" role="status">' . (pg_preorder_ships($bundle_row)
+                ? lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => $vars))
+                : lang(array('string' => 'The bundle is available from {var:1}: {var:2} is on pre-order until then.', 'vars' => $vars))) . '</div>';
         }
     }
 
@@ -6709,7 +6724,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'access_no_days'     => lang('leave blank for no expiration'),
         // With PayPal Payments Pro the product's own switch decides it.
         'access_no_days_recurring' => ($output_recurring_profile_disabled === '')
-            ? lang('Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.')
+            ? lang('Left blank, the access ends with the subscription, and a period whose delivery is skipped has no access. Enter days only for an access that ends earlier or later.')
             : lang('leave blank for no expiration'),
         'membership_summary' => lang('Buying this extends the customer\'s membership by {days} days.'),
         'single_summary'     => lang('A single product will be created. No catalog group is added.'),

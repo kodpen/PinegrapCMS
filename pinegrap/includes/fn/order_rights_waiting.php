@@ -5,7 +5,7 @@
  * The access an order's lines gave (folders, membership days, event places)
  * while a refund of them waits for its answer: until the refund is booked it
  * took none of it back. And the lock under which a cancellation and a
- * return's refund decide which of them takes it.
+ * refund decide which of them takes it.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -60,7 +60,8 @@ function pg_order_rights_lines_counted($order_id)
 /**
  * The lock of an order's access. A cancellation holds it from its status
  * write until it took the access back; a return's refund while it is marked
- * and written down, and again while it is booked or undone. So each sees the
+ * and written down, and again while it is booked or undone; a refund by lines
+ * while it is booked, with the lines' points. So each sees the
  * other either not begun or finished, and every unit is taken once. Taken
  * inside the cancel lock or the refund locks; what holds it waits for
  * neither. GET_LOCK names belong to the whole database server.

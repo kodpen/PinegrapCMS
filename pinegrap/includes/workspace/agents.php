@@ -1362,7 +1362,8 @@ function ws_agent_save($viewer, $values, $current, $key_sealed = null, $door_sea
 
 /**
  * Deletes an agent and its rows in the channels, writing in each channel it
- * answered in that it no longer does. Claude's row is kept: its card
+ * answered in that it no longer does, and keeping its name for the lines it
+ * wrote. Claude's row is kept: its card
  * switches it off.
  *
  * @param array $agent ws_agent_shape()
@@ -1380,6 +1381,10 @@ function ws_agent_delete($agent)
     foreach ((array) db_values("SELECT channel_id FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "' AND allowed = 1") as $channel_id) {
         ws_channel_agent_line_write((int) $channel_id, $line);
     }
+
+    // Its lines stay under its name (deleted_agents.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+    ws_agent_deleted_keep($agent, time());
 
     db("DELETE FROM ws_channel_agents WHERE agent_id = '" . (int) $agent['id'] . "'");
     db("DELETE FROM ws_agents WHERE id = '" . (int) $agent['id'] . "'");

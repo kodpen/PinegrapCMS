@@ -164,6 +164,7 @@ function form_app_saves_test_writers()
 		'includes/fn/record_new.php pg_rec_new_write'                              => 'person',
 		'includes/fn/record_revisions.php pg_record_revision_restore_files'        => 'part',
 		'includes/fn/record_revisions.php pg_record_revision_restore_values'       => 'part',
+		'includes/fn/rich_text_record.php pg_record_rich_text_given'               => 'empties',
 		'includes/fn/signature.php pg_signature_store_pending'                     => 'part',
 		'includes/fn/submitted_form_writes.php pg_submitted_form_create'           => 'part',
 		'includes/fn/submitted_form_writes.php pg_submitted_form_delete'           => 'empties',

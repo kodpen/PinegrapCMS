@@ -12,9 +12,10 @@ description: Site keeper: the title of a page that was read is words of that sou
 - None of a feed: the first line of an entry stands in its text and can be quoted.
 
 ## How is it asked about?
-- In the same question as the page's sentences (`ws_keeper_research_check_sentences()`), last and whole: a title is not split. No further call.
+- With the page's sentences (`ws_keeper_research_check_sentences()`), last and whole: a title is not split. Of a long page it stands in the last part; where that is full, in one more, which is a question of its own.
+- Which text it speaks of is asked as of a sentence (`site-keeper-check-texts.md`), and the code gives the letter by it.
 - An order in it ("w") takes the page's facts, and in research those of its host, as an order beside a quote does.
-- A rule for texts, an undecided one or one the check did not answer for takes the title alone: the facts stay, nothing is asked again, the run's record names no line for it. Words that stand in a quoted sentence too are judged as that sentence.
+- A rule for texts, an undecided one or one the check did not answer for takes the title alone: the facts stay, the run's record names no line for it. Words that stand in the page's text as a sentence too are judged as that sentence.
 
 ## Where does it stand?
 - `title` on the first fact kept of its address, a line for each title: in `research.sheet` and in `read_facts`. It goes when the page's facts go.

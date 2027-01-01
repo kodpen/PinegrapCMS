@@ -36,10 +36,10 @@ $pdo->exec("CREATE TABLE folder (folder_id INTEGER PRIMARY KEY, folder_parent IN
 $pdo->exec("CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT)");
 $pdo->exec("CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)");
 $pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, member_id TEXT, expiration_date TEXT)");
-$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER, order_id INTEGER DEFAULT 0, order_item_id INTEGER DEFAULT 0, quantity INTEGER)");
-$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, order_id INTEGER, created_at INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER)");
+$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER, order_id INTEGER DEFAULT 0, order_item_id INTEGER DEFAULT 0, quantity INTEGER, created_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, order_id INTEGER, detail TEXT DEFAULT '', created_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT, type TEXT DEFAULT '', contact_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER, recurring_number_of_payments INTEGER DEFAULT 0, recurring_start_date TEXT DEFAULT '')");
 
 $queries = 0;
 
@@ -138,7 +138,8 @@ function changed($name, array $products)
 
 	foreach ($products as $index => $product) {
 		$order++;
-		$pdo->exec("INSERT INTO order_items VALUES ($order, $order, $product, '', 0)");
+		$pdo->exec("INSERT INTO orders (id, user_id, status) VALUES ($order, " . $rows[$name]['user_id'] . ", 'complete')");
+		$pdo->exec("INSERT INTO order_items (id, order_id, product_id, recurring_profile_id, recurring_profile_enabled) VALUES ($order, $order, $product, '', 0)");
 		$pdo->exec(($index === 0)
 			? "UPDATE subscriptions SET order_id = $order, order_item_id = $order, quantity = 1 WHERE id = " . $rows[$name]['id']
 			: "INSERT INTO subscription_events (subscription_id, kind, order_id) VALUES (" . $rows[$name]['id'] . ", 'renewed', $order)");
@@ -162,9 +163,26 @@ changed('changed_back', array(3, 4));
 story('changed_and_charged', 3, $ends, '2097-03-14');
 changed('changed_and_charged', array(4, 3));
 
+
+// Sold and charged without days: the day left out ends it. Not a right above
+// it, a shorter one by the shop's hand, or what a skip has written already.
+$no_end = array(array(20, 1, '0000-00-00'));
+story('no_end_sold', 5, $no_end);
+changed('no_end_sold', array(5, 5));
+story('no_end_sold_again', 5, $no_end);
+changed('no_end_sold_again', array(5));
+story('no_end_above', 5, array_merge($no_end, array(array(10, 1, '0000-00-00'))));
+changed('no_end_above', array(5));
+story('no_end_shortened', 5, array(array(20, 1, '2097-03-01')));
+changed('no_end_shortened', array(5));
+story('no_end_skipped', 5, array(array(20, 1, '2097-03-10')), null, array(), $skipped);
+changed('no_end_skipped', array(5));
+story('no_end_skipped_by_hand', 5, $no_end, null, array(), $skipped);
+changed('no_end_skipped_by_hand', array(5));
+
 $user = $rows['gateway_profile']['user_id'];
-$pdo->exec("INSERT INTO orders VALUES (1, $user, 'complete')");
-$pdo->exec("INSERT INTO order_items VALUES (1, 1, 1, 'I-1', 1)");
+$pdo->exec("INSERT INTO orders (id, user_id, status) VALUES (1, $user, 'complete')");
+$pdo->exec("INSERT INTO order_items (id, order_id, product_id, recurring_profile_id, recurring_profile_enabled) VALUES (1, 1, 1, 'I-1', 1)");
 
 /**
  * The charges and the resumes written of a customer's subscription: kind and day.
@@ -235,7 +253,7 @@ foreach ($rows_resume as $name => $row) {
 
 $now = mktime(9, 0, 0, 2, 20, 2097);
 $queries = 0;
-$one = pg_subscription_skip_ends(array($rows['both']), $now);
+$one = pg_subscription_skip_ends(array($rows['both'], $rows['no_end_sold']), $now);
 $asked = array('one' => $queries);
 $queries = 0;
 $all = pg_subscription_skip_ends(array_values($rows), $now);

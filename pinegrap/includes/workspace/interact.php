@@ -207,7 +207,7 @@ function ws_reactions_map($message_ids, $viewer)
         return array();
     }
 
-    $rows = (array) db_items("SELECT message_id, sender_kind, sender_id, emoji FROM ws_reactions
+    $rows = (array) db_items("SELECT message_id, sender_kind, sender_id, emoji, created_at FROM ws_reactions
         WHERE message_id IN (" . implode(',', $message_ids) . ")
         ORDER BY id");
 
@@ -241,7 +241,7 @@ function ws_reactions_map($message_ids, $viewer)
         } elseif (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
             $out[$message_id][$emoji]['who'][] = ws_guest_sender((int) $row['sender_id'])['name'];
         } else {
-            $out[$message_id][$emoji]['who'][] = ws_app_sender((int) $row['sender_id'])['name'];
+            $out[$message_id][$emoji]['who'][] = ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name'];
         }
     }
 
@@ -611,7 +611,7 @@ function ws_checks_map($message_ids)
         }
 
         if ($who === 'app') {
-            $name = ws_app_sender((int) $row['app_id'])['name'];
+            $name = ws_app_sender((int) $row['app_id'], (int) $row['updated_at'])['name'];
         } elseif ($who === 'guest') {
             // Ticked by the guest of the room (guests.php).
             $name = ws_guest_sender((int) $row['guest_id'])['name'];

@@ -6447,7 +6447,8 @@ CREATE TABLE `subscription_events` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_subscription_event_remote` (`remote_event_id`),
-  KEY `idx_subscription` (`subscription_id`,`id`)
+  KEY `idx_subscription` (`subscription_id`,`id`),
+  KEY `idx_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `subscriptions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
@@ -7418,6 +7419,16 @@ CREATE TABLE `ws_agents` (
   UNIQUE KEY `uniq_handle` (`handle`),
   KEY `idx_app` (`app_id`),
   KEY `idx_wake` (`wake_next_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_agents_deleted` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `app_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `kind` varchar(16) NOT NULL DEFAULT '',
+  `handle` varchar(32) NOT NULL DEFAULT '',
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `deleted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_ai_changes` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

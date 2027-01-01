@@ -12,7 +12,7 @@ module: stock_moves
 
 ## What is counted?
 - Units: rows of tracked products, no bundle and none in the Recycle Bin, as the Stock transfer dialog takes them.
-- Pickup orders: those whose shipping method names the location and that wait as the pick waves read it (`pg_pick_waiting_addresses()`): the last 90 days, paid (cash on delivery and free too), no shipped unit, no tracking number. The ship date is not asked: completion fills it in as an estimate.
+- Pickup orders: those whose shipping method names the location and that wait as the pick waves read it (`pg_pick_waiting_addresses()`): the last 90 days (or wanted for a later day, `arrival-date-counts-the-days.md`), paid (cash on delivery and free too), no shipped unit, no tracking number. The ship date is not asked: completion fills it in as an estimate.
 - Waiting orders keep the place on the order screen, receipts and mails (`stock-locations-pickup.md`); no message goes to their buyers.
 
 ## Why do its units still count in the total?

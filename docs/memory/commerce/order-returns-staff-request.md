@@ -12,6 +12,7 @@ description: Staff record a return request on the panel (add_return.php, source 
 ## What does the form hold?
 - One delivery at a time (`pg_return_staff_deliveries()`: only deliveries with something left; a toolbar select switches when there are several; an unknown `ship_to_id` falls back to the first). Labelled by the recipient's name, else `ship_tos.ship_to_name`, else "Delivery N"; a name two deliveries share gets the number too.
 - A box per line named `qty_<order item id>` (`pg_return_staff_quantities()`): liveform refills flat names, never `qty[<id>]`.
+- A line sent in part: how many never left the shop (`order-returns-never-left.md`).
 - The reason select from `pg_return_reason_options()`: a liveform select takes label => value and prints both raw, so labels are escaped and the code is posted.
 - The customer's words go to `customer_note` (the customer sees them on the order page and in the mail; needed with "other").
 - The request-received mail box is off by default and drawn only when `pg_order_mail_address()` gives one and the site a sender (the condition of `pg_return_mail_context()`).

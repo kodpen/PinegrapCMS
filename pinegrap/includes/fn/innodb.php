@@ -302,6 +302,61 @@ function pg_innodb_marker_finish($table)
 }
 
 /**
+ * The tables of the marker that are on InnoDB by now: the server finished
+ * the conversion after its request had gone.
+ *
+ * No database access.
+ *
+ * @param mixed $marker the marker file's content, decoded
+ * @param array $status pg_innodb_table_status() of its tables
+ * @return array table names
+ */
+function pg_innodb_marker_converted($marker, $status)
+{
+    $converted = array();
+
+    foreach (array_keys(pg_innodb_marker_tables($marker)) as $table) {
+        if (isset($status[$table]['engine']) && ($status[$table]['engine'] === 'innodb')) {
+            $converted[] = (string) $table;
+        }
+    }
+
+    return $converted;
+}
+
+/**
+ * Ends the conversions the server finished after their request had gone: the
+ * statistics the copy lost are read and the table leaves the marker. Called
+ * by the Database Engine screen when no maintenance statement is running.
+ *
+ * Put off while a statement of 2 s or more runs on this database: on some
+ * older servers an ANALYZE beside a long query on the same table holds every
+ * later one until the long one ends.
+ *
+ * @return void
+ */
+function pg_innodb_marker_settle()
+{
+    $marker = pg_innodb_marker_read();
+    $tables = array_keys(pg_innodb_marker_tables($marker));
+
+    if (count($tables) === 0) {
+        return;
+    }
+
+    $converted = pg_innodb_marker_converted($marker, pg_innodb_table_status($tables));
+
+    if ((count($converted) === 0) || (pg_visitor_shrink_long_statement() > 0)) {
+        return;
+    }
+
+    foreach ($converted as $table) {
+        pg_db_refresh_statistics($table);
+        pg_innodb_marker_finish($table);
+    }
+}
+
+/**
  * Whether this database server can hold the software's tables on InnoDB.
  *
  * Two questions, both asked with the plain mysqli call: a failing query here
@@ -1076,6 +1131,7 @@ function pg_innodb_convert_table($table, $options = array())
         // A marker left by an attempt that the server finished after the
         // request had gone.
         if ($marker_started !== null) {
+            pg_db_refresh_statistics($table);
             pg_innodb_marker_finish($table);
         }
         $result['state'] = 'already';
@@ -1156,6 +1212,12 @@ function pg_innodb_convert_table($table, $options = array())
     if (is_array($previous)) {
         db_q("SET SESSION lock_wait_timeout = ?", array((int) $previous['lock_wait_timeout']));
         db_q("SET SESSION sql_mode = ?", array((string) $previous['sql_mode']));
+    }
+
+    // Before the marker goes: a request that ends here leaves it, and
+    // pg_innodb_marker_settle() does this later.
+    if ($done) {
+        pg_db_refresh_statistics($table);
     }
 
     pg_innodb_marker_finish($table);

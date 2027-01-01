@@ -109,6 +109,7 @@ function test_file_usage_reads_bound_sources()
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 
 	pg_assert_contains('form_data.file_id = ?', $handler, 'form attachments by id');
+	pg_assert_contains('form_data.file_id = ? OR " . pg_explorer_file_usage_record_text_where($usage_likes)', $handler, 'and by a name in their rich text');
 	pg_assert_contains('comments.file_id = ?', $handler, 'comment attachments by id');
 	pg_assert_contains('contacts.file_id = ?', $handler, 'contact pictures by id');
 	pg_assert_contains('order_item_proofs.file_id = ?', $handler, 'proofs of order lines by id');
@@ -129,4 +130,10 @@ function test_submitted_form_attachment_state()
 	pg_assert_same(array('state' => 'binned', 'name' => 'pg-test-ek-3.txt'), pg_submitted_form_attachment_state(array('file_id' => '7130', 'found_id' => '7130', 'name' => 'pgbin_7130_pg-test-ek-3.txt', 'folder' => '3'), array(9)), 'parked name');
 	pg_assert_same(array('state' => 'binned', 'name' => 'a.txt'), pg_submitted_form_attachment_state(array('file_id' => '5', 'found_id' => '5', 'name' => 'a.txt', 'folder' => '9'), array(9)), 'inside a binned folder');
 	pg_assert_same(array('state' => 'ok', 'name' => 'pgbin_8_x.txt'), pg_submitted_form_attachment_state(array('file_id' => '5', 'found_id' => '5', 'name' => 'pgbin_8_x.txt', 'folder' => '3'), array()), 'another id\'s prefix is a plain name');
+}
+
+function test_file_usage_searches_the_rich_text_of_records()
+{
+	pg_assert_same("(form_data.type = 'html' AND (form_data.data LIKE ?))", pg_explorer_file_usage_record_text_where(array('%a.jpg%')), 'rich text only, as another field shows no picture');
+	pg_assert_same(2, substr_count(pg_explorer_file_usage_record_text_where(array('%my a.jpg%', '%my%20a.jpg%')), '?'), 'each form of the name');
 }

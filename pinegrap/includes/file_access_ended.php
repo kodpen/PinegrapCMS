@@ -117,6 +117,19 @@ function pg_file_access_site($config)
 }
 
 /**
+ * The modules pg_order_access_ordered() and pg_membership_again() find loaded
+ * behind a page.
+ *
+ * @return void
+ */
+function pg_file_access_ordered_modules()
+{
+    foreach (array('order_access_sale', 'bundles', 'preorder', 'store_credit_points', 'returns', 'subscriptions', 'subscription_skip') as $module) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+    }
+}
+
+/**
  * What the signed-in account reads on a file of a private folder its access
  * to which has ended.
  *
@@ -127,10 +140,9 @@ function pg_file_access_site($config)
 function pg_file_access_ended_message($folder_id, $config)
 {
     pg_file_access_site($config);
+    pg_file_access_ordered_modules();
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
-
-    return pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id);
+    return pg_order_access_ended_told($folder_id, USER_ID);
 }
 
 /**
@@ -145,11 +157,7 @@ function pg_file_access_ended_message($folder_id, $config)
 function pg_file_access_sale_message($folder_id, $config)
 {
     pg_file_access_site($config);
-
-    // The modules pg_order_access_ordered() finds loaded behind a page.
-    foreach (array('order_access_sale', 'bundles', 'preorder', 'store_credit_points', 'returns') as $module) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
-    }
+    pg_file_access_ordered_modules();
 
     $ordered = pg_order_access_ordered($folder_id, USER_ID);
 
@@ -172,9 +180,10 @@ function pg_file_access_sale_message($folder_id, $config)
 function pg_file_membership_ended_message($config)
 {
     pg_file_access_site($config);
+    pg_file_access_ordered_modules();
 
     return pg_membership_page_ended_message(
         USER_EXPIRATION_DATE,
         pg_membership_account_page_url(),
-        ...pg_order_access_last_order(USER_ID, 'products.membership_renewal > 0'));
+        ...pg_membership_again(USER_ID));
 }

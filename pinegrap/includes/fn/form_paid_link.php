@@ -170,12 +170,17 @@ function pg_form_paid_link_give(array $gift)
     $form_id = (int) $record['id'];
     $user_id = (int) $gift['user_id'];
 
-    $claimed = db_q(
-        "UPDATE forms SET user_id = ?
-        WHERE (id = ?) AND (user_id = 0) AND (paid_at > 0) AND (gives_waiting IS NOT NULL) AND (" . pg_form_payment_ended_sql('forms') . " = '') AND NOT " . pg_form_payment_taken_back_sql('forms'),
-        array((string) $user_id, (string) $form_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
 
-    if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
+    $claim = function () use ($user_id, $form_id) {
+        return db_q(
+            "UPDATE forms SET user_id = ?
+            WHERE (id = ?) AND (user_id = 0) AND (paid_at > 0) AND (gives_waiting IS NOT NULL) AND (" . pg_form_payment_ended_sql('forms') . " = '') AND NOT " . pg_form_payment_taken_back_sql('forms'),
+            array((string) $user_id, (string) $form_id))
+            && (mysqli_affected_rows(db::$con) === 1);
+    };
+
+    if (!pg_record_give_claimed($form_id, $claim)) {
         return '';
     }
 

@@ -36,7 +36,7 @@ function pg_currency_edit_columns($keep_rate = true)
         'base' => array('type' => 'select', 'label' => lang('Base'), 'options' => array('1' => lang('Yes'), '0' => lang('No'))),
         'code' => array('type' => 'text', 'label' => lang('Code'), 'max' => 3, 'required' => true),
         'symbol' => array('type' => 'text', 'label' => lang('Symbol'), 'max' => 10),
-        'exchange_rate' => array('type' => 'decimal', 'label' => lang('Exchange Rate')),
+        'exchange_rate' => array('type' => 'decimal', 'label' => lang('Exchange Rate'), 'again' => true),
         'keep_rate' => array('type' => 'select', 'label' => lang('Keep my rate'), 'options' => array('1' => lang('Yes'), '0' => lang('No'))),
     );
 
@@ -126,7 +126,8 @@ function pg_currency_quick_value($currency, $field)
  * Latin letters and not another currency's (the caller asks
  * pg_currency_form_code_in_use()); the base cannot be switched off; a
  * currency made the base is saved with the rate 1; a non-base rate is above
- * zero and fits the column; keep_rate is among the values only when it is
+ * zero and fits the column, and counts as today's also when it is the
+ * stored one (rate_today); keep_rate is among the values only when it is
  * the one changed. Pure but for lang().
  *
  * @param array  $currency a currencies row
@@ -206,6 +207,7 @@ function pg_currency_quick_change($currency, $field, $value)
             }
 
             $values['exchange_rate'] = (string) pg_currency_form_exchange_rate($value, 0);
+            $values['rate_today'] = 1;
             break;
 
         case 'keep_rate':
@@ -246,8 +248,8 @@ function pg_currency_list_sql($id = 0)
 }
 
 /**
- * A currency's row with the day its kept rate stands since (kept_since): the
- * dated history's, when that holds the rate as one set by hand.
+ * A currency's row with the day its kept rate is of (kept_day): the dated
+ * history's, when that holds the rate as one set by hand.
  *
  * @param array $currency a row of pg_currency_list_sql()
  * @return array
@@ -258,7 +260,7 @@ function pg_currency_list_kept_row($currency)
         $dated = pg_currency_rate((string) $currency['code'], date('Y-m-d'));
 
         if ($dated && ($dated['source'] === 'store')) {
-            $currency['kept_since'] = $dated['rate_date'];
+            $currency['kept_day'] = $dated['rate_date'];
         }
     }
 
@@ -268,14 +270,14 @@ function pg_currency_list_kept_row($currency)
 /**
  * What a kept rate says of itself on the list. Pure but for lang().
  *
- * @param string $since Y-m-d, '' when no day is stored
+ * @param string $day Y-m-d, '' when no day is stored
  * @return string plain text
  */
-function pg_currency_list_kept_text($since)
+function pg_currency_list_kept_text($day)
 {
-    return ((string) $since === '')
+    return ((string) $day === '')
         ? lang('Kept by hand')
-        : lang(array('string' => 'Kept by hand since {var:1}', 'vars' => array(prepare_form_data_for_output((string) $since, 'date', false))));
+        : lang(array('string' => 'Kept by hand, rate of {var:1}', 'vars' => array(prepare_form_data_for_output((string) $day, 'date', false))));
 }
 
 /**
@@ -332,7 +334,7 @@ function pg_currency_list_cells($currency, array $quick_edit, $base_code)
     $output_kept = '';
 
     if (pg_store_currency_rate_kept($currency)) {
-        $output_kept = '<small class="d-block fg-secondary">' . h(pg_currency_list_kept_text((string) ($currency['kept_since'] ?? ''))) . '</small>';
+        $output_kept = '<small class="d-block fg-secondary">' . h(pg_currency_list_kept_text((string) ($currency['kept_day'] ?? ''))) . '</small>';
     }
 
     $base = pg_list_table_check_cell($is_base);
@@ -412,7 +414,8 @@ function pg_currency_quick_saved(array $cells, $field, array $others = array(), 
  * same box: the screen's checks (pg_currency_quick_change(), the code not
  * another currency's), the one way to save (pg_base_move_save(): one base,
  * the last change stamped, currency.updated announced) and the screen's
- * Site Log line. The same value again writes nothing.
+ * Site Log line. The same value again writes nothing, but the same rate
+ * again is today's and the list says so.
  *
  * @param int    $currency_id
  * @param string $field      a key of $quick_edit
@@ -449,8 +452,13 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
     }
 
     $changed = false;
+    $again = !empty($values['rate_today']) && ((float) $currency['exchange_rate'] === (float) $values['exchange_rate']);
 
     foreach ($values as $column => $new) {
+        if ($column === 'rate_today') {
+            continue;
+        }
+
         if (($column === 'exchange_rate') ? ((float) $currency[$column] !== (float) $new) : ((string) $currency[$column] !== (string) $new)) {
             $changed = true;
         }
@@ -459,7 +467,7 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
     $was_base = ((int) $currency['base'] === 1);
     $base_code = $was_base ? (string) $currency['code'] : (string) db_value("SELECT code FROM currencies WHERE base = 1 LIMIT 1");
 
-    if ($changed) {
+    if ($changed || $again) {
         // A changed base that has to be answered first is refused with the
         // way to its question.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_door.php');
@@ -477,6 +485,10 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
     $now_base = ((int) $currency['base'] === 1);
     $others = array();
     $notice = ($changed && $now_base && !$was_base) ? pg_store_currency_base_move_note($base_code, (string) $currency['code']) : '';
+
+    if ($again && (($rate_day = pg_store_currency_rate_day((string) $currency['code'])) !== '')) {
+        $notice = pg_store_currency_rate_day_note((string) $currency['code'], $rate_day);
+    }
 
     // The base moved, or the base's code changed: every other row's mark or
     // reverse rate changes with it.

@@ -64,6 +64,7 @@ class db
 	public static $exchanges = false;
 	public static $card_owed = 0;
 	public static $cancel_lock = false;
+	public static $cancelling = null;
 	public static $restoring = null;
 }
 
@@ -274,7 +275,7 @@ real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
 	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back', 'pg_order_folder_access_back_from',
-	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
+	'pg_order_folder_access_take_back', 'pg_order_folder_access_take_back_in_turn', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
 // Nothing here is sold on pre-order, waits for its payment or repeats.
@@ -299,10 +300,29 @@ function pg_order_cancel_lock($order_id)
 }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
+
+// Nobody else moves the buyer's access in these stories.
+function pg_order_access_in_turn($what, $whose, $work) { return $work(); }
+
+// The lock a cancellation and a refund take their steps under.
+function pg_order_rights_lock($order_id)
+{
+	// A cancellation that held it while this one waited.
+	if (db::$cancelling) {
+		$then = db::$cancelling;
+		db::$cancelling = null;
+		$then();
+	}
+
+	return function () {};
+}
 
 foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
-	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
+	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m', '/^function pg_order_rights_lock\(/m'), array('', '', 'function shop_refund_source(', 'function shop_rights_lock('), $source);
 	eval('namespace PgRefundRights; ' . $source);
 }
 
@@ -648,5 +668,10 @@ foreach (array('none' => null, 'first' => array(), 'booked' => array('order_refu
 
 shop();
 $out['waiting']['plain_cancel'] = cancel(5);
+
+// The order is cancelled at the moment its refund by lines is booked.
+shop();
+db::$cancelling = function () { cancel(5); };
+$out['waiting']['cancel_beside_lines'] = array_intersect_key(refund(array(12 => 1, 13 => 1)), held()) + array('noted' => pg_credit_points_lines_counted(5));
 
 echo '@@RESULT@@' . json_encode($out);

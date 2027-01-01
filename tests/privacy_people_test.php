@@ -192,5 +192,9 @@ function test_privacy_request_people_same()
 	pg_assert_false(pg_privacy_request_people_same(7, array('people' => array('n1', 'n2'), 'address_only' => false, 'former_only' => true)), 'the tick of a former address');
 	pg_assert_false(pg_privacy_request_people_same(8, array('people' => array('n1', 'n2'), 'address_only' => false)), 'another request');
 
+	// An erasure under way keeps the ticks it began with, and its screen draws no tick to compare.
+	pg_assert_true(pg_privacy_request_people_same(7, array('people' => null, 'address_only' => false), true), 'finishing is not refused for ticks nobody can set');
+	pg_assert_contains('pg_privacy_erase_left_of_request((int) $requests_request[\'id\']) !== null', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/privacy_centre_requests.php'), 'the screen asks whether one is under way');
+
 	$_SESSION['pg_privacy_request_people'] = $kept;
 }

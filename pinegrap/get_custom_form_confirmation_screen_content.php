@@ -110,6 +110,7 @@ function get_custom_form_confirmation_screen_content($properties)
     }
 
     $output_data = '';
+    $rich_text_profile = null;
 
     foreach ($fields as $field) {
         // if field has file upload type
@@ -144,7 +145,9 @@ function get_custom_form_confirmation_screen_content($properties)
             
             // Markup from a WYSIWYG field is printed unescaped, so it is filtered first.
             if ($field['wysiwyg'] == 1) {
-                $data = prepare_form_data_for_output(pg_sanitize_rich_text($field['data']), $field['type'], $prepare_for_html = false);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+                $rich_text_profile = $rich_text_profile ?? pg_record_rich_text_profile($form_id);
+                $data = prepare_form_data_for_output(pg_sanitize_rich_text($field['data'], $rich_text_profile), $field['type'], $prepare_for_html = false);
             } else {
                 $data = prepare_form_data_for_output($field['data'], $field['type'], $prepare_for_html = true);
             }

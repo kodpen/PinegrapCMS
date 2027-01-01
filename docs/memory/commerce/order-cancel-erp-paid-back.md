@@ -14,13 +14,14 @@ module: ecommerce, order_cancel_paid_back, store_credit_refunds
 
 ## Who works it out?
 - One measure: `pg_credit_refund_cancel_owed()`'s `sent`, which the Refund Pending banner names (`refund-credit-after-till.md`). No second sum.
-- `pg_order_cancel_paid_back()` (`includes/fn/order_cancel_paid_back.php`, loaded where needed) takes it off the plan by `pg_order_refund_left()`, which the rest of a return reads too (#24134); `pg_order_cancel_settle()` asks it, so the order screen, the Orders list, the customer, the Site API, the Workspace and a flow give one answer.
+- `pg_order_cancel_paid_back()` (`includes/fn/order_cancel_paid_back.php`, loaded where needed) takes it off the plan by `pg_order_refund_left()`, which a refund and the rest of a return read too (#24134, #24144); `pg_order_cancel_settle()` asks it, so the order screen, the Orders list, the customer, the Site API, the Workspace and a flow give one answer.
 - Asked again under the payment refund lock just before the void: a payment recorded while the order is being cancelled stops it.
 - `pg_refund_elsewhere_cancel()` and the API's gate for a connection by sign-in (`api-moves-money-path.md`) read `pg_order_cancel_settle()` and keep no plan of their own.
 
 ## What does not count?
 - A payment cancelled in the ERP; one recorded to the account without the order; another order's on an invoice of several orders.
-- A payment that only records a refund the order counts already. After a refund through the service and a till payment for another part, both have to be in the books: with the till's alone it reads as the record of the first.
+- A payment that only records a refund the order counts already: one recorded after that refund. One recorded before it is other money and counts (`order-refund-after-erp-paid-back.md`, #24144).
+- The till's own payment for a refund that came back and was not sent again: the customer has nothing of it.
 
 ## What does the Orders list say?
 - After a part went back its notice names the sum: "To give back by hand: $79.90.", for several orders with each number (`pg_order_cancel_left_text()`).

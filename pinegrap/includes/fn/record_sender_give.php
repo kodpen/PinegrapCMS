@@ -220,6 +220,12 @@ function pg_record_give_write(array $record, array $account)
         return 'taken';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+
+    if (!pg_record_rich_text_given($form_id)) {
+        return 'failed';
+    }
+
     if (pg_schema_has('ws_mail_conversations', 'source')) {
         foreach ((array) db_items("SELECT id, customer_email FROM ws_mail_conversations WHERE (source = 'form') AND (source_id = '" . $form_id . "') AND (user_id = 0)") as $request) {
             if (pg_support_request_address_proven($request, $addresses)

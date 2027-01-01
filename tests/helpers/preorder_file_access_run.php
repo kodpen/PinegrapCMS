@@ -53,6 +53,11 @@ function db($sql)
 
 function db_value($sql)
 {
+	// The lock of the buyer's access is free.
+	if (preg_match('/^SELECT (GET|RELEASE)_LOCK\(/', $sql)) {
+		return 1;
+	}
+
 	return (strpos($sql, 'SELECT COUNT(*) FROM aclfolder') === 0) ? (int) (bool) db_item($sql) : db($sql);
 }
 

@@ -230,6 +230,7 @@ function test_return_refund_gives_the_rest()
 	$by_hand = $run['by_hand'];
 	pg_assert_same(array(false, false, '2000'), array($by_hand['ok'], $by_hand['refundable'], $by_hand['row'][2]), 'nothing goes out beside a payment by hand');
 	pg_assert_contains('15.00 of this order was paid back by hand', $by_hand['error']);
+	pg_assert_same(array(true, ''), $run['beside_by_hand'], 'a refund that leaves the till by itself is told from that payment');
 	pg_assert_same($by_hand['error'], $by_hand['text'], 'every door says the same');
 	pg_assert_true($run['by_hand_cancelled'], 'open again');
 
@@ -269,6 +270,11 @@ function test_returns_without_goods_units_that_never_left()
 	}
 
 	pg_assert_same(array(array($counted), array(null, null)), $run['refused']);
+	pg_assert_same(array('2', null), $run['said_refused'], 'what staff said before stands again');
+	pg_assert_same(array('2', null), $run['said_not_paid'], 'also where the answer came later');
+	pg_assert_same(array('1', null), $run['said_paid'], 'the refund has the last word');
+	pg_assert_same(array('never_left', 'approved', true, array('2'), true), $run['said_moves'], 'nothing can be sent back, and the mail says why');
+	pg_assert_same(array(null), $run['said_received'], 'goods that are here had left');
 	pg_assert_same(array(array(), array('2')), $run['freed_paid'], 'its goods were settled by the first refund');
 	pg_assert_same(array(array(), array('2')), $run['freed_not_paid']);
 }

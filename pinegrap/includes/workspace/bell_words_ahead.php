@@ -539,7 +539,7 @@ function ws_bell_words_task_work($of)
     $rows = $of(array('task_note'));
 
     if ($rows && function_exists('ws_task_work_ready') && ws_task_work_ready()) {
-        $notes = $newest('task_last_note', $rows, 'ws_task_notes', 't.sender_kind, t.sender_id, t.body', function ($user_id) {
+        $notes = $newest('task_last_note', $rows, 'ws_task_notes', 't.sender_kind, t.sender_id, t.body, t.created_at', function ($user_id) {
             return "deleted_at = 0 AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $user_id . "')";
         });
 

@@ -133,7 +133,7 @@ function ws_poll_calling_agent()
 
 /**
  * The agents among some votes as a poll's box shows them: as they sign their
- * messages (ws_app_sender()), a deleted application by the general word there.
+ * messages (ws_app_sender()): one deleted since by its old name.
  *
  * @param array[] $votes ws_poll_votes rows
  * @return array application id => voter: id 0, name, avatar and its marks, app_id, agent
@@ -146,7 +146,7 @@ function ws_poll_agent_voters($votes)
         $app_id = (int) ($vote['app_id'] ?? 0);
 
         if (($app_id > 0) && !isset($out[$app_id]) && !ws_poll_vote_is_nobodys($vote)) {
-            $out[$app_id] = array('id' => 0, 'app_id' => $app_id, 'agent' => true) + ws_app_sender($app_id);
+            $out[$app_id] = array('id' => 0, 'app_id' => $app_id, 'agent' => true) + ws_app_sender($app_id, (int) $vote['created_at']);
         }
     }
 

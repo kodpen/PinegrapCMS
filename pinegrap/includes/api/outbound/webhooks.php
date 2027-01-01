@@ -45,7 +45,9 @@ function api_webhook_events() {
 function api_webhook_core_events() {
 
 	return array(
-		'order.created'        => 'A new order was placed',
+		// What no event tells stands at the line a receiver starts from, with
+		// the read that finds it.
+		'order.created'        => 'A new order was placed. No order event tells of a payment recorded later or taken back, of a refund made without a return, or of refunded money that came back to the shop: GET /orders with modified_since lists the order each time',
 		'order.status_changed' => 'An order moved to another status, or a cancelled one was restored (not an export of the orders list or a download by ShipWorks, which mark many orders at once as exported; those orders are listed by GET /orders?modified_since=)',
 		'order.shipped'        => 'A tracking number was recorded for an order',
 		'order.delivered'      => 'The last goods of an order arrived at an address',
@@ -229,7 +231,7 @@ function api_webhook_core_events() {
 		// honest about its edge.
 		'customer.created'     => 'A customer record was created (not bulk imports)',
 		'customer.updated'     => 'A customer record was changed through the API',
-		'customer.deleted'     => 'A customer record was deleted through the API',
+		'customer.deleted'     => 'A customer record was deleted through the API. No event tells of one deleted or merged into another on the panel, or erased by a personal data request, and GET /changes/deleted does not list it: GET /customers/{id} then answers 404, and the record is missing when GET /customers is read whole',
 		// Panel accounts opened, changed or closed by an application; the
 		// panel's own user screens do not announce.
 		'user.created'         => 'A panel user account was created through the API',

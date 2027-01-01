@@ -203,16 +203,22 @@ function pg_privacy_gift_named(array $rows, array $names)
 /**
  * How far the goods of one recipient are: cancelled, arrived, on_way (a
  * tracked parcel that has not arrived, or comes back), untracked (sent, and
- * no parcel says whether it arrived) or waiting (something is still to
- * send). The word View Order gives the address decides
+ * no parcel says whether it arrived), waiting (something is still to
+ * send) or renews (a running subscription sends its next order there,
+ * whatever became of this one). The word View Order gives the address decides
  * (pg_order_view_address_shipping()). Pure.
  *
  * @param array $order    status, type
  * @param array $address  lines, parcels (pg_order_list_addresses())
+ * @param bool  $renews   pg_subscription_first_recipients_running() names it
  * @return string
  */
-function pg_privacy_gift_state(array $order, array $address)
+function pg_privacy_gift_state(array $order, array $address, $renews = false)
 {
+    if ($renews) {
+        return 'renews';
+    }
+
     if ((string) $order['status'] === 'cancelled') {
         return 'cancelled';
     }
@@ -386,6 +392,7 @@ function pg_privacy_gift_states(array $rows)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_first_orders.php');
 
     $kept = array();
 
@@ -402,12 +409,14 @@ function pg_privacy_gift_states(array $rows)
             db_items(pg_order_list_parcels_sql($order_ids, pg_shipment_rows_ready()))
         ));
 
+        $renewing = pg_schema_has('subscriptions', 'order_item_id') ? array_flip(pg_subscription_first_recipients_running($order_ids)) : array();
+
         foreach ($chunk as $id => $row) {
             $order_id = (int) $row['order_id'];
 
             if (isset($orders[$order_id])) {
                 $kept[$id] = array(
-                    'state'        => pg_privacy_gift_state($orders[$order_id], $addresses[$order_id][$id] ?? array()),
+                    'state'        => pg_privacy_gift_state($orders[$order_id], $addresses[$order_id][$id] ?? array(), isset($renewing[(int) $id])),
                     'order_number' => (string) $orders[$order_id]['order_number'],
                 ) + $row;
             }
@@ -728,6 +737,7 @@ function pg_privacy_gift_state_text(array $row, $erase)
         'on_way'    => $erase ? lang('On its way: the recipient is kept') : lang('On its way'),
         'waiting'   => $erase ? lang('Not sent yet: the recipient is kept') : lang('Not sent yet'),
         'untracked' => lang('Sent, arrival not recorded'),
+        'renews'    => $erase ? lang('A running subscription sends here: the recipient is kept') : lang('A running subscription sends here'),
     );
     $day = ($row['state'] === 'untracked') ? pg_privacy_gift_ship_day($row, date('Y-m-d')) : '';
 

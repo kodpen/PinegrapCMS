@@ -10281,6 +10281,7 @@ function get_tables() {
 		'ws_note_group_shares',
 		'ws_note_locks',
 		'ws_agents',
+		'ws_agents_deleted',
 		'ws_channel_agents',
 		'ws_channel_memory',
 		'ws_channel_links',

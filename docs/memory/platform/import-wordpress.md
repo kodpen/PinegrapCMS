@@ -15,7 +15,7 @@ description: WordPress WXR reader of the import framework: streaming walk, what 
 
 ## How do the authors come in?
 - `pg_import_wordpress_open()` puts the authors of the site head first as `user` items (`<site>:author:<login>`), so a record finds its author's account.
-- Mapping row `authors`: "As disabled panel users" or left out (names only, the items are skipped). `includes/import/write_user.php` makes a role 3 account with no password (algo 3) and `user_disabled_at` = the import time (`core/user-disabled.md`). An address an existing user holds makes no account: skipped and named, the row is left alone.
+- Mapping row `authors`: "As disabled panel users" or left out (names only, the items are skipped). `includes/import/write_user.php` makes a role 3 account with no password (algo 3) and `user_disabled_at` = the import time (`core/user-disabled.md`). An address an existing user holds makes no account: skipped and named.
 - Undo removes an author only while it is still disabled with no password, passkey or provider; a taken-over account stays and the report lists it as Kept (`pg_import_unwrite_user()` answers `array('kept' => name)`).
 
 ## Which comments come in?
@@ -23,7 +23,7 @@ description: WordPress WXR reader of the import framework: streaming walk, what 
 
 ## How are dates, shortcodes and paragraphs read?
 - `pg_import_wp_time()`: the GMT date when it is a date (drafts carry 0000-00-00), else the local date in the given zone, unknown zone as UTC.
-- `pg_import_wp_shortcodes()`: caption keeps what it wraps, embed becomes a link (http/https only), gallery goes (its pictures are attachments); others stay as text.
+- `pg_import_wp_shortcodes()`: caption keeps what it wraps, embed becomes a link, an address standing alone too (`import-record-texts.md`), gallery goes (its pictures are attachments); others stay as text.
 - `pg_import_wp_autop()`: classic editor text (no `<p>` and no `<!-- wp:` block mark) gets paragraphs and line breaks as WordPress shows it; block editor HTML stays as it is, also with no paragraph block (#13340). The writer still passes the body through `pg_sanitize_rich_text()`.
 
 ## How does the cursor resume?

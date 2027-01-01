@@ -97,7 +97,7 @@ function ws_keeper_facts_of($configs)
         $kept = is_array($config) ? (array) ($config['read_facts'] ?? array()) : array();
 
         // A quote kept without its whole sentence is not judged.
-        if (!is_array($config) || !ws_keeper_sentence_all($kept) || !empty($config['read_whole']) || !empty($config['web_search']) || !empty($config['read_facts_long']) || (!empty($config['read_apart']) && empty($config['read_facts']))) {
+        if (!is_array($config) || !ws_keeper_sentence_all($kept) || !empty($config['read_whole']) || !empty($config['web_search']) || !empty($config['read_facts_long']) || ws_keeper_facts_empty($config)) {
             return null;
         }
 

@@ -143,6 +143,52 @@ function pg_import_item_page($form_page_id, $record_id, $for_comments = false)
 }
 
 /**
+ * The name of the page an imported record's own name stands under, '' when
+ * it is opened by its code: a designed page answers for its records' names
+ * itself, a classic one by the code alone, its records' names stand under a
+ * classic list that opens it (/<list>/<name>, get_page.php).
+ *
+ * @param array $page         pg_import_item_page()
+ * @param int   $form_page_id
+ * @return string
+ */
+function pg_import_item_named_page($page, $form_page_id)
+{
+    static $known = array();
+
+    if (!pg_sw_record_named_on_page($page['page_id'], $form_page_id)) {
+        return '';
+    }
+
+    if (!empty($page['designed'])) {
+        return (string) $page['page_name'];
+    }
+
+    $key = (int) $page['page_id'] . ':' . (int) $form_page_id;
+
+    if (!isset($known[$key])) {
+        $known[$key] = '';
+
+        foreach ((array) db_items("SELECT page.page_name, page.page_folder, folder.folder_archived
+            FROM form_list_view_pages
+            JOIN page ON page.page_id = form_list_view_pages.page_id
+            JOIN folder ON folder.folder_id = page.page_folder
+            WHERE form_list_view_pages.form_item_view_page_id = '" . (int) $page['page_id'] . "'
+                AND form_list_view_pages.custom_form_page_id = '" . (int) $form_page_id . "'
+                AND form_list_view_pages.collection = 'a'
+                AND page.page_type = 'form list view'" . pg_designer_not_binned_sql('page.page_folder') . "
+            ORDER BY page.page_id") as $list) {
+            if (((int) $list['folder_archived'] !== 1) && !pg_page_is_draft($list['page_folder']) && ((get_access_control_type($list['page_folder']) ?: 'public') === 'public')) {
+                $known[$key] = (string) $list['page_name'];
+                break;
+            }
+        }
+    }
+
+    return $known[$key];
+}
+
+/**
  * Whether any form has a page that takes its records' comments. The form is
  * chosen after the check, so of a post that is not made yet the check knows
  * only that no choice will do.

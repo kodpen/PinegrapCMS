@@ -53,47 +53,47 @@ function ws_guest_file_test_row($fields = array())
 
 function test_ws_guest_file_reached_serves_an_agents_and_a_persons_file()
 {
-	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(), 7, 100, array(9)));
-	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(9)));
+	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(9 => array(array(0, 0)))));
 	// An MCP agent's answer is kept in its asker's name.
 	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(), true));
-	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('kind' => 'decision')), 7, 100, array(9)));
+	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('kind' => 'decision')), 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_file_reached_refuses_a_hidden_applications_file()
 {
 	// CI or an integration: an application that is no agent.
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_id' => 4)), 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_id' => 4)), 7, 100, array(9 => array(array(0, 0)))));
 	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(), 7, 100, array()));
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'system', 'kind' => 'system')), 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'system', 'kind' => 'system')), 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_file_reached_refuses_another_channels_file()
 {
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => 8)), 7, 100, array(9)));
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => '7')), 0, 100, array(9)));
-	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => '7')), '7', 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => 8)), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => '7')), 0, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('channel_id' => '7')), '7', 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_file_reached_refuses_an_earlier_conversations_file()
 {
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 100)), 7, 100, array(9)));
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 42)), 7, 100, array(9)));
-	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 101)), 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 100)), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 42)), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(true, ws_guest_file_reached(ws_guest_file_test_row(array('id' => 101)), 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_file_reached_refuses_a_live_page_a_deleted_line_and_no_file()
 {
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(), 7, 100, array(9), false, true));
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('deleted_at' => 5)), 7, 100, array(9)));
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('file_id' => 0)), 7, 100, array(9)));
-	pg_assert_same(false, ws_guest_file_reached(null, 7, 100, array(9)));
-	pg_assert_same(false, ws_guest_file_reached(false, 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), false, true));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('deleted_at' => 5)), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('file_id' => 0)), 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(false, ws_guest_file_reached(null, 7, 100, array(9 => array(array(0, 0)))));
+	pg_assert_same(false, ws_guest_file_reached(false, 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_file_reached_refuses_a_guests_upload()
 {
-	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array(9)));
+	pg_assert_same(false, ws_guest_file_reached(ws_guest_file_test_row(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array(9 => array(array(0, 0)))));
 }
 
 function test_ws_guest_canvas_view_is_nothing_for_a_plain_file()
@@ -115,51 +115,51 @@ function test_ws_guest_canvas_view_puts_the_version_into_the_address()
 
 function test_ws_guest_page_reached_runs_the_page_of_an_agents_line()
 {
-	pg_assert_same(true, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9), true, 2048, 512000));
-	pg_assert_same(true, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9), true, 512000, 512000));
+	pg_assert_same(true, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
+	pg_assert_same(true, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), true, 512000, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_file_that_is_no_page()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9), false, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), false, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_hidden_applications_page()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_id' => 4)), 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_id' => 4)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(), true, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_page_of_another_channel()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('channel_id' => 8)), 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('channel_id' => 8)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_page_of_an_earlier_conversation()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('id' => 100)), 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('id' => 100)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_deleted_line()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('deleted_at' => 3)), 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('deleted_at' => 3)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_person_or_a_guest_carrying_a_page()
 {
 	// Only the page routes keep a page, under an application's line.
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(9), true, 2048, 512000));
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'user', 'sender_id' => 3)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(array('sender_kind' => 'guest', 'sender_id' => 2)), 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_a_page_over_the_frames_bound_or_empty()
 {
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9), true, 512001, 512000));
-	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9), true, 0, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), true, 512001, 512000));
+	pg_assert_same(false, ws_guest_page_reached(ws_guest_file_test_row(), 7, 100, array(9 => array(array(0, 0))), true, 0, 512000));
 }
 
 function test_ws_guest_page_reached_refuses_no_row()
 {
-	pg_assert_same(false, ws_guest_page_reached(null, 7, 100, array(9), true, 2048, 512000));
-	pg_assert_same(false, ws_guest_page_reached(false, 7, 100, array(9), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(null, 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
+	pg_assert_same(false, ws_guest_page_reached(false, 7, 100, array(9 => array(array(0, 0))), true, 2048, 512000));
 }

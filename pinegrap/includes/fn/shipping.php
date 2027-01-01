@@ -1808,7 +1808,7 @@ function pg_shipment_recipient_names($ship_to_ids)
  *
  * @param  array $lines     rows of ship_to_id, units (still to send), name,
  *                          day (Y-m-d a pre-order that waits can be sent
- *                          from, '' for any other line)
+ *                          from, '' for any other line), preorder_ships
  * @param  array $addresses pg_shipment_order_addresses()
  * @param  bool  $several   the order sends to more than one address
  * @return string plain text, '' when nothing is left to send
@@ -1824,7 +1824,7 @@ function pg_shipment_still_to_come_text($lines, $addresses, $several)
 
         $name = trim((string) preg_replace('/[\s\p{Cc}\p{Zl}\p{Zp}]+/u', ' ', (string) $line['name']));
         $name .= ((string) $line['day'] !== '')
-            ? ' (' . lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($line['day'])))) . ')'
+            ? ' (' . pg_preorder_text($line['day'], pg_preorder_ships($line)) . ')'
             : '';
         $units = &$of_address[(int) $line['ship_to_id']][$name];
         $units = (int) $units + (int) $line['units'];
@@ -1892,7 +1892,7 @@ function pg_shipment_still_to_come($ship_to_ids)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day
+        "SELECT order_items.id, order_items.ship_to_id, " . $day . " AS day, " . pg_preorder_ships_sql('products') . " AS preorder_ships
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.ship_to_id > 0)

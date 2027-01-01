@@ -5,7 +5,7 @@ module: preorder, seo, product_insights, widgets_starters, order_list
 ---
 
 ## What does a shipped product card say of the stock?
-- Under its price the stock note `pg_sw_stock_note()` (`includes/fn/widgets_starters.php`): a badge "Out of stock" (`__out_of_stock_label`) or "Pre-order, ships from <date>" (`__preorder_label`). Both are empty for any other product, a back order too, and the note is left out (#19372). Before, a sold-out card only lost its Add to Cart.
+- Under its price the stock note `pg_sw_stock_note()` (`includes/fn/widgets_starters.php`): a badge "Out of stock" (`__out_of_stock_label`) or "Pre-order, ships from <date>" (`__preorder_label`; "available from" for what is not shipped, [[preorder-not-shipped]]). Both are empty for any other product, a back order too, and the note is left out (#19372). Before, a sold-out card only lost its Add to Cart.
 - Every price of a `catalog_listing` in the design templates carries it, the gallery's three starters and the editor's default catalog list (`_buildStarterTree()`, the shop page of most templates). A new card calls the function; `tests/shop_card_stock_note_test.php` counts one note a price.
 - Its size is its own (`fs-6`, the text `small`): in a card whose price is `fs-5` it ran to five lines on a phone.
 - A site made before keeps its own card: its designer binds "Out of stock label" and "Pre-order note" under the price.

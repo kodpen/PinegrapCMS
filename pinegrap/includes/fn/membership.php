@@ -59,6 +59,26 @@ function pg_membership_user_refusal($user_id)
 }
 
 /**
+ * How an account whose membership ended has one again: the days it has
+ * ordered already, which wait for their payment, else the order or the
+ * product it buys them from.
+ *
+ * @param int $user_id
+ * @return array pg_order_access_last_order()'s two, then the sentence about
+ *               what is ordered (HTML, '' for nothing ordered)
+ */
+function pg_membership_again($user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+    $ordered = pg_order_access_membership_ordered($user_id);
+
+    return ($ordered !== array())
+        ? array('', '', pg_order_access_ordered_html($ordered))
+        : array_merge(pg_order_access_last_order($user_id, 'products.membership_renewal > 0'), array(''));
+}
+
+/**
  * What My Account tells an account that member pages refuse: when its
  * membership ended and the order it can be bought again from, as the refusal
  * itself does. An account without a member id reads why only when a members'
@@ -78,9 +98,7 @@ function pg_membership_account_note($user_id, $class = 'alert-warning')
     }
 
     if ((string) $row['member_id'] !== '') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-
-        return pg_membership_account_note_html('expired', $row['expiration_date'], $class, ...pg_order_access_last_order($user_id, 'products.membership_renewal > 0'));
+        return pg_membership_account_note_html('expired', $row['expiration_date'], $class, ...pg_membership_again($user_id));
     }
 
     foreach (array($row['start_page_id'], $_SESSION['software']['sign_in_site_page']['id'] ?? 0) as $page_id) {
@@ -100,20 +118,21 @@ function pg_membership_account_note($user_id, $class = 'alert-warning')
  * @param string $refusal         'expired' or 'member_id'
  * @param mixed  $expiration_date 'Y-m-d'
  * @param string $class
- * @param string $order_number    pg_order_access_last_order()
+ * @param string $order_number    pg_membership_again()
  * @param string $order_url       '' for no order
+ * @param string $ordered         what is ordered already, HTML (pg_membership_again())
  * @return string HTML
  */
-function pg_membership_account_note_html($refusal, $expiration_date, $class, $order_number = '', $order_url = '')
+function pg_membership_account_note_html($refusal, $expiration_date, $class, $order_number = '', $order_url = '', $ordered = '')
 {
     $text = ($refusal === 'expired')
         ? lang(array('string' => 'Your membership ended on {var:1}. Member pages stay closed until the membership is renewed.', 'vars' => array(prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false))))
         : lang(array('string' => 'Your account has no {var:1} yet, so member pages are closed to it.', 'vars' => array(MEMBER_ID_LABEL)));
 
+    $again = ((string) $order_url !== '') ? pg_order_access_order_link_html($order_number, $order_url) : (string) $ordered;
+
     return '<div class="alert ' . h($class) . ' pg-membership-note" role="status">' . h($text) . ' '
-        . (((string) $order_url !== '')
-            ? pg_order_access_order_link_html($order_number, $order_url)
-            : h(lang('Please contact us for more information.')))
+        . (($again !== '') ? $again : h(lang('Please contact us for more information.')))
         . '</div>';
 }
 
@@ -191,11 +210,12 @@ function pg_membership_page_no_member_message($entrance_url)
  *
  * @param mixed  $expiration_date 'Y-m-d', the account's own
  * @param string $account_url     pg_membership_account_page_url()
- * @param string $order_number    pg_order_access_last_order()
+ * @param string $order_number    pg_membership_again()
  * @param string $order_url       '' for no order
+ * @param string $ordered         what is ordered already, HTML (pg_membership_again())
  * @return string HTML
  */
-function pg_membership_page_ended_message($expiration_date, $account_url, $order_number = '', $order_url = '')
+function pg_membership_page_ended_message($expiration_date, $account_url, $order_number = '', $order_url = '', $ordered = '')
 {
     $date = prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false);
     $message = h(lang(array('string' => 'Access denied. The page that you requested requires membership. Your membership ended on {var:1}. Please contact us for more information.', 'vars' => $date)));
@@ -204,8 +224,10 @@ function pg_membership_page_ended_message($expiration_date, $account_url, $order
         $message .= ' <a class="pg-error-link" href="' . h($account_url) . '">' . h(lang('View your membership status')) . '</a>';
     }
 
-    if ((string) $order_url !== '') {
-        $message .= (((string) $account_url !== '') ? '.' : '') . ' ' . pg_order_access_order_link_html($order_number, $order_url);
+    $again = ((string) $order_url !== '') ? pg_order_access_order_link_html($order_number, $order_url) : (string) $ordered;
+
+    if ($again !== '') {
+        $message .= (((string) $account_url !== '') ? '.' : '') . ' ' . $again;
     }
 
     return $message;

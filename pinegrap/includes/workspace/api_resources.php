@@ -1213,7 +1213,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         $people = ws_people(array($row['sender_id']));
         $sender = isset($people[(int) $row['sender_id']]) ? array('user_id' => (int) $row['sender_id'], 'name' => $people[(int) $row['sender_id']]['name']) : null;
     } elseif ($row['sender_kind'] === 'app') {
-        $app = ws_app_sender((int) $row['sender_id']);
+        $app = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
 
         // A proposal an OAuth connection made carries the client's own name
         // (proposals.php), as on the channel screen.
@@ -1810,7 +1810,7 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id] ?: null;
-        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people, $row['source_created_at']);
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -6664,7 +6664,7 @@ function ws_api_task_note_present($viewer, $row)
 {
     $author = ($row['sender_kind'] === 'user')
         ? array('kind' => 'user', 'id' => (int) $row['sender_id'], 'name' => ws_person_name($row['sender_id']))
-        : array('kind' => 'app', 'id' => (int) $row['sender_id'], 'name' => (string) ws_app_sender((int) $row['sender_id'])['name']);
+        : array('kind' => 'app', 'id' => (int) $row['sender_id'], 'name' => (string) ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name']);
 
     return array(
         'id'         => (int) $row['id'],
@@ -7304,7 +7304,7 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
     if ($row['sender_kind'] === 'user') {
         $sender = array('user_id' => (int) $row['sender_id'], 'name' => (string) ($people[(int) $row['sender_id']]['name'] ?? ''));
     } elseif ($row['sender_kind'] === 'app') {
-        $app = ws_app_sender((int) $row['sender_id']);
+        $app = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
         $sender = array('user_id' => null, 'name' => $app['name']);
     } elseif (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
         $sender = array('user_id' => null, 'name' => ws_guest_sender((int) $row['sender_id'])['name']);

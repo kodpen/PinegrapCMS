@@ -111,19 +111,19 @@ function test_ws_proposer_name_one_function_for_every_text()
 function test_ws_proposer_name_on_the_server()
 {
 	$code = str_replace(
-		array('function ws_change_model_name(', 'ws_assistant(', 'ws_assistant_name(', 'db_value(', 'ws_app_sender('),
-		array('function ws_proposer_name_test_name(', 'ws_proposer_name_test_known(', 'ws_proposer_name_test_gone(', 'ws_proposer_name_test_value(', 'ws_proposer_name_test_sender('),
+		array('function ws_change_model_name(', 'ws_assistant(', 'ws_assistant_name(', 'db_item(', 'ws_app_sender('),
+		array('function ws_proposer_name_test_name(', 'ws_proposer_name_test_known(', 'ws_proposer_name_test_gone(', 'ws_proposer_name_test_row(', 'ws_proposer_name_test_sender('),
 		pg_test_function_source('ws_change_model_name')
 	);
 
 	eval($code . '
 		function ws_proposer_name_test_known($key) { return ($key === "model:5") ? array("name" => "Trial <@user:1>") : null; }
 		function ws_proposer_name_test_gone($key) { return "AI assistant"; }
-		function ws_proposer_name_test_value($sql) { return (strpos($sql, "id = \'7\'") !== false) ? 9 : 0; }
-		function ws_proposer_name_test_sender($id) { return array("name" => "Trial (application)"); }');
+		function ws_proposer_name_test_row($sql) { return (strpos($sql, "id = \'7\'") !== false) ? array("sender_id" => 9, "created_at" => 50) : array(); }
+		function ws_proposer_name_test_sender($id, $at) { return array("name" => ($at === 50) ? "Trial" : "Bridge (application)"); }');
 
 	pg_assert_same('Trial @user:1', ws_proposer_name_test_name('model:5', 7), 'its own name, with no tag in it');
-	pg_assert_same('Trial (application)', ws_proposer_name_test_name('model:6', 7), 'deleted: the name its message shows');
+	pg_assert_same('Trial', ws_proposer_name_test_name('model:6', 7), 'deleted: the name its message shows');
 	pg_assert_same('AI assistant', ws_proposer_name_test_name('model:6', 0), 'deleted, on a task');
 
 	foreach (array('', 'claude', 'ai', 'mcp', 'app:5', 'oauth:5') as $agent) {

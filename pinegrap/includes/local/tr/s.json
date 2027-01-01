@@ -7782,6 +7782,7 @@
     "Switch on Reset the encryption key and save.": "Şifreleme anahtarını sıfırla seçeneğini açıp kaydedin.",
     "Switch on the rule Amazon orders in Contacts › Privacy centre › Retention rules: after its dry run and your yes it anonymises the buyer data of each order 30 days after delivery, or after shipping when no delivery is recorded.": "Rehber › Gizlilik merkezi › Saklama kuralları'nda Amazon siparişleri kuralını açın: deneme çalıştırmasından ve onayınızdan sonra her siparişin alıcı verisini teslimattan 30 gün sonra, teslimat kaydı yoksa kargodan 30 gün sonra anonimleştirir.",
     "Switch on the rule TikTok Shop orders in Contacts › Privacy centre › Retention rules: after its dry run and your yes it anonymises the buyer data of each order 30 days after delivery, or after shipping when no delivery is recorded.": "Rehber › Gizlilik merkezi › Saklama kuralları'nda TikTok Shop siparişleri kuralını açın: deneme çalıştırmasından ve onayınızdan sonra her siparişin alıcı verisini teslimattan 30 gün sonra, teslimat kaydı yoksa kargodan 30 gün sonra anonimleştirir.",
+    "Switch on to save it as today's rate, also when the figure stays the same.": "Rakam aynı kalsa da bugünün kuru olarak kaydetmek için açın.",
     "Switch on {var:1} in {var:2} to offer it at checkout.": "Ödeme adımında sunmak için {var:1} yöntemini {var:2} altında açın.",
     "Switch rows": "Anahtarlı satırlar",
     "Switch the ERP module on": "ERP modülünü açın",

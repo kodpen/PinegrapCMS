@@ -17,7 +17,7 @@ Pinegrap AI alone, while web search is offered (`ws_keeper_research_may()`).
 
 ## What does the pass see?
 
-The duty's name and words, and the titles written already (at most 50), nothing of a person. The titles rest on
+The duty's name and words, the sites it reads (`site-keeper-research-own-sources.md`), and the titles written already (at most 50), nothing of a person. The titles rest on
 others' words, so they stand in a tool's answer (`ws_keeper_brief_apart()`). A page's text never reaches it: the site
 fetches the page, a call without tools turns it into facts, `ws_keeper_source_checked()` checks them, and the tool's
 answer is those facts as data. Search extracts do reach it, as data; they are never on the sheet.

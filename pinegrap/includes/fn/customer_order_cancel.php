@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Until when a customer may cancel their own order: while nothing of it has
- * been handed over, used or begun, a proof they approved included. The order page and the cancellation
+ * been handed over, used or begun, a proof they approved and a parcel closed
+ * for pickup included. The order page and the cancellation
  * (process_order_cancellation()) both ask pg_customer_order_cancel_answer(),
  * and say its reason in the same words. What an answer could not read, since
  * it is deleted, never gives the money back by itself: staff refund it.
@@ -58,6 +59,8 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
     $facts['form_fee'] = pg_customer_order_cancel_form_fee($order_id);
     $facts['unread'] = ($facts['booking'] === null) && !$facts['form_fee']
         && pg_customer_order_cancel_record_missing(array_column($lines, 'product_id'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $facts['pickup_closed'] = $goods_close && pg_pack_order_pickup_closed($order_id);
     $facts['approved'] = $goods_close ? pg_customer_order_cancel_approved($order_id) : null;
 
     return pg_customer_order_cancel_decide($facts, $now);
@@ -103,13 +106,16 @@ function pg_customer_order_cancel_approved($order_id)
  * (an event began), delivered (a file, a membership, a gift card or an
  * Email Page, given when the order was paid), label_ready (a bought label
  * whose parcel is still in the shop), shipped (a parcel that left),
- * handed_over (left the shop without a parcel), proof_approved (it is being
- * made as the buyer approved).
+ * handed_over (left the shop without a parcel), parcel_ready (a parcel is
+ * closed for the buyer to fetch), proof_approved (it is being made as the
+ * buyer approved).
  *
  * @param array $facts pg_customer_order_cancel_facts(), with booking (null,
  *                     or its page's address, '' when it has none),
  *                     form_fee (bool), label (bool, a bought label waits:
- *                     pg_order_parcels_left()), approved (null, or the name
+ *                     pg_order_parcels_left()), pickup_closed (bool, a
+ *                     parcel waits to be fetched:
+ *                     pg_pack_order_pickup_closed()), approved (null, or the name
  *                     of a line: pg_customer_order_cancel_approved()) and unread (bool, its record is
  *                     missing: pg_customer_order_cancel_record_missing())
  * @param int   $now   unix time
@@ -158,6 +164,10 @@ function pg_customer_order_cancel_decide(array $facts, $now)
 
     if ($facts['goods_close'] && $facts['parcel']) {
         return $closed('shipped');
+    }
+
+    if ($facts['goods_close'] && !empty($facts['pickup_closed'])) {
+        return $closed('parcel_ready');
     }
 
     if ($facts['goods_close'] && (($facts['approved'] ?? null) !== null)) {
@@ -484,6 +494,8 @@ function pg_customer_order_cancel_text(array $answer)
             return $named('This order can no longer be cancelled: "{var:1}" has already been handed over. Please contact the shop.');
         case 'label_ready':
             return lang('The shipping label of this order is ready, so it can no longer be cancelled here. Please contact the shop.');
+        case 'parcel_ready':
+            return lang('A parcel of this order is ready to be picked up, so the order can no longer be cancelled here. Please contact the shop.');
         case 'shipped':
             return ($answer['line'] !== '')
                 ? $named('This order can no longer be cancelled: "{var:1}" has already shipped. Please contact the shop.')

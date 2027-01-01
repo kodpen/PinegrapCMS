@@ -54,11 +54,11 @@ function test_ws_guest_earlier_lines_stay_only_when_they_join_the_newest()
 
 function test_ws_guest_rows_sql_keeps_to_the_conversation_and_its_people()
 {
-	$sql = ws_guest_rows_sql(7, 300, array(4));
+	$sql = ws_guest_rows_sql(7, 300, array(4 => array(array(0, 0))));
 
 	pg_assert_contains("channel_id = '7'", $sql);
 	pg_assert_contains("id > '300'", $sql, 'nothing from before a clear');
-	pg_assert_contains(ws_guest_lines_sql(array(4)), $sql);
+	pg_assert_contains(ws_guest_lines_sql(array(4 => array(array(0, 0)))), $sql);
 
 	foreach (array('ws_guest_messages', 'ws_guest_has_earlier', 'ws_guest_earlier_changed') as $name) {
 		pg_assert_contains('ws_guest_rows_sql(', workspace_building_site_test_function($name), $name);

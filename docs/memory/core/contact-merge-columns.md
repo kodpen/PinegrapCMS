@@ -12,7 +12,8 @@ module: contacts
 
 ## What does the merge write into the contact that stays?
 - `pg_contact_merge_columns($keep, $merged, $exclude)` (pure), for both branches: a column still at its default (`pg_contact_merge_filled_columns()`, `pg_contact_merge_value_blank()`: empty text, a zero number, `0000-00-00`) takes the first value of the merged contacts, newest first. The branch with an account also leaves out `user`, which it sets itself (#7600, #7735).
-- Columns that describe one thing are taken together (#18458). `pg_contact_merge_ranked()`: `member_id` with its dates (the longest membership wins; an empty date beside a member id is a membership without an end), the affiliate code with its name, approval and rate (approved over waiting), `image` with `file_id`. The kept contact wins a tie.
+- Columns that describe one thing are taken together (#18458). `pg_contact_merge_ranked()`: the affiliate code with its name, approval and rate (approved over waiting), `image` with `file_id`. The kept contact wins a tie.
+- `pg_contact_merge_membership()`: the end date with its warning date from the longest membership (an empty date beside a member id is a membership without an end), the member number from the contact made first (`contact-merge-member-id.md`).
 - `pg_contact_merge_set()`: each address, and `tax_number` with `tax_office`: blanks are filled only from a contact that contradicts nothing; a country alone, or an office without a number, is replaced by a whole set.
 - `pg_contact_merge_iys()`: a refusal wins over an approval; the SMS answer only from contacts with the mobile number that stays.
 

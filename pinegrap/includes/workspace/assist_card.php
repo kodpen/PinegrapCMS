@@ -534,6 +534,12 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     // A made file that could not be saved is told before anything else.
     $unsaved = ws_assist_card_unsaved(ws_assist_log_lines((string) ($job['log'] ?? '')));
 
+    // So is what a run of the Site keeper had no room left to check.
+    if (!empty($config['no_room'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+        $unsaved = trim($unsaved . ' ' . ws_keeper_no_room_said($config));
+    }
+
     if ($state === 'waiting') {
         $card['line'] = lang(array('string' => 'Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.',
             'vars' => array((int) $counts['looked'] + $skipped, (int) $counts['pending'], $current + $skipped),

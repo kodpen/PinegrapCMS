@@ -189,6 +189,14 @@ function ws_keeper_duty_stands($was, $duty, $lists)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+
+    // The figure kept from a duty that reads outside pages holds what the site
+    // added to it, which goes no higher than what one run may spend now.
+    if ((!empty($was['web']) || !empty($was['web_search'])) && ws_keeper_duty_reads_apart($was)) {
+        $was['tokens_run'] = min($was['tokens_run'], ws_keeper_lists_most($lists));
+    }
+
     // A reading that did not see the duty through reckoned nothing for it.
     $figures = $duty['can'] ? array() : array_intersect_key($was, array_flip(array('tokens_run', 'guess', 'events_day')));
 

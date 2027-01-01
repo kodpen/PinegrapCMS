@@ -169,7 +169,7 @@ function test_label_not_sent_return_names_no_cancel()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 
-	pg_assert_contains("if (\$state['parcels']) {\n                return \$refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');", str_replace("\r\n", "\n", $source));
+	pg_assert_contains("if (\$state['parcels'] || pg_pack_order_pickup_closed(\$order_id)) {\n                return \$refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');", str_replace("\r\n", "\n", $source));
 }
 
 // The period of a parcel that left is the one it was before.

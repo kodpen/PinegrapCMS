@@ -28,6 +28,7 @@ ini_set('display_errors', '1');
 date_default_timezone_set('America/New_York');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(__DIR__ . '/sqlite.php');
 require_once(__DIR__ . '/contact_since_none.php');
 define('ECOMMERCE_PRIVATE_FOLDER_ID', 90);
 define('MEMBERSHIP_CONTACT_GROUP_ID', 5);
@@ -150,6 +151,7 @@ function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value ===
 
 // The lines whose subscription ended, by the story.
 function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0) { return array_intersect_key(db::$ended, array_flip(array_column($lines, 'order_item_id'))); }
+function pg_subscription_folder_access_line_ends(array $lines, $order_id = 0) { return array_fill_keys(array_keys(pg_subscription_folder_access_ended_lines($lines, $order_id)), ''); }
 function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0) { return $lines; }
 
 // The line of the trail has stories of its own (order_cancel_merged_contact_run.php).
@@ -179,8 +181,7 @@ require_once(__DIR__ . '/function_text.php');
 // one that sells both; $products and $order change them for a story.
 function shop(array $order = array(), array $lines = array(1), array $products = array(), $unpaid = true)
 {
-	db::$con = new \PDO('sqlite::memory:');
-	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+	db::$con = \pg_test_sqlite();
 	db::$erp_depth = 0;
 	db::$transactions = db::$missing = db::$notified = db::$groups = db::$log = db::$spoken = db::$bell = array();
 	db::$audience = 'screen';
