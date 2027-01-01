@@ -218,8 +218,26 @@ function ws_canvas_joined_card($message, $can_post, $viewer, $read = null)
             'drawing' => $read['cards']['drawings'][$drawing_id] ?? array(),
             'page'    => ws_canvas_card_page_rows($read['cards']['pages'][$page_id] ?? array()),
         )),
-        'can_restore' => (bool) $can_post,
+        'can_restore' => ws_canvas_restore_may((string) $message['sender_kind'], true, $can_post, false),
     );
+}
+
+/**
+ * Who may put an earlier version of a canvas back, the one rule of the panel
+ * and the API: it follows the right to edit. Of a drawing alone in a
+ * person's message whoever may edit it in place, its writer or an agent of
+ * the channel; of one in an application's message, and of a canvas that
+ * holds a page, whoever may write in the channel. Pure.
+ *
+ * @param string $sender_kind the message's sender kind
+ * @param bool   $has_page    the canvas holds a page
+ * @param bool   $can_post    may the caller write in the channel
+ * @param bool   $can_edit    may the caller edit the drawing in place
+ * @return bool
+ */
+function ws_canvas_restore_may($sender_kind, $has_page, $can_post, $can_edit)
+{
+    return $can_post && ($has_page || ((string) $sender_kind === 'app') || $can_edit);
 }
 
 /**
@@ -246,10 +264,10 @@ function ws_canvas_versions_offer($drawing, $page, $joined, $sender_kind, $can_p
     }
 
     if ($page) {
-        return ((int) ($page['versions'] ?? 0) > 1) ? array('can_restore' => (bool) $can_post) : null;
+        return ((int) ($page['versions'] ?? 0) > 1) ? array('can_restore' => ws_canvas_restore_may($sender_kind, true, $can_post, $can_edit)) : null;
     }
 
-    $may = $can_post && (((string) $sender_kind === 'app') || $can_edit);
+    $may = ws_canvas_restore_may($sender_kind, false, $can_post, $can_edit);
 
     return ($may && ((int) ($drawing['version_no'] ?? 0) > 1)) ? array('can_restore' => true) : null;
 }
@@ -285,17 +303,22 @@ function ws_canvas_versions_open($viewer, $message)
 
 /**
  * Puts a chosen version of a part back as its newest one, as a new version
- * (source restore), so every version stays. Only for a member who may
- * write in the channel; the newest version is already there.
+ * (source restore), so every version stays. Only for whom
+ * ws_canvas_restore_may() names; the newest version is already there. An
+ * agent's restore of a drawing in a person's message is an edit: kept under
+ * the agent, so the message names it with Undo, and its author is told.
  *
  * @param array  $viewer
  * @param array  $message    ws_messages row
  * @param string $part       drawing | page
  * @param int    $version    the version_no to put back
  * @param bool   $check_only make every check and write nothing (the API's dry run)
+ * @param array|null $by     null for a person; for an application with its own
+ *                           key the agent it is in the channel (id, kind,
+ *                           handle), an empty array when it is none
  * @return array ok, status (HTTP), error
  */
-function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only = false)
+function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only = false, $by = null)
 {
     $refuse = function ($error, $status = 409) {
         return array('ok' => false, 'status' => $status, 'error' => $error);
@@ -305,6 +328,13 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
 
     if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_can_post_channel($viewer, $channel)) {
         return $refuse(lang('You cannot write in this channel.'), 403);
+    }
+
+    $mine = ($by === null) && ws_message_is_own($message, $viewer['id']);
+    $edit = $mine ? ws_message_edit_check($viewer, $message, (string) $message['body']) : array('ok' => !empty($by), 'error' => '');
+
+    if (!ws_canvas_restore_may((string) $message['sender_kind'], ws_canvas_part_file($message, 'page') > 0, true, $edit['ok'])) {
+        return $refuse($mine ? $edit['error'] : lang('Only the person who posted this drawing, or an agent of the channel with its own key, can put an earlier version of it back.'), 403);
     }
 
     $target = in_array($part, ws_canvas_part_names(), true) ? ws_canvas_part_message($message, $part) : null;
@@ -344,6 +374,18 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
         return $refuse(lang('That version has no picture yet. Try again in a moment.'));
     }
 
+    $json = (string) $row['doc_json'];
+    $as_edit = !empty($by) && ((string) $message['sender_kind'] === 'user');
+
+    if ($as_edit) {
+        $json = ws_canvas_restore_signed($json, (string) $row['source'], $by);
+
+        // Without a document there is nothing that could name the agent.
+        if ($json === '') {
+            return $refuse(lang('That version could not be read.'));
+        }
+    }
+
     if ($check_only) {
         return array('ok' => true, 'status' => 200, 'error' => '');
     }
@@ -352,7 +394,7 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
     $name = basename((string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'"));
     $path = FILE_DIRECTORY_PATH . '/' . $name;
 
-    if (!pg_image_editor_put($path, $data) || !pg_file_versions_add($file_id, $path, (string) $row['doc_json'], 'restore', (int) $viewer['id'], (int) $row['redacted'] === 1)) {
+    if (!pg_image_editor_put($path, $data) || !pg_file_versions_add($file_id, $path, $json, $as_edit ? 'agent' : 'restore', (int) $viewer['id'], (int) $row['redacted'] === 1)) {
         return $refuse(lang('The file could not be saved.'), 500);
     }
 
@@ -365,5 +407,38 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
 
     ws_message_touch((int) $message['id']);
 
+    if ($as_edit && ((int) $message['sender_id'] !== (int) $viewer['id'])) {
+        ws_notify((int) $message['sender_id'], 'canvas_edited', array('channel_id' => (int) $message['channel_id'], 'message_id' => (int) $message['id'], 'actor_id' => 0));
+    }
+
     return array('ok' => true, 'status' => 200, 'error' => '');
+}
+
+/**
+ * A version's document signed by the agent that puts it back, '' when it
+ * has none that can be kept. A mark of a picture not drawn yet stays only
+ * where it held: a person's save may have carried one along.
+ *
+ * @param string $json   the version's doc_json
+ * @param string $source the version's source
+ * @param array  $agent  id, kind, handle
+ * @return string
+ */
+function ws_canvas_restore_signed($json, $source, $agent)
+{
+    $doc = json_decode($json);
+
+    if (!is_object($doc)) {
+        return '';
+    }
+
+    if (ws_canvas_doc_mark($doc, $source) === '') {
+        unset($doc->picture);
+    }
+
+    // The document's last member, where the card reads it (canvas.php).
+    unset($doc->by);
+    $doc->by = (object) $agent;
+
+    return pg_image_editor_canvas_doc_json($doc);
 }

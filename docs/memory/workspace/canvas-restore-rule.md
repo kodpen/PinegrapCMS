@@ -24,6 +24,6 @@ description: Who may put an earlier version of a canvas back, in the panel, the 
 - The refusal is 403 `forbidden` and says who may; the tool's description says a later try is refused as well.
 
 ## Which PR, and how was it checked?
-- #PRNO. `tests/workspace_canvas_restore_rule_test.php`: the rule, every caller through the API handler, what an agent's restore keeps. On a sandbox: the panel's press and the API's call, allowed and refused.
+- #24346. `tests/workspace_canvas_restore_rule_test.php`: the rule, every caller through the API handler, what an agent's restore keeps. On a sandbox: the panel's press and the API's call, allowed and refused.
 
 Related: docs/memory/workspace/canvas-versions-menu.md, docs/memory/api/workspace-canvas-versions-api.md

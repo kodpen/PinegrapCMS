@@ -10,7 +10,7 @@ description: An application connected by sign-in (OAuth, MCP) draws and edits ca
 
 ## Which canvases does it change?
 - Only one the person posted, from the panel or through any connection (`ws_api_canvas_changer()` asks `ws_file_can_replace()`, the panel's rule of "Put the edited picture in its place"). Another person's or an agent's is 403 and says to post the changed copy as a new canvas with `parent_id`. An agent still edits any canvas of its channel.
-- A table bound and a version put back ask only for the right to write in the channel, as on the canvas card.
+- A table bound asks only for the right to write in the channel, as on the canvas card. A version put back goes by the panel's rule, the connection being its person (`workspace/canvas-restore-rule.md`).
 - A save into Files is a card at every tier (`ws_channel_agent_tier_of()` gives a connection tier 1).
 
 ## How are its versions kept and shown?

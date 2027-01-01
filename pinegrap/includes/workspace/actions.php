@@ -3468,14 +3468,6 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            // Only what the drawer offers this person: a drawing in another
-            // person's message is its writer's to put back, as Undo is.
-            $payload = ws_message_payloads($viewer, array($message));
-
-            if (empty($payload[0]['file']['canvas_versions']['can_restore'])) {
-                return ws_action_error(lang('You can only change your own messages.'));
-            }
-
             $result = ws_canvas_part_restore($viewer, $message, (string) ($request['part'] ?? ''), (int) ($request['version'] ?? 0));
 
             if (!$result['ok']) {

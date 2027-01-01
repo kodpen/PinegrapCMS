@@ -11,17 +11,17 @@ description: Versions in the message menu of a canvas in a channel: for which ca
 - `file.canvas_versions` of a message's payload (`ws_canvas_versions_offer()`, `includes/workspace/canvas_card.php`, pure): null for no entry, else {can_restore}.
 - Two parts: every reader, as the card's own Versions button.
 - A live page alone: every reader from its second version on (View source shows them each version); Put back for whoever may write in the channel.
-- A drawing alone: from its second version on, only for whoever may put one back, since a drawing version has no Show: on a person's message its writer (as Undo), on an application's whoever may write in the channel.
+- A drawing alone: from its second version on, only for whoever may put one back, since a drawing version has no Show: the rule of `canvas-restore-rule.md`.
 - A file of a group of files and the Files tab have no entry: neither shows Undo.
 
 ## How is the drawer filled?
 - `PGWsPageCard.versions()` (`workspace_page_card.js`): a joined card brings its list (`file.joined.versions`); a canvas of one part asks `ws_canvas_versions` {message_id} when the drawer is opened, so a message's payload carries no list. The All / Page / Drawing switch shows only when both parts have versions.
 
 ## What does Put back this version ask?
-- `ws_canvas_restore` refuses whom the offer gives no `can_restore`, then `ws_canvas_part_restore()` makes its own checks.
+- `ws_canvas_part_restore()`, which asks the rule the offer is made by, `ws_canvas_restore_may()` (`canvas-restore-rule.md`).
 - Until this change the action was missing from `pg_panel_actions()` (`includes/panel/actions.php`), so the button answered "Invalid action." on the joined card. A new `ws_` action needs its name there and its class in `ws_direct_action_classes()`.
 
 ## How was it checked?
 - `tests/workspace_canvas_card_test.php`: the offer, the sentence against the menu's label, the registered actions. On a sandbox: a drawing, a page and a two-part canvas edited by an agent, undone, found in the drawer and put back.
 
-Related: docs/memory/workspace/canvas-card.md, docs/memory/workspace/agent-canvas-edit.md, docs/memory/workspace/message-menu-groups.md
+Related: docs/memory/workspace/canvas-restore-rule.md, docs/memory/workspace/canvas-card.md, docs/memory/workspace/agent-canvas-edit.md, docs/memory/workspace/message-menu-groups.md

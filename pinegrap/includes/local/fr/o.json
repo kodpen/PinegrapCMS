@@ -1820,6 +1820,7 @@
     "Only the person who has this desk open can work at it.": "Seule la personne qui a ce guichet ouvert peut y travailler.",
     "Only the person who made a highlight can write its note.": "Seule la personne qui a surligné peut écrire la note du surlignage.",
     "Only the person who made the change can withdraw it.": "Seule la personne qui a fait la modification peut la retirer.",
+    "Only the person who posted this drawing, or an agent of the channel with its own key, can put an earlier version of it back.": "Seule la personne qui a publié ce dessin, ou un agent du canal avec sa propre clé, peut en rétablir une version antérieure.",
     "Only the person who started the call or a manager of the channel can end it for everyone.": "Seule la personne qui a lancé l’appel ou un gestionnaire du canal peut y mettre fin pour tous.",
     "Only the person who wrote the message can remove its preview.": "Seule la personne qui a écrit le message peut en retirer l’aperçu.",
     "Only the person {var:1} proposed this change to can apply it.": "Seule la personne à qui {var:1} a proposé cette modification peut l’appliquer.",
