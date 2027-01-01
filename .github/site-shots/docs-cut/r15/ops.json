@@ -33,11 +33,6 @@
     "ids": [
      "overview-recovered-carts"
     ]
-   },
-   {
-    "op": "text",
-    "old": "the conversion rate, the order funnel and recovered carts.",
-    "new": "the conversion rate, the order funnel and <a href=\"#overview-recovered-carts\">recovered carts</a>."
    }
   ]
  },
@@ -57,8 +52,8 @@
    },
    {
     "op": "text",
-    "old": "<code>^^booking_manage_url^^</code> still needs a profile. When the update turns profiles <a href=\"#automatic-sends-profiles\">into flows</a>, one that uses any of these links stays a profile and goes on sending.",
-    "new": "<code>^^booking_manage_url^^</code> still needs a profile. When the update turns profiles <a href=\"#automatic-sends-profiles\">into flows</a>, one for a failed payment stays a profile and goes on sending, and so does one with the booking link."
+    "old": "When the update turns profiles <a href=\"/campaigns#automatic-sends-profiles\">into flows</a>, one that uses any of these links stays a profile and goes on sending.",
+    "new": "When the update turns profiles <a href=\"/campaigns#automatic-sends-profiles\">into flows</a>, one for a failed payment stays a profile and goes on sending, and so does one with the booking link."
    },
    {
     "op": "text",
