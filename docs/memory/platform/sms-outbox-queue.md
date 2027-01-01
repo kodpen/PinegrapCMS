@@ -4,8 +4,9 @@ description: SMS queue (sms_outbox, step 11.0.10, PR #610): pg_sms_enqueue() opt
 ---
 
 ## How does a message go out?
-- A request calls `pg_sms_enqueue($to, $text, $kind, $options)` (`includes/fn/sms.php`): no provider, no network. It refuses what `pg_sms_send()` would (`pg_sms_check()`), a demo site, a schema without `sms_outbox` and SMS not set up, so nothing collects on a site without SMS. Returns `ok, row, duplicate, error`.
+- A request calls `pg_sms_enqueue($to, $text, $kind, $options)` (`includes/fn/sms.php`): no provider, no network; a one-time code's row is sent as its request ends (`sms-code-sent-at-once.md`). It refuses what `pg_sms_send()` would (`pg_sms_check()`), a demo site, a schema without `sms_outbox` and SMS not set up, so nothing collects on a site without SMS. Returns `ok, row, duplicate, error`.
 - Each pick (`pg_sms_queue_next_id()`) takes the oldest due row, every kind but `marketing` first (`pg_sms_queue_lanes()`): before, a code waited behind a campaign and expired.
+- `pg_sms_queue_send_row()` claims, sends and records one row, for the run and for a code.
 - `job.php` runs `pg_sms_queue_run(15)` (seconds; pace: `sms-campaign-pace.md`) each tick after the mail pass: no setting, no `pg_cron_jobs()` entry, one read on an empty table. Run now `(20)`. The settings' test message stays immediate.
 
 ## What are the options?
@@ -19,12 +20,11 @@ description: SMS queue (sms_outbox, step 11.0.10, PR #610): pg_sms_enqueue() opt
 
 ## What does the table hold?
 - `status` VARCHAR(16) queued/sending/sent/failed/uncertain (not an ENUM: a delivery state later needs no step), `attempts`, `send_after`, `expires_at`, `claimed_at`, `sent_at`, `last_error`, `kind`, `recipient` (E.164 digits), `body`, `reference`, `provider`, `provider_id` (Netgsm's job id, for a delivery report). Each run sweeps sent rows after 7 days, failed and uncertain ones 30 days after they were queued, as the mail queue does.
-- Columns approved by the owner before the step was written (2026-10-19).
 
 ## What does the screen show?
 - Listed in Communication › Sends with the SMS channel since MA2b (#9275; `mail_queue.php?tab=sms` leads there, `platform/messages-area-sends.md`): every row paged on the server, Retry for queued, failed and uncertain rows not past expiry (uncertain asks first: it may arrive twice), Delete.
-- A queued row past `expires_at` reads Expired in the When column, not On the next run: the run fails it without an attempt (`pg_sms_queue_outcome()` with null). Tiles and badge still count it as queued. Pinned by `test_sms_queue_list_row` (`tests/mail_queue_list_test.php`).
-- Kind labels cover every `pg_sms_kinds()` key (`otp` One-time code, `stock` Back in stock), else the raw key shows; `test_sms_queue_list_kinds_cover_the_layer`.
+- A queued row past `expires_at` reads Expired in the When column, not On the next run: the run fails it without an attempt (`pg_sms_queue_outcome()` with null). Tiles and badge still count it as queued.
+- Kind labels cover every `pg_sms_kinds()` key (`otp` One-time code, `stock` Back in stock), else the raw key shows.
 - Queue state and the SMS card's warning come from `pg_sms_job_alive()`: the general job alone, finished in the last 15 minutes. The card links the tab.
 
 ## How was it verified?

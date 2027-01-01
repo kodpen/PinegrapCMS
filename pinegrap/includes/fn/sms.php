@@ -1739,6 +1739,25 @@ function pg_sms_sender_approved($provider, $sender, $senders, $user)
 }
 
 /**
+ * How long a driver's HTTP call may take, in seconds: in all, and until the
+ * connection is made.
+ *
+ * @param array|null $set timeout, connect_timeout for the calls that follow;
+ *                        null only reads
+ * @return array timeout, connect_timeout
+ */
+function pg_sms_http_limits($set = null)
+{
+    static $limits = array('timeout' => 20, 'connect_timeout' => 10);
+
+    if (is_array($set)) {
+        $limits = array('timeout' => (int) $set['timeout'], 'connect_timeout' => (int) $set['connect_timeout']);
+    }
+
+    return $limits;
+}
+
+/**
  * A driver's HTTP call. The provider's address is fixed in its driver, never
  * typed by anyone, so this is a fixed-host call (pg_curl_run()) with the
  * certificate checks the carriers and the update channel use; a redirect is
@@ -1763,10 +1782,11 @@ function pg_sms_http($method, $request)
         return array('status' => 0, 'body' => '', 'error' => lang('cURL is not available on this server.'), 'errno' => 2, 'connect' => 0, 'request_size' => 0);
     }
 
+    $limits = pg_sms_http_limits();
     $options = array(
         'headers'         => (array) $request['headers'],
-        'timeout'         => 20,
-        'connect_timeout' => 10,
+        'timeout'         => $limits['timeout'],
+        'connect_timeout' => $limits['connect_timeout'],
         'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (+sms)',
     );
 
@@ -2192,6 +2212,96 @@ function pg_sms_queue_sent_kept()
 }
 
 /**
+ * Sends one queued message and records what became of it: a message of a
+ * queue run (pg_sms_queue_run()), or a one-time code as the request that asked
+ * for it ends (pg_sms_code_after_answer()).
+ *
+ * @param int    $id       sms_outbox id
+ * @param string $provider pg_sms_provider(), recorded with the message
+ * @return array|null status (pg_sms_queue_outcome()), kind, tried (false when
+ *                    it had expired, which costs no provider call); null when
+ *                    the message was not waiting: taken by another run, or
+ *                    deleted
+ */
+function pg_sms_queue_send_row($id, $provider)
+{
+    $id = (int) $id;
+
+    // Claimed before it is sent. The condition on status makes the UPDATE
+    // the arbiter: InnoDB locks the row for the statement, so when two
+    // runs overlap exactly one of them changes it, and the other sees no
+    // affected row and moves on.
+    db(
+        "UPDATE sms_outbox
+        SET status = 'sending', claimed_at = UNIX_TIMESTAMP()
+        WHERE
+            (id = '" . $id . "')
+            AND (status = 'queued')");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return null;
+    }
+
+    $row = db_item("SELECT id, attempts, send_after, expires_at, kind, recipient, body, reference FROM sms_outbox WHERE id = '" . $id . "'");
+
+    // Deleted from the queue screen in the moment between.
+    if (!is_array($row)) {
+        return null;
+    }
+
+    $expired = ((int) $row['expires_at'] > 0) && ((int) $row['expires_at'] <= time());
+
+    $send = $expired ? null : pg_sms_send(pg_sms_dial($row['recipient']), $row['body'], $row['kind'], true);
+
+    $outcome = pg_sms_queue_outcome($row, $send, time());
+
+    db(
+        "UPDATE sms_outbox
+        SET
+            status = '" . e($outcome['status']) . "',
+            attempts = '" . (int) $outcome['attempts'] . "',
+            send_after = '" . (int) $outcome['send_after'] . "',
+            sent_at = '" . (int) $outcome['sent_at'] . "',
+            last_error = '" . e(pg_mail_clip($outcome['last_error'], 500)) . "',
+            provider = '" . e(($send === null) ? '' : pg_mail_clip($provider, 32)) . "',
+            provider_id = '" . e(pg_mail_clip($outcome['provider_id'], 64)) . "',
+            claimed_at = 0
+        WHERE id = '" . $id . "'");
+
+    // A Workspace answer's message learns how it went (sms_reply.php).
+    if (($row['kind'] === 'reply') && in_array($outcome['status'], array('sent', 'failed', 'uncertain'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
+        pg_sms_reply_outcome($id, (string) $row['reference'], $outcome['status'], (string) $outcome['last_error']);
+    }
+
+    $answer = array('status' => $outcome['status'], 'kind' => (string) $row['kind'], 'tried' => ($send !== null));
+
+    if ($outcome['status'] === 'sent') {
+        // An automation flow's reminder of a left cart is a touch of it.
+        if (strpos((string) $row['reference'], 'flow:') === 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+            pg_cart_recovery_flow_queue_sent((string) $row['reference'], 'sms', (int) $outcome['sent_at']);
+        }
+
+        return $answer;
+    }
+
+    if ($outcome['status'] === 'uncertain') {
+        log_activity(lang(array(
+            'string' => 'The SMS provider may have taken a text message to +{var:1}; it is not sent again by itself: {var:2}',
+            'vars'   => array($row['recipient'], $outcome['last_error']),
+        )), 'UNKNOWN');
+    } elseif (($outcome['status'] === 'failed') && !$expired) {
+        log_activity(lang(array(
+            'string' => 'A text message to +{var:1} was not sent: {var:2}',
+            'vars'   => array($row['recipient'], $outcome['last_error']),
+        )), 'UNKNOWN');
+    }
+
+    return $answer;
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run and by the
  * Run now button of the queue screen. Bounded by wall-clock time, so a
  * provider that does not answer, which costs its timeout per message, does
@@ -2272,84 +2382,21 @@ function pg_sms_queue_run($seconds = 15, $marketing = true)
             break;
         }
 
-        // Claimed before it is sent. The condition on status makes the UPDATE
-        // the arbiter: InnoDB locks the row for the statement, so when two
-        // runs overlap exactly one of them changes it, and the other sees no
-        // affected row and moves on.
-        db(
-            "UPDATE sms_outbox
-            SET status = 'sending', claimed_at = UNIX_TIMESTAMP()
-            WHERE
-                (id = '" . $id . "')
-                AND (status = 'queued')");
+        $sent = pg_sms_queue_send_row($id, $provider);
 
-        if (mysqli_affected_rows(db::$con) < 1) {
+        // Another run took it, or it was deleted from the queue screen in the
+        // moment between.
+        if ($sent === null) {
             continue;
         }
-
-        $row = db_item("SELECT id, attempts, send_after, expires_at, kind, recipient, body, reference FROM sms_outbox WHERE id = '" . $id . "'");
-
-        // Deleted from the queue screen in the moment between.
-        if (!is_array($row)) {
-            continue;
-        }
-
-        $expired = ((int) $row['expires_at'] > 0) && ((int) $row['expires_at'] <= time());
-
-        $send = $expired ? null : pg_sms_send(pg_sms_dial($row['recipient']), $row['body'], $row['kind'], true);
 
         // An expired row costs no provider call, so it does not use up the
         // pass's marketing messages.
-        if (($send !== null) && ($row['kind'] === 'marketing')) {
+        if ($sent['tried'] && ($sent['kind'] === 'marketing')) {
             $marketing_taken++;
         }
 
-        $outcome = pg_sms_queue_outcome($row, $send, time());
-
-        db(
-            "UPDATE sms_outbox
-            SET
-                status = '" . e($outcome['status']) . "',
-                attempts = '" . (int) $outcome['attempts'] . "',
-                send_after = '" . (int) $outcome['send_after'] . "',
-                sent_at = '" . (int) $outcome['sent_at'] . "',
-                last_error = '" . e(pg_mail_clip($outcome['last_error'], 500)) . "',
-                provider = '" . e(($send === null) ? '' : pg_mail_clip($provider, 32)) . "',
-                provider_id = '" . e(pg_mail_clip($outcome['provider_id'], 64)) . "',
-                claimed_at = 0
-            WHERE id = '" . $id . "'");
-
-        // A Workspace answer's message learns how it went (sms_reply.php).
-        if (($row['kind'] === 'reply') && in_array($outcome['status'], array('sent', 'failed', 'uncertain'), true)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
-            pg_sms_reply_outcome($id, (string) $row['reference'], $outcome['status'], (string) $outcome['last_error']);
-        }
-
-        if ($outcome['status'] === 'sent') {
-            $result['sent']++;
-
-            // An automation flow's reminder of a left cart is a touch of it.
-            if (strpos((string) $row['reference'], 'flow:') === 0) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
-                pg_cart_recovery_flow_queue_sent((string) $row['reference'], 'sms', (int) $outcome['sent_at']);
-            }
-
-            continue;
-        }
-
-        $result['failed']++;
-
-        if ($outcome['status'] === 'uncertain') {
-            log_activity(lang(array(
-                'string' => 'The SMS provider may have taken a text message to +{var:1}; it is not sent again by itself: {var:2}',
-                'vars'   => array($row['recipient'], $outcome['last_error']),
-            )), 'UNKNOWN');
-        } elseif (($outcome['status'] === 'failed') && !$expired) {
-            log_activity(lang(array(
-                'string' => 'A text message to +{var:1} was not sent: {var:2}',
-                'vars'   => array($row['recipient'], $outcome['last_error']),
-            )), 'UNKNOWN');
-        }
+        $result[($sent['status'] === 'sent') ? 'sent' : 'failed']++;
     }
 
     // Sent messages are kept a week and the others a month, as the mail queue

@@ -11,7 +11,9 @@
  *
  * The message goes through the SMS queue (pg_sms_enqueue()) with the code's
  * own end as its expires_at: a code the queue could not send in time is
- * dropped instead of arriving after it stopped working.
+ * dropped instead of arriving after it stopped working. Its row is sent as
+ * the request ends (pg_sms_code_after_answer()); the general job sends it
+ * only when that did not get through.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -368,7 +370,80 @@ function pg_sms_code_throttled($purpose, $subject, $number)
 }
 
 /**
- * Texts a new code and keeps it in the session in place of an older one.
+ * How long the provider may take while the visitor waits for it, on a server
+ * that cannot send the answer first. The connection is given the least: one
+ * that is not made reached nobody, so the general job tries again. A request
+ * cut after it was written may have been taken and is not sent again
+ * (pg_sms_http_never_sent()), so it gets longer.
+ *
+ * @return array timeout, connect_timeout (pg_sms_http_limits())
+ */
+function pg_sms_code_wait_limits()
+{
+    return array('timeout' => 8, 'connect_timeout' => 3);
+}
+
+/**
+ * Sends a queued code when the request ends, once the visitor has the answer
+ * and the session, which holds the code's hash, is written. The queue's own
+ * sender claims the row first, so a general job running at that moment does
+ * not send it too; what did not get through waits for the job.
+ *
+ * @param int $id sms_outbox id
+ * @return void
+ */
+function pg_sms_code_after_answer($id)
+{
+    register_shutdown_function('pg_sms_code_send_queued', (int) $id);
+}
+
+/**
+ * The work of pg_sms_code_after_answer(). A failure is written to the error
+ * log and goes no further: the visitor's answer stands.
+ *
+ * @param int $id sms_outbox id
+ * @return void
+ */
+function pg_sms_code_send_queued($id)
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    // Asked apart from the call, which answers false when something else
+    // (the performance monitor) has sent the answer already.
+    $answer_first = pg_finish_request_works();
+
+    pg_finish_request();
+    pg_ignore_user_abort(true);
+
+    $limits = pg_sms_http_limits();
+
+    try {
+        if (!$answer_first) {
+            pg_sms_http_limits(pg_sms_code_wait_limits());
+        }
+
+        // What it records is read in the panel, not in the visitor's language.
+        pg_staff_lang(function () use ($id) {
+            return pg_sms_queue_send_row($id, pg_sms_provider());
+        });
+    } catch (Throwable $error) {
+        pg_error_write(pg_error_entry(
+            'error',
+            get_class($error),
+            'One-time code by SMS: ' . $error->getMessage(),
+            $error->getFile(),
+            $error->getLine(),
+            pg_error_trace_short($error->getTrace())));
+    } finally {
+        pg_sms_http_limits($limits);
+    }
+}
+
+/**
+ * Texts a new code and keeps it in the session in place of an older one. The
+ * message leaves when the request ends (pg_sms_code_after_answer()).
  *
  * @param string $purpose
  * @param string $subject
@@ -411,6 +486,7 @@ function pg_sms_code_send($purpose, $subject, $phone, $country = '')
     }
 
     pg_sms_code_keep($_SESSION['software']['sms_code'][$purpose], $purpose, $subject, $number, $code, $now);
+    pg_sms_code_after_answer($queued['row']);
 
     return array('error' => '', 'masked' => pg_sms_code_masked($number));
 }
@@ -456,7 +532,7 @@ function pg_sms_code_sentence($error, $masked = '')
 {
     switch ($error) {
         case '':
-            return lang(array('string' => 'A code was sent to your phone number ending in {var:1}. It works for 10 minutes.', 'vars' => array(substr((string) $masked, -2))));
+            return lang(array('string' => 'A code is on its way to your phone number ending in {var:1}. It works for 10 minutes.', 'vars' => array(substr((string) $masked, -2))));
         case 'off':
             return lang('A confirmation code is not needed.');
         case 'number':
