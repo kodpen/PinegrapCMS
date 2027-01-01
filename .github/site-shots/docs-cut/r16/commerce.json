@@ -34,13 +34,13 @@
 },
 {
 "op": "text",
-"old": "&lt;strong&gt;Export&lt;/strong&gt; with the &lt;strong&gt;Single file&lt;/strong&gt; tooltip downloads &lt;code&gt;orders.csv&lt;/code&gt;",
-"new": "&lt;strong&gt;Single file&lt;/strong&gt; downloads &lt;code&gt;orders.csv&lt;/code&gt;"
+"old": "<strong>Export</strong> with the <strong>Single file</strong> tooltip downloads <code>orders.csv</code>",
+"new": "<strong>Single file</strong> downloads <code>orders.csv</code>"
 },
 {
 "op": "text",
-"old": "&lt;strong&gt;Export&lt;/strong&gt; with the &lt;strong&gt;Multiple files&lt;/strong&gt; tooltip downloads &lt;code&gt;orders.zip&lt;/code&gt;",
-"new": "&lt;strong&gt;Multiple files&lt;/strong&gt; downloads &lt;code&gt;orders.zip&lt;/code&gt;"
+"old": "<strong>Export</strong> with the <strong>Multiple files</strong> tooltip downloads <code>orders.zip</code>",
+"new": "<strong>Multiple files</strong> downloads <code>orders.zip</code>"
 },
 {
 "op": "text",
@@ -292,8 +292,8 @@
 },
 {
 "op": "text",
-"old": "&lt;strong&gt;Image Options&lt;/strong&gt;",
-"new": "&lt;strong&gt;Pictures&lt;/strong&gt;"
+"old": "<strong>Image Options</strong>",
+"new": "<strong>Pictures</strong>"
 },
 {
 "op": "text",
