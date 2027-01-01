@@ -31,7 +31,7 @@ define('WS_KEEPER_NEWS_CHECK_ENTRIES', 10);
 define('WS_KEEPER_NEWS_CHECK_TEXT', 3800);
 
 /** What a question is counted with in the estimate, asked and answered together (site-keeper-check-whole-page.md): one of several entries, which seldom holds more than their facts do. */
-define('WS_KEEPER_NEWS_CHECK_COST', 5500);
+define('WS_KEEPER_NEWS_CHECK_COST', 6000);
 
 /**
  * How many questions an address is counted with in the duty's estimate: its

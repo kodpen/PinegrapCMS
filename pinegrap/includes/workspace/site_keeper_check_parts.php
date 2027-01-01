@@ -25,10 +25,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php')
 /**
  * What one part of a page holds at most: characters of its sentences, and
  * sentences. A page whose facts are used mostly fits in one. A sentence longer
- * than that stands in a part of its own and is not shortened.
+ * than that stands in a part of its own and is not shortened. The answer says
+ * two things of every sentence, so their number is what fills it.
  */
 define('WS_KEEPER_CHECK_PART_TEXT', 8000);
-define('WS_KEEPER_CHECK_PART_SENTENCES', 150);
+define('WS_KEEPER_CHECK_PART_SENTENCES', 80);
 
 /**
  * The sentences of a text as the check is asked about them, in their order:

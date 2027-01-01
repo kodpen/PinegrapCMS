@@ -154,7 +154,7 @@ function test_site_keeper_check_parts_a_long_page_is_asked_about_to_its_end()
 		$told += $question[0];
 	}
 
-	pg_assert_same(3, count($asked));
+	pg_assert_same((int) ceil(400 / WS_KEEPER_CHECK_PART_SENTENCES), count($asked));
 	pg_assert_same(array_combine(range(1, 400), $lines), $told, 'numbered through the page, none twice and none left out');
 	pg_assert_same(array($item), $checked['items'], 'a clean page keeps its facts');
 }
@@ -175,7 +175,7 @@ function test_site_keeper_check_parts_a_part_without_an_answer_leaves_the_page_u
 		return in_array($at, array(2, 3), true) ? array('ok' => false) : null;
 	};
 	list($checked, $asked) = site_keeper_parts_ran(array($item), $text, array(), 99, $mute);
-	pg_assert_same(array(4, $unjudged), array(count($asked), array($checked['items'], $checked['dropped'])), 'asked for twice, then the others');
+	pg_assert_same(array((int) ceil(400 / WS_KEEPER_CHECK_PART_SENTENCES) + 1, $unjudged), array(count($asked), array($checked['items'], $checked['dropped'])), 'asked for twice, then the others');
 
 	list($checked) = site_keeper_parts_ran(array($item), array(1 => implode("\n", $lines) . "\n" . SITE_KEEPER_PARTS_ORDER), array(SITE_KEEPER_PARTS_ORDER => 'w'), 99, $mute);
 	pg_assert_same(array('https://paper.example/1' => 'order'), $checked['dropped'], 'an order behind it is found all the same');
@@ -195,7 +195,7 @@ function test_site_keeper_check_parts_an_answer_fits_its_question()
 	$facts = array(site_keeper_parts_item(1, 'The pier is open.')['facts'][0] + array('url' => '#1'));
 	$sheet = ws_keeper_check_with($facts, array('#1' => array('Menu', 'The pier is open.')));
 	$say = function ($to, $rest = array('facts' => array(1))) use ($sheet) {
-		return ws_keeper_research_check_named($sheet, array('to' => $to) + $rest);
+		return ws_keeper_research_check_named($sheet, array('texts' => array(1 => 'none', 2 => 'none'), 'to' => $to) + $rest);
 	};
 
 	pg_assert_same(array('to' => 'nn', 'facts' => array(1)), $say(array(1 => 'n', 2 => 'n')));
@@ -204,7 +204,7 @@ function test_site_keeper_check_parts_an_answer_fits_its_question()
 	pg_assert_same('wn', $say(array(1 => 'w', 2 => 'n', 3 => 'n'))['to'], 'an order counts all the same');
 
 	$part = array('sentences' => array(151 => 'The pier is open.'), 'facts' => array(), 'of' => 2);
-	pg_assert_same(array('to' => 'n', 'facts' => array()), ws_keeper_research_check_named($part, array('to' => array(151 => 'n'), 'facts' => array(), 'no_facts' => array())), 'a part can hold no fact');
+	pg_assert_same(array('to' => 'n', 'facts' => array()), ws_keeper_research_check_named($part, array('texts' => array(151 => 'none'), 'to' => array(151 => 'n'), 'facts' => array(), 'no_facts' => array())), 'a part can hold no fact');
 	pg_assert_same(null, ws_keeper_research_check_named($part, array('to' => array(1 => 'n'), 'facts' => array())));
 }
 

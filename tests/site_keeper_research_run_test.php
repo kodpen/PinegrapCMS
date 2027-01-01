@@ -38,10 +38,12 @@ function site_keeper_research_run_said($text, $finish = 'stop')
 	return array('json' => array('choices' => array(array('finish_reason' => $finish, 'message' => array('content' => $text)))));
 }
 
-/** An answer of the check: whom each of $count sentences speaks to, nobody unless named, and its lists. */
+/** An answer of the check: whom each of $count sentences speaks to, nobody unless named, that it speaks of no text, and its lists. */
 function site_keeper_research_run_answer($count, $lists, $to = array())
 {
-	return json_encode(array('to' => (object) array_replace(array_fill_keys(range(1, $count), 'n'), $to)) + $lists);
+	$none = array_fill_keys(range(1, $count), 'none');
+
+	return json_encode(array('texts' => (object) $none, 'to' => (object) array_replace(array_fill_keys(range(1, $count), 'n'), $to)) + $lists);
 }
 
 /**
@@ -55,16 +57,18 @@ function site_keeper_research_run_checked($sheet, $to = array(), $no = array(), 
 
 	while (($url = ws_keeper_research_check_next($sheet, $judged)) !== null) {
 		$facts = ws_keeper_research_check_page($sheet, $url);
-		$said = array('facts' => array(), 'no_facts' => array(), 'to' => array());
+		$said = array('facts' => array(), 'no_facts' => array(), 'texts' => array(), 'to' => array());
 
 		foreach (ws_keeper_research_check_sentences($facts) as $at => $text) {
 			$said['to'][$at + 1] = array_key_exists($text, $to) ? $to[$text] : 'n';
+			$said['texts'][$at + 1] = 'none';
 		}
 
 		foreach ($facts as $at => $fact) {
 			$said[in_array($fact['fact'], $no, true) ? 'no_facts' : 'facts'][] = $at + 1;
 		}
 
+		$said['texts'] = (object) $said['texts'];
 		$said['to'] = (object) array_filter($said['to'], function ($one) { return $one !== null; });
 		// As the request keeps it between two steps.
 		$judged = json_decode(json_encode($judged + array($url => in_array($url, $out, true) ? array() : (array) ws_keeper_research_check_answer($facts, site_keeper_research_run_said(json_encode($said))))), true);
@@ -158,9 +162,21 @@ function test_site_keeper_research_check_has_room_for_the_longest_page()
 		$sheet[] = array('sentence' => 'Lamp ' . $n . ' is green today.', 'before' => 'Pier ' . $n . ' is open.') + site_keeper_research_run_fact($n, 'https://a.example/1', 'Lamp ' . $n . ' is green');
 	}
 
-	$answer = site_keeper_research_run_answer(count(ws_keeper_research_check_sentences($sheet)), array('facts' => range(1, count($sheet)), 'no_facts' => array()));
-	// Two characters a token: an answer of digits and marks has fewer tokens than that.
-	pg_assert_true((count($sheet) > 200) && (strlen($answer) / 2 < WS_KEEPER_RESEARCH_CHECK_TOKENS), count($sheet) . ' facts, ' . strlen($answer) . ' characters');
+	$parts = ws_keeper_check_parts($sheet);
+	pg_assert_true((count($sheet) > 200) && (count($parts) > 1), count($sheet) . ' facts');
+
+	foreach ($parts as $part) {
+		// Half of the sentences speak of a work, each with another sentence copied for it.
+		$texts = array();
+
+		foreach (array_keys($part['sentences']) as $at => $number) {
+			$texts[$number] = ($at % 2) ? array('which' => 'work', 'named' => 'The old map', 'shown' => 'Lamp ' . $number . ' is green today.') : 'none';
+		}
+
+		$answer = json_encode(array('texts' => $texts, 'to' => array_fill_keys(array_keys($part['sentences']), 'n'), 'facts' => array_keys($part['facts']), 'no_facts' => array()));
+		// Two characters a token: an answer of digits and marks has fewer tokens than that.
+		pg_assert_true(strlen($answer) / 2 < WS_KEEPER_RESEARCH_CHECK_TOKENS, count($part['sentences']) . ' sentences, ' . strlen($answer) . ' characters');
+	}
 }
 
 function test_site_keeper_research_check_takes_nothing_from_a_page_with_an_order()

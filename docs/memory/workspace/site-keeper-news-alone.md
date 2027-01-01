@@ -21,7 +21,7 @@ description: Site keeper: before a text that rests on news is written by itself,
 - A sentence that speaks to nobody or to the reader is evidence, as in the first check: both take the letters from `WS_KEEPER_RESEARCH_CHECK_EVIDENCE`. Any other letter, for a sentence a fact of the run rests on: reason `sources`. Also an answer that cannot be read or leaves a sentence out, after two tries. A change that is no publication and names no source rests on no quote: of its letters an order alone holds it.
 
 ## What happens where it cannot be asked?
-- One question needs 7,500 tokens left (`WS_KEEPER_RESEARCH_CHECK_COST`) of the run and of the day, and is counted on one of the run's requests of today, else on a row of its own (`ws_keeper_news_alone_request()`): closed as it is made, with the second check's mark and no proposal's number, so nobody takes it up.
+- One question needs 6,000 tokens left (`WS_KEEPER_NEWS_CHECK_COST`, measured with one entry) of the run and of the day, and is counted on one of the run's requests of today, else on a row of its own (`ws_keeper_news_alone_request()`): closed as it is made, with the second check's mark and no proposal's number, so nobody takes it up.
 - A change written on a later day counts on that day. Without room, without an answer for a part or without an assistant the site can ask, nothing is written: reason `unasked`, a person decides.
 - One writer asks (`until`, 600 seconds); another waits without words on its card (`alone_waits`) and is held, so that a tick comes back. Who was cut while asking leaves `unasked`.
 

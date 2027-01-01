@@ -247,7 +247,7 @@ function test_site_keeper_news_check_keeps_an_answer_in_its_entry()
 	pg_assert_same(array(array('The pier is open.', 'This is told:'), array('The mill is new.', 'The boat is late.')), array_column(site_keeper_check_asked($messages), 'sentences'));
 	pg_assert_same(2, substr_count($messages[1]['content'], "\n[1] "));
 	$said = ws_keeper_research_check_answers(array($first['facts'], $second['facts']), array('json' => array('choices' => array(array('finish_reason' => 'stop',
-		'message' => array('content' => '{"items":{"2":{"to":{"1":"u","2":"n"},"facts":[1,2],"no_facts":[]}}}'))))));
+		'message' => array('content' => '{"items":{"2":{"texts":{"1":"none","2":"none"},"to":{"1":"u","2":"n"},"facts":[1,2],"no_facts":[]}}}'))))));
 	pg_assert_same(array(null, array('to' => 'un', 'facts' => array(1, 2))), $said, 'an item the answer leaves out is not judged');
 
 	// Two entries at one address: neither is used. At the feed's own address they stand for themselves.
@@ -296,7 +296,7 @@ function test_site_keeper_news_check_ends_where_the_room_does()
 
 	// The turn's age: 900 s less the four other sources and this call, 90 s each. The tokens: this question and a run.
 	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(450, 60000), ws_keeper_news_check_room(451, 60000)));
-	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 52500), ws_keeper_news_check_room(0, 52499)));
+	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 54000), ws_keeper_news_check_room(0, 53999)));
 }
 
 function test_site_keeper_news_check_leaves_the_run_without_news()

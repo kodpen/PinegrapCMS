@@ -262,7 +262,7 @@ function test_site_keeper_news_alone_without_an_answer_it_waits_for_a_person()
 // The assistant of the run answers, its tokens on a request of today.
 function test_site_keeper_news_alone_is_counted_on_the_run()
 {
-	$site = array('model' => array('id' => 3), 'hand' => 12, 'requests' => array(array('id' => 40)), 'left' => WS_KEEPER_RESEARCH_CHECK_COST);
+	$site = array('model' => array('id' => 3), 'hand' => 12, 'requests' => array(array('id' => 40)), 'left' => WS_KEEPER_NEWS_CHECK_COST);
 	$asker = function ($agent, $change = array()) use ($site) {
 		site_keeper_news_alone_test_run(array(7 => array()), array(), array('asker' => $change + $site));
 
@@ -279,7 +279,7 @@ function test_site_keeper_news_alone_is_counted_on_the_run()
 	pg_assert_same(array(null, null, null), array($asker('mcp:1'), $asker('model:3', array('model' => null)), $asker('model:3', array('requests' => array()))), 'an assistant from outside, one that is gone, a job without a request');
 	pg_assert_same(array('alone_waits', 'unasked', 'alone_waits', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => site_keeper_news_alone_test_config(array(1))), array(), array('asker' => array('requests' => array()) + $site))));
 
-	$asker('model:3', array('left' => WS_KEEPER_RESEARCH_CHECK_COST - 1));
+	$asker('model:3', array('left' => WS_KEEPER_NEWS_CHECK_COST - 1));
 	pg_assert_true(!isset(\PgKeeperNewsAloneTest\S::$asker['sql']), 'without room no row is looked for or written');
 }
 
@@ -493,6 +493,27 @@ function test_site_keeper_news_alone_keeps_no_text_longer_than_the_facts()
 	foreach (array('api_assist_jobs.php', 'assist_api.php') as $file) {
 		pg_assert_same(false, strpos((string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), 'read_alone'), $file);
 	}
+}
+
+// The question is the first check's own, so its answer says of each sentence
+// which text it speaks of, and that counts here as it does there.
+function test_site_keeper_news_alone_the_texts_of_an_answer_count()
+{
+	$fact = site_keeper_news_alone_test_fact(1);
+	$config = array('read_facts' => array($fact), 'read_alone' => ws_keeper_news_alone_entry($fact['url'], array($fact + array('shown' => array('Notes 1 follow.', 'Pier 1 opens at 1.'))), ''));
+	$said = function ($texts) use ($config) {
+		return site_keeper_news_alone_test_run(array(7 => $config), array(), array('ask' => function ($messages) use ($texts) {
+			$answer = json_decode(site_keeper_check_says($messages)['text'], true);
+			$answer['texts'] = $texts;
+
+			return array('ok' => true, 'text' => json_encode($answer));
+		}))['why'];
+	};
+
+	pg_assert_same('', $said(array('1' => 'none', '2' => 'none')));
+	pg_assert_same('sources', $said(array('1' => 'none', '2' => 'about')), 'the sentence of the fact');
+	pg_assert_same('second', $said(array('1' => 'mine', '2' => 'none')), 'an order, whatever letter was given');
+	pg_assert_same('sources', $said(array()), 'an answer without them counts as none');
 }
 
 // Which entries the reading marks: those a question of several alone judged.
