@@ -21,7 +21,7 @@ module: preorder, units_left, pack_parcels
 
 ## What was left?
 - #24160: goods that come in early for sets give back places of the limit; needs a decision.
-- Parts of a set fetched at a pickup place cannot be recorded. The buyer's own cancel is closed by then: [[customer-cancel-parcel-closed]].
+- #24161: parts of a set fetched at a pickup place cannot be recorded, and the buyer may still cancel the whole order; needs a decision.
 - A set is sold out while one of its parts has stock but takes no back orders ([[product-bundles-backorder]]): the maker ticks Backorder on that part too.
 - `GET /orders/{id}` names no pre-order day of a line, so an assistant that reads an order cannot say when it ships.
 - Nothing merges two ERP accounts; an order of a merged guest contact is not the account's.
