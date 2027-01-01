@@ -530,3 +530,54 @@ function test_erp_average_without_parts_stays_between_the_known_costs()
 	pg_assert_same(null, erp_stock_average_replayed(256755245, 9.0, $purchase, $later, 24.35, false), 'the count holds less than was bought');
 	pg_assert_same(100, erp_stock_average_without_parts(100, 0.0, 24.35, 2192, 90, array(), false), 'nothing on hand');
 }
+
+// A product that follows a supplier's feed (8 at the default location) and
+// has goods of the shop's own elsewhere: the average after each step.
+function erp_purchase_undone_own_units($rows, $steps, $locations = array(1 => array('is_default' => 1), 2 => array(), 3 => array('closed_to_sale' => 1)))
+{
+	$setup = array(array('sql', 'INSERT INTO supplier_feed_items (product_id) VALUES (1)'));
+
+	foreach ($rows as $location => $units) {
+		$setup[] = array('sql', 'INSERT INTO product_stock VALUES (1, ' . $location . ', ' . $units . ')');
+	}
+
+	$out = erp_purchase_undone_steps(array_merge($setup, $steps), array('locations' => $locations, 'products' => array(1 => array('stock' => 8 + ($rows[2] ?? 0)))));
+
+	return array_map(function ($products) {
+		return $products[1][0];
+	}, array_slice($out, count($setup)));
+}
+
+function test_erp_purchase_average_counts_the_own_units_of_a_feeds_product()
+{
+	$opening = erp_purchase_undone_opening(33000);
+	$buy = array('buy', 1, array(10 => array(1, 1, 40000)));
+
+	// 3 at 330 came in without a document; one more is bought at 400.
+	pg_assert_same(array(33000, 34750), erp_purchase_undone_own_units(array(1 => 8, 2 => 3), array($opening, $buy)), '(3 x 330 + 400) / 4');
+	pg_assert_same(139000, erp_stock_worth(array('inventory' => 1, 'inventory_quantity' => 12, 'avg_cost' => 34750, 'supplier_held' => true, 'own_quantity' => 4))['total'], 'the four are worth 1,390');
+	pg_assert_same(array(33000, 34750, 33000), erp_purchase_undone_own_units(array(1 => 8, 2 => 3), array($opening, $buy, array('cancel', 1))), 'and the purchase cancelled');
+	pg_assert_same(array(33000, 34750), erp_purchase_undone_own_units(array(1 => 8, 2 => 1, 3 => 2), array($opening, $buy)), 'those at a closed location are the shop\'s too');
+
+	// Bought by a document and put at the other location: once, not twice.
+	pg_assert_same(array(33000, 34750), erp_purchase_undone_own_units(array(1 => 8, 2 => 3), array(
+		array('buy', 1, array(10 => array(1, 3, 99000))),
+		array('buy', 2, array(20 => array(1, 1, 40000))),
+	)));
+
+	// More by the documents than lies elsewhere.
+	pg_assert_same(array(33000, 34400), erp_purchase_undone_own_units(array(1 => 8, 2 => 3), array(
+		array('buy', 1, array(10 => array(1, 4, 132000))),
+		array('buy', 2, array(20 => array(1, 1, 40000))),
+	)));
+}
+
+// The feed's count never weighs: with one location or none only the documents do.
+function test_erp_purchase_average_of_a_feeds_product_with_one_location_or_none()
+{
+	foreach (array(array(), array(1 => array('is_default' => 1))) as $locations) {
+		pg_assert_same(array(33000, 40000), erp_purchase_undone_own_units($locations ? array(1 => 8) : array(), array(
+			erp_purchase_undone_opening(33000), array('buy', 1, array(10 => array(1, 1, 40000))),
+		), $locations));
+	}
+}

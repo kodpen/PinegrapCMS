@@ -103,7 +103,7 @@ function test_erp_whole_unit_reports_stock_value()
 
 function test_erp_whole_unit_reports_dashboard_stock_value()
 {
-	$row = array('stock_value' => '1234567', 'supplier_value' => '0');
+	$row = array('stock_value' => '1234567');
 	$summary = pg_dashboard_stock_summary_from_row($row, array('pieces' => 2, 'value' => 2050), 100);
 
 	pg_assert_same(array(1236600, 2100), array($summary['value'], $summary['closed_value']));

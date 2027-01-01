@@ -23,7 +23,7 @@ description: Decisions made, product part 373 (2026-12-25, architect): a return 
 ## Is a supplier feed's stock the shop's in the books? (architect, 2026-12-25, #20731)
 - No, as far as it is the supplier's. Architect (2027-01-01, #24294): while a product follows a feed's item that writes its count, only the units at the default stock location are the supplier's and worth nothing; those at every other location are the shop's own. Without locations, or with one, that is the whole count. The stock value screen and the accountant's package say how many products have such units and open their list.
 - One function answers how many units are the supplier's; every reader of a count as the shop's goods asks it (`erp/erp-stock-supplier-own-units.md`).
-- The average cost is taken over what was bought and is unsold by the documents (bought less sold, never below 0), never over the feed's count. Averages stored too low are not rewritten: the next purchase sets them anew.
+- The average cost is taken over what was bought and is unsold by the documents (never below 0) or, architect (2027-01-01), over the units at the other locations when they are more; never over the feed's count. Averages stored too low are not rewritten: the next purchase sets them anew.
 - When the product no longer follows a feed, its whole count is the shop's again.
 
 ## Which address does a quote or a purchase order go to? (architect, 2026-12-25, #20699)

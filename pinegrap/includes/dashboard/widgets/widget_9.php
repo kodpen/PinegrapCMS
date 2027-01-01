@@ -622,10 +622,9 @@ function pg_dashboard_stock_summary()
 
     return pg_dashboard_stock_summary_from_row(db_item(
         "SELECT
-            COALESCE(SUM(CASE WHEN " . pg_stock_supplier_held_where() . " AND " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS supplier_value,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * " . pg_stock_own_units_sql() . " ELSE 0 END), 0) AS stock_value,
             COALESCE(SUM(CASE WHEN " . pg_product_out_of_stock_where() . " THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
@@ -634,8 +633,7 @@ function pg_dashboard_stock_summary()
 
 /**
  * The stock summary's row as integers; a failed query reads as zero. The
- * value is in minor units, rounded rather than cut, and leaves out what the
- * suppliers hold. Pure.
+ * value is in minor units, rounded rather than cut. Pure.
  *
  * @param array|false|null $row
  * @param array            $closed pg_stock_closed_sum()
@@ -654,7 +652,7 @@ function pg_dashboard_stock_summary_from_row($row, array $closed = array(), $ste
     return array(
         'products' => (int) ($row['product_count'] ?? 0),
         'pieces'   => (int) ($row['quantity_total'] ?? 0),
-        'value'    => pg_round_to_step((int) round((float) ($row['stock_value'] ?? 0) - (float) ($row['supplier_value'] ?? 0)) + $closed_value, $step),
+        'value'    => pg_round_to_step((int) round((float) ($row['stock_value'] ?? 0)) + $closed_value, $step),
         'out'      => (int) ($row['out_of_stock_count'] ?? 0),
         'closed_pieces' => (int) ($closed['pieces'] ?? 0),
         'closed_value'  => pg_round_to_step($closed_value, $step),

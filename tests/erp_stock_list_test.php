@@ -51,7 +51,7 @@ function erp_stock_list_test_products()
 		7 => array(1, 4, 8888, 1, 0, false),
 		8 => array(1, 1, 50, 0, 1, false),
 		9 => array(1, 90, null, 0, 0, false),
-		10 => array(1, 6, 4321, 0, 3, true),
+		10 => array(1, 6, 4330, 0, 3, true),
 		// Costs of 0.0085, 0.004 and 33.3333, and a fine one out of date.
 		11 => array(1, 10000, 1, 0, 9, false, 8500),
 		12 => array(1, 1000, 0, 0, 1, false, 4000),
@@ -115,6 +115,11 @@ function erp_stock_list_test_held()
 	return 'EXISTS (SELECT 1 FROM held WHERE held.product_id = c.product_id)';
 }
 
+function erp_stock_list_test_own()
+{
+	return '(CASE WHEN ' . erp_stock_list_test_held() . ' THEN 0 ELSE p.inventory_quantity END)';
+}
+
 function erp_stock_list_test_closed_from()
 {
 	return pg_stock_closed_from_sql(array(array('id' => 1, 'enabled' => 1, 'closed_to_sale' => 0), array('id' => 3, 'enabled' => 1, 'closed_to_sale' => 1)));
@@ -153,7 +158,7 @@ function test_erp_stock_list_value_is_the_sum_of_every_product_to_the_cent()
 			$shut += $worth['closed'];
 		}
 
-		$row = $db->query(pg_erp_stock_list_figures_sql(pg_erp_stock_list_tables(true), erp_stock_list_test_average(), erp_stock_list_test_held(), $closed_from))->fetch(PDO::FETCH_ASSOC);
+		$row = $db->query(pg_erp_stock_list_figures_sql(pg_erp_stock_list_tables(true), erp_stock_list_test_average(), erp_stock_list_test_held(), erp_stock_list_test_own(), $closed_from))->fetch(PDO::FETCH_ASSOC);
 
 		pg_assert_same(count($rows), (int) $row['products'], 'a product without a cost and a bundle are not counted');
 		pg_assert_same(2, (int) $row['supplier']);
@@ -173,7 +178,7 @@ function test_erp_stock_list_row_values_are_whole_and_the_total_is_of_the_exact_
 	$closed = pg_stock_closed_units_sql(erp_stock_list_test_closed_from(), 'c.product_id');
 
 	foreach (array(1, 100) as $unit) {
-		$sql = pg_erp_stock_list_worth_sql(erp_stock_list_test_average(), erp_stock_list_test_held(), $closed, $unit);
+		$sql = pg_erp_stock_list_worth_sql(erp_stock_list_test_average(), erp_stock_list_test_own(), $closed, $unit);
 		$tables = pg_erp_stock_list_tables(true);
 		$answer = $db->query('SELECT c.product_id, ' . $sql['total'] . ' AS total, ' . $sql['closed'] . ' AS closed, ' . $sql['sale'] . ' AS sale, ' . $sql['closed_units'] . ' AS units FROM ' . $tables['from'] . ' WHERE ' . $tables['where']);
 		$seen = 0;
@@ -205,7 +210,7 @@ function test_erp_stock_list_row_values_are_whole_and_the_total_is_of_the_exact_
 
 function test_erp_stock_list_columns()
 {
-	$worth = pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1);
+	$worth = pg_erp_stock_list_worth_sql('c.avg_cost', 'p.inventory_quantity', '0', 1);
 
 	pg_assert_same(array('product', 'stock', 'avg_cost', 'last_cost', 'value'), array_keys(pg_erp_stock_list_columns($worth, erp_stock_list_test_costs(), false)));
 
@@ -236,7 +241,7 @@ function test_erp_stock_list_rows()
 
 	$cells = pg_erp_stock_list_rows(array(array('supplier_held' => true) + $row), true, 1)[0]['cells'];
 	pg_assert_contains(lang('At the supplier'), $cells['stock']['html']);
-	pg_assert_same('0', $cells['value']['attributes']['data-pg-sort-value'], 'a supplier\'s goods are worth nothing here');
+	pg_assert_same((string) (333 * 2), $cells['value']['attributes']['data-pg-sort-value'], 'a supplier\'s goods are worth nothing here, the ones closed to sale are the shop\'s');
 
 	$cells = pg_erp_stock_list_rows(array(array('inventory' => '0', 'product_name' => ' ') + $row), true, 1)[0]['cells'];
 	pg_assert_contains(lang('Stock not tracked'), $cells['stock']['html']);
@@ -245,7 +250,7 @@ function test_erp_stock_list_rows()
 
 function test_erp_stock_list_search_finds_what_the_cells_show()
 {
-	$search = pg_erp_stock_list_search(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), erp_stock_list_test_costs(), false, '(0 = 1)', array('symbol' => '$', 'suffix' => ''), array('decimal' => ',', 'thousands' => '.'));
+	$search = pg_erp_stock_list_search(pg_erp_stock_list_worth_sql('c.avg_cost', 'p.inventory_quantity', '0', 1), erp_stock_list_test_costs(), false, '(0 = 1)', array('symbol' => '$', 'suffix' => ''), array('decimal' => ',', 'thousands' => '.'));
 	$where = function ($word) use ($search) {
 		$where = pg_list_search_where(array($word), $search['columns'], $search['labels'], '');
 

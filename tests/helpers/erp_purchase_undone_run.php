@@ -49,6 +49,8 @@ foreach (array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER, quantity REAL, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0, order_id INTEGER DEFAULT 0',
     'erp_invoice_item_components' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, quantity INTEGER',
     'erp_make_items' => 'id INTEGER PRIMARY KEY, make_id INTEGER, product_id INTEGER, direction, quantity REAL',
+    'stock_locations' => 'id INTEGER PRIMARY KEY, name DEFAULT \'L\', address DEFAULT \'\', enabled INTEGER DEFAULT 1, is_default INTEGER DEFAULT 0, sort_order INTEGER DEFAULT 0, closed_to_sale INTEGER DEFAULT 0',
+    'product_stock' => 'product_id INTEGER, location_id INTEGER, quantity INTEGER',
     'supplier_feed_items' => 'product_id INTEGER, active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0',
     'orders' => 'id INTEGER PRIMARY KEY, status DEFAULT \'complete\', order_date INTEGER DEFAULT 0',
     'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER DEFAULT 0',
@@ -135,10 +137,20 @@ function pg_schema_has($table, $column = '')
 }
 function pg_bundles_ready() { return true; }
 function pg_bundle_items() { return array(); }
-function pg_stock_has_locations() { return false; }
 function pg_order_item_active_sql() { return ''; }
 function pg_returns_ready() { return false; }
 function erp_document_in_base($invoice) { return ($invoice['currency'] === 'TRY'); }
+
+if (empty($shop['locations'])) {
+    function pg_stock_has_locations() { return false; }
+} else {
+    // location id => what its row says beside the id.
+    foreach ($shop['locations'] as $id => $row) {
+        $pdo->exec('INSERT INTO stock_locations (id, is_default, closed_to_sale) VALUES (' . (int) $id . ', ' . (int) ($row['is_default'] ?? 0) . ', ' . (int) ($row['closed_to_sale'] ?? 0) . ')');
+    }
+
+    require PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php';
+}
 
 require PG_FUNCTIONS_DIR . '/includes/erp/money.php';
 

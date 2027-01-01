@@ -10,7 +10,7 @@ module: erp_stock_list
 - `erp_stock_costed_products()` still reads all of them, for the accountant's pack.
 
 ## Where does the total value come from?
-- `pg_erp_stock_list_figures()`: one query over every costed product, whatever the list shows, has read or is searched for. The number of products, the units closed to sale and the products a supplier counts come from the same query.
+- `pg_erp_stock_list_figures()`: one query over every costed product, whatever the list shows, has read or is searched for. The number of products, the units closed to sale and the products with units at a supplier come from the same query.
 - A cost can be finer than a hundredth: each product's units are multiplied and rounded to the hundredth once (`erp_stock_worth()`), those amounts are added up and the sum is made whole once (`erp_stock_worth_whole()`). Adding the rows' own whole amounts gives another total in a currency without decimals.
 - `pg_erp_stock_list_worth_sql()` is the SQL twin of `erp_stock_worth()`; change both together. It takes the cost from `pg_stock_cost_sql()`, the rows read both columns (`pg_stock_cost_columns()`) and write it with `erp_stock_cost_text()`. The test compares them product by product.
 

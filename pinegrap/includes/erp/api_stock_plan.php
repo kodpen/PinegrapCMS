@@ -79,7 +79,7 @@ function erp_api_stock_plan_present($row, array $ctx)
     $stock = (int) $row['inventory_quantity'];
     $last_sale = erp_api_date((string) ($row['last_sale'] ?? ''));
     $cost = (($row['avg_cost'] ?? null) === null) ? null : pg_stock_cost_number($row['avg_cost']);
-    $dead = erp_stock_plan_dead(isset($ctx['supplier_held'][(int) $row['product_id']]) ? 0 : $stock, $last_sale, (string) $ctx['history_from'], (string) $ctx['today'], (int) $ctx['dead_days'], $cost,
+    $dead = erp_stock_plan_dead(pg_stock_own_units($ctx['supplier_held'], $row['product_id'], $stock), $last_sale, (string) $ctx['history_from'], (string) $ctx['today'], (int) $ctx['dead_days'], $cost,
         $ctx['records'][(int) $row['product_id']] ?? array());
     $supplier = (int) $row['supplier_id'];
 
