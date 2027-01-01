@@ -154,7 +154,6 @@ function test_outside_text_doors()
 {
 	foreach (array(
 		'includes/api/outbound/http.php' => 2,
-		'includes/fn/update.php' => 1,
 		'includes/api/outbound/webhook_receiver.php' => 1,
 		'includes/fn/carrier_webhook.php' => 1,
 		'includes/fn/mail_webhook.php' => 1,

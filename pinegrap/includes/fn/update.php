@@ -517,12 +517,6 @@ function pg_curl_run($method, $url, $options = array())
             list($result['headers'], $result['body']) = pg_curl_run_split($body, curl_getinfo($ch, CURLINFO_HEADER_SIZE));
         }
 
-        // A JSON answer with a letter cut in two is mended for its readers.
-        if (!$take) {
-            require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
-            $result['body'] = pg_outside_answer($result['body']);
-        }
-
         $result['content_length'] = (int) curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD);
         $result['content_type'] = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $result['ok'] = ($result['status'] >= 200 && $result['status'] < 300);

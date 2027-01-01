@@ -15,7 +15,7 @@ module: outside_text
 
 ## What was fixed?
 - Every form, address and cookie, and an uploaded file's name: `pg_request_fields_utf8()` in `init.php`, after a long form is completed and before the firewall. "Gül Şahin" in Windows-1254 was stored as "G?l ?ahin", and a form shown again had an empty box. A field whose name holds "pass" or "token" keeps its bytes. The external API, MCP and OAuth are left out: the API refuses such a field itself.
-- A service's answer (`api_http_request()`, `api_http_request_many()`, `pg_curl_run()`) and the webhooks of marketplaces, carriers, mail services, WhatsApp and the flows' web address. A WhatsApp message with one broken letter was answered 200 and lost. A signature is checked over the bytes as sent.
+- A service's answer (`api_http_request()`, `api_http_request_many()`) and the webhooks of marketplaces, carriers, mail services, WhatsApp and the flows' web address. A WhatsApp message with one broken letter was answered 200 and lost. A signature is checked over the bytes as sent.
 - A supplier's XML or JSON feed: one broken letter gave no record at all.
 - Content import (`import.php`): a WordPress export gave no article, a WooCommerce CSV in Windows-1254 lost its letters. The file is mended when it is kept.
 - Calendars read from an address (`ws_ical_vevents()`): mended after the folded lines are joined, as a line may end inside a letter.
@@ -29,6 +29,7 @@ module: outside_text
 - Shipment import (its own fallback), short links, the payment services' callbacks (signed over ASCII fields), `api.php` (only the site's own scripts post to it, always UTF-8), the webhook readers of carriers and mail services.
 
 ## What is left?
+- An answer read by `pg_curl_run()`: `includes/fn/update.php` is not touched before 2026.11.0 is out, as a load missed there leaves a site unable to update itself. The mend goes in after the release.
 - An XML or JSON supplier feed wholly in a code page that names no set is refused as broken, as before (`commerce/supplier-feed-character-set.md`).
 - An Evernote file with a broken letter is refused with its line; names inside a ZIP (`zip-import-hunt.md`); e-invoice XML, which is signed.
 
