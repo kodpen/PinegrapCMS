@@ -152,7 +152,7 @@ function test_sign_in_return_is_wired()
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
 	pg_assert_same(12, substr_count($page, 'pg_sign_in_refused_page($folder_id);'), 'ten sign-ins, two refusals');
-	pg_assert_contains('pg_order_access_refused_html(pg_order_access_sales($folder_id))', $page);
+	pg_assert_contains('pg_order_access_refused_html(pg_order_access_sales($folder_id), ', $page);
 }
 
 function test_order_view_told_block()

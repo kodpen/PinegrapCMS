@@ -15,6 +15,7 @@ module: return_exchange
 - The server checks again on sending (`pg_return_exchange_check()`): a variant that sold out meanwhile, one of another product, and a wish on a line with quantity 0 are refused. Two lines wishing one variant are added up against its stock.
 - The difference is the two variants' prices of today, public offers included, for one piece, in the order's currency; none is written when it cannot be priced.
 - While the shop charges agreed ERP prices, the customer's own are weighed too (`pg_return_exchange_agreed()`, #22974): a firm that pays 80.00 for every size was asked 10.00 more for an XL. The account is the one the order names, else a member's own; a guest's order stays at the shop's prices.
+- A contact group's price is an offer: where one of today names a group of the order's customer, both prices are those they see signed in (`pg_return_exchange_offers()`). Before, a group paying 20 % less was asked 5.00 for an XL 4.00 dearer.
 - An order from a marketplace shows no choice: the marketplace runs its exchanges.
 
 ## Why does a counter sale's return not ask?
@@ -33,7 +34,7 @@ module: return_exchange
 - The select is hidden until its row is chosen by one `:has()` rule printed once a form; no script. A browser without `:has()` shows the select at once.
 
 ## What does it cost?
-- On a sandbox a form with no variant to offer reads 1 (site) or 3 (staff) queries more; one with 27 lines of a product with variants 7 to 9 more, +5 to +21 ms and about 25 KB. The count does not grow with the lines (a test holds it). Returns and View Return read 3 more, only when a wish is shown (confirmed 1, 2026-12-25).
+- 7 to 9 queries a form with variants, whatever the number of lines.
 
 ## Which files?
 - `includes/fn/return_exchange.php`, loaded where it is used, never by `functions.php`. Test: `tests/return_exchange_test.php`.

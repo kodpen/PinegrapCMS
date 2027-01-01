@@ -360,7 +360,7 @@ function pg_withdrawal_timing_text(array $timing)
 function pg_withdrawal_lines_html(array $statement)
 {
     $ids = array_keys($statement['lines']);
-    $names = pg_withdrawal_line_names($ids);
+    $names = pg_withdrawal_line_names($ids, true);
     $ordered = $ids ? array_column((array) db_items("SELECT id, quantity FROM order_items WHERE id IN (" . implode(',', $ids) . ")"), 'quantity', 'id') : array();
     $refunded = pg_credit_points_lines_counted((int) $statement['order_id']);
     $rows = '';
@@ -411,7 +411,7 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
     $title = ($ship_to_id > 0)
         ? (($delivery['name'] !== '') ? lang(array('string' => 'Goods for {var:1}', 'vars' => array($delivery['name']))) : lang('Goods for an address'))
         : lang('Not sent to an address');
-    $names = pg_withdrawal_line_names(array_keys($delivery['stated']));
+    $names = pg_withdrawal_line_names(array_keys($delivery['stated']), true);
     $quantities = array_map(function ($line) { return $line['quantity']; }, $delivery['lines']);
     $list = '
                     <p class="mb-5">' . implode('<br>', array_map('h', pg_withdrawal_lines_text($quantities ? $quantities : $delivery['stated'], $names))) . '</p>';

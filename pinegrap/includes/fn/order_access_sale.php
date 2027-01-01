@@ -112,14 +112,66 @@ function pg_order_access_sales_html(array $sales)
 }
 
 /**
+ * What an account ordered that opens a private folder and is not open yet: a
+ * pre-order before its day, or an order whose payment has not arrived. Its
+ * buyer is not sent to buy it again. A file's refusal does not ask: the
+ * shop's modules this needs are not loaded there.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return array rows: name, opens (plain text), one for each product
+ */
+function pg_order_access_ordered($folder_id, $user_id)
+{
+    $folders = pg_order_access_folder_and_above($folder_id);
+
+    if (((int) $user_id <= 0) || ($folders === array()) || !defined('ECOMMERCE') || !ECOMMERCE) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
+    $rows = array_merge(pg_order_paid_access_bought_rows($user_id), pg_preorder_bought_rows($user_id, pg_preorder_today()));
+
+    return array_values(array_filter($rows, function ($row) use ($folders) {
+        return in_array((int) $row['folder'], array_map('intval', $folders), true);
+    }));
+}
+
+/**
+ * That sentence for the private page or file the account came for. Pure but
+ * for lang().
+ *
+ * @param array $ordered pg_order_access_ordered()
+ * @return string HTML, '' for none
+ */
+function pg_order_access_ordered_html(array $ordered)
+{
+    if ($ordered === array()) {
+        return '';
+    }
+
+    $names = array_map(function ($row) {
+        return h((string) pg_tr_data_text((string) $row['name'])) . ': ' . h((string) $row['opens']);
+    }, $ordered);
+
+    return h(lang('You have ordered this already, and it is not open yet.')) . ' ' . implode(', ', $names) . '.';
+}
+
+/**
  * What a signed-in visitor without access reads on a private page. Pure but
  * for lang().
  *
- * @param array $sales pg_order_access_sales()
+ * @param array $sales   pg_order_access_sales()
+ * @param array $ordered pg_order_access_ordered()
  * @return string HTML
  */
-function pg_order_access_refused_html(array $sales)
+function pg_order_access_refused_html(array $sales, array $ordered = array())
 {
+    if ($ordered !== array()) {
+        return pg_order_access_ordered_html($ordered);
+    }
+
     return ($sales !== array())
         ? h(lang('You need access to open this page.')) . ' ' . pg_order_access_sales_html($sales)
         : lang('You do not have access to view this page.');
@@ -143,11 +195,16 @@ function pg_order_access_sign_in_html(array $sales)
  * What the account page says to somebody who signed in from a private page
  * they have no access to. Pure but for lang().
  *
- * @param array $sales pg_order_access_sales()
+ * @param array $sales   pg_order_access_sales()
+ * @param array $ordered pg_order_access_ordered()
  * @return string HTML
  */
-function pg_order_access_came_for_html(array $sales)
+function pg_order_access_came_for_html(array $sales, array $ordered = array())
 {
+    if ($ordered !== array()) {
+        return pg_order_access_ordered_html($ordered);
+    }
+
     return h(lang('The page you came for needs access.')) . ' ' . pg_order_access_sales_html($sales);
 }
 
@@ -273,6 +330,22 @@ function pg_order_access_quantity_rows(array $lines)
 }
 
 /**
+ * One of those rows as a sentence, plain text. Pure but for lang() and the
+ * site's number format.
+ *
+ * @param array $row pg_order_access_quantity_rows() item
+ * @return string
+ */
+function pg_order_access_quantity_text(array $row)
+{
+    $vars = array(pg_tr_data_text($row['name']), pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+
+    return ($row['kind'] === 'membership')
+        ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))
+        : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars));
+}
+
+/**
  * Those rows as an alert of the cart and the checkout. Printed directly, as
  * pg_order_access_checkout_line() is. Pure but for lang() and the site's
  * number format.
@@ -289,11 +362,7 @@ function pg_order_access_quantity_html(array $rows)
     $lines = array();
 
     foreach ($rows as $row) {
-        $vars = array(pg_tr_data_text($row['name']), pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
-
-        $lines[] = '<div>' . h(($row['kind'] === 'membership')
-            ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))
-            : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars))) . '</div>';
+        $lines[] = '<div>' . h(pg_order_access_quantity_text($row)) . '</div>';
     }
 
     return '<div class="alert alert-info pg-order-access-quantity" role="status">' /* @pg-site-output */
@@ -301,19 +370,21 @@ function pg_order_access_quantity_html(array $rows)
 }
 
 /**
- * The alert for a cart.
+ * The cart's lines of more than one piece that give timed access or
+ * membership days, as pg_order_access_quantity_rows() takes them.
  *
  * @param int $order_id the cart's order
- * @return string HTML, '' for none
+ * @return array rows, each with the line's id
  */
-function pg_order_access_quantity_line($order_id)
+function pg_order_access_quantity_lines($order_id)
 {
     if ((int) $order_id <= 0) {
-        return '';
+        return array();
     }
 
     $lines = db_items(
         "SELECT
+            order_items.id,
             order_items.quantity,
             products.name,
             " . pg_order_line_title_sql() . " AS short_description,
@@ -329,7 +400,18 @@ function pg_order_access_quantity_line($order_id)
             AND ((products.private_days > 0) OR (products.membership_renewal > 0))" . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
-    return pg_order_access_quantity_html(pg_order_access_quantity_rows(is_array($lines) ? $lines : array()));
+    return is_array($lines) ? $lines : array();
+}
+
+/**
+ * The alert for a cart.
+ *
+ * @param int $order_id the cart's order
+ * @return string HTML, '' for none
+ */
+function pg_order_access_quantity_line($order_id)
+{
+    return pg_order_access_quantity_html(pg_order_access_quantity_rows(pg_order_access_quantity_lines($order_id)));
 }
 
 /**

@@ -2612,7 +2612,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
     }
 
     try {
-        $row = db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
+        $row = db_item(pg_subscription_with_skip_facts_sql($id));
         $first = $row ? pg_subscription_renewal_first_order($row) : null;
 
         if (!$first) {
@@ -2867,8 +2867,10 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
 function pg_subscription_row_for_event($id, $order_id)
 {
     $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
+            s.created_at, s.period, " . pg_subscription_skip_facts_sql() . ",
             COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
         FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         LEFT JOIN user AS u ON u.user_id = s.user_id
         LEFT JOIN products AS p ON p.id = s.product_id
         WHERE s.id = '" . e((int) $id) . "'");

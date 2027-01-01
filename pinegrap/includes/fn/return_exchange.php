@@ -262,9 +262,59 @@ function pg_return_exchange_agreed(array $rows, $order_id)
 }
 
 /**
+ * The offers on each product for an order's customer: everybody's, or where
+ * an offer of today names a contact group they are in, the ones they see
+ * signed in. Staff, the API and the buyer's own page ask alike, so neither the
+ * account nor the cart of whoever is at the screen counts. A guest is in no
+ * group.
+ *
+ * @param int $order_id
+ * @return array pg_market_visitor_offers()
+ */
+function pg_return_exchange_offers($order_id)
+{
+    $today = date('Y-m-d');
+    $buyer = pg_schema_has('offer_conditions') ? db_item(
+        "SELECT user.user_id AS id, user.user_contact AS contact_id
+        FROM orders
+        INNER JOIN user ON user.user_id = orders.user_id
+        INNER JOIN contacts_contact_groups_xref AS in_group ON in_group.contact_id = user.user_contact
+        INNER JOIN offer_conditions ON (offer_conditions.type = 'contact group') AND (offer_conditions.int_value = in_group.contact_group_id)
+        INNER JOIN offers ON offers.id = offer_conditions.offer_id
+        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.user_id > 0) AND (user.user_contact > 0)
+            AND (offers.status = 'enabled') AND (offers.start_date <= '" . $today . "') AND (offers.end_date >= '" . $today . "')
+        LIMIT 1") : null;
+
+    if (!is_array($buyer) || !$buyer) {
+        return pg_market_visitor_offers(false);
+    }
+
+    // The offers read last are kept for the page: its visitor gets theirs back.
+    $shown = pg_market_visitor_offers(true);
+    $before = pg_buyer();
+    $cart = $_SESSION['ecommerce'] ?? null;
+    unset($_SESSION['ecommerce']);
+    pg_buyer($buyer);
+
+    try {
+        get_discounted_product_prices(true);
+
+        return pg_market_visitor_offers(true);
+    } finally {
+        pg_buyer($before['named'] ? $before : false);
+        pg_market_visitor_offers(true, $shown);
+
+        if ($cart !== null) {
+            $_SESSION['ecommerce'] = $cart;
+        }
+    }
+}
+
+/**
  * What one piece of each product costs today on the order's terms: the
- * market's price and currency, the offers everybody gets, and the price the
- * order's customer has agreed (pg_return_exchange_agreed()).
+ * market's price and currency, the offers its customer gets
+ * (pg_return_exchange_offers()), and the price the order's customer has agreed
+ * (pg_return_exchange_agreed()).
  *
  * @param array $rows     product id => price, selection_type, gift_card
  * @param int   $order_id
@@ -280,7 +330,7 @@ function pg_return_exchange_prices(array $rows, $order_id)
     }
 
     $fixed = ($state !== null) ? pg_market_fixed_prices($state['market_id'], array_keys($rows)) : array();
-    $offers = pg_market_visitor_offers(false);
+    $offers = pg_return_exchange_offers($order_id);
     $agreed = pg_return_exchange_agreed($rows, $order_id);
     $prices = array();
 

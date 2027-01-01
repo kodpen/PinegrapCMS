@@ -49,4 +49,4 @@ description: Site keeper: the check of a followed source's facts before the run 
 - 5,500 tokens a question, four questions (22,000) an address: `ws_keeper_news_check_questions()` reckons them from the two values.
 
 Tests: `tests/site_keeper_news_check_test.php`.
-Related: docs/memory/workspace/site-keeper-news-read.md, docs/memory/workspace/site-keeper-research-writer.md
+Related: docs/memory/workspace/site-keeper-news-read.md, docs/memory/workspace/site-keeper-research-writer.md, docs/memory/workspace/site-keeper-news-alone.md

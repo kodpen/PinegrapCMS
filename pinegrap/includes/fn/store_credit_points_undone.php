@@ -30,9 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_credit_points_return_undone(array $order, $return_id)
 {
-    $user_id = (ECOMMERCE_REWARD_PROGRAM == true) ? pg_order_rights_user_id($order) : 0;
+    $user_id = (ECOMMERCE_REWARD_PROGRAM == true) ? pg_credit_points_account($order) : 0;
 
-    if (($user_id <= 0) || pg_credit_points_merged($order['id'])) {
+    if ($user_id <= 0) {
         return 0;
     }
 

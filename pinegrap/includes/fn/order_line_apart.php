@@ -46,6 +46,67 @@ function pg_order_line_apart_codes(array $ids)
 }
 
 /**
+ * What the buyer typed on the product's form, for the lines whose product
+ * stands on another line of the same order too: twelve shirts of one size,
+ * each with its own name. It is the buyer's text, so a caller shows it to who
+ * reads the order and keeps it in no card and no log.
+ *
+ * @param array $ids order_items ids
+ * @return array order line id => plain text; a line told without it, or with
+ *               nothing typed, is left out
+ */
+function pg_order_line_apart_texts(array $ids)
+{
+    $ids = array_filter(array_map('intval', $ids));
+    $alike = $ids ? array_column((array) db_items(
+        "SELECT order_items.id
+        FROM order_items
+        WHERE order_items.id IN (" . implode(',', $ids) . ")
+            AND EXISTS (SELECT 1
+                FROM order_items AS other
+                WHERE other.order_id = order_items.order_id
+                    AND other.id <> order_items.id
+                    AND other.product_name = order_items.product_name)
+        ORDER BY order_items.id"), 'id') : array();
+    $texts = array();
+
+    if (!$alike) {
+        return $texts;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_pieces.php');
+
+    foreach (pg_return_pieces_lines(array_map(function ($id) { return array('order_item_id' => (int) $id); }, $alike)) as $line) {
+        $text = implode(' / ', array_filter($line['texts'], 'strlen'));
+
+        if ($text !== '') {
+            $texts[(int) $line['order_item_id']] = (mb_strlen($text, 'UTF-8') > 80) ? mb_substr($text, 0, 79, 'UTF-8') . '…' : $text;
+        }
+    }
+
+    return $texts;
+}
+
+/**
+ * What stands behind a line's name for the buyer and for who works on the
+ * order: the code of pg_order_line_apart_codes() and the text of
+ * pg_order_line_apart_texts().
+ *
+ * @param array $ids order_items ids
+ * @return array order line id => plain text, for pg_order_line_apart_name()
+ */
+function pg_order_line_apart_told(array $ids)
+{
+    $told = pg_order_line_apart_codes($ids);
+
+    foreach (pg_order_line_apart_texts($ids) as $id => $text) {
+        $told[$id] = isset($told[$id]) ? $told[$id] . ', ' . $text : $text;
+    }
+
+    return $told;
+}
+
+/**
  * A line's name with its code behind it. The name comes in the reader's
  * language: a translation is found by the name alone. Pure.
  *

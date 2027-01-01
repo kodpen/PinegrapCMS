@@ -13,6 +13,9 @@ description: After words from outside, what a job writes or publishes for people
 ## Which changes?
 - Those of `ws_outside_texts_kinds()` (`job-outside-words-kinds.md`), on a site without content rules too. A file is in it (`content`, `picture`: what stands at its own address), every file, as whether visitors may open it is not asked. A price or a switch goes on; `page_publish` keeps its own rule.
 
+## What stands before a change of the Site keeper's that the switch opens?
+- Architect (2027-01-01): it goes with one yes of the second check, and that yes is not given the sources' quotes. Before it stand the reading's check of the sentences and, for news, the one question before it is applied (`site-keeper-news-alone.md`).
+
 ## Whom does it not reach?
 - Claude and an application agent (`ws_content_rules_job_unseen()`): what they read is not seen here, so their words for visitors always wait. An MCP agent, and a job with web search, count as words from outside and are let through by the switch.
 - A private read on a site with content rules (`content-rules-waits.md`) waits with the switch on too.

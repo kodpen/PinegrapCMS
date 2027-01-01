@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($result['result'] === 'done') {
-        $ends = ($action === 'cancel') && pg_subscription_cancelled_is_over(db_item("SELECT status, next_charge_at, retry_count FROM subscriptions WHERE id = '" . $subscription_id . "'"), time());
+        $ends = ($action === 'cancel') && pg_subscription_cancelled_is_over(db_item(pg_subscription_with_skip_facts_sql($subscription_id)), time());
         $notices = array(
             'pause'  => lang('The subscription was paused. Nothing is charged until it is resumed.'),
             'resume' => lang('The subscription was resumed. It is charged again from its next charge date.'),
