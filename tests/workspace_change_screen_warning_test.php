@@ -130,3 +130,60 @@ function test_screen_warning_what_starts_or_ends_at_once()
 	pg_assert_same('The link of this cart quote stops working. This cannot be undone.', $out['quote']);
 	pg_assert_same(array('', ''), array($out['pause'], $out['draft']));
 }
+
+// A deletion takes more than the record: the screens count it first.
+function test_screen_warning_deletion_names_what_goes_with_it()
+{
+	$got = _test_screen_warnings(array(
+		'CREATE TABLE products_zones_xref (product_id INT, zone_id INT)',
+		'INSERT INTO products_zones_xref VALUES (1, 1), (2, 1), (2, 2)',
+		'CREATE TABLE shipping_methods_zones_xref (shipping_method_id INT, zone_id INT)',
+		'INSERT INTO shipping_methods_zones_xref VALUES (5, 1)',
+		'CREATE TABLE products (id INTEGER PRIMARY KEY, shippable INT)',
+		'INSERT INTO products VALUES (1, 1), (2, 1)',
+		'CREATE TABLE products_attributes_xref (product_id INT, attribute_id INT, option_id INT)',
+		'INSERT INTO products_attributes_xref VALUES (1, 7, 70), (2, 7, 70), (2, 7, 71)',
+		'CREATE TABLE product_groups_attributes_xref (product_group_id INT, attribute_id INT)',
+	), array(
+		'zone'      => array('shipping_zone', 'delete', 1, array()),
+		'unused'    => array('shipping_zone', 'delete', 3, array()),
+		'attribute' => array('product_attribute', 'delete', 7, array()),
+	));
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	$gone = 'This deletes the record for good.';
+	pg_assert_contains('removed from 2 products and 1 shipping method. 1 product will have no other zone and cannot be shipped, and 1 shipping method will have no other zone', $out['zone']);
+	pg_assert_contains($gone, $out['zone']);
+	pg_assert_same(0, strpos($out['unused'], $gone), 'nothing beside it: ' . $out['unused']);
+	pg_assert_contains('removed from 2 products.', $out['attribute']);
+}
+
+// Offers are the shop's: their names stay with who may read them.
+function test_screen_warning_contact_group_names_offers_by_right()
+{
+	$delete = function ($reader) {
+		return array('contact_group', 'delete', 50, array(), 'pending', true, $reader + array('id' => 2, 'role' => 3, 'contacts' => true));
+	};
+	$got = _test_screen_warnings(array(
+		'CREATE TABLE offers (id INTEGER PRIMARY KEY, code TEXT)',
+		"INSERT INTO offers VALUES (4, 'SPRING10')",
+		'CREATE TABLE offer_conditions (offer_id INT, type TEXT, int_value INT)',
+		"INSERT INTO offer_conditions VALUES (4, 'contact group', 50)",
+	), array('shop' => $delete(array('ecommerce' => true)), 'other' => $delete(array('ecommerce' => false)), 'shared' => $delete(array('ecommerce' => true, 'read_by_others' => true))),
+		'$GLOBALS["has"][] = "offer_conditions";');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	$nameless = 'Offers apply to this contact group, and will apply to nobody once it is deleted.';
+	pg_assert_contains('once this contact group is deleted: SPRING10.', $out['shop']);
+	pg_assert_contains($nameless, $out['other']);
+	pg_assert_contains($nameless, $out['shared']);
+	pg_assert_false(strpos($out['other'] . $out['shared'], 'SPRING10'));
+}

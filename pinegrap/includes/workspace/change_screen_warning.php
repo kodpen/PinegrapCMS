@@ -40,6 +40,10 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
         return '';
     }
 
+    if ($action === 'delete') {
+        return ws_change_delete_takes($viewer, $type, $id);
+    }
+
     if ($action !== 'update') {
         return '';
     }
@@ -117,4 +121,71 @@ function ws_change_flow_run_asks($flow)
     $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
 
     return $version ? lang(array('string' => 'Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 'vars' => array((string) $flow['name'], (int) $version['n']))) : '';
+}
+
+/**
+ * What goes with a deleted record or stops for want of it, as the question of
+ * its own screen counts it; '' where nothing does.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_change_delete_takes($viewer, $type, $id)
+{
+    $forms = PG_FUNCTIONS_DIR . '/includes/forms/';
+    $say = function ($sentences) {
+        return implode(' ', array_map('lang', $sentences));
+    };
+
+    switch ($type) {
+        case 'shipping_zone':
+            require_once($forms . 'zone_form.php');
+            $counts = pg_zone_form_delete_counts($id);
+
+            return array_filter($counts) ? $say(pg_zone_form_delete_confirm(...$counts)) : '';
+
+        case 'shipping_method':
+            require_once($forms . 'shipping_method_form.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+            $counts = pg_shipping_method_form_delete_counts($id);
+
+            return trim((array_filter($counts) ? $say(pg_shipping_method_form_delete_confirm(...$counts)) : '')
+                . ' ' . pg_zone_left_text(pg_zone_left_names(pg_zone_unserved(), pg_zone_unserved($id))));
+
+        case 'country':
+            require_once($forms . 'country_form.php');
+            require_once($forms . 'zone_form.php');
+
+            return $say(pg_country_form_delete_confirm(...pg_zone_form_member_delete_counts('country', $id)));
+
+        case 'state':
+            require_once($forms . 'state_form.php');
+            require_once($forms . 'zone_form.php');
+            $country = (int) db_value("SELECT country_id FROM states WHERE id = '" . (int) $id . "'");
+            $addresses = (int) pg_state_form_delete_counts($id)[0];
+            $sentences = pg_state_form_delete_confirm($addresses, pg_store_state_zone_effect($id, $country), pg_store_country_name($country));
+
+            return (($addresses > 0) || (count($sentences) > 1)) ? $say($sentences) : '';
+
+        case 'product_attribute':
+            require_once($forms . 'product_attribute_form.php');
+            $counts = pg_product_attribute_form_delete_counts($id);
+
+            return array_filter($counts) ? $say(pg_product_attribute_form_delete_confirm(...$counts)) : '';
+
+        case 'contact_group':
+            $offers = pg_contact_group_offer_names($id);
+
+            if (!$offers) {
+                return '';
+            }
+
+            // The offers are the shop's, the group is not.
+            return ws_change_warning_names($viewer, 'offer', 0) ? $say(pg_contact_group_delete_offer_sentences($offers))
+                : lang('Offers apply to this contact group, and will apply to nobody once it is deleted.');
+    }
+
+    return '';
 }
