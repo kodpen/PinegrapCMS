@@ -187,7 +187,8 @@
 - api-oauth-codes-forget-user.md: Ending all of a person's devices (password change or reset, sign out everywhere, a blocked or deleted account) also removes their OAuth codes not yet exchanged
 - api-oauth-consent-log-in-as.md: The OAuth consent screen refuses a connection while an operator is signed in as another person through "Log in as" (bug hunt 2026-12-10), as device pairing does
 - api-oauth-consent-not-held.md: OAuth consent screen: the one line that names the permissions this site's sign-in application (Application Access) does not hold, what is named and what is not, and who gets the link
-- api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand [decision: decisions-made-product-202.md]
+- api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All, Change records too; #1716, #10709): what each ticks, and the one that ticks record writes [decision: here]
+- api-oauth-consent-writes-preset.md: OAuth consent screen preset "Change records too": All and the record writes, which writes it leaves to the person and why, the list and the warning on the screen [decision: decisions-made-product-202.md, decisions-made-product-85.md]
 - api-oauth-server.md: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4.10): api_devices tokens, the oauth app, scopes, resources, error format, CIMD clients, switching clients off, ending connections [decision: decisions-made-product-35.md]
 - api-offers-create.md: POST /offers and POST /offers/{id}/duplicate through the offer editor's validate and save: body shape, refusals before the editor, key code 409, offer.* events
 - api-offers-hunt.md: Bug hunt of the External API offer read and update (2026-12-05): what was fixed, what read clean, what became an issue

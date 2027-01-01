@@ -32,7 +32,7 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 - `api-file-*`: 6 files.
 - `api-form-*`: 9 files.
 - `api-mcp-*`: 6 files.
-- `api-oauth-*`: 6 files.
+- `api-oauth-*`: 7 files.
 - `api-openapi-*`: 6 files.
 - `api-order-*`: 9 files.
 - `api-store-*`: 7 files.
