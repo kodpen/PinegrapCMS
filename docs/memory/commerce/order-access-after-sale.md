@@ -17,6 +17,7 @@ module: order_access_account
 - A private folder's page: `pg_order_access_ended_message()`, the day it ended and a link to where it is bought again (`pg_order_access_last_order()`); ordered again already, it says when that opens and has no link ([[order-access-sale]]).
 - That link is the last order that sold it, "See order #…, where you can buy it again", only where the order page has a reorder link: the classic page, or a designed one whose order widget places `__reorder_url`. The shipped designs do not, so there it is "Buy it again" to the page of the newest bought product still on sale; no such product, no detail page or the shop off: no link (#19396).
 - A members' page: `pg_membership_page_ended_message()` (`membership-one-year-hunt.md`) with the same link after the account page's. The link (`pg_order_access_order_link_html()`) carries the class `pg-error-link`: a designed error page drops every other link (`designer/error-page-widget.md`).
+- Membership days ended, ordered again and not paid: "You have ordered this already, and it is not open yet." in place of the link, on a members' page, its file and My Account's note (`pg_membership_again()`).
 - A private file says the same (`bought-access-shown.md`).
 
 ## Where does the buyer see the last day?
