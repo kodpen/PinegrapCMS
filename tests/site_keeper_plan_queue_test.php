@@ -176,7 +176,6 @@ function stands() {
 PHP;
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", true); define("WS_KEEPER_PERMISSION_VERSION", 1);
 		require ' . var_export(__DIR__ . '/helpers/sqlite.php', true) . '; require ' . var_export(__DIR__ . '/helpers/function_text.php', true) . ';
-		class_alias("PDO", "Question\\PDO");
 		eval(' . var_export($world, true) . ');
 		pg_test_functions_define(array("includes/workspace/site_keeper_plan_queue.php" => array("ws_keeper_question_write", "ws_keeper_question_close"),
 			"includes/workspace/site_keeper_permission.php" => array("ws_keeper_propose", "ws_keeper_permission_write")), "Question", function ($code) { return preg_replace("~require_once\([^;]*\);~", "", $code); });
