@@ -586,7 +586,8 @@ function pg_contact_merge_audit_before($keep_id, $merged_ids)
  *
  * @param int   $keep_id
  * @param array $before  pg_contact_merge_audit_before(), and orders:
- *                       pg_contact_merge_orders()
+ *                       pg_contact_merge_orders(), cancelled:
+ *                       pg_contact_merge_cancelled_orders()
  * @return void
  */
 function pg_contact_merge_audit($keep_id, array $before)
@@ -598,6 +599,7 @@ function pg_contact_merge_audit($keep_id, array $before)
     if ($after) {
         $after['merged_ids'] = implode(',', array_keys($before['merged']));
         $after += empty($before['orders']) ? array() : array('merged_orders' => $before['orders']);
+        $after += empty($before['cancelled']) ? array() : array('cancelled_orders' => $before['cancelled']);
         pg_audit('merge', 'contact', (int) $keep_id, $before['keep'], $after, pg_audit_label_of('contacts', $after));
     }
 }
@@ -1667,6 +1669,7 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $audit_before['orders'] = pg_contact_merge_orders($merged_ids);
+    $audit_before['cancelled'] = pg_contact_merge_cancelled_orders(array_merge(array((int) $keep_id), $merged_ids), $audit_before['orders'] ? count(array_merge(...array_values($audit_before['orders']))) : 0);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
     pg_contact_merge_keep_sms_answer($keep_id, $merged_ids, $changed);

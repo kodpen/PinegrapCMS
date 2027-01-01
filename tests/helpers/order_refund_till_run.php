@@ -95,6 +95,7 @@ function pg_payment_refund_driver($order) { return ERP_ENABLED ? '' : (string) (
 function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_payment_refund_locks_take($names, $wait) { return true; }
 function pg_payment_refund_locks_release($names) {}
+function pg_order_rights_lock($order_id) { return function () {}; }
 function pg_order_refund_moved_error($was, $order) { return ''; }
 function pg_order_refunded_add_expr($cents) { return 'refunded_amount + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'id = id'; }

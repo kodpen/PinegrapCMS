@@ -11,7 +11,7 @@ module: order_rights_waiting
 ## How is it taken once?
 - A unit counts as given back for its access once its refund is booked (`pg_order_rights_lines_counted()`). The cancel, its box, a restore and the days of the buyer's other orders read that count. The close of a refund takes no access on a cancelled order.
 - An order that stands keeps the access of such units until the refund is booked.
-- A cancel and a return's refund at the same moment take these steps one after the other, under `pg_order_rights_lock()`. It is taken inside the order's cancel lock or its refund locks, never the other way round, and is not held while the payment service is asked.
+- A cancel and a return's refund at the same moment take these steps one after the other, under `pg_order_rights_lock()`. So do a cancel and a refund by lines, whose points are taken in the same turn (`pg_order_refund_book()`). It is taken inside the order's cancel lock or its refund locks, never the other way round, and is not held while the payment service is asked.
 
 ## And what does Restore Order give?
 - What the restored order holds, once: everything when the refund did not go out, all but the refunded units when it did.
