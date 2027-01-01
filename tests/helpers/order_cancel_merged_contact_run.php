@@ -107,11 +107,12 @@ function pg_order_item_preorder_ready() { return true; }
 // mysqli asks the stand-in; the modules are all here, so none is loaded again.
 $code = '';
 
-foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'event_tickets', 'courses', 'courses_admin') as $module) {
+foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 	$code .= is_file($path) ? preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents($path))) . "\n" : '';
 }
 
+$code .= preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php')));
 $code = preg_replace('/^\s*require_once.*$/m', '', $code);
 // The stand-ins above, and what the merge does for personal data requests.
 foreach (array('pg_folder_right_write', 'pg_contact_left_behind', 'pg_audit_request_id', 'pg_credit_points_settings', 'pg_product_preorder_ready', 'pg_order_item_preorder_ready') as $name) {
