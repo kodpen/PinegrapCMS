@@ -19,7 +19,7 @@ module: order_billing
 - No panel screen and no API call binds a finished order to another account (read, 2027-01-01): `erp_account_id` is written at completion and by the invoice. So the card names no such road.
 
 ## What does the Workspace assistant read?
-- The step's `told`, the sentence without a name (`ws_change_order_now()`): a whole channel may read the answer.
+- The step's `told`, the sentence without a name (`ws_change_order_now()`), as for the tax number (`erp-order-tax-number-difference.md`).
 - The card asks whether the viewer may open the contact only when somebody is signed in: `pg_can_open_contact(null, …)` calls `validate_user()`, which ends a run without a session. Before, an assistant that read an order with a tax number difference stopped there without a word (sandbox, 2027-01-01).
 
 Tests: `tests/erp_auto_invoice_test.php`.

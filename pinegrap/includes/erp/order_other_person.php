@@ -116,11 +116,32 @@ function erp_order_other_person_text($other, $automatic = false)
 }
 
 /**
+ * The invoice step with a warning. A step that warns of something else
+ * already, or is blocked, keeps its own reason and has this one as a line.
+ * 'told' is the warning without a name or a value, for an answer others may
+ * read (ws_change_order_now()). Pure but for lang().
+ *
+ * @param array  $step
+ * @param string $text  What the order screen says, with the values
+ * @param string $key   The key of its sentence without them (erp_notice_key())
+ * @return array
+ */
+function erp_order_step_warned($step, $text, $key)
+{
+    if (($step['action'] === 'invoice') && empty($step['warn'])) {
+        $step['warn'] = true;
+        $step['reason'] = $text;
+        $step['told'] = erp_notice_text(erp_notice_key($key));
+    } else {
+        $step['facts'][] = array('text' => $text);
+    }
+
+    return $step;
+}
+
+/**
  * The invoice step of the documents card with that warning. The step stays
- * offered: issuing by hand is the operator's call. A step that warns of
- * something else already, or is blocked, keeps its own reason and has this
- * one as a line. 'told' is the reason without a name, for an answer a whole
- * channel may read (ws_change_order_now()). Pure but for lang().
+ * offered: issuing by hand is the operator's call. Pure but for lang().
  *
  * @param array $step       The invoice step of erp_order_flow_state()
  * @param array $other      erp_order_other_person()
@@ -136,14 +157,7 @@ function erp_order_other_person_step($step, $other, $automatic, $contact)
 
     $text = erp_order_other_person_text($other, $automatic);
 
-    if (($step['action'] === 'invoice') && empty($step['warn'])) {
-        $step['warn'] = true;
-        $step['reason'] = $text;
-        $step['told'] = erp_notice_text(erp_notice_key('other_person'));
-    } else {
-        $step['facts'][] = array('text' => $text);
-    }
-
+    $step = erp_order_step_warned($step, $text, 'other_person');
     $links = array();
 
     if ((int) $other['account_id'] > 0) {

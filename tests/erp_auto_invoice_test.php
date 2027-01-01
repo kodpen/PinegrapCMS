@@ -457,6 +457,26 @@ function test_erp_auto_invoice_other_person_texts()
 	}
 }
 
+// What a warned step tells an answer others may read: that there is a
+// difference, never a value. Both warnings of the invoice step go this way.
+function test_erp_auto_invoice_warning_told_without_values()
+{
+	$step = array('label' => 'Invoice', 'state' => 'ready', 'title' => '', 'facts' => array(), 'action' => 'invoice', 'reason' => 'As usual.', 'links' => array());
+	$difference = array('contact_tax_number' => '1234567808', 'account_tax_number' => '3130557669', 'account_title' => 'DSM Grup', 'own' => true);
+	$text = erp_order_tax_number_difference_text($difference);
+
+	$warned = erp_order_step_warned($step, $text, 'tax_number_differs');
+	pg_assert_same($text, $warned['reason'], 'the order screen shows the values');
+	pg_assert_same(erp_auto_invoice_tax_number_reason(), $warned['told']);
+
+	$blocked = erp_order_step_warned(array('action' => '') + $step, $text, 'tax_number_differs');
+	pg_assert_true(!isset($blocked['told']) && !isset($blocked['warn']));
+	pg_assert_same(array(array('text' => $text)), $blocked['facts']);
+
+	$flow = erp_auto_invoice_test_source('includes/erp/order_flow.php');
+	pg_assert_contains('erp_order_step_warned($step, $text, \'tax_number_differs\')', $flow);
+}
+
 // The step warns and is still offered; beside another warning, or where the
 // step is blocked, the sentence is a line of its own. No link stands twice.
 function test_erp_auto_invoice_card_warns_of_another_person()

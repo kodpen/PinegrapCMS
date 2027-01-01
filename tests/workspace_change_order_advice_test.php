@@ -56,7 +56,7 @@ function erp_order_flow_state($id) {
 	$order = array("id" => $id, "status" => $status, "tax" => $erp["tax"], "refunded_amount" => $erp["refunded"] ? 1000 : 0);
 	$row = erp_order_flow_invoice_row($order);
 	$steps = array("invoice" => $row ? array("label" => "Invoice", "state" => "done", "title" => "INV-90", "action" => "", "reason" => "")
-		: array("label" => "Invoice", "state" => "ready", "title" => "", "action" => "invoice", "reason" => $erp["warn"], "warn" => $erp["warn"] !== ""));
+		: array("label" => "Invoice", "state" => "ready", "title" => "", "action" => "invoice", "reason" => $erp["warn"], "warn" => $erp["warn"] !== "") + (isset($erp["told"]) ? array("told" => $erp["told"]) : array()));
 	if ($erp["provider"] !== "") {
 		$steps["edoc"] = array("label" => "e-Invoice", "state" => $erp["sent"] ? "done" : "later", "title" => "", "action" => "", "reason" => "");
 		$steps["ewaybill"] = array("label" => "e-Delivery Note", "state" => "unavailable", "title" => "", "action" => "", "reason" => "x");
@@ -135,6 +135,21 @@ $try(array("provider" => ""), array($cancel, $unbill)), $try(array("provider" =>
 	pg_assert_true(is_array($ran['out'][4]), 'the tax office has it, so it is returned: ' . json_encode($ran['out'][4]));
 	pg_assert_same('chain[1]: GIB has it.', $ran['out'][5]);
 	pg_assert_contains('can still be cancelled', $ran['out'][6], 'a return by itself says what to do');
+}
+
+// A warning with words of its own for others is told in those alone, also
+// beside the shop's own gap.
+function test_workspace_change_order_advice_tells_a_warning_without_values()
+{
+	$ran = workspace_change_order_advice_test_scene('return array(now(array("invoice" => "", "warn" => "The account ACME holds 1234567808.", "told" => "The two differ.")));');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$warning = $ran['out'][0]['documents']['invoice']['warning'] ?? '';
+	pg_assert_contains('The two differ.', $warning);
+	pg_assert_true((strpos($warning, 'ACME') === false) && (strpos($warning, '1234567808') === false), $warning);
 }
 
 function test_workspace_change_order_advice_names_the_shops_own_gap()

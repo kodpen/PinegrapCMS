@@ -309,6 +309,7 @@ function erp_order_flow_state($order_id)
         // operator's call. The contact is offered for editing only when the
         // number is its card's and the account is its own: an order's own
         // number does not follow the card.
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
         $difference = erp_order_tax_number_difference($order);
 
         // Read in the background (a Workspace assistant) there is no viewer,
@@ -321,12 +322,7 @@ function erp_order_flow_state($order_id)
             $text = erp_order_tax_number_difference_text($difference,
                 defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true));
 
-            if ($step['action'] === 'invoice') {
-                $step['warn'] = true;
-                $step['reason'] = $text;
-            } else {
-                $step['facts'][] = array('text' => $text);
-            }
+            $step = erp_order_step_warned($step, $text, 'tax_number_differs');
 
             $account_url = 'edit_erp_account.php?id=' . (int) $difference['account_id'];
 
@@ -347,7 +343,6 @@ function erp_order_flow_state($order_id)
 
         // Another person named on the order than on its customer's card holds
         // the automatic invoice too, and is said the same way.
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
         $other = erp_order_other_person($order);
         $step = erp_order_other_person_step($step, $other,
             defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true),
