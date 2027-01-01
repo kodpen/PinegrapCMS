@@ -21,5 +21,6 @@ description: Event fields that need a permission beside the event's own (the nam
 
 ## Do other events carry a person's name or address?
 - Read on 2027-01-01 over all 194 events (1,802 fields). Beside the events under `customers:read` and `users:read`, 14 do: `booking.*` (5), `queue.*` (4), `prototype.*` (3), `erp.account.created` and `erp.quote.signed`. Each goes with the permission whose GET gives the same value, so none needs a line.
+- Precedent, architect (2027-01-01): an event tells no more than the application's own call. Tried on a sandbox with that one read permission: 7 of the 14 events, all five groups, 14 fields, each the same as the GET's (confirmed 1, 2027-01-01).
 
 Related: docs/memory/api/api-webhook-event-scopes.md, docs/memory/api/api-customer-credit.md
