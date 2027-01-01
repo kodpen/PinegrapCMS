@@ -3901,7 +3901,8 @@ function api_schema() {
 			'handler' => 'api_gift_cards_list',
 			'returns' => array('list' => 'GiftCard'),
 			'summary' => 'Gift cards',
-			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, order_number (null unless the key also holds orders:read), from_name, recipient_email, message and delivery_date. order_number is the number people see; order_id is only for calls. code is the money itself: whoever holds it can spend the balance at checkout. A store credit card, which only its own customer can spend, gives code and code_display as the last four digits, the rest as *.',
+			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, order_number (null unless the key also holds orders:read), from_name, recipient_email, message and delivery_date. order_number is the number people see; order_id is only for calls. code is the money itself: whoever holds it can spend the balance at checkout. A store credit card gives only its last four digits.',
+			'details' => 'A store credit card is bound to a customer\'s account and only that customer can spend it: code and code_display show its last four digits, the rest as *.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'used', 'expired')),
 				array('name' => 'order_id',      'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the cards bought in this order.'),
