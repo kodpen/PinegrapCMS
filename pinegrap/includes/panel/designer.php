@@ -2491,6 +2491,8 @@ function pg_panel_layout_code($request, $action)
     // template from the starter the editor sends; nothing is written, the
     // editor puts the widget in the region's place.
     if ($sub === 'convert_type') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+
         $facts = pg_classic_type_facts(array((int) $page_id));
         $f = isset($facts[(int) $page_id]) ? $facts[(int) $page_id] : null;
         $code = $f ? pg_layout_type_code((int) $page_id, $f) : null;

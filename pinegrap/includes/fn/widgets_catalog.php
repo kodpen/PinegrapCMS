@@ -8741,8 +8741,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
          . _pg_qty_stepper_inline_js()
          . $_civ_classic_html
          . '</form>'
-         . $_civ_after
          . $_civ_notify_html
+         . $_civ_after
          // A classic layout's search and currency forms, which its
          // controls name (form="").
          . ($_civ_search_form !== '' ? '<form id="' . h($_civ_search_form) . '" action="' . h($_civ_catalog['url']) . '" method="get" class="d-none"></form>' : '')
