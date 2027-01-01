@@ -26,6 +26,6 @@ description: What reads a Workspace notification so its count on a channel or di
 - Staff open its line from the list's row or the bell, joining first; the bell no longer marks it read unseen (`workspace-notice-bell-join.md`).
 
 ## What is never read here?
-- A line the reader may no longer see: `ws_inbox_reach_lost()` reads it when the reach goes, else the bell; the cell checks nothing itself. A note the reader lost stays counted until read in the bell.
+- A line the reader may no longer see: `ws_inbox_reach_lost()` reads it when a channel's reach goes, `ws_inbox_task_reach_lost()` when a task's does, else the bell's Mark all as read; the cell checks nothing. A note the reader lost stays counted until read in the bell.
 
 Related: docs/memory/workspace/workspace-notice-places.md, docs/memory/ui/notifications-one-inbox.md, docs/memory/workspace/workspace-my-tasks-noticed.md

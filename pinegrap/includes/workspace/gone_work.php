@@ -227,7 +227,7 @@ function ws_gone_approvals_tell($user_id, $name, $quiet = false)
         ws_message_system($channel['id'], ws_gone_approval_line($name, $approval['title']));
 
         if ((int) $approval['created_by'] !== (int) $user_id) {
-            ws_notify((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $user_id, 'separate' => true, 'quiet' => $quiet));
+            ws_notify_reader((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $user_id, 'separate' => true, 'quiet' => $quiet));
         }
 
         $told++;

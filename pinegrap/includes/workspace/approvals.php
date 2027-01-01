@@ -1468,7 +1468,7 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
 
     foreach (array_unique($told) as $user_id) {
         if ($user_id !== (int) $actor_id) {
-            ws_notify($user_id, 'approval_decided', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $actor_id));
+            ws_notify_reader($user_id, 'approval_decided', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => (int) $actor_id));
         }
     }
 

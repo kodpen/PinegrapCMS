@@ -197,7 +197,7 @@ function ws_mail_send_missed($outbox_id, $ref, array $missed, array $got)
     ws_message_touch((int) $item['message_id']);
 
     if ($change['notify'] && ((int) $item['user_id'] > 0)) {
-        ws_notify((int) $item['user_id'], 'mail_unsent', array(
+        ws_notify_reader((int) $item['user_id'], 'mail_unsent', array(
             'channel_id' => (int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $item['message_id'] . "'"),
             'message_id' => (int) $item['message_id'],
             'actor_id'   => 0,

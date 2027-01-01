@@ -176,7 +176,7 @@ function test_notification_bell_delete_panel_actions()
 	$remove_all = substr($remove_all, 0, (int) strpos($remove_all, "\nfunction "));
 
 	pg_assert_contains('pg_notification_delete($ids);', $remove_all, 'Delete All passes the rows at once');
-	pg_assert_same(2, substr_count($source, "'notices' => pg_notification_notice_count(\$user['id'])"), 'both answers carry the count');
+	pg_assert_same(3, substr_count($source, "'notices' => pg_notification_notice_count(\$user['id'])"), 'a change of one row, Mark all as read and Delete All carry the count');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 

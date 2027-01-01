@@ -146,7 +146,10 @@ function ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, $
 
 /**
  * Somebody took the conversation or it was closed: its line is read for
- * everybody it went to, and a banner still queued is not sent.
+ * everybody it went to, and a banner still queued is not sent. Given on or
+ * closed, it is no longer in the hands of whoever held it either: "given to
+ * you" and "the customer wrote again" are read for everybody but the holder
+ * it has now.
  *
  * @param array $conversation ws_mail_conversations row
  * @param array $fields       what changed: assignee_id, status
@@ -154,11 +157,41 @@ function ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, $
  */
 function ws_mail_notice_settle($conversation, $fields)
 {
+    $closed = (string) ($fields['status'] ?? '') === 'closed';
+
+    if ($closed || array_key_exists('assignee_id', $fields)) {
+        ws_mail_notice_let_go((int) $conversation['id'], (int) $conversation['message_id'], $closed ? 0 : (int) $fields['assignee_id']);
+    }
+
     if (((int) ($fields['assignee_id'] ?? 0) <= 0) && ((string) ($fields['status'] ?? '') !== 'closed')) {
         return array();
     }
 
     return ws_inbox_settled(array('mail_unheld'), 'message_id', (int) $conversation['message_id'], ws_team_ids());
+}
+
+/**
+ * Reads the holder's lines of a conversation for everybody but one person.
+ *
+ * @param int $conversation_id
+ * @param int $card_id         the conversation's message
+ * @param int $holder          who keeps theirs, 0 for nobody
+ */
+function ws_mail_notice_let_go($conversation_id, $card_id, $holder)
+{
+    $people = array_diff(array_map('intval', ws_team_ids()), array((int) $holder));
+    ws_inbox_settled(array('mail_assigned'), 'message_id', $card_id, $people);
+
+    if (empty($people)) {
+        return;
+    }
+
+    // Each of these names the customer's own message.
+    foreach ((array) db_values("SELECT DISTINCT i.message_id FROM ws_inbox i
+        INNER JOIN ws_mail_items m ON m.message_id = i.message_id AND m.conversation_id = '" . (int) $conversation_id . "'
+        WHERE i.user_id IN (" . implode(',', $people) . ") AND i.read_at = 0 AND i.kind = 'mail_customer'") as $message_id) {
+        ws_inbox_settled(array('mail_customer'), 'message_id', (int) $message_id, $people);
+    }
 }
 
 /**

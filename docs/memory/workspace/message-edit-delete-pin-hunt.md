@@ -13,7 +13,7 @@ description: Bug hunt of a Workspace message's edit, delete and the channel's pi
 
 ## What read clean?
 - Who may: edit only one's own (`ws_message_is_own()`, an agent's application its own), delete one's own, staff (role under 3) anyone's person or guest message, a locked decision only staff; pin whoever may post, not in a discussion or an archived channel. No time limit on either.
-- An edit keeps highlights (`ws_highlights_remap()`), checklist ticks, refs, the link preview, the agents' hold (`agent-edit-hold.md`); tells only the newly mentioned; a saved unchanged text writes nothing.
+- An edit keeps highlights (`ws_highlights_remap()`), checklist ticks, refs, the link preview, the agents' hold (`agent-edit-hold.md`); tells only the newly mentioned, by person and not by tag (`ws_message_mentions_told()`, #24276); a saved unchanged text writes nothing.
 - The pin follows edits and deletes on other screens through the sync's JSON compare; a deleted pinned message shows no pin (`ws_channel_pinned_message()`); a new version of the conversation clears the pin (`eras.php`).
 - The API routes (`PATCH`/`DELETE messages/{id}`, `POST …/pin`, `…/pin/close`): dry runs, refusals, no line for what already is.
 - Screen at 1440 and 390 px, light and dark: pin bar with the longest unbroken word cut with "…", edited mark, system lines; no console error.
