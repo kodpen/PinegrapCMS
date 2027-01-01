@@ -20,7 +20,9 @@ module: supplier_feed_sync
 ## Which places go by the feed's own figures, so nothing about locations?
 - The choice between several feeds and the mass-drop brake: both weigh what the suppliers say. The brake counts a followed product at 0 as dropped even when goods elsewhere would keep it on sale: it guards against a broken list.
 - The product's "Supplier feed" card, the feeds list and the API's feed routes show no stock; a run's counts are the pull's.
-- The books: while a product follows a feed its whole count, the units at the other locations too, is left out of the stock value as the supplier's (`workflow/decisions-made-product-373.md`).
+
+## What do the books count?
+- The same rule: the units at the default location are the supplier's and worth nothing, those at the other locations are the shop's own (`erp/erp-stock-supplier-own-units.md`).
 
 Tests: `tests/supplier_feed_sync_test.php`, `tests/supplier_feed_screen_test.php`.
 

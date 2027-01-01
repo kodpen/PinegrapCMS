@@ -894,7 +894,7 @@
     "Left out because the account card would refuse them:": "Ausgelassen, weil das Kontoblatt sie ablehnen würde:",
     "Left out for safety: {1}": "Aus Sicherheitsgründen ausgelassen: {1}",
     "Left out for safety: {list}": "Aus Sicherheitsgründen ausgelassen: {list}",
-    "Left out of the stock value: {var:1} product(s) whose count is the supplier's": "Aus dem Lagerwert weggelassen: {var:1} Produkt(e), deren Bestand der des Lieferanten ist",
+    "Left out of the stock value: the units of {var:1} product(s) that are at the supplier": "Aus dem Lagerwert weggelassen: die Stücke von {var:1} Produkt(en), die beim Lieferanten liegen",
     "Left out of the task, as it was deleted or archived: {var:1}": "Aus der Aufgabe weggelassen, da gelöscht oder archiviert: {var:1}",
     "Left out of the task, as it was deleted: {var:1}": "Aus der Aufgabe weggelassen, da gelöscht: {var:1}",
     "Left out of the widget, still drawn by the region: {var}": "Nicht im Widget, weiter vom Bereich gezeichnet: {var}",

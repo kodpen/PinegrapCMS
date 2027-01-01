@@ -2274,7 +2274,7 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
 
     foreach ($rows as $i => $row) {
         // A supplier's units lie on no shelf of the shop.
-        $dead = erp_stock_plan_dead(isset($held[(int) $row['product_id']]) ? 0 : (int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, pg_stock_cost_number($row['avg_cost']),
+        $dead = erp_stock_plan_dead(pg_stock_own_units($held, $row['product_id'], $row['inventory_quantity']), $row['last_sale'], $history_from, $today, $dead_days, pg_stock_cost_number($row['avg_cost']),
             $records[(int) $row['product_id']] ?? array());
         $rows[$i]['dead'] = $dead['dead'];
         $rows[$i]['dead_value'] = $dead['value'];

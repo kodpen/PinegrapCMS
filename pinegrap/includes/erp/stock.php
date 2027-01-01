@@ -384,7 +384,10 @@ function erp_stock_unsold_units($product_id)
  * locations closed to sale, which are worth the same average, and the moves
  * written but not yet applied), everything costed for one that does not.
  * A product whose count a supplier feed writes is averaged over what was
- * bought and is not sold yet: the supplier's own units were never paid for.
+ * bought and is not sold yet, or over the shop's own units at the locations
+ * the feed does not write when they are more: the supplier's own units were
+ * never paid for. The larger, not the sum: goods bought by a document and put
+ * at another location are in both.
  *
  * @param array $product  products row: id, inventory, inventory_quantity
  * @param array $cost     erp_product_costs row
@@ -398,18 +401,19 @@ function erp_stock_basis($product, $cost)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
-    if (pg_stock_supplier_held(array((int) $product['id']))) {
-        return erp_stock_unsold_units((int) $product['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    $held = pg_stock_supplier_held(array((int) $product['id']));
+    $closed = pg_stock_closed_units(array((int) $product['id']))[(int) $product['id']] ?? 0;
+
+    if ($held) {
+        return max(erp_stock_unsold_units((int) $product['id']), (float) (reset($held) + $closed));
     }
 
     $pending = (float) db_value("SELECT COALESCE(SUM(IF(direction = 'in', quantity, -quantity)), 0)
         FROM erp_stock_moves
         WHERE product_id = '" . (int) $product['id'] . "' AND stock_wanted = 1 AND stock_applied = 0");
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
-    $closed = pg_stock_closed_units(array((int) $product['id']));
-
-    return max(0.0, (float) $product['inventory_quantity'] + ($closed[(int) $product['id']] ?? 0) + $pending);
+    return max(0.0, (float) $product['inventory_quantity'] + $closed + $pending);
 }
 
 /**
@@ -2382,7 +2386,7 @@ function erp_stock_move_cost_texts($move, array $costless = array())
  * worked out from its parts, which are listed themselves.
  *
  * @return array rows; closed_quantity: the units at locations closed to sale;
- *               supplier_held: the count is a supplier's (pg_stock_supplier_held())
+ *               supplier_held, own_quantity: pg_stock_supplier_attach()
  */
 function erp_stock_costed_products()
 {
@@ -2393,32 +2397,25 @@ function erp_stock_costed_products()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
-    $rows = pg_stock_closed_attach((array) db_items("SELECT c.product_id, " . pg_stock_cost_columns('avg_cost', 'c') . ", c.costed_quantity, " . pg_stock_cost_columns('last_cost', 'c') . ", c.last_cost_date,
+    return pg_stock_supplier_attach(pg_stock_closed_attach((array) db_items("SELECT c.product_id, " . pg_stock_cost_columns('avg_cost', 'c') . ", c.costed_quantity, " . pg_stock_cost_columns('last_cost', 'c') . ", c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
         FROM erp_product_costs c
         INNER JOIN products p ON p.id = c.product_id"
         . (pg_bundles_ready() ? ' WHERE p.bundle = 0' : '') . "
-        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
-    $held = pg_stock_supplier_held(array_column($rows, 'product_id'));
-
-    foreach ($rows as $index => $row) {
-        $rows[$index]['supplier_held'] = isset($held[(int) $row['product_id']]);
-    }
-
-    return $rows;
+        ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC")));
 }
 
 /**
- * The line that says how many products the stock value leaves out because
- * their count is a supplier's, on the stock screen and in the accountant's
- * pack. Pure but for the language.
+ * The line that says of how many products the stock value leaves the
+ * supplier's units out, on the stock screen and in the accountant's pack.
+ * Pure but for the language.
  *
  * @param int $count
  * @return string
  */
 function erp_stock_supplier_note($count)
 {
-    return lang(array('string' => 'Left out of the stock value: {var:1} product(s) whose count is the supplier\'s', 'vars' => (int) $count));
+    return lang(array('string' => 'Left out of the stock value: the units of {var:1} product(s) that are at the supplier', 'vars' => (int) $count));
 }
 
 /**
@@ -2442,7 +2439,8 @@ function erp_stock_worth_whole(array $worth, $unit)
 /**
  * What a costed product's stock is worth at its average cost: the units for
  * sale, the ones at locations closed to sale, and both. Nothing for a
- * product that does not track stock, nor for units that are a supplier's.
+ * product that does not track stock, nor for units that are a supplier's:
+ * of such a product the shop's own units alone count.
  * All the units are multiplied and rounded once, and the ones for sale are
  * what the closed ones leave of it. Pure.
  *
@@ -2451,8 +2449,8 @@ function erp_stock_worth_whole(array $worth, $unit)
  */
 function erp_stock_worth(array $row)
 {
-    $tracked = ((int) $row['inventory'] === 1) && empty($row['supplier_held']);
-    $units = $tracked ? max(0, (int) $row['inventory_quantity']) : 0;
+    $tracked = ((int) $row['inventory'] === 1);
+    $units = $tracked ? max(0, (int) (empty($row['supplier_held']) ? $row['inventory_quantity'] : ($row['own_quantity'] ?? 0))) : 0;
     $closed_units = $tracked ? max(0, (int) ($row['closed_quantity'] ?? 0)) : 0;
     $average = erp_price_exact($row, 'avg_cost');
     $total = (int) erp_price_line_total($average, $units + $closed_units);

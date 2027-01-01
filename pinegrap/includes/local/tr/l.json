@@ -894,7 +894,7 @@
     "Left out because the account card would refuse them:": "Cari kartı kabul etmeyeceği için alınmayanlar:",
     "Left out for safety: {1}": "Güvenlik için çıkarıldı: {1}",
     "Left out for safety: {list}": "Güvenlik için çıkarıldı: {list}",
-    "Left out of the stock value: {var:1} product(s) whose count is the supplier's": "Stok değerine katılmayan, sayısı tedarikçiye ait {var:1} ürün",
+    "Left out of the stock value: the units of {var:1} product(s) that are at the supplier": "Stok değerine katılmayan: {var:1} ürünün tedarikçideki adetleri",
     "Left out of the task, as it was deleted or archived: {var:1}": "Silindiği veya arşivlendiği için göreve eklenmedi: {var:1}",
     "Left out of the task, as it was deleted: {var:1}": "Silindiği için göreve eklenmedi: {var:1}",
     "Left out of the widget, still drawn by the region: {var}": "Widget'a alınmadı, bölge çizmeye devam ediyor: {var}",
