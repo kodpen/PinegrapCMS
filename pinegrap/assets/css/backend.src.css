@@ -14589,6 +14589,15 @@ html.pg-is-leaving * { cursor: progress !important; }
 /* The same content in Bootstrap's drawer on the page path
    (settings_maintenance.php and the like, with no settings dialog around it). */
 .pg-set-drawer { --pg-drawer-width: min(42rem, 100vw); }
+/* On a phone the half-width day whose calendar is open takes the row: half of
+   it cut the month's last weekday and the arrow to the next month. */
+@media (max-width: 575.98px) {
+  :is(.pg-set-drawer, .pg-sm-drawer) .row > .col-6:has(> .pg-date-inline:not([hidden])) {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+}
 /* A long ticked list of a settings row (Ecommerce › Product feeds, the groups
    left out): it scrolls inside its own box under the filter. */
 .pg-commerce-ticks {
@@ -32097,6 +32106,13 @@ button.ws-cal-more {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+/* On a phone the day whose calendar is open takes the row: half of it cut
+   the month's last weekday. */
+@media (max-width: 575.98px) {
+  .ws-plan-pair > .ws-plan-field:has(> .pg-date-inline:not([hidden])) {
+    grid-column: 1 / -1;
+  }
 }
 .ws-plan-switch {
   display: flex;
