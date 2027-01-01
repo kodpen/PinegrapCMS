@@ -78,8 +78,8 @@ function ws_leave_spans($events, $user_id, $departments)
 
         // A leave by the hour leaves the rest of its first and last day.
         if ((int) $event['all_day'] !== 1) {
-            $first = (date('H:i', (int) $event['starts_at']) === '00:00') ? $first : ws_leave_day_beside($first, 1);
-            $last = (date('H:i', (int) $event['ends_at']) === '23:59') ? $last : ws_leave_day_beside($last, -1);
+            $first = ((int) $event['starts_at'] === strtotime($first . ' 00:00:00')) ? $first : ws_leave_day_beside($first, 1);
+            $last = ((int) $event['ends_at'] >= strtotime($last . ' 23:59:00')) ? $last : ws_leave_day_beside($last, -1);
         }
 
         if ($first <= $last) {
