@@ -66,6 +66,40 @@ function test_workspace_change_return_money_method_is_chosen_not_guessed()
 	pg_assert_false(ws_return_credit_is('update', array('status' => 'refunded', 'method' => 'manual')));
 }
 
+// Money that leaves at the press is asked about first: how it goes, that the
+// customer is written to, and that it does not come back.
+function test_workspace_change_return_money_refund_says_what_the_press_does()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$out = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", sys_get_temp_dir()); define("EMAIL_ADDRESS", "shop@example.test");
+$address = "a@example.test"; $can = true;
+function lang($text) { return is_array($text) ? str_replace(array("{var:1}", "{var:2}"), $text["vars"], $text["string"]) : $text; }
+function pg_return_load($id) { return ($id === 5) ? array("id" => 5, "order_id" => 7) : null; }
+function pg_return_can_refund($return) { return $GLOBALS["can"]; }
+function pg_return_refund_plan($return) { return array("order" => array("id" => 7), "driver" => "stand_in"); }
+function pg_return_money_text($cents, $order) { return "$" . ($cents / 100); }
+function pg_payment_provider_label($driver) { return "Stand-in"; }
+function pg_order_mail_address($id) { return $GLOBALS["address"]; }
+' . preg_replace('/^\s*require_once[^\n]*\n/m', '', pg_test_function_source('ws_return_refund_warning')) . '
+$say = function ($method, $amount = 2500, $id = 5) { return ws_return_refund_warning($id, array("amount" => $amount, "method" => $method)); };
+$out = array("driver" => $say("driver"), "credit" => $say("credit"), "manual" => $say("manual"), "none" => $say("manual", 0), "gone" => $say("driver", 2500, 6));
+$address = ""; $out["unheard"] = $say("driver"); $can = false; $out["over"] = $say("driver"); echo json_encode($out);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('$25 is sent back through Stand-in, which took the payment. The customer gets an e-mail. There is no way back: money that was sent is not called back.', $out['driver'] ?? null, json_encode($out));
+	pg_assert_contains('nothing goes back the way it was paid. The customer gets an e-mail.', $out['credit']);
+	pg_assert_same('Nothing is sent from here: the refund is recorded as made another way. The customer gets an e-mail.', $out['manual']);
+	pg_assert_same('No money goes back, and the customer is not e-mailed.', $out['none']);
+	pg_assert_contains('No e-mail is sent.', $out['unheard']);
+	pg_assert_same(array('', ''), array($out['gone'], $out['over']), 'refunded since: the press says it');
+	pg_assert_contains("ws_return_refund_warning((int) \$row['record_id'], \$values)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php'));
+}
+
 // One return invoice belongs to one return, told by its pieces.
 function test_workspace_change_return_money_finds_the_return_invoice_it_has()
 {
