@@ -215,16 +215,28 @@ function pg_subscription_answers_left($order_id, $order_item_id, $piece, array $
     }
 
     $order_id = (int) $order_id;
-    $row = db_item("SELECT s.id, s.order_item_id, s.created_at" . (pg_subscription_line_ready() ? ', s.line_answers' : '') . ",
-            COALESCE(oi.recurring_number_of_payments, 0) AS recurring_number_of_payments, oi.recurring_start_date,
-            (SELECT COUNT(*) FROM subscription_events AS paid WHERE (paid.subscription_id = s.id) AND (paid.kind = 'renewed')) AS renewed_count
-        FROM subscriptions AS s
-        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
-        WHERE (s.status IN ('active', 'past_due', 'paused'))
-            AND ((s.order_item_id = '" . (int) $order_item_id . "')
-                OR ((s.order_id <> '" . $order_id . "') AND (s.id IN (SELECT subscription_id FROM subscription_events WHERE order_id = '" . $order_id . "'))))
-        ORDER BY s.id
-        LIMIT 1");
+    $asked = function ($which) {
+        return db_item("SELECT s.id, s.order_item_id, s.created_at" . (pg_subscription_line_ready() ? ', s.line_answers' : '') . ",
+                COALESCE(oi.recurring_number_of_payments, 0) AS recurring_number_of_payments, oi.recurring_start_date,
+                (SELECT COUNT(*) FROM subscription_events AS paid WHERE (paid.subscription_id = s.id) AND (paid.kind = 'renewed')) AS renewed_count
+            FROM subscriptions AS s
+            LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+            WHERE (s.status IN ('active', 'past_due', 'paused')) AND " . $which . "
+            ORDER BY s.id
+            LIMIT 1");
+    };
+
+    // The line's own subscription by its order too, which has an index:
+    // joined by OR with the renewal's, every subscription of the shop is read.
+    // A renewal order starts no subscription, so only one of the two is there.
+    $row = $asked("(s.order_id = '" . $order_id . "') AND (s.order_item_id = '" . (int) $order_item_id . "')");
+
+    if (!$row) {
+        // Read first and named by id: as a subquery of this question it is
+        // slower, and so is DISTINCT, which reads by another index.
+        $renewed = array_map('intval', (array) db_values("SELECT subscription_id FROM subscription_events WHERE order_id = '" . $order_id . "'"));
+        $row = $renewed ? $asked("(s.order_id <> '" . $order_id . "') AND (s.id IN (" . implode(', ', $renewed) . "))") : null;
+    }
 
     if (!$row || (((int) $row['order_item_id'] === (int) $order_item_id) && !isset($row['line_answers']))) {
         return 0;
