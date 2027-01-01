@@ -40,12 +40,13 @@ $moved = date('Y-m-d', time() + 86400 * 130);
 $pdo->exec("INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date) VALUES (1, 1, 0, 1, '$moved'), (2, 1, 9, 0, NULL), (3, 1, 5, 1, '$moved')");
 // The e-book of it, not shipped.
 $pdo->exec("INSERT INTO products VALUES (4, 0, 0, 1, '$moved', 0)");
-$pdo->exec("INSERT INTO orders VALUES (5, 'complete'), (1, 'complete'), (2, 'complete'), (3, 'cancelled'), (4, 'complete')");
+$pdo->exec("INSERT INTO orders VALUES (6, 'complete'), (5, 'complete'), (1, 'complete'), (2, 'complete'), (3, 'cancelled'), (4, 'complete')");
 $pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, shipped_quantity, preorder_date) VALUES
 	(1, 1, 0, 1, 4, 0, '$day'), (2, 1, 0, 2, 2, 0, NULL), (3, 1, 0, 3, 1, 0, '$day'),
 	(4, 2, 8, 1, 6, 0, '$day'), (5, 2, 9, 1, 6, 6, '$day'), (6, 3, 0, 1, 1, 0, '$day'),
 	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day'), (10, 4, 0, 1, 4, 1, '$day'), (11, 4, 0, 1, 4, 1, '$day'),
-	(12, 5, 0, 1, 1, 0, '$day'), (13, 5, 0, 4, 1, 0, '$day')");
+	(12, 5, 0, 1, 1, 0, '$day'), (13, 5, 0, 4, 1, 0, '$day'),
+	(14, 6, 10, 1, 1, 0, '$day'), (15, 6, 0, 4, 1, 0, '$day')");
 
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -68,7 +69,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php';
 $read = function ($order_id, $counter) use ($moved) {
 	return array_map(function ($note) use ($moved) { return str_replace($moved, 'MOVED', $note); }, pg_order_view_preorders($order_id, $counter));
 };
-echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'with its e-book' => $read(5, true), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
+echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'with its e-book' => $read(5, true), 'sent with its e-book' => $read(6, true), 'sent with its e-book print' => $read(6, false), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
 PHP
 	);
 }
@@ -91,6 +92,8 @@ function test_order_preorder_notes_of_the_lines_that_wait()
 		'cancelled'     => array(),
 		'given back'    => array('8' => $note, '9' => $note, '11' => $note),
 		'with its e-book' => array('12' => $note, '13' => 'Pre-order, available from MOVED'),
+		'sent with its e-book' => array('15' => 'Pre-order, available from MOVED'),
+		'sent with its e-book print' => array('14' => $note, '15' => 'Pre-order, available from MOVED'),
 		'not coming'    => array(array(), array(6), array(7)),
 	), $run, 'the harvest, not the bottles, what came early, was sent, was given back whole or was cancelled');
 }
@@ -99,7 +102,8 @@ function test_order_preorder_notes_places()
 {
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('pg_order_view_preorders($id, true)', $view, 'a line with no address says it too');
-	pg_assert_contains("\$counter_preorders[(int) \$order_item_id] ?? ''", $view);
+	pg_assert_contains("\$line_states[(int) \$order_item_id] ?? (\$no_address_notes[(int) \$order_item_id] ?? '')", $view, 'beside an address');
+	pg_assert_contains("\$counter_waiting[(int) \$order_item_id]['pills'] ?? (\$no_address_notes[(int) \$order_item_id] ?? '')", $view, 'in an order with no address');
 
 	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains('pg_order_view_preorders($id)', $print);
