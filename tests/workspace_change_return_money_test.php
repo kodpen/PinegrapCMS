@@ -92,7 +92,7 @@ $address = ""; $out["unheard"] = $say("driver"); $can = false; $out["over"] = $s
 	}
 
 	pg_assert_same('$25 is sent back through Stand-in, which took the payment. The customer gets an e-mail. There is no way back: money that was sent is not called back.', $out['driver'] ?? null, json_encode($out));
-	pg_assert_contains('nothing goes back the way it was paid. The customer gets an e-mail.', $out['credit']);
+	pg_assert_same('The customer gets an e-mail.', $out['credit'], 'the card says itself that it is store credit');
 	pg_assert_same('Nothing is sent from here: the refund is recorded as made another way. The customer gets an e-mail.', $out['manual']);
 	pg_assert_same('No money goes back, and the customer is not e-mailed.', $out['none']);
 	pg_assert_contains('No e-mail is sent.', $out['unheard']);

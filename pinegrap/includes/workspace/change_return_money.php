@@ -168,7 +168,8 @@ function ws_return_credit_fill($action, $record, $list)
 
 /**
  * What a person has to know before the press that refunds a return: how the
- * money goes, that the customer is told, and that it does not come back.
+ * money goes, that the customer is told, and that it does not come back. Of
+ * store credit the card says the first itself (ws_change_card_warning()).
  *
  * @param int   $id     the return
  * @param array $values field => value: amount, method
@@ -193,11 +194,9 @@ function ws_return_refund_warning($id, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $texts = array();
 
-    if ($method === 'credit') {
-        $texts[] = lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.');
-    } elseif ($method === 'driver') {
+    if ($method === 'driver') {
         $texts[] = lang(array('string' => '{var:1} is sent back through {var:2}, which took the payment.', 'vars' => array(pg_return_money_text($amount, $plan['order']), pg_payment_provider_label((string) $plan['driver']))));
-    } else {
+    } elseif ($method !== 'credit') {
         $texts[] = lang('Nothing is sent from here: the refund is recorded as made another way.');
     }
 

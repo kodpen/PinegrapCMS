@@ -142,9 +142,8 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
     } elseif ($sees && $pending && ($type . ':' . $action === 'return:return_inv')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
         $warning = ws_return_invoice_warning($viewer, (array) ws_change_record('return', (int) $row['record_id']));
-    } elseif ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['status'] ?? '') === 'refunded')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
-        $warning = ws_return_refund_warning((int) $row['record_id'], $values);
+    } elseif ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['method'] ?? '') === 'credit')) {
+        $warning = lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.');
     } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && $pending) {
         $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
     } elseif ($sees && $pending && ws_pr_goes_on_sale($type, $action, $values)) {
@@ -184,6 +183,12 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
 
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
     $warning = trim($warning . ' ' . (($sees && $pending) ? ws_flow_unread_turned_on($row) : ''));
+
+    // How a return's money goes and that the customer hears of it.
+    if ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['status'] ?? '') === 'refunded')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+        $warning = trim($warning . ' ' . ws_return_refund_warning((int) $row['record_id'], $values));
+    }
 
     // The person's sum, where the amount misses it by a hundred times.
     if ($sees && $pending) {
