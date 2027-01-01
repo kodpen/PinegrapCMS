@@ -1,6 +1,6 @@
 ---
 name: preorder-limit
-description: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left
+description: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left
 module: preorder
 ---
 
@@ -9,18 +9,8 @@ module: preorder
 - It binds only while the pre-order runs (`pg_preorder_active()`): once stock is in, the stock decides. Ending the pre-order clears it. Before the upgrade nothing is limited (`pg_preorder_limit_ready()`).
 - A variant has its own limit: saving a group gives each variant the same number, counted apart.
 
-## What counts as sold? (architect, 2026-12-24)
-- Placed order lines that keep a pre-order date (`order_items.preorder_date`), and the units inside bundles sold that way; no counter is stored (`pg_preorder_sold()`). Edit Product shows the count.
-- A cancelled order, a returned unit and one refunded by lines before sending give their place back; a unit both returned and refunded counts once.
-- A line whose own day has passed AND that was sent (or whose access opened) belongs to an earlier pre-order: a date moved later keeps the unsent lines counted, and a second pre-order after everything was sent starts empty.
-- Open (#24160): early goods for sets give their places back; a line sold alone keeps its own.
-- Left as it is: a second pre-order started before the first one's day still counts the sent lines; a line sent after its old day, while the date was moved, stops counting.
-
-## When does `order_items.access_from` say "handed over"?
-- `pg_preorder_line_opened_sql()` answers it, never `IS NOT NULL` alone (PR #20350). An order not paid keeps its place after its day too: the column holds a mark while access or a gift card waits for the payment (`access-opens-when-paid.md`).
-- A line with an address whose product gives no access gets the day too when the product is out (`pg_preorder_access_none_close()`): there only sending counts. A counter line leaves once handed over.
-- Symptom: a full pre-order moved on after its day showed "Pre-ordered so far: 0" with unpaid orders or unsent parcels, and sold their pieces again.
-- Left: a printed book that opens a file leaves the count when the file opened, sent or not.
+## What counts as sold?
+- Every unit ordered ahead that was not given back, alone or in a set: [[preorder-limit-count]].
 
 ## Who asks how many are left?
 - `pg_preorder_left_now($product_id, $order_id)`: limit less sold less what other checkouts are paying for; null is no limit.
@@ -38,4 +28,4 @@ module: preorder
 
 Tests: `tests/preorder_limit_test.php`.
 
-Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/stock-holds-record.md
+Related: docs/memory/commerce/preorder-limit-count.md, docs/memory/commerce/product-preorder.md, docs/memory/commerce/stock-holds-record.md

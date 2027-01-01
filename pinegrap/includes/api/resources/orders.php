@@ -1489,7 +1489,7 @@ function api_orders_update($params) {
 		'status'    => isset($params['status']) ? $params['status'] : null,
 		'cancelling' => $cancelling,
 		'restoring' => $restoring
-	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions)) : array()));
+	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions), 'pickup_note' => api_orders_cancel_pickup_note($id, $params)) : array()));
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
@@ -1695,6 +1695,20 @@ function api_orders_cancel_subscriptions($id, $cancel) {
 		);
 
 	}, pg_order_subscriptions_running($id));
+
+}
+
+// What the order screen's cancel box says of a parcel closed for pickup, for
+// the dry run of a cancel: '' when none is. $params is the call's body.
+function api_orders_cancel_pickup_note($id, $params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+
+	$offer = pg_order_cancel_stock_offer($id);
+
+	$line = pg_order_cancel_pickup_line($id, ($offer['here'] > 0) && (!isset($params['put_stock_back']) || (bool)$params['put_stock_back']));
+
+	return ($line === null) ? '' : lang($line);
 
 }
 

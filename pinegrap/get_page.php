@@ -525,7 +525,7 @@ case 'private':
 		{
 			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
 			pg_sign_in_refused_page($folder_id);
-			output_error(pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id), 403);
+			output_error(pg_order_access_ended_told($folder_id, USER_ID), 403);
 			// Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
 			
 		}
@@ -583,8 +583,7 @@ case 'membership':
 		}
 		if (($membership_refusal === 'expired') && pg_membership_page_view($_GET))
 		{
-			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url(), ...pg_order_access_last_order(USER_ID, 'products.membership_renewal > 0')), 403);
+			output_error(pg_membership_page_ended_message(USER_EXPIRATION_DATE, pg_membership_account_page_url(), ...pg_membership_again(USER_ID)), 403);
 		}
 		if ($membership_refusal === 'expired')
 		{
