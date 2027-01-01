@@ -113,6 +113,7 @@
     "\"{var:1}\" was also changed by {var:2} while you had it open. Your change was saved.": "„{var:1}“ wurde auch von {var:2} geändert, während Sie es geöffnet hatten. Ihre Änderung wurde gespeichert.",
     "\"{var:1}\" was also changed in another window of yours while this one was open. The change made here was saved.": "„{var:1}“ wurde auch in einem anderen Ihrer Fenster geändert, während dieses geöffnet war. Die hier vorgenommene Änderung wurde gespeichert.",
     "\"{var:1}\" was published again after the copy was made.": "„{var:1}“ wurde nach dem Erstellen der Kopie erneut veröffentlicht.",
+    "\"{var:1}\" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.": "„{var:1}“ wird von der Website genommen und im privaten Ordner Entwürfe aufbewahrt. Besucher können sie nicht öffnen; Administratoren schon.",
     "\"{var}\" added.": "„{var}“ hinzugefügt.",
     "\"{var}\" has no Account E-mail widget yet, so the e-mail cannot show the member's name or links. Add one to that page.": "„{var}“ hat noch kein Widget Konto-E-Mail, daher kann die E-Mail den Namen und die Links des Mitglieds nicht zeigen. Fügen Sie eines auf dieser Seite hinzu.",
     "\"{var}\" is a draft. A draft page is not sent: publish it.": "„{var}“ ist ein Entwurf. Eine Entwurfsseite wird nicht gesendet: Veröffentlichen Sie sie.",

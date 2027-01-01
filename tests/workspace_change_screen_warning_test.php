@@ -236,3 +236,29 @@ function test_screen_warning_options_removed_from_products()
 	pg_assert_contains('The options you removed are on 2 product(s).', $got['out']['two'], 'a product with both is counted once');
 	pg_assert_same(array('', ''), array($got['out']['none'], $got['out']['renamed']));
 }
+
+// Taken off the site the page closes to visitors; the Studio asks first.
+function test_screen_warning_page_taken_off_the_site()
+{
+	$got = _test_screen_warnings(array(
+		"INSERT INTO page (page_id, page_name, page_folder) VALUES (903, 'spring', 20)",
+	), array('off' => array('page_publish', 'update', 903, array('published' => false)), 'on' => array('page_publish', 'update', 903, array('published' => true))));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_contains('"spring" will be taken off the site and kept in the private Drafts folder.', $got['out']['off']);
+	pg_assert_same('', $got['out']['on'], 'its folder stands');
+}
+
+// Where a page went instead of its folder is told to who put it there.
+function test_screen_warning_page_published_elsewhere_is_told()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
+	$write = substr($source, (int) strpos($source, 'function ws_change_write_page_publish('));
+	$write = substr($write, 0, (int) strpos($write, "\n}"));
+
+	pg_assert_contains("'notice' => \$said['note']", $write);
+	pg_assert_contains('pg_page_draft_folder_said(', (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_screen_warning.php'), 'and before the press');
+}

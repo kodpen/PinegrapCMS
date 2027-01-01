@@ -61,6 +61,9 @@ function ws_change_screen_warning($viewer, $type, $action, $id, $values)
         case 'cart_quote':
             return (($values['status'] ?? '') === 'cancelled') ? lang('The link of this cart quote stops working. This cannot be undone.') : '';
 
+        case 'page_publish':
+            return ws_change_page_moves($id, !empty($values['published']));
+
         case 'product_attribute':
             return ws_change_options_leave($id, (array) ($values['remove_options'] ?? array()));
     }
@@ -124,6 +127,31 @@ function ws_change_flow_run_asks($flow)
     $version = $flow ? ws_flow_version((int) $flow['version_id']) : null;
 
     return $version ? lang(array('string' => 'Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 'vars' => array((string) $flow['name'], (int) $version['n']))) : '';
+}
+
+/**
+ * What a page's move onto the site or off it does beside the move.
+ *
+ * @param int  $id
+ * @param bool $on
+ * @return string
+ */
+function ws_change_page_moves($id, $on)
+{
+    $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int) $id . "'");
+
+    if (!is_array($page)) {
+        return '';
+    }
+
+    if ($on) {
+        return (string) pg_page_draft_folder_said((int) $id, (string) $page['page_name'])['note'];
+    }
+
+    return pg_page_is_draft((int) $page['page_folder']) ? '' : lang(array(
+        'string' => '"{var:1}" will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open it; administrators will.',
+        'vars'   => (string) $page['page_name'],
+    ));
 }
 
 /**

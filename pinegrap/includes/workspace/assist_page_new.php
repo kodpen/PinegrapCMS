@@ -900,7 +900,7 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
         ws_change_log($said['note']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $said['note'], 'kinds' => ws_change_said_kinds($said['note'], array('page' => $id)));
 }
 
 /**
