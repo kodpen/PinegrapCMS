@@ -11,6 +11,9 @@ module: legacy_to_designer_plan
 - Pages with their own file that stayed the same (8): login, forgot password, my account profile, two order previews, two photo galleries, one order form; other galleries and order forms changed, so no kind is safe by its name.
 - Lost, not only restyled: the three full-width shop pages drew no product (#21130), and a record page opened with no record answered 200 for 404 (the designed pages' rule, `visitors/item-view-bare-noindex.md`).
 - Not measured: the Turkish starting site, a phone, a stock catalog page (the set has none). A kind goes on the list only after both sites and both widths.
+
+## Why do the converted pages look different, and how many by each cause?
+- Being measured on both starting sites, at 1,440 and 390 px.
 - Regions (common, designer, page regions, menus and widgets) convert as before: `legacy-page-parts.md`.
 
 Related: docs/memory/designer/legacy-types-step.md, docs/memory/designer/legacy-stock-types.md, docs/memory/designer/legacy-moved-look.md
