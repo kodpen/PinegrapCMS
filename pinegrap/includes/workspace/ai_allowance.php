@@ -267,7 +267,9 @@ function ws_ai_allowance_hold_text()
 /**
  * After the day's tokens were refused: which hold is the day's, and how much
  * was left then. A call that does not fit is refused with tokens still left,
- * so only more than that is room.
+ * so only more than that is room. The count is read again as a call is refused
+ * (ws_ai_quota_refresh()); when that got no answer, the older count tells
+ * nothing of what was left, and whatever is left at the next asking is room.
  *
  * @param int $until config.ws_ai_hold_until
  * @param int $now
@@ -275,7 +277,9 @@ function ws_ai_allowance_hold_text()
  */
 function ws_ai_allowance_hold_keep($until, $now, $extra = 0)
 {
-    $room = (int) ws_ai_allowance_room(pg_ai_quota(), $now);
+    $quota = pg_ai_quota();
+    $read = is_array($quota) && (((int) $now - (int) $quota['checked']) <= 30);
+    $room = $read ? (int) ws_ai_allowance_room($quota, $now) : 0;
 
     pg_config_text_save('ws_ai_allowance_hold', json_encode(array(
         'until' => (int) $until,
@@ -361,4 +365,18 @@ function ws_ai_allowance_ask()
 function ws_ai_allowance_holds($hold)
 {
     return ((int) $hold > 0) && (ws_ai_allowance_hold_read(ws_ai_allowance_hold_text())['until'] === (int) $hold);
+}
+
+/**
+ * Pinegrap AI's last error as the settings say it: the day's allowance is not
+ * used up any more once its hold is over, and a failed call is told until one
+ * is answered.
+ *
+ * @param array $config ws_ai_config()
+ * @param int   $now
+ * @return string '' for none
+ */
+function ws_ai_error_now($config, $now)
+{
+    return (((int) $config['hold_until'] <= (int) $now) && ws_ai_allowance_holds($config['hold_until'])) ? '' : (string) $config['error'];
 }

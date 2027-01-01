@@ -9414,6 +9414,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-publish-plain .sd-publish-name { font-size: 12.5px; font-weight: 400; color: var(--sdp-lb); }
 .sd-publish-plain .sd-publish-r2 { margin-top: 0; padding-bottom: 6px; }
 .sd-publish-note { display: flex; gap: 8px; margin: 10px 2px 0; font-size: 11.5px; color: var(--sdp-warn); }
+.sd-publish-design { margin: 10px 2px 0; font-size: 11.5px; color: var(--sdp-lb); }
 /* After publishing: the groups as rows with "View" at their end; one page
    put on the site as a green tile, its sentence, the address with "Copy
    link", "Done" and "View page". The foot goes with the one page's view. */

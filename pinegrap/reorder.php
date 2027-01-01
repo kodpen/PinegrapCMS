@@ -12,7 +12,8 @@
  * Opening the page changes nothing, so a mail scanner or a link preview
  * spends nothing; the POST fills the visitor's cart at the catalogue's
  * price and stock of that moment and sends the browser to the cart. The
- * page names no order, person or address and signs no one in; an ended
+ * page names no order, person or address and signs no one in; a visitor who
+ * is signed in reads of a subscription they have to a listed product; an ended
  * link points to the order history behind the sign-in. Counted on the
  * firewall's sensitive allowance (waf_sensitive_scripts()).
  *
@@ -113,6 +114,13 @@ if ($ro_plan['add']) {
 
     if ($ro_plan['skipped']) {
         $ro_body .= '<p>' . h(lang(array('string' => '{var:1} of these products cannot be ordered now and are left out.', 'vars' => count($ro_plan['skipped'])))) . '</p>';
+    }
+
+    // Ordered again, a subscription product starts a second subscription.
+    foreach (pg_subscription_second_notices(pg_subscription_running_names(
+        pg_session_signed_in() ? (int) $_SESSION['sessionuserid'] : 0,
+        array_column($ro_plan['add'], 'product_id'))) as $ro_notice) {
+        $ro_body .= '<div class="alert theme-warning py-3" role="status">' . h($ro_notice) . '</div>';
     }
 
     $ro_body .= '<form method="post" action="' . h($ro_self) . '">'

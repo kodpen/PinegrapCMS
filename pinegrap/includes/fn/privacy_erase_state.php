@@ -395,6 +395,13 @@ function pg_privacy_erase_empty_scope(array $scope)
 
     $scope['meant'] = null;
 
+    if (isset($scope['number_meant'])) {
+        $scope['number_meant'] = null;
+    }
+
+    // Nobody is meant, so nothing that waits is judged.
+    unset($scope['waiting']);
+
     return $scope;
 }
 
@@ -1391,9 +1398,13 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     // So is what the flows hold of them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+    $scope = pg_privacy_waiting_scope($scope, $found, $input);
     $scope = pg_privacy_flow_scope($scope);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
     $scope = pg_privacy_webhook_scope($scope);
+    // What waits under a shared number is asked about beside its records.
+    $found = pg_privacy_number_with_waiting($found, $scope['waiting']->numbers, !empty($input['number_only']));
+    $result['found'] = $found;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_ws_records.php');
     $scope = pg_privacy_ws_scope($scope, (int) ($operator['id'] ?? 0));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
@@ -1426,14 +1437,12 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['left'] = pg_privacy_address_left();
     $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
 
-    // The records of a shared number, left out without their tick: the line
-    // counts them, the screens say them beside the tick.
-    $left = $result['left'];
-
-    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
-        $left += $found['number']['left'];
-        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
-    }
+    // The records of a shared number, left out without their tick or under
+    // another name: the line counts them, the screens say them beside the
+    // tick.
+    $of_number = pg_privacy_number_left($found);
+    $left = $result['left'] + $of_number['left'];
+    $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
 
     if ($apply && $waits) {
         // Everything is read once more: a running import wrote until now. An

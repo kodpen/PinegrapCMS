@@ -7,14 +7,14 @@ module: payments
 ## What happens when the shopper pays again after a lost answer?
 - An order still `incomplete` keeps the payment it was sent away with (`transaction_id`). `authorize()` asks the service about it first.
 - What happens when the money cannot be given back, and the other doors: `payment-asked-before-close.md`.
-- Stripe (`pg_payment_stripe_earlier_with()`): succeeded, held or processing for the total now → that payment completes the order. For another total → voided, then the new charge. Still at the bank (`requires_action`) → cancelled, so it cannot be paid later in another tab. Refunded (`latest_charge.amount_refunded`), declined, or not this order's → a new charge.
+- Stripe (`pg_payment_stripe_earlier_with()`): what each state of the payment leads to is in `payment-stripe-two-calls.md`.
 - PayPal (`pg_payment_paypal_earlier_with()`): a COMPLETED order whose capture is COMPLETED or PENDING pays the order; for another total it is refunded in full. An order never captured took nothing: a new one.
 - iyzico: `payment-iyzico-earlier-payment.md`. Another provider or method chosen for the second try: the first one's service is asked (`pg_payment_earlier()`).
 - The service does not say (no answer, 5xx): nothing new is charged, "The payment service could not be reached.", the wait is kept.
 - Before: the checkout said "Please try again." and the second try charged a second time.
 
 ## What happens when the charge itself is not answered?
-- Stripe: the same request once more under the same idempotency key (`pg_payment_stripe_charge_call()`), which gives the first one's result.
+- Stripe: the payment's id is on the order before it is charged; a lost answer is read by that id and nothing is sent again (`payment-stripe-two-calls.md`).
 - Still unknown: `unclear`, the sentence "No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it." and a Site Log line that names the order and what to look for.
 - iyzico has no such key: the payment is read back instead (`payment-iyzico-lost-answers.md`).
 - A request that never left the server (`request_size` 0) stays a plain refusal.
@@ -33,7 +33,9 @@ module: payments
 - An unknown charge also raises an operations alert (`payment-unclear-alert.md`).
 - No real service was called.
 
-## Tests?
-- `tests/payment_unanswered_test.php`.
+- Cannot be asked, so the order keeps a mark until the store has checked (`payment-unanswered-mark.md`): Authorize.Net, First Data, ClearCommerce, Payflow Pro, Payments Pro, Sage, classic Stripe, PayPal Express Checkout. Not asked about first: an add-on driver without `earlier()`.
 
-Related: commerce/payment-unclear-answers.md, commerce/payment-callback.md, commerce/payment-driver-stripe.md, commerce/payment-driver-paypal.md
+## Tests?
+- `tests/payment_unanswered_test.php`, `payment_unclear_second_try_test.php`.
+
+Related: commerce/payment-unclear-answers.md, commerce/payment-callback.md, commerce/payment-stripe-two-calls.md, commerce/payment-driver-paypal.md

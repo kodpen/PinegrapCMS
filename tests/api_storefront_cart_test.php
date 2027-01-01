@@ -129,6 +129,7 @@ function test_storefront_cart_is_closed_once_ordered_and_while_it_is_paid()
 	pg_assert_same('410 cart_closed', $got['cancelled']);
 	pg_assert_same('410 cart_closed', $got['counter']);
 	pg_assert_same(array('409 cart_being_paid', '409 cart_being_paid', 0), $got['being_paid'], 'and the customer is not written');
+	pg_assert_same(array('own unanswered-sage-1 now', 'other unanswered-sage-1 now'), $got['paid_said'], 'the website\'s own sentence, a customer\'s for the customer alone');
 	pg_assert_same('409 cart_being_paid', $got['found_paid'], 'a payment found taken completes no order from here');
 	pg_assert_same('409 cart_busy', $got['busy']);
 	pg_assert_same('410 cart_closed 8124', $got['ordered_meanwhile'], 'read again after the wait');
@@ -174,6 +175,22 @@ function test_storefront_cart_runs_as_its_shopper_and_puts_all_back()
 	pg_assert_same($before, pg_buyer());
 
 	$_SESSION = $had ?? array();
+}
+
+// The cart page writes the day of a pre-order beside its line; a call's answer
+// says it as a message that stands in no order's way.
+function test_storefront_cart_says_which_line_is_a_pre_order()
+{
+	$told = api_storefront_cart_preorder_messages(array(
+		array('id' => '7', 'name' => 'Chair & Co', 'preorder_label' => 'Pre-order, ships from 1/30/2027'),
+		array('id' => '8', 'name' => 'Pen', 'preorder_label' => ''),
+	));
+
+	pg_assert_same(array(array('type' => 'info', 'code' => 'preorder', 'message' => 'Chair & Co: Pre-order, ships from 1/30/2027', 'path' => 'lines.7')), $told);
+	pg_assert_same(array(), api_storefront_cart_preorder_messages(array()));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php');
+	pg_assert_same(2, substr_count($source, 'api_storefront_cart_preorder_messages('), 'asked where the cart is brought up to date');
 }
 
 // The rules of one customer ask pg_buyer(): one that read the constants

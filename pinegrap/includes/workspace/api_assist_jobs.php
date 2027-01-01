@@ -874,7 +874,8 @@ function ws_assist_api_job_questions($items, $reader)
 function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
 {
     $items = array_values((array) $items);
-    $record = ws_assist_record_data($job, $items, $changes, $reader, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+    $record = ws_assist_record_data(array('log' => ws_keeper_left_untold((string) ($job['log'] ?? ''))) + $job, $items, $changes, $reader, $now);
     $counts = ws_assist_counts($items, $changes);
     $config = json_decode((string) ($job['config'] ?? ''), true);
     $config = is_array($config) ? $config : array();

@@ -233,6 +233,29 @@ function test_order_preview_widget_driver_and_on_account_rows()
 	pg_assert_same(array(), $bare['children'], 'no radio row to copy, nothing added');
 }
 
+// A classic layout draws the label around the radio; so does the tree its
+// conversion makes. The added row keeps a radio to choose.
+function test_order_preview_widget_method_row_with_the_radio_in_its_label()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+	$tree = pg_layout_convert('order preview', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/order_preview.php'), array())['tree'];
+	pg_op_add_method_rows($tree, pg_op_method_rows(array('number_of_payment_methods' => 3, 'payment_driver_methods' => array('PayTR' => 'PayTR')), null));
+
+	$found = array();
+	$walk = function ($node) use (&$walk, &$found) {
+		if ((($node['props']['tag'] ?? '') === 'label') && ((_pg_cf_node_attrs($node)['for'] ?? '') === 'op_pm_paytr')) {
+			$found[] = $node;
+		}
+		array_map($walk, $node['children'] ?? array());
+	};
+	$walk($tree);
+
+	pg_assert_same(1, count($found), 'one row');
+	$radio = _pg_cf_node_attrs($found[0]['children'][0] ?? array('props' => array()));
+	pg_assert_same(array('payment_method', 'PayTR'), array($radio['name'] ?? '', $radio['value'] ?? ''));
+	pg_assert_same(array('op_pm_paytr', ' PayTR', 2), array($radio['id'] ?? '', $found[0]['children'][1]['props']['text'] ?? '', count($found[0]['children'])));
+}
+
 function test_order_preview_widget_on_account_offer()
 {
 	$option = array('value' => 'On Account', 'label' => 'Put it on my account', 'note' => 'Available credit: 10');
@@ -399,4 +422,88 @@ function test_order_preview_widget_single_method_no_rows()
 	pg_assert_same(_test_op_payment_tree(), $tree, 'the tree is unchanged');
 	$d['number_of_payment_methods'] = 2;
 	pg_assert_same(array(array('value' => 'PayTR', 'label' => 'PayTR', 'before_offline' => true)), pg_op_method_rows($d, null), 'beside another method it gets one');
+}
+
+// The kinds of node a saved order preview tree holds around the billing details.
+function order_preview_billing_node($tag, $props = array(), $children = array())
+{
+	return array('type' => 'semantic', 'props' => array('tag' => $tag) + $props, 'children' => $children);
+}
+
+// The tree in short: each node's tag or part with what it holds.
+function order_preview_billing_short($node)
+{
+	$props = $node['props'];
+	$text = (string) ($props['_bindings']['text'] ?? ($props['html'] ?? ($props['text'] ?? '')));
+	$kids = implode(' ', array_map('order_preview_billing_short', $node['children'] ?? array()));
+
+	return ($props['tag'] ?? 'part') . '(' . trim($text . ' ' . $kids) . ')';
+}
+
+function test_order_preview_widget_billing_fields_take_the_details_place()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+
+	$node = 'order_preview_billing_node';
+	$bound = function ($token, $flag = '') use ($node) {
+		return $node('p', array('_bindings' => array('text' => $token) + (($flag === '') ? array() : array('eo_visible_if' => $flag))));
+	};
+	$heading = $node('h5', array('text' => 'Bill to'));
+	$total = $bound('__cart_total');
+	$pay = $node('div', array('_bindings' => array('eo_visible_if' => 'has_payment')), array($node('h4', array('text' => 'Pay', 'cssClass' => 'x'))));
+	$place = 'part(' . PG_ORDER_PREVIEW_BILLING_PLACE . ')';
+	$put = function ($children) use ($node) {
+		$tree = $node('div', array(), $children);
+		pg_op_place_billing_fields($tree);
+
+		return order_preview_billing_short($tree);
+	};
+
+	// The starter's box: its heading stays, the link and the details go, a line of the order's own stays.
+	$box = $node('div', array('_bindings' => array('eo_visible_if' => 'billing_has_name')), array(
+		$node('div', array(), array($heading, $node('a', array('text' => 'Change', '_bindings' => array('href' => '__billing_update_url'))))),
+		$bound('__billing_name'), $bound('__billing_email'), $bound('__po_number', 'has_po_number'),
+	));
+	pg_assert_same('div(p(__cart_total) div(div(h5(Bill to)) ' . $place . ' p(__po_number)) div(h4(Pay)))', $put(array($total, $box, $pay)));
+
+	$tree = $node('div', array(), array($box));
+	pg_op_place_billing_fields($tree);
+	pg_assert_same(array(), $tree['children'][0]['props']['_bindings'], 'the box no longer waits for a name');
+
+	// The heading beside the box, as the numbered starter draws it.
+	pg_assert_same('div(div(h5(Bill to)) div(' . $place . '))', $put(array($node('div', array(), array($heading)), $node('div', array(), array($bound('__billing_name'), $bound('__billing_phone'))))));
+
+	// Lines among the rest of the page, one of them a sentence.
+	$sentence = $node('p', array('text' => 'Mail {var:1}', '_sentence' => true), array($node('span', array('_bindings' => array('text' => '__billing_email')))));
+	pg_assert_same('div(h5(Bill to) ' . $place . ' p(__cart_total))', $put(array($heading, $bound('__billing_name'), $sentence, $total)));
+
+	// No heading: the block brings one. No details drawn: in front of the payment, in the payment heading's rank.
+	pg_assert_contains('(' . lang('Billing Information') . ') ' . $place, $put(array($total, $bound('__billing_name'))));
+	pg_assert_same('div(p(__cart_total) div(h4(' . lang('Billing Information') . ') ' . $place . ') div(h4(Pay)))', $put(array($total, $pay)));
+	pg_assert_same('div(p(__cart_total))', $put(array($total)), 'neither: left to the purchase button');
+}
+
+function test_order_preview_widget_starters_take_the_billing_fields()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+	pg_widget_load('starters');
+
+	foreach (_pg_st_order_preview() as $starter) {
+		$tree = order_preview_billing_node('div', array(), $starter['body']);
+		pg_op_place_billing_fields($tree);
+		$json = (string) json_encode($tree);
+
+		pg_assert_same(1, substr_count($json, PG_ORDER_PREVIEW_BILLING_PLACE), $starter['key'] . ': one place');
+		pg_assert_false((bool) preg_match('/__billing_/', $json), $starter['key'] . ': no detail is read out beside the fields');
+	}
+}
+
+// The widget draws the block of order_preview_billing.php, after the values
+// are filled in, so that nothing typed is read as a value name.
+function test_order_preview_widget_draws_the_shared_billing_block()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php');
+
+	pg_assert_contains("pg_order_preview_billing_into_layout(\$form->prepare(\$rendered), pg_order_preview_billing_html(\$d['billing_asked'], \$form, 'widget'))", $source);
+	pg_assert_false((bool) preg_match('/name="billing_/', $source), 'no field of its own');
 }

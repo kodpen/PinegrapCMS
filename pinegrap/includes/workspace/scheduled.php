@@ -3538,9 +3538,11 @@ function ws_scheduled_run_label($status)
  * What a run did, in a line: each step and how it went.
  *
  * @param array $run status, detail (JSON)
+ * @param bool  $own without what a change's write had to say beside it: for
+ *                   a text others read
  * @return string
  */
-function ws_scheduled_run_summary($run)
+function ws_scheduled_run_summary($run, $own = false)
 {
     $detail = json_decode((string) ($run['detail'] ?? ''), true);
 
@@ -3551,7 +3553,7 @@ function ws_scheduled_run_summary($run)
     $parts = array();
 
     foreach ($detail as $step) {
-        $parts[] = (string) ($step['text'] ?? '');
+        $parts[] = (string) (($own ? ($step['own'] ?? null) : null) ?? $step['text'] ?? '');
     }
 
     return implode(' · ', array_filter($parts));
@@ -4568,7 +4570,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     if ($triggered && ((int) ($context['source_action_id'] ?? 0) > 0)) {
         $fill['source'] = ws_scheduled_unquote(ws_scheduled_name($context['source_action_id']));
         $source_run = ((int) ($context['source_run_id'] ?? 0) > 0) ? db_item("SELECT status, detail FROM ws_scheduled_runs WHERE id = '" . (int) $context['source_run_id'] . "'") : null;
-        $fill['source_result'] = is_array($source_run) ? ws_scheduled_run_summary($source_run) : '';
+        $fill['source_result'] = is_array($source_run) ? ws_scheduled_run_summary($source_run, true) : '';
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => 'started by {var:1}', 'vars' => ws_scheduled_name($context['source_action_id']))));
     }
 
@@ -4637,10 +4639,11 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
                 ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'told' => (string) ($context['told'] ?? ''), 'start_key' => (string) ($context['start_key'] ?? '')))
                 : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
-            $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
+            $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']) + array_intersect_key($done, array('own' => 1));
             $posted = (int) $done['message_id'];
             $outcome = $done['ok'] ? 'done' : 'failed';
-            $fill['result'] = $done['text'];
+            // What the write had to say goes into no message (`own`).
+            $fill['result'] = $done['own'] ?? $done['text'];
             $waits = !empty($done['waits']);
 
             if (!$done['ok']) {
@@ -4667,7 +4670,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             }
 
             $then = ws_scheduled_do_or_ask($viewer, $row, $item['do'], $fill, $place, false);
-            $steps[] = array('step' => 'follow', 'ok' => $then['ok'], 'text' => $then['text']);
+            $steps[] = array('step' => 'follow', 'ok' => $then['ok'], 'text' => $then['text']) + array_intersect_key($then, array('own' => 1));
 
             if (!$then['ok'] && ($status === 'done')) {
                 $status = 'failed';
@@ -6353,7 +6356,8 @@ function ws_scheduled_completes_form($action)
  * @param array $row
  * @param array $action record, action, id, fields; approved: a person has
  *                      approved this change (ws_step_change_approved_write())
- * @return array ok, text, message_id
+ * @return array ok, text, message_id, and own where the text also holds what
+ *               the write had to say: the text without it
  */
 function ws_scheduled_change($viewer, $row, $action)
 {
@@ -6443,11 +6447,6 @@ function ws_scheduled_change($viewer, $row, $action)
     $text = ($change['action'] === 'delete')
         ? lang(array('string' => '{var:1} deleted', 'vars' => '“' . $name . '”'))
         : lang(array('string' => '{var:1} changed ({var:2})', 'vars' => array('“' . $name . '”', implode(', ', $lines))));
-    // Nobody is at the screen: what the writer has to say beside the change
-    // goes with the run's line, the log and the decision.
-    $notice = ws_change_notice_lines($done);
-    $beside = $notice ? '. ' . implode(' ', $notice) : '';
-    $text .= $beside;
     $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
@@ -6462,8 +6461,7 @@ function ws_scheduled_change($viewer, $row, $action)
         $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => $change['action'], 'id' => (int) $action['id'], 'values' => $values));
         $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, $named,
             ws_ai_pk_own_talk($channel, (int) $viewer['id']));
-        $said['body'] = implode("\n", array_merge(array($said['body']), $named ? $notice : array()));
-        $text = $said['text'] . ($named ? $beside : '');
+        $text = $said['text'];
     }
 
     // A product taken off sale that goes on being sold: nobody is at the
@@ -6481,16 +6479,28 @@ function ws_scheduled_change($viewer, $row, $action)
         $text .= ($goes_on === '') ? '' : '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
     }
 
-    // The other ways in of an account given another e-mail address: the log
-    // and a flow's box say them; a channel's run line and decision only in
-    // the person's own talk (user_ways_in_line.php).
+    // The other ways in of an account given another e-mail address: a
+    // channel's run line and decision say them only in the person's own talk
+    // (user_ways_in_line.php).
     $ways_in = ws_ways_in_after($viewer, $type, $change['action'], $record, $values);
-    $ways_in_shown = ($ways_in !== '') && (((int) $row['channel_id'] <= 0) || ws_ways_in_decision($viewer, $channel));
+    $ways_in_shown = ($ways_in !== '') && ((int) $row['channel_id'] > 0) && ws_ways_in_decision($viewer, $channel);
 
-    if ($ways_in !== '') {
+    if ($ways_in_shown) {
         $log .= '. ' . $ways_in;
-        $text .= $ways_in_shown ? '. ' . $ways_in : '';
+        $text .= '. ' . $ways_in;
     }
+
+    // Nobody is at the screen: what the write had to say beside the change
+    // stands under the line in the channel, each reader by their own right,
+    // and in no message's text. The log keeps it, and so does a flow's box
+    // without a channel, for the flow's owner; what such a box hands to the
+    // boxes after it is `own`, without it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+    $said_beside = ws_change_said_beside($type, (int) $action['id'], ws_change_notice_lines($done), $done, $ways_in_shown ? '' : $ways_in);
+    $beside = $said_beside ? '. ' . implode(' ', array_column($said_beside, 'text')) : '';
+    $own = $text;
+    $log .= $beside;
+    $text .= ((int) $row['channel_id'] > 0) ? '' : $beside;
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
         $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '') . ($ways_in_shown ? "\n" . $ways_in : '');
@@ -6499,12 +6509,14 @@ function ws_scheduled_change($viewer, $row, $action)
         if ($sent['ok']) {
             $decision_id = (int) $sent['message_id'];
             db("UPDATE ws_messages SET locked = 1 WHERE id = '" . $decision_id . "'");
+            ws_change_said_line_keep($viewer, $row, $type, array('id' => (int) $action['id']) + $change, $decision_id, $said_beside);
         }
     }
 
     log_activity(lang(array('string' => 'scheduled action “{var:1}”: {var:2}', 'vars' => array($row['name'], $log))), ws_person_name($viewer['id']));
 
-    return array('ok' => true, 'text' => $text, 'message_id' => $decision_id, 'data' => array('record_id' => (int) $action['id']));
+    return array('ok' => true, 'text' => $text, 'message_id' => $decision_id, 'data' => array('record_id' => (int) $action['id']))
+        + (($text !== $own) ? array('own' => $own) : array());
 }
 
 /**

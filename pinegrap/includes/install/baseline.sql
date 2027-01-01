@@ -4713,6 +4713,7 @@ CREATE TABLE `order_return_item_parts` (
   `kept_quantity` int(10) unsigned NOT NULL DEFAULT 0,
   `fit_quantity` int(10) unsigned DEFAULT NULL,
   `kept_amount` bigint(20) NOT NULL DEFAULT 0,
+  `refunded_quantity` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item_part` (`return_item_id`,`product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

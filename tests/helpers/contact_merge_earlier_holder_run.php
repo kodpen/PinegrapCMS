@@ -58,6 +58,7 @@ function pg_schema_has($table, $column = null)
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
 
 // The module counts the rows it changed through mysqli.
@@ -77,6 +78,7 @@ foreach (array(
 	"erp_accounts (id INT, contact_id INT, created_at INT)",
 	"ws_refs (id INT, ref_type TEXT, ref_id INT, created_at INT)",
 	"ws_channels (id INT, contact_id INT, customer_type TEXT, customer_id INT, created_at INT)",
+	"ws_messages (id INT, channel_id INT, kind TEXT, sender_kind TEXT, body TEXT, created_at INT)",
 	"ws_flow_runs (id INT, subject_type TEXT, subject_id INT, status TEXT, context TEXT, started_at INT)",
 	"ws_flow_run_steps (id INT, run_id INT, status TEXT, result TEXT)",
 	"ws_events_in (id INT, event TEXT, payload TEXT, taken_at INT, created_at INT)",
@@ -133,6 +135,20 @@ pg_contact_holders_move(array(41, 42), 40);
 pg_contact_holders_move(array(45), 44);
 $out['named']['accounts'] = array_map('intval', array_column(db_items('SELECT id, contact_id FROM erp_accounts WHERE id IN (4, 5, 7) ORDER BY id'), 'contact_id', 'id'));
 $out['named']['cards'] = array_map('intval', array_column(db_items('SELECT id, erp_account_id FROM contacts WHERE id IN (40, 44) ORDER BY id'), 'erp_account_id', 'id'));
+
+// Two accounts newer than the day of 51, and no card that names one.
+db::$con->exec("INSERT INTO contacts VALUES (50, 'eve@example.test', 'Eve', 'Holder', 0), (51, 'eve@example.test', 'Eve', 'Holder', 0)");
+db::$con->exec("INSERT INTO erp_accounts VALUES (8, 51, 600), (9, 51, 700)");
+db_q("INSERT INTO audit_log (created_at, entity_type, entity_id, action, label, before_json, after_json, request_id) VALUES (500, 'contact', 51, 'delete', 'ben@example.test', '{\"first_name\":\"Ben\"}', '', 'old')");
+$out['undecided'] = array(pg_contact_merge_undecided(array(50, 51)), pg_contact_merge_undecided(array(51, 50)), pg_contact_merge_undecided(array(50)));
+db::$con->exec('UPDATE contacts SET erp_account_id = 9 WHERE id = 51');
+$out['undecided'][] = pg_contact_merge_undecided(array(50, 51));
+
+// Two accounts under 53, whose card names the later one.
+db::$con->exec("INSERT INTO contacts VALUES (52, 'ida@example.test', 'Ida', 'Holder', 0), (53, 'ida@example.test', 'Ida', 'Holder', 11)");
+db::$con->exec("INSERT INTO erp_accounts VALUES (10, 53, 600), (11, 53, 700)");
+pg_contact_holders_move(array(53), 52);
+$out['of_two'] = array(array_map('intval', db_values('SELECT contact_id FROM erp_accounts WHERE id IN (10, 11) ORDER BY id')), (int) db_value('SELECT erp_account_id FROM contacts WHERE id = 52'));
 db::$con->exec('DELETE FROM erp_accounts WHERE id > 3');
 $left = pg_contact_merge_left(array(7, 9));
 $out['left'] = array_map(function ($entry) { return $entry['ids']; }, $left);

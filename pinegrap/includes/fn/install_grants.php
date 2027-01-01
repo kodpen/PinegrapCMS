@@ -210,3 +210,35 @@ function pg_install_grants_state(array $lines, $database, array $required, $fold
 
     return array('state' => ($role || (count($possible) > 1)) ? 'unknown' : 'warning', 'missing' => $missing);
 }
+
+/**
+ * The rights a new installation cannot do without. The upgrade's list names
+ * INDEX too; an installation adds its indexes by CREATE TABLE and ALTER. Pure.
+ *
+ * @return array
+ */
+function pg_install_grants_needed()
+{
+    return array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER');
+}
+
+/**
+ * Why the installation is not started with this database user, '' when it may
+ * be: only a right that is surely missing refuses. Plain text.
+ *
+ * @param array  $grants   pg_install_grants_state()
+ * @param string $username
+ * @param string $database
+ * @return string
+ */
+function pg_install_grants_refusal(array $grants, $username, $database)
+{
+    if (($grants['state'] !== 'warning') || (count($grants['missing']) === 0)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The database user {var:1} lacks rights that the installation needs in the database {var:2}: {var:3}. In the database section of your hosting panel, give this user all privileges on this database, then try again.',
+        'vars' => array($username, $database, implode(', ', $grants['missing'])),
+    ));
+}

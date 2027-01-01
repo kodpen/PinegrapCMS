@@ -455,7 +455,7 @@ function ws_ai_money_order_columns()
  * price or a tax of nothing is told as nothing, or it would be taken for one
  * the order does not keep. Pure but for the money's text.
  *
- * @param array    $order    ws_ai_money_order_columns(), and prices_include_tax where the site has it
+ * @param array    $order    ws_ai_money_order_columns(), and prices_include_tax and refund_status where the site has them
  * @param string   $currency '' for the store's own
  * @param callable $text     function ($minor, $currency): string
  * @return array
@@ -472,7 +472,18 @@ function ws_ai_money_order_amounts($order, $currency, $text = 'ws_ai_money_text'
         }
     }
 
+    // A void and "Mark refund as processed" write no amount.
+    $unnamed = ((string) ($order['refund_status'] ?? '') === 'refunded') && ($amounts['refunded_amount'] <= 0);
+
+    if ($unnamed) {
+        unset($amounts['refunded_amount']);
+    }
+
     $out = ws_ai_money_tell($amounts, 'orders', $currency, $text);
+
+    if ($unnamed) {
+        $out['refund'] = 'refunded in full; the order keeps no amount of it';
+    }
 
     if (array_key_exists('prices_include_tax', $order)) {
         $out['tax'] = pg_order_tax_words($order['prices_include_tax'], $amounts['tax'], $out['tax']);
@@ -511,6 +522,7 @@ function ws_ai_money_record($type, $present)
 
     if (($type === 'order') && preg_match('/:(\d+)>$/D', (string) ($present['tag'] ?? ''), $tag)) {
         $order = db_item("SELECT " . implode(', ', ws_ai_money_order_columns()) . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '')
+            . (pg_schema_has('orders', 'refund_status') ? ', refund_status' : '')
             . " FROM orders WHERE id = '" . (int) $tag[1] . "'");
 
         if (is_array($order)) {

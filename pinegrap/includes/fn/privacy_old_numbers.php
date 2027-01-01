@@ -384,7 +384,8 @@ function pg_privacy_old_addresses()
 
 /**
  * The rows of one table, a channel tied by hand to the number it has as made
- * on the day of the last tie: it is of whoever had the number then.
+ * on the day of the last tie, and a browser or a visit of the visitor journey
+ * on the day of its own: it is of whoever had the number then.
  *
  * @param string  $table
  * @param array[] $rows  see pg_privacy_old_sort()
@@ -392,11 +393,22 @@ function pg_privacy_old_addresses()
  */
 function pg_privacy_old_tied($table, array $rows)
 {
-    if (($table !== 'ws_channels') || !$rows) {
+    if (!in_array($table, array('ws_channels', 'lead_browsers', 'lead_visits'), true) || !$rows) {
         return $rows;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+
+    if ($table !== 'ws_channels') {
+        $days = pg_contact_since_browser_days($table, array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['made'] = $days[(int) $row['id']]['at'] ?? (int) $row['made'];
+        }
+
+        return $rows;
+    }
+
     $ties = pg_contact_since_channel_ties(array_unique(array_column($rows, 'contact_id')), array_column($rows, 'id'));
 
     foreach ($rows as $index => $row) {
@@ -471,7 +483,8 @@ function pg_privacy_old_records(array $lines, array $held = array(), array $emai
  * the records of the old numbers stand with those that carry only it. Pure.
  *
  * @param array[]    $lines     pg_privacy_old_lines()
- * @param array[]    $contacts  everybody who has the address now
+ * @param array[]    $contacts  everybody who has the address now, and the
+ *                              names its records carry
  * @param array|null $kept      pg_privacy_address_kept()
  * @return array|null  the mark, null when the address is one person's
  */
@@ -624,7 +637,8 @@ function pg_privacy_contact_lines_where(array $found)
     $lines = array(_pg_privacy_export_in('entity_id', pg_privacy_scope_contact_numbers(array('contact_ids' => $found['person']['contact_ids']) + pg_privacy_old_scope($found))));
 
     foreach ($held as $number => $since) {
-        $lines[] = $since['live'] ? "((entity_id = " . (int) $number . ") AND (id > " . (int) $since['line'] . "))" : '';
+        // Of a merged contact that is not theirs only records are.
+        $lines[] = ($since['live'] && in_array($number, $found['person']['contact_ids'], true)) ? "((entity_id = " . (int) $number . ") AND (id > " . (int) $since['line'] . "))" : '';
     }
 
     $where = _pg_privacy_export_any($lines);

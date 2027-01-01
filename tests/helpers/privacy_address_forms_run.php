@@ -29,6 +29,7 @@ class state { public static $pdo; }
 // --- stand-ins ---------------------------------------------------------------
 
 function db_items($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_schema_has($table, $column = null) { return true; }
@@ -48,6 +49,7 @@ $wanted = array(
 	'privacy_export.php' => array('_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column', 'pg_privacy_export_forms_where'),
 	'privacy_own_forms.php' => array('pg_privacy_forms_right', 'pg_privacy_member_accounts', 'pg_privacy_own_forms_sql', 'pg_privacy_own_form_user_id', 'pg_privacy_own_forms_asked', 'pg_privacy_form_sender', 'pg_privacy_address_only_forms', '_pg_privacy_listed_rows'),
 	'privacy_old_numbers.php' => array('pg_privacy_held_contact'),
+	'privacy_tied_records.php' => array('pg_privacy_tied_since'),
 	'privacy_people.php' => array('pg_privacy_name_fold', 'pg_privacy_row_is_meant', 'pg_privacy_address_owners', 'pg_privacy_address_left', 'pg_privacy_address_left_by', '_pg_privacy_people_live', '_pg_privacy_address_ids', '_pg_privacy_form_rows'),
 	'application_repeats.php' => array('pg_application_submitter_address'),
 	'collection_rows.php' => array('pg_coll_rows_codes', 'pg_coll_rows_held_sql', 'pg_coll_rows_taken'),

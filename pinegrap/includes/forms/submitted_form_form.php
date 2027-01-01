@@ -202,20 +202,87 @@ function pg_submitted_form_unreadable_answer($type, $stored)
 }
 
 /**
- * Whether a posted value is the field's stored, unreadable answer left as it
- * was shown: it is neither checked nor written again. Pure.
+ * Whether a question asks for one text: several answers it was given as check
+ * boxes are shown in its box together. Pure.
  *
- * @param array $field  form_fields row: type
- * @param mixed $posted
- * @param array $stored pg_submitted_form_stored_values()
+ * @param array $field form_fields row: type
  * @return bool
  */
-function pg_submitted_form_answer_untouched($field, $posted, $stored)
+function pg_submitted_form_takes_text($field)
 {
+    return in_array($field['type'], array('text box', 'text area', 'email address', 'date', 'date and time', 'time'), true);
+}
+
+/**
+ * Whether a posted value is an answer older than the field's type left as it
+ * was shown: it is neither checked nor written again. Beside an unreadable
+ * one, several answers of a field that takes one by now, and a file of a
+ * field that is no upload any more, whose box is empty. Pure.
+ *
+ * @param array $field    form_fields row: type, multiple
+ * @param mixed $posted
+ * @param array $stored   pg_submitted_form_stored_values()
+ * @param bool  $has_file whether the stored answer is a file
+ * @return bool
+ */
+function pg_submitted_form_answer_untouched($field, $posted, $stored, $has_file = false)
+{
+    if ($has_file && is_scalar($posted) && (trim((string) $posted) === '')) {
+        return !in_array($field['type'], array('file upload', 'signature'), true);
+    }
+
+    if ((count($stored) > 1) && is_scalar($posted)) {
+        if (pg_submitted_form_takes_text($field)) {
+            return pg_submitted_form_comparable_answer(array('type' => 'text area'), $posted) === pg_submitted_form_comparable_answer(array('type' => 'text area'), implode(', ', $stored));
+        }
+
+        // Of several marked answers a list shows the last; radio buttons show none.
+        return ($field['type'] === 'pick list') && empty($field['multiple']) && ((string) $posted === (string) end($stored));
+    }
+
     return (count($stored) === 1)
         && is_scalar($posted)
         && pg_submitted_form_unreadable_answer($field['type'], $stored[0])
         && (trim((string) $posted) === trim((string) $stored[0]));
+}
+
+/**
+ * The answers of a record its fields cannot show, given before the question
+ * changed: a file where text is asked, a text where a file is, several where
+ * one is chosen. Pure.
+ *
+ * @param array $fields form_fields rows: id, type, multiple
+ * @param array $rows   form_data rows: form_field_id, data, file_id and the
+ *                      file's `name`, null for one that is gone
+ * @return array field id => array('text' => , 'file' => whether it is a file's name)
+ */
+function pg_submitted_form_earlier_answers($fields, $rows)
+{
+    $texts = array();
+    $files = array();
+    $earlier = array();
+
+    foreach ((array) $rows as $row) {
+        if (((int) $row['file_id'] > 0) && ((string) $row['name'] !== '')) {
+            $files[(int) $row['form_field_id']] = (string) $row['name'];
+        } elseif (trim((string) $row['data']) !== '') {
+            $texts[(int) $row['form_field_id']][] = (string) $row['data'];
+        }
+    }
+
+    foreach ((array) $fields as $field) {
+        $id = (int) $field['id'];
+        $upload = in_array($field['type'], array('file upload', 'signature', 'information'), true);
+        $one = ($field['type'] === 'radio button') || (($field['type'] === 'pick list') && empty($field['multiple']));
+
+        if (!$upload && isset($files[$id])) {
+            $earlier[$id] = array('text' => $files[$id], 'file' => true);
+        } elseif (isset($texts[$id]) && (($field['type'] === 'file upload') || ($one && (count($texts[$id]) > 1)))) {
+            $earlier[$id] = array('text' => implode(', ', $texts[$id]), 'file' => false);
+        }
+    }
+
+    return $earlier;
 }
 
 /**
@@ -242,7 +309,8 @@ function pg_submitted_form_not_asked($posted, $stored)
  * The fields the form's rules ("Show this field if", and those of a group or
  * a step around it) hide for a submission's answers, as id => true. The site's
  * form neither asks nor requires such a field, so an empty one is no missing
- * answer on the staff's screens either.
+ * answer on the staff's screens either; nor is one of another form widget of
+ * the page than the record was sent with (includes/fn/form_widget_parts.php).
  *
  * @param int   $page_id the form's page
  * @param int   $form_id forms.id, 0 for a record not written yet
@@ -251,25 +319,29 @@ function pg_submitted_form_not_asked($posted, $stored)
  */
 function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
 {
-    if (!pg_schema_has('form_fields', 'rules')) {
-        return array();
-    }
-
     $fields = (array) db_items(
-        "SELECT id, name, type, rules FROM form_fields
+        "SELECT id, name, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . " FROM form_fields
          WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
          ORDER BY sort_order");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
+    $not_asked = pg_form_part_not_asked($page_id, $form_id, $fields);
+
     if (!array_filter(array_column($fields, 'rules'))) {
-        return array();
+        return $not_asked;
     }
 
     $rows = ((int) $form_id > 0)
         ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
         : array();
 
-    // A rule that names a question no longer asked is skipped, as on the site.
-    return pg_submitted_form_rule_hidden_in(pg_cf_asked_fields($fields, $page_id), $rows, $given);
+    // A rule that names a question no longer asked, or one of the page's other
+    // form, is skipped, as on the site.
+    $asked = array_filter(pg_cf_asked_fields($fields, $page_id), function ($field) use ($not_asked) {
+        return !isset($not_asked[(int) $field['id']]);
+    });
+
+    return pg_submitted_form_rule_hidden_in($asked, $rows, $given) + $not_asked;
 }
 
 /**
@@ -321,7 +393,7 @@ function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_
 
 /**
  * A stored answer as Edit Submitted Form puts it into the field: an answer
- * older than the field's type as it was given, a rich text answer through the
+ * older than the field's type as it was given, several in one text, a rich text answer through the
  * staff profile (rows stored as 'standard' were never filtered, and the
  * editor parses the value as HTML), a date in the site's format.
  *
@@ -331,6 +403,10 @@ function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_
  */
 function pg_submitted_form_shown_answer($field, $data)
 {
+    if (is_array($data) && pg_submitted_form_takes_text($field)) {
+        $data = implode(', ', $data);
+    }
+
     if (($field['type'] == 'text area') && ($field['wysiwyg'] == 1) && is_string($data)) {
         $data = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($data, 'editor'));
     }
@@ -929,6 +1005,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
     // in order to know later if we need to output enctype for form.
     $file_upload_exists = false;
 
+    $earlier_answers = $existing ? pg_submitted_form_earlier_answers($fields, (array) db_items(
+        "SELECT form_data.form_field_id, form_data.data, form_data.file_id, files.name
+        FROM form_data LEFT JOIN files ON files.id = form_data.file_id
+        WHERE form_data.form_id = '" . (int) $form_id . "' ORDER BY form_data.id")) : array();
+
     $choose_again = $liveform->get_field_value(PG_SUBMITTED_FORM_CHOOSE_AGAIN);
     $choose_again = is_array($choose_again) ? array_map('strval', $choose_again) : array();
 
@@ -972,6 +1053,19 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
         if ($field['required']) {
             $field_required = '<div class="invalid-feedback">' . lang('Required Area') . '</div>';
+        }
+
+        // The answer from before the question changed, under its field.
+        $earlier_note = '';
+
+        if (isset($earlier_answers[(int) $field['id']])) {
+            $earlier = $earlier_answers[(int) $field['id']];
+            $earlier_note = '<div class="form-text text-break">' . lang(array(
+                'string' => 'Answered before the question changed: {var:1}',
+                'vars' => array($earlier['file']
+                    ? '<a href="' . OUTPUT_PATH . h(encode_url_path($earlier['text'])) . '" target="_blank">' . h($earlier['text']) . '</a>'
+                    : h($earlier['text'])))) . '</div>';
+            $field_required .= $earlier_note;
         }
 
         // if field has options, get options
@@ -1317,7 +1411,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 '<div class="col-12 my-3 ' . $row_class . '">
                     <div class="pg-card-inner p-4">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
-                        ' . $output_file_note . $output_file_info . '
+                        ' . $output_file_note . $output_file_info . ($existing ? $earlier_note : '') . '
                         <div class="' . ($existing ? 'pg-print-none' : '') . '">
                             ' . $output_upload_label . $liveform->output_field($file_attributes) . '
                             ' . $output_choose_again . '

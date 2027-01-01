@@ -306,3 +306,22 @@ function test_erp_refund_cover_goods_back_on_account_wait_for_their_return_invoi
 	pg_assert_contains('erp_order_flow_returned_unpaid($order_id)', pg_test_function_source('erp_order_flow_state'));
 	pg_assert_contains('erp_order_flow_credit_open($order_id, $returned)', pg_test_function_source('erp_order_flow_reverse_steps'));
 }
+
+// Units of a counter sale nobody paid, taken off it by a refund of 0.
+function test_erp_refund_cover_units_taken_off_an_unpaid_sale_wait_for_their_return_invoice()
+{
+	$invoice = array('id' => 90, 'grand_total' => 15925);
+	$scene = function (array $papers) {
+		erp_refund_cover_test_scene(array(1 => array(662, 10, 0), 2 => array(100, 5, 0)), $papers, array(), 0, 1,
+			array('notes' => array('lines@90:1=2 points-lines:101=2'), 'counts' => array(101 => array('screen' => 2))));
+		$GLOBALS['cover']['order'] = array('refunded_amount' => 0, 'type' => 'local') + $GLOBALS['cover']['order'];
+	};
+
+	$scene(array());
+	pg_assert_same(true, \PgRefundCover\erp_order_returned_unpaid(7), 'the document step is drawn');
+	pg_assert_same(true, \PgRefundCover\erp_order_credit_open(7, 0));
+	pg_assert_same(array(1 => 2.0), \PgRefundCover\erp_return_order_preset($invoice, 7), 'the form opens with them alone');
+
+	$scene(array(array(1 => 2)));
+	pg_assert_same(false, \PgRefundCover\erp_order_credit_open(7, 1324), 'done once they are on it');
+}

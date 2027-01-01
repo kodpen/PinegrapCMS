@@ -21,4 +21,4 @@ Tests: `tests/signature_receipt_signer_file_test.php`.
 Related: docs/memory/designer/signature-receipt-and-output.md, docs/memory/designer/signature-document-readings.md
 
 ## What does an e-mail say of a signature?
-- An e-mail says "Signed", or how it was signed, as neither the drawing nor its address opens without a session: a view's page (`pg_form_view_signature_text()`, #23276) and the text or subject the owner writes in the form's settings (`get_variable_submitted_form_data_for_content()`, #23408).
+- An e-mail says "Signed", or how it was signed, as neither the drawing nor its address opens without a session: a view's page (`pg_form_view_signature_text()`, #23276), a designed page's widget (`pg_sw_signature_output()`, #23895) and the text or subject the owner writes in the form's settings (`get_variable_submitted_form_data_for_content()`, #23408).

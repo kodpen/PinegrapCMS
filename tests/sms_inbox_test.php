@@ -270,7 +270,7 @@ function test_sms_inbox_stop_reaches_checkout_contacts()
 	$start = strpos($source, 'function pg_sms_stop_refusal(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	pg_assert_contains('pg_sms_marketing_contacts(', $body, 'the stop reads the marketing lookup');
-	pg_assert_false(strpos($body, 'pg_sms_number_contacts(') !== false, 'not the mobile numbers alone');
+	pg_assert_false(strpos($body, 'pg_phone_number_c') !== false, 'not the mobile numbers alone');
 
 	$picked = pg_sms_marketing_contacts_pick(array(
 		array('id' => 7, 'phone' => '0532 123 45 67', 'iys' => ''),

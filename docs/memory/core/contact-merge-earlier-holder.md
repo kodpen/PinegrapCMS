@@ -21,9 +21,10 @@ module: contact_merge_move
 - What a nightly job recalculates (`customer_rhythm`, scores) is not counted.
 
 ## Which ERP account moves?
-- Architect (2026-12-31): one newer than the day of its number, or one the merged contact's own card names (`contacts.erp_account_id`); the card of the contact that stays is turned to it. An older one no card names stays and is counted.
-- `pg_contact_since_account_older()` (`contact_number_since.php`) is that condition; whoever reads ERP accounts by contact number asks it too.
-- One that will move still refuses a merge of two accounts; one that stays under a merged number does not. An account under the number of the contact that stays always counts.
+- Architect (2026-12-31): one newer than the day of its number, or one the merged contact's own card names (`contacts.erp_account_id`); the card of the contact that stays is turned to it (of several, to the one the merged card named). An older one no card names stays and is counted.
+- `pg_contact_accounts()` (`includes/fn/contact_account.php`) decides it, for the merge as for every reader: `docs/memory/erp/erp-account-contact-holder.md`.
+- One that will move still refuses a merge of two accounts; one of an earlier holder does not, under the merged number or the kept one.
+- An account nobody can tell the owner of refuses the merge, under either number; the refusal names the account, and its form asks whose it is.
 - The rule rests on who writes `contacts.erp_account_id`: a closed list in the test. Nothing may copy the link from `erp_accounts.contact_id` onto the card; the merge writes the card only for the account that moves.
 
 ## What about the trail after a merge?
@@ -35,4 +36,4 @@ module: contact_merge_move
 
 Test: `tests/contact_merge_earlier_holder_test.php`.
 
-Related: docs/memory/core/contact-number-since.md, docs/memory/core/contact-holders.md, docs/memory/core/deleted-contact-old-number.md, docs/memory/core/contact-merge-different-names.md
+Related: docs/memory/erp/erp-account-contact-holder.md, docs/memory/core/contact-number-since.md, docs/memory/core/contact-holders.md, docs/memory/core/deleted-contact-old-number.md, docs/memory/core/contact-merge-different-names.md

@@ -79,7 +79,17 @@ function ws_order_money_left($order, $outcome = null)
     }
 
     $owed = $cancelled ? pg_order_cancel_refund_owed($order) : array('payment' => 0, 'gift_card' => 0);
-    $owed['payment'] = isset($outcome['amount']) ? max(0, (int) $outcome['amount']) : $owed['payment'];
+    $sent = 0;
+
+    if (isset($outcome['amount'])) {
+        $owed['payment'] = max(0, (int) $outcome['amount']);
+    } elseif ($cancelled && ($status !== 'refunded')) {
+        // A till may have paid a part back for a return before the cancel.
+        $rest = pg_credit_refund_cancel_owed($order, $owed);
+        $owed['payment'] = $rest['payment'];
+        $sent = $rest['sent'];
+    }
+
     // A payment the service gave back leaves the cards' part to staff; the
     // same status after "Mark refund as processed" leaves nothing.
     $cards = ($owed['gift_card'] > 0) && (($status !== 'refunded') || ws_order_money_voided((int) $order['id']));
@@ -104,14 +114,19 @@ function ws_order_money_left($order, $outcome = null)
     } elseif (pg_order_refund_waits($status)) {
         $left['state'] = 'by_hand';
 
+        $back = ($sent > 0) ? lang(array('string' => '{var:1} was paid back already, as the ERP records.', 'vars' => $money($sent))) : '';
+
         // Card money alone sets the same status.
-        if (is_array($outcome) ? !empty($outcome['payment_by_hand']) : (($owed['payment'] > 0) || !$cards)) {
+        if (($sent > 0) && ($owed['payment'] <= 0)) {
+            $left['lines'][] = $back . ' ' . lang('Mark the refund as processed on the order\'s screen.');
+        } elseif (is_array($outcome) ? !empty($outcome['payment_by_hand']) : (($owed['payment'] > 0) || !$cards)) {
             $provider = pg_payment_provider_name($order);
             $total += $owed['payment'];
             $left['lines'][] = trim((($owed['payment'] > 0) ? lang(array('string' => 'To give back by hand: {var:1}.', 'vars' => $money($owed['payment']))) . ' ' : '')
                 . ((($owed['payment'] <= 0) && pg_order_cancel_nothing_left($order))
                     ? lang('Nothing is left to give back: the money pays another invoice, or its receipt was cancelled.')
                     : $plain(pg_order_refund_instruction(pg_order_refund_way($order), $provider))));
+            $left['lines'][] = $back;
             $left['lines'][] = $plain(pg_order_refund_refusal_text($provider, $outcome['refund_refusal'] ?? ''));
         }
     }

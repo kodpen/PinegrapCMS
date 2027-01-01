@@ -1127,7 +1127,8 @@ function erp_account_open($data)
  *
  * Both ends are written because both are read. The order bridge starts from a
  * contact and needs the account; a statement starts from the account and needs
- * the person.
+ * the person. They are written in one transaction: an account whose contact
+ * does not name it is not left behind.
  *
  * @param int        $contact_id
  * @param int        $created_by
@@ -1136,21 +1137,27 @@ function erp_account_open($data)
  * @param string     $long_address  Set to the name the account would have had
  *                                  when it was not opened because the address
  *                                  is longer than an account holds, else ''
+ * @param int[]      $undecided     Set to the accounts that carry the contact's
+ *                                  number and nobody can tell to be the
+ *                                  contact's (pg_contact_account()): none is
+ *                                  opened beside them until staff choose
  * @return int  Account id, 0 when the contact does not exist or its account could not be opened
  */
-function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '')
+function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$long_address = '', &$undecided = array())
 {
     $long_address = '';
+    $undecided = array();
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
         return 0;
     }
 
-    $existing = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+    $told = pg_contact_account_of_order(array('contact_id' => $contact_id) + (array) $order);
+    $undecided = $told['accounts'];
 
-    if ($existing > 0) {
-        return $existing;
+    if ($told['state'] !== 'none') {
+        return ($told['repair'] && !erp_account_card_repair($contact_id, $told['id'])) ? 0 : $told['id'];
     }
 
     $data = erp_account_data_for_contact($contact_id, $order);
@@ -1181,13 +1188,33 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
     }
 
     $data['created_by'] = $created_by;
-    $result = erp_account_save($data);
 
-    if (!$result['success']) {
+    // After the question to GİB above: the contact's row is not held while
+    // another server answers.
+    if (!erp_tx_begin()) {
+        // Taken, so the next write of this request does not answer with it.
+        erp_tx_error();
+
         return 0;
     }
 
-    erp_query("UPDATE contacts SET erp_account_id = '" . (int) $result['id'] . "' WHERE id = '" . $contact_id . "'");
+    $card = erp_account_contact_lock($contact_id);
+
+    // Another request opened it since it was looked for above.
+    if (($card !== null) && ($card > 0) && ((int) (erp_account($card)['contact_id'] ?? 0) === $contact_id)) {
+        erp_tx_commit();
+
+        return $card;
+    }
+
+    $result = ($card === null) ? array('success' => false) : erp_account_save($data);
+
+    if (!$result['success'] || !erp_account_card_write((int) $result['id'], $contact_id) || !erp_tx_commit()) {
+        erp_db_error();
+        erp_tx_rollback();
+
+        return 0;
+    }
 
     if ($registered !== null) {
         erp_account_keep_taxpayer_answer((int) $result['id'], $registered);
@@ -1204,6 +1231,30 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
 }
 
 /**
+ * Why an order that names no account has none to be billed to, for the
+ * notices of the invoice, the receipt and the delivery note.
+ *
+ * @param array $order  orders row: contact_id, order_date
+ * @return string  erp_notice_key()
+ */
+function erp_order_no_account_key($order)
+{
+    $contact_id = (int) ($order['contact_id'] ?? 0);
+
+    if ($contact_id <= 0) {
+        return erp_notice_key('no_contact');
+    }
+
+    if (pg_contact_account_of_order($order)['state'] !== 'undecided') {
+        return erp_notice_key('contact_missing');
+    }
+
+    $told = pg_contact_account($contact_id);
+
+    return ($told['state'] === 'undecided') ? erp_notice_key('account_undecided', array(implode(', #', $told['accounts']))) : erp_notice_key('order_before_contact');
+}
+
+/**
  * The fields erp_account_for_contact() opens a contact's account with: the
  * contact card, and for an account opened for an order, the gaps the card
  * leaves filled from the order's billing block. Nothing is written and GİB
@@ -1214,9 +1265,14 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
  * @param int        $contact_id
  * @param array|null $order  The order being billed, with its billing_* columns
  * @return array|null  Fields for erp_account_save(), or null when the contact does not exist
+ *                     or none is opened for this order (erp_order_no_account_key())
  */
 function erp_account_data_for_contact($contact_id, $order = null)
 {
+    if (is_array($order) && (pg_contact_account_of_order(array('contact_id' => $contact_id) + $order)['state'] === 'undecided')) {
+        return null;
+    }
+
     $data = erp_account_data_from_contact($contact_id);
 
     if (($data !== null) && is_array($order)) {
@@ -1224,6 +1280,37 @@ function erp_account_data_for_contact($contact_id, $order = null)
     }
 
     return $data;
+}
+
+/**
+ * What the form of a new account is filled with when it is opened from a
+ * contact, and from an order of that contact.
+ *
+ * @param int        $contact_id
+ * @param array|null $order      orders row
+ * @param bool       $all        the viewer may see the whole contact
+ * @param bool       $ecommerce  the viewer may see orders
+ * @return array|null null when the order is not one an account is opened for:
+ *                    an earlier holder of the number made it, or a person has
+ *                    to say whose the account is
+ */
+function erp_account_form_prefill($contact_id, $order, $all, $ecommerce)
+{
+    if (is_array($order) && (pg_contact_account_of_order(array('contact_id' => $contact_id) + $order)['state'] !== 'none')) {
+        return null;
+    }
+
+    $data = erp_account_data_from_contact($contact_id);
+
+    if ($data === null) {
+        return null;
+    }
+
+    if (!$all) {
+        $data = erp_account_data_names_only($data);
+    }
+
+    return (is_array($order) && ($all || $ecommerce)) ? erp_account_data_with_order($data, $order, (int) $contact_id) : $data;
 }
 
 /**
@@ -1631,7 +1718,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
     }
 
     $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company, c.business_country," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state," : "") . "
-            (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
+            c.erp_account_id
         FROM contacts c
         WHERE " . implode(' OR ', array_map(function ($column) use ($name_words) {
             return pg_name_search_sql($column, $name_words);
@@ -1641,6 +1728,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
         LIMIT " . $limit);
 
     $results = array();
+    $accounts = pg_contact_accounts(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $open = $details && (!$groups || ((int) $row['in_reach'] === 1));
@@ -1657,7 +1745,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
             'id' => (int) $row['id'],
             'name' => ($name !== '') ? $name : ('#' . (int) $row['id']),
             'company' => trim((string) $row['company']),
-            'account_id' => (int) $row['account_id'],
+            'account_id' => $accounts[(int) $row['id']]['id'] ?? 0,
         );
 
         if ($open) {
@@ -1709,7 +1797,7 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
         return 'none';
     }
 
-    if (((int) $contact_id > 0) && ((int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' LIMIT 1") > 0)) {
+    if (((int) $contact_id > 0) && (pg_contact_account_id($contact_id) > 0)) {
         return 'all';
     }
 
@@ -1730,10 +1818,12 @@ function erp_contact_search_scope($user = null, $contact_id = 0)
 
 /**
  * The line a changed contact link leaves on the site log and the audit
- * trail: the numbers alone, so an erased person's name is not kept here.
+ * trail: the numbers alone, so an erased person's name is not kept here. The
+ * trail's line is the day of the link (pg_contact_account_day()).
  *
  * @param int $account_id
- * @param int $before  the contact linked until now, 0 for none
+ * @param int $before  the contact linked until now, 0 for none and for one
+ *                     the account carried the number of alone
  * @param int $after   the contact linked from now on, 0 for none
  * @return void
  */
@@ -1742,6 +1832,9 @@ function erp_account_contact_log($account_id, $before, $after)
     if ((int) $before === (int) $after) {
         return;
     }
+
+    pg_audit(((int) $after > 0) ? 'contact_link' : 'contact_unlink', 'erp_account', (int) $account_id,
+        ((int) $before > 0) ? array('contact_id' => (int) $before) : array(), ((int) $after > 0) ? array('contact_id' => (int) $after) : array());
 
     if ((int) $before > 0) {
         log_activity(pg_log_lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
@@ -1753,13 +1846,119 @@ function erp_account_contact_log($account_id, $before, $after)
 }
 
 /**
+ * The account that stands in the way of linking a contact to this one: the
+ * contact's own, or one nobody can tell not to be.
+ *
+ * @param int $contact_id
+ * @param int $account_id  0 for a new one
+ * @return array|null id, title
+ */
+function erp_account_contact_other($contact_id, $account_id)
+{
+    $told = pg_contact_account($contact_id);
+    $others = array_values(array_diff(($told['id'] > 0) ? array($told['id']) : $told['accounts'], array((int) $account_id)));
+    $other = $others ? db_item("SELECT id, title FROM erp_accounts WHERE id = '" . $others[0] . "'") : null;
+
+    return is_array($other) ? $other : null;
+}
+
+/**
+ * Holds a contact's row until the caller's transaction ends, so two requests
+ * do not both give the contact an account, and reads the account its card
+ * names.
+ *
+ * @param int $contact_id
+ * @return int|null  0 for none; null when the contact is gone or the wait ran
+ *                   out (erp_db_error()), the caller expected to roll back
+ */
+function erp_account_contact_lock($contact_id)
+{
+    if (!erp_lock_rows('contacts', array((int) $contact_id))) {
+        return null;
+    }
+
+    // A locking read again: a plain one inside a longer transaction would
+    // answer as the card was when that transaction began.
+    $card = db_item("SELECT erp_account_id FROM contacts WHERE id = '" . (int) $contact_id . "' FOR UPDATE");
+
+    return is_array($card) ? (int) $card['erp_account_id'] : null;
+}
+
+/**
+ * Why erp_account_contact_lock() answered null: the database's reason, else
+ * that there is no such contact. Asked before the rollback.
+ *
+ * @return string  plain text
+ */
+function erp_account_contact_lock_error()
+{
+    $error = erp_db_error();
+
+    return ($error !== '') ? $error : lang('The contact could not be found.');
+}
+
+/**
+ * The contact's side of the link: the contact names the account, and whoever
+ * else named it lets go. Runs inside the caller's transaction.
+ *
+ * @param int $account_id
+ * @param int $contact_id  0 for none
+ * @return bool  false with the reason in erp_db_error()
+ */
+function erp_account_card_write($account_id, $contact_id)
+{
+    // By their ids: an update that looks for the account's number locks the
+    // place in the index where the next account's number goes, and two
+    // accounts opened at one moment would wait for each other.
+    $others = array_map('intval', array_column((array) db_items("SELECT id FROM contacts WHERE erp_account_id = '" . (int) $account_id . "' AND id <> '" . (int) $contact_id . "'"), 'id'));
+
+    if (!empty($others) && (erp_query("UPDATE contacts SET erp_account_id = 0 WHERE id IN (" . implode(',', $others) . ")") === false)) {
+        return false;
+    }
+
+    return ((int) $contact_id <= 0)
+        || (erp_query("UPDATE contacts SET erp_account_id = '" . (int) $account_id . "' WHERE id = '" . (int) $contact_id . "'") !== false);
+}
+
+/**
+ * Writes the account on the card of its contact, where the day of the number
+ * said the account is theirs and the card was silent. Asked again with the
+ * contact's row held. A failure rolls the caller's transaction back too.
+ *
+ * @param int $contact_id
+ * @param int $account_id
+ * @return bool
+ */
+function erp_account_card_repair($contact_id, $account_id)
+{
+    if (!erp_tx_begin()) {
+        // Taken, so the next write of this request does not answer with it.
+        erp_tx_error();
+
+        return false;
+    }
+
+    if ((erp_account_contact_lock($contact_id) !== null) && (pg_contact_account_id($contact_id) === (int) $account_id)
+        && erp_account_card_write($account_id, $contact_id) && erp_tx_commit()) {
+        return true;
+    }
+
+    erp_db_error();
+    erp_tx_rollback();
+
+    return false;
+}
+
+/**
  * Point an account at a contact, or at none.
  *
  * One contact, one account: a contact already linked to another card is
  * refused, because two ledgers for one customer is the mistake the link
- * exists to prevent. Both sides are written - the account's contact_id is
- * the truth, the contact's erp_account_id is the mirror the contact screen
- * reads - and a contact that used to point at this account is let go.
+ * exists to prevent. An account of whoever had the contact's number before is
+ * no obstacle (pg_contact_account()). Both sides are written, the account's contact_id and the
+ * contact's erp_account_id, in one transaction with the contact's row held -
+ * and a contact that used to point at this account is let go. A refusal rolls
+ * the caller's transaction back too.
  *
  * @param int $account_id
  * @param int $contact_id  0 to unlink
@@ -1770,39 +1969,98 @@ function erp_account_link_contact($account_id, $contact_id)
     $account_id = (int) $account_id;
     $contact_id = (int) $contact_id;
 
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => erp_tx_error());
+    }
+
+    $fail = function ($error) {
+        erp_tx_rollback();
+
+        return array('success' => false, 'error' => ((string) $error !== '') ? (string) $error : lang('The contact could not be linked to the account.'));
+    };
+
     $account = ($account_id > 0) ? erp_account($account_id) : null;
 
     if (!is_array($account)) {
-        return array('success' => false, 'error' => lang('The account could not be found.'));
+        return $fail(lang('The account could not be found.'));
     }
 
+    $before = (int) ($account['contact_id'] ?? 0);
+
     if ($contact_id > 0) {
-        if ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $contact_id . "'") === 0) {
-            return array('success' => false, 'error' => lang('The contact could not be found.'));
+        $card = erp_account_contact_lock($contact_id);
+
+        if ($card === null) {
+            return $fail(erp_account_contact_lock_error());
         }
 
-        $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $account_id . "' LIMIT 1");
+        // The number alone was no link: this is the day of it.
+        $before = (($before === $contact_id) && ($card !== $account_id)) ? 0 : $before;
+
+        $other = erp_account_contact_other($contact_id, $account_id);
 
         if (is_array($other)) {
-            return array('success' => false, 'error' => lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => $other['title'])));
+            return $fail(lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => $other['title'])));
         }
     }
 
-    if (erp_query("UPDATE erp_accounts SET contact_id = '" . $contact_id . "', updated_at = '" . time() . "' WHERE id = '" . $account_id . "'") === false) {
-        return array('success' => false, 'error' => erp_db_error());
+    if ((erp_query("UPDATE erp_accounts SET contact_id = '" . $contact_id . "', updated_at = '" . time() . "' WHERE id = '" . $account_id . "'") === false)
+        || !erp_account_card_write($account_id, $contact_id)
+        || !erp_tx_commit()) {
+        return $fail(erp_db_error());
     }
 
-    // The mirror: whoever pointed here and is not the new contact lets go;
-    // the new contact points here.
-    erp_query("UPDATE contacts SET erp_account_id = 0 WHERE erp_account_id = '" . $account_id . "' AND id <> '" . $contact_id . "'");
-
-    if ($contact_id > 0) {
-        erp_query("UPDATE contacts SET erp_account_id = '" . $account_id . "' WHERE id = '" . $contact_id . "'");
-    }
-
-    erp_account_contact_log($account_id, (int) ($account['contact_id'] ?? 0), $contact_id);
+    erp_account_contact_log($account_id, $before, $contact_id);
 
     return array('success' => true, 'error' => '');
+}
+
+/**
+ * Saves a new account and links it to its contact, or neither: the form's and
+ * the API's way of making one. Without a contact it is erp_account_save()
+ * alone.
+ *
+ * @param array $data  Fields for erp_account_save()
+ * @return array ['success' => bool, 'id' => int, 'error' => string,
+ *               'field' => 'contact_id' when the link is what failed, else '']
+ */
+function erp_account_save_linked($data)
+{
+    $contact_id = (int) ($data['contact_id'] ?? 0);
+
+    if ($contact_id <= 0) {
+        return erp_account_save($data) + array('field' => '');
+    }
+
+    $fail = function ($error, $field = '') {
+        erp_tx_rollback();
+
+        return array('success' => false, 'id' => 0, 'error' => ((string) $error !== '') ? (string) $error : lang('The contact could not be linked to the account.'), 'field' => $field);
+    };
+
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'id' => 0, 'error' => erp_tx_error(), 'field' => '');
+    }
+
+    // The contact's row first, the account after it, as every writer of the
+    // link takes them.
+    if (erp_account_contact_lock($contact_id) === null) {
+        return $fail(erp_account_contact_lock_error(), 'contact_id');
+    }
+
+    $saved = erp_account_save($data);
+
+    if (!$saved['success']) {
+        return $fail($saved['error']);
+    }
+
+    $linked = erp_account_link_contact((int) $saved['id'], $contact_id);
+
+    if (!$linked['success']) {
+        return $fail($linked['error'], 'contact_id');
+    }
+
+    return erp_tx_commit() ? ($saved + array('field' => '')) : $fail(erp_db_error());
 }
 
 /**
@@ -1819,8 +2077,8 @@ function erp_accounts_unlinked_contacts_sql($select)
     return "SELECT " . $select . "
         FROM orders
         INNER JOIN contacts ON contacts.id = orders.contact_id
-        LEFT JOIN erp_accounts ON erp_accounts.contact_id = orders.contact_id
-        WHERE orders.contact_id > 0 AND orders.status <> 'incomplete' AND erp_accounts.id IS NULL";
+        LEFT JOIN erp_accounts ON erp_accounts.contact_id = orders.contact_id" . pg_contact_account_earlier_sql('erp_accounts.id') . "
+        WHERE orders.contact_id > 0 AND orders.status <> 'incomplete' AND erp_accounts.id IS NULL" . pg_contact_since_sql('orders', null);
 }
 
 /**

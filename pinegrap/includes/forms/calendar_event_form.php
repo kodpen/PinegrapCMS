@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_kinds_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // The fields the form draws as lists, one box a ticket kind
 // (pg_request_refuse_lists()).

@@ -140,15 +140,17 @@ function test_workspace_quick_edit_says_what_the_writer_kept()
 		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	};
 	$save = $read('quick_edit.php');
-	pg_assert_contains('$warnings = array_merge($warnings, ws_change_notice_lines($done));', $save);
-	pg_assert_contains('$body .= ($warnings && $all_named) ?', $save, 'the decision, where its readers could open the record');
+	pg_assert_contains('$warnings = array_merge($warnings, ws_change_said_own($viewer, ws_change_notice_lines($done), ', $save, 'each by the person\'s own right');
+	pg_assert_false(strpos($save, '$body .= ($warnings'), 'no decision holds them');
 	pg_assert_contains("'warnings' => \$warnings, 'decision_id'", $save, 'the answer');
 	pg_assert_contains("'warnings' => \$saved['warnings']", $read('actions.php'), 'the drawer');
 	pg_assert_same(2, substr_count($read('commands.php'), "'warnings' => \$saved['warnings']"), 'the product and the order commands');
 
-	foreach (array('changes.php', 'scheduled.php', 'agent_tiers.php', 'bulk.php') as $file) {
+	foreach (array('changes.php', 'scheduled.php', 'agent_tiers.php', 'change_said.php') as $file) {
 		pg_assert_contains('ws_change_notice_lines($done)', $read($file), $file);
 	}
+
+	pg_assert_contains('ws_change_said_many($state, ', $read('bulk.php'), 'a bulk change, a record at a time');
 
 	pg_assert_contains('(result.command.warnings || []).forEach(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the command\'s answer');
 }

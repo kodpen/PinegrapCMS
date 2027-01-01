@@ -83,13 +83,14 @@ function ws_api_plan_item_present($viewer, $event, $contacts = null)
  * @param array $event    ws_events row
  * @param array $contacts ws_api_plan_item_contacts()
  * @return array|null id, label, hidden; null for an item about nobody, or
- *                    whose contact was deleted
+ *                    whose contact was deleted, its number given again or not
  */
 function ws_api_plan_item_contact($event, $contacts)
 {
     $id = (int) ($event['contact_id'] ?? 0);
 
-    if ((($event['kind'] ?? '') !== 'visit') || ($id <= 0) || !array_key_exists($id, $contacts)) {
+    if ((($event['kind'] ?? '') !== 'visit') || ($id <= 0) || !array_key_exists($id, $contacts)
+        || !pg_contact_since_holds($id, (int) ($event['created_at'] ?? 0))) {
         return null;
     }
 
@@ -1044,11 +1045,16 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
     // What the assistants proposed at the owner's request and only the
     // owner may apply: in the channels they read and on the tasks they see.
     if (function_exists('ws_changes_ready') && ws_changes_ready() && !ws_viewer_answers_others($viewer)) {
-        $day['proposed_changes'] = ws_api_changes_present($viewer, ws_api_changes_rows(array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        // Without a job's changes that others decide.
+        $waiting = array_filter(ws_api_changes_rows(array(
             ws_api_changes_reach_sql($viewer),
             "c.status = 'pending'",
             "c.requested_by = '" . $me . "'",
-        ), 20));
+        ), 50), function ($change) use ($viewer) {
+            return ws_assist_decide_mine($viewer, $change);
+        });
+        $day['proposed_changes'] = ws_api_changes_present($viewer, array_slice($waiting, 0, 20));
     }
 
     $acks = array();

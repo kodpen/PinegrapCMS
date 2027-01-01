@@ -19,6 +19,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // The unit list and the line editor's conventions are the invoice form's.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');

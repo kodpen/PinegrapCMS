@@ -169,7 +169,7 @@ function ws_return_credit_fill($action, $record, $list)
  * return's screen tells it; the mail that did not go is in the same sentence.
  *
  * @param array $done pg_return_refund()
- * @return array told (lines), or empty
+ * @return array told (lines) and their kinds, or empty
  */
 function ws_return_credit_told($done)
 {
@@ -180,10 +180,10 @@ function ws_return_credit_told($done)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_mail_tick.php');
     $vars = array($done['amount_text'], pg_return_money_text($done['credit']));
 
-    return array('told' => array(pg_return_mail_notice($done,
+    return ws_change_said_told(array(array(array('order' => 0), array(pg_return_mail_notice($done,
         lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}.', 'vars' => $vars)),
         lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => $vars)),
-        lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => $vars)))));
+        lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => $vars)))))));
 }
 
 /* ---------------------------------------------------------------------------
@@ -453,14 +453,12 @@ function ws_return_invoice_write($viewer, $record)
     ws_change_log(lang(array('string' => 'erp return ({var:1}) was created', 'vars' => $done['full_number'])));
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
     $made = (int) $done['invoice_id'];
-    $told = array_merge(array(lang(array('string' => 'Return {var:1} created.', 'vars' => $done['full_number']))),
-        erp_stock_shortage_warnings($made), erp_stock_fraction_warnings($made), array(erp_stock_measure_notice($made),
-            erp_invoice_recurring_returned_html(erp_invoice_recurrence_reaching((int) $read['invoice']['id']), 'edit_erp_invoice.php?id=')));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'made' => array('type' => 'invoice', 'id' => $made),
-        'told' => array_values(array_filter(array_map(function ($line) {
-            return trim(html_entity_decode(strip_tags((string) $line), ENT_QUOTES, 'UTF-8'));
-        }, $told), 'strlen')));
+    return array('ok' => true, 'error' => '', 'id' => $id, 'made' => array('type' => 'invoice', 'id' => $made)) + ws_change_said_told(array(
+        array(array('invoice' => $made), array(lang(array('string' => 'Return {var:1} created.', 'vars' => $done['full_number'])))),
+        array(array('invoice' => $made, 'product' => 0), array_merge(erp_stock_shortage_warnings($made), erp_stock_fraction_warnings($made), array(erp_stock_measure_notice($made)))),
+        array(array('invoice' => $made), array(erp_invoice_recurring_returned_html(erp_invoice_recurrence_reaching((int) $read['invoice']['id']), 'edit_erp_invoice.php?id='))),
+    ));
 }
 
 /**

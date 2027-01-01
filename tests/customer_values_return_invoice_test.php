@@ -44,7 +44,7 @@ $pdo->exec("INSERT INTO orders (id, order_date, order_number, billing_email_addr
 // Goods of order 6 worth 60.00 went back: 45.00 paid the exchange order 7.
 $pdo->exec("INSERT INTO orders (id, order_date, order_number, billing_email_address, contact_id, total, return_paid, follows_order_id, follows_kind) VALUES (7, 700, 1007, 'f@x.test', 6, 5000, 4500, 6, 'exchange')");
 if ($erp) {
-	$pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1)");
+	$pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER DEFAULT 0, line_no INTEGER DEFAULT 1, line_total INTEGER, discount_amount INTEGER, tax_total INTEGER, withholding_amount INTEGER)");
 	$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER, doc_type TEXT, status TEXT, grand_total INTEGER)");
 	// Two returns of an unpaid order and a cancelled one; the return of a
 	// refunded one; a refund above its return; a whole order; and a return

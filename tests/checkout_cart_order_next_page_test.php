@@ -67,6 +67,7 @@ function db_value($sql)
 }
 function db_items($sql)
 {
+	if (strpos($sql, 'FROM order_items') !== false) return array(array('ship_to_id' => '0', 'price' => '5000', 'taxable' => '0', 'recurring' => '0'));
 	preg_match("/page_type = '([^']*)'/", $sql, $m);
 	$rows = array();
 	foreach ($GLOBALS['pages'] as $id => $page) {

@@ -145,6 +145,18 @@ function test_settings_left_open_marks_and_records()
 		'a pane drawn before an update is posted as it is, for the save to refuse');
 }
 
+function test_settings_left_open_a_records_mark()
+{
+	settings_left_open_test_same('a[5][name]=Mine&a[5][note]=Theirs&a_was[5]=old&a[50][name]=B&a_was[50]=new50', settings_left_open_test_run(
+		'a[5][name]=A&a[5][note]=N&a_was[5]=old&a[50][name]=B&a_was[50]=old50', 'a[5][name]=A&a[5][note]=N&a_was[5]=old&a[50][name]=B&a_was[50]=old50',
+		'a[5][name]=Mine&a[5][note]=N&a_was[5]=old&a[50][name]=B&a_was[50]=old50', 'a[5][name]=Theirs too&a[5][note]=Theirs&a_was[5]=new&a[50][name]=B&a_was[50]=new50'),
+		'the mark of a record one field of which was changed stays, so its check still sees the clash; an untouched record\'s follows it');
+
+	settings_left_open_test_same('p[k][g]=3&p_was[k][g]=1&p[k][h]=9&p_was[k][h]=9', settings_left_open_test_run(
+		'p[k][g]=1&p_was[k][g]=1&p[k][h]=1&p_was[k][h]=1', 'p[k][g]=1&p_was[k][g]=1&p[k][h]=1&p_was[k][h]=1', 'p[k][g]=3&p_was[k][g]=1&p[k][h]=1&p_was[k][h]=1', 'p[k][g]=2&p_was[k][g]=2&p[k][h]=9&p_was[k][h]=9'),
+		'a mark of one field of a record goes with that field');
+}
+
 function test_settings_left_open_the_dialog_asks_before_it_posts()
 {
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');

@@ -56,8 +56,9 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($text, $user = '') { state::$said[] = $text; }
 function error_log($text) { state::$said[] = $text; }
 function pg_error_throws($set = null) { return false; }
-function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log'), true) && ($column !== 'type'); }
+function pg_schema_has($table, $column = null) { return in_array($table, array('contacts', 'user', 'orders', 'sms_outbox', 'whatsapp_outbox', 'waiting_tickets', 'feedback_responses', 'email_recipients', 'audit_log', 'ws_mail_conversations'), true) && !in_array($column, array('type', 'reference'), true); }
 function pg_audit_ready() { return true; }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
@@ -105,13 +106,19 @@ $wanted = array(
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
 	'privacy_numbers.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_left_behind.php' => null,
+	'privacy_number_talks.php' => null,
 	'contacts.php' => array('pg_contact_left_behind', 'pg_contact_left_behind_batch'),
 	'audit.php' => null,
 );
+
+$declared = array();
 
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
@@ -128,10 +135,14 @@ foreach ($wanted as $file => $names) {
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
 			// Each site of this run has a trail of its own.
 			$code = ($name === 'pg_contact_since_erased') ? str_replace('static $lines', '$lines', $code) : $code;
-			eval('namespace ' . __NAMESPACE__ . '; ' . str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code));
+			$declared[$name] = str_replace(array("array_map('pg_", "array_map('e'"), array("array_map(__NAMESPACE__ . '\\pg_", "array_map(__NAMESPACE__ . '\\e'"), $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace ' . __NAMESPACE__ . '; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 
@@ -158,6 +169,7 @@ function shop(array $contacts, array $records = array())
 		'CREATE TABLE feedback_responses (id INT, person_hash TEXT, contact_id INT)',
 		'CREATE TABLE email_recipients (id INT, email_address TEXT, contact_id INT)',
 		'CREATE TABLE form_data (form_id INT, data TEXT)',
+		'CREATE TABLE ws_mail_conversations (id INT, box_id INT, customer_email TEXT, customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT)',
 		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	) as $sql) {
 		state::$pdo->exec($sql);
@@ -311,6 +323,48 @@ foreach (range(1, 30) as $id) {
 shop($desk, $named);
 $out['switchboard'] = request(array('contact_id' => 7));
 
+pg_privacy_shared_mark(array(pg_privacy_number_token('491719999999')));
+$out['marked_by_a_rule'] = lines();
+pg_privacy_shared_mark(array('', ''));
+$out['marked_none'] = count(lines());
+
+// --- two contacts of one number in one run of the passive contacts rule ---
+foreach (array('first' => array(1, 2), 'last' => array(2, 1)) as $turn => $ids) {
+	shop($phones, array($sms));
+	pg_contact_left_behind_batch(true);
+
+	foreach ($ids as $id) {
+		$found = pg_privacy_export_find(array('contact_id' => $id));
+		$out['run_' . $turn][] = request(array('contact_id' => $id))['sms'];
+		pg_privacy_shared_mark(array_map(__NAMESPACE__ . '\\pg_privacy_number_token', pg_privacy_number_left($found)['numbers']), 5000);
+		$before = rows(array($id));
+		state::$pdo->exec('DELETE FROM contacts WHERE id = ' . $id);
+		pg_contact_left_behind($before);
+	}
+
+	pg_contact_left_behind_batch(false);
+	$out['run_' . $turn . '_lines'] = lines();
+}
+
+// --- and of one address ---
+foreach (array('first' => array(1, 2), 'last' => array(2, 1)) as $turn => $ids) {
+	shop($two, array($order));
+	pg_contact_left_behind_batch(true);
+
+	foreach ($ids as $id) {
+		$found = pg_privacy_export_find(array('contact_id' => $id));
+		$whose = pg_privacy_whose($found);
+		$out['address_run_' . $turn][] = pg_privacy_address_where('orders', 'billing_email_address', $found['person']['emails'], $whose);
+		pg_privacy_shared_mark(pg_privacy_address_marks($found['person']['emails'], $whose['own'], pg_privacy_address_left_by()), 5000);
+		$before = rows(array($id));
+		state::$pdo->exec('DELETE FROM contacts WHERE id = ' . $id);
+		pg_contact_left_behind($before);
+	}
+
+	pg_contact_left_behind_batch(false);
+	$out['address_run_' . $turn . '_lines'] = lines();
+}
+
 // --- a batch ---
 $many = array(500 => array('Bora', 'home@example.com', '+491711234567'));
 foreach (range(1, 60) as $id) {
@@ -337,5 +391,13 @@ foreach (array('write', 'read') as $how) {
 	pg_contact_left_behind($before);
 	$out['fail_' . $how] = array('went_on' => true, 'said' => state::$said);
 }
+
+// --- a Workspace conversation ---
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 0, 0)"));
+$out['talk_of_nobody'] = gone(array(1));
+shop($phones, array("ws_mail_conversations VALUES (42, 1, '', 'Somebody', '491711234567', 2, 0)"));
+$out['talk_of_a_contact'] = gone(array(1));
+shop($phones, array("ws_mail_conversations VALUES (41, 1, '', 'Somebody', '491711234567', 99, 0)"));
+$out['talk_of_the_gone'] = gone(array(1));
 
 echo json_encode($out);

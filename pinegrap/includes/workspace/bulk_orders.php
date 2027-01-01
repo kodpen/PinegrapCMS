@@ -383,7 +383,8 @@ function ws_bulk_orders_warning($spec, $state)
 /**
  * The rows one reader sees, those left out with them: whoever may see orders,
  * the asker all of them and anybody else the first few. A waiting row brings
- * the question its press asks.
+ * the question its press asks, a written one what it made to who may read that
+ * (ws_change_said_row()).
  *
  * @return array rows
  */
@@ -396,9 +397,14 @@ function ws_bulk_orders_rows_for($viewer, $row, $spec, $rows, $asker)
     }
 
     $rows = array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE));
+    $went = (array) (json_decode((string) ($row['snapshot'] ?? ''), true)['rows'] ?? array());
 
     // What a row's own press asks first.
     foreach ($rows as &$shown) {
+        if (!ws_change_said_row($viewer, (array) ($went[(int) ($shown['row'] ?? 0)] ?? array()), $asker)) {
+            $shown['why'] = '';
+        }
+
         if ((($shown['state'] ?? '') === '') && isset($spec['rows'][(int) ($shown['row'] ?? 0)])) {
             $shown['asks'] = ws_bulk_orders_warning(array('rows' => array(1 => $spec['rows'][(int) $shown['row']])), array());
         }
@@ -430,7 +436,7 @@ function ws_bulk_orders_settle($viewer, $spec, &$state)
         }
 
         if (ws_order_documents_already($viewer, $row['action'], (int) $row['id'], array_column($row['fields'], 'to', 'name'))) {
-            $state['rows'][$key] = array('done', lang('The work stopped at this row, and the order has the document.'));
+            $state['rows'][$key] = array('done', lang('The work stopped at this row, and the order has the document.'), array('order' => (int) $row['id']));
         } elseif ($row['action'] !== 'label') {
             $state['rows'][$key] = array('failed', lang('The work stopped at this row before the document was written. Ask for it again.'));
         }

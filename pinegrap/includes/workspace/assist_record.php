@@ -93,6 +93,7 @@ function ws_assist_record_tile($kind, $values)
         'second_try'  => array('bi-scissors', ''),
         'pass'        => array('bi-pencil-square', 'violet'),
         'pass_read'   => array('bi-link-45deg', ''),
+        'left_out'    => array('bi-chat-left-quote', 'amber'),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -484,6 +485,12 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
             $text = !empty($values['nothing']) ? lang('Nothing was changed.') : (($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied')));
 
+            // Nobody decided on it and nothing failed: a newer proposal replaced
+            // it, or it was itself the newer one and the first one stayed.
+            if ($status === 'replaced') {
+                $text = !empty($values['aside']) ? lang('The proposal was left aside') : lang('A newer proposal took its place');
+            }
+
             return array('text' => $text, 'detail' => $detail);
 
         case 'approved':
@@ -596,6 +603,7 @@ function ws_assist_record_sentence($line, $context)
         // The passes of a run that researched, and what the research read.
         case 'pass':
         case 'pass_read':
+        case 'left_out':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
 
             return ws_keeper_research_sentence((string) $line['kind'], $values);
@@ -910,7 +918,7 @@ function ws_assist_record_rows($lines, $items, $total, $context, $reader)
             'icon'   => $tile['icon'],
             'tone'   => $tile['tone'],
             // What the research read stands under its line.
-            'under'  => ($kind === 'pass_read'),
+            'under'  => in_array($kind, array('pass_read', 'left_out'), true),
             'text'   => (string) $sentence['text'],
             'detail' => implode(' · ', array_filter(array_map('strval', $sentence['detail']), 'strlen')),
             'tokens' => (int) ($line['tokens'] ?? 0),

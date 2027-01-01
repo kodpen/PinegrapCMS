@@ -366,6 +366,7 @@
 - install-upgrade-standing-still.md: The upgrade screen's notice while one database statement has run for minutes - full disk, maybe a full disk, or only slow; how it is asked without waiting on a table (#23588)
 - install-version-news.md: The upgrade screen's "Added since" list says each version in the reader's language, and its times stand in the person's own time zone, before the database is upgraded
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
+- installer-and-update-hunt.md: Bug hunt of the installer and the upgrade screen in bad states (2026-12-31): tables of another program, missing rights, a lost step file, a cut upload, a refused connection
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
 - iys-hunt.md: Bug hunt of İYS and message consent (2026-12-17): a stop word from a checkout phone, an SMS refusal pushed for both numbers; what read clean, what was left
@@ -649,7 +650,7 @@
 - region-asks-the-pages-right.md: A classic System region that draws another page asks that page's right to view; who may not see it gets nothing there; e-mails, page cache, the Site Health tile "Regions of Closed Pages" [decision: here]
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
-- request-memory-ceilings.md: The ceilings of the five measured loads: never raised for new code, where a new file is loaded, how a cut is proved, the Site API's 136 until 2026.11.0 is cut, a train red on a ceiling [decision: decisions-made-product-370.md]
+- request-memory-ceilings.md: The ceilings of the five measured loads: never raised, where a new file is loaded, a cut's proof, what holds until 2026.11.0 is cut (no new line in functions.php), a train red on a ceiling [decision: decisions-made-product-370.md]
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-campaigns-sent-again.md: After a restore the result screen says how many campaigns of the backup were not finished and may be sent again, by themselves or only by a person, with a link to the Sends list
 - restore-closing-line-and-floor.md: A new dump ends with a counted closing line, eleven tables are the floor of any restore, and a restore cut before its files is named on both screens (#21028, #21029)

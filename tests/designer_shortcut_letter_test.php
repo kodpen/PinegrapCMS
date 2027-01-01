@@ -24,7 +24,7 @@ require_once __DIR__ . '/designer_overview_move_test.php';
 function designer_shortcut_letter_run($script)
 {
 	return designer_overview_move_run('style_designer.src.js', array(
-		'_sdKeyLetter', '_sdKeyTyped', '_sdCtrlKey', '_sdCtrlShortcut', '_sdOutlineKey', '_sdMoveKey', '_sdSimKey',
+		'_sdKeyLetter', '_sdIsSaveKey', '_sdKeyTyped', '_sdCtrlKey', '_sdCtrlShortcut', '_sdOutlineKey', '_sdMoveKey', '_sdSimKey',
 		'_sdSimOffered', '_sdLinesKey', '_sdAiKey', '_sdAltMoveKey', '_sdShortcutKeydown', 'initKeyboard',
 	), <<<'JS'
 var log = [], docs = [], wins = [];

@@ -9,6 +9,15 @@
  * created_at. One row per order, product and location; placing again
  * replaces the order's rows.
  *
+ * created_at 0 is a mark, not a time: the order's payment was asked and no
+ * answer came, so the units stay when the shopper returns to the cart. Only
+ * pg_stock_hold_unclear() sets it and only pg_stock_hold_release_left() reads
+ * it. Placing again writes the time and so lifts the mark; a try that ends
+ * without an answer sets it again, also when no new charge was sent because
+ * the first payment, asked before it, still gives none. The mark never moves
+ * expires_at, and nothing about the payment is decided from it: a product
+ * without stock tracking has no row, and rows are swept.
+ *
  * A row is a claim, never a stock figure: products.inventory_quantity and
  * the per-location rows are read here, never written. Units free for an
  * order are the stock (at the order's location, with locations) less the
@@ -513,6 +522,42 @@ function pg_stock_hold_release($order_id)
 
         if (($order_id > 0) && pg_stock_holds_ready()) {
             db("DELETE FROM stock_holds WHERE order_id = '" . $order_id . "'");
+        }
+    });
+}
+
+/**
+ * Marks the units an order holds while it may have been paid without anybody
+ * knowing, or takes the mark off. Marked units outlast the way back to the
+ * cart, which those of a payment that was only left do not. The mark is on the
+ * rows (created_at 0), so every visit and the storefront API find it.
+ *
+ * @param int  $order_id
+ * @param bool $unclear  false once the payment's result is known
+ * @return void
+ */
+function pg_stock_hold_unclear($order_id, $unclear)
+{
+    pg_db_not_keeping(function () use ($order_id, $unclear) {
+        if (((int) $order_id > 0) && pg_stock_holds_ready()) {
+            db("UPDATE stock_holds SET created_at = '" . ($unclear ? 0 : time()) . "' WHERE (order_id = '" . (int) $order_id . "')" . ($unclear ? '' : " AND (created_at = 0)"));
+        }
+    });
+}
+
+/**
+ * Frees the units of a payment the visitor left, when the cart is opened or
+ * drawn again. An order that may have been paid keeps them until they run out.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_stock_hold_release_left($order_id)
+{
+    pg_db_not_keeping(function () use ($order_id) {
+        if (((int) $order_id > 0) && pg_stock_holds_ready()
+            && !db_value("SELECT COUNT(*) FROM stock_holds WHERE (order_id = '" . (int) $order_id . "') AND (created_at = 0) AND (expires_at > '" . time() . "')")) {
+            pg_stock_hold_release($order_id);
         }
     });
 }

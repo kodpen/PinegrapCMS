@@ -14,7 +14,7 @@ description: The agents in Site Settings › Assistants and agents: rows, drawer
 
 ## What does the drawer hold?
 - Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), "Security test" ([[agent-security-test-card]]), "Requests", start text, then the form in sections.
-- "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`).
+- "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`). The settings window's own "Save" writes a changed agent too: `agent-window-save.md`.
 
 ## What does the form show?
 - Owner (2026-11-11, `workflow/decisions-made-workspace-15.md`): only the chosen kind's fields. A new agent: its card is the kind (never changed later), then the steps Who, Connection, Try; an agent's own drawer: who it is first. An application's: application, "Door" as two described choices ([[agent-door-words]]), the push address and token only for a push door; a model's: provider, key, model, the address only for a provider with none of its own (Azure OpenAI, custom).

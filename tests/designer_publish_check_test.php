@@ -55,7 +55,7 @@ function designer_publish_check_test_run($script)
 		. ' validateTree: function (t) { return t.children.some(function (c) { return c._id === "e"; }) ? [{ rule: "heading_empty", label: "The heading is empty", node: { _id: "e" } }] : []; },'
 		. ' getNodeLabel: function (n) { return n.props.tag; }, edits: [],'
 		. ' _sdPageEdit: function (k, fn) { K.edits.push(k); fn(pages[k].tree); return true; },'
-		. ' _sdProtoTabs: function () { return []; }, sharedCache: {},'
+		. ' _sdProtoTabs: function () { return []; }, sharedCache: {}, _cfWidgetsOn: function () { return []; }, collectSharedIds: function () {}, prefetchShared: function (ids, cb) { cb(); },'
 		. ' _sdSeoCheckBody: function (p) { return { page_id: p.page_id }; },'
 		. ' _pgApiPost: function (what, body) { calls.push(what); bodies.push(body); return what === "seo_check" ? Promise.resolve(reply) : Promise.reject(new Error("x")); } };'
 		. 'var api = factory(K);'

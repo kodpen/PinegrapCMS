@@ -52,7 +52,7 @@ function workspace_change_event_moved_test_write($values, $fails = '', $dates = 
 	// No connection to read a new event's id from.
 	$code = str_replace('mysqli_insert_id(db::$con)', '7', $code);
 
-	$result = pg_test_php_run('$fails = ' . var_export($fails, true) . '; $dates = ' . var_export($dates, true) . ";\n" . <<<'PHP'
+	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/includes/workspace/change_said.php"; $fails = ' . var_export($fails, true) . '; $dates = ' . var_export($dates, true) . ";\n" . <<<'PHP'
 $asked = array();
 class db { public static $con = null; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }

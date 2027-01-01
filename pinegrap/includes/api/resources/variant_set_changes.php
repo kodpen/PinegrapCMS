@@ -22,6 +22,8 @@ require_once(dirname(__FILE__) . '/products.php');
 
 function api_product_groups_variant_sets_update($params) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
 	$app = api_current_app();
 
 	$id = (int)$params['id'];

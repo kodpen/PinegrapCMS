@@ -19,6 +19,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 - An amount with a decimal point: `workspace-change-money-decimal.md`. Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
 - A repeating calendar event moved to another day: `workspace-change-event-moved.md`.
 - What a card warns of, and how the assistant is told it: `workspace-change-card-warning-told.md`.
+- What the person who applied it is told beside the change: `workspace-change-applied-said.md`; who reads each of its sentences: `workspace-change-said-by-right.md`.
 - A submitted form marked complete: `workspace-change-form-complete.md`.
 
 ## Where is the code?

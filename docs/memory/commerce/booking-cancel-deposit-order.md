@@ -20,7 +20,7 @@ module: booking_cancel_order
 - One already cancelled: the order's own cancel that takes its booking along ends nothing twice.
 
 ## What do staff see?
-- Edit Booking, under "Reason for cancelling": the switch "Also cancel the unpaid order", on at first; for an order that stays, the line that says why. A refused save keeps the switch as it was left. The closing message and the log name both numbers.
+- Edit Booking, under "Reason for cancelling": the switch "Also cancel the unpaid order", on at first; for an order that stays, the line that says why. A refused save keeps the switch as it was left. The order is named by the reader's right ([[workspace-change-warning-by-right]]); the log names both numbers.
 - An order waiting for an offline payment goes too; the switch's line says the money may already be on its way.
 - An order that stays carries the pill "Booking cancelled" in Orders, a contact's orders and Orders without an invoice (`pg_booking_cancel_order_marks()`, one query a page).
 - The API and the assistant have no such switch: the order goes, and the assistant's card says so before.
@@ -28,6 +28,9 @@ module: booking_cancel_order
 ## What does the customer read?
 - `booking_manage.php` says it in the cancel question, "Its unpaid order is cancelled too.", or that the order stays and whom to ask.
 - One message: the booking's own, with "Its unpaid order was cancelled too."; the order's cancellation e-mail is left out. Where no booking e-mail goes (profile off), the order's own goes as for any order.
+
+## What if money arrives while the booking is cancelled?
+- Whichever is written first stands: an order paid by then stays, a booking cancelled by then gets the payment recorded. A cancel between the payment's read and its write of the booking is written again (`pg_booking_deposit_mark_again()`, #23917); before, the booking kept "Deposit not paid" beside a paid order.
 
 ## What if money arrives after the cancel?
 - It is recorded on the cancelled order and on the booking (`record` of `pg_booking_deposit_outcome()`), never books again, and the order shows money to give back ([[booking-deposit-late-payment]]).

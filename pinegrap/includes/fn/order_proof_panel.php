@@ -239,6 +239,7 @@ function pg_order_proof_dialogs($order_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
     $kept = $_SESSION['software']['order_proof_form'] ?? array();
     unset($_SESSION['software']['order_proof_form']);

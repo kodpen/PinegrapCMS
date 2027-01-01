@@ -73,8 +73,9 @@ function pg_ai_quota_more_names()
 /**
  * The counter a gateway licence answer gives (its ai block: enabled,
  * daily_tokens with 0 for no limit, used, used_cached, resets_at). An answer without the
- * block, or with AI off, gives a counter that is not shown, so the gateway is
- * not asked again before PG_AI_QUOTA_TTL. Pure.
+ * block, with AI off, or without a figure for the limit or the use, gives a
+ * counter that is not shown, so the gateway is not asked again before
+ * PG_AI_QUOTA_TTL. Pure.
  *
  * @param mixed $json the decoded answer
  * @param int   $now  when it was read
@@ -92,7 +93,8 @@ function pg_ai_quota_from($json, $now)
     }
 
     return array(
-        'enabled'   => !empty($ai['enabled']),
+        // 0 is "no daily limit", so a figure that did not come is not read as 0.
+        'enabled'   => !empty($ai['enabled']) && is_numeric($ai['daily_tokens'] ?? null) && is_numeric($ai['used'] ?? null),
         'limit'     => max(0, (int) ($ai['daily_tokens'] ?? 0)),
         'used'      => max(0, (int) ($ai['used'] ?? 0)),
         'resets_at' => pg_ai_quota_time($ai['resets_at'] ?? 0),
@@ -180,14 +182,16 @@ function pg_ai_quota_save($quota)
 }
 
 /**
- * Forgets the kept counter: a replaced subscription key is another licence,
- * whose count the gateway gives at its first answer.
+ * Forgets the kept counter and what was kept of the day's hold
+ * (ws_ai_allowance_hold_keep()): a replaced subscription key is another
+ * licence, whose count the gateway gives at its first answer.
  *
  * @return bool
  */
 function pg_ai_quota_forget()
 {
     pg_ai_quota_kept(null);
+    pg_config_text_save('ws_ai_allowance_hold', '');
 
     return pg_config_text_save('ws_ai_quota', '');
 }
@@ -260,7 +264,8 @@ function pg_ai_quota_share($used, $limit)
 
 /**
  * What the counter shows at a time. A figure from a day that has ended counts
- * 0 until the gateway is asked again, and its reset moves on by days. Pure.
+ * 0 until the gateway is asked again, and its reset moves on by days; a
+ * campaign whose last day has passed since is gone with what it gave. Pure.
  *
  * @param array|null $quota pg_ai_quota()
  * @param int        $now
@@ -274,6 +279,11 @@ function pg_ai_quota_view($quota, $now)
 {
     if (!is_array($quota) || empty($quota['enabled'])) {
         return null;
+    }
+
+    if (!empty($quota['campaigns'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_quota_card.php');
+        $quota = pg_ai_quota_campaigns_now($quota, $now);
     }
 
     $used = (int) $quota['used'];

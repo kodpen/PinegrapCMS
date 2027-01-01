@@ -178,21 +178,37 @@ function pg_order_view_preorders($order_id, $counter = false)
     }
 
     $notes = array();
+    $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, " . pg_preorder_line_day_sql() . " AS day
+        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
             AND order_items.shipped_quantity < order_items.quantity
             AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
-        $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+        $lines[(int) $line['id']] = $line;
     }
 
-    if ($notes) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
-        $notes = array_diff_key($notes, pg_order_lines_not_coming($order_id));
+    if (!$lines) {
+        return $notes;
+    }
+
+    // A line whose rest was given back waits for nothing. Its shipped quantity
+    // is read as typed, whatever parcel its address has.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $refunds = pg_orders_units_refunded(array((int) $order_id))[(int) $order_id] ?? array();
+    $now = time();
+
+    foreach ($lines as $id => $line) {
+        $units = pg_units_to_send(array('order_date' => $now), array(array('show_shipped_quantity' => 1) + $line + ($refunds[$id] ?? array())), $now, 1)[$id];
+
+        if ($units['to_send'] < 1) {
+            continue;
+        }
+
+        $notes[$id] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
     }
 
     return $notes;
@@ -240,19 +256,23 @@ function pg_order_view_line_event($event, $gone)
 
 /**
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
- * whose sale took fewer units than its quantity (stock_taken recorded and
- * below it; a back order line too) while its product tracks stock; ''
- * otherwise. Units a refund put back are neither asked nor missed.
+ * that holds fewer units than it still needs (stock_taken recorded and below
+ * them; a back order line too) while its product tracks stock; '' otherwise.
+ * Units refunded before they were sent are neither asked nor missed, whether
+ * a refund put them back or they had not come in. One that was put back is in
+ * both figures, so the larger counts.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
  * @param mixed $tracked  products.inventory (1 tracks stock)
  * @param mixed $returned the row's stock_returned
+ * @param int   $refunded the units refunded before sending, as
+ *                        pg_units_to_send() counts them
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $returned = 0, $refunded = 0)
 {
-    $quantity = max(0, (int) $quantity - max(0, (int) $returned));
+    $quantity = max(0, (int) $quantity - max(0, (int) $returned, (int) $refunded));
 
     if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
@@ -264,24 +284,27 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true, $ret
 /**
  * The "Contents" part of a bundle line's grey line: the products the line
  * was sold with (order_item_components), counted for the whole line, so an
- * edit of the bundle since then changes nothing. A component whose sale took
- * fewer units than it asked says how many ("Taken from stock"), as a plain
- * line does. '' for a line that is not a bundle. Pure.
+ * edit of the bundle since then changes nothing. A component that holds fewer
+ * units than the line still needs says how many ("Taken from stock"), as a
+ * plain line does. '' for a line that is not a bundle. Pure.
  *
  * @param array $components the line's pg_pick_pack_bundle_components() rows
  * @param int   $quantity   the line's quantity
  * @param bool  $stock      false leaves "Taken from stock" out (a cancelled
  *                          order: its put-back lowered stock_taken)
+ * @param int   $refunded   units of the line refunded before sending
+ *                          (pg_units_to_send())
  * @return string
  */
-function pg_order_view_contents_fact(array $components, $quantity, $stock = true)
+function pg_order_view_contents_fact(array $components, $quantity, $stock = true, $refunded = 0)
 {
     $parts = array();
 
     foreach ($components as $component) {
-        $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
+        $each = max(0, (int) ($component['quantity'] ?? 0));
+        $units = $each * max(0, (int) $quantity);
         $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
-        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0) : '';
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0, $component['stock_returned'] ?? 0, $each * max(0, (int) $refunded)) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
 
@@ -1119,22 +1142,17 @@ function pg_order_view_restore_places_text(array $places, $restored = false)
 
 /**
  * The Restore Order button of the order screen's save bar: only for a
- * cancelled order, whether or not the order has a shipping address. Its
- * confirm names the units the restore takes from the stock again, and the
- * event places. An order
+ * cancelled order, whether or not the order has a shipping address. An order
  * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
- * @param string $status         orders.status
- * @param int    $stock_returned the units a restore takes from the stock
- *                               again (pg_order_stock_again_units())
- * @param bool|string $refunded  its money went back in full, or why it is refused
- *                               (pg_order_restore_refused())
- * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
- * @param string $preorder_over  pg_preorder_restore_over_text()
- * @param string $event_places   pg_order_view_restore_places_text()
+ * @param string $status        orders.status
+ * @param bool|string $refunded its money went back in full, or why it is refused
+ *                              (pg_order_restore_refused())
+ * @param array  $sentences     what the question says after its first sentence
+ *                              (pg_order_restore_sentences())
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '', $event_places = '')
+function pg_order_view_restore_button($status, $refunded = false, array $sentences = array())
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -1148,24 +1166,7 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
         return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }
 
-    // The restore takes again what the cancel put back
-    // (pg_order_stock_take_again()), as far as the stock holds now.
-    $stock_returned = max(0, (int) $stock_returned);
-    $confirm = lang('Are you sure you want to restore this order to complete?');
-
-    if ($stock_returned === 1) {
-        $confirm .= ' ' . lang('1 unit is taken from the stock again, as far as it holds.');
-    } elseif ($stock_returned > 1) {
-        $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
-    }
-
-    $confirm = trim($confirm . ' ' . $event_places);
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
-    $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-    $confirm = trim($confirm . ' ' . pg_preorder_restore_notice($preorder_over));
+    $confirm = implode(' ', array_merge(array(lang('Are you sure you want to restore this order to complete?')), array_column($sentences, 'text')));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
@@ -2171,6 +2172,9 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  orders sold without a place first, the rest on sale
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
+ *   'invoice_shared' that invoice also stands for other orders
+ *                  (erp_order_shared_invoice()): its document card offers a
+ *                  return invoice alone
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
  *               'icon' => string, 'text' => lang() argument], and on the
  *               labels' line 'links' => the 'labels' given
@@ -2264,7 +2268,12 @@ function pg_order_cancel_effects(array $facts)
 
     $invoice = (string) ($facts['invoice'] ?? '');
     if ($invoice !== '') {
-        $add('invoice', 'info', 'bi-receipt', array('string' => 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.', 'vars' => array($invoice)));
+        $add('invoice', 'info', 'bi-receipt', array(
+            'string' => !empty($facts['invoice_shared'])
+                ? 'This order has invoice {var:1}, which also stands for other orders. Cancelling the order does not change it: afterwards the order\'s document card offers to issue a return invoice, which takes this order\'s lines back, and then to record the money going back.'
+                : 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.',
+            'vars' => array($invoice),
+        ));
     }
 
     return $effects;

@@ -579,6 +579,7 @@ function api_product_sale_site($id, $user) {
 	$id = (int)$id;
 
 	require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 	$page = function ($kind) use ($user) {
 

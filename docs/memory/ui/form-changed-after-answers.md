@@ -18,8 +18,14 @@ module: form_field_rename
 ## What happens when a text field becomes a date, a time or an e-mail address?
 - The words are shown as given in both edit forms and kept while they are left as they are (`pg_submitted_form_unreadable_answer()`, `pg_submitted_form_answer_untouched()`); other words are refused as before.
 
+## What happens when a question changes its kind?
+- The record keeps what it cannot show and Edit Submitted Form says it under the field: "Answered before the question changed: …" (`pg_submitted_form_earlier_answers()`): a file where text is asked, a text where a file is, several choices where one is chosen (#23895). Several choices in a text box stand in it together ("A, C").
+- A save that leaves them as shown writes nothing (`pg_submitted_form_answer_untouched()`), a required text with a file is answered; another answer takes their place. Before, the save dropped the file and all but one of the choices.
+- The list, the CSV export and the API read a file by its row, whatever the field is now.
+
 ## What follows a renamed field?
 - `pg_form_fields_renamed()` (`includes/fn/form_field_rename.php`), called by Edit Field, the Fields list's in-place edit and the designer's form sync: the `^^name^^` variables of the form's e-mail subjects, bodies and messages, the layouts (and advanced search) of its form list and form item view pages, an application programme's rules and named fields, a volunteer programme's fields. A new setting that names a field by its name is added there.
+- An e-mail body still made from the fields is written new and not renamed on top: two questions that swapped their names, or a new one given an old name, printed the other's answer (#23895).
 - Not followed: a page's custom layout file (the screen warns), pages sent as an e-mail, bindings of designed widgets, flows.
 - The API gives an answer the field's name today; the stored name only when the field is gone.
 

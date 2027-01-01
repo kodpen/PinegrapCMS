@@ -264,7 +264,7 @@ function ws_change_ea_contact_refusal($action, $account_id, $contact_id)
 
     // Whoever proposes or applies this kind reads every account
     // (ws_change_allowed()), so the account may be named.
-    $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' AND id <> '" . (int) $account_id . "' ORDER BY id ASC LIMIT 1");
+    $other = erp_account_contact_other($contact_id, $account_id);
 
     if (!is_array($other) || empty($other)) {
         return '';
@@ -466,7 +466,7 @@ function ws_change_ea_save($data, $links)
         // not both give the contact an account: the second waits here and
         // reads what the first wrote.
         erp_query("SELECT id FROM contacts WHERE id = '" . $contact_id . "' FOR UPDATE");
-        $other = db_item("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $id . "' LIMIT 1 FOR UPDATE");
+        $other = erp_account_contact_other($contact_id, $id);
 
         if (is_array($other) && !empty($other)) {
             $refusal = ws_change_ea_contact_refusal($new ? 'create' : 'update', $id, $contact_id);
@@ -571,28 +571,34 @@ function ws_change_ea_show($type, $name, $value)
 /**
  * The contact or the account a row of the card names, for one reader: an
  * account by its number and name, a contact by its name where the ERP shows
- * it to them, else by its number. A link only where the reader may open the
- * contact.
+ * it to them, else by its number, as is a number that was an earlier holder's
+ * on the day of the account or, for the new one, of the proposal. A link only
+ * where the reader may open the contact.
  *
  * @param array  $viewer
  * @param string $name   contact_id or price_account_id
  * @param array  $item   the stored {name, from, to}
  * @param array  $entry  the row (ws_changes_map())
  * @param array  $refs   ws_refs_resolve()
+ * @param array  $row    the change: record_id, created_at
  * @return array the row
  */
-function ws_change_ea_entry($viewer, $name, $item, $entry, $refs)
+function ws_change_ea_entry($viewer, $name, $item, $entry, $refs, $row)
 {
     $erp = ws_change_ea_load();
 
-    $named = function ($ids) use ($viewer, $name, $erp) {
+    $holds = function ($id, $stored) use ($row) {
+        return $stored ? pg_contact_account_had((int) $row['record_id'], $id) : pg_contact_since_holds($id, (int) $row['created_at']);
+    };
+
+    $named = function ($ids, $stored) use ($viewer, $name, $erp, $holds) {
         $ids = array_filter(array_map('intval', (array) $ids));
 
         if (empty($ids)) {
             return ($name === 'price_account_id') ? lang('Its own prices') : lang('(empty)');
         }
 
-        return implode(', ', array_map(function ($id) use ($viewer, $name, $erp) {
+        return implode(', ', array_map(function ($id) use ($viewer, $name, $erp, $holds, $stored) {
             $title = '';
 
             if ($erp && ($name === 'price_account_id')) {
@@ -601,7 +607,7 @@ function ws_change_ea_entry($viewer, $name, $item, $entry, $refs)
                 return '#' . $id . (($title !== '') ? ' ' . $title : '');
             }
 
-            if ($erp && in_array(ws_change_ea_scope($viewer, $id), array('all', 'names'), true)) {
+            if ($erp && in_array(ws_change_ea_scope($viewer, $id), array('all', 'names'), true) && $holds($id, $stored)) {
                 $contact = erp_account_data_from_contact($id);
                 $title = is_array($contact) ? trim((string) $contact['title']) : '';
             }
@@ -610,11 +616,11 @@ function ws_change_ea_entry($viewer, $name, $item, $entry, $refs)
         }, $ids));
     };
 
-    $entry['to'] = $named($item['to'] ?? array());
-    $entry['from'] = ($entry['from'] !== '') ? $named($item['from'] ?? array()) : '';
+    $entry['to'] = $named($item['to'] ?? array(), false);
+    $entry['from'] = ($entry['from'] !== '') ? $named($item['from'] ?? array(), true) : '';
 
     foreach ((array) ($item['to'] ?? array()) as $id) {
-        if (($name === 'contact_id') && ((string) ($refs['contact:' . (int) $id]['url'] ?? '') === '')) {
+        if (($name === 'contact_id') && (((string) ($refs['contact:' . (int) $id]['url'] ?? '') === '') || !$holds((int) $id, false))) {
             $entry['html'] = '';
         }
     }

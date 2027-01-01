@@ -360,7 +360,7 @@ function ws_assist_made_brief($config)
 function ws_assist_made_day_spent($assistant, $keeper = false)
 {
     if ((string) $assistant === 'ai') {
-        $spent = ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null);
+        $spent = ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null, time());
 
         if ($keeper && $spent) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gateway.php');

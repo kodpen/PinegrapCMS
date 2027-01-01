@@ -36,7 +36,7 @@ redirect too. Such a read takes none of the 8 pages and leaves nothing on the sh
 
 ## What stands on the sheet?
 
-Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`. No title, no
+Lines of `url`, `time` (the page's day, '' for none), `read` (the day it was read), `fact`, `quote`, `sentence`. No title, no
 closing words, no words searched for. `searches` and `pages` stand beside the sheet for the work's list; the
 words searched for are the pass's own and must not be handed to a writer.
 
@@ -49,9 +49,8 @@ words searched for are the pass's own and must not be handed to a writer.
 ## When does a page count as unread?
 
 When the reader fails, answers without the fields or is cut at its length, when the page shows no text, and when a
-pattern gives up on the text (`ws_keeper_research_whole()`): `preg_replace` then returns null and `preg_match_all`
-false, which the figure check would take for clean. Nothing of such a page is on the sheet. A page read whole with
-nothing proved is `read` with 0 facts.
+pattern gives up on the text, a fact or the head the day stands in (`site-keeper-checks-unread-sources.md`). Nothing
+of such a page is on the sheet. A page read whole with nothing proved is `read` with 0 facts.
 
 ## How does it end?
 

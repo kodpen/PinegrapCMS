@@ -291,6 +291,15 @@ function api_storefront_confirm_place($shopper, $params) {
 	api_dry_run_stop('placed', 'order', array('total' => ($card !== null) ? $checkout['totals']['total_with_card'] : $checkout['totals']['total'], 'payment_method' => ($method !== '') ? $method : null));
 	api_storefront_confirm_check($order_id, $credit, true);
 
+	// The address nobody was asked for is that of the order's one recipient.
+	$asked = pg_order_preview_billing_asked($order_id);
+
+	if ($asked && !in_array('billing_country', $asked, true)) {
+
+		pg_order_preview_billing_from_recipient($order_id);
+
+	}
+
 	pg_order_placing_contact($order_id, $shopper['user_id'], $shopper['contact_id'], $params['opt_in'] ?? null);
 	pg_market_cart_seal($order_id);
 
@@ -342,7 +351,7 @@ function api_storefront_confirm_place($shopper, $params) {
 // POST /storefront/checkout/confirm
 function api_storefront_checkout_confirm($params) {
 
-	$shopper = api_storefront_checkout_open();
+	$shopper = api_storefront_checkout_open(true);
 
 	if (!api_storefront_checkout_started(api_storefront_checkout_row($shopper['order_id']))) {
 

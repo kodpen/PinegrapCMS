@@ -26,7 +26,7 @@ module: return_exchange
 
 ## Where is it read?
 - "Wants instead: …" on View Return, in the products column of Returns, on the buyer's return card, in the API's answers and in the return webhooks' `items`.
-- A product deleted since then reads "a product that was deleted".
+- In the buyer's language on their page and in mails. A product deleted since reads "a product that was deleted".
 
 ## Where does the choice stand on a page?
 - Classic order page: under the quantity box. Designed order page: under the line's name, part of the `__return_item_pieces_html` value, so designs saved before show it with no change. Staff form: on a row of its own under the line.
@@ -38,4 +38,4 @@ module: return_exchange
 ## Which files?
 - `includes/fn/return_exchange.php`, loaded where it is used, never by `functions.php`. Test: `tests/return_exchange_test.php`.
 
-Related: docs/memory/commerce/order-returns-scope.md, docs/memory/commerce/order-returns-pieces.md
+Related: [[order-returns-scope]], [[order-returns-pieces]]

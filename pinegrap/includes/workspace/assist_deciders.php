@@ -15,7 +15,9 @@
  * with "Go on with the approved" is left to those routes as it always was.
  * An approval is a job log line `approved` {change, by}, a refusal
  * `declined`; the change is written in the name of the person the flow
- * runs for, with that person's rights, once its approvals are complete.
+ * runs for, with that person's rights, once its approvals are complete. The
+ * panel and the site API both decide here; a refusal by the record tells who
+ * approves nothing of a record they may not read (assist_decide_record.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -323,7 +325,33 @@ function ws_assist_decide_check($viewer, $change, $decision)
     }, true);
     ws_assist_deciding(false);
 
+    if (!$check['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $check = ws_assist_decide_refused($viewer, $context['job'], $change, $check);
+    }
+
     return $check;
+}
+
+/**
+ * What follows an approval of a change, from the job's log with it in. Pure.
+ *
+ * @param array $settings
+ * @param array $lines    ws_assist_log_lines()
+ * @param int[] $pending  ws_assist_decide_pending()
+ * @param int   $id       as ws_assist_decide_count()
+ * @return string ws_assist_approval_next()
+ */
+function ws_assist_decide_next($settings, $lines, $pending, $id)
+{
+    $need = ws_assist_approvals_need($settings['deciders']);
+    $ready = true;
+
+    foreach ((array) $pending as $other) {
+        $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
+    }
+
+    return ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $id)), $need, $settings['partial'], $ready);
 }
 
 /**
@@ -353,8 +381,13 @@ function ws_assist_decide($viewer, $change_id, $decision)
 
     $done = ws_assist_decide_count($viewer, $context['job'], $context['settings'], (int) $change['id'], $decision);
 
-    if ($decision === 'dismiss') {
+    if (($decision === 'dismiss') && $done['ok']) {
         ws_change_told_job($change);
+    }
+
+    if (!$done['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $done = ws_assist_decide_refused($viewer, $context['job'], $change, $done);
     }
 
     return $done;
@@ -380,8 +413,13 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     }
 
     if ($decision === 'dismiss') {
+        // Decided by somebody else since it was read: no refusal is kept, and
+        // the job's other proposals stay.
+        if (ws_assist_decide_set_aside($job, array((int) $id), (int) $viewer['id'], '') < 1) {
+            return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+        }
+
         ws_assist_log((int) $job['id'], 'declined', $values);
-        ws_assist_decide_set_aside($job, array((int) $id), (int) $viewer['id'], '');
 
         // "Apply none": one refusal sets the job's other proposals aside.
         if ($settings['partial'] === 'none') {
@@ -400,15 +438,8 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
 
     ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
-    $need = ws_assist_approvals_need($settings['deciders']);
     $pending = ws_assist_decide_pending($job);
-    $ready = true;
-
-    foreach ($pending as $other) {
-        $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
-    }
-
-    $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $id)), $need, $settings['partial'], $ready);
+    $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id);
 
     // Counted but not written yet: the other deciders (or, under "Apply
     // none", the job's other proposals) are still missing.
@@ -421,6 +452,31 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $id), false, (int) $viewer['id']);
 
     return $done[(int) $id] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+}
+
+/**
+ * What was kept with the applied changes of these jobs, for a reader: whole
+ * for the person the job runs for, else each sentence by the reader's own
+ * right (change_said.php).
+ *
+ * @param array   $viewer
+ * @param array[] $jobs   ws_assist_jobs
+ * @return array change id => list of text (with label and url)
+ */
+function ws_assist_decided_kept($viewer, $jobs)
+{
+    $ids = array_map('intval', array_column((array) $jobs, 'id'));
+    $out = array();
+
+    foreach ($ids ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") AND status IN ('applied', 'undone') AND snapshot LIKE '%said\":%'") : array() as $row) {
+        $said = ws_change_said_card($viewer, $row, array(), true);
+
+        if ($said) {
+            $out[(int) $row['id']] = $said;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -492,9 +548,17 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
             return ws_change_apply($actor, (int) $id, $by_app);
         }, (int) $by > 0);
 
-        // The row names who approved it, not the person it was written for.
+        // The row names who approved it, not the person it was written for; a
+        // change to many records is still being written then.
         if ($out[(int) $id]['ok'] && ((int) $by > 0)) {
-            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'applied'");
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status IN ('applied', 'applying')");
+
+            // What the write said, to who approved by their own right.
+            $reader = ((int) $by !== (int) $actor['id']) ? ws_ai_viewer((int) $by) : null;
+
+            if ((int) $by !== (int) $actor['id']) {
+                $out[(int) $id] = ws_change_said_answer($reader ?: array('id' => (int) $by, 'role' => 9), $out[(int) $id], db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'"));
+            }
         }
     }
 
@@ -515,13 +579,15 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
  * @param int[]  $ids
  * @param int    $by
  * @param string $error
+ * @return int how many were set aside
  */
 function ws_assist_decide_set_aside($job, $ids, $by, $error)
 {
     $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+    $aside = 0;
 
     if (empty($ids)) {
-        return;
+        return 0;
     }
 
     if (min($ids) < 0) {
@@ -529,7 +595,7 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
 
         foreach ($ids as $id) {
             if ($id < 0) {
-                ws_assist_design_set_aside($job, $error, 0, 0, -$id, $by);
+                $aside += ws_assist_design_set_aside($job, $error, 0, 0, -$id, $by);
             }
         }
     }
@@ -537,12 +603,15 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
     db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(mb_substr((string) $error, 0, 250)) . "',
             decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
         WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") AND status = 'pending'");
+    $aside += max(0, (int) mysqli_affected_rows(db::$con));
 
     // The Site keeper learns from a person's "no".
     if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
         ws_keeper_dismissed_told($by, $ids, time());
     }
+
+    return $aside;
 }
 
 /**

@@ -6,7 +6,7 @@ description: Mail queue gives a message up on its first attempt when the failure
 ## Which failures are permanent?
 - PR #1206 (2026.11.0). Decided by structure, never by reading the (localised) error text. `pg_mail_permanent_problem($properties)` (`includes/fn/mail_queue.php`): `no_recipient` when `to` holds no non-blank string, `empty_body` when the body is empty or only white space (plain or HTML, before `prepare_page_for_email()`). Recipient is checked first.
 - Inside `email()` (`includes/fn/mail.php`) a local `$permanent` is true for that check and while the addresses are added: an unsendable one among several is left out, and only a message with no usable `to`, or no usable From, fails for good. One recipient the server refuses: `mail-one-bad-recipient.md`.
-- An internationalised address PHPMailer queues and validates later in `send()` is not marked permanent (retried as before).
+- An address whose domain is in letters is checked there too, in its xn-- form (`mail-one-bad-recipient.md`).
 - `pg_mail_last_error_permanent()` carries the flag next to `pg_mail_last_error()`, reset by every `email()` call and set last in the `catch`.
 - PHP `mail()` failing with no SMTP server set is permanent too, without the sender notice (`mail-transport-failure.md`).
 - A connected account's size refusal or HTTP 413 is permanent too (`mail-queue-sending-hunt.md`).
@@ -22,7 +22,7 @@ description: Mail queue gives a message up on its first attempt when the failure
 
 ## How is the panel told?
 - Every given-up message (permanent, sixth attempt, unreadable row) is told once, at the end of `pg_mail_queue_run()`, through `pg_mail_given_up_notices()` → `create_notification()`.
-- Row: `action = 'mail_failed'`, type error, `title` = reason (clipped 255), `order_total` = recipient (100), `form_id` = `mail_outbox.id`, user `system`. More than 3 in one run: one row, `title` = count, no `form_id`.
+- Row: `action = 'mail_failed'`, type error, `title` = reason (clipped 255), `order_total` = recipient, or those who do not have it yet (100), `form_id` = `mail_outbox.id`, user `system`. More than 3 in one run: one row, `title` = count, no `form_id`.
 - `pg_notification_visible()`: role < 3 (manager and above, as `mail_queue.php`). `pg_notification_display()` reads the subject from `mail_outbox` while the row is kept (failed rows: 30 days) and leads to the message in Communication › Sends: `mail-failed-notice-link.md`. Bell only: no e-mail, no device banner.
 - Refused where it was sent at once: `mail-refused-kept.md`.
 

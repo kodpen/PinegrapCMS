@@ -66,6 +66,7 @@ function storefront_payment_test_return($answer, $order = array(), $named = STOR
 		'alert'    => $note('alert'),
 		'let_go'   => $note('let go'),
 		'unhold'   => $note('release'),
+		'unsure'   => $note('kept'),
 		'forget'   => $note('forget'),
 	));
 
@@ -96,6 +97,7 @@ function storefront_payment_test_start($answer)
 		'log'       => $note('log'),
 		'alert'     => $note('alert'),
 		'unhold'    => $note('release'),
+		'unsure'    => $note('kept'),
 	));
 
 	return array($started, $seen);
@@ -179,7 +181,7 @@ function test_storefront_payment_return_without_a_payment()
 	pg_assert_same(array('unclear', array('lock', 'ask paypal 12345', 'log', 'unlock')), storefront_payment_test_return($untaken, array(), 'EARLIER1'), 'the return of an earlier payment ends no later one');
 	pg_assert_same('unclear', storefront_payment_test_return($untaken, array(), array(STOREFRONT_PAYMENT_PAYPAL))[0], 'a list names nothing');
 	pg_assert_same(array('unclear', array('lock', 'ask paypal 12345', 'unlock')), storefront_payment_test_return(array('success' => false, 'error' => 'does not match')), 'only what PayPal says was not taken is let go of');
-	pg_assert_same(array('unclear', array('lock', 'ask paypal 12345', 'log', 'alert', 'unlock')), storefront_payment_test_return(array('success' => false, 'unclear' => true, 'error' => 'no answer')));
+	pg_assert_same(array('unclear', array('lock', 'ask paypal 12345', 'log', 'alert', 'kept', 'unlock')), storefront_payment_test_return(array('success' => false, 'unclear' => true, 'error' => 'no answer')));
 	pg_assert_same('unclear', storefront_payment_test_return($untaken, array(), STOREFRONT_PAYMENT_PAYPAL, array('let_go' => function () { return false; }))[0]);
 
 	$none = function () { return pg_payment_answer('earlier', array('success' => true, 'status' => 'none')); };

@@ -99,7 +99,9 @@ function test_order_under_payment_stripe_answers()
 		'voucher'              => array(array('status' => 'requires_action', 'next_action' => array('type' => 'multibanco_display_details')), 3 * 86400, 'waiting'),
 		'transfer'             => array(array('status' => 'requires_action', 'next_action' => array('type' => 'display_bank_transfer_instructions')), 9 * 86400, 'waiting'),
 		'a step not known yet' => array(array('status' => 'requires_action', 'next_action' => array('type' => 'something_new')), 86400, 'waiting'),
-		'refused'              => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'refused'              => array(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'card_declined')), 60, 'none'),
+		'card not confirmed'   => array(array('status' => 'requires_payment_method'), 60, 'none'),
+		'a state not known yet' => array(array('status' => 'something_new'), 60, ''),
 		'cancelled'            => array(array('status' => 'canceled'), 60, 'none'),
 		'paid'                 => array(array('status' => 'succeeded'), 86400, 'paid'),
 		'held'                 => array(array('status' => 'requires_capture'), 86400, 'authorized'),
@@ -110,7 +112,7 @@ function test_order_under_payment_stripe_answers()
 		$answer = order_under_payment_test_stripe($case[0], $case[1], $asked);
 		pg_assert_same($case[2], $answer['status'], $label);
 		pg_assert_same(array(), array_values(preg_grep('/^GET /', $asked, PREG_GREP_INVERT)), $label . ': only read');
-		pg_assert_same($label === 'left at the bank', !empty($answer['raw']['withdraw']), $label);
+		pg_assert_same(in_array($label, array('left at the bank', 'card not confirmed'), true), !empty($answer['raw']['withdraw']), $label);
 	}
 
 	pg_assert_same('none', order_under_payment_test_stripe(null, 60, $asked, 404)['status'], 'not on this account');
@@ -336,6 +338,51 @@ function test_order_under_payment_sentences()
 	pg_assert_contains('try again later', pg_order_under_payment_sentence(true));
 }
 
+// A charge of a service nobody can ask: there is no payment to finish, and a
+// new cart paid meanwhile would be a second one.
+function test_order_under_payment_sentence_of_a_payment_without_an_answer()
+{
+	$mark = 'unanswered-sage-1798700000';
+
+	pg_assert_contains('do not pay again', pg_order_under_payment_sentence(true, $mark, 1798700301));
+	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, $mark, 1798700300), 'its request may still run');
+	pg_assert_same(pg_order_under_payment_sentence(false), pg_order_under_payment_sentence(false, $mark, 1798700300), 'its request may still run');
+	pg_assert_same(pg_order_under_payment_sentence(true), pg_order_under_payment_sentence(true, 'pi_3Abc', 1798786400));
+	pg_assert_contains("SELECT user_id, transaction_id FROM orders", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php'));
+}
+
+// Whoever is not signed in to the account reads why the cart is closed, with
+// the browser's cookie or by a link alike, and nothing of the payment itself.
+function test_order_under_payment_guest_reads_why_an_unanswered_cart_is_closed()
+{
+	foreach (array('guest', 'account') as $who) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/unanswered_cart_sentence_run.php') . ' ' . $who . ' 2>&1');
+		$run = json_decode((string) substr((string) strstr($output, '@@RESULT@@'), 10), true);
+
+		if (!is_array($run) || (strpos($output, '@@RESULT@@') !== 0)) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+
+		foreach (array('cookie', 'link') as $way) {
+			list($opened, $text) = $run['unanswered'][$way];
+			pg_assert_same(false, $opened, $who . ', ' . $way);
+			pg_assert_same(array(false, pg_order_under_payment_sentence($who === 'account')), $run['going on'][$way], $who . ', ' . $way . ': the payment is going on');
+
+			if ($who === 'account') {
+				pg_assert_contains('your payment may have been taken', $text, $way);
+				continue;
+			}
+
+			pg_assert_contains('the store is checking a payment', $text, $way);
+			pg_assert_contains('If you paid', $text, $way);
+
+			foreach (array('right now', 'try again later', 'taken', 'Sage', 'service') as $not) {
+				pg_assert_false(strpos($text, $not) !== false, $way . ' does not say: ' . $not);
+			}
+		}
+	}
+}
+
 function test_order_under_payment_note_is_said_once()
 {
 	$session = $_SESSION ?? null;
@@ -392,7 +439,7 @@ function test_order_under_payment_every_door_asks()
 	foreach (array(
 		array('includes/fn/cart_link_owner.php', 'function pg_cart_link_open(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
 		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open_own(', 'pg_order_under_payment_door(', "['order_id'] = \$order_id"),
-		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release('),
+		array('includes/fn/cart_saved.php', 'function pg_cart_saved_open()', 'if (!$opened)', 'pg_stock_hold_release_left('),
 		array('includes/fn/widgets_express_order.php', 'function _eo_restore_cart_from_reference_code(', 'pg_order_under_payment_door(', "['order_id'] = \$new_oid"),
 		array('order_history_retrieve_order.php', '', 'pg_order_under_payment_door(', 'UPDATE ship_tos'),
 		array('connect_user_to_order.php', '', 'pg_order_under_payment_may_bind(', '"UPDATE orders'),

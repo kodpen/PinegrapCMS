@@ -396,7 +396,15 @@ function pg_contact_since_sql($table, $contacts, $alias = '', $keep = '')
         }
     }
 
-    return $since ? pg_contact_since_condition($table, $since, $alias, $keep) : '';
+    $sides = $since ? pg_contact_since_browser_sides($since, pg_contact_since_browser_days($table, array_keys($since))) : array();
+    $id = (($alias === '') ? $table : $alias) . '.id';
+
+    if (!empty($sides['theirs'])) {
+        $keep = (($keep === '') ? '' : '(' . $keep . ') OR ') . $id . ' IN (' . implode(', ', $sides['theirs']) . ')';
+    }
+
+    return $since ? pg_contact_since_condition($table, $since, $alias, $keep)
+        . (!empty($sides['earlier']) ? ' AND (' . $id . ' NOT IN (' . implode(', ', $sides['earlier']) . '))' : '') : '';
 }
 
 /**
@@ -425,29 +433,6 @@ function pg_contact_since_older($column, $day, array $since)
     }
 
     return $made;
-}
-
-/**
- * The ERP accounts under a number that are an earlier holder's: older than
- * the day of the number, and not named by the card of its contact. An account
- * may be older than that day and still today's holder's, linked to them later;
- * their card names it then (contacts.erp_account_id). erp_accounts.contact_id
- * alone does not tell, as it stays when a contact is deleted.
- *
- * @param array  $since number => day, not empty
- * @param string $alias the name of erp_accounts in the query
- * @return string  true for such an account; NULL for one without a contact
- */
-function pg_contact_since_account_older(array $since, $alias = 'erp_accounts')
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
-    $older = pg_contact_since_older($alias . '.contact_id', $alias . '.' . pg_privacy_old_tables()['erp_accounts'][1], $since);
-
-    if (!pg_schema_has('contacts', 'erp_account_id')) {
-        return $older;
-    }
-
-    return $older . ' AND NOT EXISTS (SELECT 1 FROM contacts AS card WHERE (card.id = ' . $alias . '.contact_id) AND (card.erp_account_id = ' . $alias . '.id))';
 }
 
 /**
@@ -521,10 +506,11 @@ function pg_contact_since_rows($table, array $rows)
     }
 
     $days = pg_contact_since_fee_days($undated);
+    $ties = pg_contact_since_browser_days($table, array_keys($since), array_column($rows, 'id'));
     $old = array();
 
     foreach ($rows as $index => $row) {
-        $made = (int) $row[$day] ?: ($days[(int) ($row['id'] ?? 0)] ?? 0);
+        $made = $ties[(int) ($row['id'] ?? 0)]['at'] ?? ((int) $row[$day] ?: ($days[(int) ($row['id'] ?? 0)] ?? 0));
 
         if (isset($since[(int) $row['contact_id']]) && ($made <= $since[(int) $row['contact_id']])) {
             $old[$index] = (int) ($row['id'] ?? 0);
@@ -540,6 +526,98 @@ function pg_contact_since_rows($table, array $rows)
     }
 
     return $rows;
+}
+
+/**
+ * When the browsers and visits of the visitor journey became a contact's: on
+ * the day of the tie that gave them the number they have. A visit carries the
+ * number its browser had by its last tie, one from before the first tie got it
+ * by that one. The journey keeps each tie's day, the browser its last one.
+ *
+ * @param string     $table       lead_browsers or lead_visits; any other has no such day
+ * @param int[]      $contact_ids
+ * @param int[]|null $ids         rows of the table, null for all of these numbers
+ * @return array row id => contact_id, made (the row's own day), at; a row of
+ *               no known tie is not in it
+ */
+function pg_contact_since_browser_days($table, array $contact_ids, $ids = null)
+{
+    $numbers = implode(', ', array_filter(array_map('intval', $contact_ids)));
+    $only = ($ids === null) ? '' : implode(', ', array_filter(array_map('intval', $ids)));
+    $days = array();
+
+    if (!in_array($table, array('lead_browsers', 'lead_visits'), true) || ($numbers === '') || (($ids !== null) && ($only === ''))) {
+        return $days;
+    }
+
+    if ($table === 'lead_browsers') {
+        foreach ((array) db_items("SELECT id, contact_id, created_at, tied_at FROM lead_browsers WHERE (tied_at > 0) AND (contact_id IN (" . $numbers . "))" . (($only !== '') ? " AND (id IN (" . $only . "))" : '')) as $row) {
+            $days[(int) $row['id']] = array('contact_id' => (int) $row['contact_id'], 'made' => (int) $row['created_at'], 'at' => (int) $row['tied_at']);
+        }
+
+        return $days;
+    }
+
+    $ties = array();
+
+    // Kind 1 is a tie (PG_LEAD_JOURNEY_TIE, includes/fn/lead_journey.php).
+    foreach (array_merge(
+        (array) db_items("SELECT id AS browser_id, contact_id, tied_at AS at FROM lead_browsers WHERE (tied_at > 0) AND (contact_id IN (" . $numbers . "))"),
+        (array) db_items("SELECT lead_visits.browser_id, contact_journey.contact_id, contact_journey.at FROM contact_journey INNER JOIN lead_visits ON lead_visits.id = contact_journey.visit_id WHERE (contact_journey.kind = 1) AND (contact_journey.contact_id IN (" . $numbers . "))")
+    ) as $tie) {
+        $ties[$tie['browser_id'] . ' ' . $tie['contact_id']][] = (int) $tie['at'];
+    }
+
+    foreach ($ties ? (array) db_items("SELECT id, browser_id, contact_id, started_at FROM lead_visits WHERE (contact_id IN (" . $numbers . "))" . (($only !== '') ? " AND (id IN (" . $only . "))" : '')) : array() as $row) {
+        $at = pg_contact_since_tie_of($ties[$row['browser_id'] . ' ' . $row['contact_id']] ?? array(), (int) $row['started_at']);
+
+        if ($at > 0) {
+            $days[(int) $row['id']] = array('contact_id' => (int) $row['contact_id'], 'made' => (int) $row['started_at'], 'at' => $at);
+        }
+    }
+
+    return $days;
+}
+
+/**
+ * The tie a visit has its number by: the last one before it, else the first
+ * after it. Pure.
+ *
+ * @param int[] $ties the days its browser was tied to that number
+ * @param int   $started_at
+ * @return int 0 for none
+ */
+function pg_contact_since_tie_of(array $ties, $started_at)
+{
+    $before = array_filter($ties, function ($at) use ($started_at) {
+        return $at <= $started_at;
+    });
+
+    return $before ? max($before) : ($ties ? min($ties) : 0);
+}
+
+/**
+ * Of rows with the day of their tie, those that are on the other side of the
+ * day of their number than their own day says. Pure.
+ *
+ * @param array $since number => day
+ * @param array $days  pg_contact_since_browser_days()
+ * @return array theirs (today's holder's though older), earlier (an earlier
+ *               holder's though newer): row ids
+ */
+function pg_contact_since_browser_sides(array $since, array $days)
+{
+    $sides = array('theirs' => array(), 'earlier' => array());
+
+    foreach ($days as $id => $row) {
+        $day = $since[$row['contact_id']] ?? 0;
+
+        if (($row['at'] > $day) !== ($row['made'] > $day)) {
+            $sides[($row['at'] > $day) ? 'theirs' : 'earlier'][] = (int) $id;
+        }
+    }
+
+    return $sides;
 }
 
 /**

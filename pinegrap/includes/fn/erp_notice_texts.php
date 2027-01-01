@@ -236,6 +236,13 @@ function erp_notice_sentence($key, $vars = array())
         case 'no_contact':
             return lang('This order is not linked to a contact, so there is no account to bill.');
 
+        // Value: the numbers of the accounts.
+        case 'account_undecided':
+            return lang(array('string' => 'It is not known whether account #{var:1} belongs to the contact of this order, so there is no account to bill. Open the account and say whose it is.', 'vars' => array($first)));
+
+        case 'order_before_contact':
+            return lang('This order is older than the contact its number stands for now, and the account to bill cannot be told. No account was opened; create the invoice by hand.');
+
         // Value: how many characters an account's Address holds. Names nobody,
         // like tax_number_differs; the row says which order it is.
         case 'account_address_long':

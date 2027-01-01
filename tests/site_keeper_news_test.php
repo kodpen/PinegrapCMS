@@ -677,9 +677,9 @@ function test_site_keeper_news_the_person_lists_the_addresses()
 	$tokens = function ($ready, $web, $more = array(), $assistant = 'ai') use ($entry, $lists) {
 		return ws_keeper_plan_check(array('duties' => array($more + array('duty' => 1, 'tokens' => 20000, 'web' => $web) + $entry)), array(array('key' => 'a', 'ready' => $ready, 'text' => 'Write from https://paper.example/ a post.', 'sources' => $web)), array('search' => true) + $lists, $assistant)['duties'][0]['tokens_run'];
 	};
-	pg_assert_same(array(51000, 51000, 45000, 45000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address is in the estimate');
+	pg_assert_same(array(73000, 73000, 45000, 45000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address and its check are in the estimate');
 	$search = array('web_search' => true);
-	pg_assert_same(array(93000, 45000, 45000), array($tokens('blog', array(), $search), $tokens('', array(), $search), $tokens('blog', array(), $search, 'model:1')), 'and one for each page a research may read, where the run researches');
+	pg_assert_same(array(137000, 45000, 45000), array($tokens('blog', array(), $search), $tokens('', array(), $search), $tokens('blog', array(), $search, 'model:1')), 'and one for each page a research may read, where the run researches');
 
 	$none = ws_keeper_plan_check(array('duties' => array(array('duty' => 1) + $entry)), array(array('sources' => array()) + $input[0]), $lists, 'ai')['duties'][0];
 	pg_assert_same(array(array(), false, array(lang('It has no address to follow.'))), array($none['web'], $none['can'], $none['cannot']));

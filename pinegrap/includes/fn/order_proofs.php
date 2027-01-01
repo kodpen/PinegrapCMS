@@ -204,7 +204,8 @@ function pg_order_proof_state_shown($state, $open)
  *   own number counts once the package is shipped, which is when the address
  *   gets its ship date (mp_order_mark_dates());
  * - a counter sale is paid at the till, and its piece made later: only a
- *   quantity given back ends its wait.
+ *   quantity given back ends its wait. A pre-order sold there keeps what was
+ *   handed over (counter_handover.php), and that counts as sent.
  *
  * @param string $line   the alias of the order_items row in the query
  * @param string $orders the name or alias of its orders row
@@ -218,7 +219,8 @@ function pg_order_proof_line_done_sql($line, $orders)
     $dated = "(" . $orders . ".type = 'marketplace' AND EXISTS (SELECT 1 FROM ship_tos AS proof_address WHERE proof_address.id = " . $line . ".ship_to_id AND proof_address.ship_date > '0000-00-00'))";
     $parcel = "EXISTS (SELECT 1 FROM shipping_tracking_numbers AS proof_parcel WHERE proof_parcel.order_id = " . $line . ".order_id AND proof_parcel.ship_to_id = " . $line . ".ship_to_id"
         . " AND " . pg_shipment_left_shop_sql('proof_parcel') . (pg_shipment_rows_ready() ? " AND proof_parcel.source <> 'marketplace'" : '') . ")";
-    $sent = "(CASE WHEN " . $orders . ".type = 'local' THEN 0"
+    $counted = pg_order_item_preorder_ready() ? " AND NOT (" . $line . ".preorder_date IS NOT NULL AND " . $line . ".show_shipped_quantity = 1)" : '';
+    $sent = "(CASE WHEN " . $orders . ".type = 'local'" . $counted . " THEN 0"
         . " WHEN " . $line . ".show_shipped_quantity <> 0 OR " . $line . ".shipped_quantity > 0 THEN " . $line . ".shipped_quantity"
         . " WHEN " . $dated . " OR " . $parcel . " THEN " . $line . ".quantity ELSE 0 END)";
     $done = array($line . ".quantity <= " . $sent);

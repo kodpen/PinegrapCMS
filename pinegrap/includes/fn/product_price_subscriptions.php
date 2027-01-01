@@ -128,8 +128,8 @@ function pg_product_price_moved($renewed, $prices, $told = array())
  * @param array[] $rows   pg_product_price_renewed() rows
  * @param array   $say    products (how many the sentence is about), named
  *                        (whether the products are named), mailed
- *                        (pg_subscription_price_mail_on()), link
- *                        (pg_user_email_access())
+ *                        (pg_subscription_price_mail_on()), door
+ *                        (pg_subscription_price_mail_door())
  * @param bool    $html   HTML with links, else plain text complete without
  *                        them
  * @return string
@@ -156,7 +156,7 @@ function pg_product_price_sentence($rows, $say, $html = true)
         $mail = $html ? h($mail) : $mail;
     } else {
         $mail = $html
-            ? pg_subscription_price_unmailed_html(!empty($say['link']))
+            ? pg_subscription_price_unmailed_html((string) ($say['door'] ?? ''))
             : lang('No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.');
     }
 
@@ -194,7 +194,7 @@ function pg_product_price_told($renewed, $user, $only = 0, $told = array())
         'products' => count($rows),
         'named' => (count($rows) > 1) || ((int) $rows[0]['id'] !== (int) $only),
         'mailed' => pg_subscription_price_mail_on(),
-        'link' => pg_user_email_access($user));
+        'door' => pg_subscription_price_mail_door($user));
 
     return array(
         'text' => pg_product_price_sentence($rows, $say, false),
@@ -229,5 +229,5 @@ function pg_product_price_ahead_html($product_ids, $user)
         'products' => count($named ? $rows : $ids),
         'named' => $named,
         'mailed' => pg_subscription_price_mail_on(),
-        'link' => pg_user_email_access($user))));
+        'door' => pg_subscription_price_mail_door($user))));
 }

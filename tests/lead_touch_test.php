@@ -361,6 +361,7 @@ function db_value($sql)
 	throw new Exception('unexpected db_value: ' . $sql);
 }
 
+require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 
@@ -497,6 +498,7 @@ function db_q($sql, array $values)
 	return true;
 }
 
+require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 
@@ -716,6 +718,7 @@ function db_q($sql, array $values)
 	return true;
 }
 
+require dirname($pg_dir) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/../tests/helpers/contact_since_none.php';
 require $pg_dir . '/includes/fn/lead_touch.php';
 

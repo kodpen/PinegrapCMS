@@ -109,6 +109,79 @@ function test_designer_publish_sheet_plan_choices()
 	pg_assert_same(array('publish' => array(), 'hold' => array('b'), 'versions' => array(), 'save' => true, 'reasons' => array(), 'checks' => array(), 'missing' => false, 'waiting' => false), $got[2], 'an unchanged live page checked saves the design');
 }
 
+// A draft whose publish time has come (`due`) goes on the site with the save
+// that writes it. Left unticked, or held back by a blocking finding, its
+// changes are held; ticked it is published; unchanged it is not written.
+function test_designer_publish_sheet_plan_due_draft()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var due = [{ key: "x", name: "Due", state: "draft", changed: true, due: true }, { key: "y", name: "Kept", state: "draft", changed: false, due: true }, { key: "z", name: "Live", state: "live", changed: true }];'
+		. 'return [PgDesignerPublish.plan(due, ["z"]), PgDesignerPublish.plan(due, ["x", "z"]), PgDesignerPublish.plan(due, ["z"], null, { blocked: { x: true } })]'
+		. '.map(function (p) { return [p.publish, p.hold]; }); })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('x')), $got[0], 'unticked');
+	pg_assert_same(array(array('x'), array()), $got[1], 'ticked');
+	pg_assert_same(array(array(), array('x')), $got[2], 'blocked');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),", $js, 'the editor says which draft is due');
+}
+
+// A page changed only by a shared component it shows (`shared`: 'only') has
+// nothing a save could hold: the component is on the site with any save.
+// Unticked it is written with it and listed as on the site; a page with a
+// change of its own as well ('too') is held.
+function test_designer_publish_sheet_shared_component_change()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var r = [{ key: "a", name: "A", state: "live", changed: true, shared: "only" }, { key: "b", name: "B", state: "live", changed: true, shared: "too" }, { key: "c", name: "C", state: "live", changed: true, shared: "" }];'
+		. 'var p = PgDesignerPublish.plan(r, ["c"]), none = PgDesignerPublish.plan(r, []), bad = PgDesignerPublish.plan(r, ["c"], null, { blocked: { a: true } });'
+		. 'var o = PgDesignerPublish.outcome(r, [{ key: "a", draft: 0 }, { key: "b", draft: 0 }, { key: "c", draft: 0 }], p.hold);'
+		. 'return [p.hold, p.save, none.save, bad.hold, o.live, o.kept]; })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('b'), true, false, array('b'), array('A', 'C'), array('B')), $got);
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("shared: (p.page_id > 0 && _pgShowsChangedShared(t)) ? (_pgPageDirty(p) ? 'too' : 'only') : '',", $js, 'the editor says why the page is listed');
+	pg_assert_contains("text('shared-shows')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js'), 'the row says it');
+	pg_assert_contains("'shared-shows'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'));
+}
+
+// Only the design's styles or settings changed (User Styles, the theme): the
+// sheet does not say that nothing has changed, and Publish saves them, with
+// no page ticked too.
+function test_designer_publish_sheet_design_alone()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var r = [{ key: "a", name: "A", state: "live", changed: false }], c = [{ key: "b", name: "B", state: "live", changed: true }];'
+		. 'return [PgDesignerPublish.plan(r, []).save, PgDesignerPublish.plan(r, [], null, null, true).save, PgDesignerPublish.plan(c, [], null, null, true),'
+		. ' PgDesignerPublish.countLine(0, 0, 0, true).text, PgDesignerPublish.countLine(0, 0, 0, false).text, PgDesignerPublish.countLine(1, 1, 0, true).text]; })()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(false, $got[0], 'nothing changed: nothing to publish');
+	pg_assert_same(true, $got[1], 'the design alone is published');
+	pg_assert_same(array(true, array('b')), array($got[2]['save'], $got[2]['hold']), 'the unticked page stays held');
+	pg_assert_same(array('count-design', 'count-none', 'count-1'), array_slice($got, 3));
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	foreach (array("'count-design'", "'design-live'", 'data-sdp-design-note') as $part) {
+		pg_assert_contains($part, $screen);
+	}
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('design: function () { return !!(_design && _design.styleId) && _styleBaseline !== null && _pgStyleJSON() !== _pgStyleStart(); },', $js, 'what the editor filled in by itself is no change');
+}
+
 // A draft waiting for approval: held, unless an administrator checked it
 // with "Publish anyway" and a reason; without a reason the button stays off.
 function test_designer_publish_sheet_plan_publish_anyway()

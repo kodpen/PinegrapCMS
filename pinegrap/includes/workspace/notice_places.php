@@ -126,6 +126,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'approval_requested' => '',
         'call'               => '',
         'canvas_edited'      => '',
+        'change_said'        => '',
         'guest_message'      => '',
         'invited'            => '',
         'mail_app_limit'     => '',

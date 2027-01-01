@@ -75,8 +75,8 @@ function ws_erp_make_kinds()
             'cancel_reason' => array('text', 255, lang('Reason'), 'cancel_reason'),
         ),
         'create'     => array(
-            'used'      => array('lines', array($most, 40), lang('What went in'), ''),
-            'made'      => array('lines', array($most, 40), lang('What came out'), ''),
+            'used'      => array('lines', array($most, 40), lang('What went in'), '', 'each'),
+            'made'      => array('lines', array($most, 40), lang('What came out'), '', 'each'),
             'make_date' => array('date', 0, lang('Date'), ''),
             'share_by'  => array('enum', array('weight', 'quantity'), lang('Cost shared by'), ''),
             'note'      => array('text', 255, lang('Note'), ''),
@@ -181,13 +181,33 @@ function ws_erp_make_refusal($action, $record, $values)
  */
 function ws_erp_make_warning($action, $record, $values)
 {
-    if (ws_erp_make_refusal($action, $record, $values) !== '') {
+    if (!ws_erp_make_load() || (ws_erp_make_refusal($action, $record, $values) !== '')) {
         return '';
     }
 
     return ($action === 'create')
-        ? lang('What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.')
+        ? ws_erp_make_create_warning((array) (erp_make_check(ws_erp_make_input($values))['make']['uncosted'] ?? array()))
         : lang('What went in comes back into the stock at the cost it left with, and what came out leaves the stock, dated today. Goods sold since keep the cost they took, and their count does not go below 0.');
+}
+
+/**
+ * What the press of a new make does, after the products it uses that have no
+ * cost, which the form of a new make names too. Pure but for lang().
+ *
+ * @param string[] $uncosted of erp_make_check()
+ * @return string
+ */
+function ws_erp_make_create_warning(array $uncosted)
+{
+    $text = lang('What went in leaves the stock and what came out enters it with its cost. A saved make is not changed: undo it, then enter it again.');
+
+    if (!$uncosted) {
+        return $text;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/make_screen.php');
+
+    return lang(array('string' => 'No cost is known for {var:1}: it counts as 0 here.', 'vars' => erp_make_names($uncosted, 5))) . ' ' . $text;
 }
 
 /**
@@ -243,7 +263,8 @@ function ws_erp_make_lines_text($lines, $products)
  * @param string     $action
  * @param array|null $record
  * @param array      $values
- * @return array ok, error, id
+ * @return array ok, error, id, notice (the units the stock did not hold),
+ *               told (the orders that waited), kinds (change_said.php)
  */
 function ws_change_write_erp_make($viewer, $action, $record, $values)
 {
@@ -274,5 +295,24 @@ function ws_change_write_erp_make($viewer, $action, $record, $values)
         'vars'   => erp_make_number($id),
     )));
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
+
+    $short = ws_erp_make_plain(erp_stock_shortage_texts((array) $done['short'], $place, 'erp_stock_counts.php', ($action === 'create') ? 'make_saved' : 'make_undone'));
+    $told = ws_change_said_told(array(array(array('order' => 0, 'product' => 0), erp_stock_waiting_notices())));
+
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => implode("\n", $short), 'told' => $told['told'],
+        'kinds' => $told['kinds'] + ws_change_said_kinds($short, array('erp_make' => $id, 'product' => 0)));
+}
+
+/**
+ * What the make's screen says after a save or an undo, as plain text. Pure.
+ *
+ * @param string[] $texts HTML
+ * @return string[]
+ */
+function ws_erp_make_plain(array $texts)
+{
+    return array_values(array_map(function ($text) {
+        return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
+    }, $texts));
 }

@@ -172,6 +172,7 @@ function erp_waybill_addresses_preorder(array $order_ids)
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE ship_tos.order_id IN (" . implode(', ', $order_ids) . ")" . $active . "
             AND " . pg_preorder_line_waits_sql($today) . "
+            AND " . pg_order_line_units_left_sql('order_items') . "
             AND " . pg_preorder_address_waits_sql($today, $active) . "
         GROUP BY order_items.ship_to_id") as $row) {
         $days[(int) $row['ship_to_id']] = substr((string) $row['day'], 0, 10);
@@ -337,7 +338,7 @@ function erp_waybill_open_orders($limit)
                 COALESCE(contacts.company, '') AS contact_company,
                 " . $noted . " AS noted
             FROM orders
-            LEFT JOIN contacts ON contacts.id = orders.contact_id
+            LEFT JOIN contacts ON contacts.id = orders.contact_id" . pg_contact_since_sql('orders', null) . "
             WHERE " . erp_order_billable_sql('orders.status') . "
               AND orders.contact_id > 0
               AND (SELECT 1 FROM order_items

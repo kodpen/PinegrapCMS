@@ -155,6 +155,7 @@ function _take($file, array $functions)
 }
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
+require(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
 _take('includes/fn/mail.php', array('pg_auto_campaigns_write', 'pg_auto_campaign_earlier_log', 'get_submitter_email_address'));
 _take('includes/fn/form_subscription.php', array('pg_fs_hold_submission'));
@@ -172,7 +173,7 @@ _take('includes/workspace/flow_no_order.php', array('ws_flow_no_order_scan', 'ws
 
 foreach (array(
 	'audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type, entity_id INT, action, label, before_json, after_json)',
-	'contacts (id INT, email_address, first_name, last_name, mobile_phone, home_country, business_country, opt_in INT)',
+	'contacts (id INT, email_address, first_name, last_name, mobile_phone, home_country, business_country, opt_in INT, erp_account_id INT DEFAULT 0)',
 	'orders (id INT, contact_id INT, order_date INT, billing_email_address, user_id INT, type, status, legal_acceptance, order_number, follows_kind DEFAULT \'\')',
 	'order_items (id INT, order_id INT, calendar_event_id INT, recurrence_number INT, quantity INT)',
 	'user (user_id INT, user_email, user_role INT, user_manage_forms, user_contact INT, user_created INT)',
@@ -201,7 +202,7 @@ foreach (array(
 }
 
 $pdo->exec("INSERT INTO audit_log VALUES (1, 500, 'contact', 7, 'delete', 'cem@example.test', '{}', NULL)");
-$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', '+905550000007', 'TR', '', 1)");
+$pdo->exec("INSERT INTO contacts VALUES (7, 'ada@example.test', 'Ada', 'Holder', '+905550000007', 'TR', '', 1, 0)");
 $pdo->exec("INSERT INTO audit_log VALUES (2, " . (time() - 10 * 86400) . ", 'contact', 8, 'delete', '', '{}', NULL)");
 $pdo->exec("INSERT INTO contacts (id, email_address) VALUES (8, 'eight@example.test'), (9, 'nine@example.test')");
 $pdo->exec("INSERT INTO user VALUES (1, 'staff@example.test', 1, 'yes', 0, 1)");
@@ -319,14 +320,19 @@ $out['whatsapp'] = each_record(function ($id) {
 });
 
 // The accounts of the overdue notice, as the function reads them: the numbers
-// its text message is chosen from.
+// its text message is chosen from. Asked again once the card names the older.
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php'));
 $start = strpos($source, '$account_columns = "a.id');
 $account_ids = array(1, 2, 3);
 $accounts = array();
 $followups = false;
-eval(substr($source, $start, strpos($source, "\n    }\n", $start) - $start));
-$out['overdue'] = array_map(function ($account) { return $account['phone'] . '/' . $account['contact_mobile']; }, array_values($accounts));
+$read = substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
+
+foreach (array('overdue' => 0, 'overdue_named' => 2) as $name => $card) {
+	$pdo->exec('UPDATE contacts SET erp_account_id = ' . $card . ' WHERE id = 7');
+	eval($read);
+	$out[$name] = array_map(function ($account) { return $account['phone'] . '/' . $account['contact_mobile']; }, array_values($accounts));
+}
 
 // Due messages of dates 1 and 2 of event 41. Date 1: the earlier holder gave
 // the place back, today's holds one. Date 2: the other way round.

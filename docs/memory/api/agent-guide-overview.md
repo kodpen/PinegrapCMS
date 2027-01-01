@@ -17,6 +17,7 @@ description: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisi
 ## Which parts are there?
 - Engine, `GET /guide`, `guide_read`, `pinegrap://guide`, "Guide: <topic>." on tools: `agent-guide-engine.md` (#10710).
 - Topics: start (engine), designer and the `design_change` prompt (`agent-guide-designer.md`, #10737), content, forms, store (`agent-guide-areas.md`, #10722), workspace, erp (`agent-guide-workspace-erp.md`, #10718), panel (`agent-guide-panel.md`, #10725), easy_to_miss (`agent-guide-easy-to-miss.md`, #23795). Recipes: `agent-guide-job-recipes.md`, `agent-guide-content-recipes.md`.
+- Lines a browser agent meets on a screen (the foot, the register, a site page's corner box), their rules and counts: `agent-guide-seen-lines.md` (#23755 to #23795).
 - The panel's door: "AI agent guide" in the account menu, `agent_guide.php`, `llms.txt` in the software folder, `rel="help"` (`agent-guide-panel-door.md`, #10786).
 - The compact list, `mcp_compact.php` (`mcp-compact-list.md`, #10744). Consent presets Design and Content (#10709).
 - The tool budget and the route key `details` (`mcp-tool-budget.md`, #10822; the diet #10915, #10920, #11129, #11155).

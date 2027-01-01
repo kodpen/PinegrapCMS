@@ -23,6 +23,7 @@ validate_ecommerce_access($user);
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $liveform = new liveform('add_product_attribute');
 
 // If the form has not been submitted, then output it.

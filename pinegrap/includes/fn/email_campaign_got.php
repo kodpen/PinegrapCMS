@@ -609,6 +609,8 @@ function pg_email_campaign_got_field($user, $campaign_id, $purpose, $invalid = f
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $title = lang('People who got a campaign');
 
     return '<div class="col-12 my-3" data-pg-campaign-got>

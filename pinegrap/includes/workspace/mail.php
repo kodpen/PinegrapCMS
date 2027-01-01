@@ -1606,6 +1606,8 @@ function ws_mail_card_html($row, $item)
     } elseif ($out) {
         $sign = 'bi-envelope-arrow-up';
         $kind = '<span class="ws-mail-card-sent">' . ws_mail_send_badge_html($item) . '</span>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+        $warn = ws_mail_missed_line_html($item);
     } elseif ((string) $item['auth'] !== 'pass') {
         $warn = '<div class="ws-card-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>' . h(lang('Sender not verified')) . '</div>';
     }

@@ -64,7 +64,7 @@ function test_privacy_persons_chosen_what_is_left_out_is_counted()
 		return;
 	}
 
-	foreach (array('ayla' => 1, 'bora' => 1, 'both' => 1, 'address_only' => 0, 'solo' => 0) as $case => $left) {
+	foreach (array('ayla' => 2, 'bora' => 2, 'both' => 1, 'address_only' => 1, 'solo' => 0) as $case => $left) {
 		pg_assert_same($left, $got[$case]['copy_left'], $case);
 	}
 }
@@ -114,6 +114,13 @@ function test_privacy_persons_chosen_an_account_without_a_contact()
 	pg_assert_same(array(62, 71, 75, 76, 77, 78, 79), $got['alike']['left'], 'another name, half an address, an account that another contact is linked to or names');
 	pg_assert_same(array('own' => array(80), 'left' => array(81)), $got['guest'], 'a person without a contact goes by the name on their bills');
 	pg_assert_true(in_array(81, $got['by_user']['left'], true), 'a bill of somebody else that their account placed proves nothing');
+}
+
+function test_privacy_persons_chosen_an_account_their_contact_names()
+{
+	if (($got = _privacy_persons_chosen_run()) !== null) {
+		pg_assert_same(array(array(64), array()), $got['accounts']['held'], 'older than the number, it is theirs when their contact names it');
+	}
 }
 
 function test_privacy_persons_chosen_the_copy_and_the_erasure_read_one_function()

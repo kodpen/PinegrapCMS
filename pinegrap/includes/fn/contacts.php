@@ -136,6 +136,16 @@ function pg_contact_merge_conflicts($contact_ids)
             continue;
         }
 
+        if ($table === 'erp_accounts') {
+            $holding = array_unique(array_values(pg_contact_account_held($contact_ids, true)));
+
+            if (count($holding) > 1) {
+                $conflicts[$key] = $holding;
+            }
+
+            continue;
+        }
+
         $left = pg_contact_holder_left($table, $holder, $since);
         $holding = db_values(
             "SELECT DISTINCT " . $holder['column'] . " FROM " . $table . " WHERE " . $holder['column'] . " IN (" . implode(',', $contact_ids) . ")"
@@ -253,8 +263,9 @@ function pg_contact_merge_note_too_long(array $rows, $type)
 /**
  * Why a group of duplicates is not merged: more than one contact with a row
  * only one may hold ("erp", pg_contact_merge_conflicts()), an affiliate
- * code that would name nobody any more ("affiliate"), or notes that do not
- * fit their column together ("note").
+ * code that would name nobody any more ("affiliate"), notes that do not fit
+ * their column together ("note"), or an account under one of the numbers that
+ * nobody can tell the holder of ("undecided", pg_contact_account()).
  *
  * @param array $contacts rows of pg_contact_merge_select(), the whole group,
  *                        the contact that stays first
@@ -286,7 +297,24 @@ function pg_contact_merge_refused(array $contacts)
         $reasons[] = 'note';
     }
 
+    if (pg_contact_merge_undecided(array_column($contacts, 'id'))) {
+        $reasons[] = 'undecided';
+    }
+
     return $reasons;
+}
+
+/**
+ * The accounts under these numbers that nobody can tell the holder of: a
+ * merge would hand them to whoever stays.
+ *
+ * @param array $contact_ids
+ * @return int[]
+ */
+function pg_contact_merge_undecided(array $contact_ids)
+{
+    return pg_schema_has('erp_accounts')
+        ? array_keys(array_diff_key(pg_contact_account_held($contact_ids), pg_contact_account_held($contact_ids, true))) : array();
 }
 
 /**
@@ -505,6 +533,14 @@ function pg_contact_merge_notice($merged, array $refused)
 
     if (!empty($refused['note'])) {
         $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => pg_format_number($refused['note'], 0)));
+    }
+
+    if (!empty($refused['undecided'])) {
+        $accounts = $refused['accounts'] ?? array();
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: it is not known whether account {var:2} belongs to a contact of the group. Open the account and say whose it is, then merge again.', 'vars' => array(
+            pg_format_number($refused['undecided'], 0),
+            '#' . implode(', #', array_slice($accounts, 0, 10)) . ((count($accounts) > 10) ? '…' : ''),
+        )));
     }
 
     if (!empty($refused['names'])) {
@@ -1334,8 +1370,8 @@ function pg_contact_delete_refusal_list(array $ids, array $user_rows, array $erp
 /**
  * The contacts of $ids with a finished order that waits for its invoice, by
  * the rule of the list "Orders without an Invoice". Without its contact such
- * an order has no buyer and nobody can invoice it. None while accounting is
- * off.
+ * an order has no buyer and nobody can invoice it. One an earlier holder of
+ * the number placed is not the contact's. None while accounting is off.
  *
  * @param array  $ids contact ids
  * @param string $and one more condition on orders, '' for none
@@ -1357,7 +1393,7 @@ function pg_contact_orders_to_invoice(array $ids, $and = '')
     $rows = db_items("SELECT orders.contact_id, COUNT(*) AS waiting,
             SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(NULLIF(orders.order_number, 0), orders.id) ORDER BY orders.id SEPARATOR ','), ',', 3) AS numbers
         FROM orders
-        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . (($and !== '') ? " AND " . $and : '') . "
+        WHERE orders.contact_id IN (" . implode(',', $ids) . ") AND " . erp_order_to_invoice_sql('waiting') . (($and !== '') ? " AND " . $and : '') . pg_contact_since_sql('orders', $ids) . "
         GROUP BY orders.contact_id");
     $waiting = array();
 
@@ -1429,7 +1465,7 @@ function pg_contact_delete_refusals(array $ids)
     $in = implode(',', array_unique($list));
     $users = db_items("SELECT user_contact AS contact_id, user_username AS username FROM user WHERE user_contact IN (" . $in . ")");
     $erp = pg_schema_has('erp_accounts')
-        ? db_items("SELECT contact_id, title FROM erp_accounts WHERE contact_id IN (" . $in . ")")
+        ? pg_contact_account_titles($list)
         : array();
 
     return pg_contact_delete_refusal_list($list, is_array($users) ? $users : array(), is_array($erp) ? $erp : array(), pg_contact_orders_to_invoice($list));
@@ -1632,7 +1668,8 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
  *
  * @param array      $contacts rows of pg_contact_merge_select()
  * @param bool       $by_hand
- * @param array      $refused  reason => number of groups
+ * @param array      $refused  reason => number of groups; accounts => the
+ *                             accounts behind "undecided"
  * @param array|null $only     contact id => anything: only the groups with
  *                             one of them, null for all
  * @return array[] keep (row), merged (rows, the last changed first)
@@ -1684,6 +1721,10 @@ function pg_contact_merge_plan(array $contacts, $by_hand, array &$refused, $only
 
         foreach ($reasons as $reason) {
             $refused[$reason] = ($refused[$reason] ?? 0) + 1;
+        }
+
+        if (in_array('undecided', $reasons, true)) {
+            $refused['accounts'] = array_merge($refused['accounts'] ?? array(), pg_contact_merge_undecided(array_merge(array($keep['id']), array_column($merged, 'id'))));
         }
 
         if (!$reasons) {

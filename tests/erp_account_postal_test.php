@@ -174,14 +174,18 @@ function test_erp_account_postal_screen_and_list_agree()
 	// The last contact of the list keeps its address under Home.
 	$contacts[] = array('id' => 2011, 'home_address_1' => 'Neue Gasse 1', 'home_city' => 'Hamburg', 'home_zip_code' => '20095', 'home_country' => 'DE');
 	$accounts[] = array('id' => 10, 'contact_id' => 0, 'address' => 'X');
-	$accounts[] = array('id' => 11, 'contact_id' => 999, 'address' => 'X');
+	$accounts[] = array('id' => 11, 'contact_id' => 99999, 'address' => 'X');
 
 	// Past one batch of the list's walk.
 	for ($id = 12; $id <= 2010; $id++) {
-		$accounts[] = array('id' => $id, 'contact_id' => 1, 'address' => 'Lange Str. ' . $id, 'city' => 'Berlin', 'postcode' => '10115', 'country_code' => 'DE');
+		$contacts[] = array('id' => $id) + $contacts[0];
+		$accounts[] = array('id' => $id, 'contact_id' => $id, 'address' => 'Lange Str. ' . $id, 'city' => 'Berlin', 'postcode' => '10115', 'country_code' => 'DE');
 	}
 
 	$accounts[] = array('id' => 2011, 'contact_id' => 2011);
+	// A card that does not name the account: nothing is offered.
+	$contacts[] = array('id' => 2012, 'erp_account_id' => 0) + $contacts[0];
+	$accounts[] = array('id' => 2012, 'contact_id' => 2012);
 	$seen = erp_account_postal_test_run($contacts, $accounts);
 
 	pg_assert_same(array_merge(array(2, 6, 9), range(12, 2011)), $seen['list'], 'the list');

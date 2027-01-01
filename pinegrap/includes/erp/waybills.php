@@ -1526,7 +1526,7 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
     if (($account_id <= 0) && $open_account) {
         $account_id = erp_account_for_contact($contact_id, (int) $created_by, $order, $long_address);
     } elseif (($account_id <= 0) && ($contact_id > 0)) {
-        $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+        $account_id = pg_contact_account_of_order($order)['id'];
     }
     // Read without writing, a customer record that can still open the
     // account is as good as the account.
@@ -1536,9 +1536,7 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         return $fail(erp_notice_sentence('account_address_long', array(erp_account_address_max())));
     }
     if (($account_id <= 0) && !$to_open) {
-        return $fail(($contact_id > 0)
-            ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
-            : lang('This order is not linked to a contact, so there is no account to bill.'));
+        return $fail(erp_notice_text(erp_order_no_account_key($order)));
     }
 
     $ship_to = erp_waybill_recipient_address((array) $delivery['recipient']);
@@ -1655,7 +1653,9 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     $units = erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array();
 
     if ($delivery['recipient'] === null) {
-        return $wait($delivery, $units);
+        $delivery = erp_waybill_units_counter_delivery($delivery, $units);
+
+        return ($delivery['code'] !== '') ? $delivery : $wait($delivery, $units);
     }
 
     $own = erp_waybill_units_notes(erp_waybill_address_notes($waybills, (int) $delivery['recipient']['id']));

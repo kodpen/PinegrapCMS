@@ -196,9 +196,10 @@ function test_change_form_reply_failed_mail_and_lost_line()
 	pg_assert_same(array(array('applied', 'applied'), 30), array($got['out'][1], $got['out'][2]));
 	pg_assert_same(1, count($got['mails']));
 
-	$got = _test_change_form_reply('$id = propose("reply", array("message" => "Hi")); t_db("ALTER TABLE comments RENAME COLUMN name TO gone"); return array(press($id), status($id), $GLOBALS["told"]);');
+	$got = _test_change_form_reply('$id = propose("reply", array("message" => "Hi")); t_db("ALTER TABLE comments RENAME COLUMN name TO gone"); return array(press($id), status($id), $GLOBALS["told"], array_column(json_decode((string) db_value("SELECT snapshot FROM ws_ai_changes WHERE id = " . (int) $id), true)["said"] ?? array(), "text"));');
 	pg_assert_same(array('ok', 'applied'), array_slice($got['out'], 0, 2), 'applied, as the mail has left');
-	pg_assert_contains('The reply was sent but could not be kept under the submission.', $got['out'][2][0]);
+	pg_assert_false(strpos(implode("\n", $got['out'][2]), 'could not be kept'), 'no message says it');
+	pg_assert_same(array('The reply was sent but could not be kept under the submission.'), $got['out'][3], 'its card does');
 	pg_assert_same(1, count($got['mails']));
 }
 

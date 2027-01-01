@@ -33,7 +33,7 @@ function subscription_skip_test_row(array $over = array())
 		'driver' => 'stripe', 'status' => 'active', 'period' => 'monthly', 'amount' => '1000', 'currency' => 'TRY',
 		'next_charge_at' => (string) mktime(10, 0, 0, 2, 28, 2097), 'retry_count' => '0', 'card_last4' => '4242',
 		'card_ref' => '', 'created_at' => (string) mktime(10, 0, 0, 1, 31, 2097), 'cancelled_at' => '0', 'ended_at' => '0',
-		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0', 'told' => array(),
+		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0', 'told' => array(), 'skip_ends' => array(),
 	), $over);
 }
 

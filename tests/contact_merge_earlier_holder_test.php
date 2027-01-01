@@ -78,7 +78,7 @@ function test_contact_merge_counts_what_it_leaves()
 	pg_assert_same(13, $got['records'], 'a channel tied twice and a run named in three places are one record each');
 	pg_assert_same(array(), $got['none'], 'no number given again, nothing is left');
 	pg_assert_same(array(), $got['conflicts'][0], 'an account that stays behind does not refuse the merge');
-	pg_assert_same(array('erp_accounts'), array_keys($got['conflicts'][1]), 'one of the contact that stays counts as it did');
+	pg_assert_same(array(), $got['conflicts'][1], 'nor one under the number that stays');
 }
 
 function test_contact_merge_moves_an_older_account_its_card_names()
@@ -96,6 +96,31 @@ function test_contact_merge_moves_an_older_account_its_card_names()
 	pg_assert_same(array(40 => 4, 44 => 0), $named['cards'], 'the card that stays names the account that moved, never an earlier holder\'s under its own number');
 	pg_assert_same(array(), $named['one_moves'], 'one moves and one stays: merged');
 	pg_assert_same(array(41, 43), array_values($named['two_move']['erp_accounts'] ?? array()), 'two that would both move: refused');
+}
+
+function test_contact_merge_keeps_the_account_the_card_named()
+{
+	$got = _contact_merge_earlier_run();
+
+	if ($got === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(array(52, 52), 11), $got['of_two'], 'both accounts move and the card that stays names the one the merged card named');
+}
+
+function test_contact_merge_is_refused_while_an_account_is_undecided()
+{
+	$got = _contact_merge_earlier_run();
+
+	if ($got === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(array(8, 9), array(8, 9), array(), array()), $got['undecided'], 'under the merged number and the kept one alike, until the card names one');
+	pg_assert_contains('$reasons[] = \'undecided\';', pg_test_function_source('pg_contact_merge_refused'));
 }
 
 /**
@@ -134,7 +159,7 @@ function _contact_card_account_writers()
 
 /**
  * An account older than the day of its contact number is today's holder's
- * when their card names it (pg_contact_since_account_older()). That holds
+ * when their card names it (pg_contact_account_told()). That holds
  * only while nothing copies the link from erp_accounts.contact_id onto the
  * card: under a number given again that column may still be an earlier
  * holder's. A new writer goes on this list once it writes the card for an
@@ -143,8 +168,7 @@ function _contact_card_account_writers()
 function test_contact_card_account_has_a_closed_list_of_writers()
 {
 	pg_assert_same(array(
-		'includes/erp/accounts.php: erp_account_for_contact',
-		'includes/erp/accounts.php: erp_account_link_contact',
+		'includes/erp/accounts.php: erp_account_card_write',
 		'includes/fn/contact_merge_move.php: pg_contact_holders_move',
 	), _contact_card_account_writers(), 'who writes contacts.erp_account_id: the rule for an older account rests on this list');
 }

@@ -33,7 +33,7 @@ $tables = array(
 	'countries' => 'id INTEGER PRIMARY KEY, code, name, default_selected INTEGER DEFAULT 0',
 	'states' => 'id INTEGER PRIMARY KEY, country_id INTEGER, code, name',
 	'contacts' => 'id INTEGER PRIMARY KEY, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,'
-		. ' company, home_address_1, home_address_2, home_city, home_state, home_zip_code, home_country',
+		. ' company, home_address_1, home_address_2, home_city, home_state, home_zip_code, home_country, erp_account_id INTEGER',
 	'erp_accounts' => 'id INTEGER PRIMARY KEY, contact_id INTEGER DEFAULT 0, is_person INTEGER DEFAULT 1, address DEFAULT \'\', district DEFAULT \'\','
 		. ' city DEFAULT \'\', state DEFAULT \'\', postcode DEFAULT \'\', country_code DEFAULT \'\'',
 );
@@ -46,6 +46,9 @@ foreach ($tables as $name => $columns) {
 			->execute(array_values($row));
 	}
 }
+
+// A card names its account unless the shop says otherwise.
+$pdo->exec('UPDATE contacts SET erp_account_id = (SELECT MIN(a.id) FROM erp_accounts a WHERE a.contact_id = contacts.id) WHERE erp_account_id IS NULL');
 
 function db_items($sql)
 {

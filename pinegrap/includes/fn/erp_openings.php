@@ -449,6 +449,7 @@ function erp_openings_page($liveform, array $page)
         </div>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             ' . ($page['tabs'] ?? '') . (isset($page['search']) ? erp_openings_search($page['file'], $page['view'], $page['search'], $page['placeholder'], $page['search_hidden'] ?? array()) : '') . '
+            ' . ($page['before'] ?? '') . '
             <form method="post" action="' . h($page['action'] ?? ($page['file'] . '?view=' . $page['view'])) . '">
                 ' . get_token_field() . $hidden . '
                 ' . $page['card'] . '
@@ -849,12 +850,14 @@ function erp_openings_costs_screen($user)
  *
  * @param int $account_id  One account only, 0 for all
  * @param int $contact_id  And the account of this contact
- * @return array ['account' => id => Y-m-d, 'contact' => id => Y-m-d]
+ * @return array ['account' => id => Y-m-d, 'contact' => id => Y-m-d,
+ *               'since' => contact => the day its number became its holder's]
  */
 function erp_openings_dates($account_id = 0, $contact_id = 0)
 {
-    $dates = array('account' => array(), 'contact' => array());
+    $dates = array('account' => array(), 'contact' => array(), 'since' => pg_contact_since_all());
     $one = array();
+    $linked = array();
 
     if ((int) $account_id > 0) {
         $one[] = "a.id = '" . (int) $account_id . "'";
@@ -872,7 +875,15 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
         $dates['account'][(int) $row['id']] = (string) $row['opened'];
 
         if ((int) $row['contact_id'] > 0) {
-            $dates['contact'][(int) $row['contact_id']] = (string) $row['opened'];
+            $linked[(int) $row['id']] = (int) $row['contact_id'];
+        }
+    }
+
+    $theirs = pg_contact_accounts_all($linked);
+
+    foreach ($linked as $id => $number) {
+        if (in_array($id, $theirs[$number] ?? array(), true)) {
+            $dates['contact'][$number] = $dates['account'][$id];
         }
     }
 
@@ -882,7 +893,7 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
 /**
  * The day of the opening balance an order may already be part of: the order
  * was placed on or before it. The account named on the order is the one
- * billed, else the contact's. Pure.
+ * billed, else that of whoever had the contact's number that day.
  *
  * @param array $order     orders row: erp_account_id, contact_id, order_date
  * @param array $openings  erp_openings_dates()
@@ -891,9 +902,16 @@ function erp_openings_dates($account_id = 0, $contact_id = 0)
 function erp_opening_covers_order($order, array $openings)
 {
     $account_id = (int) ($order['erp_account_id'] ?? 0);
+    $contact_id = (int) ($order['contact_id'] ?? 0);
+
+    if (($account_id <= 0) && ((int) $order['order_date'] <= ($openings['since'][$contact_id] ?? -1))) {
+        $account_id = pg_contact_account_of_order($order)['id'];
+        $contact_id = 0;
+    }
+
     $opened = (string) (($account_id > 0)
         ? ($openings['account'][$account_id] ?? '')
-        : ($openings['contact'][(int) ($order['contact_id'] ?? 0)] ?? ''));
+        : ($openings['contact'][$contact_id] ?? ''));
 
     return (($opened !== '') && (date('Y-m-d', (int) $order['order_date']) <= $opened)) ? $opened : '';
 }

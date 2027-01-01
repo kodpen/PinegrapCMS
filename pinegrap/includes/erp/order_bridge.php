@@ -1697,9 +1697,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         // Two different situations, and telling them apart is the difference
         // between "link this order to somebody" and "that person's record is
         // gone" - the second cannot be put right from the order screen.
-        return $fail(((int) $order['contact_id'] > 0)
-            ? erp_notice_key('contact_missing')
-            : erp_notice_key('no_contact'));
+        return $fail(erp_order_no_account_key($order));
     }
 
     $built = erp_order_invoice_build($order, $sold['items']);
@@ -1867,6 +1865,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // The receipt the payment wrote before there was an invoice.
     erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
 
+    // The money of an invoice returned in full before the order was restored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    erp_order_let_go_money_move($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 
@@ -1889,8 +1891,9 @@ function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
  * still empty (erp_waybill_write_back()).
  *
  * An order has one invoice and a note for each address, so every open note
- * takes it. A note written before the invoice names none, or an invoice since
- * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
+ * takes it. A note written before the invoice names none, an invoice since
+ * cancelled (erp_order_flow_waybill_takes_invoice()), or one the restored
+ * order let go of (erp_order_invoices_let_go()). Done by the invoice
  * writer, so every way an order is invoiced - the order screen's card,
  * Invoice an Order, the API, the till - ties them, not the card alone. A note
  * tied to a live invoice is left as it is.
@@ -1906,6 +1909,11 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         return array();
     }
 
+    if (!function_exists('erp_order_invoices_let_go')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_restored.php');
+    }
+
+    $let_go = array_map('intval', array_column(erp_order_invoices_let_go($order_id), 'id'));
     $written_back = array();
 
     foreach ((array) db_items("SELECT id, invoice_id FROM erp_waybills
@@ -1914,7 +1922,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id, $write_back = tr
         $old_invoice_id = (int) $waybill['invoice_id'];
         $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
 
-        if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+        if (!in_array($old_invoice_id, $let_go, true) && !erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
             continue;
         }
 
@@ -2129,7 +2137,7 @@ function erp_auto_invoice_buyer_tax_number($order)
  * the order names, else the contact's account. 0 when there is none yet, and
  * a first invoice then opens it from the contact card.
  *
- * @param array $order  orders row: erp_account_id, contact_id
+ * @param array $order  orders row: erp_account_id, contact_id, order_date
  * @return int
  */
 function erp_order_invoice_account_id($order)
@@ -2138,7 +2146,7 @@ function erp_order_invoice_account_id($order)
     $contact_id = (int) ($order['contact_id'] ?? 0);
 
     if (($account_id <= 0) && ($contact_id > 0)) {
-        $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+        $account_id = pg_contact_account_of_order($order)['id'];
     }
 
     return max(0, $account_id);

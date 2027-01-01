@@ -333,6 +333,18 @@ while ($row = mysqli_fetch_assoc($result)) {
 // A question taken off the page with its answers kept is not asked here.
 $fields = array_values(pg_cf_asked_fields($fields, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
+// A page's second form widget draws other fields of the same form: the one
+// that was sent asks for its own and takes no other.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_parts.php');
+$page_fields = $fields;
+$sent_form = pg_form_part_sent(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0, $_POST['pg_form_widget'] ?? '', $fields);
+$fields = $sent_form['fields'];
+$undrawn_ids = array_diff(array_column($page_fields, 'id'), array_column($fields, 'id'));
+pg_form_part_drop($liveform, array_filter($page_fields, function ($field) use ($undrawn_ids) {
+    return in_array($field['id'], $undrawn_ids, true);
+}));
+$liveform->assign_field_value('pg_form_widget', ($sent_form['widget'] > 0) ? (string) $sent_form['widget'] : '');
+
 // The hidden fields the form carries, the CAPTCHA answer, and every field but a
 // check box group or a multi-select post a single value. The CAPTCHA honeypot
 // (body) is left out: anything in it, an array too, marks the submitter a bot.
@@ -427,7 +439,7 @@ foreach (pg_cf_undrawn_upload_ids($fields, $office_use_only, $sms_question_dropp
 // A collection's rows fields (includes/fn/collection_rows.php): the posted
 // list of each is checked here and written once the record exists; the
 // field's own value is set by that write, never taken from the post.
-$rows_field_ids = pg_coll_rows_site_check($liveform, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0, $action == 'submit', $office_use_only);
+$rows_field_ids = pg_coll_rows_site_check($liveform, is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0, $action == 'submit', $office_use_only, $undrawn_ids);
 
 // loop through all fields in order to validate fields
 foreach ($fields as $field_key => $field) {
@@ -1276,8 +1288,11 @@ if ($liveform->check_form_errors() == false) {
             $quiz_values[$field['id']] = $liveform->get_field_value($field['id']);
         }
 
-        // A question "Shown when" hid from the visitor was not asked.
-        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden, pg_cf_quiz_options($fields));
+        // A question "Shown when" hid from the visitor was not asked. One of
+        // the page's other form counts as unanswered: a form that draws no
+        // question would pass the quiz otherwise.
+        $quiz_score = pg_cf_quiz_score($page_fields, $quiz_values,
+            pg_cf_shown_when_hidden($page_fields, $shown_when_values), pg_cf_quiz_options($page_fields));
 
         // update submitted form with quiz score
         $query =

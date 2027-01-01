@@ -132,6 +132,7 @@ function test_shipping_rename_workspace_write()
 {
 	shipping_rename_doors_check('Workspace write', '
 		run_take("/includes/workspace/ai_store_setting_kinds.php", array("ws_ai_setting_write", "ws_ai_setting_renamed", "ws_ai_setting_save", "ws_ai_setting_pages_old"));
+		run_take("/includes/workspace/change_said.php", array("ws_change_said_kinds"));
 		function ws_ai_setting_prepare($type, $record, $values, $user_id) {
 			return array("error" => "", "value" => array("id" => 7, "columns" => $values, "zone_ids" => array(), "dates" => array()));
 		}

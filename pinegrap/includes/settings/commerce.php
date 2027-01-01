@@ -27,6 +27,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // Whether the store is on, as stored: every row's pill reads Off while not.
 $commerce_on = ($ecommerce_on_or_off == 1);

@@ -42,7 +42,8 @@ const PG_PAYMENT_EXPRESS_MODE = 'paypal_express_checkout_return';
 
 /**
  * A reference as it is compared. An iyzico mark is known by its conversation
- * id; the basket behind it is not posted back. Pure.
+ * id; the basket behind it is not posted back. The mark of a PayPal Express
+ * charge without an answer (payment_unanswered.php) is known by its token. Pure.
  *
  * @param mixed $reference orders.transaction_id, or the reference of a return
  * @return string
@@ -50,6 +51,10 @@ const PG_PAYMENT_EXPRESS_MODE = 'paypal_express_checkout_return';
 function pg_payment_reference_key($reference)
 {
     $reference = is_scalar($reference) ? (string) $reference : '';
+
+    if (preg_match('/^unanswered-(EC-[A-Z0-9]+)-[0-9]+$/D', $reference, $match) === 1) {
+        return $match[1];
+    }
 
     return (preg_match('/^iyzico-(?:card|bank)-[0-9]+/', $reference, $match) === 1) ? $match[0] : $reference;
 }
@@ -404,6 +409,20 @@ function pg_payment_return_hold($type_value, $mode)
 
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
     $order = is_array($order) ? $order : null;
+
+    // The charge this order was marked for had no answer. PayPal takes nothing
+    // for an Express return any more, whatever the cart totals now, and no
+    // sentence may say that nothing was charged.
+    if ($express && is_array($order) && ((string) ($order['status'] ?? '') === 'incomplete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php');
+
+        if (pg_payment_unanswered_read($order['transaction_id'] ?? '') !== null) {
+            $answer = pg_payment_unanswered_met($order);
+            log_activity($answer['log'][0]);
+            pg_payment_unclear_alert($answer['log'][0], $order, false);
+            pg_payment_return_stop($type_value, $answer['error']);
+        }
+    }
 
     if (pg_payment_return_stands($order, $reference)) {
         return;

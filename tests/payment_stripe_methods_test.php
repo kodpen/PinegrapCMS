@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/stripe_stand_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
 
 /* ---------------------------------------------------------------------------
@@ -34,6 +35,17 @@ function payment_stripe_methods_test_http($answers = array())
 	return function ($secret_key, $method, $path, $params, $idempotency_key) use ($answers) {
 		$GLOBALS['payment_stripe_methods_test_calls'][] = array('method' => $method, 'path' => $path, 'params' => $params);
 		$name = $method . ' ' . $path;
+		$charge = isset($answers['POST /v1/payment_intents']) ? $answers['POST /v1/payment_intents'] : null;
+		$opened = ($charge !== null) ? payment_stripe_test_opened($method, $path, $params) : null;
+
+		if ($opened !== null) {
+			return array('status' => 200, 'body' => $opened, 'error' => '');
+		}
+
+		// What the charge answers is the confirmation's answer.
+		if (($charge !== null) && ($name === 'POST /v1/payment_intents/pi_3Abc/confirm')) {
+			$answers += array($name => $charge);
+		}
 
 		if (!isset($answers[$name])) {
 			return array('status' => 0, 'body' => null, 'error' => 'Could not resolve host: api.stripe.com', 'unsent' => true);
@@ -249,16 +261,17 @@ function test_payment_stripe_methods_authorize_request()
 	pg_assert_same(array(
 		'amount'               => 4714,
 		'currency'             => 'eur',
-		'confirm'              => true,
-		'confirmation_token'   => 'ctoken_1Xyz',
 		'payment_method_types' => array('card', 'ideal', 'klarna'),
-		'use_stripe_sdk'       => false,
 		'capture_method'       => 'automatic',
 		'metadata'             => array('order_id' => '438', 'reference_code' => 'AB12CD34EF'),
-		'expand'               => array('payment_method', 'latest_charge.balance_transaction'),
 		'description'          => 'anna@example.com',
-		'return_url'           => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
 	), payment_stripe_methods_test_params('/v1/payment_intents'));
+	pg_assert_same(array(
+		'confirmation_token' => 'ctoken_1Xyz',
+		'use_stripe_sdk'     => false,
+		'expand'             => array('payment_method', 'latest_charge.balance_transaction'),
+		'return_url'         => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
+	), payment_stripe_methods_test_params('/v1/payment_intents/pi_3Abc/confirm'));
 }
 
 // A SEPA debit: the page's ConfirmationToken carries the IBAN and the
@@ -284,16 +297,17 @@ function test_payment_stripe_methods_sepa_debit_is_placed_pending()
 	pg_assert_same(array(
 		'amount'               => 4714,
 		'currency'             => 'eur',
-		'confirm'              => true,
-		'confirmation_token'   => 'ctoken_1Xyz',
 		'payment_method_types' => array('card', 'sepa_debit'),
-		'use_stripe_sdk'       => false,
 		'capture_method'       => 'automatic',
 		'metadata'             => array('order_id' => '438', 'reference_code' => 'AB12CD34EF'),
-		'expand'               => array('payment_method', 'latest_charge.balance_transaction'),
 		'description'          => 'anna@example.com',
-		'return_url'           => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
-	), payment_stripe_methods_test_params('/v1/payment_intents'), 'no mandate_data: the ConfirmationToken has it');
+	), payment_stripe_methods_test_params('/v1/payment_intents'));
+	pg_assert_same(array(
+		'confirmation_token' => 'ctoken_1Xyz',
+		'use_stripe_sdk'     => false,
+		'expand'             => array('payment_method', 'latest_charge.balance_transaction'),
+		'return_url'         => 'https://shop.example/pinegrap/express_order.php?mode=stripe_return&page_id=1023',
+	), payment_stripe_methods_test_params('/v1/payment_intents/pi_3Abc/confirm'), 'no mandate_data: the ConfirmationToken has it');
 
 	pg_assert_true($answer['success']);
 	pg_assert_same('pending', $answer['status']);
@@ -515,14 +529,15 @@ function test_payment_stripe_blik_authorize_request()
 	pg_assert_same(array(
 		'amount'                 => 4714,
 		'currency'               => 'pln',
-		'confirm'                => true,
 		'payment_method_types'   => array('blik'),
-		'payment_method_data'    => array('type' => 'blik', 'billing_details' => array('email' => 'anna@example.com')),
-		'payment_method_options' => array('blik' => array('code' => '123456')),
 		'metadata'               => array('order_id' => '438', 'reference_code' => 'AB12CD34EF'),
-		'expand'                 => array('payment_method', 'latest_charge.balance_transaction'),
 		'description'            => 'anna@example.com',
 	), payment_stripe_methods_test_params('/v1/payment_intents'));
+	pg_assert_same(array(
+		'payment_method_data'    => array('type' => 'blik', 'billing_details' => array('email' => 'anna@example.com')),
+		'payment_method_options' => array('blik' => array('code' => '123456')),
+		'expand'                 => array('payment_method', 'latest_charge.balance_transaction'),
+	), payment_stripe_methods_test_params('/v1/payment_intents/pi_3Abc/confirm'));
 
 	// The waiting page: the order is not placed, the state is the return's.
 	pg_assert_true($answer['success']);

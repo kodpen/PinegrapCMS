@@ -64,11 +64,15 @@ function erp_opening_lines_read(array $typed, $day, $currency)
             $errors[$key] = array('number', lang('Enter the number of the old document.'));
         } elseif (mb_strlen($text('number')) > ERP_OPENING_NUMBER_LENGTH) {
             $errors[$key] = array('number', lang(array('string' => 'The number of an old document has at most {var:1} characters.', 'vars' => ERP_OPENING_NUMBER_LENGTH)));
+        } elseif (array_key_exists('date', $row) && ($row['date'] === null)) {
+            $errors[$key] = array('date', lang('Please enter a valid date.'));
         } elseif ($date === '') {
             $errors[$key] = array('date', lang('Enter the date of the old document.'));
         } elseif ($date > $day) {
             $errors[$key] = array('date', lang('An old document is not dated after the opening balance.'));
-        } elseif ((array_key_exists('due_date', $row) && ($row['due_date'] === null)) || ($due < $date)) {
+        } elseif (array_key_exists('due_date', $row) && ($row['due_date'] === null)) {
+            $errors[$key] = array('due_date', lang('Please enter a valid date.'));
+        } elseif ($due < $date) {
             $errors[$key] = array('due_date', lang('The due date is not before the date of the document.'));
         } elseif (!erp_amount_text_valid($text('amount')) || (erp_kurus($text('amount'), $currency) <= 0)) {
             $errors[$key] = array('amount', lang('Enter an amount greater than zero.'));
@@ -265,6 +269,84 @@ function erp_opening_lines_open($account_id, $direction)
 }
 
 /**
+ * Where a figure of open sales leads: the invoice list, or the aging report
+ * while a line is among what the figure counts, as that list shows none. Pure.
+ *
+ * @param array  $rows   erp_opening_lines_joined()
+ * @param string $which  a key of erp_aging_buckets(), or 'due_soon' for what
+ *                       erp_aging_summary() counts as due within 7 days
+ * @param string $list   the invoice list's address
+ * @return string  relative to the software's folder, not escaped
+ */
+function erp_opening_lines_list_url(array $rows, $which, $list)
+{
+    foreach ($rows as $row) {
+        $days = (int) $row['days'];
+
+        if (((int) ($row['opening_txn_id'] ?? 0) > 0) && ((string) $row['direction'] === 'sales')
+            && (($which === 'due_soon') ? (($days <= 0) && (-$days <= 7)) : ((string) $row['bucket'] === (string) $which))) {
+            return 'erp_aging.php?direction=sales';
+        }
+    }
+
+    return $list;
+}
+
+/**
+ * The old document's number on a line of the account.
+ *
+ * @param int $line_id
+ * @param int $account_id
+ * @return string  '' for no such line
+ */
+function erp_opening_line_number($line_id, $account_id)
+{
+    return (string) (erp_opening_lines_rows(" AND t.id = '" . (int) $line_id . "' AND t.account_id = '" . (int) $account_id . "'")[0]['opening_number'] ?? '');
+}
+
+/**
+ * The account's sales lines due before a day as the late payment fee reads its
+ * invoices (erp_late_fee_invoices()), with what was put on each and on which
+ * day. A line is owed from the day the books start. The id is the line's below
+ * zero.
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return array  the one due first first
+ */
+function erp_opening_lines_owed($account_id, $as_of)
+{
+    $owed = array();
+
+    foreach (erp_opening_lines_rows(" AND t.account_id = '" . (int) $account_id . "' AND t.direction = 'debit' AND t.opening_due_date < '" . escape($as_of) . "'", $as_of) as $line) {
+        $owed[(int) $line['id']] = array(
+            'id' => -(int) $line['id'],
+            'full_number' => (string) $line['opening_number'],
+            'currency' => (string) $line['currency'],
+            'exchange_rate' => (string) $line['exchange_rate'],
+            'grand_total' => (int) $line['amount'],
+            'grand_total_base' => (int) $line['amount_base'],
+            'effective_due' => (string) $line['opening_due_date'],
+            'reductions' => array(
+                array('date' => '1000-01-01', 'amount' => (int) $line['amount']),
+                array('date' => (string) $line['doc_date'], 'amount' => -(int) $line['amount']),
+            ),
+        );
+    }
+
+    if (!$owed) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT s.opening_txn_id, s.doc_date, s.amount FROM "
+        . pg_erp_settlement_days_sql('e.opening_txn_id IN (' . implode(',', array_keys($owed)) . ')') . " s") as $row) {
+        $owed[(int) $row['opening_txn_id']]['reductions'][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
+    }
+
+    return array_values($owed);
+}
+
+/**
  * Allocations of a movement with the figures of the opening line under those
  * that are on one (erp_txn_settlements()).
  *
@@ -301,8 +383,8 @@ function erp_opening_lines_named(array $settlements)
  *
  * @param int    $account_id
  * @param array  $lines    erp_opening_lines_read()['lines'], at least one
- * @param string $day      Y-m-d, the day the books start; an account that has
- *                         lines keeps theirs
+ * @param string $day      Y-m-d, the day the books start; refused where the
+ *                         lines the account has stand on another
  * @param array  $rate     exchange_rate, exchange_rate_date, exchange_rate_source
  * @param int    $user_id
  * @return string  Plain text, '' when done
@@ -341,7 +423,10 @@ function erp_opening_lines_post($account_id, array $lines, $day, array $rate, $u
             return $fail(lang('This account already has an opening balance.'));
         }
 
-        $day = (string) $entry['doc_date'];
+        // The dates and the rate were read for the day the form had.
+        if ((string) $entry['doc_date'] !== (string) $day) {
+            return $fail(lang('The opening day of this account was changed meanwhile. Look at it and save again.'));
+        }
     }
 
     $currency = ((string) $account['currency'] !== '') ? strtoupper((string) $account['currency']) : erp_base_currency();

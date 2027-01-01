@@ -346,7 +346,7 @@ function test_form_payment_wiring()
 	pg_assert_true(strpos($form, 'pg_form_payment_start(') < $failed, 'charged before the confirmation');
 
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, pg_form_payment_ruled(\$cf_payment['html'], \$form_page_id, pg_cf_field_map(\$form_page_id)), lang('Payment'))", $widgets, 'the renderer draws the step');
+	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, pg_form_payment_ruled(\$cf_payment['html'], \$form_page_id, \$cf_part_map), lang('Payment'))", $widgets, 'the renderer draws the step');
 	pg_assert_true(strpos($widgets, 'pg_cf_insert_payment_step(') < strpos($widgets, '$cf_steps = pg_cf_apply_steps('), 'before the steps are cut');
 
 	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');

@@ -572,12 +572,15 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['foot']['dismiss'] = $dismiss;
         $card['foot']['time_left'] = ws_assist_card_time_left((int) ($job['decide_until'] ?? 0), $now);
 
-        // What the reader may not decide waits for the person the flow runs
-        // for, and says so; a page's design for whoever may change the page.
+        // What the reader may not decide waits for the people the box names,
+        // else for the person the flow runs for, and says so; a page's design
+        // for whoever may change the page.
         $pending = (int) $counts['pending'] - $designs;
 
-        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
-            $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ((string) ($reader['actor'] ?? '') !== '') ? (string) $reader['actor'] : lang('the person the flow runs for')));
+        $whom = (string) ($reader['waits_for'] ?? ($reader['actor'] ?? ''));
+
+        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0) && (($reader['waits_for'] ?? null) !== '')) {
+            $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ($whom !== '') ? $whom : lang('the person the flow runs for')));
         } elseif (($approve + $asked) < $pending) {
             $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked));
         }
@@ -1292,10 +1295,25 @@ function ws_assist_card_row_html($row, $pill)
     return '<div class="pg-card-inner-row ws-assist-row' . (!empty($row['for_good']) ? ' ws-assist-row-long' : '') . '" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['pictures_html'] ?? '') . ($row['sources_html'] ?? '') . ($row['choices_html'] ?? '')
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ws_assist_card_said_html($row['said'] ?? array()) . ($row['pictures_html'] ?? '') . ($row['sources_html'] ?? '') . ($row['choices_html'] ?? '')
         . (!empty($row['for_good']) ? '<span class="pg-text-meta">' . h($row['for_good']['help']) . '</span>' : '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
+}
+
+/**
+ * What the write of an applied change had to say, under its row. Pure.
+ *
+ * @param array[] $said ws_assist_decided_kept()'s of the change
+ * @return string HTML, '' for nothing
+ */
+function ws_assist_card_said_html($said)
+{
+    $lines = array_map(function ($one) {
+        return '<li>' . h($one['text'] ?? '') . (((string) ($one['url'] ?? '') !== '') ? ' <a href="' . h($one['url']) . '">' . h($one['label'] ?? '') . '</a>' : '') . '</li>';
+    }, (array) $said);
+
+    return $lines ? '<ul class="pg-text-meta mb-0">' . implode('', $lines) . '</ul>' : '';
 }
 
 /**
@@ -1387,6 +1405,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }
 
     $made = $made ? ws_assist_made_rows($viewer, $made) : array();
+    $said = ws_assist_decided_kept($viewer, $jobs);
     $pictures = array();
     $holders = array();
 
@@ -1428,6 +1447,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['design'] = ws_assist_design_waits($viewer, $designed[(int) $job['id']] ?? array(), $job);
         $reader['told'] = ws_assist_told($viewer, $job);
 
+        if (ws_assist_decide_routed(ws_assist_job_settings($job))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+            $reader['waits_for'] = ws_assist_decide_waits_for($job, array_keys(array_filter($entries, function ($entry) {
+                return (string) ($entry['status'] ?? '') === 'pending';
+            })));
+        }
+
         // Who answers each open question (assist_answers.php).
         if ((string) $job['status'] === 'waiting') {
             foreach ($items[(int) $job['id']] ?? array() as $item) {
@@ -1463,8 +1489,14 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             $card['line'] = trim($card['line'] . ' ' . lang(array('string' => 'Its last reply: {var:1}', 'vars' => $held)));
         }
 
-        // The pictures a proposal puts, for a reader of its values.
+        // The pictures a proposal puts, for a reader of its values, and what
+        // an applied change's write had to say, by the reader's own right.
         foreach ($card['rows'] as $at => $row) {
+            // A row closed to the reader holds the general line alone.
+            if (isset($said[(int) $row['change']])) {
+                $card['rows'][$at]['said'] = empty($row['closed']) ? $said[(int) $row['change']] : ws_change_said_general($said[(int) $row['change']]);
+            }
+
             if (isset($pictures[(int) $row['change']]) && empty($row['closed']) && empty($entries[(int) $row['change']]['hidden'])) {
                 $card['rows'][$at]['pictures_html'] = $pictures[(int) $row['change']];
             }
@@ -2148,6 +2180,8 @@ function ws_assist_card_stop($viewer, $job_id)
 function ws_assist_card_js_strings()
 {
     return array(
+        'assist_decided_for' => ws_change_said_line(1, true),
+        'assist_decided_none' => ws_change_said_line(0, true),
         'assist_edited'      => lang('The proposal was changed. It still waits for a decision.'),
         'assist_apply_all'   => lang('Approve all'),
         'assist_apply_ask'   => ws_js_template('Apply the {var:1} change{suffix:1} you may decide?', 1),

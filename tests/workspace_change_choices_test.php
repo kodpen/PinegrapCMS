@@ -44,7 +44,7 @@ function workspace_change_choices_test_run($action, $call, $extra = '')
 	$code = str_replace('mysqli_affected_rows(db::$con)', '1', $code);
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*ai_kind_files[^\n]*\n/m', '', $code);
 
-	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/includes/fn/site_keeper_number.php"; $action = ' . var_export($action, true) . ";\n" . <<<'PHP'
+	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/includes/fn/site_keeper_number.php"; require $pg_dir . "/includes/workspace/change_said.php"; $action = ' . var_export($action, true) . ";\n" . <<<'PHP'
 $did = array();
 $row = array('id' => 5, 'status' => 'pending', 'requested_by' => 1, 'record_type' => 'thing', 'record_id' => 7, 'action' => $action, 'channel_id' => 3, 'message_id' => 9, 'snapshot' => '{"site":["kept"]}', 'fields' => json_encode(array(
 	array('name' => 'title', 'from' => 'A', 'to' => 'B'),
@@ -190,7 +190,7 @@ function test_workspace_change_choices_are_never_taken_for_a_field_of_the_record
 
 	pg_assert_same(true, $ran['out'][0]);
 	pg_assert_same(array('title', 'choices', 'tell'), array_column(json_decode($ran['out'][1], true), 'name'), 'the old and new values of the change stay as they were proposed');
-	pg_assert_same(array('choices', 'site'), array_keys($ran['kept']));
+	pg_assert_same(array('said', 'said_for', 'choices', 'site'), array_keys($ran['kept']));
 
 	// Undo gives back the change's own fields, with or without what was chosen.
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
@@ -218,6 +218,8 @@ function ws_change_types() { return array('thing' => array('fields' => array('ti
 function ws_change_record($type, $id) { return array('id' => 7, 'title' => $GLOBALS['now']); }
 function ws_pf_now($field, $now, $was) { return $now; }
 function ws_change_item_moved($type, $item, $record) { return false; }
+function ws_change_contact_gone($change) { return false; }
+function ws_change_contact_moved($change, $name, $value) { return false; }
 function ws_assist_tr_kinds() { return array(); }
 function ws_change_check($viewer, $type, $action, $record, $values) { return ''; }
 PHP

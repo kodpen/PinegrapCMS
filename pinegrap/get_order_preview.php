@@ -112,6 +112,11 @@ function get_order_preview_content($properties) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
     $order_forms = pg_order_form_parts($order_id);
     
+    // The buyer's details, where no page of the site takes them. Asked before
+    // the tax, which follows the address the fields start with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_preview_billing.php');
+    $billing_asked = pg_order_preview_billing_open((int) $order_id, $form);
+
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
         // A VAT id confirmed on an earlier day is asked about again first.
@@ -127,6 +132,10 @@ function get_order_preview_content($properties) {
             $vat_form = new liveform('order_preview');
             pg_vat_checkout_notices_take($vat_form);
             $vat_form->add_notice(h($vat_notice));
+        }
+
+        if ($billing_asked) {
+            pg_order_preview_billing_exempt((int) $order_id);
         }
 
         update_order_item_taxes();
@@ -1348,6 +1357,12 @@ function get_order_preview_content($properties) {
                     ' . $output_billing_information . '
                 </div>'
             : '';
+
+        // The fields stand in the block's place, open until the order is placed.
+        if ($billing_asked) {
+            $output_billing_block = '<div class="billing heading">' . h(lang('Billing Information')) . '</div>
+                <div class="billing data">' . pg_order_preview_billing_html($billing_asked, $form, 'table') . '</div>';
+        }
 
         $output_applied_gift_cards = '';
         
@@ -3285,6 +3300,7 @@ function get_order_preview_content($properties) {
             'purchase_now_button' => $purchase_now_button,
             'purchase_now_button_label' => $purchase_now_button_label,
             'billing_update_url' => $billing_update_url,
+            'billing_asked' => $billing_asked,
             'custom_field_1_label' => $custom_field_1_label,
             'custom_field_1' => $custom_field_1,
             'custom_field_2_label' => $custom_field_2_label,
@@ -3343,9 +3359,16 @@ function get_order_preview_content($properties) {
             return $layout_data;
         }
 
+        // A layout file has no fields of its own for the billing details: it
+        // prints the mark they take the place of.
+        if ($billing_asked) {
+            $layout_data = array_merge($layout_data, array_fill_keys(array_merge(pg_order_billing_columns(), array('billing_country_code', 'billing_update_url')), ''));
+            $layout_data['billing_first_name'] = PG_ORDER_PREVIEW_BILLING_PLACE;
+        }
+
         $content = render_layout($layout_data);
             
-        $content = $form->prepare($content);
+        $content = pg_order_preview_billing_into_layout($form->prepare($content), pg_order_preview_billing_html($billing_asked, $form, 'groups'));
 
         $form->remove();
 

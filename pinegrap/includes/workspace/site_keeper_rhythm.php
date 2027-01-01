@@ -628,13 +628,13 @@ function ws_keeper_rhythm_call_refused($job, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_written.php');
-    $reason = ws_keeper_one_line($args['reason'] ?? '', WS_KEEPER_RHYTHM_REASON + 1);
+    $reason = ws_keeper_one_line($args['reason'] ?? '', WS_KEEPER_RHYTHM_REASON + 1, $read);
 
     if (($reason === '') || (mb_strlen($reason) > WS_KEEPER_RHYTHM_REASON)) {
         return 'Refused: give the reason in one line of up to ' . WS_KEEPER_RHYTHM_REASON . ' characters.';
     }
 
-    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $reason), (string) (ws_keeper_job_duty($job)['text'] ?? ''), ws_keeper_opened_names(ws_keeper_run_kept((int) ($job['id'] ?? 0))['opened']));
+    $refused = ws_keeper_line_refusal(array('about' => '', 'text' => $reason), (string) (ws_keeper_job_duty($job)['text'] ?? ''), ws_keeper_opened_names(ws_keeper_run_kept((int) ($job['id'] ?? 0))['opened']), $read);
 
     return ($refused !== '') ? 'Refused: ' . $refused : '';
 }

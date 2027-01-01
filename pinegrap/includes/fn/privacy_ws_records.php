@@ -205,6 +205,21 @@ function pg_privacy_ws_error_without($error, array $ids)
 }
 
 /**
+ * The records of a card of numbered rows (bulk_work.php), whose other lists
+ * hold the rows' numbers: only its rows name a record. Pure.
+ *
+ * @param array $spec
+ * @return int[]|null  row number => record id, 0 for a new one; null for a
+ *                     card of another kind
+ */
+function pg_privacy_ws_bulk_numbered(array $spec)
+{
+    return ((string) ($spec['scope'] ?? '') === 'work') ? array_map(function ($one) {
+        return (int) ($one['id'] ?? 0);
+    }, array_filter((array) ($spec['rows'] ?? array()), 'is_array')) : null;
+}
+
+/**
  * A card of many records without the erased ones. Their numbers stay in its
  * lists, which count the records done; one that reached nobody else is
  * emptied whole. Pure.
@@ -225,7 +240,13 @@ function pg_privacy_ws_bulk_emptied(array $row, array $ids, $name)
     }
 
     $sample = array_values(array_filter((array) ($state['sample'] ?? array()), 'is_array'));
-    $reached = isset($state['ids']) ? (array) $state['ids'] : ((count($sample) >= (int) ($state['matched'] ?? 0)) ? array_column($sample, 'id') : array());
+    $numbered = pg_privacy_ws_bulk_numbered($spec);
+
+    foreach (($numbered !== null) ? $sample : array() as $at => $line) {
+        $sample[$at]['id'] = (int) ($numbered[(int) ($line['row'] ?? 0)] ?? ($line['about'] ?? 0));
+    }
+
+    $reached = ($numbered !== null) ? array_merge($numbered, array_column($sample, 'id')) : (isset($state['ids']) ? (array) $state['ids'] : ((count($sample) >= (int) ($state['matched'] ?? 0)) ? array_column($sample, 'id') : array()));
     $reached = array_map('intval', $reached);
 
     if ($reached && !array_diff($reached, $ids)) {
@@ -235,8 +256,10 @@ function pg_privacy_ws_bulk_emptied(array $row, array $ids, $name)
             }
         }
 
-        if (isset($spec['values'])) {
-            $spec['values'] = array();
+        foreach (array('values', 'rows') as $key) {
+            if (isset($spec[$key])) {
+                $spec[$key] = array();
+            }
         }
 
         return array('fields' => json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'snapshot' => pg_privacy_ws_mark(), 'reason' => '', 'error' => '', 'whole' => true);
@@ -246,13 +269,24 @@ function pg_privacy_ws_bulk_emptied(array $row, array $ids, $name)
 
     foreach ($sample as $at => $line) {
         if (in_array((int) ($line['id'] ?? 0), $ids, true) && (((string) ($line['label'] ?? '') !== (string) $name) || (($line['from'] ?? '') !== '') || (($line['to'] ?? '') !== ''))) {
-            $sample[$at] = array('id' => (int) $line['id'], 'label' => (string) $name, 'from' => '', 'to' => '');
+            $sample[$at] = array('id' => (int) $line['id'], 'label' => (string) $name, 'from' => '', 'to' => '') + array_intersect_key($line, array('row' => 1, 'state' => 1, 'count' => 1));
             $changed = true;
         }
     }
 
     if ($changed) {
         $state['sample'] = $sample;
+    }
+
+    foreach (array_intersect((array) $numbered, $ids) as $key => $id) {
+        if (!empty($spec['rows'][$key]['fields']) || ((string) ($state['rows'][$key][1] ?? '') !== '')) {
+            $spec['rows'][$key]['fields'] = array();
+            $changed = true;
+
+            if (isset($state['rows'][$key])) {
+                $state['rows'][$key] = array($state['rows'][$key][0], '');
+            }
+        }
     }
 
     foreach ($ids as $id) {
@@ -267,7 +301,8 @@ function pg_privacy_ws_bulk_emptied(array $row, array $ids, $name)
 
     foreach (array('errors', 'said') as $key) {
         $kept = array_values(array_filter((array) ($state[$key] ?? array()), function ($line) use ($ids, $said) {
-            return !((preg_match($said, (string) $line, $at) === 1) && in_array((int) $at[1], $ids, true));
+            // What applying it said is kept with the kinds it names (change_said.php).
+            return !((preg_match($said, (string) (is_array($line) ? ($line['text'] ?? '') : $line), $at) === 1) && in_array((int) $at[1], $ids, true));
         }));
 
         if (count($kept) !== count((array) ($state[$key] ?? array()))) {
@@ -838,7 +873,7 @@ function pg_privacy_ws_bulk_words_stay(array $row, array $ids)
         return false;
     }
 
-    $reached = array_merge((array) ($state['ids'] ?? array()), (array) ($spec['ids'] ?? array()), array_column(array_filter((array) ($state['sample'] ?? array()), 'is_array'), 'id'));
+    $reached = pg_privacy_ws_bulk_numbered($spec) ?? array_merge((array) ($state['ids'] ?? array()), (array) ($spec['ids'] ?? array()), array_column(array_filter((array) ($state['sample'] ?? array()), 'is_array'), 'id'));
 
     if (!array_intersect(array_map('intval', $reached), $ids)) {
         return false;

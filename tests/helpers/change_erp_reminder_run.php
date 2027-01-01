@@ -107,6 +107,7 @@ function erp_money_out_currency($amount, $currency, $html = true) { return numbe
 function erp_document_date($date) { return $date; }
 function erp_held_deposit_texts($deposits) { return array(); }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 // The ERP's own bootstrap reads the database; its reminder stands here.
 $file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
 $file = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');", '', $file);

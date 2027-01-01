@@ -405,6 +405,56 @@ function pg_form_answers_keep_row($row, $retired)
 }
 
 /**
+ * The first name with a number behind it that no field of the form has. Pure.
+ *
+ * @param string $name
+ * @param array  $taken names in small letters => anything
+ * @return string within the 100 characters a field's name has
+ */
+function pg_form_answers_free_name($name, $taken)
+{
+    for ($n = 2; ; $n++) {
+        $free = mb_substr((string) $name, 0, 99 - strlen((string) $n), 'UTF-8') . '_' . $n;
+
+        if (!isset($taken[mb_strtolower($free, 'UTF-8')])) {
+            return $free;
+        }
+    }
+}
+
+/**
+ * Gives a row that stays without a control another name where the form draws
+ * a field under the one it has. Of two rows with one name a control was
+ * joined to the wrong one: answers changed places, and a required field that
+ * was drawn nowhere refused every visitor.
+ *
+ * @param array $stay  form_fields rows by id: name
+ * @param array $drawn the drawn fields' names, in small letters => true
+ * @return array id => the new name, of the rows renamed
+ */
+function pg_form_answers_yield_names($stay, $drawn)
+{
+    $names = array();
+    $taken = $drawn;
+
+    foreach ((array) $stay as $row) {
+        $taken[mb_strtolower((string) $row['name'], 'UTF-8')] = true;
+    }
+
+    foreach ((array) $stay as $id => $row) {
+        if (!isset($drawn[mb_strtolower((string) $row['name'], 'UTF-8')])) {
+            continue;
+        }
+
+        $names[(int) $id] = $free = pg_form_answers_free_name($row['name'], $taken);
+        $taken[mb_strtolower($free, 'UTF-8')] = true;
+        db("UPDATE form_fields SET name = '" . e($free) . "' WHERE id = '" . (int) $id . "'");
+    }
+
+    return $names;
+}
+
+/**
  * Deletes a field of a designed form with its choices, its answers and the
  * texts of these in the translation store that nothing else uses.
  *

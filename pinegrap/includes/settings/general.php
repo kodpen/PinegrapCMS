@@ -23,6 +23,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/general_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // Each part's card and its line of state, by row key; drawn as rows at the
 // end in pg_general_fold_order().

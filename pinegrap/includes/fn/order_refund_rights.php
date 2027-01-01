@@ -91,6 +91,39 @@ function pg_order_refund_cards_noted(array $notes)
 }
 
 /**
+ * The cards of lines refunded by notes that name no cards: a refund whose
+ * money turned out to have gone while the order was cancelled finds them
+ * expired by the cancellation and stops none itself. A card still valid on
+ * the day of the refund was kept by it. Pure.
+ *
+ * @param array  $cards   gift_cards rows no marker names, as
+ *                        pg_order_refund_cards_pick() takes them
+ * @param array  $refunds order_refunds rows: notes, day (Y-m-d)
+ * @param array  $kept    order item id => units the line keeps
+ * @param string $today   Y-m-d
+ * @return int[] gift_cards ids
+ */
+function pg_order_refund_cards_unmarked(array $cards, array $refunds, array $kept, $today)
+{
+    $ids = array();
+
+    foreach ($refunds as $refund) {
+        if (pg_order_refund_cards_noted(array($refund['notes']))) {
+            continue;
+        }
+
+        $expired = array_filter($cards, function ($card) use ($refund, $ids) {
+            return ((string) $card['expiration_date'] !== '0000-00-00') && ((string) $card['expiration_date'] < (string) $refund['day'])
+                && !in_array((int) $card['id'], $ids, true);
+        });
+        $stop = pg_order_refund_cards_pick($expired, pg_credit_points_screen_noted(array($refund['notes'])), $kept, $today, true)['stop'];
+        $ids = array_merge($ids, array_map('intval', array_column($stop, 'id')));
+    }
+
+    return $ids;
+}
+
+/**
  * The gift cards of an order its refunds by lines stopped. A restore of the
  * order leaves them so.
  *
@@ -103,9 +136,20 @@ function pg_order_refund_cards_stopped_ids($order_id)
         return array();
     }
 
-    $notes = db_values("SELECT notes FROM order_refunds WHERE (order_id = '" . (int) $order_id . "') AND (notes LIKE '%gift-cards:%')");
+    $refunds = db_items("SELECT notes, DATE(created_at) AS day FROM order_refunds WHERE (order_id = '" . (int) $order_id . "') AND (refund_type = 'refund') AND (notes LIKE '%lines:%') ORDER BY id");
+    $refunds = is_array($refunds) ? $refunds : array();
+    $noted = pg_order_refund_cards_noted(array_column($refunds, 'notes'));
+    $cards = $refunds ? db_items("SELECT id, order_item_id, quantity_number, amount, balance, expiration_date FROM gift_cards WHERE order_id = '" . (int) $order_id . "' ORDER BY id") : array();
 
-    return pg_order_refund_cards_noted(is_array($notes) ? $notes : array());
+    if (!$cards) {
+        return $noted;
+    }
+
+    $kept = array_column(pg_order_folder_access_held(pg_credit_points_order_lines($order_id), pg_credit_points_order_refunded($order_id)['returned']), 'quantity', 'order_item_id');
+
+    return array_merge($noted, pg_order_refund_cards_unmarked(array_filter($cards, function ($card) use ($noted) {
+        return !in_array((int) $card['id'], $noted, true);
+    }), $refunds, $kept, date('Y-m-d')));
 }
 
 /**
@@ -523,7 +567,7 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities, $reco
 
     foreach ($folders as $folder => $plan) {
         $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder . "'");
-        $texts[] = ($plan['action'] === 'delete')
+        $texts[] = (($plan['action'] === 'delete') || ($plan['expiration_date'] < date('Y-m-d')))
             ? lang(array('string' => 'Access to the folder {var:1} ends now.', 'vars' => array($name)))
             : lang(array('string' => 'Access to the folder {var:1} ends on {var:2}, {var:3} day(s) earlier.',
                 'vars' => array($name, prepare_form_data_for_output($plan['expiration_date'], 'date'), pg_order_refund_days_between($plan['expiration_date'], $plan['end']))));

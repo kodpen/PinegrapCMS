@@ -20,6 +20,7 @@ if (!validate_erp_access($user, 'cash')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_cheques');
 

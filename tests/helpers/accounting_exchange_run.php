@@ -39,6 +39,7 @@
  *   array('again')                       Try again on every failed or waiting row
  *   array('run')                         one pass of the queue
  *   array('books')                       what the books say now
+ *   array('kept_anew')                   the exchange orders whose kept parts were worked out anew
  *   array('rates')                       the rates the Connections page asks for
  *
  * @author      Erdal Güral (Kodpen)
@@ -111,6 +112,8 @@ function db_value($sql) { return (string) db_q($sql)->fetchColumn(); }
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : $text; }
 function e($text) { return $text; }
 function pg_schema_has($table, $column = '') { return true; }
+// Kept parts are worked out anew on the same call; the books read none of it.
+function pg_return_kept_exchange_changed($order_id) { $GLOBALS['kept_anew'][] = (int) $order_id; return 0; }
 function pg_privacy_shown_address($address) { return (string) $address; }
 function pg_connect_clip($text) { return mb_substr((string) $text, 0, 250); }
 function pg_connect_api($connection_id, $method, $url, $options = array()) { return $GLOBALS['books']->call($method, $url, $options); }
@@ -173,7 +176,7 @@ eval($spread[0]);
 foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout') as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
-	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
+	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|fn/returns_kept|fn/returns_kept_later|erp/bootstrap)\.php'\);$#m", '', $source);
 	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|erp_on|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
 
@@ -238,6 +241,9 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			break;
 		case 'changed':
 			pg_accounting_sync_exchange_changed($id);
+			break;
+		case 'kept_anew':
+			$out[] = $GLOBALS['kept_anew'] ?? array();
 			break;
 		case 'lose':
 			$books->lost = $id;

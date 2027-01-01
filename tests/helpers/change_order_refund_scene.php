@@ -38,6 +38,7 @@ function pg_order_money_asked($order) { return (int) $order["total"]; }
 function pg_order_exchanged_away($order) { return 0; }
 function pg_order_refund_remaining($order) { return $order["total"] - $order["refunded_amount"]; }
 function pg_order_refund_source($id, $user) { return $user["manage_erp"] ? $GLOBALS["lines"] : null; }
+function pg_order_refund_lines_needed($user) { return $user["manage_erp"]; }
 function pg_payment_provider_label($driver) { return "Stand-in"; }
 function pg_payment_refund_lock_name($id) { return "refund" . $id; }
 function pg_payment_refund_locks_take($names, $wait) { return empty($GLOBALS["busy"]); }

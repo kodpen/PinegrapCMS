@@ -5,8 +5,9 @@ description: Canvas in-place text editing: button-label spaces, colour/date/file
 
 ## Why does the editor write the space in a button label itself?
 - A `<button>` takes Space as its own activation, so the contenteditable inside it (the virtual label span of `_createVirtualText()`, a tab or accordion header in `setupInlineEditing()`) never gets the character.
-- Both Space branches call `_sdInsertEditSpace(el)`: `execCommand('insertText', false, ' ')` writes it the way typing does (U+00A0 where a plain space would collapse). Without the command a U+00A0 text node goes in at the caret.
+- Its Space branches call `_sdInsertEditSpace(el)`: `execCommand('insertText', false, ' ')` writes it the way typing does (U+00A0 where a plain space would collapse). Without the command a U+00A0 text node goes in at the caret.
 - A plain U+0020 node at the caret was collapsed by Chromium on the next character: "Hemen Ara" was saved and published as "HemenAra".
+- An open text of a placed component's button (`typeIn()`) does the same. Before, Space closed the text and the next letters ran as editor shortcuts (N opened the Note window).
 - What was typed is read back through `_sdInlinePlainText()` (U+00A0 → space): the virtual label's blur and the plain-text branch of `_sdInlineEditValue()`. The saved tree holds plain spaces.
 
 ## Why does a click on a colour or date label not open the picker on the canvas?
@@ -30,3 +31,5 @@ description: Canvas in-place text editing: button-label spaces, colour/date/file
 
 ## Where is it tested?
 - `tests/designer_inline_text_test.php` runs the helpers under Node with stub documents and checks where they are wired in.
+
+Ctrl+S while typing: `designer-inline-text-save-key.md`

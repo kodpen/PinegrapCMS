@@ -13,7 +13,7 @@ module: preorder, order_completion
 - Before, a reward put off from November to September read "Ended" in December and the buyer was offered a return of goods never sent.
 
 ## When does a line stop waiting before its day?
-- When its product has stock, or when the line was given all of its units (`stock_taken`): goods that came early and were all owed leave the stock at 0, and their addresses are picked at once. A set waits while one of its parts is short.
+- When its product has stock, or when the line was given all of its units (`stock_taken`): goods that came early and were all owed leave the stock at 0, and their addresses are picked at once. A set waits while one of its parts is short. Units refunded before they were sent are not waited for (`pg_order_line_has_rest_sql()`), nor is a line refunded whole (`goods-kept-waiting-hunt.md`).
 - When the pre-order is taken off on Edit Product. The product then keeps no day; the lists ask the lines' own (`pg_preorder_out_lately()`, `preorder-out-question-speed.md`).
 
 ## How far back do the lists look?

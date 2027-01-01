@@ -16,7 +16,3 @@ description: First bug hunt of the Agents card: revoked application kept on its 
 - A refused save keeps what was typed: the dialog's `invalid` answer does not re-read the pane (`ui/settings-invalid-vs-error.md`).
 - Escaping: every name, handle, role and summary in the row, facts and drawer helpers passes through `h()`.
 - Dates use the site's PHP time zone (`date()`), as the rest of the panel does.
-
-## What is left open?
-- "Waiting for it" says "1 requests" in English for one request (`ws_agents_settings_facts_html()`); Turkish reads right. Needs a singular key.
-- Two administrators saving one agent at once: the later save wins whole (no version check), as on the other settings cards.

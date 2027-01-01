@@ -15,7 +15,7 @@ module: order_proofs
 
 ## Where is it decided?
 - `erp_waybill_units_of_orders()` marks the lines, `erp_waybill_units_state()` gives each good `free` and the address `held` (goods are left and none may go), `erp_waybill_units_refusal()` refuses a line above `free` with the code `proof_waits`. A note that names none of the goods stands for all, so it is refused while any waits.
-- Where the units are not known (a counter sale, an order older than 90 days, no address) one note lists every line: one waiting line holds it, unless units of it were sent all the same (`erp_waybill_units_held()`).
+- Where the units are not known (a counter sale, an order older than 90 days, no address) one note lists every line: one waiting line holds it, unless units of it were sent all the same (`erp_waybill_units_held()`). A counter sale's note leaves off units refunded before their hand-over (`erp_waybill_units_counter_delivery()`).
 - `erp_waybill_order_address()` answers the code `proof_waits` for a held address. The writer asks it again under the order's lock, so the form, a flow, a bulk run, an assistant's card and the API are all held.
 
 ## What do the screens say?

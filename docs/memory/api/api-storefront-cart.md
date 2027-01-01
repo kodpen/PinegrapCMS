@@ -12,18 +12,19 @@ description: The cart over the storefront API (/storefront/cart, lines, coupon):
 ## Whose cart does a call open? (`api_storefront_cart_open()`)
 - The token's, or the customer's: `pg_cart_saved_of_account()`, the cart the website opens for the account, else their empty one. No parameter names a cart or a person.
 - Both headers: the guest's cart becomes the customer's, with a new reference code, which ends the token. The customer's other cart stays open, as on the website. A guest's cart without a line gives way to the customer's own. A rehearsed change joins nothing; a read ignores `X-Dry-Run`, as every read of the API.
-- The call holds the order's payment lock (`pg_payment_order_lock_name()`), so two changes follow each other; `pg_order_under_payment()` is asked before any read or write: 409 `cart_being_paid`. A payment it finds taken completes no order here (`api_storefront_cart_payment_look()`): that makes gift cards, which no application may (`api-sign-in-app-makes-no-gift-card.md`). No lock in ten seconds: 409 `cart_busy`.
+- The call holds the order's payment lock (`pg_payment_order_lock_name()`): two changes follow each other. No lock in 10 s: 409 `cart_busy`.
+- `pg_order_under_payment()` is asked before a read or write: 409 `cart_being_paid`, in the website's words. One taken completes no order here: that makes gift cards (`api-sign-in-app-makes-no-gift-card.md`); the confirm alone does (`api-storefront-confirm.md`).
 - 120 changes in ten minutes a cart (`sfc`); a rehearsal counts none.
 
 ## How does the shop's cart code know the buyer?
 - `pg_storefront_with_cart()` sets the session's order, `pg_buyer()` and `pg_market_cart_place()` for the call and puts all back.
 - `pg_buyer()` (`includes/authentication.php`) is who shops: the `USER_` constants, or the named shopper, always a customer. A rule of one customer (price, offer, limit, closed page) asks it and never the constants, or an API cart gets the guest's answer.
 - The market is the cart's own, from `country` at its start: the calling address is a server's.
-- What a visit keeps in the session is gone at the next call. So an offer's gift cannot be removed (409 `offer_gift`), its refusal would be forgotten.
+- What a visit keeps is gone at the next call, so an offer's gift cannot be removed (409 `offer_gift`).
 
 ## What is refused?
 - `pg_add_to_cart_refusal()` (`add_to_cart.php`) for the site's button and the API: closed page, form pieces, stock, pre-order, open amount. A raised line is asked as an add of its new units; a line may always be lowered.
-- Minimum, maximum, the customer's maximum and stock sold meanwhile are not refused: the cart page's checks set the line, and `messages[]` says it once.
+- Minimum, maximum, the customer's maximum and stock sold meanwhile are not refused: the cart page's checks set the line, and `messages[]` says it once. `preorder` (type `info`) stands as long as the line.
 - 422 `unsupported_cart`: a gift card, a product with a form, a set of one, a donation without a price, an event's ticket.
 
 ## Where do the amounts come from?

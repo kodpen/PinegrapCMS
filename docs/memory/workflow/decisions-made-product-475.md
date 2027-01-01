@@ -10,7 +10,7 @@ description: Decisions made, product part 475 (2026-12-30): a picture's texts ar
 - Owner (2026-12-30): "Diller listesinde, yerinde". The texts of a picture made in the Artifact Canvas are written in the canvas's Languages list, each language's row opening in place; the Translations screen keeps its Pictures group.
 - Asked after an assistant that wrote an article through the browser saved the picture, opened the page in the other language, had the texts found and translated 24 of them on another screen.
 - Not chosen: a one-click link from the list to the Translations screen; staying as it was.
-- No table, column or permission is added: who may write there is who may write on the Translations screen. Plan: `plans/picture-texts-in-place.md`.
+- No table, column or permission is added: who may write there is who may write on the Translations screen. Built by #23739, #23751 and #23801: `core/picture-text-languages-texts.md`, the save `core/picture-text-translation-hand.md`.
 
 ## Is a fix kept for after 1 January? (owner, 2026-12-30, poll 667)
 - Owner (2026-12-30): "1 ocak bir hedef değil düzeltmeleri hemen ele alıyoruz." A fix is taken up when it is found and lands with the next train: no list "after 1 January" is kept and no session parks a fix for a date.
@@ -23,4 +23,4 @@ description: Decisions made, product part 475 (2026-12-30): a picture's texts ar
 - Asked with a list of drafts that would have missed a cut at 21:00 that day. Not read into it: that any plan step is in or out of the version; nothing is put after a release unless he says so (`decisions-made-product-464.md`).
 - Before a cut the language packs still show nothing missing (`release/version-cut-language-packs.md`).
 
-Related: docs/memory/plans/picture-texts-in-place.md, docs/memory/release/open-version-creates-last-shape.md, docs/memory/release/version-cut-language-packs.md
+Related: docs/memory/core/picture-text-languages-texts.md, docs/memory/release/open-version-creates-last-shape.md, docs/memory/release/version-cut-language-packs.md

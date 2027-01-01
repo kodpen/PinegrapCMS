@@ -2947,6 +2947,7 @@ function pg_look_examples_assist_record_pattern()
     // A run of the Site keeper that searched the web before it wrote.
     $passes = $line(2, 'started', array('assistant' => 'ai', 'mode' => 'one')) . $line(3, 'pass', array('part' => 'research')) . $line(9, 'pass_read', array('source' => 'search', 'name' => lang('Winter garden care guide')))
         . $line(21, 'pass_read', array('source' => 'web', 'name' => 'garden.example/winter/pruning', 'facts' => 4)) . $line(30, 'pass_read', array('source' => 'web', 'name' => 'old.example/frost', 'refused' => 'refused'))
+        . $line(38, 'left_out', array('name' => 'garden.example/winter/pruning', 'why' => 'undecided'))
         . $line(44, 'pass', array('part' => 'writing', 'facts' => 4)) . $line(52, 'source_read', array('source' => 'web', 'name' => 'garden.example/winter/pruning', 'bytes' => 1430, 'cut' => false))
         . $line(90, 'pass', array('part' => 'check')) . $line(90, 'second_asked', array('changes' => array(1), 'name' => 'Pinegrap AI')) . $line(104, 'second', array('ok' => 1, 'name' => 'Pinegrap AI')) . $line(105, 'waiting', array('pending' => 1));
     $researched = ws_assist_record_data(array('id' => 3, 'mode' => 'one', 'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '', 'log' => $passes, 'started_at' => $start, 'finished_at' => 0, 'tokens_in' => 21000, 'tokens_out' => 900),

@@ -520,7 +520,7 @@ function ws_ai_br_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => ($action === 'create') ? 'Room or device ({var:1}) was created.' : 'Room or device ({var:1}) was changed.',
         'vars' => array((string) ($values['name'] ?? ($record['name'] ?? ''))))));
 
-    return array('ok' => true, 'error' => '', 'id' => $saved) + (($left !== '') ? array('told' => array($left)) : array());
+    return array('ok' => true, 'error' => '', 'id' => $saved) + (($left !== '') ? ws_change_said_told(array(array(array('booking' => 0), array($left)))) : array());
 }
 
 // The writers ws_change_write() calls by the kind's name; both are

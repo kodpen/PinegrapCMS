@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_waybill');
 

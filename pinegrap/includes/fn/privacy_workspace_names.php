@@ -260,16 +260,19 @@ function pg_privacy_ws_channel_name_held($name, $id)
 /**
  * How many e-mail, SMS and WhatsApp conversations of the person stay in the
  * Workspace, with the name, the address or number and the text: one rule for
- * the three. Only the raw WhatsApp row (whatsapp_inbox) is erased.
+ * the three. Only the raw WhatsApp row (whatsapp_inbox) is erased. One found
+ * by a number is counted as the export takes it.
  *
  * @param array $scope  see pg_privacy_erase_scope()
  * @return int
  */
 function pg_privacy_ws_conversations(array $scope)
 {
-    $conditions = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $conditions = array(pg_schema_has('ws_mail_conversations', 'customer_phone')
+        ? pg_privacy_address_where('ws_mail_conversations', 'customer_phone', (array) ($scope['phones'] ?? array()), $scope['number_meant'] ?? null) : '');
 
-    foreach (array('customer_email' => 'emails', 'customer_phone' => 'phones', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids') as $column => $key) {
+    foreach (array('customer_email' => 'emails', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids') as $column => $key) {
         $conditions[] = pg_schema_has('ws_mail_conversations', $column) ? _pg_privacy_export_in($column, (array) ($scope[$key] ?? array())) : '';
     }
 

@@ -200,7 +200,7 @@ function pg_ship_to_after_line_left($id) { $GLOBALS['shipping'][] = $id; }
 function pg_market_cart_sync() { $GLOBALS['priced'][] = 'market'; }
 function pg_cart_follow_sign_in() { $GLOBALS['priced'][] = $_SESSION['ecommerce']['signed_in_order_id'] ?? 0; }
 function db_values($sql) { return array('31', '32'); }
-function pg_stock_hold_release($id) {}
+function pg_stock_hold_release_left($id) {}
 PHP
 		. "\n" . str_replace('mysqli_fetch_assoc(', 'mysqli_fetch_row_of(', substr($source, 5)) . "\n"
 		. $code . "\n"

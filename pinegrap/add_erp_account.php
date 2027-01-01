@@ -56,7 +56,7 @@ if (!$_POST) {
         $from_contact = is_scalar($_GET['contact_id'] ?? null) ? (int) $_GET['contact_id'] : 0;
 
         if ($from_contact > 0) {
-            $existing_id = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $from_contact . "' ORDER BY id ASC LIMIT 1");
+            $existing_id = pg_contact_account_id($from_contact);
 
             if ($existing_id > 0) {
                 $liveform->remove_form();
@@ -67,7 +67,7 @@ if (!$_POST) {
 
             // Opened from an order's documents card: what the card leaves
             // empty comes from that order's billing block, as the order's
-            // first invoice would open the account (erp_account_data_for_contact()).
+            // first invoice would open the account (erp_account_form_prefill()).
             // Only an order of this contact counts.
             $from_order = is_scalar($_GET['order_id'] ?? null) ? (int) $_GET['order_id'] : 0;
             $order = ($from_order > 0)
@@ -77,19 +77,7 @@ if (!$_POST) {
             // A contact the viewer may not open is named on the form and no
             // more; the order's own billing block still fills it for who may
             // open the order. The save takes the rest from the contact.
-            if (erp_contact_search_scope($user, $from_contact) === 'all') {
-                $prefill = erp_account_data_for_contact($from_contact, is_array($order) ? $order : null);
-            } else {
-                $prefill = erp_account_data_from_contact($from_contact);
-
-                if (is_array($prefill)) {
-                    $prefill = erp_account_data_names_only($prefill);
-
-                    if (is_array($order) && USER_MANAGE_ECOMMERCE) {
-                        $prefill = erp_account_data_with_order($prefill, $order, $from_contact);
-                    }
-                }
-            }
+            $prefill = erp_account_form_prefill($from_contact, $order, erp_contact_search_scope($user, $from_contact) === 'all', USER_MANAGE_ECOMMERCE);
 
             if (is_array($prefill)) {
                 foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode', 'language') as $field) {
@@ -240,7 +228,7 @@ if (!$_POST) {
     $contact_id = max(0, (int) $liveform->get_field_value('contact_id'));
 
     if ($contact_id > 0) {
-        $other = db_item("SELECT id, title FROM erp_accounts WHERE contact_id = '" . $contact_id . "' LIMIT 1");
+        $other = erp_account_contact_other($contact_id, 0);
 
         if (is_array($other)) {
             $liveform->mark_error('contact_id', lang(array('string' => 'This contact is already linked to the account "{var:1}". Unlink it there first.', 'vars' => h($other['title']))));
@@ -257,16 +245,12 @@ if (!$_POST) {
     $fields = erp_account_data_filled_from_contact(erp_account_form_save_fields($liveform, $country_code, $currency, $contact_id,
         $payment_days, $overdue_notify_days, erp_default_country_code()), $contact_id, $left_out);
     $typed_number = trim((string) $liveform->get_field_value('tax_number'));
-    $result = erp_account_save(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
+    // The account and the contact name each other, or neither is written.
+    $result = erp_account_save_linked(array('id' => 0) + $fields + array('created_by' => (int) $user['id']));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', h($result['error']));
+        $liveform->mark_error(($result['field'] !== '') ? $result['field'] : '_error', h($result['error']));
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_account.php');
-    }
-
-    // The mirror on the contact, so its screen finds the account.
-    if ($contact_id > 0) {
-        erp_account_link_contact((int) $result['id'], $contact_id);
     }
 
     if ($opening !== 0) {
