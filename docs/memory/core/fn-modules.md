@@ -797,7 +797,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_billing`: [[api-storefront-checkout]], [[erp-order-other-person]], [[order-preview-asks-billing-hunt]], [[order-without-billing-page-hunt]]
 - `order_bulk`: [[many-rows-one-action-hunt]], [[order-delete]]
 - `order_cancel_box`: [[order-cancel-box-effects]], [[order-cancel-box-money]]
-- `order_cancel_paid_back`: [[order-cancel-erp-paid-back]]
+- `order_cancel_paid_back`: [[order-cancel-erp-paid-back]], [[order-refund-after-erp-paid-back]]
 - `order_cancel_parts`: [[assistant-chain-money-ahead]], [[change-order-cancel-money]], [[customer-cancel-refund-sentence]], [[order-cancel-card-parts]]
 - `order_cancel_settled`: [[order-cancel-void-beside-cards]], [[store-money-returns-hunt]]
 - `order_cancel_stock`: [[order-cancel-stock]]

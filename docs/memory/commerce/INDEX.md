@@ -912,6 +912,7 @@
 - order-receipt-membership-and-renewal.md: What a completed order's receipt says of a membership it sells and of a subscription that will not renew because no card was saved; the shop's bell, log line and order note for the latter
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
+- order-refund-after-erp-paid-back.md: A refund after the ERP card paid money back ("Refund of the money"): the ceiling every refund door asks, and when a payment by hand is the record of a refund or other money (#24144) [decision: here]
 - order-refund-attempts.md: The table order_refund_attempts: a refund is written down before the payment service is asked; its states, what an open attempt holds back, how an unclear one is settled
 - order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted [decision: here]
 - order-refund-cancels.md: When a refund on View Order cancels its order: an amount of all the money always, chosen lines not while gift cards or store credit still pay for goods left on it; the one function (#24071) [decision: here]
