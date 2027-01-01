@@ -100,6 +100,12 @@ function test_order_proofs_buyer_page_after_the_answer()
 	pg_assert_contains('Another typeface', $html, 'with what was asked for');
 }
 
+// A piece that left without its proof promises the buyer none.
+function test_order_proofs_buyer_goods_that_left_wait_for_no_proof()
+{
+	pg_assert_same(array(array('A proof is to be sent'), array('Closed')), _order_proofs_buyer_run()['sent without one']);
+}
+
 // Each line has a mail and a page of its own: of several lines of one product
 // they say which one they are about.
 function test_order_proofs_buyer_lines_of_one_product()

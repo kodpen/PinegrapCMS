@@ -16,7 +16,7 @@ module: order_proofs
 - A list's filter puts `pg_order_proof_waits_sql()` in its WHERE: the same rule in SQL; `tests/order_proofs_test.php` holds the two together over SQLite.
 - States of a line: `to_send` (marked, nothing sent), `sent`, `changes`, `approved`, '' (no proof asked). The first three wait, while something of the line is left to send (`order-line-proofs-panel.md`).
 - A cart and a cancelled order never wait; a line saved for later is no line. A line without the mark waits too once a proof was sent for it. The product's switch is never read here.
-- `pg_order_proof_state_shown()` is a state's words on a screen: "Closed" for `to_send` and `sent` of a cancelled order or a closed line (`order-line-proofs-refunded-line.md`, `order-line-proofs-booking-over.md`).
+- `pg_order_proof_state_shown()` is a state's words on a screen: "Closed" for `to_send` and `sent` of a cancelled order or a closed line, and to the buyer for goods that left without a proof (`order-line-proofs-refunded-line.md`, `order-line-proofs-booking-over.md`).
 - A booking's deposit order waits only while the booking is ahead (`order-line-proofs-booking-over.md`).
 - A set (bundle) goes by its own mark, not by its parts'.
 

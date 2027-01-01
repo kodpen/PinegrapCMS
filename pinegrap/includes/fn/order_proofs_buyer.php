@@ -327,7 +327,8 @@ function pg_order_proof_buyer_rows($order_id, $owner, $line_id = 0)
         );
 
         if (!$line['proofs']) {
-            $rows[] = $base;
+            // Goods that left without one wait for no proof.
+            $rows[] = array('label' => pg_order_proof_state_shown($line['state'], $open && $line['waits'])) + $base;
         }
 
         foreach (array_values($line['proofs']) as $at => $proof) {

@@ -239,6 +239,13 @@ $result['opened by'] = array(
 
 $result['nothing sent'] = $page(102);
 
+// Shipped all the same, before a proof was sent.
+$label = function () { return array_column(pg_order_proof_buyer_rows(10, false, 102), 'label'); };
+$result['sent without one'] = array($label());
+db("UPDATE order_items SET shipped_quantity = 1, show_shipped_quantity = 1 WHERE id = 102");
+$result['sent without one'][] = $label();
+db("UPDATE order_items SET shipped_quantity = 0, show_shipped_quantity = 0 WHERE id = 102");
+
 $first = pg_order_proof_send(101, 1, "See the \"A\"\n<b>", 7, $now)['proof']['id'];
 $result['mail sent'] = array(pg_order_proof_mail_sent($first), $mails());
 $result['page sent'] = $page(101);
