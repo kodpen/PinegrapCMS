@@ -489,6 +489,36 @@ function ws_keeper_run_ceiling($estimate, $most)
 }
 
 /**
+ * How far a run may go and what it spent so far, read anew.
+ *
+ * @param array $job       ws_assist_jobs
+ * @param array $allowance ws_keeper_allowance()
+ * @return int[] its ceiling and its tokens
+ */
+function ws_keeper_run_spent($job, $allowance)
+{
+    return array(ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']),
+        ws_ai_tokens_ready() ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
+            WHERE assist_job_id = '" . (int) $job['id'] . "' AND requested_by = '" . PG_SITE_KEEPER_ID . "'") : 0);
+}
+
+/**
+ * The tokens a run may still spend before ws_keeper_job_stop() cuts it.
+ *
+ * @param array $job ws_assist_jobs
+ * @param int   $now
+ * @return int
+ */
+function ws_keeper_run_left($job, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    $allowance = ws_keeper_allowance(ws_site_keeper(), $now);
+    list($ceiling, $spent) = ws_keeper_run_spent($job, $allowance);
+
+    return ws_keeper_asked_by($job) ? $ceiling - $spent : min($ceiling - $spent, (int) $allowance['left']);
+}
+
+/**
  * Asked before each turn, each tool call and each write of a job: why the
  * Site keeper's run stops here, '' while it goes on and for any other job.
  * Everything is read anew. The first stop is written in the job's log with
@@ -531,9 +561,7 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         $values = ws_keeper_run_late($job, $now) ? array('why' => 'time') : ws_keeper_context_full($job);
     } else {
         $allowance = ws_keeper_allowance($keeper, $now);
-        $ceiling = ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']);
-        $spent = ws_ai_tokens_ready() ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
-            WHERE assist_job_id = '" . (int) $job['id'] . "' AND requested_by = '" . PG_SITE_KEEPER_ID . "'") : 0;
+        list($ceiling, $spent) = ws_keeper_run_spent($job, $allowance);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
         $full = ($spent >= $ceiling) ? array() : ws_keeper_context_full($job);
