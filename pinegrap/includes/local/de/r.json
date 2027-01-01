@@ -1605,7 +1605,7 @@
     "Remove {var:1} from the dashboard": "{var:1} aus dem Dashboard entfernen",
     "Remove {var:1} from the flow": "{var:1} aus dem Ablauf entfernen",
     "Remove {var:1} from the group": "{var:1} aus der Gruppe entfernen",
-    "Remove {var:1} highlight{suffix:1}? The ones everyone sees disappear for everyone.": "{var:1} Markierungen entfernen? Die, die alle sehen, verschwinden für alle.",
+    "Remove {var:1} highlight{suffix:1}? The ones everyone sees disappear for everyone.": "{var:1} Markierung(en) entfernen? Die, die alle sehen, verschwinden für alle.",
     "Remove {var:1} stale match(es) of {var:2}? Their codes are freed; a product restored from the Recycle Bin afterwards comes back unmatched.": "{var:1} veraltete Zuordnung(en) von {var:2} entfernen? Ihre Codes werden frei; ein danach aus dem Papierkorb wiederhergestelltes Produkt kommt ohne Zuordnung zurück.",
     "Remove {var:1} visitor records older than {var:2} days now? They cannot be brought back. The work goes in small steps while this page stays open; the site keeps running meanwhile.": "Jetzt {var:1} Besucherdatensätze entfernen, die älter als {var:2} Tage sind? Sie können nicht zurückgeholt werden. Die Arbeit läuft in kleinen Schritten, solange diese Seite offen bleibt; die Website läuft währenddessen weiter.",
     "Remove {var}": "{var} entfernen",

@@ -131,7 +131,7 @@
     "Undo the tie of the time without a line ({var:1}: {var:2})? It can be invoiced again; the rest stays on the invoice.": "¿Deshacer el vínculo del tiempo sin línea ({var:1}: {var:2})? Se puede facturar de nuevo; el resto se queda en la factura.",
     "Undo the tie of this time to the draft? The draft keeps its lines: delete it, or the same time can be billed twice.": "¿Deshacer el vínculo de este tiempo con el borrador? El borrador conserva sus líneas: elimínelo, o el mismo tiempo se puede cobrar dos veces.",
     "Undo the tie of this time to the invoice? The time can be invoiced again.": "¿Deshacer el vínculo de este tiempo con la factura? El tiempo se puede volver a facturar.",
-    "Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.": "¿Deshacer los {var:1} cambios que aplicó esta ejecución? Un registro cambiado desde entonces queda como está.",
+    "Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.": "¿Deshacer {var:1} cambio(s) que aplicó esta ejecución? Un registro cambiado desde entonces queda como está.",
     "Undo this run": "Deshacer esta ejecución",
     "Undo this run?": "¿Deshacer esta ejecución?",
     "Undo {var:1}?": "¿Deshacer {var:1}?",

@@ -1613,9 +1613,15 @@
                     return;
                 }
 
+                // A gateway gave up waiting: the file may be posted already,
+                // so it is sent again as the same one.
+                if (!json && ((xhr.status === 502) || (xhr.status === 504))) {
+                    reject(noAnswer());
+                    return;
+                }
+
                 // Not an answer of ours: a web server or proxy refused the
-                // body before PHP saw it (nginx 413, IIS 404.13), or a
-                // gateway gave up waiting.
+                // body before PHP saw it (nginx 413, IIS 404.13).
                 var error = new Error((json && json.message) ? json.message
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 

@@ -1272,7 +1272,7 @@
     "One-to-one help from a trained volunteer": "Ayuda individual de un voluntario formado",
     "OneNote answered with an error ({var:1}).": "OneNote respondió con un error ({var:1}).",
     "OneNote could not be reached. Try again.": "No se pudo contactar con OneNote. Inténtelo de nuevo.",
-    "OneNote is busy and asks to wait {var:1} second{suffix:1}. Try again then.": "OneNote está ocupado y pide esperar {var:1} segundos. Inténtelo entonces.",
+    "OneNote is busy and asks to wait {var:1} second{suffix:1}. Try again then.": "OneNote está ocupado y pide esperar {var:1} segundo(s). Inténtelo entonces.",
     "OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.": "OneNote no está configurado en este sitio. Un administrador configura la aplicación de Microsoft en Herramientas del sistema › Conexiones.",
     "Online": "En línea",
     "Online Badge": "Distintivo En línea",

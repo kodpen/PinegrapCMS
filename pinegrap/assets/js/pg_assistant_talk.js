@@ -2910,12 +2910,28 @@
         }
 
         function showEarlier() {
+            var before = lines.length ? lines[0].id : 0;
+
+            // The lines asked for go above this one: after New conversation,
+            // or once they came with another press, it is not the first.
+            function late() {
+                return (lines.length ? lines[0].id : 0) !== before;
+            }
+
             function missed() {
-                earlierSay = words.failed;
+                if (late()) {
+                    return;
+                }
+
+                earlierSay = words.unread || words.failed;
                 draw(true);
             }
 
-            send({action: "assistant_talk_open", assistant: assistant.key, before_id: lines.length ? lines[0].id : 0}).done(function (answer) {
+            send({action: "assistant_talk_open", assistant: assistant.key, before_id: before}).done(function (answer) {
+                if (late()) {
+                    return;
+                }
+
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got) {

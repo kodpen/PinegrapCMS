@@ -2027,7 +2027,7 @@
     "Looked at every hour: each customer whose last order is this many days old starts one run, as the flow's owner, with the customer's values. A new order starts the count again; customers who never ordered start nothing.": "Se comprueba cada hora: cada cliente cuyo último pedido tiene estos días inicia una ejecución, como propietario del flujo, con los valores del cliente. Un pedido nuevo reinicia la cuenta; los clientes que nunca han pedido no inician nada.",
     "Looked at its sources: {var:1}": "Miró sus fuentes: {var:1}",
     "Looked at the result": "Revisó el resultado",
-    "Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.": "Se revisaron {var:1} registros: {var:2} cambios esperan un sí, {var:3} están al día.",
+    "Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.": "Registros revisados: {var:1}; esperan un sí: {var:2}; al día: {var:3}.",
     "Looked at, up to date": "Revisado, al día",
     "Looked for collections": "Buscó colecciones",
     "Looked for collections: “{var:1}”": "Buscó colecciones: “{var:1}”",
