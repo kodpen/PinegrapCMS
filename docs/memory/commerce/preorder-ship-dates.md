@@ -20,7 +20,7 @@ module: preorder, order_completion
 - An order's 90 days count from the line's own day, on orders up to 365 days old (`PG_PREORDER_ORDER_DAYS`): pick waves, the units still to send, goods that come in, a shelf count's and Pack's held units (`pg_preorder_line_recent_sql()`).
 - Symptom before: plants bought in January and out in April left the waves, or their goods were sold again.
 - The other lines of its address count with it (#24198), by `pg_units_to_send()` and `pg_preorder_line_recent_sql()`. Before, yews in stock beside maples for April were "not known" after 90 days: no shipping e-mail, delivery note or shelf count named them.
-- A requested arrival date does not count: #24200.
+- A requested arrival date counts in the same way: [[arrival-date-counts-the-days]].
 - A day put off since the sale is followed too: the line keeps the day it was sold with, so its product's day counts as well (`pg_preorder_line_moved_sql()`; PR #22883).
 - Left: a product put on pre-order again within a year of the first run brings back that run's lines, where their sending was never recorded. A product whose pre-order was switched off has no day, so the line's own counts.
 
@@ -29,4 +29,4 @@ module: preorder, order_completion
 
 Tests: `tests/garden_centre_spring_hunt_test.php`, `tests/plant_nursery_hunt_test.php`, `tests/preorder_address_wait_test.php`.
 
-Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/arrived-goods-waiting-orders.md, docs/memory/commerce/units-to-send.md
+Related: docs/memory/commerce/arrival-date-counts-the-days.md, docs/memory/commerce/product-preorder.md, docs/memory/commerce/arrived-goods-waiting-orders.md, docs/memory/commerce/units-to-send.md

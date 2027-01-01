@@ -29,7 +29,7 @@ module: units_to_send
 - A customer's cancel reads it by order (`pg_order_parcels_left()`), stock by unit (`order-cancel-stock.md`).
 
 ## When is it not known?
-- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A pre-order line counts from its own day or its product's later one, up to 365 days, and the other lines of its address with it.
+- Nothing typed and no number that left on an order older than `PG_PICK_WAITING_DAYS` (90) days: `known` is false and `to_send` 0. A pre-order line counts from its own day or its product's later one, up to 365 days, its address's other lines with it; a requested arrival date does too.
 
 ## What of refunds?
 - The order screen's refunds by lines and refunded returns, as `pg_credit_points_orders_counted()` reads them. A return's refund keeps how many of its units never left: those count as given back before sending (`order-returns-unsent-units.md`). A return without that figure names sent units first. An invoiced order's refund from before the `points-lines` marker names no lines.

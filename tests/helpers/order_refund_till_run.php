@@ -203,6 +203,7 @@ foreach (array(
 	'CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, status TEXT DEFAULT \'complete\', type TEXT DEFAULT \'local\', order_date INT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, subtotal INT, tax INT DEFAULT 0, discount INT DEFAULT 0,
 		shipping INT DEFAULT 0, surcharge INT DEFAULT 0, installment_charges INT DEFAULT 0, gift_card_discount INT DEFAULT 0, total INT, refunded_amount INT DEFAULT 0, transaction_id TEXT DEFAULT \'\', payment_driver TEXT DEFAULT \'\', payment_method TEXT DEFAULT \'\',
 		paid_at INT DEFAULT 0, erp_invoice_id INT DEFAULT 0, prices_include_tax INT DEFAULT 0, tax_exempt INT DEFAULT 0, charged_currency TEXT DEFAULT \'\', gift_card_short INT DEFAULT 0)',
+	'CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, arrival_date TEXT)',
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT DEFAULT \'P\', quantity INT, price INT, tax INT DEFAULT 0, tax_total INT DEFAULT 0, tax_rate TEXT, tax_reason TEXT DEFAULT \'\', shipping INT DEFAULT 0,
 		saved_for_later INT DEFAULT 0, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, preorder_date TEXT, calendar_event_id INT DEFAULT 0, recurring_payment_period TEXT DEFAULT \'\',
 		recurring_start_date TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\')',

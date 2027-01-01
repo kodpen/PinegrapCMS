@@ -1093,7 +1093,11 @@ function pg_preorder_line_moved_sql($day, $line = 'order_items', $parts = null)
  * moved since the sale counts as the line's (pg_preorder_line_moved_sql()),
  * and the other lines of its address wait with it. Those are looked for only
  * while a pre-order is or was lately out (pg_preorder_out_lately(), asked when
- * $ready is null).
+ * $ready is null). A line to an address with a requested arrival date counts
+ * from that day in the same way (pg_arrival_day_recent_sql()); with both, the
+ * later day decides. That is not asked first: the callers name their lines by
+ * product or order, and the address is looked up by its id for the old ones
+ * alone.
  *
  * @param  int       $days
  * @param  int       $now
@@ -1107,9 +1111,12 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
 {
     $since = (int) $now - ((int) $days * 86400);
     $recent = $order . ".order_date >= " . $since;
+    $wanted = "EXISTS (SELECT 1 FROM ship_tos AS wanted
+                WHERE wanted.id = " . $line . ".ship_to_id AND " . pg_arrival_day_recent_sql($days, $now, 'wanted') . ")";
+    $year = $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400));
 
     if (!(($ready === null) ? pg_order_item_preorder_ready() : $ready)) {
-        return $recent;
+        return "(" . $recent . " OR (" . $year . " AND " . $wanted . "))";
     }
 
     $day = date('Y-m-d', $since);
@@ -1120,8 +1127,8 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
             OR (" . $line . ".ship_to_id > 0 AND EXISTS (SELECT 1 FROM order_items AS beside
                 WHERE beside.ship_to_id = " . $line . ".ship_to_id AND beside.preorder_date IS NOT NULL AND (" . $advance('beside') . ")))";
 
-    return "(" . $recent . " OR (" . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400))
-        . " AND (" . $advance($line) . $beside . ")))";
+    return "(" . $recent . " OR (" . $year . " AND (" . $advance($line) . $beside . "
+            OR " . $wanted . ")))";
 }
 
 /**
