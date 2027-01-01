@@ -102,6 +102,19 @@ function test_order_cancel_merged_contact_days_dropped_from_the_contact_that_sta
 	pg_assert_same(array(170, 140), $run['dropped']['after'], 'what was sold or opened after the merge goes back');
 }
 
+function test_order_cancel_merged_contact_an_order_cancelled_before_the_merge()
+{
+	$run = order_cancel_merged_contact_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(90, 120, 90), $run['cancelled_then']['moved'], 'the restore gives its days, a cancel takes them');
+	pg_assert_same(array(120, 150, 120), $run['cancelled_then']['own']);
+	pg_assert_same('6', $run['cancelled_then']['line']['cancelled_orders'] ?? '', 'the line names it');
+}
+
 function test_order_cancel_merged_contact_what_was_given_goes_back()
 {
 	order_cancel_merged_contact_same(array(

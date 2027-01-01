@@ -160,7 +160,7 @@ function pg_order_membership_sold($order_id)
 
     $moved = ($merged !== null) && ($merged['local'] || (pg_order_rights_contact_id($user_id, 0) === 0));
     $day = $moved ? ($merged['membership'] ? '' : $merged['dropped'])
-        : pg_order_membership_dropped_day(pg_contact_membership_dropped($order['contact_id']), $order['order_date']);
+        : pg_order_membership_dropped_day(pg_contact_membership_dropped($order['contact_id']), $order_id, $order['order_date']);
 
     if ($day !== '') {
         $lines = pg_order_merged_lines_given($lines, array('day' => $day));
@@ -242,7 +242,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
         } else {
             $owner = (int) (empty($line['of_account']) ? $line['contact_id'] : $line['account_contact_id']);
             $dropped[$owner] = $dropped[$owner] ?? pg_contact_membership_dropped($owner);
-            $day = pg_order_membership_dropped_day($dropped[$owner], $line['order_date']);
+            $day = pg_order_membership_dropped_day($dropped[$owner], $id, $line['order_date']);
         }
 
         if (($day !== '') && !pg_order_merged_lines_given(array($line), array('day' => $day))) {

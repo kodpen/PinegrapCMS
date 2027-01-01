@@ -10,7 +10,8 @@
  *
  * The audit trail knows it: the merge line of the contact that stays names
  * the orders moved to it in merged_orders, by the contact they came from
- * (pg_contact_merge_audit()). The days the contact that stays had bought itself fell
+ * (pg_contact_merge_audit()), and the orders that stood cancelled at the merge
+ * in cancelled_orders. The days the contact that stays had bought itself fell
  * away when its membership is the one that went. A merge whose line names none, or whose line
  * the trail no longer keeps, is not known here. A sale whose own line says
  * whom it gave its points and folder to (includes/fn/order_rights_given.php)
@@ -71,12 +72,41 @@ function pg_contact_merge_orders(array $merged_ids)
 }
 
 /**
+ * The cancelled orders that sold membership days, of the contacts of a merge,
+ * for its line of the trail: what they gave was taken back already, so their
+ * days do not fall away with it. Asked before anything is moved.
+ *
+ * @param int[] $contact_ids the contact that stays and those merged away
+ * @param int   $named       the orders the line names already
+ * @return string order ids with commas, '' for none, or for more than a line
+ *                holds
+ */
+function pg_contact_merge_cancelled_orders(array $contact_ids, $named = 0)
+{
+    $ids = implode(', ', array_filter(array_map('intval', $contact_ids)));
+
+    if (($ids === '') || !pg_audit_ready()) {
+        return '';
+    }
+
+    $sold = "SELECT orders.id FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (orders.status = 'cancelled') AND (products.membership_renewal > 0)";
+    $orders = db_values($sold . " AND (orders.contact_id IN (" . $ids . "))
+        UNION " . $sold . " AND (orders.user_id IN (SELECT user.user_id FROM user WHERE user.user_contact IN (" . $ids . ")))");
+
+    return (is_array($orders) && ((count($orders) + (int) $named) <= PG_CONTACT_MERGE_ORDERS_MAX)) ? implode(',', $orders) : '';
+}
+
+/**
  * What a merge line says of the membership of the contact that stays. Pure.
  *
  * @param array $line  audit_log id and created_at
  * @param array $after its after side
  * @return array line (its id), at (Unix time), day (Y-m-d), dropped (whether
- *               the contact's own membership is the one that went)
+ *               the contact's own membership is the one that went), cancelled
+ *               (order id => anything, those that stood cancelled then)
  */
 function pg_contact_merge_membership_read(array $line, array $after)
 {
@@ -85,6 +115,7 @@ function pg_contact_merge_membership_read(array $line, array $after)
         'at'        => (int) $line['created_at'],
         'day'       => date('Y-m-d', (int) $line['created_at']),
         'dropped'   => (bool) array_intersect_key($after, array('member_id' => 1, 'expiration_date' => 1)),
+        'cancelled' => array_flip(array_map('intval', array_filter(explode(',', (string) ($after['cancelled_orders'] ?? ''))))),
     );
 }
 
@@ -122,15 +153,16 @@ function pg_contact_membership_dropped($contact_id, $before = 0)
  * The day the membership days a contact's own order sold fell away. Pure.
  *
  * @param array[] $merges     pg_contact_membership_dropped()
+ * @param int     $order_id
  * @param int     $order_date Unix time
  * @return string Y-m-d of the last such merge, '' for none
  */
-function pg_order_membership_dropped_day(array $merges, $order_date)
+function pg_order_membership_dropped_day(array $merges, $order_id, $order_date)
 {
     $day = '';
 
     foreach ($merges as $merge) {
-        if ((int) $order_date <= $merge['at']) {
+        if (((int) $order_date <= $merge['at']) && !isset($merge['cancelled'][(int) $order_id])) {
             $day = $merge['day'];
         }
     }
@@ -153,7 +185,7 @@ function pg_contact_orders_dropped($contact_id, array $order_ids, $before)
     $days = array();
 
     foreach ($merges ? (array) db_items("SELECT id, order_date FROM orders WHERE id IN (" . implode(', ', array_map('intval', $order_ids)) . ")") : array() as $order) {
-        $days[(int) $order['id']] = pg_order_membership_dropped_day($merges, $order['order_date']);
+        $days[(int) $order['id']] = pg_order_membership_dropped_day($merges, $order['id'], $order['order_date']);
     }
 
     return array_filter($days);
@@ -191,7 +223,7 @@ function pg_contact_merged_membership_stayed(array $after, $card)
  * The orders these contacts got by a merge: the one answer to whether an
  * order came with a merge. An order moved by several merges keeps its
  * membership days only when each of them kept the membership, and none that
- * followed dropped it.
+ * followed dropped it; one cancelled at a merge had no days to lose by it.
  *
  * @param int[] $contact_ids
  * @param int   $before only merge lines before this one, 0 for all of them
@@ -227,7 +259,9 @@ function pg_contact_merged_orders(array $contact_ids, $before = 0, $steps = 0)
 
         // The orders an earlier merge brought to this contact.
         foreach ($merge['dropped'] ? ($at[(int) $line['entity_id']] ?? array()) : array() as $order_id) {
-            $orders[$order_id] = array('membership' => false, 'dropped' => $merge['day']) + $orders[$order_id];
+            if (!isset($merge['cancelled'][$order_id])) {
+                $orders[$order_id] = array('membership' => false, 'dropped' => $merge['day']) + $orders[$order_id];
+            }
         }
 
         if (!is_array($after['merged_orders'] ?? null)) {
@@ -253,7 +287,8 @@ function pg_contact_merged_orders(array $contact_ids, $before = 0, $steps = 0)
                 $at[(int) $line['entity_id']][] = (int) $order_id;
                 $orders[(int) $order_id] = array(
                     'day'        => $merge['day'],
-                    'membership' => $stayed && ($earlier[(int) $order_id]['membership'] ?? !isset($dropped[(int) $order_id])),
+                    'membership' => ($stayed || isset($merge['cancelled'][(int) $order_id]))
+                        && ($earlier[(int) $order_id]['membership'] ?? !isset($dropped[(int) $order_id])),
                     'dropped'    => $merge['day'],
                 );
             }

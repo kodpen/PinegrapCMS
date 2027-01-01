@@ -353,6 +353,23 @@ db_q("INSERT INTO contacts VALUES (4, 'ada@example.test', 'Ada', 'Holder', '', '
 merge(30, array(4));
 $out['dropped']['after'] = array(cancel(6)[2], cancel(7)[2]);
 
+// The order stands cancelled at the merge: its restore gives its days to the
+// contact that stayed, and a later cancel takes them from it.
+foreach (array('moved' => 2, 'own' => 30) as $name => $contact) {
+	shop(array('status' => 'incomplete'));
+	order(6, $contact, array('type' => 'local', 'user_id' => 1));
+	db("UPDATE orders SET status = 'cancelled' WHERE id = 6");
+
+	if ($contact === 30) {
+		db_q("UPDATE contacts SET expiration_date = ? WHERE id = 2", array(day(120)));
+	}
+
+	merge(30, array(2));
+	$out['cancelled_then'][$name] = array(days_left(db_value('SELECT expiration_date FROM contacts WHERE id = 30')), restore(6)[2], cancel(6)[2]);
+}
+
+$out['cancelled_then']['line'] = json_decode(db_value("SELECT after_json FROM audit_log WHERE action = 'merge'"), true);
+
 // Whose sales date a course.
 shop();
 merge(30, array(2));
