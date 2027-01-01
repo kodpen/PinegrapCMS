@@ -164,13 +164,14 @@ if ($subscription_id > 0) {
 
     $moved = pg_subscription_card_moved_from($row, $record['events']);
 
-    // What a skip leaves without access, asked before it and said beside its
-    // new date.
+    // What a skip or a resume leaves without access, asked before it and said
+    // beside the next charge.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     $skip_date = function ($time) {
         return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
     };
     $row['skip_ends'] = pg_subscription_skip_ends(array($row))[(int) $row['id']] ?? array();
+    $row['resume_ends'] = pg_subscription_resume_ends(array($row))[(int) $row['id']] ?? array();
     $skip_ends = pg_subscription_skip_ends_beside($row, $skip_date);
 
     $facts = array(
@@ -255,7 +256,7 @@ if ($subscription_id > 0) {
     // which a phone scrolls sideways, as the head row holds one action.
     $buttons = array(
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
-        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
+        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => pg_subscription_resume_shop_question($row, $skip_date)),
         'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_shop_question($row, $skip_date)),
         'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
         'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => pg_subscription_cancel_ends_now($row)

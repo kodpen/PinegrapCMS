@@ -2030,6 +2030,7 @@
     "No e-mail sent yet": "Aún no se ha enviado ningún correo",
     "No e-mail tells the customer, as no campaign profile with the action Subscription Changed is on: please tell them yourself.": "Ningún correo avisa al cliente, porque no hay activado ningún perfil de campaña con la acción Suscripción cambiada: avíselo usted.",
     "No e-mail tells the customer: no campaign profile with the action Subscription Changed is on.": "Ningún correo avisa al cliente: no hay activado ningún perfil de campaña con la acción Suscripción cambiada.",
+    "No e-mail tells the customer: please tell them yourself.": "Ningún correo avisa al cliente: avísele usted mismo.",
     "No e-mail tells the customers of a changed price.": "Ningún correo avisa a los clientes de un cambio de precio.",
     "No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.": "Ningún correo avisa a los clientes de un precio cambiado: no hay activado ningún perfil de campaña con la acción Precio de la suscripción cambiado.",
     "No e-mail waiting": "Ningún correo pendiente",
