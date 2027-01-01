@@ -202,7 +202,8 @@ function pg_return_never_left_record($order_id, $ship_to_id, array $split, $reas
     // Nothing is asked of the customer for units they never had.
     $wishes = (array) ($options['exchange'] ?? array());
     $never = array('notify' => false, 'never_left' => true, 'pieces' => array(), 'parts' => array(), 'stock' => array(), 'exchange' => array_intersect_key($wishes, $split['never_left'])) + $options;
-    $comes = array_filter($split['quantities'], function ($quantity) { return ($quantity !== '') && ((int) $quantity !== 0); }) || !empty($options['parts']) || !empty($options['pieces']);
+    $comes = array_filter($split['quantities'], function ($quantity) { return ($quantity !== '') && ((int) $quantity !== 0); }) 
+        || array_filter((array) ($options['parts'] ?? array())) || array_filter((array) ($options['pieces'] ?? array()));
 
     if (!$split['never_left']) {
         return pg_return_staff_record($order_id, $ship_to_id, $split['quantities'], $reason, $note, $options);
@@ -303,8 +304,7 @@ function pg_return_never_left_gone_text(array $return, array $units)
 }
 
 /**
- * The question under the name of a line sent in part, '' for another line.
- * Pure.
+ * The question under a line sent in part, '' for another line. Pure.
  *
  * @param array    $line  pg_return_staff_lines()' line
  * @param array    $room  pg_return_never_left_rooms()' line
@@ -321,9 +321,9 @@ function pg_return_never_left_form_html(array $line, array $room, $value, $wrong
     $field = 'never_left_' . (int) $line['id'];
     $refused = (bool) $wrong($field);
 
-    return '<div class="mt-3">'
-        . '<label class="small text-break d-block mb-1" style="white-space:normal" for="' . $field . '">' . h(lang('Of these, never left the shop')) . '</label>'
+    return '<div class="d-flex flex-wrap align-items-center gap-3 pb-2">'
+        . '<label class="small" style="white-space:normal" for="' . $field . '">' . h(lang('Of these, never left the shop')) . '</label>'
         . '<input type="text" inputmode="numeric" autocomplete="off" maxlength="20" class="form-control form-control-sm text-end' . ($refused ? ' is-invalid" aria-invalid="true' : '') . '" style="width:4rem"'
         . ' id="' . $field . '" name="' . $field . '" value="' . h((string) $value($field)) . '" aria-describedby="' . $field . '_help">'
-        . '<div class="form-text" id="' . $field . '_help" style="white-space:normal">' . h(lang(array('string' => 'Up to {var:1}, for units that will never be sent. They are recorded as a return without goods.', 'vars' => array((int) $room['most'])))) . '</div></div>';
+        . '<div class="small fg-secondary" id="' . $field . '_help" style="white-space:normal">' . h(lang(array('string' => 'Up to {var:1}, for units that will never be sent. They are recorded as a return without goods.', 'vars' => array((int) $room['most'])))) . '</div></div>';
 }

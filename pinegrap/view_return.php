@@ -239,6 +239,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 lang(array('string' => 'The refund of {var:1} was recorded, but the e-mail to the customer could not be sent.', 'vars' => array($refunded['amount_text']))));
         }
 
+        // Units staff had said never left the shop, and that were sent since.
+        if ((string) $refunded['gone'] !== '') {
+            $done .= ' ' . $refunded['gone'];
+        }
+
         // An issued invoice gets its return invoice for the same lines next,
         // filled in; whoever may write in the ERP checks it and saves. Nothing is
         // issued without them.
@@ -436,6 +441,9 @@ $state = pg_return_delivery_state($return['order_id'], $return['ship_to_id']);
 $lines = pg_return_order_lines($return['order_id'], $return['ship_to_id'], true);
 $actions = pg_return_staff_actions($status, $return);
 $without_goods = pg_return_without_goods($return);
+// Units that never left the shop: no way back to choose, no goods to receive.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+$never_left = pg_return_never_left($return);
 $reasons = pg_return_reasons();
 $carriers = function_exists('pg_shipping_carriers') ? pg_shipping_carriers() : array();
 $people = pg_return_user_names(array($return['requested_by'], $return['decided_by']));
@@ -566,10 +574,6 @@ $without_goods_help = lang('Without the goods: nothing is sent back and you can 
 if (in_array('approved', $actions, true)) {
     $suggested = pg_return_suggested_approval($return, $state);
     $approval_codes = pg_return_approval_codes(pg_return_previous_approvals($return_id));
-
-    // Units that never left the shop have no way back to choose.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
-    $never_left = pg_return_never_left($return);
 
     // What the customer is told when no code is given. Without an address a
     // carrier's name is enough to approve.
@@ -955,7 +959,7 @@ if ($refund_plan !== null) {
 
     if ((int) $return['refunded_at'] === 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
-        $gone = pg_return_never_left($return) ? pg_return_never_left_gone_text($return, pg_return_unsent_count($return)) : '';
+        $gone = $never_left ? pg_return_never_left_gone_text($return, pg_return_unsent_count($return)) : '';
         $output_unsent_stock = (($gone !== '') ? '<div class="alert theme-warning mt-5 mb-5" role="status">' . h($gone) . '</div>' : '') . pg_return_unsent_stock_switch_html(
             pg_return_unsent_stock_offer($return, (int) $refund_plan['suggested'] > 0),
             !$liveform->field_in_session('put_stock_back_shown') || ((string) $liveform->get_field_value('put_stock_back') === '1'));
@@ -1031,7 +1035,7 @@ if ($refund_plan !== null) {
             </div>';
 }
 
-$output_forms .= $without_goods ? $output_goods_card : '';
+$output_forms .= ($without_goods && !$never_left) ? $output_goods_card : '';
 
 // The deliveries' parcels, and how they were recognised.
 $output_parcels = '';
