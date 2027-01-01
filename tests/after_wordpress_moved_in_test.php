@@ -130,3 +130,19 @@ function test_after_move_in_the_sites_own_addresses_are_kept_as_the_editor_keeps
     pg_assert_contains('src="{path}bowl.jpg"', $html, 'a fetched picture');
     pg_assert_contains('href="https://old.example.com/a"', $html, 'another site');
 }
+
+function test_after_move_in_authors_without_line_breaks()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
+
+    $author = function ($login) {
+        return '<wp:author><wp:author_login>' . $login . '</wp:author_login><wp:author_email>' . $login . '@example.com</wp:author_email></wp:author>';
+    };
+    $file = tempnam(sys_get_temp_dir(), 'pgwxr');
+    file_put_contents($file, '<?xml version="1.0"?><rss xmlns:wp="http://wordpress.org/export/1.2/"><channel><link>https://old.example.com</link>'
+        . $author('ann') . $author('bea') . $author('cid') . '<item><title>T</title></item></channel></rss>');
+    $site = pg_import_wp_site($file);
+    unlink($file);
+
+    pg_assert_same(array('ann', 'bea', 'cid'), array_keys($site['authors']), 'every author of a file written on one line');
+}

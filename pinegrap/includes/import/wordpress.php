@@ -373,7 +373,8 @@ function pg_import_wp_site($file)
                 }
             }
 
-            $reader->next();
+            // Not next(): the loop's read() would step over an author that
+            // follows without a line break between them.
         }
     }
 
