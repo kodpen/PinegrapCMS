@@ -22,6 +22,7 @@ module: preorder
 
 ## Where does View Order get the note of a line with no address?
 - From `pg_order_view_preorders($id, true)`, in an order with an address too: `pg_pack_order_view_states()` tells of the addresses' lines only. Before, an e-book ordered with a printed book showed no note on View Order, though the printed order named the day (PR #24193).
+- A file that opened names no day on View Order, and its own on the buyer's page, when its product goes on pre-order again (`pg_preorder_line_closed_sql()`, #24231).
 
 Tests: `tests/preorder_not_shipped_test.php`, `tests/order_preorder_notes_test.php`.
 
