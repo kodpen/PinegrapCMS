@@ -7,6 +7,7 @@ description: A booking cancelled with its deposit given back in one chain card, 
 - Two steps: the kind `booking` with `status` = cancelled, then action `refund` of the kind `order` on the booking's `order_id`. The refund is [[assistant-chain-order-refund]]'s; there is no second way for the money. Code of the booking's side: `includes/workspace/change_booking_chain.php`, loaded where it is used.
 - Each step asks its own right: the booking's scope and the shop's. Both are tier 3: only a person's own press applies them, in a scheduled job and a flow too.
 - The card says how the customer hears of the cancellation (`pg_booking_message_ahead_text()`), the amount and through which service it goes back. The step carries the mark "E-mails the customer" only where a mail goes.
+- A cancel that tells nobody says so as Edit Booking does (`ws_booking_cancel_told_text()`, #24323): of a booking that is over "The booking has ended: cancelling corrects the record and sends the customer no message.", of a visitor's hold nothing. Before, the first asked to tell the customer, the second promised an e-mail.
 
 ## Does the card of a booking made or confirmed say it?
 - Yes, with the same sentence and mark (`ws_booking_told_ways()`, #22547): a booking made as confirmed, and a request or a hold confirmed. Before, the card was silent and the confirmation went out at the press. A request, "done", "no show" and a booking confirmed already say nothing.

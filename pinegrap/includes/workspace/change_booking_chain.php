@@ -96,15 +96,37 @@ function ws_booking_chain_warning($action, $booking_id, $values, $viewer = array
         return '';
     }
 
+    $told = ws_booking_cancels('booking', $action, $values) ? ws_booking_cancel_told_text($booking_id, $ways) : pg_booking_message_ahead_text($ways);
     $order = ws_booking_chain_order($action, $booking_id, $values);
 
     if ($order === null) {
-        return pg_booking_message_ahead_text($ways);
+        return $told;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
-    return trim(pg_booking_message_ahead_text($ways) . ' ' . pg_booking_cancel_order_ahead_text($order, ws_change_warning_names($viewer, 'order', $order['order_id'])));
+    return trim($told . ' ' . pg_booking_cancel_order_ahead_text($order, ws_change_warning_names($viewer, 'order', $order['order_id'])));
+}
+
+/**
+ * What a cancel tells the customer, in the words of Edit Booking: one that is
+ * over is a record put right, and a visitor's hold announces nothing.
+ *
+ * @param int      $booking_id
+ * @param string[] $ways       ws_booking_told_ways()
+ * @return string plain text
+ */
+function ws_booking_cancel_told_text($booking_id, $ways)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    $booking = db_item("SELECT status, end_at FROM bookings WHERE id = '" . (int) $booking_id . "'");
+
+    if (!is_array($booking) || ((string) $booking['status'] === 'held')) {
+        return '';
+    }
+
+    return pg_booking_cancel_tells_customer($booking, time()) ? pg_booking_message_ahead_text($ways)
+        : lang('The booking has ended: cancelling corrects the record and sends the customer no message.');
 }
 
 /**
@@ -151,7 +173,7 @@ function ws_booking_told_ways($action, $booking_id, $values)
         return (is_array($booking) && ((string) $booking['status'] !== 'confirmed')) ? pg_booking_message_ways_now('confirmed', $booking) : null;
     }
 
-    return (is_array($booking) && pg_booking_cancel_tells_customer($booking, time())) ? pg_booking_message_ways_now('cancelled', $booking) : array();
+    return (is_array($booking) && ((string) $booking['status'] !== 'held') && pg_booking_cancel_tells_customer($booking, time())) ? pg_booking_message_ways_now('cancelled', $booking) : array();
 }
 
 /**
