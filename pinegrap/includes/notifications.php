@@ -2326,15 +2326,15 @@ function pg_notification_module($action)
 }
 
 // Whether a bell row asks something of its reader, for the bell's "Asked of
-// me" chip: a Workspace row that mentions them, asks them a question or asks
-// them to approve. Pure.
+// me" chip: a Workspace row that mentions them, asks them a question, asks
+// them to approve or to decide on what an assistant proposes. Pure.
 function pg_notification_asks($action, $kind = '')
 {
 	if ((string) $action !== 'workspace') {
 		return false;
 	}
 
-	return in_array((string) $kind, array('mention', 'question_asked', 'approval_requested'), true);
+	return in_array((string) $kind, array('mention', 'question_asked', 'approval_requested', 'assist_decide'), true);
 }
 
 // The day heading a bell row stands under: today, yesterday or earlier, read

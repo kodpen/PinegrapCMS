@@ -102,3 +102,92 @@ function test_order_cancel_payment_stripe_processing_unpaid()
 	pg_assert_same('manual', pg_order_cancel_payment_plan(10000, 0, 'Credit/Debit Card', 'pi_3PqXyZ', 'stripe', false, 1793000000)['action'], 'settled, auto refund off');
 	pg_assert_same('manual', pg_order_cancel_payment_plan(10000, 0, 'Credit/Debit Card', 'ch_1', '', false, 0)['action'], 'a classic charge with paid_at 0');
 }
+
+// Money the books say went back before the cancel is a refund of a part: a
+// void would give the whole payment back once more.
+function test_order_cancel_payment_part_paid_back_by_hand()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php';
+	$void = pg_order_cancel_payment_plan(11985, 0, 'Credit/Debit Card', true, 'iyzipay', true);
+
+	pg_assert_same(array('action' => 'manual', 'remaining' => 7990, 'refunded' => 3995), pg_order_cancel_plan_paid_back($void, 3995), 'a part went back: the rest by hand');
+	pg_assert_same(array('action' => 'none', 'remaining' => 0, 'refunded' => 11985), pg_order_cancel_plan_paid_back($void, 11985), 'all went back');
+	pg_assert_same(array('action' => 'none', 'remaining' => 0, 'refunded' => 11985), pg_order_cancel_plan_paid_back($void, 20000), 'never more than the payment');
+	pg_assert_same($void, pg_order_cancel_plan_paid_back($void, 0), 'nothing went back: voided as ever');
+	pg_assert_same(array('action' => 'none', 'remaining' => 0, 'refunded' => 10000), pg_order_cancel_plan_paid_back(pg_order_cancel_payment_plan(10000, 4000, 'Offline Payment', false, '', true, 1793000000), 6000), 'beside an earlier refund');
+}
+
+// Every door reads the one plan, and a payment written down while the order
+// was being cancelled is looked for again before the service is asked.
+function test_order_cancel_payment_one_plan_for_every_door()
+{
+	pg_assert_contains('pg_order_cancel_paid_back($order, $plan)', pg_test_function_source('pg_order_cancel_settle'));
+	$cancel = pg_test_function_source('process_order_cancellation_locked');
+	$lock = strpos($cancel, 'pg_payment_refund_locks_take(array($void_lock), 0)');
+	$again = strpos($cancel, 'pg_order_cancel_paid_back($order, $payment_plan)');
+	pg_assert_true(($lock !== false) && ($again > $lock) && ($again < strpos($cancel, "pg_payment_call(\$cancel_driver, 'cancel'")), 'under the lock, before the call');
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php';
+	pg_assert_contains('pg_order_cancel_settle(', pg_test_function_source('pg_refund_elsewhere_cancel'), 'the question about money on another invoice');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	pg_assert_contains('api_orders_cancel_money_refused(true, pg_order_cancel_settle($order))', $api, 'the Site API');
+}
+
+// The Orders list said "send the amount back" of a payment a part of which
+// had gone back, and named no sum.
+function test_order_cancel_payment_list_names_what_is_left()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php';
+	$order = array('id' => 5, 'charged_currency' => '');
+
+	pg_assert_contains(pg_order_money($order, 7990), pg_order_cancel_left_text($order, array('payment_left' => 7990, 'payment_back' => 3995)), 'a part went back');
+	pg_assert_same('', pg_order_cancel_left_text($order, array('payment_left' => 11985, 'payment_back' => 0)), 'the whole payment');
+	pg_assert_same('', pg_order_cancel_left_text($order, array('payment_left' => 0, 'payment_back' => 11985)), 'nothing is left');
+	pg_assert_same('', pg_order_cancel_left_text($order, array()), 'an order that was not cancelled');
+
+	foreach (array('cancel_order.php', 'edit_orders.php') as $file) {
+		pg_assert_contains('pg_order_cancel_left_text($', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+// The measure behind it, with the ERP switched off since and from a row that
+// does not say in which currency the order was charged; and Restore, which
+// refuses an order whose whole payment a till gave back.
+function test_order_cancel_payment_measure_outlives_the_erp()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pgocpb' . getmypid();
+	@mkdir($dir . '/includes/erp', 0777, true);
+	file_put_contents($dir . '/includes/erp/bootstrap.php', '<?php $GLOBALS["loaded"] = true;');
+	file_put_contents($dir . '/run.php', "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ERP_ENABLED', false);\n" . <<<'STUBS'
+function pg_schema_has() { return true; }
+function pg_order_charged_ready() { return true; }
+function db_value($sql) { return $GLOBALS['out'] > 0 ? 1 : null; }
+function db_item($sql) { return array('charged_currency' => 'EUR', 'charged_rate' => '2.0', 'order_date' => 5); }
+function erp_base_currency() { return 'USD'; }
+function erp_order_invoice_currency($order, $base) { return array('currency' => $order['charged_currency'], 'rate' => (float) $order['charged_rate']); }
+function erp_store_credit_receipts($id, $currency, $rate) { $GLOBALS['asked'] = array($id, $currency, $rate); return array(3 => array('out' => $GLOBALS['out'])); }
+function erp_store_credit_refunded() { return 0; }
+function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'], 'gift_card' => 0, 'total' => $order['total']); }
+
+STUBS
+		. pg_test_function_source('pg_credit_refund_sent_part') . "\n" . pg_test_function_source('pg_credit_refund_cancel_owed') . "\n" . pg_test_function_source('pg_order_refunded_in_full')
+		. "\n\$said = array();\nforeach (array(0, 4000, 10000) as \$out) {\n\t\$order = array('id' => 5, 'total' => 10000, 'charged_currency' => 'EUR');\n"
+		. "\t\$said[] = array(pg_credit_refund_cancel_owed(\$order, pg_order_cancel_refund_owed(\$order))['sent'], \$loaded ?? false, pg_order_refunded_in_full(\$order));\n}\necho json_encode(array(\$said, \$asked));");
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($dir . '/run.php') . ' 2>&1', $lines);
+	unlink($dir . '/run.php');
+	unlink($dir . '/includes/erp/bootstrap.php');
+	rmdir($dir . '/includes/erp');
+	rmdir($dir . '/includes');
+	rmdir($dir);
+
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($out), 'the run answered: ' . implode("\n", $lines));
+	pg_assert_same(array(0, false, false), $out[0][0], 'no payment out: the ERP is not loaded');
+	pg_assert_same(array(4000, true, false), $out[0][1], 'a part: still to restore');
+	pg_assert_same(array(10000, true, true), $out[0][2], 'all of it: not restored');
+	pg_assert_same(array(5, 'EUR', 2), array($out[1][0], $out[1][1], (int) $out[1][2]), 'at the order\'s own rate');
+}

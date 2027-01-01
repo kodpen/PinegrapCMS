@@ -202,6 +202,11 @@ function pg_accounting_sync_line($row, $service, $missing = '')
 
     $status = (string) ($row['status'] ?? '');
 
+    // A sale taken back with its payment: the order waits to be paid again.
+    if (($status === 'sent') && (strpos((string) ($row['sync_token'] ?? ''), 'voided:') === 0) && ((string) ($row['remote_id'] ?? '') === '')) {
+        return null;
+    }
+
     if ($status === 'sent') {
         return array('label' => lang(array('string' => 'Sent to {var:1}', 'vars' => pg_accounting_sync_service_name($service))), 'tone' => 'teal');
     }
@@ -240,13 +245,13 @@ function pg_accounting_sync_try_again_sql()
 function pg_accounting_sync_log_sql($limit)
 {
     return "SELECT s.*,
-            CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'order_refunds' THEN r.order_id
+            CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'orders_cancelled' THEN s.local_id WHEN 'order_refunds' THEN r.order_id
                 WHEN 'erp_cash_transactions' THEN COALESCE(c.order_id, 0) ELSE 0 END AS order_id,
             CASE s.local_table WHEN 'erp_invoices' THEN i.full_number ELSE o.order_number END AS number
         FROM accounting_sync s
         LEFT JOIN order_refunds r ON s.local_table = 'order_refunds' AND r.id = s.local_id
         LEFT JOIN erp_cash_transactions c ON s.local_table = 'erp_cash_transactions' AND c.id = s.local_id
-        LEFT JOIN orders o ON o.id = CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'order_refunds' THEN r.order_id ELSE c.order_id END
+        LEFT JOIN orders o ON o.id = CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'orders_cancelled' THEN s.local_id WHEN 'order_refunds' THEN r.order_id ELSE c.order_id END
         LEFT JOIN erp_invoices i ON s.local_table = 'erp_invoices' AND i.id = s.local_id
         WHERE s.service = ? AND s.company = ? AND s.kind IN ('sale', 'payment', 'refund')
             AND s.local_table <> 'erp_settlements' AND s.local_table <> 'erp_payouts'

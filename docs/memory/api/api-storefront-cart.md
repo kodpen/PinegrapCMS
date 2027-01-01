@@ -29,12 +29,13 @@ description: The cart over the storefront API (/storefront/cart, lines, coupon):
 
 ## Where do the amounts come from?
 - `pg_cart_totals()` (`includes/fn/widgets_cart.php`), no gift card, no surcharge. `unit_price_per_base`: `commerce/product-content-doors.md`.
-- `GET /storefront/cart` runs the page's steps first, so it writes prices and offers as a page view does. `api_storefront_cart_refresh()` refuses a cart whose account is not the buyer: one shopper's prices never land on another's lines.
+- `GET /storefront/cart` runs the page's steps first and writes prices and offers. `api_storefront_cart_refresh()` refuses a cart whose account is not the buyer: no shopper's prices land on another's lines.
+
+- Architect (2027-01-01): `POST /storefront/cart` starts a cart beside one with an unanswered payment: [[api-storefront-cart-unanswered-payment]].
 
 ## Why is it no MCP tool?
-- The shopper's token travels in a header, which an MCP client cannot set, and a customer's consent for one does not exist yet.
+- MCP clients cannot set the shopper's header.
 
-## Tests?
-- `tests/api_storefront_cart_test.php`, `api_storefront_cart_lines_test.php`, `storefront_cart_totals_test.php`.
+Tests: `tests/api_storefront_cart*_test.php`, `storefront_cart_totals_test.php`.
 
 Related: docs/memory/api/api-storefront-cart-shipping.md, docs/memory/api/api-storefront-customer-token.md, docs/memory/commerce/cart-comes-back.md

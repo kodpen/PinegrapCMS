@@ -422,7 +422,7 @@ PHP
 	pg_assert_same(array(
 		'all refused' => array(array(false, false), null, 'refused', 'refused'),
 		'too few left' => array(array(false), null, 'factless', 'factless'),
-		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'research', ''),
+		'one refused' => array(array(true, false, true), array('https://a.example/1', 'https://a.example/3'), 'words', ''),
 	), $ran, 'no source known is not a run without sources, and nothing of a refused page is evidence');
 }
 

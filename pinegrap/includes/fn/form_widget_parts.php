@@ -150,10 +150,53 @@ function pg_form_part_other_sent($liveform, $page_id, $widget_id)
 }
 
 /**
+ * What the address of the confirmation carries beside it: the widget that was
+ * sent, where the page shows another form widget too, so that its thanks do
+ * not take the other form's place. Empty on a page with one form widget.
+ *
+ * @param int        $page_id
+ * @param int        $widget_id pg_form_part_sent()'s widget
+ * @param array|null $widgets   pg_form_part_widgets(), null to read them
+ * @return array parameter => value
+ */
+function pg_form_part_confirmation($page_id, $widget_id, $widgets = null)
+{
+    if ((int) $widget_id <= 0) {
+        return array();
+    }
+
+    $ids = array_map('intval', array_column(($widgets !== null) ? $widgets : pg_form_part_widgets($page_id), 'id'));
+
+    return array_diff($ids, array((int) $widget_id)) ? array((int) $page_id . '_form' => (int) $widget_id) : array();
+}
+
+/**
+ * Whether the confirmation in the address is another form widget's of the
+ * page: this one is then drawn as the form it is.
+ *
+ * @param array      $get       $_GET
+ * @param int        $page_id
+ * @param int        $widget_id
+ * @param array|null $widgets   pg_form_part_widgets(), null to read them
+ * @return bool
+ */
+function pg_form_part_other_confirmed($get, $page_id, $widget_id, $widgets = null)
+{
+    $sent = $get[(int) $page_id . '_form'] ?? '';
+
+    if (!is_string($sent) || !preg_match('/^[1-9]\d{0,9}\z/', $sent) || ((int) $sent === (int) $widget_id)) {
+        return false;
+    }
+
+    return in_array((int) $sent, array_map('intval', array_column(($widgets !== null) ? $widgets : pg_form_part_widgets($page_id), 'id')), true);
+}
+
+/**
  * The widget a stored record was sent with. A sent form stores a row for each
  * field it asks for, so the record's fields all belong to its widget. Where
  * they fit several, it is the one that lies inside all the others; the
- * larger ones would have stored more. 0 when that is not clear. Pure.
+ * larger ones would have stored more. A question no widget draws any more,
+ * its answers kept, tells nothing. 0 when that is not clear. Pure.
  *
  * @param array $parts  widget id => field ids
  * @param array $stored the field ids the record has rows for
@@ -161,7 +204,7 @@ function pg_form_part_other_sent($liveform, $page_id, $widget_id)
  */
 function pg_form_part_of_record($parts, $stored)
 {
-    $stored = array_unique(array_map('intval', $stored));
+    $stored = array_intersect(array_unique(array_map('intval', $stored)), $parts ? array_merge(...array_values($parts)) : array());
 
     $fits = $stored ? array_filter($parts, function ($ids) use ($stored) {
         return !array_diff($stored, $ids);
@@ -240,4 +283,43 @@ function pg_form_part_not_asked($page_id, $form_id, $rows)
 
     return pg_form_part_left_out($pages[$page_id], $rows,
         (array) db_values("SELECT DISTINCT form_field_id FROM form_data WHERE form_id = '" . (int) $form_id . "'"));
+}
+
+/**
+ * The plain text body of a record's e-mail. An automatic list of the page's
+ * fields keeps the lines of the form the record was sent with: whoever wrote
+ * through the contact form in the footer reads nothing of the application
+ * form above it. A body somebody wrote stays as written.
+ *
+ * @param string     $body
+ * @param int        $page_id   the form's page
+ * @param int        $form_id   forms.id
+ * @param array|null $fields    form_fields rows: id, name; null to read them
+ * @param array|null $not_asked pg_form_part_not_asked(), null to read it
+ * @return string
+ */
+function pg_form_part_mail_list($body, $page_id, $form_id, $fields = null, $not_asked = null)
+{
+    if (!pg_cf_is_field_list($body)) {
+        return $body;
+    }
+
+    if ($fields === null) {
+        $fields = (array) db_items("SELECT id, name FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information') ORDER BY sort_order");
+    }
+
+    if ($not_asked === null) {
+        $not_asked = pg_form_part_not_asked($page_id, $form_id, $fields);
+    }
+
+    if (!$not_asked) {
+        return $body;
+    }
+
+    // pg_cf_sender_list() leaves out the lines of the fields marked so.
+    $left = pg_cf_sender_list($body, array_map(function ($field) use ($not_asked) {
+        return array('name' => $field['name'], 'office_use_only' => isset($not_asked[(int) $field['id']]));
+    }, $fields));
+
+    return (trim($left) !== '') ? $left : $body;
 }

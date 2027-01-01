@@ -14,6 +14,7 @@ module: contacts
 - `pg_contact_delete_refusals(array $ids)` in `includes/fn/contacts.php` (pure part `pg_contact_delete_refusal_list()`): contact id => `reason` (`account`, else `erp`, else `order`) and `holder` (username or ERP title; an order has `orders` and `count` instead).
 - The orders come from `pg_contact_orders_to_invoice(array $ids)`: one grouped query with the list's own `erp_order_to_invoice_sql('waiting')` (`erp/erp-books-start-date.md`), so an order before the books start, marked outside, sent again, cancelled or invoiced holds nobody; none while accounting is off. 10,000 ids took 65 ms on a sandbox. Ask it once for a whole selection, never per contact.
 - An order holds its contact also when it names an ERP account itself.
+- An order that becomes a sale after the deletion: `order-contact-gone.md`.
 
 ## Who reads the order's number?
 - Who may see orders: `pg_contact_orders_may_name($user)` in the panel, the scope `orders:read` in the API, the asker of a Workspace proposal. `pg_contact_delete_refusal_text()` and `pg_contact_delete_refused_notice()` name no order unless told so; the first three (ten in the notice) are named, the rest counted.

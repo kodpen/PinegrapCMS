@@ -1404,18 +1404,30 @@ function ws_mail_items_map($rows)
             }
         }
 
+        $outs = array();
+
+        if ($answered) {
+            $reads = ws_mail_send_ready();
+
+            foreach ((array) db_items("SELECT conversation_id, user_id, created_at" . ($reads ? ', send_state, sent_at' : '') . " FROM ws_mail_items
+                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out'
+                    AND " . ws_mail_drafts_excluded_sql() . "
+                ORDER BY id DESC") as $out) {
+                $outs[(int) $out['conversation_id']][] = $out;
+            }
+        }
+
+        $left = array();
         $writers = array();
 
-        if ($answered && function_exists('ws_person_name')) {
-            // A mail that did not leave answered nobody.
-            $left = ws_mail_send_ready() ? " AND send_state <> 'failed'" : '';
+        foreach ($outs as $conversation_id => $mails) {
+            $left[$conversation_id] = ws_mail_card_answer_left($mails, (int) $conversations[$conversation_id]['last_in_at']);
 
-            foreach ((array) db_items("SELECT conversation_id, user_id FROM ws_mail_items
-                WHERE conversation_id IN (" . implode(',', $answered) . ") AND direction = 'out' AND user_id > 0" . $left . "
-                    AND " . ws_mail_drafts_excluded_sql() . "
-                ORDER BY id DESC") as $writer) {
-                if (!isset($writers[(int) $writer['conversation_id']])) {
-                    $writers[(int) $writer['conversation_id']] = ws_person_name((int) $writer['user_id']);
+            foreach ($mails as $mail) {
+                // A mail that did not leave answered nobody.
+                if (((int) $mail['user_id'] > 0) && ((string) ($mail['send_state'] ?? '') !== 'failed') && function_exists('ws_person_name')) {
+                    $writers[$conversation_id] = ws_person_name((int) $mail['user_id']);
+                    break;
                 }
             }
         }
@@ -1423,6 +1435,7 @@ function ws_mail_items_map($rows)
         foreach ($items as $id => $item) {
             $conversation = $conversations[(int) $item['conversation_id']] ?? null;
             $items[$id]['conversation'] = $conversation;
+            $items[$id]['answer_left'] = $conversation ? ($left[(int) $conversation['id']] ?? true) : true;
             $items[$id]['answered_by'] = $conversation ? (string) ($writers[(int) $conversation['id']] ?? '') : '';
             $items[$id]['first_reply_hours'] = $conversation ? (int) ($hours[(int) $conversation['box_id']] ?? 0) : 0;
 
@@ -1508,6 +1521,38 @@ function ws_mail_card_excerpt($text, $lines = 8, $chars = 600)
     }
 
     return $cut ? rtrim($text) . '…' : $text;
+}
+
+/**
+ * Whether anything reached the customer after their newest mail, for the
+ * card's "Answered". A mail that opened its conversation and could not leave
+ * keeps the conversation's last_out_at, so the times alone say nothing about
+ * it. Only a mail known to have failed takes the mark away: rows no longer
+ * kept do not. Pure.
+ *
+ * @param array[] $outs       the conversation's outgoing ws_mail_items rows, no drafts
+ * @param int     $last_in_at the customer's newest mail, 0 for none
+ * @return bool
+ */
+function ws_mail_card_answer_left($outs, $last_in_at)
+{
+    $failed = false;
+
+    foreach ((array) $outs as $out) {
+        $state = (string) ($out['send_state'] ?? '');
+
+        if (max((int) ($out['created_at'] ?? 0), (int) ($out['sent_at'] ?? 0)) <= (int) $last_in_at) {
+            continue;
+        }
+
+        if ($state === 'failed') {
+            $failed = true;
+        } elseif (((int) ($out['user_id'] ?? 0) > 0) || ($state === 'external')) {
+            return true;
+        }
+    }
+
+    return !$failed;
 }
 
 /**
@@ -1642,7 +1687,7 @@ function ws_mail_card_html($row, $item)
     if ($card) {
         $base = (defined('OUTPUT_PATH') && defined('OUTPUT_SOFTWARE_DIRECTORY')) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' : '';
 
-        $html .= ws_mail_card_answered_html($conversation, (string) ($item['answered_by'] ?? ''))
+        $html .= (($item['answer_left'] ?? true) ? ws_mail_card_answered_html($conversation, (string) ($item['answered_by'] ?? '')) : '')
             . '<div class="ws-mail-card-open mt-2"><a class="pg-button pg-button-ghost pg-button-sm" href="' . h(ws_mail_room_url($base, (int) $conversation['id'])) . '">'
             . '<i class="bi bi-envelope-open me-1" aria-hidden="true"></i>' . h(lang('Open e-mail')) . '</a></div>';
     }

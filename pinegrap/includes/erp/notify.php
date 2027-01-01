@@ -1340,8 +1340,9 @@ function erp_overdue_notify_customers($rows, $now)
  * @return array  orders rows: id, status, paid_at, type, gift_card_short and
  *                follows_kind when they exist; an order that shares its
  *                invoice also has invoices (the ids of those documents that
- *                name it on their lines), total, returned and returns
- *                (erp_overdue_shared_returns())
+ *                name it on their lines), total, returned, returns
+ *                (erp_overdue_shared_returns()) and receipts, those of all
+ *                these invoices (erp_auto_receipt_shared_moves())
  */
 function erp_overdue_orders($rows)
 {
@@ -1371,11 +1372,14 @@ function erp_overdue_orders($rows)
 
     if ($shared) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
 
-        $returns = erp_overdue_shared_returns(array_unique(array_merge(...array_values($shared))));
+        $invoice_ids = array_unique(array_merge(...array_values($shared)));
+        $returns = erp_overdue_shared_returns($invoice_ids);
+        $receipts = erp_auto_receipt_shared_moves($invoice_ids);
 
         foreach (erp_overdue_orders_read(array_keys($shared), ", total, " . pg_order_erp_returned_amount_sql() . " AS returned") as $order) {
-            $orders[] = array('invoices' => $shared[(int) $order['id']], 'returns' => $returns[(int) $order['id']] ?? array()) + $order;
+            $orders[] = array('invoices' => $shared[(int) $order['id']], 'returns' => $returns[(int) $order['id']] ?? array(), 'receipts' => $receipts) + $order;
         }
     }
 
@@ -1422,7 +1426,7 @@ function erp_overdue_orders_read($ids, $more = '')
  * The orders behind the documents that stand for several, by document. Pure.
  *
  * @param array $orders  erp_overdue_orders()
- * @return array  invoice id => orders rows
+ * @return array  invoice id => orders rows, receipts those of that invoice
  */
 function erp_overdue_shared_orders($orders)
 {
@@ -1430,7 +1434,7 @@ function erp_overdue_shared_orders($orders)
 
     foreach ((array) $orders as $order) {
         foreach ($order['invoices'] ?? array() as $invoice_id) {
-            $shared[(int) $invoice_id][] = $order;
+            $shared[(int) $invoice_id][] = array('receipts' => $order['receipts'][(int) $invoice_id] ?? array()) + $order;
         }
     }
 
@@ -1459,8 +1463,8 @@ function erp_overdue_shared_order_owes($order)
  * of money they had sent. A part the gift cards left unpaid is still owed
  * while the order asks for it (pg_order_short_asked()). Of an exchange order
  * only that is owed: the invoice is open by the return's part too until the
- * return invoice is issued. An invoice of several orders is owed until all of
- * them are paid, at most what the unpaid ones come to.
+ * return invoice is issued. An invoice of several orders is owed by what its
+ * unpaid ones still ask for (erp_overdue_shared_asked()).
  *
  * @param array $rows    documents with id and order_id (0 for none)
  * @param array $orders  erp_overdue_orders()
@@ -1494,7 +1498,7 @@ function erp_overdue_unpaid_documents($rows, $orders)
         $of = ($shared && ($order_id <= 0)) ? ($shared[erp_overdue_row_key($row)] ?? array()) : array();
 
         if ($of && max(array_map('intval', array_column($of, 'paid_at'))) > 0) {
-            $owes = array_sum(array_map('erp_overdue_shared_order_owes', $of));
+            $owes = erp_overdue_shared_asked($row, $of);
 
             if ($owes > 0) {
                 $unpaid[] = erp_overdue_document_at_most($row, $owes);
@@ -1508,12 +1512,43 @@ function erp_overdue_unpaid_documents($rows, $orders)
 }
 
 /**
+ * What an invoice of several orders still asks its customer for: the unpaid
+ * orders, never more than is open without the payments that wait for their
+ * receipt (erp_auto_receipt_shared_waiting()). Pure.
+ *
+ * @param array $row     a document, with open when it is known
+ * @param array $orders  its rows of erp_overdue_shared_orders()
+ * @return int minor units
+ */
+function erp_overdue_shared_asked($row, $orders)
+{
+    $owes = (int) array_sum(array_map('erp_overdue_shared_order_owes', $orders));
+
+    if (!isset($row['open'])) {
+        return $owes;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
+    $waiting = erp_auto_receipt_shared_waiting($orders, erp_auto_receipt_shared_receipts($orders[0]['receipts'] ?? array()));
+    $open = (int) $row['open'];
+
+    foreach ($orders as $order) {
+        if (isset($waiting[(int) $order['id']])) {
+            $open -= max(0, (int) $order['total'] - (int) $order['returned'] - pg_order_short_asked($order));
+        }
+    }
+
+    return max(0, min($owes, $open));
+}
+
+/**
  * What comes off an invoice of several orders, beside what is booked on it,
- * for the orders that are paid: each its own total on the day its payment
- * came. Whether a receipt on the invoice is the money of one of them is not
- * known, so the two never count together: what is off is the larger. Goods
- * that went back are off by their return invoice from its day on, and by the
- * order until then. Pure.
+ * for the orders that are paid: each its own total from the day its payment
+ * came until the invoice holds the receipt of it
+ * (erp_auto_receipt_shared_waiting(), asked of every day as it stood). Of a
+ * cancelled order nobody paid, only what the other money on the invoice does
+ * not cover is off. Goods that went back are off by their return invoice from
+ * its day on, and by the order until then. Pure.
  *
  * @param array  $orders  the invoice's rows of erp_overdue_shared_orders()
  * @param array  $booked  date, amount and, for a return invoice, returned
@@ -1524,59 +1559,68 @@ function erp_overdue_unpaid_documents($rows, $orders)
 function erp_overdue_shared_reductions($orders, $booked, $cancelled_on = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
     $days = array();
+    $off = array();
 
     foreach ($orders as $order) {
-        $left = (int) $order['total'];
+        $paid_on = ((int) $order['paid_at'] > 0) ? date('Y-m-d', (int) $order['paid_at']) : '';
+        $gone_on = ((string) $order['status'] === 'cancelled') ? $cancelled_on : '';
+        $day = ($gone_on !== '') ? $gone_on : $paid_on;
 
-        if ((string) $order['status'] === 'cancelled' && ($cancelled_on !== '')) {
-            $day = $cancelled_on;
-        } elseif ((int) $order['paid_at'] > 0) {
-            $day = date('Y-m-d', (int) $order['paid_at']);
-            $left -= pg_order_short_asked($order);
-        } else {
+        if ($day === '') {
             continue;
         }
 
-        $later = array();
-
-        foreach ($order['returns'] ?? array(array('date' => $day, 'amount' => (int) $order['returned'])) as $return) {
-            if ((string) $return['date'] > $day) {
-                $later[] = $return;
-            } else {
-                $left -= (int) $return['amount'];
-            }
-        }
-
-        $left = max(0, $left);
-        $days[$day]['off'] = ($days[$day]['off'] ?? 0) + $left;
-
-        foreach ($later as $return) {
-            $back = min($left, (int) $return['amount']);
-            $left -= $back;
-            $days[(string) $return['date']]['off'] = ($days[(string) $return['date']]['off'] ?? 0) - $back;
-        }
+        $returns = $order['returns'] ?? array(array('date' => $day, 'amount' => (int) $order['returned']));
+        $off[] = array('order' => $order, 'paid_on' => $paid_on, 'gone_on' => $gone_on, 'returns' => $returns,
+            'total' => (int) $order['total'] - (($paid_on !== '') ? pg_order_short_asked($order) : 0));
+        $days = array_merge($days, array_filter(array($paid_on, $gone_on)), array_column($returns, 'date'));
     }
 
-    if (!$days) {
+    if (!$off) {
         return array();
     }
 
-    foreach ($booked as $row) {
-        if (empty($row['returned'])) {
-            $days[(string) $row['date']]['booked'] = ($days[(string) $row['date']]['booked'] ?? 0) + (int) $row['amount'];
-        }
-    }
-
-    ksort($days);
-    $sum = array('off' => 0, 'booked' => 0);
+    $days = array_unique(array_merge($days, array_column($booked, 'date')));
+    sort($days);
+    $upto = function ($rows, $day) {
+        return (int) array_sum(array_column(array_filter($rows, function ($row) use ($day) {
+            return (string) $row['date'] <= $day;
+        }), 'amount'));
+    };
+    $returned = array_filter($booked, function ($row) {
+        return !empty($row['returned']);
+    });
+    $money = array_diff_key($booked, $returned);
+    $all = (int) array_sum(array_column($orders, 'total'));
     $given = 0;
     $rows = array();
 
-    foreach ($days as $day => $moved) {
-        $sum['off'] += $moved['off'] ?? 0;
-        $sum['booked'] += $moved['booked'] ?? 0;
-        $more = max(0, $sum['off'] - $sum['booked']) - $given;
+    foreach ($days as $day) {
+        $paid = array_filter($off, function ($part) use ($day) {
+            return ($part['paid_on'] !== '') && ($part['paid_on'] <= $day);
+        });
+        $waiting = erp_auto_receipt_shared_waiting(array_column($paid, 'order'), erp_auto_receipt_shared_receipts($orders[0]['receipts'] ?? array(), $day));
+        $waits = 0;
+        $cancelled = 0;
+        $other = $upto($money, $day);
+
+        foreach ($off as $key => $part) {
+            $left = max(0, $part['total'] - $upto($part['returns'], $day));
+
+            if (!isset($paid[$key])) {
+                $cancelled += (($part['gone_on'] !== '') && ($part['gone_on'] <= $day)) ? $left : 0;
+            } elseif (isset($waiting[(int) $part['order']['id']])) {
+                $waits += $left;
+            } else {
+                $other -= $left;
+            }
+        }
+
+        // Never more than the invoice is still open by.
+        $open = max(0, $all - $upto($returned, $day) - $upto($money, $day));
+        $more = min($open, $waits + max(0, $cancelled - max(0, $other))) - $given;
 
         if ($more !== 0) {
             $rows[] = array('date' => (string) $day, 'amount' => $more);

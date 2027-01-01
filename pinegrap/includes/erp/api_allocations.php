@@ -278,6 +278,8 @@ function erp_api_allocations_write($row, $lines, $created_by)
         return $refuse($error, 'id');
     }
 
+    erp_event_receipt_allocated((int) $row['id']);
+
     return array('error' => '', 'field' => '');
 }
 
@@ -434,6 +436,8 @@ function erp_api_receipts_unallocate($params)
     if (empty($removed['success'])) {
         api_fail_validation((string) $removed['error'], 'invoice_id');
     }
+
+    erp_event_receipt_allocated((int) $row['id']);
 
     erp_api_log(lang(array(
         'string' => ((string) $row['doc_type'] === 'payment')

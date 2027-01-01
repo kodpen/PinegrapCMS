@@ -40,7 +40,7 @@ function test_workspace_mail_three_unsent_answer_wiring()
 	pg_assert_contains('ws_mail_answer_not_left($item', pg_test_function_source('ws_mail_send_outcome'), 'the queue gave up');
 	pg_assert_contains('ws_mail_answer_leaves($item', pg_test_function_source('ws_mail_resend'), 'Send again');
 	pg_assert_contains("send_state <> 'failed'", pg_test_function_source('ws_mail_undo_conversation'), 'another mail that did not leave is no answer either');
-	pg_assert_contains("send_state <> 'failed'", pg_test_function_source('ws_mail_items_map'), 'nor its writer the one who answered');
+	pg_assert_contains("(\$mail['send_state'] ?? '') !== 'failed'", pg_test_function_source('ws_mail_items_map'), 'nor its writer the one who answered');
 }
 
 // ── The time an answer leaves ────────────────────────────────────────────

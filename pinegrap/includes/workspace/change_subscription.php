@@ -232,7 +232,12 @@ function ws_subscription_warning($row, $values)
             $plan = ws_subscription_change_plan($row, $values)['plan'];
             $goods = $plan['quantity'] . ' × ' . pg_product_store_name($plan['product']['short_description'], $plan['product']['name']);
 
-            return implode(' ', pg_subscription_change_shop_words($plan['row'], $plan['effect'], $goods)) . ' ' . pg_subscription_change_shop_mail_text($plan['effect']['from'] > 0);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+
+            return implode(' ', array_filter(array_merge(pg_subscription_change_shop_words($plan['row'], $plan['effect'], $goods), array(
+                pg_subscription_change_ends_text($plan['row'], (int) $plan['product']['id']),
+                pg_subscription_change_shop_mail_text($plan['effect']['from'] > 0),
+            )), 'strlen'));
 
         case 'skip':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');

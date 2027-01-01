@@ -10,7 +10,7 @@ module: store_credit_refunds
 
 ## How is the part found?
 - `pg_credit_refund_sent_part()`: the payments out, less the refunds the order counts as money (`refunded_amount` less its `credit` and `return_credit` rows), at most the payment money owed. A payment that only records a refund made before takes nothing off.
-- ERP off: nothing.
+- ERP off: what it recorded before still counts (`order-cancel-erp-paid-back.md`). The cancel's plan reads the same part.
 
 ## What is written?
 - `refunded_amount` grows by the payment money in full; an `order_refunds` row `refund` holds the part of the till, `credit` and `return_gift_card` the rest (`store-credit-refunds.md`).

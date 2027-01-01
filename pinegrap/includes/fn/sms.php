@@ -2327,6 +2327,13 @@ function pg_sms_queue_run($seconds = 15, $marketing = true)
 
         if ($outcome['status'] === 'sent') {
             $result['sent']++;
+
+            // An automation flow's reminder of a left cart is a touch of it.
+            if (strpos((string) $row['reference'], 'flow:') === 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_flow.php');
+                pg_cart_recovery_flow_queue_sent((string) $row['reference'], 'sms', (int) $outcome['sent_at']);
+            }
+
             continue;
         }
 

@@ -7,6 +7,7 @@ description: What a cancellation does to the payment (pg_order_cancel_payment_pl
 - `pg_order_cancel_payment_plan($total, $refunded, $method, $has_txn, $cancel_driver, $auto_refund, $paid_at = null, $card_uncharged = false, $received = null)` (includes/fn/ecommerce.php, pure): `remaining` = `total - refunded_amount` (never below 0), `refunded`, and `action`:
   - `void`: auto refund on (or forced), a cancel driver, a `transaction_id`, nothing refunded yet;
   - `manual`: money left, a method took it and it arrived, no void → `manual_required` and the `REFUND ACTION REQUIRED … Amount:` line with the remaining amount, in the order's charged currency (`pg_order_money()`; before PR #17079 the base symbol);
+  - money a till paid back counts as refunded (`order-cancel-erp-paid-back.md`);
   - `none`: nothing left (refunded in full, free order), no method, or the payment never arrived and no receipt is known (`order-cancel-deposit-owed.md`): `Offline Payment` or a pending method (`pg_order_pending_payment_methods()`) with `paid_at = 0`, or a card nobody charged (`card-to-be-charged.md`; the cancel window then says so in one line).
 - `paid_at` null (schema without the column) counts as arrived: the same rule as `pg_order_cancel_refund_owed()`, so the flag and the owed figure agree.
 - `process_order_cancellation()` reads `refunded_amount` and `paid_at` (guarded by `pg_schema_has()`) and acts on it; the cancel window of view_order.php asks it with the auto refund on, since that window forces the void, and words its note by `action` (no refund sentence for `none`).

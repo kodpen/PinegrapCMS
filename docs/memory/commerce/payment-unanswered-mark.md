@@ -6,6 +6,7 @@ module: payment_unanswered, payment_unanswered_panel
 
 ## What is the mark?
 - `orders.transaction_id` of an incomplete order holds `unanswered-<way>-<unix time>`, Express with its token before the time. `submit_order.php` writes it once, before the ways part and before the charge leaves (`pg_payment_unanswered_begin()`), with a conditional update: an order changed meanwhile starts no charge.
+- With the mark `orders.total` gets what the charge takes (`pg_payment_unanswered_amount()`, #24040). A refusal puts back what stood there; staff who take the mark off leave 0.
 - Before PR #23943 (2026.4.10 too): a charge whose answer was lost left nothing on the order, "Please try again" was shown, and the second try took the money again.
 
 ## When does it go?
@@ -19,6 +20,7 @@ module: payment_unanswered, payment_unanswered_panel
 ## What can the buyer do meanwhile?
 - That cart takes no new payment, by any method; a PayPal Express return opened again stops at its start with the same sentence. The visit that paid keeps the cart; another visit lets go of it and starts a new one.
 - Signed in to the order's account elsewhere, the buyer reads that sentence too, five minutes after the charge was sent. Anybody else, with the cart's cookie or its link, reads that the store is checking a payment made for the cart and to ask it before ordering again if they paid (architect, 2026-12-31: never who, how much or how). Within the five minutes both read that the payment is open.
+- When an order is left, its five minutes included: `pg_order_under_payment_left()`. Over the storefront API: `../api/api-storefront-cart-unanswered-payment.md`.
 - No abandoned-cart reminder goes out for it (`pg_abandoned_order_lines_sql()`).
 
 ## Who takes it off by hand?
@@ -28,9 +30,4 @@ module: payment_unanswered, payment_unanswered_panel
 ## Where is it not shown?
 - `pg_payment_unanswered_shown()` empties it wherever a transaction number is printed: View Order, its print, the export, the API, the buyer's order page and invoice. A new screen that prints `transaction_id` calls it.
 
-## What of the six frozen gateways?
-- Two lines each in `submit_order.php`: `pg_payment_unanswered_no_answer()` where no answer came, `pg_payment_unanswered_refused()` before the error is told. Nothing else changes (`payment-driver-layer-decisions.md`).
-- Payflow Pro over COM or `pfpro` has no cURL number: no answer there always counts as unclear.
-- Recurring profiles asked for after the order is placed are outside the mark.
-
-Tests: `tests/payment_unanswered_charge_test.php`. Related: commerce/payment-lost-answers.md, commerce/payment-unclear-alert.md, commerce/stock-holds.md
+Tests: `tests/payment_unanswered_charge_test.php`. Related: commerce/payment-unanswered-mark-gateways.md, commerce/payment-lost-answers.md, commerce/payment-unclear-alert.md, commerce/stock-holds.md

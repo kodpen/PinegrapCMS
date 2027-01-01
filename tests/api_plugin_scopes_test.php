@@ -260,16 +260,21 @@ function test_api_plugin_scopes_order_cancel_asks_the_gate()
 // A cancel is refused to a closed caller only when it would void the payment.
 function test_api_plugin_scopes_order_cancel_refund_is_closed()
 {
-	$paid = array('total' => 10000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'tx-1', 'paid_at' => null);
-	$unpaid = array('total' => 10000, 'refunded_amount' => 0, 'payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0);
-	$refunded = array('total' => 10000, 'refunded_amount' => 10000, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'tx-1', 'paid_at' => null);
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php';
+	$card = function ($refunded, $auto_refund, $driver) {
+		return pg_order_cancel_payment_plan(10000, $refunded, 'Credit/Debit Card', 'tx-1', $driver, $auto_refund) + array('asks' => false);
+	};
+	$paid = $card(0, true, 'iyzipay');
+	$unpaid = pg_order_cancel_payment_plan(10000, 0, 'Offline Payment', '', 'iyzipay', true, 0);
 
-	pg_assert_true(api_orders_cancel_money_refused(true, $paid, true, 'iyzipay'), 'a paid order with auto refund on is refused to a sign-in connection');
-	pg_assert_false(api_orders_cancel_money_refused(true, $paid, false, 'iyzipay'), 'the same order with auto refund off passes');
-	pg_assert_false(api_orders_cancel_money_refused(true, $unpaid, true, 'iyzipay'), 'an unpaid order passes');
-	pg_assert_false(api_orders_cancel_money_refused(true, $paid, true, ''), 'a payment no driver can void passes');
-	pg_assert_false(api_orders_cancel_money_refused(true, $refunded, true, 'iyzipay'), 'an order refunded in full passes');
-	pg_assert_false(api_orders_cancel_money_refused(false, $paid, true, 'iyzipay'), 'an application key or a team devices session keeps the refunding cancel');
+	pg_assert_true(api_orders_cancel_money_refused(true, $paid), 'a paid order with auto refund on is refused to a sign-in connection');
+	pg_assert_false(api_orders_cancel_money_refused(true, $card(0, false, 'iyzipay')), 'the same order with auto refund off passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $unpaid), 'an unpaid order passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $card(0, true, '')), 'a payment no driver can void passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $card(10000, true, 'iyzipay')), 'an order refunded in full passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, pg_order_cancel_plan_paid_back($paid, 4000)), 'a payment a till paid a part of back is not voided: passes');
+	pg_assert_true(api_orders_cancel_money_refused(true, array('action' => 'manual', 'asks' => true) + $paid), 'one that is voided once somebody confirms is refused');
+	pg_assert_false(api_orders_cancel_money_refused(false, $paid), 'an application key or a team devices session keeps the refunding cancel');
 }
 
 // Who the till path is closed to: what the money tools are closed to.

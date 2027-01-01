@@ -217,7 +217,7 @@ function test_api_subscription_address_routes()
 	$source = subscription_address_shop_test_source('api_customers_subscriptions_address');
 	$places = array();
 
-	foreach (array('api_customer_subscription_row_or_fail(', 'pg_subscription_address_check(', 'pg_subscription_address_preview(', 'api_dry_run_stop(', 'pg_subscription_address_set(', 'pg_subscription_address_set_change(') as $step) {
+	foreach (array('api_customer_subscription_to_change_or_fail(', 'pg_subscription_address_check(', 'pg_subscription_address_preview(', 'api_dry_run_stop(', 'pg_subscription_address_set(', 'pg_subscription_address_set_change(') as $step) {
 		$places[] = strpos($source, $step);
 	}
 
@@ -225,6 +225,7 @@ function test_api_subscription_address_routes()
 	sort($sorted);
 	pg_assert_false(in_array(false, $places, true));
 	pg_assert_same($sorted, $places, 'the row rule, every check, the amount, the rehearsal stop, the write, what was told');
+	pg_assert_contains('api_customer_subscription_row_or_fail(', subscription_address_shop_test_source('api_customer_subscription_to_change_or_fail'));
 	pg_assert_contains('api_customer_reachable_or_fail(', subscription_address_shop_test_source('api_customer_subscription_row_or_fail'));
 }
 

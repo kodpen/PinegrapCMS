@@ -78,7 +78,15 @@ function api_storefront_cart_schema() {
 			'shipping'      => 'integer',
 			'total'         => 'integer'
 		),
-		'messages' => array(array('type' => 'string', 'code' => 'string', 'message' => 'string', 'path' => 'string?'))
+		'messages' => array(array('type' => 'string', 'code' => 'string', 'message' => 'string', 'path' => 'string?')),
+		'waiting_payments' => array(array(
+			'message'      => 'string',
+			'sent_at'      => 'datetime',
+			'sent_at_unix' => 'integer',
+			'amount'       => 'integer?',
+			'currency'     => 'string',
+			'lines'        => array(array('name' => 'string', 'quantity' => 'integer'))
+		))
 	);
 
 }
@@ -222,7 +230,8 @@ function api_storefront_cart_answer($order_id, $messages = array(), $status = 20
 
 	$told = api_storefront_cart_refresh($order_id);
 
-	api_ok($more + api_storefront_cart_present($order_id, array_merge($messages, $told)), $status);
+	api_ok($more + api_storefront_cart_present($order_id, array_merge($messages, $told))
+		+ array('waiting_payments' => api_storefront_cart_waiting_payments(pg_buyer()['id'])), $status);
 
 }
 
@@ -283,9 +292,10 @@ function api_storefront_cart_create($params) {
 
 	}
 
-	$shopper = (trim((string)api_header('Pinegrap-Cart-Token')) !== '') ? api_storefront_cart_open() : api_storefront_shopper();
+	$shopper = api_storefront_shopper();
+	$named = trim((string)api_header('Pinegrap-Cart-Token')) !== '';
 
-	if (($shopper['kind'] === 'customer') && ($shopper['order_id'] === 0)) {
+	if (!api_storefront_cart_starts_beside($shopper) && ($named || ($shopper['kind'] === 'customer'))) {
 
 		$shopper = api_storefront_cart_open(false);
 

@@ -1144,7 +1144,16 @@ function pg_subscription_renewal_io()
             log_activity($message, 'UNKNOWN');
         },
         'event' => function ($id, $kind, $order_id, $amount, $detail, $remote_event_id = '') {
-            return pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+            $event_id = pg_subscription_event_write($id, $kind, $order_id, $amount, $remote_event_id, $detail);
+
+            // The last write of every road a charge is paid on. Only now do
+            // the orders tell which product was left.
+            if (($kind === 'renewed') && ($event_id > 0)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_change.php');
+                pg_subscription_folder_access_changed($id, $order_id);
+            }
+
+            return $event_id;
         },
         'mail' => 'pg_subscription_mail_send',
         'paid_count' => function ($id) {
@@ -1567,6 +1576,10 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     if ($figures === null) {
         return 0;
     }
+
+    // The first order's contact may have been deleted since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_contact_gone.php');
+    $order['contact_id'] = pg_order_contact_there((int) $order['id']);
 
     // Without tax only while the buyer's VAT id or exemption holds for this amount.
     $order = pg_subscription_renewal_tax_order($order, $first['vat'] ?? null, $item['today']['rate'] ?? null, pg_subscription_renewal_line_rate($item, $figures));

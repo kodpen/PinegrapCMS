@@ -2081,7 +2081,7 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
 
     // Bodies: still auto-generated → regenerate for the new field list. A
     // field no longer drawn may have left the list at an earlier save, while
-    // its row stays for its answers.
+    // its row stays for its answers; one drawn again was still out of it.
     $was = array_map(function ($f) {
         return array('optional' => !empty($f['gone'])) + $f;
     }, (array)$old_fields);
@@ -2232,6 +2232,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 
     // What is on the page's form right now, so we can tell an update from an
     // insert and find what the operator removed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
@@ -2239,7 +2240,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
-        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']), 'id' => (int)$row['id']);
+        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']), 'id' => (int)$row['id'], 'off' => pg_form_answers_marked($row));
     }
     $add_only    = !empty($settings['__add_only']);
     $names_there = array();
@@ -2395,14 +2396,13 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     // An information or signature row has no control a designed form could
     // carry: a classic layout drawn beside the widget still prints it, and a
     // signature's evidence is never deleted from here.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
     $gone    = pg_form_answers_dropped($existing, array_keys($kept));
     if ($add_only) {
         $result['eased'] = pg_cf_ease_undrawn_fields($page_id, $gone);
         // A mail body still the generated list names the new fields too;
         // written later, it would pass for one the operator wrote.
         if ($result['created'] > 0) {
-            foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
+            foreach ($old_list as $i => $row) $old_list[$i]['gone'] = $row['off'] || !isset($kept[$row['id']]);
             pg_cf_write_form_settings($page_id, array(), $old_list, $written_list);
         }
         return $result;
@@ -2436,7 +2436,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     // records.
     $was_pretty = check_if_pretty_urls_are_enabled($page_id) == true;
 
-    foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
+    foreach ($old_list as $i => $row) $old_list[$i]['gone'] = $row['off'] || !isset($kept[$row['id']]);
     $lists = pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
 
     // Fields taken out of the translation, or no text fields any more. After

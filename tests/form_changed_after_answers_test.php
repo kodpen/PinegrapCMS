@@ -35,6 +35,8 @@ function test_field_added_later_is_unanswered()
 
 	pg_assert_same(array(2, 7), pg_submitted_form_unanswered_ids($fields, array('1')), 'the fields the submission has no row for');
 	pg_assert_same(array(), pg_submitted_form_unanswered_ids($fields, array(1, 2, '7')), 'none when all were answered');
+	$staff = array(array('id' => 8, 'type' => 'text box', 'office_use_only' => '1'), array('id' => 9, 'type' => 'text box', 'office_use_only' => '1'));
+	pg_assert_same(array(9), pg_submitted_form_unanswered_ids($staff, array(), array(9 => true)), 'nor does a staff field of another form of the page start with its default');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains('pg_submitted_form_unanswered_ids(', $screen, 'Edit Submitted Form empties them');

@@ -87,7 +87,7 @@ function pg_cart_recovery_mark(array $seen, $name, $returned, $recovered, $total
  * mail would be a message of its own with one send.
  *
  * @param array $row touch row; campaign_profile_id from pg_cart_recovery_touch_rows()
- * @return array array(source_type, source_id): campaign, profile, template or popup
+ * @return array array(source_type, source_id): campaign, profile, template, popup or flow
  */
 function pg_cart_recovery_message_source(array $row)
 {
@@ -166,7 +166,8 @@ function pg_cart_recovery_figures(array $touches, $from, $to, $untouched)
         foreach ($rows as $row) {
             $channel = (string) $row['channel'];
             list($source_type, $source_id) = pg_cart_recovery_message_source($row);
-            $key = $source_type . ':' . $source_id;
+            // A flow writes by more than one channel, and a row names one.
+            $key = $source_type . ':' . $source_id . (($source_type === 'flow') ? ':' . $channel : '');
             $returned = ((int) $row['clicked_at'] > 0) || ((int) $row['restored_at'] > 0);
             $recovered = ((int) $row['recovered'] === 1);
             $total = $recovered ? (int) $row['completed_total'] : 0;
@@ -430,8 +431,9 @@ function pg_cart_recovery_touch_rows($from, $to, $now)
 
 /**
  * A readable name for each message: a campaign profile's name, an e-mail
- * campaign's subject, else the kind and its number. Messages whose source is
- * gone keep the number.
+ * campaign's subject, an automation flow's name, else the kind and its
+ * number. Messages whose source is gone, a deleted flow among them, keep the
+ * number.
  *
  * @param array $messages pg_cart_recovery_figures()['messages']
  * @return array the same, each with 'label'
@@ -456,6 +458,26 @@ function pg_cart_recovery_message_labels(array $messages)
     }
 
     $names = array();
+    $flow_names = array();
+    $flow_ids = array();
+
+    foreach ($messages as $message) {
+        if (($message['source_type'] === 'flow') && ($message['source_id'] > 0)) {
+            $flow_ids[(int) $message['source_id']] = (string) (int) $message['source_id'];
+        }
+    }
+
+    if ($flow_ids && pg_schema_has('ws_flows')) {
+        $result = db_q(
+            "SELECT id, name FROM ws_flows WHERE (status <> 'binned') AND id IN (" . implode(',', array_fill(0, count($flow_ids), '?')) . ")",
+            array_values($flow_ids));
+
+        if ($result) {
+            while ($row = mysqli_fetch_assoc($result)) {
+                $flow_names[(int) $row['id']] = (string) $row['name'];
+            }
+        }
+    }
 
     if ($profile_ids) {
         $result = db_q(
@@ -488,6 +510,8 @@ function pg_cart_recovery_message_labels(array $messages)
             $messages[$key]['label'] = $names[$id];
         } elseif (($message['source_type'] === 'campaign') && isset($subjects[$id]) && (trim($subjects[$id]) !== '')) {
             $messages[$key]['label'] = $subjects[$id];
+        } elseif (($message['source_type'] === 'flow') && isset($flow_names[$id]) && (trim($flow_names[$id]) !== '')) {
+            $messages[$key]['label'] = $flow_names[$id];
         } else {
             $messages[$key]['label'] = pg_cart_recovery_source_label($message['source_type'], $id);
         }
@@ -510,6 +534,7 @@ function pg_cart_recovery_source_label($source_type, $source_id)
         'profile'  => lang('Campaign Profile'),
         'template' => lang('Message template'),
         'popup'    => lang('Pop-up'),
+        'flow'     => lang('Automation flow'),
     );
 
     $kind = isset($kinds[$source_type]) ? $kinds[$source_type] : lang('Message');
