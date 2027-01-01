@@ -8,7 +8,7 @@ description: Bug hunt as somebody who cannot tell colours apart or uses a Window
 - A probe found most of it: load the page in the ordinary look, switch with `page.emulateMedia({forcedColors: 'active'})`, then list every chosen part whose computed colours, borders, outlines and weights equal those of a sibling that is not chosen, and every floating box whose background is now transparent.
 
 ## Which screens were walked?
-- Contrast theme, 1,440 px: about 70 panel and Workspace screens with the probe, some 35 by eye; the dark one on about 30. At 390 px six. Site: home, shop, product with colour choices, cart, checkout, booking, calendars, forms with errors, cookie notice, sign-in, the classic starter.
+- Contrast theme, 1,440 px: about 70 panel and Workspace screens with the probe, some 35 by eye; the dark one on about 30. At 390 px five. Site: home, shop, product with colour choices, cart, checkout, booking, calendars, forms with errors, cookie notice, sign-in, the classic starter.
 - Colour blindness: dashboard, Visitors, orders, products, bookings, ERP Dashboard, Cash Flow, Customers Report, Performance Log, channel, Planning Board, Work Calendar, Data.
 
 ## What was fixed (#24238)?
