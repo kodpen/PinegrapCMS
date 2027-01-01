@@ -6,7 +6,7 @@ module: look_examples, privacy_request_form
 
 ## Which ids does every panel page already have?
 - `content` (the page's `<main>`), `header` (the top bar) and `footer` (the foot every screen prints). A field never takes one of them as its `id`; its `name` may be the same word.
-- Symptom: on the auto dialog form the label "What does it show?" named `content`, which the browser gave to `<main>`, so the label led to no field. Seen only with a visual design on the site, when the form asks that question.
+- Symptom (#24220): on Create and Edit Auto Dialog the select "What does it show?" had `id="content"`. `getElementById("content")` gave its script `<main>`, whose value is undefined: with "A designed pop-up" chosen the shared components never appeared and the URL stayed required, so the dialog could not be saved; editing the width of one that shows a component hid the component's row. The label led to no field. Seen only with a visual design on the site, when the form asks that question.
 - Now: `dialog_content` (`name="content"`) in `includes/templates/edit_auto_dialog.php`, `template_footer` (`name="footer"`) in `whatsapp_template.php` and `assets/js/whatsapp_template.js`.
 
 ## What when a block is drawn twice on one page?
