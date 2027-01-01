@@ -57,7 +57,8 @@ function erp_order_flow_money_currency($row) { return $row['currency']; }
 function erp_fx_day_rate($code, $date, $currency, $rate) { return $rate; }
 function erp_fx_money_sum($rows, $code, $rate_of, $rate) { return array('amount' => array_sum(array_column($rows, 'amount')), 'slack' => 0); }
 function erp_order_money_own_rows($invoice, $order_id) { return $GLOBALS['rows']; }
-function erp_invoice_order_share($invoice, $order_id) { return null; }
+function erp_invoice_order_share($invoice, $order_id) { return (count(erp_invoice_orders($invoice)) > 1) ? array('total' => (int) $invoice['grand_total'] - 1000, 'returned' => erp_invoice_returned_total($invoice['id'])) : null; }
+function erp_order_flow_own_returns($returns, $order_id) { return $returns; }
 function erp_invoice_orders($invoice) { return array_unique(array_map('intval', array_column(db_items("SELECT order_id FROM erp_invoice_items WHERE invoice_id = " . (int) $invoice['id']), 'order_id'))); }
 function erp_unsettle_gift_card($invoice_id, $by) { $GLOBALS['did'][] = 'gift card of ' . $invoice_id; return true; }
 function pg_erp_settlements_sql($where) { return '(SELECT * FROM settlements e WHERE ' . $where . ')'; }
@@ -129,6 +130,13 @@ foreach (array(
 	$before = erp_invoice_of_order(7);
 	$freed = erp_order_returned_invoice_free(7);
 	$out['free'][$name] = array((int) $before, $freed, (int) erp_invoice_of_order(7), count(erp_order_invoices_let_go(7)));
+}
+
+// An invoice of 50.00 on which 40.00 are this order's: what a restore says.
+foreach (array('own' => array(5000, 5000, array()), 'a part' => array(5000, 1500, array(8)), 'all of it' => array(5000, 4000, array(8)), 'nothing back' => array(5000, null, array(8))) as $name => $story) {
+	shop(10, array(10 => array($story[0], $story[1])), $story[2]);
+	$share = erp_order_returned_share(7);
+	$out['share'][$name] = ($share === null) ? null : array($share['invoice'], array_column($share['returns'], 'full_number'));
 }
 
 // The new invoice beside the one the order let go of.

@@ -2442,6 +2442,7 @@
     "Its pages, shared components, e-mail designs, scripts and stylesheets are read once.": "Sayfaları, ortak bileşenleri, e-posta tasarımları, betikleri ve stil dosyaları bir kez okunur.",
     "Its parent is not a flex container; the {var} rows are hidden.": "Üst öğesi flex kapsayıcı değil; {var} satırları gizli.",
     "Its parent product ({var:1}) is not in the file.": "Üst ürünü ({var:1}) dosyada yok.",
+    "Its part of invoice {var:1}, which also stands for other orders, was returned in full: {var:2}. Cancel the return invoice so that the invoice counts this order again.": "Başka siparişlerin de yer aldığı {var:1} numaralı faturadaki payı tamamen iade edildi: {var:2}. Faturanın bu siparişi yeniden sayması için iade faturasını iptal edin.",
     "Its parts are bought": "Parçaları satın alınır",
     "Its parts look different.": "Parçaları farklı görünüyor.",
     "Its payment was made or is on its way, so its order stays. Please contact us about it.": "Ödemesi yapılmış veya yolda, bu yüzden siparişi kalıyor. Lütfen bu konuda bizimle iletişime geçin.",
