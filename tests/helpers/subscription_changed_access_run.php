@@ -59,6 +59,7 @@ function pg_subscription_line_ready() { return true; }
 function pg_subscription_mail_send() {}
 function pg_subscription_renewal_ask_io() { return array(); }
 function pg_subscription_card_move_io() { return array(); }
+function h($text) { return htmlspecialchars((string) $text); }
 function prepare_form_data_for_output($day) { return $day; }
 function mysqli_affected_rows($con) { return db::$changed; }
 
@@ -97,7 +98,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_io'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
 	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_changed', 'pg_subscription_folder_access_closing'),
-	'includes/fn/subscription_folder_access_skip.php' => array('pg_subscription_folder_access_skip_written', 'pg_subscription_folder_access_skip_until', 'pg_subscription_folder_access_skip_paid'),
+	'includes/fn/subscription_folder_access_skip.php' => array('pg_subscription_folder_access_skip_written', 'pg_subscription_folder_access_skip_until', 'pg_subscription_folder_access_skip_paid', 'pg_subscription_folder_access_skip_told'),
 	'includes/fn/subscription_skip.php' => array('pg_subscription_skip_last_sql'),
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_customer_io'),
 	'includes/fn/subscription_skip_ends.php' => array('pg_subscription_change_ends_text', 'pg_subscription_change_ends_all_text'),
@@ -633,6 +634,25 @@ foreach (array('no_order' => 1, 'no_order_changed' => 2) as $story => $product) 
 	$skips[$story] = open();
 }
 
+// What the customer reads on the closed folder, and nobody else.
+$told = function ($user = 7, array $folders = array(20, 1)) {
+	$until = (string) db_value('SELECT MAX(expiration_date) FROM aclfolder WHERE aclfolder_rights = 1');
+
+	return str_replace(array(date('Y-m-d', strtotime('-1 day 12:00')), date('Y-m-d', strtotime('20 days 12:00'))), array('YESTERDAY', 'NEXT'),
+		pg_subscription_folder_access_skip_told($folders, $user, $until));
+};
+shop();
+skip(10);
+$skips['told'][] = $told();
+pass(11);
+db_q('UPDATE subscriptions SET next_charge_at = ?', array(strtotime('20 days 12:00')));
+$skips['told'][] = $told();
+$skips['told'][] = $told(8);
+$skips['told'][] = $told(7, array(30));
+db_q("UPDATE subscriptions SET status = 'paused'");
+$skips['told'][] = $told();
+change(2);
+$skips['told'][] = $told();
 $out['skips'] = $skips;
 
 echo '@@RESULT@@' . json_encode($out);

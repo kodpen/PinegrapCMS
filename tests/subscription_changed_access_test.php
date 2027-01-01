@@ -226,6 +226,16 @@ function test_subscription_skipped_access_ends_with_the_paid_period()
 		'failed'          => array(array(20 => -1), array(20 => '')),
 		'no_order'        => array(20 => ''),
 		'no_order_changed' => array(20 => -1),
+		// Before the day; after it; another customer; another folder; paused;
+		// changed to a product that will not open it.
+		'told'            => array(
+			'',
+			'Your access to this page ended on YESTERDAY, as a delivery of your subscription was skipped. It opens again with the next payment, on NEXT.',
+			'',
+			'',
+			'Your access to this page ended on YESTERDAY, as a delivery of your subscription was skipped. It opens again with the next payment.',
+			'',
+		),
 	)));
 }
 

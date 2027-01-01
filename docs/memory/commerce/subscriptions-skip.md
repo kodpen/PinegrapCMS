@@ -8,6 +8,7 @@ module: subscription_skip
 - `next_charge_at` moves to the next date of the subscription's own series (`pg_subscription_price_series_after()`), so the billing day stays: 28 February left out of a series from 31 January is charged on 31 March. An event `skipped` is written; no order, no charge, no invoice for the period left out.
 - A number of payments stays and its end moves by one period: the count reads the `renewed` events alone.
 - A price change told for the date left out stays told and is charged at the first charge after it, with no second notice.
+- A folder without days closes: `subscription-skipped-month-closes.md`.
 - Access or a membership that ends before the later charge is named in the question and beside the new date, with no mail: `subscriptions-skip-ends-access.md`.
 - An amount told for a day stays with that day and does not move with the charge, so the question before a skip and its take back names the new day and what it takes (`pg_subscription_skip_amount_text()`).
 - A skip sends no mail, as pause and resume. The new date stands on the screens.
@@ -34,4 +35,4 @@ module: subscription_skip
 
 Tests: `tests/subscription_skip_test.php`.
 
-Related: docs/memory/commerce/subscriptions-skip-then-cancel.md, docs/memory/commerce/subscriptions-account.md, docs/memory/commerce/subscriptions-resume-charge-date.md, docs/memory/commerce/subscriptions-move-lock.md, docs/memory/commerce/subscriptions-price-notice.md
+Related: docs/memory/commerce/subscriptions-account.md, docs/memory/commerce/subscriptions-resume-charge-date.md, docs/memory/commerce/subscriptions-move-lock.md, docs/memory/commerce/subscriptions-price-notice.md
