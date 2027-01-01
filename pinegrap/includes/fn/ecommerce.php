@@ -17743,6 +17743,8 @@ function pg_erp_member_account()
         return $account;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (is_array($row)) {

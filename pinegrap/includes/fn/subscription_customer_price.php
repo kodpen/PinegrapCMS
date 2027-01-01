@@ -60,6 +60,8 @@ function pg_subscription_agreed_price($contact_id, $product_id, $base_minor)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $account = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (!$account || ((string) $account['status'] !== 'active') || !in_array((string) $account['kind'], array('customer', 'both'), true)) {

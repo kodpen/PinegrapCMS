@@ -137,6 +137,8 @@ function pg_contact_merge_conflicts($contact_ids)
         }
 
         if ($table === 'erp_accounts') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
             $holding = array_unique(array_values(pg_contact_account_held($contact_ids, true)));
 
             if (count($holding) > 1) {
@@ -313,6 +315,8 @@ function pg_contact_merge_refused(array $contacts)
  */
 function pg_contact_merge_undecided(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     return pg_schema_has('erp_accounts')
         ? array_keys(array_diff_key(pg_contact_account_held($contact_ids), pg_contact_account_held($contact_ids, true))) : array();
 }
@@ -1461,6 +1465,8 @@ function pg_contact_delete_refusals(array $ids)
     if (!$list) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $in = implode(',', array_unique($list));
     $users = db_items("SELECT user_contact AS contact_id, user_username AS username FROM user WHERE user_contact IN (" . $in . ")");
