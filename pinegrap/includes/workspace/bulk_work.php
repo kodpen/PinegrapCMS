@@ -1168,7 +1168,8 @@ function ws_bulk_work_waits($viewer, $change, $spec, $state)
  * Closes a card set aside after some of its rows were applied: the others are
  * left out. False when none was.
  *
- * @return bool false when no row of it was applied
+ * @return bool|null false when no row of it was applied, null when the card
+ *                   was decided, or a row of it applied, since it was read
  */
 function ws_bulk_work_close($viewer, $change)
 {
@@ -1196,9 +1197,11 @@ function ws_bulk_work_close($viewer, $change)
     db_q("UPDATE ws_ai_changes SET status = 'applying', snapshot = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending' AND snapshot = ?",
         array($kept, (int) $viewer['id'], time(), (int) $change['id'], (string) $change['snapshot']));
 
-    if (mysqli_affected_rows(db::$con) === 1) {
-        ws_bulk_step((int) $change['id']);
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return null;
     }
+
+    ws_bulk_step((int) $change['id']);
 
     return true;
 }
