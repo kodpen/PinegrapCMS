@@ -288,8 +288,8 @@ function ws_mail_api_routes()
             'handler'     => 'ws_api_mail_blocks_list',
             'returns'     => array('list' => 'WorkspaceMailBlock'),
             'summary'     => 'List the blocked senders',
-            'description' => 'The blocked senders as "Blocked senders" on the Mailboxes card (Site Settings › E-mail › Mailboxes) lists them, newest first, at most ' . WS_MAIL_BLOCK_LIST_MAX . ': an address, or a domain with its subdomains, for one mailbox (box_id) or for every mailbox (box_id null). A blocked sender\'s next mails open no conversation and tell nobody; they are kept ' . WS_MAIL_BLOCK_DAYS . ' days under Blocked e-mail. Only with the Workspace settings right, as the card (403 otherwise). 503 before the database is updated.',
-            'params'      => array(),
+            'description' => 'The blocked senders as "Blocked senders" on the Mailboxes card (Site Settings › E-mail › Mailboxes) lists them, newest first, ' . WS_MAIL_BLOCK_LIST_MAX . ' a page: an address, or a domain with its subdomains, for one mailbox (box_id) or for every mailbox (box_id null). A blocked sender\'s next mails open no conversation and tell nobody; they are kept ' . WS_MAIL_BLOCK_DAYS . ' days under Blocked e-mail. Only with the Workspace settings right, as the card (403 otherwise). 503 before the database is updated.',
+            'params'      => array(array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')),
         ),
 
         array(
@@ -2119,9 +2119,11 @@ function ws_api_mail_blocks_list($params)
         api_fail(403, 'forbidden', lang('You do not have access to Workspace settings.'));
     }
 
-    $blocks = array_map('ws_api_mail_block_present', ws_mail_blocks_list());
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $rows = ws_mail_blocks_list(api_list_after_sql($params, true, 'k.id'), WS_MAIL_BLOCK_LIST_MAX + 1);
+    $next = api_list_page_next($rows, WS_MAIL_BLOCK_LIST_MAX, true);
 
-    api_ok_list($blocks, count($blocks));
+    api_ok_list(array_map('ws_api_mail_block_present', $rows), count($rows), $next);
 }
 
 function ws_api_mail_blocks_create($params)

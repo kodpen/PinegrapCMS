@@ -661,14 +661,20 @@ function api_auth_devices_list($params) {
 
 	$device = api_current_device();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
+	$last_seen = 'GREATEST(api_devices.last_used_timestamp, api_devices.created_timestamp)';
+
 	$rows = api_devices_ready()
-		? api_rows("SELECT api_devices.*, api_apps.name AS app_name
+		? api_rows("SELECT api_devices.*, api_apps.name AS app_name, " . $last_seen . " AS listed_at
 			FROM api_devices
 			LEFT JOIN api_apps ON api_apps.id = api_devices.app_id
-			WHERE api_devices.user_id = '" . (int)$app['owner']['id'] . "'
-			ORDER BY GREATEST(api_devices.last_used_timestamp, api_devices.created_timestamp) DESC, api_devices.id DESC
-			LIMIT 100")
+			WHERE api_devices.user_id = '" . (int)$app['owner']['id'] . "'" . api_list_after_sql($params, true, 'api_devices.id', $last_seen) . "
+			ORDER BY " . $last_seen . " DESC, api_devices.id DESC
+			LIMIT 101")
 		: array();
+
+	$next = api_list_page_next($rows, 100, true, 'id', 'listed_at');
 
 	$out = array();
 
@@ -678,7 +684,7 @@ function api_auth_devices_list($params) {
 
 	}
 
-	api_ok_list($out, 100);
+	api_ok_list($out, 100, $next);
 
 }
 

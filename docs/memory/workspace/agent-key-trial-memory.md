@@ -7,7 +7,7 @@ description: Channel memory written live on dev (2026-11-11) with an application
 - Owner (2026-11-11): "birde en son ajan kanalı belleğine yazma denemesi yap". dev.pinegrap.com, the key of application 13 (the architect's agent, channel 25), Basic auth, the routes of `includes/workspace/api_memory.php` (`channel-memory.md`). No call failed on the server.
 
 ## What did the list and the read give?
-- `GET /workspace/channels/25/memory`: 200, `{data: [], page: {limit: 0, has_more: false, next_cursor: null}}` while empty. Entries come without `text`; `page.limit` is the number of entries (the list is not paged); `?tag=` filters.
+- `GET /workspace/channels/25/memory`: 200, `{data: [], page: {limit: 0, has_more: false, next_cursor: null}}` while empty. Entries come without `text`; `page.limit` is the number of entries (500 a page since #24332); `?tag=` filters.
 - `GET /workspace/memory/{id}`: 200, the entry with `text`; 404 `not_found` after its delete.
 
 ## What did the writes do?

@@ -257,6 +257,6 @@ function test_workspace_personal_plans_reach_sql_own_only()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 	$sync = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
 
-	pg_assert_contains('$span[1], false, true)', $api, 'the API\'s list reads own plans only');
+	pg_assert_contains('$span[1], false, true, $cut)', $api, 'the API\'s list reads own plans only');
 	pg_assert_contains('$until_ts, false, true)', $sync, 'the calendar writer reads own plans only');
 }

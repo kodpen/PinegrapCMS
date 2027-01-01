@@ -3226,7 +3226,7 @@ function ws_ref_search_where($viewer, $type, $query)
  */
 function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut = false)
 {
-    $cut = ($type === 'all');
+    $cut = false;
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
@@ -3282,7 +3282,17 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
                 continue;
             }
 
-            foreach (ws_ref_search($viewer, $key, $query, 2) as $item) {
+            if (count($out) >= $limit) {
+                $cut = true;
+                break;
+            }
+
+            // One more than taken, to know whether the kind has others.
+            $more = false;
+            $kind = ws_ref_search($viewer, $key, $query, 3, null, $more);
+            $cut = $cut || $more;
+
+            foreach (array_slice($kind, 0, 2) as $item) {
                 $item['meta'] = pg_trim_letters($info['label'] . ' · ' . $item['meta'], ' ·');
 
                 if (isset($item['about'])) {
@@ -3291,11 +3301,9 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
 
                 $out[] = $item;
             }
-
-            if (count($out) >= $limit) {
-                break;
-            }
         }
+
+        $cut = $cut || (count($out) > $limit);
 
         return array_slice($out, 0, $limit);
     }

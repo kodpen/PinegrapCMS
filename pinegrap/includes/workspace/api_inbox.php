@@ -735,10 +735,11 @@ function ws_api_inbox_list($params)
 
         $changed = ws_api_inbox_changed($viewer, $since, (int) ($params['since_id'] ?? 0), $limit, $note_id);
 
+        // next_since_id goes on with this read, not a cursor.
         api_ok_list($changed['lines'], $limit, null, null, array(
             'reload'        => ws_api_inbox_reload($since, time(), WS_INBOX_DELETED_KEEP),
             'next_since_id' => $changed['next_since_id'],
-        ));
+        ), $changed['next_since_id'] > 0);
     }
 
     $before_id = 0;

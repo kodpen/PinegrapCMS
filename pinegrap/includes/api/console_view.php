@@ -153,7 +153,7 @@ function api_console_conventions($base_url) {
 		array(
 			'id'      => 'paging',
 			'title'   => lang('Paging'),
-			'text'    => lang('A listing answers data, the records of one page, and page: limit, has_more and next_cursor. Ask for the next page with cursor set to next_cursor, and stop when has_more is false and next_cursor is null. limit sets the rows per page within the range the listing declares. A cursor is opaque: send it back as it came.'),
+			'text'    => lang('A listing answers data, the records of one page, and page: limit, has_more and next_cursor. Ask for the next page with cursor set to next_cursor, and stop when next_cursor is null. has_more true with next_cursor null means the list was cut and has no next page: go on the way the listing describes, such as since_id, or narrow the filters. limit sets the rows per page within the range the listing declares. A cursor is opaque: send it back as it came.'),
 			'example' => '{"data": [...], "page": {"limit": 50, "has_more": true, "next_cursor": "..."}}'
 		),
 		array(

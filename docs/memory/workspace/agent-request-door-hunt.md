@@ -21,4 +21,4 @@ description: Bug hunt of the app agent's request door (agent-requests routes, in
 
 ## What was left as designed?
 - A request queued before its agent left the channel stays in the list: claim and brief answer 403, which tells the agent to close it with fail; else the day's expiry cancels it.
-- The list has no cursor: open is the oldest 50, all the newest 50, `has_more` false; the agent reads again after working through them.
+- The list is 50 a page, open oldest first, all newest first, with a cursor (#24332).

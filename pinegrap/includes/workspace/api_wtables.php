@@ -100,7 +100,7 @@ function ws_wtable_api_routes()
             'returns'     => 'WorkspaceTable',
             'status'      => 201,
             'summary'     => 'Make a workflow table',
-            'description' => 'Makes a new table of the owner of the application, with no columns yet: nobody else sees it until they share it. With channel_id it is the table of that channel instead, read and changed by the channel\'s people at once: a public or private channel the owner may write in (422 validation_failed channel_unwritable otherwise). A person or a channel keeps at most ' . $limits['tables'] . ' tables: one more is refused with 409 too_many_tables. A refused value answers 422 validation_failed naming the field.',
+            'description' => 'Makes a new table of the owner of the application, with no columns yet: nobody else sees it until they share it. For a table that comes with rows (a file, a note) use workspace.tables.import. With channel_id it is that channel\'s table, read and changed by its people at once: a public or private channel the owner may write in (422 validation_failed channel_unwritable otherwise). A person or a channel keeps at most ' . $limits['tables'] . ' tables: one more is refused with 409 too_many_tables. A refused value answers 422 validation_failed naming the field.',
             'details'     => 'channel_id: the application Claude works through may use it only where Claude may be asked. starter makes the table with the columns of a ready layout, as the "Table" window of the composer and the Data list offer them (' . implode(', ', array_keys(ws_wtable_starters())) . '); name and description left empty take the starter\'s, and samples adds its sample rows. card posts the table\'s card in its channel as the owner, as the window does: a channel table only (422 validation_failed channel_unwritable without a public or private channel_id), and a channel the owner may not post in answers 422 validation_failed message_refused. A card that could not be posted takes the new table back. card_message_id names the card\'s message.' . $errors,
             'params'      => array(array_merge($table_fields[0], array('description' => 'What the table is called. Required without starter; left empty with one, the starter\'s name.')), $table_fields[1],
                 array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The channel the table belongs to; 0 or left out for the owner\'s own table.'),
@@ -458,8 +458,8 @@ function ws_wtable_api_routes()
             'handler'     => 'ws_api_wtable_rows_deleted',
             'returns'     => array('list' => 'WorkspaceTableBinRow'),
             'summary'     => 'Deleted rows of a workflow table',
-            'description' => 'The rows of a table the owner may change that are in its bin, the latest deleted first: bin_id names the entry, id the row\'s id when it was deleted, deleted_by and deleted_at who and when, expires_at when it is deleted for good. A table shared with them at view is refused with 403.',
-            'params'      => array($id),
+            'description' => 'The rows of a table the owner may change that are in its bin, the latest deleted first, 200 a page: bin_id names the entry, id the row\'s id when it was deleted, deleted_by and deleted_at who and when, expires_at when it is deleted for good. A table shared with them at view is refused with 403.',
+            'params'      => array($id, array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')),
         ),
 
         array(
@@ -2308,9 +2308,11 @@ function ws_api_wtable_rows_deleted($params)
 {
     $viewer = ws_api_viewer();
     $table = ws_api_wtable_writable($viewer, $params['id']);
-    $rows = ws_wtable_bin_rows($viewer, $table);
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $rows = ws_wtable_bin_rows($viewer, $table, 201, api_list_after_sql($params, true, 'id', 'deleted_at'));
+    $next = api_list_page_next($rows, 200, true, 'bin_id', 'deleted_at');
 
-    api_ok_list(array_map('ws_api_wtable_bin_row_present', (array) $rows), count((array) $rows));
+    api_ok_list(array_map('ws_api_wtable_bin_row_present', $rows), count($rows), $next);
 }
 
 function ws_api_wtable_rows_restore($params)

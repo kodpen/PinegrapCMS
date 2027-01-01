@@ -67,10 +67,11 @@ function ws_agent_request_api_routes()
             'mcp'         => 'agent',
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for the calling agent',
-            'description' => 'A message that woke the agent in a channel (its handle, its wake rule) made one request for it; a task a person handed to the agent made one with task filled and no message. status open (the default) is what waits to be claimed, oldest first, leaving out a request whose message the writer is editing now; all is the latest 50 of every state.' . $only,
+            'description' => 'A message that woke the agent in a channel (its handle, its wake rule) made one request for it; a task a person handed to the agent made one with task filled and no message. status open (the default) is what waits to be claimed, oldest first, leaving out a request whose message the writer is editing now; all is every state, latest first; 50 a page.' . $only,
             'details'     => 'A request on a task gives the agent that task in the task block, as in the brief, without tasks:read, while the request is open, the person who asked sees the task and its channel allows the agent; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
+                array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same status.'),
             ),
         ),
         array(
@@ -787,13 +788,18 @@ function ws_api_agent_requests_list($params)
         ws_agent_waiting_turn(ws_agent_wait_value(ws_agent_request_value($agent)), false);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $after = api_list_after_sql($params, $status === 'all', 'id');
+
     if ($status === 'all') {
-        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' ORDER BY id DESC LIMIT 50");
+        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "'" . $after . " ORDER BY id DESC LIMIT 51");
     } else {
         // A request whose message is being edited waits out of the list.
         $where = ($status === 'open') ? "status IN ('queued', 'sent')" . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') : "status = '" . e($status) . "'";
-        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND " . $where . " ORDER BY id ASC LIMIT 50");
+        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND " . $where . $after . " ORDER BY id ASC LIMIT 51");
     }
+
+    $next = api_list_page_next($rows, 50, $status === 'all');
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
@@ -802,7 +808,8 @@ function ws_api_agent_requests_list($params)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
     $list = ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true);
 
-    api_ok_list(ws_agent_test_listed($viewer, $agent, $list, $status, 50), 50);
+    // The security test's requests follow the last page's.
+    api_ok_list(($next === null) ? ws_agent_test_listed($viewer, $agent, $list, $status, 50) : $list, 50, $next);
 }
 
 function ws_api_agent_request_claim($params)

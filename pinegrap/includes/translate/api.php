@@ -355,9 +355,10 @@ function translate_api_routes()
             'mcp'         => false,
             'returns'     => array('list' => 'TranslationJob'),
             'summary'     => 'The translation jobs waiting for Claude',
-            'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents only (and, to try it, an administrator\'s API Documentation screen). status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. Each job names its source and target language and how many texts it holds.',
+            'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents only (and, to try it, an administrator\'s API Documentation screen). status open (the default) is what is waiting to be claimed, oldest first; all is every state, latest first; 50 a page. Each job names its source and target language and how many texts it holds.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'done', 'failed', 'cancelled', 'all'), 'default' => 'open'),
+                array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same status.'),
             ),
         ),
 
@@ -1638,12 +1639,17 @@ function translate_api_jobs_list($params)
     $reach = translate_api_reach();
     $told = pg_tr_reach_job_where($reach);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $after = api_list_after_sql($params, $status === 'all', 'id');
+
     if ($status === 'all') {
-        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $told ORDER BY id DESC LIMIT 50");
+        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $told $after ORDER BY id DESC LIMIT 51");
     } else {
         $where = ($status === 'open') ? "status IN ('queued', 'sent')" : "status = '" . e($status) . "'";
-        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $where AND $told ORDER BY id ASC LIMIT 50");
+        $rows = db_items("SELECT * FROM translation_jobs WHERE engine = 'claude' AND $where AND $told $after ORDER BY id ASC LIMIT 51");
     }
+
+    $next = api_list_page_next($rows, 50, $status === 'all');
 
     $out = array();
 
@@ -1651,7 +1657,7 @@ function translate_api_jobs_list($params)
         $out[] = translate_api_job_present($job);
     }
 
-    api_ok_list($out, 50);
+    api_ok_list($out, 50, $next);
 }
 
 function translate_api_jobs_claim($params)

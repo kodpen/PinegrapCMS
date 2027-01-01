@@ -286,9 +286,10 @@ function ws_api_note_group_id($note)
  * application reads, without their own.
  *
  * @param array $viewer
+ * @param bool $cut by reference: there are more than were returned
  * @return int[]
  */
-function ws_api_note_groups_shared_ids($viewer)
+function ws_api_note_groups_shared_ids($viewer, &$cut = false)
 {
     // In an answer others read, the groups of its channels, whoever's.
     $others = ws_viewer_answers_others($viewer);
@@ -308,11 +309,13 @@ function ws_api_note_groups_shared_ids($viewer)
     foreach ((array) db_items("SELECT DISTINCT s.group_id FROM ws_note_group_shares s
         INNER JOIN ws_note_groups g ON g.id = s.group_id
         WHERE (" . implode(' OR ', $where) . ") AND g.user_id <> '" . $me . "'
-        LIMIT 1000") as $row) {
+        LIMIT 1001") as $row) {
         $ids[] = (int) $row['group_id'];
     }
 
-    return $ids;
+    $cut = (count($ids) > 1000);
+
+    return array_slice($ids, 0, 1000);
 }
 
 /**
@@ -548,6 +551,7 @@ function ws_api_note_groups_list($params)
     $viewer = ws_api_viewer();
     $scope = (string) ($params['scope'] ?? 'all');
     $out = array();
+    $cut = false;
 
     if (ws_note_groups_ready()) {
         if ($scope !== 'shared') {
@@ -555,13 +559,13 @@ function ws_api_note_groups_list($params)
         }
 
         if ($scope !== 'mine') {
-            foreach (ws_api_note_groups_reached($viewer, ws_api_note_groups_shared_ids($viewer)) as $entry) {
+            foreach (ws_api_note_groups_reached($viewer, ws_api_note_groups_shared_ids($viewer, $cut)) as $entry) {
                 $out[] = ws_api_note_group_present($entry['group'], $entry['access'], $entry['shared']);
             }
         }
     }
 
-    api_ok_list($out, max(count($out), 1), null, count($out));
+    api_ok_list($out, max(count($out), 1), null, $cut ? null : count($out), array(), $cut);
 }
 
 function ws_api_note_groups_get($params)

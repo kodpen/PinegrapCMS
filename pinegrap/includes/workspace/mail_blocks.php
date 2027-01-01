@@ -610,9 +610,11 @@ function ws_mail_block_add($viewer, $item_id, $input, $username)
  * The block list, newest first, each with its mailbox's name ('' for every
  * mailbox).
  *
+ * @param string $after the condition of a page after a cursor (api_list_after_sql())
+ * @param int    $limit
  * @return array[]
  */
-function ws_mail_blocks_list()
+function ws_mail_blocks_list($after = '', $limit = WS_MAIL_BLOCK_LIST_MAX)
 {
     if (!ws_mail_blocks_ready()) {
         return array();
@@ -620,7 +622,8 @@ function ws_mail_blocks_list()
 
     return (array) db_items("SELECT k.id, k.box_id, k.kind, k.value, k.created_at, COALESCE(b.name, '') AS box_name
         FROM ws_mail_blocks k LEFT JOIN ws_mail_boxes b ON b.id = k.box_id
-        ORDER BY k.id DESC LIMIT " . WS_MAIL_BLOCK_LIST_MAX);
+        WHERE k.id > 0" . $after . "
+        ORDER BY k.id DESC LIMIT " . (int) $limit);
 }
 
 /**

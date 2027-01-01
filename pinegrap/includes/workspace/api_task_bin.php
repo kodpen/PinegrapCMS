@@ -209,21 +209,30 @@ function ws_api_tasks_binned_list($viewer, $params)
 
     $where = array_merge($where, ws_api_tasks_both_sql($viewer));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
     // The bin itself is read here, so the live gate is not added.
-    $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
-        ORDER BY t.deleted_at DESC, t.id DESC LIMIT " . WS_API_TASK_BIN_READ);
+    $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . api_list_after_sql($params, true, 't.id', 't.deleted_at') . "
+        ORDER BY t.deleted_at DESC, t.id DESC LIMIT " . (WS_API_TASK_BIN_READ + 1));
+    $next = api_list_page_next($rows, WS_API_TASK_BIN_READ, true, 'id', 'deleted_at');
 
     $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map(array_column($rows, 'id')));
     $tasks = array();
 
     foreach ($rows as $row) {
+        if (!ws_task_restore_check($viewer, $row)['ok']) {
+            continue;
+        }
+
+        // One more they may restore: the next page begins after the last
+        // one listed.
         if (count($tasks) >= $limit) {
+            $last = end($tasks);
+            $next = api_list_cursor_encode($last['deleted_at'], $last['id'], true);
             break;
         }
 
-        if (ws_task_restore_check($viewer, $row)['ok']) {
-            $tasks[] = $row;
-        }
+        $tasks[] = $row;
     }
 
     $known = ws_api_tasks_known($viewer, $tasks);
@@ -235,5 +244,5 @@ function ws_api_tasks_binned_list($viewer, $params)
 
     ws_tasks_ahead_end($before);
 
-    api_ok_list($out, $limit, null);
+    api_ok_list($out, $limit, $next);
 }

@@ -2166,10 +2166,13 @@ function ws_flow_for($viewer, $id, $need = 'view')
  * @param array  $viewer
  * @param string $scope   all | mine | shared
  * @param array  $filters ws_flows_list_where() keys, and start (ws_flow_start_kind())
+ * @param bool $cut by reference: there are more than were returned
  * @return array[] rows without draft, each with access
  */
-function ws_flows_list($viewer, $scope = 'all', $filters = array())
+function ws_flows_list($viewer, $scope = 'all', $filters = array(), &$cut = false)
 {
+    $cut = false;
+
     if (!ws_flows_ready() || empty($viewer['member'])) {
         return array();
     }
@@ -2185,7 +2188,9 @@ function ws_flows_list($viewer, $scope = 'all', $filters = array())
         FROM ws_flows
         WHERE status <> 'binned' AND (owner_id = '" . (int) $viewer['id'] . "' OR (status = 'live' AND channel_id > 0)" . $shared . ")" . ws_flows_list_where($filters) . "
         ORDER BY updated_at DESC, id DESC
-        LIMIT 1000");
+        LIMIT 1001");
+    $cut = (count($rows) > 1000);
+    $rows = array_slice($rows, 0, 1000);
 
     ws_flow_share_rows_prime(array_map(function ($row) {
         return (int) $row['id'];

@@ -70,10 +70,11 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for Claude',
-            'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. message.text is the request with every tag spelled out.',
+            'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is every state, latest first; 50 a page. message.text is the request with every tag spelled out.',
             'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, empty without it. A request on a task gives the task itself in the task block, without tasks:read, while the request is open, the person who asked sees the task and its channel lets Claude be asked; else the block is empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
+                array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page, with the same status.'),
                 array('name' => 'version', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The version of the prompt pasted into the routine, as the instructions say to send it. Left out, Site Settings › Assistants and agents says the routine still runs a prompt pasted before it read its instructions from the site.'),
             ),
         ),
@@ -2341,14 +2342,19 @@ function ws_api_claude_requests_list($params)
 
     $status = (string) ($params['status'] ?? 'open');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $after = api_list_after_sql($params, $status === 'all', 'id');
+
     if ($status === 'all') {
-        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE 1 = 1" . $mine . ws_claude_only() . " ORDER BY id DESC LIMIT 50");
+        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE 1 = 1" . $mine . ws_claude_only() . $after . " ORDER BY id DESC LIMIT 51");
     } else {
         // A request whose message is being edited waits out of the list.
         // So does a question of a talk while an earlier one of it is open.
         $where = ($status === 'open') ? "status IN ('queued', 'sent')" . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . ws_talk_queue_free_sql() : "status = '" . e($status) . "'";
-        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE " . $where . $mine . ws_claude_only() . " ORDER BY id ASC LIMIT 50");
+        $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE " . $where . $mine . ws_claude_only() . $after . " ORDER BY id ASC LIMIT 51");
     }
+
+    $next = api_list_page_next($rows, 50, $status === 'all');
 
     $holders = ws_claude_request_holders($rows, time());
 
@@ -2361,7 +2367,7 @@ function ws_api_claude_requests_list($params)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
 
-    api_ok_list(ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true)), 50);
+    api_ok_list(ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true)), 50, $next);
 }
 
 function ws_api_claude_claim($params)

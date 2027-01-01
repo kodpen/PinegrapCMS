@@ -19,5 +19,4 @@ description: Bug hunt of the Workspace API's channel reads, poll result and agen
 
 ## What was left?
 - `GET /workspace/agent-requests?status=all` still shows the asking message's current text for requests in a channel the agent was taken out of (`ws_api_claude_request_present()`); the open list holds such requests until the day's expiry.
-- The agent request list answers at most 50 with `has_more` false: an agent with more open requests sees the rest once it closes the oldest.
 - Claude's own answer and fail routes and `ws_ai_finish_fail()` write their line before the close: issue #14998.

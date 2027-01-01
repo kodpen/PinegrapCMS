@@ -237,14 +237,15 @@ function ws_talk_screens_fold($text)
 
 /**
  * The screens whose label, English name or search words hold the most of
- * the words asked, best first, at most WS_TALK_FIND_SCREENS. Pure.
+ * the words asked, best first, at most $most. Pure.
  *
  * @param array  $screens relative address => label, english, icon, keys
  * @param string $words
  * @param string $base    ws_talk_screens_base()
+ * @param int    $most
  * @return array[] label, address
  */
-function ws_talk_screens_find($screens, $words, $base)
+function ws_talk_screens_find($screens, $words, $base, $most = WS_TALK_FIND_SCREENS)
 {
     $asked = array_values(array_filter(preg_split('/[\s,.;:!?()"\']+/u', ws_talk_screens_fold($words)), function ($word) {
         return mb_strlen($word) >= 2;
@@ -275,7 +276,7 @@ function ws_talk_screens_find($screens, $words, $base)
 
     return array_slice(array_map(function ($item) {
         return $item[2];
-    }, $scored), 0, WS_TALK_FIND_SCREENS);
+    }, $scored), 0, $most);
 }
 
 /**
@@ -295,13 +296,15 @@ function ws_talk_find_screen_run($asker, $args)
     }
 
     $screens = ws_talk_screens_of($asker);
-    $found = ws_talk_screens_find($screens['sections'] + $screens['panel'], $words, ws_talk_screens_base());
+    $found = ws_talk_screens_find($screens['sections'] + $screens['panel'], $words, ws_talk_screens_base(), WS_TALK_FIND_SCREENS + 1);
 
     if (empty($found)) {
         return array('screens' => array(), 'note' => 'No screen this person may open matches. Name no screen with a link; a screen not found is one they cannot open.');
     }
 
-    return array('screens' => $found, 'note' => 'Link a screen as [label](address) with the address exactly as given.');
+    $more = (count($found) > WS_TALK_FIND_SCREENS) ? array('more' => true) : array();
+
+    return array('screens' => array_slice($found, 0, WS_TALK_FIND_SCREENS)) + $more + array('note' => 'Link a screen as [label](address) with the address exactly as given.');
 }
 
 /**

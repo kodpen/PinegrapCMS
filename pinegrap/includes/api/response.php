@@ -776,15 +776,17 @@ function api_ok($data, $status_code = 200) {
 }
 
 // A page of a collection. next_cursor is null on the last page, which is what a
-// client loops on; total is absent unless it was asked for, because COUNT(*)
+// client loops on. A list cut without a cursor for the rest says so with $cut:
+// has_more is then true and next_cursor null, and the client goes on as the
+// route's description says (since_id, a narrower filter) or stops. total is absent unless it was asked for, because COUNT(*)
 // over a large catalogue on every poll costs more than it tells. A listing may
 // carry a field or two of its own beside data and page ($extra, declared next
 // to 'list' in its route's returns), such as the inbox's reload.
-function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra = array()) {
+function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra = array(), $cut = false) {
 
 	$page = array(
 		'limit'       => (int)$limit,
-		'has_more'    => ($next_cursor !== null),
+		'has_more'    => ($next_cursor !== null) || $cut,
 		'next_cursor' => $next_cursor
 	);
 

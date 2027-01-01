@@ -715,19 +715,19 @@ function ws_api_memory_index($channel_id, $params, $user_id = 0)
     $terms = ws_memory_search_terms($params['search'] ?? '');
     $out = array();
 
-    if ($terms) {
-        $offset = 0;
+    $offset = 0;
 
-        if (isset($params['cursor']) && ((string) $params['cursor'] !== '')) {
-            $cursor = api_cursor_decode($params['cursor']);
+    if (isset($params['cursor']) && ((string) $params['cursor'] !== '')) {
+        $cursor = api_cursor_decode($params['cursor']);
 
-            if (($cursor === null) || ((int) $cursor['v'] < 0) || ((int) $cursor['i'] !== $list_id)) {
-                api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-            }
-
-            $offset = (int) $cursor['v'];
+        if (($cursor === null) || ((int) $cursor['v'] < 0) || ((int) $cursor['i'] !== $list_id)) {
+            api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
         }
 
+        $offset = (int) $cursor['v'];
+    }
+
+    if ($terms) {
         $page = ws_memory_search_page($channel_id, $terms, array(
             'expired' => !empty($params['expired']),
             'tag'     => $tag,
@@ -748,11 +748,14 @@ function ws_api_memory_index($channel_id, $params, $user_id = 0)
 
     // Narrowed in the query, so a project or a tag past the newest 500
     // records of a large memory is still listed.
-    foreach (ws_memory_index_rows($channel_id, array('expired' => !empty($params['expired']), 'tag' => $tag, 'project' => $project, 'user_id' => $user_id)) as $row) {
+    $rows = ws_memory_index_rows($channel_id, array('expired' => !empty($params['expired']), 'tag' => $tag, 'project' => $project, 'user_id' => $user_id, 'offset' => $offset, 'limit' => 501));
+    $next = (count($rows) > 500) ? api_cursor_encode($offset + 500, $list_id) : null;
+
+    foreach (array_slice($rows, 0, 500) as $row) {
         $out[] = ws_api_memory_present($row, false);
     }
 
-    api_ok_list($out, count($out));
+    api_ok_list($out, count($out), $next);
 }
 
 /**

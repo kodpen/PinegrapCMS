@@ -277,9 +277,10 @@ function ws_wtable_bin_row($table_id, $bin_id)
  * @param array      $viewer
  * @param array|null $table
  * @param int        $limit
+ * @param string $after the condition of a page after a cursor (api_list_after_sql())
  * @return array|null null when the person may not see the bin
  */
-function ws_wtable_bin_rows($viewer, $table, $limit = 200)
+function ws_wtable_bin_rows($viewer, $table, $limit = 200, $after = '')
 {
     if (!ws_wtable_bin_ready() || !ws_wtable_may(ws_wtable_access($viewer, $table), 'write')) {
         return null;
@@ -290,7 +291,7 @@ function ws_wtable_bin_rows($viewer, $table, $limit = 200)
     $days = ws_wtable_bin_days();
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_wtable_row_bin WHERE table_id = '" . (int) $table['id'] . "'
+    foreach ((array) db_items("SELECT * FROM ws_wtable_row_bin WHERE table_id = '" . (int) $table['id'] . "'" . $after . "
         ORDER BY deleted_at DESC, id DESC LIMIT " . max(1, min(1000, (int) $limit))) as $record) {
         $out[] = ws_wtable_bin_row_view($record, $columns, $bound, $days);
     }
