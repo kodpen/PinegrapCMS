@@ -36,13 +36,13 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `express-order-*`: 22 files; start at `express-order-overview.md`.
 - `gift-card-*`: 18 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 20 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 21 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 13 files; start at `order-completion.md`.
 - `order-exchange-*`: 6 files.
 - `order-line-*`: 20 files; start at `order-line-overview.md`.
 - `order-preview-*`: 9 files.
 - `order-report-*`: 9 files.
-- `order-returns-*`: 38 files; start at `order-returns.md`.
+- `order-returns-*`: 39 files; start at `order-returns.md`.
 - `order-screen-*`: 12 files; start at `order-screen-overview.md`.
 - `order-view-*`: 7 files.
 - `orders-list-*`: 9 files.
@@ -64,7 +64,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `shop-off-*`: 8 files.
 - `stock-locations-*`: 12 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
-- `subscriptions-renewal-*`: 6 files; start at `subscriptions-renewal.md`.
+- `subscriptions-renewal-*`: 7 files; start at `subscriptions-renewal.md`.
 - `supplier-feed-*`: 14 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 11 files; start at `variant-set-overview.md`.
