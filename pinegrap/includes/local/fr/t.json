@@ -2531,6 +2531,7 @@
     "The access key is removed from this site. Photos already placed from Unsplash stay. Unsplash leaves the image editor and the picker until a key is saved again.": "La clé d’accès est retirée de ce site. Les photos déjà placées depuis Unsplash restent. Unsplash disparaît de l’éditeur d’images et du sélecteur jusqu’à l’enregistrement d’une nouvelle clé.",
     "The access no longer has a last day, so nothing was sent.": "L’accès n’a plus de dernier jour, rien n’a donc été envoyé.",
     "The access or the order that gave it is no longer there, so nothing was sent.": "L’accès ou la commande qui l’a donné n’existe plus, rien n’a donc été envoyé.",
+    "The access that comes with {var:1} ends with the next payment.": "L’accès fourni avec {var:1} prend fin au prochain paiement.",
     "The access to folders that hold files you may not open was left as it is.": "L’accès aux dossiers contenant des fichiers que vous n’avez pas le droit d’ouvrir a été laissé tel quel.",
     "The access to these private folders has already expired: {var:1}": "L’accès à ces dossiers privés a déjà expiré : {var:1}",
     "The access to {var:1} cannot end on the last day of the year 9999 or later. For an access without end, leave the end date empty.": "L’accès à {var:1} ne peut pas se terminer le dernier jour de l’an 9999 ou plus tard. Pour un accès sans fin, laissez la date de fin vide.",
