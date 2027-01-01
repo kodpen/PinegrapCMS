@@ -331,7 +331,7 @@ $out['no_line_bora'] = take($of_bora);
 // kept one of the same name; then somebody else has that address, and then
 // the kept one's own address is shared.
 $alone = array(
-	'orders' => array(order(31, 0, '', 'ada@example.com'), order(32, 0, 'Ada', 'ada@example.com'), order(33, 0, '', 'ada.new@example.com'), order(34, 9, '', 'ada@example.com')),
+	'orders' => array(order(31, 0, '', 'ada@example.com'), order(32, 0, 'Ada', 'ada@example.com'), order(33, 0, '', 'ada.new@example.com'), order(34, 9, '', 'eda@example.com')),
 	'waiting_tickets' => array(array('id' => 81, 'name' => '', 'email' => 'ada@example.com', 'contact_id' => 0, 'joined_at' => 500)),
 );
 $deniz_new = contact(7, 'Deniz', 'Er', 'ada.new@example.com');

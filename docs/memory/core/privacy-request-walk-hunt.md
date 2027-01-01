@@ -19,6 +19,7 @@ module: privacy_merged, privacy_ws_records, privacy_requests
 - The letter said "We keep no personal data about you" while the page said that records were left out in doubt (`privacy-person-accounts.md`).
 - The letter and Gather gave 5,000 as the whole number of a section the pack is cut at (`privacy-request-answer.md`).
 - A waiting `order.cancelled` event kept the typed reason (`privacy-waiting-events.md`).
+- An address or a phone number counts as shared when a record of it is tied to another living customer (`tied-record-is-a-sign.md`).
 
 ## What read clean?
 - Nobody else's row was changed or given out where a contact, an account, an address of their own or a name says whose it is; pack and erasure agree in every table; a second erasure finds only the consent rows kept as proof.
