@@ -21,7 +21,7 @@ description: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/can
 ## Whose right does a move ask?
 - Architect (2027-01-01): an application opens no more than its owner's screens, so every call that changes a subscription also asks its owner for the right of the Subscriptions screen (`view_subscriptions.php`). The key's own permission stays `customers:write`.
 - `api_owner_opens_subscriptions()` (`includes/api/scopes.php`) answers it from `api_owner_scopes()`; the right is written nowhere else. While the shop is off it follows the screen: open as long as a subscription is held.
-- `api_customer_subscription_to_change_or_fail()` asks it before any row is read, a dry run included, and refuses as for a permission the key does not hold. A new move takes its row there; the test reads the moves from the route table.
+- `api_customer_subscription_row_or_fail()` asks it (`api_subscriptions_open_or_fail()`) before any row is read, a dry run included, and refuses as for a permission the key does not hold. A new move takes its row there; the test reads the moves from the route table. The reads ask the same (`api-subscriptions-list.md`).
 
 ## How are the product and the quantity changed?
 - `GET …/choices` and `POST …/change`: `commerce/subscriptions-change-shop.md`. `api_customers_subscriptions_change()` gives 422 for what cannot be chosen, 409 `subscription_move_refused` for its status, or when `amount`, `date` or `state` is no longer what the dry run said.

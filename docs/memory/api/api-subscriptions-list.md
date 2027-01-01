@@ -16,6 +16,11 @@ description: GET /subscriptions and /subscriptions/{id} (customers:read): every 
 
 - The single read is `SubscriptionDetail`: the same fields and `answers`, the product form answers the next order carries, in the shape of an order line's; null without `orders:read`, empty for none (`commerce/subscriptions-answers.md`, #23095).
 
+## Whose right does a read ask?
+- Architect (2027-01-01): every read of a subscription asks the application's owner for the right of the Subscriptions screen, as the moves do (`api-customer-subscriptions.md`): both routes here and the `GET`s under `/customers/{id}/subscriptions`. The key's own permission stays `customers:read`.
+- `api_subscriptions_open_or_fail()` (`resources/customers.php`) asks it before any row is read. A new route calls it, or takes its row from `api_customer_subscription_row_or_fail()`; the test reads the routes from the route table.
+- Events need nothing: only an administrator or a designer owns an event subscription, and both open the screen.
+
 ## Which rows does the user role (3) reach?
 - `api_subscription_owner_filter($owner)`: '' below role 3, else `pg_contact_owner_sql($owner['id'], 'u.user_contact')`: the subscriptions of the customers in the owner's contact groups; an account that is no contact is outside; `GET /subscriptions/{id}` answers 404 outside, as the customers routes do.
 
