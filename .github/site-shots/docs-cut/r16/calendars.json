@@ -48,11 +48,6 @@
 ]
 },
 {
-"op": "text",
-"old": "<strong>-All-</strong>, <strong>Published</strong> or *<strong>Not Published</strong>.",
-"new": "<strong>-All-</strong>, <strong>Published</strong> or <strong>Not published</strong>."
-},
-{
 "op": "part-replace",
 "arg": [
 "create-edit-calendar-event-main"
@@ -144,6 +139,16 @@
 "op": "text",
 "old": "Mails go through <a href=\"/campaigns#create-edit-campaign-profile\">campaign profiles</a> with the actions <strong>Booking Confirmed</strong>, <strong>Booking Reminder</strong>, <strong>Booking Rescheduled</strong> and <strong>Booking Cancelled</strong>: no profile, no mail.",
 "new": "Mails go through <a href=\"/campaigns#create-edit-campaign-profile\">campaign profiles</a> with the actions <strong>Booking Confirmed</strong>, <strong>Booking Reminder</strong>, <strong>Booking Rescheduled</strong> and <strong>Booking Cancelled</strong>. The design templates with a booking page bring all four. On any other site the mails about a moved or cancelled booking are made by themselves the first time one is needed, and the reminder when you press <strong>Save and make the reminder e-mail</strong> under <strong>Site Settings › Bookings › Messages</strong>. You can change their words, switch one off or delete it."
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-calendar-views"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-calendar-views\">Choosing what to show</h3><p>The bar above the calendar has these controls:</p><ul><li><span><strong>&lt;</strong>, <strong>This Month</strong> / <strong>This Week</strong>, <strong>&gt;</strong>: move one month or week back, jump to the current one, or move forward.</span></li><li><span><strong>Calendar pick list</strong>: appears when you have access to more than one calendar. Choose one calendar, or <strong>-All Calendars-</strong> to overlay the events of all your calendars.</span></li><li><span><strong>Monthly</strong> / <strong>Weekly</strong>: the monthly view is a grid of days; the weekly view lists the week's events day by day, with each event's short description.</span></li><li><span><strong>Status</strong>: <strong>-All-</strong>, <strong>Published</strong> or <strong>Not published</strong>.</span></li></ul><p>Pinegrap remembers your choices while you work, so you return to the same calendar, view and month.</p>",
+"ids": [
+"create-edit-calendar-views"
+]
 }
 ]
 }
