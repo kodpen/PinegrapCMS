@@ -187,3 +187,29 @@ function test_screen_warning_contact_group_names_offers_by_right()
 	pg_assert_contains($nameless, $out['shared']);
 	pg_assert_false(strpos($out['other'] . $out['shared'], 'SPRING10'));
 }
+
+// A flow that sends the page as an e-mail loses it with the page.
+function test_screen_warning_page_names_the_flows_that_send_it()
+{
+	$graph = json_encode(array('nodes' => array(array('id' => 'a', 'kind' => 'email', 'config' => array('page_id' => 403)))));
+	$got = _test_screen_warnings(array(
+		'CREATE TABLE ws_flows (id INTEGER PRIMARY KEY, owner_id INT, channel_id INT, name TEXT, status TEXT, version_id INT)',
+		"INSERT INTO ws_flows VALUES (1, 1, 0, 'Ticket news', 'live', 9)",
+		'CREATE TABLE ws_flow_versions (id INTEGER PRIMARY KEY, flow_id INT, n INT, graph TEXT)',
+		"INSERT INTO ws_flow_versions VALUES (9, 1, 1, '" . $graph . "')",
+	), array(
+		'sent'   => array('page', 'delete', 403, array()),
+		'other'  => array('page', 'delete', 404, array()),
+		'shared' => array('page', 'delete', 403, array(), 'pending', true, array('id' => 1, 'role' => 0, 'member' => true, 'read_by_others' => true)),
+	), 'array_push($GLOBALS["has"], "ws_flow_run_steps", "ws_scheduled_actions", "ws_scheduled_actions.flow_id", "ws_scheduled_runs", "ws_events_in");');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	pg_assert_contains('Live flows send this page as an e-mail: Ticket news.', $out['sent']);
+	pg_assert_false(strpos($out['other'], 'flow'));
+	pg_assert_contains('A live flow sends this page as an e-mail.', $out['shared']);
+	pg_assert_false(strpos($out['shared'], 'Ticket news'), 'not where others read the answer');
+}

@@ -185,6 +185,17 @@ function ws_change_delete_takes($viewer, $type, $id)
             // The offers are the shop's, the group is not.
             return ws_change_warning_names($viewer, 'offer', 0) ? $say(pg_contact_group_delete_offer_sentences($offers))
                 : lang('Offers apply to this contact group, and will apply to nobody once it is deleted.');
+
+        case 'page':
+        case 'page_new':
+            require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+            $flows = pg_explorer_page_mail_flows(null, array($id), $viewer);
+
+            if (!$flows || empty($viewer['read_by_others'])) {
+                return pg_explorer_page_mail_flows_text($flows, false);
+            }
+
+            return lang('A live flow sends this page as an e-mail. Once the page is deleted for good, that e-mail is no longer sent.');
     }
 
     return '';
