@@ -24,7 +24,7 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 
 - `accounting-sync-*`: 11 files; start at `accounting-sync-overview.md`.
 - `ad-conversions-*`: 13 files; start at `ad-conversions.md`.
-- `agent-guide-*`: 16 files; start at `agent-guide-overview.md`.
+- `agent-guide-*`: 17 files; start at `agent-guide-overview.md`.
 - `api-calendar-*`: 6 files.
 - `api-connected-*`: 9 files.
 - `api-customer-*`: 8 files.

@@ -42,7 +42,7 @@ description: Generated from the module field of the memory files: each includes/
 - `address_places`: [[address-places-not-offered]]
 - `ads`: [[ad-region-interval-default]], [[api-design-ads]]
 - `advanced_filters`: [[advanced-filters-hunt]], [[advanced-filters-panel]]
-- `agent_guide`: [[agent-guide-engine]], [[agent-guide-tools-by-scope]]
+- `agent_guide`: [[agent-guide-engine]], [[agent-guide-not-found]], [[agent-guide-tools-by-scope]]
 - `agent_guide_3d`: [[api-3d-drawings]]
 - `agent_guide_content`: [[agent-guide-areas]]
 - `agent_guide_content_recipes`: [[agent-guide-content-recipes]]
