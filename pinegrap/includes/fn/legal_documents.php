@@ -1401,7 +1401,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             ) + $ship_to)),
             // In the site's language, as the order summary names it.
             'method'       => pg_tr_data_text((string) $ship_to['shipping_method_name']),
-            'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? prepare_form_data_for_output($arrival, 'date', false) : '',
+            'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? pg_tr_day_text($arrival) : '',
             'cost'         => $shipping_costs[(int) $ship_to['id']]['cost'],
         );
     }
@@ -1454,7 +1454,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         pg_legal_document_seller(),
         array(
             'payment_method' => pg_legal_document_payment_label((string) $order['payment_method']),
-            'today'          => prepare_form_data_for_output(date('Y-m-d'), 'date', false),
+            'today'          => pg_tr_day_text(date('Y-m-d')),
         ),
         $money
     );

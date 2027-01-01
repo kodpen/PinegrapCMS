@@ -58,3 +58,12 @@ function test_translated_day_text_is_asked_by_every_told_day()
 		pg_assert_contains('pg_tr_day_text(', pg_test_function_source($function), $function);
 	}
 }
+
+// The contract names the pre-order's day and its own date in one text.
+function test_translated_day_text_in_the_legal_documents()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+
+	pg_assert_contains("pg_tr_day_text(date('Y-m-d'))", $source, 'the day of the order');
+	pg_assert_contains('pg_tr_day_text($arrival)', $source, 'the requested arrival');
+}
