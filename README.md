@@ -352,7 +352,7 @@ git clone https://github.com/kodpen/PinegrapCMS.git
 
 One scheduled task is enough. In **Settings › General › Cron Jobs**, turn on **Run Cron Jobs Automatically** and select the jobs the general job should run for you, one per turn: e-mail campaigns, webhook delivery, the search index, SEO checks, backups and others. The same card lists the exact command for every job if you prefer separate schedules (on Windows, use Task Scheduler).
 
-If your host starts a task less often, for example every 15 minutes, the general job still works: scheduled publishing, reminders, workflows, webhooks and queued messages then wait up to that much longer. The selected jobs come round more slowly too, as only one runs per turn (an e-mail campaign sends one batch each time), and one-time codes by text message, valid for ten minutes, need the job at least every five minutes.
+If your host starts a task less often, for example every 15 minutes, the general job still works: scheduled publishing, reminders, workflows, webhooks and queued messages then wait up to that much longer. The selected jobs come round more slowly too, as only one runs per turn (an e-mail campaign sends one batch each time). One-time codes by text message do not wait for it: they are sent at once, and the job tries again only when that did not get through.
 
 ---
 
