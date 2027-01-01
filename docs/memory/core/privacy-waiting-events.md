@@ -6,7 +6,7 @@ module: privacy_webhook_queue, privacy_flows
 
 ## What about events still to be sent?
 - `includes/fn/privacy_webhook_queue.php`, entry `webhook_queue`: every row of `api_webhook_queue` about the person (waiting, held, given up, chat messages) loses their name, address and number; an address reads null. A delivery already made is not called back.
-- An event is theirs when the record it was made from is (`core/waiting-copies-follow-their-record.md`). A new event that carries a person's field: a row of `pg_privacy_webhook_fields()`.
+- An event is theirs when the record it was made from is (`core/waiting-copies-follow-their-record.md`). A new event that carries a person's field: a row of `pg_privacy_webhook_fields()`, a text typed on the record too (an order's cancellation reason).
 - The queue is read 200 rows at a time, once for the count and once more after the records are done. The sender reads the text after it has claimed the row (`api_webhook_dispatch()`).
 - Measured (2026-12-25, sandbox, 60,000 waiting events and 200,000 log lines): dry run 1.6 s, erasure 3.3 s. (confirmed 1, 2026-12-25)
 

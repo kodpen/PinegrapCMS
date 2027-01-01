@@ -44,6 +44,7 @@ function log_activity($text) { db::$log[] = $text; }
 function pg_schema_has($table, $column = '') { return true; }
 // A module the product requires asks the global one.
 eval('function pg_schema_has($table, $column = "") { return true; }');
+require_once(__DIR__ . '/contact_merged_none.php');
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_preorder_access_ready() { return true; }

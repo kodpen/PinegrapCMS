@@ -217,10 +217,7 @@ function test_erp_edoc_parasut_invoice_payload_lines_and_header()
 	pg_assert_false(isset($payload['data']['attributes']['order_no']));
 	pg_assert_same('PGF2026000000042', $payload['data']['attributes']['description']);
 
-	// A foreign currency carries its rate.
-	$payload = erp_edoc_parasut_invoice_payload(pg_test_parasut_invoice(array('currency' => 'EUR', 'exchange_rate' => '48.250000')), array($lines[0]), '555');
-	pg_assert_same('EUR', $payload['data']['attributes']['currency']);
-	pg_assert_same(48.25, $payload['data']['attributes']['exchange_rate']);
+	// A foreign currency's rate: tests/erp_edoc_lira_rate_test.php.
 
 	// Withholding travels on each line, so two rates share one document.
 	$withheld = $lines;

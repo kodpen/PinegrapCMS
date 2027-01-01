@@ -225,6 +225,8 @@ function pg_return_exchange_agreed(array $rows, $order_id)
     $account_id = (int) ($order['erp_account_id'] ?? 0);
 
     if (($account_id <= 0) && ((int) ($order['user_id'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
         $account_id = pg_contact_account_of_order($order)['id'];
     }
 

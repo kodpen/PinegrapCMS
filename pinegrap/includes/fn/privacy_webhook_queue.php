@@ -47,6 +47,7 @@ function pg_privacy_webhook_fields($event)
         'user.'          => array('username' => '{name}', 'email' => null),
         'affiliate.'     => array('affiliate_name' => '{name}', 'affiliate_code' => ''),
         'order.created'  => array('notes' => '', 'tax_number' => '', 'tax_office' => ''),
+        'order.cancelled' => array('reason' => ''),
         'marketplace.order.imported' => array('tax_number' => '', 'tax_office' => ''),
         'feedback.'      => array('comment' => ''),
         'prototype.approved'          => array('name' => '{name}', 'note' => ''),

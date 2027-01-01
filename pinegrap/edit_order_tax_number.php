@@ -95,9 +95,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $leave('', lang('Nothing was changed.'));
     }
 
-    $notice = ($saved['stored']['tax_number'] === '')
-        ? lang('The order goes by the tax number on the contact card again.')
-        : lang('The tax number has been saved.');
+    if ($saved['stored']['tax_number'] !== '') {
+        $notice = lang('The tax number has been saved.');
+    } else {
+        $notice = pg_order_tax_names_other($order, pg_order_tax_card($order_id, (int) $order['contact_id']))
+            ? lang('The order goes by no tax number.')
+            : lang('The order goes by the tax number on the contact card again.');
+    }
 
     if (!empty($saved['invoice']['done'])) {
         $notice .= ' ' . lang('The invoice that waited for it has been issued.');
@@ -119,7 +123,11 @@ if (!$liveform->field_in_session('tax_number')) {
     }
 }
 
-$card = pg_order_tax(array('id' => $order_id, 'tax_number' => '', 'tax_office' => '', 'contact_id' => (int) $order['contact_id']));
+$contact = pg_order_tax_card($order_id, (int) $order['contact_id']);
+$card = pg_order_tax_pair(null, $contact);
+$empty_help = pg_order_tax_names_other($order, $contact)
+    ? lang('The order names another person than the contact card: left empty, it goes by no tax number.')
+    : lang('Leave it empty and the order goes by the tax number on the contact card again.');
 $number_label = (pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number');
 
 echo
@@ -154,7 +162,7 @@ echo
                         <div class="mb-5">
                             <label class="form-label" for="tax_number">' . h($number_label) . '</label>
                             ' . $liveform->output_field(array('type' => 'text', 'name' => 'tax_number', 'id' => 'tax_number', 'class' => 'form-control', 'maxlength' => (string) pg_vat_tax_number_width(pg_order_tax_edit_country($order)), 'spellcheck' => 'false', 'autocomplete' => 'off', 'aria-describedby' => 'tax_number_help')) . '
-                            <div class="form-text" id="tax_number_help">' . h(lang('Leave it empty and the order goes by the tax number on the contact card again.')) . '</div>
+                            <div class="form-text" id="tax_number_help">' . h($empty_help) . '</div>
                         </div>
                         <div class="mb-5">
                             <label class="form-label" for="tax_office">' . h(lang('Tax Office')) . '</label>

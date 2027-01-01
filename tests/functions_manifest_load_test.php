@@ -58,6 +58,8 @@ function functions_manifest_load_test_out()
 		'file_picker_search', 'picker', 'picker_all', 'picker_products',
 		'email_campaign_got', 'email_campaign_recipients', 'turning_object',
 		'product_own_picture', 'product_pictures', 'product_placeholder',
+		'contact_account', 'print_paper', 'subscription_card_account',
+		'subscription_folder_access', 'subscription_line',
 	);
 }
 

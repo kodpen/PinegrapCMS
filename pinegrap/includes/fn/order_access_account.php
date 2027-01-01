@@ -703,6 +703,7 @@ function pg_order_access_over_folders($order_id)
     $lines = array_filter(pg_order_folder_access_lines($order_id), function ($line) {
         return (int) $line['quantity'] > 0;
     });
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
     $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
     $over = array();
 

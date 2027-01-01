@@ -1037,13 +1037,15 @@ function pg_course_learner_done_sql(array $lesson_ids)
 /**
  * Where the accounts' first orders are read from: their site orders by
  * user_id, and the counter sales made to their contacts, as
- * pg_order_given_orders_sql() matches one account's.
+ * pg_order_given_orders_sql() matches one account's: without those that came
+ * with a contact merge.
  *
  * @param string $in       account ids, comma separated integers
  * @param bool   $has_type whether orders.type exists
+ * @param string $merged   pg_order_merged_out_sql() of the accounts' contacts
  * @return array rows: account (the column naming the account), join, where
  */
-function pg_course_first_orders_sources($in, $has_type)
+function pg_course_first_orders_sources($in, $has_type, $merged = '')
 {
     $site = '(orders.user_id IN (' . $in . '))';
 
@@ -1056,7 +1058,7 @@ function pg_course_first_orders_sources($in, $has_type)
         array(
             'account' => 'user.user_id',
             'join'    => 'INNER JOIN user ON user.user_contact = orders.contact_id',
-            'where'   => "(orders.type = 'local') AND (orders.contact_id > 0) AND (user.user_id IN (" . $in . '))' . pg_contact_since_sql('orders', null),
+            'where'   => "(orders.type = 'local') AND (orders.contact_id > 0) AND (user.user_id IN (" . $in . '))' . pg_contact_since_sql('orders', null) . $merged,
         ),
     );
 }
@@ -1098,9 +1100,12 @@ function pg_course_first_orders(array $ids, $folder_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $rows = array();
+    $in = implode(',', array_map('intval', $ids));
+    $merged = pg_order_merged_out_sql((array) db_values("SELECT user_contact FROM user WHERE (user_contact > 0) AND (user_id IN (" . $in . "))"));
 
-    foreach (pg_course_first_orders_sources(implode(',', array_map('intval', $ids)), pg_schema_has('orders', 'type')) as $source) {
+    foreach (pg_course_first_orders_sources($in, pg_schema_has('orders', 'type'), $merged) as $source) {
         $found = db_items(
             "SELECT " . $source['account'] . " AS user_id, MIN(" . pg_preorder_access_at_sql() . ") AS first_at
             FROM orders

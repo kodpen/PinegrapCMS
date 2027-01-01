@@ -17,31 +17,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
-
-/**
- * Whether an order without a company names another person than a contact
- * card. Who is another person is the billing step's own rule
- * (pg_order_billing_from_contact()): such an order takes no company from the
- * card, so one is held out to it. Pure.
- *
- * @param array $order   billing_first_name, billing_last_name, billing_company
- * @param array $contact first_name, last_name
- * @return bool
- */
-function erp_order_names_other(array $order, array $contact)
-{
-    if (trim((string) ($order['billing_company'] ?? '')) !== '') {
-        return false;
-    }
-
-    $takes = pg_order_billing_from_contact(
-        array('billing_first_name' => $order['billing_first_name'] ?? '', 'billing_last_name' => $order['billing_last_name'] ?? ''),
-        array('first_name' => $contact['first_name'] ?? '', 'last_name' => $contact['last_name'] ?? '', 'company' => 'x')
-    );
-
-    return !isset($takes['billing_company']);
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 /**
  * An order that names another person than its customer's card while its
@@ -66,7 +42,7 @@ function erp_order_other_person($order)
 
     $contact = db_item("SELECT first_name, last_name, business_country FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
 
-    if (!is_array($contact) || !erp_order_names_other($order, $contact)) {
+    if (!is_array($contact) || !pg_order_tax_names_other($order, $contact)) {
         return array();
     }
 

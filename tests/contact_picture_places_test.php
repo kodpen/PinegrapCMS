@@ -80,6 +80,8 @@ function one_function($path, $name)
 }
 
 eval(one_function('includes/fn/contacts.php', 'pg_contact_image_address'));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/fn/contact_account.php'));
 require PG_FUNCTIONS_DIR . '/includes/erp/connected_records.php';
 
 echo json_encode(array('html' => erp_connected_records_html(erp_connected_records(3, 5, array('role' => 0)))));

@@ -54,6 +54,7 @@ pg_shop_part_refuse('subscriptions');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
 if (!pg_subscriptions_ready() || !pg_subscription_line_ready()) {
     output_error(lang('Record not found.'), 404);

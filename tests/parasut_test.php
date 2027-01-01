@@ -170,7 +170,7 @@ function test_parasut_extract_error_says_a_repeated_title_once()
 // (the default) and tax_number it is the number the order goes by.
 function test_parasut_shipment_identity_refusal_reads_the_configured_field()
 {
-	$number_missing = lang('The order has no VKN/TCKN and neither does its contact. Add a tax number to the order before creating a document.');
+	$number_missing = lang('The order goes by no VKN/TCKN. Add a tax number to the order before creating a document.');
 	$order = array('custom_field_1' => '10000000146', 'custom_field_2' => ' 1234567890 ');
 	$empty = array('custom_field_1' => '  ', 'custom_field_2' => '');
 

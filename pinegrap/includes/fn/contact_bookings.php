@@ -25,13 +25,13 @@ define('PG_CONTACT_BOOKINGS_SHOWN', 5);
 define('PG_CONTACT_BOOKINGS_READ', 200);
 
 /**
- * The bookings that may be a contact's: with its e-mail address, made with
- * its account, or with its phone number and name alone
+ * The bookings that may be a contact's: with its e-mail address or one
+ * merged into it (pg_contact_booking_addresses()), made with its account, or with its phone number and name alone
  * (pg_booking_ids_by_phone()), kept to what the viewer sees, the newest first.
  * A visitor's unfinished hold is no booking.
  *
  * @param int      $contact_id
- * @param array    $contact the contacts row: email_address, the name and the phone columns
+ * @param array    $contact the contacts row: the name and the phone columns
  * @param int|null $scope pg_booking_agenda_user_scope()'s answer (not false)
  * @param int[]|null $user_ids the contact's accounts, when the caller read them
  * @return array bookings, one more than PG_CONTACT_BOOKINGS_READ when there are more
@@ -42,11 +42,12 @@ function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = nul
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $email = trim((string) ($contact['email_address'] ?? ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+
     $whose = array();
 
-    if ($email !== '') {
-        $whose[] = pg_email_address_sql('bookings.email', $email);
+    foreach (pg_contact_booking_addresses(array((int) $contact_id))[(int) $contact_id] ?? array() as $address) {
+        $whose[] = pg_email_address_sql('bookings.email', $address['email']);
     }
 
     if ($user_ids === null) {
@@ -81,8 +82,9 @@ function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = nul
 
 /**
  * pg_booking_agenda_contact_id() of several bookings, its reads made together:
- * one for the e-mail addresses, one for the accounts of those without a
- * contact on the address, and pg_booking_phone_contacts_of() for the numbers
+ * one for the e-mail addresses, those of pg_contact_booking_merged_ids() for
+ * the addresses no contact has, one for the accounts of the bookings still
+ * without a contact, and pg_booking_phone_contacts_of() for the numbers
  * of the rest.
  *
  * @param array $rows bookings: id, name, email, phone, user_id
@@ -97,9 +99,18 @@ function pg_contact_bookings_contact_ids(array $rows)
     $ids = array();
     $by_account = array();
     $by_phone = array();
+    $unknown = array_filter($rows, function ($row) use ($by_address) {
+        return (trim((string) $row['email']) !== '') && empty($by_address[trim((string) $row['email'])]);
+    });
 
-    foreach ($rows as $row) {
-        $id = pg_contact_of_person_pick($by_address[trim((string) $row['email'])] ?? array(), $row['name'], (int) $row['user_id']);
+    if ($unknown) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+
+        $unknown = pg_contact_booking_merged_ids($unknown);
+    }
+
+    foreach ($rows as $key => $row) {
+        $id = $unknown[$key] ?? pg_contact_of_person_pick($by_address[trim((string) $row['email'])] ?? array(), $row['name'], (int) $row['user_id']);
         $ids[(int) $row['id']] = $id;
 
         if (($id === 0) && ((int) $row['user_id'] > 0)) {

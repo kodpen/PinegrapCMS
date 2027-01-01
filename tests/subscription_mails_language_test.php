@@ -140,7 +140,7 @@ function pg_event_record($event, $payload) {
 }
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';

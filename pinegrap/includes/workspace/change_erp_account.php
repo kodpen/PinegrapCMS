@@ -587,6 +587,8 @@ function ws_change_ea_entry($viewer, $name, $item, $entry, $refs, $row)
 {
     $erp = ws_change_ea_load();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $holds = function ($id, $stored) use ($row) {
         return $stored ? pg_contact_account_had((int) $row['record_id'], $id) : pg_contact_since_holds($id, (int) $row['created_at']);
     };
