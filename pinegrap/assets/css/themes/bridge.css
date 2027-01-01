@@ -396,6 +396,15 @@ a:where(:hover) {
     background-image: none;
 }
 
+/* A contrast theme drops the fill under the mask, and the chevron with it. */
+@media (forced-colors: active) {
+    .accordion-button::after,
+    .accordion-button:not(.collapsed)::after {
+        forced-color-adjust: none;
+        background-color: ButtonText;
+    }
+}
+
 /* ── Danger in dark mode ─────────────────────────────────────────────────── */
 
 /* Bootstrap keeps its light red (#dc3545) for .text-danger and the outline

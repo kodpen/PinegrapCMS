@@ -643,7 +643,7 @@ function ws_palette_records($viewer, $query, $limit, $type = '', $only = null)
             'record_type' => (string) $item['type'],
             'id'          => (int) $item['id'],
             'title'       => (string) $item['label'],
-            'sub'         => (($type !== '') && isset($types[$type])) ? trim($types[$type]['label'] . ' · ' . $item['meta'], ' ·') : (string) $item['meta'],
+            'sub'         => (($type !== '') && isset($types[$type])) ? pg_trim_letters($types[$type]['label'] . ' · ' . $item['meta'], ' ·') : (string) $item['meta'],
             'date'        => '',
             'icon'        => (string) $item['icon'],
             'url'         => $ref ? (string) $ref['url'] : '',

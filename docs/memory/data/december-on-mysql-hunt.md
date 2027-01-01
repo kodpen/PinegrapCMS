@@ -26,6 +26,6 @@ description: Bug hunt of the features of December 2026 on MySQL 8.4 and 5.7 inst
 - Three sites are compared at one address: each server in a network namespace of its own, with the same `data/config.php`, `data/files` and `data/layouts`.
 
 ## What was not tried?
-- A refund through a payment service, a subscription's skip, change, bulk change and a charged renewal, a flow's assistant box with a model, MySQL 8.0, speed on a large shop.
+- Speed on a large shop. Refunds through a payment service, subscriptions, the assistant box and MySQL 8.0 followed: docs/memory/platform/money-and-new-year-on-mysql-hunt.md.
 
 Related: docs/memory/platform/mysql-updated-site-trial.md, docs/memory/data/sql-mysql8-reserved-words.md

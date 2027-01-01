@@ -713,7 +713,7 @@ function pg_push_send_to_subscription($subscription, $badge = 0, $urgency = 'nor
 		}
 
 		db("UPDATE push_subscriptions
-			SET fail_count = fail_count + 1" . ((pg_push_has_last_error()) ? ", last_error = '" . escape(substr($reason, 0, 255)) . "'" : "") . "
+			SET fail_count = fail_count + 1" . ((pg_push_has_last_error()) ? ", last_error = '" . escape(mb_substr($reason, 0, 255, 'UTF-8')) . "'" : "") . "
 			WHERE id = '" . $id . "'");
 	}
 
@@ -1227,7 +1227,7 @@ function pg_push_queue_run($budget_seconds = 10)
 						WHEN attempts < 4 THEN 1800
 						WHEN attempts < 5 THEN 7200
 						ELSE 21600 END),
-					last_error = '" . escape(substr($error, 0, 255)) . "'
+					last_error = '" . escape(mb_substr($error, 0, 255, 'UTF-8')) . "'
 				WHERE id IN (" . implode(',', $relevant) . ")");
 
 			db("DELETE FROM push_queue WHERE attempts >= " . PG_PUSH_TRIES . " AND id IN (" . implode(',', $relevant) . ")");

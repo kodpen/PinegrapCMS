@@ -47,6 +47,12 @@ function api_param_int($params, $name, $default = 0)
 	return (int) ($params[$name] ?? $default);
 }
 
+/** The letters of a list off both ends. */
+function pg_trim_letters($text, $letters)
+{
+	return trim($text, $letters);
+}
+
 function ws_person_name($id)
 {
 	return 'Ada';

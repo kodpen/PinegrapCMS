@@ -100,22 +100,6 @@ function ws_talk_canvas_number($value)
 }
 
 /**
- * A JSON text without the halves of letters outside the basic plane: the
- * browser cuts a text by UTF-16 units, so an emoji at the cut leaves a lone
- * surrogate escape, for which json_decode() refuses the whole text. A pair,
- * and a backslash that is itself escaped, stay as they are. Pure.
- *
- * @param string $json
- * @return string
- */
-function ws_talk_canvas_whole_letters($json)
-{
-    return (string) preg_replace_callback('/\\\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}|(u[dD][89a-fA-F][0-9a-fA-F]{2})|.)/s', function ($m) {
-        return isset($m[1]) ? '' : $m[0];
-    }, $json);
-}
-
-/**
  * The outline a line sent from the canvas carries, checked for its size
  * and shape: a JSON text (or its decoded array) of name, size {w, h},
  * scenes (names), scene (the open one), scope (selection | canvas),
@@ -152,7 +136,8 @@ function ws_talk_canvas_check($raw)
         $decoded = json_decode($raw, true);
 
         if (($decoded === null) && (json_last_error() === JSON_ERROR_UTF16)) {
-            $decoded = json_decode(ws_talk_canvas_whole_letters($raw), true);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/json_whole_letters.php');
+            $decoded = json_decode(pg_json_whole_letters($raw), true);
         }
 
         $raw = $decoded;

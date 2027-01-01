@@ -62,7 +62,7 @@ function test_import_wp_site_head()
 
 	pg_assert_same('old.example.com', $site['key'], 'key');
 	pg_assert_same('http://wordpress.org/export/1.2/', $site['ns'], 'ns');
-	pg_assert_same(array('login' => 'omer', 'name' => 'Ömer Yılmaz', 'email' => 'omer@example.com'), $site['authors']['omer'], 'author');
+	pg_assert_same(array('login' => 'omer', 'name' => 'Ömer Yılmaz', 'email' => 'omer@example.com', 'first' => 'Ömer', 'last' => 'Yılmaz'), $site['authors']['omer'], 'author');
 }
 
 // Counts per kind: two authors, three records (two posts and the custom post

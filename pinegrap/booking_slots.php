@@ -110,7 +110,16 @@ if (pg_request_cross_site($_SERVER)) {
     booking_slots_answer(array('error' => 'request', 'message' => lang('Invalid request.')), 403);
 }
 
-$request = json_decode((string) file_get_contents('php://input', false, null, 0, 131072), true);
+$body = (string) file_get_contents('php://input', false, null, 0, 131072);
+$request = json_decode($body, true);
+
+// An answer the form cut inside an emoji: the half letter goes, the rest is
+// read.
+if (($request === null) && (json_last_error() === JSON_ERROR_UTF16)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/json_whole_letters.php');
+    $request = json_decode(pg_json_whole_letters($body), true);
+}
+
 $action = (is_array($request) && isset($request['action']) && is_string($request['action'])) ? $request['action'] : '';
 
 if (!in_array($action, array('month', 'day', 'hold', 'confirm', 'release', 'payment'), true)) {

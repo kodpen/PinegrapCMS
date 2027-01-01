@@ -287,7 +287,23 @@ function test_agent_guide_mcp_resources()
 {
 	pg_assert_same(array('kind' => 'guide', 'arguments' => array()), pg_mcp_resource_parse('pinegrap://guide'));
 	pg_assert_same(array('kind' => 'guide_topic', 'arguments' => array('topic' => 'start')), pg_mcp_resource_parse('pinegrap://guide/start'));
-	pg_assert_same(null, pg_mcp_resource_parse('pinegrap://guide/Start'), 'a topic is lowercase');
+
+	// A topic the guide does not have goes on to its route, which names the
+	// ones there are; what a template takes at all holds no space or query.
+	foreach (array('Start', '3d', '%73tart', 'designer/hero/more') as $asked) {
+		pg_assert_same(array('kind' => 'guide_topic', 'arguments' => array('topic' => $asked)), pg_mcp_resource_parse('pinegrap://guide/' . $asked), $asked . ': as written');
+	}
+
+	foreach (array('', 'start ', "start\n", 'start?x=1', 'start#jobs') as $asked) {
+		pg_assert_same(null, pg_mcp_resource_parse('pinegrap://guide/' . $asked), json_encode($asked) . ': names no topic');
+	}
+
+	$error = array('code' => 'not_found', 'message' => "Guide topic not found. The guide topics you can read:\n- start: Start here.", 'topics' => array('start'));
+	$answer = pg_mcp_resource_answer('pinegrap://guide/Start', 404, array('error' => $error), true)['error'];
+
+	pg_assert_same('Resource not found: ' . $error['message'], $answer['message'], 'the message names the topics');
+	pg_assert_same($error, $answer['data']['error']);
+	pg_assert_same('Resource not found', pg_mcp_resource_answer('pinegrap://forms/9/fields', 404, array('error' => array('code' => 'not_found', 'message' => 'Form not found.')), true)['error']['message'], 'any other refusal as before');
 
 	$routes = pg_mcp_routes_for(api_schema(), array());
 	$target = pg_mcp_resource_target(array('uri' => 'pinegrap://guide/start'), $routes, true);
@@ -398,4 +414,52 @@ function test_agent_guide_areas_name_only_topics_that_open()
 			}
 		}
 	}
+}
+
+// A topic, a recipe or a section the guide does not give is answered with what
+// this caller can ask for, and never with more.
+function test_agent_guide_choices_name_what_can_be_read()
+{
+	$registry = pg_agent_guide_registry();
+	$modules = array('store', 'workspace', 'erp');
+	$listed = array('start', 'designer', 'store');
+
+	$choices = pg_agent_guide_choices($registry, $listed, $modules, 'products');
+
+	pg_assert_same('topics', $choices['kind']);
+	pg_assert_contains("- store: Store.", $choices['lines']['store'], 'products names store');
+	pg_assert_same(pg_agent_guide_list_lines($registry, $listed), $choices['lines'], 'the list without a topic');
+
+	foreach (array('Products!', 'workspace', 'workspace/own-plan', 'nothing/hero', 'start/hero', '../start', '/', str_repeat('x', 5000)) as $asked) {
+		pg_assert_same($choices, pg_agent_guide_choices($registry, $listed, $modules, $asked), substr($asked, 0, 20) . ': the same list, a topic that is not listed included');
+		pg_assert_same($choices, pg_agent_guide_choices($registry, $listed, $modules, $asked, 'tasks'), substr($asked, 0, 20) . ': with a section too');
+	}
+
+	$text = pg_agent_guide_choices_text(pg_agent_guide_choices($registry, $listed, $modules, 'workspace'));
+
+	pg_assert_same(0, preg_match('/^\s*- (workspace|erp|content|forms)\b/m', $text), 'no topic that is not listed');
+
+	$recipes = pg_agent_guide_choices($registry, $listed, $modules, 'designer/nothing');
+
+	pg_assert_same('recipes', $recipes['kind']);
+	pg_assert_same(array_keys(pg_agent_guide_subtopics($registry, 'designer')), array_keys($recipes['lines']));
+}
+
+function test_agent_guide_choices_name_the_sections_the_caller_gets()
+{
+	$dir = sys_get_temp_dir() . '/pg_agent_guide_choices_test_' . getmypid();
+	@mkdir($dir);
+	$file = $dir . '/agent_guide_choicesonly.php';
+	file_put_contents($file, "<?php\nfunction pg_agent_guide_choicesonly_sections() { return array(array('id' => 'one', 'heading' => 'One', 'lines' => array('Use {tool:pages.list}.')), array('id' => 'two', 'heading' => 'Two', 'lines' => array('Use {tool:orders.update}.')), array('id' => 'three', 'heading' => 'Three', 'lines' => array(array('text' => 'A line.', 'module' => 'erp')))); }\n");
+
+	$registry = array('choicesonly' => array('title' => 'Choices', 'when' => 'Now.', 'module' => '', 'tools' => array(), 'file' => $file));
+
+	$choices = pg_agent_guide_choices($registry, array('choicesonly'), array(), 'choicesonly', 'two', array('pages.list'));
+
+	pg_assert_same(array('kind' => 'sections', 'lines' => array('one' => "- one: One.\n")), $choices, 'no emptied section, none of a module that is off');
+	pg_assert_same(array('one', 'two', 'three'), array_keys(pg_agent_guide_choices($registry, array('choicesonly'), array('erp'), 'choicesonly', 'none')['lines']), 'every tool: every section');
+	pg_assert_same(array('kind' => 'topics', 'lines' => array()), pg_agent_guide_choices($registry, array(), array(), 'choicesonly', 'none'), 'not listed: no section');
+
+	@unlink($file);
+	@rmdir($dir);
 }
