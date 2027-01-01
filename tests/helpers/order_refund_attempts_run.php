@@ -344,6 +344,16 @@ $out['short'] = booked($short) + array('row' => last_attempt(), 'cents' => $shor
 $out['short_came_back'] = came_back()['refunded'];
 $back = pg_refund_attempt_send_again(1, 9);
 $out['short_again'] = booked($back);
+// The refund of a return comes back, and less of it goes out the second time.
+shop();
+answered(array());
+send(array('cents' => 300));
+db("UPDATE order_refund_attempts SET return_id = 7");
+db("INSERT INTO order_returns (id, order_id, refunded_at, refund_method, refund_reference, refund_amount) VALUES (7, 5, 1, 'driver', 're_failed', 400)");
+came_back();
+answered(array('amount' => 180));
+$back = pg_refund_attempt_send_again(1, 9);
+$out['short_again_return'] = array($back['ok'], $back['short'], (int) the_order()['refunded_amount'], (int) db_value("SELECT refund_amount FROM order_returns WHERE id = 7"));
 shop();
 answered(array('amount' => 300));
 $out['not_short'] = pg_order_refund_short_text(pg_order_refund_send(5, ask($lines)));

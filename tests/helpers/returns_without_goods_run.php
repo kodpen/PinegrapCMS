@@ -380,6 +380,24 @@ foreach (array('manual', 'credit', 'driver') as $method) {
 	$out['refund'][$method] = told(pg_return_refund(1, array('method' => $method) + $money, 3)) + array('followed' => db::$followed);
 }
 
+// The payment service gives back less than it was asked for, as much, more
+// than is known of, and names no sum. All of the order's money is asked for.
+foreach (array('less' => 2000, 'same' => 5000, 'more' => 6000, 'unnamed' => null) as $said => $sum) {
+	shop(array('status' => 'received', 'received_at' => 350));
+	db::$followed = array();
+	db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array()) + (($sum === null) ? array() : array('amount' => $sum));
+	$answer = pg_return_refund(1, array('amount' => 5000, 'method' => 'driver'), 3);
+	$out['given'][$said] = told($answer) + array('amount' => $answer['amount'], 'amount_text' => $answer['amount_text'], 'short' => $answer['short'], 'followed' => array_keys(db::$followed),
+		'refunded' => (int) db_value("SELECT refunded_amount FROM orders"), 'on_return' => (int) db_value("SELECT refund_amount FROM order_returns"), 'attempt' => db_item("SELECT amount, status FROM order_refund_attempts"));
+}
+
+// The rest of a return that paid an exchange order: what went back before
+// stays beside what the service gave now.
+shop(array('status' => 'refunded', 'received_at' => 350, 'refunded_at' => 400, 'refund_amount' => 1000, 'refund_method' => 'manual', 'refund_reference' => 'By hand', 'exchange_order_id' => 77));
+db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array(), 'amount' => 1500);
+pg_return_refund(1, array('amount' => 2259, 'method' => 'driver'), 3);
+$out['given']['freed'] = (int) db_value("SELECT refund_amount FROM order_returns");
+
 // All of the order's money.
 shop();
 pg_return_waive_goods(1, array(), 3);

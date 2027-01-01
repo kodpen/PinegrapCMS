@@ -82,6 +82,20 @@ function test_refund_attempt_holds_back_every_other_one()
 	pg_assert_same(array(1, array('done')), array($run['first']['calls'], $run['first']['attempts']));
 }
 
+// A return's refund that came back goes out again for less: the return reads it.
+function test_refund_attempt_of_a_return_sent_again_for_less()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	list($ok, $text, $refunded, $on_return) = $run['short_again_return'];
+	pg_assert_same(array(true, 180, 280), array($ok, $refunded, $on_return), 'sent again for less, the return reads it too');
+	pg_assert_contains('can be refunded again', $text);
+}
+
 function test_refund_attempt_outlives_a_process_that_ends()
 {
 	$run = order_refund_attempts_test_run();

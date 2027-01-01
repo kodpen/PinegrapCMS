@@ -5,7 +5,7 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 
 ## How is a return refunded?
 - `view_return.php` draws the Payment Refund card on `received`, or without the goods ([[order-returns-without-goods]]); post `action=refund` → `pg_return_refund($id, amount, method, reference)`.
-- `credit`: store-credit-refunds.md.
+- `credit`: store-credit-refunds.md
 - `driver`: the order's driver (`pg_payment_refund_driver()`) on the order screen's conditions (`transaction_id`, not cancelled/incomplete, money left); `pg_payment_call(…, 'refund', [orders row, minor units, order_items rows])`, its `log` lines written, a refusal shows the service's words. `manual`: money given back another way, optional reference; 0 marks the return refunded when the order screen paid it back.
 - The button and both questions say what the picked way does (`pg_return_refund_words()`): refund, record only, store credit now. With several ways it is drawn as "Payment Refund" and the card's script names the way.
 - Amount: `pg_return_amount_cents()` (`order-returns-refund-amount-box.md`), more than 0 for a driver; its cap by method: `gift-card-part-owed.md`.
@@ -21,15 +21,14 @@ description: Refund of a received return (PR #936): driver or recorded, suggeste
 - An open attempt of the order holds back every method, store credit and manual too. Refused: a second click, a refund made meanwhile on the order screen too (`refunded_was`, order-screen-opened-earlier.md).
 
 ## What is written?
-- Money moved (amount > 0): `orders.refunded_amount += amount`, `order_refunds` row (`refund_type` `return` or `return_manual`, `transaction_id` = the driver's `refund_reference` (never the typed one) or a manual refund's typed reference, `notes` "Return request #N"). Order status and totals stay (only the order screen's full refund cancels).
+- Money moved ([[order-returns-refund-given-less]]): `orders.refunded_amount += amount`, `order_refunds` row (`refund_type` `return` or `return_manual`, `transaction_id` = the driver's `refund_reference` (never the typed one) or a manual refund's typed reference, `notes` "Return request #N"). Order status and totals stay (only the order screen's full refund cancels).
 - The refund on the return itself (`refund_*`, 11.0.34): order-returns-refund-columns.md.
-- `pg_audit('update', 'order_return', …)` with the refund fields; a log line; the mail: [[return-mail-tick]].
-- Affiliate commissions: `order-returns-full-commission.md`.
+- `pg_audit('update', 'order_return', …)` with the refund fields; a log line; mail: [[return-mail-tick]].
+- Commissions: `order-returns-full-commission.md`.
 - Tickets of the returned units: voided, places back (#10773, event-tickets-returns.md).
 
 ## What about the ERP return invoice?
 - An order with an issued invoice and a person with ERP rights (`pg_return_erp_hand_off($user)`: ERP on and role < 3 or `manage_erp`) go on to `add_erp_return.php?invoice_id=…&back_order=…&refund=<key>`, filled in with the same lines (`erp-return-refund-hand-off.md`); nothing is issued until they save.
 - The note under the Payment Refund card asks the same helper (PR #1135, issue #973): anyone else reads that an ERP user must issue it.
 
-Reminders: `order-returns-reminders.md`
-Tests: `tests/returns_test.php`.
+Reminders: `order-returns-reminders.md`. Tests: `returns_test.php`
