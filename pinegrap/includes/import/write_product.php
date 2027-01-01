@@ -358,7 +358,13 @@ function pg_import_write_product($item, $import)
     $mapped = (int) ($import['mapping']['product_group'] ?? 0);
     $group_ids = array();
 
-    foreach ((array) ($data['categories'] ?? array()) as $path) {
+    // A set is one product group and stands under one other: only that one is
+    // looked for or made, and the rest of its categories are named.
+    $paths = (count($variants) > 1)
+        ? pg_import_product_set_category((array) ($data['categories'] ?? array()), $notes)
+        : (array) ($data['categories'] ?? array());
+
+    foreach ($paths as $path) {
         $group_ids[] = pg_import_product_category($path, $mapped, $user_id, $notes);
     }
 
@@ -810,6 +816,43 @@ function pg_import_product_media()
     }
 
     return function_exists('pg_import_media_fetch');
+}
+
+/**
+ * The one category a variant set goes into: the first the file names that no
+ * other of them lies under, as an old shop files a product in "Clothing" and
+ * in "Clothing > Tees" alike. Pure but for lang().
+ *
+ * @param array[]  $paths each category as its path from the top
+ * @param string[] $notes grows by the categories left out, an upper one of the
+ *                        chosen aside: the set is found there too
+ * @return array[] that path alone, none for a product without a category
+ */
+function pg_import_product_set_category($paths, &$notes)
+{
+    $under = function ($path, $upper) {
+        return (count($path) > count($upper)) && (array_slice($path, 0, count($upper)) === $upper);
+    };
+
+    $paths = array_values(array_unique($paths, SORT_REGULAR));
+    $ends = array_values(array_filter($paths, function ($path) use ($paths, $under) {
+        foreach ($paths as $other) {
+            if ($under($other, $path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }));
+
+    if (count($ends) > 1) {
+        $named = array_map(function ($path) {
+            return implode(' > ', $path);
+        }, $ends);
+        $notes[] = lang(array('string' => 'A product with variations stands in one product group: it is in {var:1}, and not in {var:2}.', 'vars' => array($named[0], implode(', ', array_slice($named, 1)))));
+    }
+
+    return array_slice($ends, 0, 1);
 }
 
 /**

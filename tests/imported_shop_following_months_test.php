@@ -46,3 +46,21 @@ function test_imported_shop_product_without_a_price_is_not_sold()
     pg_assert_same(1, $a['free']['enabled'], 'a price of 0 is a free product');
 }
 
+// ---- The categories of a product with variations ----
+
+function test_imported_shop_set_goes_into_one_category()
+{
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same('Tees', $a['set_under'], 'the category inside the one named beside it');
+    pg_assert_same(array('top', 'Clothing', 'Tees'), $a['groups'], 'no empty group for the others');
+    pg_assert_contains('it is in Clothing > Tees, and not in Gifts, Sale.', $a['set']['reason'], 'which the report names');
+
+    $notes = array();
+    pg_assert_same(array(array('Gifts')), pg_import_product_set_category(array(array('Gifts'), array('Gifts'), array('Gift')), $notes), 'the first; named twice it is one');
+    pg_assert_same(1, count($notes), '"Gift" is no upper category of "Gifts"');
+    pg_assert_same(array(), pg_import_product_set_category(array(), $notes), 'none');
+}
+

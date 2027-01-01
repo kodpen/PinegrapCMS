@@ -3317,6 +3317,7 @@
     "A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method's price still applies. What an offer gives free still needs a paid product.": "Ein Produkt, dessen eigener Preis 0 ist, zum Beispiel ein Muster, kann dann ohne ein bezahltes Produkt versendet werden. Der Preis der Versandart gilt weiterhin. Was ein Angebot kostenlos dazugibt, braucht weiterhin ein bezahltes Produkt.",
     "A product whose price the change would take to zero or below is left alone.": "Ein Produkt, dessen Preis die Änderung auf null oder darunter bringen würde, bleibt unberührt.",
     "A product with the name {var:1} already exists (id {var:2}).": "Ein Produkt mit dem Namen {var:1} existiert bereits (ID {var:2}).",
+    "A product with variations stands in one product group: it is in {var:1}, and not in {var:2}.": "Ein Produkt mit Varianten steht in einer einzigen Produktgruppe: Es ist in {var:1} und nicht in {var:2}.",
     "A product's picture, name, price and a button to its page, written in by hand.": "Bild, Name, Preis und eine Schaltfläche zur Seite eines Produkts, von Hand eingetragen.",
     "A product's stock changes": "Der Bestand eines Produkts ändert sich",
     "A product's stock is the sum of its locations open to sale; the first location added becomes the default and holds the current stock.": "Der Bestand eines Produkts ist die Summe seiner für den Verkauf offenen Lagerorte; der erste hinzugefügte Lagerort wird zum Standard und enthält den aktuellen Bestand.",
