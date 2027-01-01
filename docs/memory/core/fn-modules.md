@@ -1183,6 +1183,7 @@ description: Generated from the module field of the memory files: each includes/
 - `seo_record`: [[record-pages-measured-hunt]], [[seo-record-audit-rows]], [[seo-record-screen-forms]], [[seo-record-screens]]
 - `seo_settings_fold`: [[settings-seo]]
 - `seo_settings_open`: [[settings-seo-open-rows]]
+- `server_rules_ask`: [[server-rules-asked-of-the-server]]
 - `session_install`: [[phone-order-hunt]], [[session-per-install]]
 - `session_payment_bridge`: [[session-per-install]]
 - `session_release`: [[outside-call-session-release]], [[session-release-file]], [[settings-pane-session-release]], [[translation-run-session-release]]

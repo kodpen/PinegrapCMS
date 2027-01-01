@@ -696,8 +696,10 @@
 - server-config-compression-cache.md: Web-root server rules for compression and browser caching (PR #2848): static files only, a week, IIS clientCache inside the one staticContent, nginx static location after the deny rules
 - server-config-iis-error-pages.md: IIS httpErrors rule (Custom + PassThrough): why IIS replaced the site's 404 page and API JSON errors with its own page and showed the detailed page with the folder path
 - server-config-iis-webp.md: IIS web-root rule `webp` (mimeMap image/webp): why the panel logo's poster answered 404.3 on IIS, where the block goes, how existing sites get it
+- server-config-litespeed.md: The two rules of .htaccess for LiteSpeed (#24268, #24287): leftover files as a RewriteRule, and noabort for the scripts that go on when the browser leaves; what OpenLiteSpeed follows
 - server-config-paths-and-detection.md: server_config.php path semantics: patterns carry no PATH but actions do, folder name measured (retarget), server type detection, X-Powered-By removal.
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
+- server-rules-asked-of-the-server.md: System Status asks the web server whether its rules run (run, do not run, could not be asked): when, what each answer means, the installer's last screen (#24287)
 - session-lock-light-requests.md: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PR #17234)
 - session-per-install.md: An install in a subfolder keeps a session of its own: the cookie name and path, the install mark in the session, and the function every session opener calls
 - session-release-file.md: Which pages load includes/fn/session_release.php themselves (address suggestions at checkout, Map of places search, place coordinates, Site Settings), and the test that runs them (#20972)

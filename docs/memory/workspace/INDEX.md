@@ -474,6 +474,7 @@
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
 - building-site-hunt.md: Bug hunt of a small construction firm's house extension over five months (2026-12-25, #20440), from the request and the quote to the hand-over: four faults fixed, what read clean, what was left
+- bulk-card-every-record.md: "Compare" on a bulk change's card: every record with its old and new value, loaded part by part, the rows that write over a filled field told apart and counted on the card [decision: here]
 - bulk-cards-unread-hunt.md: Bug hunt of the bulk cards not read before (reach, product files and lines, variant sets) and of the Undo of a bulk card: what was tried, mended, read clean and left (#23520)
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
 - calendar-later-days.md: An item with hours over several days on the Work Calendar and My calendar (plan item, booking, own iCal calendar, site event): first, last and continues, no time on the later days, one row in the List
@@ -1238,6 +1239,8 @@
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - undo-new-task-note-event.md: Undo of a new task, note or calendar event an assistant or the Site keeper made at once (change_made_undo.php), who worked on it since; the keeper's events on a calendar visitors see [decision: here]
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
+- unread-random-steps-hunt.md: Bug hunt of the Workspace's unread numbers under random steps with a count of its own after every step (2027-01-01, #24276): seven faults fixed, what held and what was left
+- unread-random-steps-script.md: How the random walk over the Workspace's unread numbers is built again (#24276): sessions, steps, the count of its own, the sweep that opens everything, what made it ten times faster
 - untried-december-hunt.md: Bug hunt on a sandbox of what the Workspace hunts of 30 and 31 December 2026 only read: difference drawer, earlier talk, saved replies, long upload, count sentences; what read clean, what was left
 - visitor-chat-week-hunt.md: Bug hunt of a shop's visitor chat over a week (2026-12-28): a colleague's name, an answer closed unseen, later messages told, the reader's language; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept

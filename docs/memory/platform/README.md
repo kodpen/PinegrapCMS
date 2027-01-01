@@ -51,6 +51,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `page-cache-*`: 28 files; start at `page-cache-overview.md`.
 - `problem-report-*`: 11 files; start at `problem-report.md`.
 - `scheduled-job-*`: 6 files.
+- `server-config-*`: 6 files.
 - `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
 - `short-link-*`: 9 files.
