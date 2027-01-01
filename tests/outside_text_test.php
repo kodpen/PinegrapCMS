@@ -184,6 +184,21 @@ function test_outside_text_supplier_feed()
 	unlink($file);
 }
 
+function test_outside_text_calendar()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php';
+
+	$event = function ($title) {
+		return "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:" . $title . "\r\nDTSTART:20270105T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+	};
+	$title = function ($text) {
+		return ws_ical_vevents($text)[0]['SUMMARY']['value'];
+	};
+
+	pg_assert_same('Doğum günü', $title($event("Do\xC4\r\n \x9Fum günü")), 'a letter folded in two is whole again');
+	pg_assert_same('Gül Ay' . "\xEF\xBF\xBD", $title($event("Gül Ay\xC5")));
+}
+
 // An export from another system is mended before its first reading.
 function test_outside_text_import_place()
 {
