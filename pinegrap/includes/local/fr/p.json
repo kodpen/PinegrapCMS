@@ -3799,6 +3799,7 @@
     "Programmes from nursery to summer school with a page each: ages, group size, hours and what a day holds.": "Des programmes de la crèche à l’école d’été avec chacun leur page : âges, taille du groupe, horaires et contenu d’une journée.",
     "Programmes in the field": "Programmes sur le terrain",
     "Programmes laid on a scale of ages from two to ten, each spanning its years as a link, with the class groups as pills below.": "Des programmes disposés sur une échelle d’âge de deux à dix ans, chacun couvrant ses années sous forme de lien, avec les groupes de classe en pilules dessous.",
+    "Programs connected by webhook are not told. Delete this person there too.": "Les programmes connectés par webhook ne sont pas prévenus. Supprimez cette personne là-bas aussi.",
     "Programs that read the shop over the API get old figures until their part is converted.": "Les programmes qui lisent la boutique par l’API reçoivent les anciens chiffres jusqu’à la conversion de leur partie.",
     "Progress": "Progression",
     "Progress (Subscribers)": "Progression (abonnés)",
