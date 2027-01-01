@@ -1891,7 +1891,7 @@ function erp_order_flow_card($order_id, $state = null)
                     <div class="flex-grow-1 min-w-0" style="flex-basis: 10rem">
                         <div class="d-flex flex-wrap align-items-baseline gap-3">
                             <span class="fw-semibold">' . $number . '. ' . h($step['label']) . '</span>
-                            ' . (($step['title'] !== '') ? '<span class="text-nowrap">' . h($step['title']) . '</span>' : '') . $facts . '
+                            ' . (($step['title'] !== '') ? '<span' . ((strpos($step['title'], ' ') === false) ? ' class="text-nowrap"' : '') . '>' . h($step['title']) . '</span>' : '') . $facts . '
                         </div>
                         ' . (($step['reason'] !== '') ? '<div class="small ' . ((($step['state'] === 'blocked') || $warn) ? 'fg-emphasis-warning' : 'fg-secondary') . '">' . h($step['reason']) . '</div>' : '') . '
                         ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
