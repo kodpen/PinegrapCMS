@@ -4104,7 +4104,11 @@ function ws_ai_deliver($row, $text, $proposals)
     // The Site keeper's words rest on what its run read (site_keeper_proof.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
-        $text = pg_user_id_is_keeper($row['requested_by']) ? ws_keeper_words_said($row, $text) : $text;
+
+        if (pg_user_id_is_keeper($row['requested_by'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+            $text = ws_keeper_research_closing($row, ws_keeper_words_said($row, $text), $proposals['changes'] ?? array());
+        }
     }
 
     $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);

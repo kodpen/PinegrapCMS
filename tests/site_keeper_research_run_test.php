@@ -268,13 +268,13 @@ function site_keeper_research_run_steps($script)
 {
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", 1);' . "\n" . <<<'PHP'
 define('WS_KEEPER_RESEARCH_CHECK_TOKENS', 3000);
-$config = array('web_search' => true, 'title' => 'kept'); $log = array(); $saved = null; $ended = null; $sent = array(); $over = false; $off = false; $web = array();
+$config = array('web_search' => true, 'title' => 'kept'); $log = array(); $saved = null; $ended = null; $sent = array(); $over = false; $off = false; $web = array(); $mcp = array();
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'], $text['string']) : $text; }
 function ws_assist_job($id) { return array('id' => $id, 'mode' => 'one'); }
-function ws_keeper_job_duty($job) { return array('ready' => 'blog', 'web_search' => true, 'web' => $GLOBALS['web'], 'mcp' => array()); }
+function ws_keeper_job_duty($job) { return array('ready' => 'blog', 'web_search' => true, 'web' => $GLOBALS['web'], 'mcp' => $GLOBALS['mcp']); }
 function ws_ai_save($row, $state, $steps) { $GLOBALS['saved'] = array('state' => json_decode(json_encode($state), true), 'steps' => $steps); }
 function ws_ai_database_back() { }
-function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['lines'][] = json_encode(array('kind' => $kind, 'values' => $values)); $GLOBALS['log'][] = $kind . ':' . ($values['part'] ?? $values['name']) . (isset($values['facts']) ? ' ' . $values['facts'] : '') . (empty($values['refused']) ? '' : ' !'); }
+function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['lines'][] = json_encode(array('kind' => $kind, 'values' => $values)); $GLOBALS['log'][] = $kind . ':' . ($values['part'] ?? $values['name'] ?? '') . (isset($values['facts']) ? ' ' . $values['facts'] : '') . (empty($values['refused']) ? '' : ' !'); }
 function ws_assist_outside_address_label($url) { return $url; }
 function h($text) { return $text; }
 function ws_request_step_ends($row) { return $GLOBALS['over']; }
@@ -452,6 +452,11 @@ $go = function ($sheet, $listed, $check = array(), $why = array('done', '')) use
 };
 $out['no source'] = $go($facts(2), array());
 $out['listed ones'] = $go($facts(2), array('https://c.example/'));
+$out['listed ones, one fact'] = $go($facts(1), array('https://c.example/'));
+$mcp = array(array('id' => 4)); $out['a service beside them'] = $go($facts(2), array('https://c.example/')); $mcp = array();
+$out['the check left too few'] = $go($facts(4), array('https://c.example/'), array(0, 1));
+$out['listed, search went off'] = $go(array(), array('https://c.example/'), array(), array('stopped', 'search_off'));
+$out['listed, and a sheet'] = $go($facts(3), array('https://c.example/'), array(0, 1, 2)); $out['listed, and a sheet'][3] = count($out['listed, and a sheet'][3]);
 $out['the check takes them'] = $go($facts(4), array(), array(0, 1));
 $out['the search went off'] = $go(array(), array(), array(), array('stopped', 'search_off'));
 $out['a limit with enough'] = array_slice($go($facts(3), array(), array(0, 1, 2), array('limit', 'pages')), 0, 3);
@@ -465,12 +470,65 @@ PHP
 
 	pg_assert_same(array(
 		'no source'            => array('done', 'said', true, null, true, 2),
-		'listed ones'          => array('step', '', false, array(), true, 2),
+		'listed ones'          => array('step', '', false, array(), false, 3),
+		'listed ones, one fact' => array('step', '', false, array(), false, 3),
+		'a service beside them' => array('step', '', false, array(), true, 2),
+		'the check left too few' => array('step', '', false, array(), false, 3),
+		'listed, search went off' => array('step', '', false, array(), false, 3),
+		'listed, and a sheet'  => array('step', '', false, 3, false, 3),
 		'the check takes them' => array('done', 'said', true, null, true, 2),
 		'the search went off'  => array('step', '', false, array(), true, 2),
 		'a limit with enough'  => array('step', '', false),
 		'the job was stopped'  => array('step', '', true, null, true, 2),
 	), $ran);
+}
+
+function test_site_keeper_research_the_duty_s_own_sources_alone()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+function db_value($sql) { return json_encode($GLOBALS['config']); }
+function db_item($sql) { return array('config' => json_encode($GLOBALS['config']), 'log' => $GLOBALS['stopped'] ? '[{"kind":"stopped","values":[]}]' : '[]'); }
+function ws_assist_log_lines($text) { return json_decode($text, true); }
+function ws_assist_second_is($row) { return !empty($row['second']); }
+foreach (array('site_keeper_second_facts', 'site_keeper_after_web') as $file) { require_once $pg_dir . '/includes/workspace/' . $file . '.php'; }
+$stopped = false; $web = array('https://c.example/'); $job = array('id' => 5); $article = array('type' => 'record_new', 'form' => 3, 'answers' => array('title' => 'Tea'));
+$go = function ($sheet, $check = array()) use (&$acts, &$checks, $fresh, $step, $end, $ok) { $fresh(); $acts = array($end($sheet)); $checks = array($ok($check)); $step(); $step(); if ($check) { $step(); } };
+$go($facts(2));
+$told = end($saved['state']['messages'])['content'];
+$out['told'] = array(strpos($told, 'cannot search the web') > 0, preg_match('/PASS|F1|Q1|example/', json_encode($saved['state'])));
+$out['the right'] = array(ws_keeper_after_web_listed($config));
+foreach (array('read_whole', 'outside_else', 'web_search') as $other) { $out['the right'][] = ws_keeper_after_web_listed(array($other => 1) + $config); }
+$out['the right'][] = ws_keeper_after_web_listed(array('outside_words' => 1) + $config);
+$out['the right'][] = ws_keeper_after_web_listed(array('outside_words' => 1, 'read_apart' => 1) + $config);
+$calls = array(array('propose_record', $article), array('propose_page', array('title' => 'Tea')), array('propose_change', array('action' => 'chain', 'chain' => json_encode(array($article)))), array('propose_change', array('type' => 'form', 'action' => 'update', 'id' => 4)), array('read_outside_source', array('source' => 'list')));
+$refused = function () use ($calls, $job) { return array_map(function ($call) use ($job) { return ws_keeper_research_refused($job, $call[0], $call[1]) !== ''; }, $calls); };
+$lines = array(); $out['no fact'] = $refused(); $out['its lines'] = $lines;
+$close = function ($row, $changes = array()) { return ws_keeper_research_closing($row + array('assist_job_id' => 5), 'Done.', $changes) !== 'Done.'; };
+$out['closing'] = array($close(array()), $close(array('message_id' => 3)), $close(array('second' => 1)), $close(array(), array(array('action' => 'create') + $article)), $close(array(), array(array('chain' => array($article)))));
+$stopped = true; $out['closing'][] = $close(array()); $stopped = false;
+$empty = $config; $config['read_apart'] = 1; $out['read, and nothing proved'] = array($refused()[0], $close(array()));
+$config['read_facts'] = array(array('url' => 'https://c.example/', 'fact' => 'F', 'quote' => 'Q')); $out['a fact'] = array($refused(), $close(array()));
+$config = array('read_facts' => array(), 'read_facts_long' => 1) + $empty; $out['more than is kept'] = $refused()[0];
+$go($facts(3), array(0, 1, 2)); $out['a sheet'] = array($refused()[0], $close(array()));
+$config = array('web_search' => true); $out['no research'] = $refused()[0];
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'told' => array(true, 0),
+		'the right' => array(true, false, false, false, false, true),
+		'no fact' => array(true, true, true, false, false), 'its lines' => array_fill(0, 3, '{"kind":"refused","values":{"why":"factless"}}'),
+		'closing' => array(true, false, false, false, false, false),
+		'read, and nothing proved' => array(true, true),
+		'a fact' => array(array(false, false, false, false, false), false), 'more than is kept' => false,
+		'a sheet' => array(false, false), 'no research' => false,
+	), $ran);
+	pg_assert_contains('ws_keeper_research_refused($job, $name, (array) $args)', pg_test_function_source('ws_keeper_call_refused'));
+	pg_assert_contains('ws_keeper_research_closing($row, ws_keeper_words_said(', pg_test_function_source('ws_ai_deliver'));
 }
 
 function test_site_keeper_research_what_the_check_took_is_no_evidence()
