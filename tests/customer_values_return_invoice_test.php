@@ -54,13 +54,14 @@ if ($erp) {
 		(27, 16, 'return', 'issued', 6000)");
 }
 function sqlite_rows($sql, $params) { $q = $GLOBALS['pdo']->prepare(str_replace(array('GREATEST(', 'LEAST(', ' AS SIGNED)'), array('MAX(', 'MIN(', ' AS INTEGER)'), $sql)); $q->execute($params); return $q->fetchAll(PDO::FETCH_ASSOC); }
-function pg_schema_has($table, $column = '') { return $GLOBALS['erp'] ? !in_array($column, array('charged_currency'), true) : !in_array($column, array('charged_currency', 'erp_invoice_id'), true); }
+function pg_schema_has($table, $column = '') { return $GLOBALS['erp'] ? !in_array($column, array('charged_currency', 'cancelled_at'), true) : !in_array($column, array('charged_currency', 'cancelled_at', 'erp_invoice_id'), true); }
 require $pg_dir . '/includes/fn/order_currency.php';
 function pg_order_line_given_back_sql($line) { return ''; }
 function db_value($sql) { $rows = sqlite_rows($sql, array()); return $rows ? reset($rows[0]) : ''; }
 function db_item($sql) { $rows = sqlite_rows($sql, array()); return $rows ? $rows[0] : null; }
 require $pg_dir . '/includes/fn/order_return_paid.php';
 require $pg_dir . '/includes/fn/customer_values.php';
+require $pg_dir . '/includes/fn/lead_touch.php';
 $walk = array();
 list($sql, $params) = pg_customer_value_page_query(1000, 0, 0, 50, array('refunded_amount', 'follows_kind', 'return_paid'));
 foreach (sqlite_rows($sql, $params) as $row) {
@@ -70,7 +71,11 @@ $spent = array();
 foreach (sqlite_rows('SELECT ' . pg_customer_value_order_amount_sql('o', true) . ' AS spent FROM orders AS o ORDER BY o.id', array()) as $row) {
 	$spent[] = (int) $row['spent'];
 }
-echo json_encode(array($walk, $spent));
+$counts = array();
+foreach (sqlite_rows("SELECT id FROM orders WHERE " . pg_lead_order_counts_sql() . ' ORDER BY id', array()) as $row) {
+	$counts[] = (int) $row['id'];
+}
+echo json_encode(array($walk, $spent, $counts));
 PHP
 	);
 }
@@ -86,6 +91,7 @@ function test_customer_values_return_invoice_of_an_unpaid_order_comes_off()
 	pg_assert_same("", (string) ($read["error"] ?? ""));
 	pg_assert_same(array(12294, 12294, 10294, null, 15294, 15794, 500), $read[0], 'the Customers Report: goods credited, refunded and credited, refunded above, all credited, refunded only, part of a return in an exchange, the exchange');
 	pg_assert_same(array(12294, 12294, 10294, 0, 15294, 15794, 500), $read[1], 'Total spent');
+	pg_assert_same(array(1, 2, 3, 5, 6, 7), $read[2], 'the first order all credited gives the customer to the next one in Lead sources too');
 }
 
 function test_customer_values_without_the_erp_is_less_the_refunds_alone()
@@ -97,7 +103,7 @@ function test_customer_values_without_the_erp_is_less_the_refunds_alone()
 	}
 
 	$read = is_array($read) ? $read : json_decode((string) $read, true);
-	pg_assert_same(array(array(17294, 12294, 10294, 17294, 15294, 17294, 500), array(17294, 12294, 10294, 17294, 15294, 17294, 500)), $read);
+	pg_assert_same(array(array(17294, 12294, 10294, 17294, 15294, 17294, 500), array(17294, 12294, 10294, 17294, 15294, 17294, 500), array(1, 2, 3, 4, 5, 6, 7)), $read);
 }
 
 // Every reader of the customer's figures takes the same amount off.
