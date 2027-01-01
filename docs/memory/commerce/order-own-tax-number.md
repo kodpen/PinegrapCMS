@@ -11,7 +11,7 @@ module: order_tax_number
 - `orders.vat_id` is another thing: the id VIES confirmed.
 
 ## Which order takes no number from the card?
-- Owner (2027-01-01, poll 697): one that names another person than its contact card and has no company written on it goes by no number. Before, Jane Doe's order carried the tax number of the signed-in John Smith (#24009). Price accepted: a customer who writes their name otherwise gets none either; staff add it.
+- Owner (2027-01-01, poll 697): one that names another person than its contact card and has no company written on it goes by no number. Price accepted: a customer who writes their name otherwise gets none either; staff add it.
 - The trap: every reader takes the card's number when the order has none, so leaving it out at completion alone brings it back: the rule stands in `pg_order_tax_of()`, under every reader. More: `order-other-person-no-card-number.md`.
 
 ## Who writes it?
