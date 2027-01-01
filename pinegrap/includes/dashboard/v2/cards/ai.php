@@ -806,14 +806,15 @@ function pg_dashboard_v2_ai_ready_ones($talks, $agents)
 }
 
 /**
- * Which of them the head's chip names: the digest's writer, else the first.
- * One that is switched on but still lacks something (its key, its licence)
- * is named only when no other works. Pure.
+ * Which of them the head's chip names, and whether it can answer: the
+ * digest's writer, else the first that can. One that is switched on but
+ * still lacks something (its key, its licence) cannot; the first of those is
+ * named when there is no other. Pure.
  *
  * @param array    $ready  pg_dashboard_v2_ai_ready_ones()
  * @param string[] $whole  keys of the talks' assistants that lack nothing
  * @param string   $writer the digest's writer, '' while there is no digest
- * @return string a key of $ready, '' without one
+ * @return array key (one of $ready, '' without one), able
  */
 function pg_dashboard_v2_ai_named_one($ready, $whole, $writer)
 {
@@ -822,32 +823,32 @@ function pg_dashboard_v2_ai_named_one($ready, $whole, $writer)
         return (strpos($key, 'agent:') === 0) || in_array($key, (array) $whole, true);
     }));
 
-    foreach (array($able, $keys) as $list) {
-        if ($list) {
-            return in_array((string) $writer, $list, true) ? (string) $writer : $list[0];
-        }
+    if (!$able) {
+        return array('key' => $keys[0] ?? '', 'able' => false);
     }
 
-    return '';
+    return array('key' => in_array((string) $writer, $able, true) ? (string) $writer : $able[0], 'able' => true);
 }
 
 /**
- * The chip in the card's head: the assistant named and its face, or that
- * there is none. Pure.
+ * The chip in the card's head: the assistant named and its face, ready or,
+ * without a tone, not ready; or that there is none. Pure.
  *
- * @param string $name '' when no assistant works
+ * @param string $name '' when no assistant is switched on
  * @param array  $face ws_agent_face()
- * @return array text, tone, and with an assistant avatar, avatar_kind
+ * @param bool   $able it can answer
+ * @return array text, tone, and with an assistant name, avatar, avatar_kind
  */
-function pg_dashboard_v2_ai_head_chip($name, $face)
+function pg_dashboard_v2_ai_head_chip($name, $face, $able = true)
 {
     if ((string) $name === '') {
         return array('text' => lang('No assistant'), 'tone' => '');
     }
 
     return array(
-        'text'        => lang(array('string' => '{var:1} · ready', 'vars' => $name)),
-        'tone'        => 'good',
+        'text'        => $able ? lang(array('string' => '{var:1} · ready', 'vars' => $name)) : lang(array('string' => '{var:1} · not ready', 'vars' => $name)),
+        'tone'        => $able ? 'good' : '',
+        'name'        => (string) $name,
         'avatar'      => (string) ($face['avatar'] ?? ''),
         // 'agent': a picture of its own, cut to the hexagon.
         'avatar_kind' => (string) ($face['avatar_kind'] ?? ''),
@@ -1113,7 +1114,7 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
     $named = pg_dashboard_v2_ai_named_one($ready, function_exists('ws_digest_writers') ? array_keys(ws_digest_writers()) : array(), (string) ($digest['writer'] ?? ''));
     $claude = ws_claude_schema_ready() && ws_claude_ready();
     $data = pg_dashboard_v2_ai_on_data(array(
-        'chip'         => pg_dashboard_v2_ai_head_chip($ready[$named], ws_agent_face_of_key($named)),
+        'chip'         => pg_dashboard_v2_ai_head_chip($ready[$named['key']], ws_agent_face_of_key($named['key']), $named['able']),
         'chips'        => $chips,
         'questions'    => $questions,
         'digest'       => $digest,

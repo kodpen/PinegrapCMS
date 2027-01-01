@@ -48,8 +48,16 @@
         if (chip.avatar) {
             slot.appendChild(face(chip.avatar, chip.avatar_kind));
         }
-        // Its own element, so a long name is cut with an ellipsis.
-        slot.appendChild(pgDash.el("span", "text-truncate", chip.text));
+
+        // Where there is no room the name is cut, never the state after it:
+        // "not ready" cut short would read "ready".
+        var words = pgDash.el("span", "pg-dash-ai-chip-words");
+        var name = (chip.name && (chip.text.indexOf(chip.name) === 0)) ? chip.name : "";
+        if (name) {
+            words.appendChild(pgDash.el("span", "text-truncate", name));
+        }
+        words.appendChild(pgDash.el("span", "", chip.text.slice(name.length)));
+        slot.appendChild(words);
         slot.title = chip.text;
         slot.setAttribute("data-tone", chip.tone || "");
         slot.hidden = false;

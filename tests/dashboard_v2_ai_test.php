@@ -205,19 +205,21 @@ function test_dashboard_v2_ai_named_one()
 	$ready = array('ai' => 'Pinegrap AI', 'claude' => 'Claude', 'model:7' => 'Atlas', 'agent:9' => 'Stock agent');
 	$all = array('ai', 'claude', 'model:7');
 
-	pg_assert_same('claude', pg_dashboard_v2_ai_named_one($ready, $all, 'claude'), 'the digest\'s writer');
-	pg_assert_same('ai', pg_dashboard_v2_ai_named_one($ready, $all, ''), 'no digest: the first');
-	pg_assert_same('ai', pg_dashboard_v2_ai_named_one($ready, $all, 'model:99'), 'a writer that is gone: the first');
-	pg_assert_same('claude', pg_dashboard_v2_ai_named_one($ready, array('claude', 'model:7'), 'ai'), 'a writer that lacks something: the first that lacks nothing');
-	pg_assert_same('agent:9', pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI', 'agent:9' => 'Stock agent'), array(), 'ai'), 'an agent before an assistant that lacks something');
-	pg_assert_same('ai', pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI'), array(), 'ai'), 'switched on alone');
-	pg_assert_same('', pg_dashboard_v2_ai_named_one(array(), array(), 'ai'), 'none');
+	pg_assert_same(array('key' => 'claude', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, 'claude'), 'the digest\'s writer');
+	pg_assert_same(array('key' => 'ai', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, ''), 'no digest: the first');
+	pg_assert_same(array('key' => 'ai', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, 'model:99'), 'a writer that is gone: the first');
+	pg_assert_same(array('key' => 'claude', 'able' => true), pg_dashboard_v2_ai_named_one($ready, array('claude', 'model:7'), 'ai'), 'a writer that lacks something: the first that lacks nothing');
+	pg_assert_same(array('key' => 'agent:9', 'able' => true), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI', 'agent:9' => 'Stock agent'), array(), 'ai'), 'an agent before an assistant that lacks something');
+	pg_assert_same(array('key' => 'ai', 'able' => false), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI'), array(), 'ai'), 'switched on alone');
+	pg_assert_same(array('key' => 'ai', 'able' => false), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI', 'claude' => 'Claude'), array(), 'claude'), 'two that lack something: the first, whoever writes the digest');
+	pg_assert_same(array('key' => '', 'able' => false), pg_dashboard_v2_ai_named_one(array(), array(), 'ai'), 'none');
 }
 
 function test_dashboard_v2_ai_head_chip()
 {
 	$chip = pg_dashboard_v2_ai_head_chip('Atlas', array('avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'));
-	pg_assert_same(array('text' => 'Atlas · ready', 'tone' => 'good', 'avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), $chip, 'its name, its face, the good tone');
+	pg_assert_same(array('text' => 'Atlas · ready', 'tone' => 'good', 'name' => 'Atlas', 'avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), $chip, 'its name, its face, the good tone');
+	pg_assert_same(array('text' => 'Atlas · not ready', 'tone' => '', 'name' => 'Atlas', 'avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), pg_dashboard_v2_ai_head_chip('Atlas', array('avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), false), 'on but lacking something: no tone, the same face');
 	pg_assert_same(array('text' => 'No assistant', 'tone' => ''), pg_dashboard_v2_ai_head_chip('', array()), 'none: no tone, no face');
 }
 

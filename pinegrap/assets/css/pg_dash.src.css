@@ -6048,6 +6048,12 @@
     flex-shrink: 0;
   }
 
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip-words {
+    display: flex;
+    min-width: 0;
+    white-space: pre;
+  }
+
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-chip > img {
     flex: 0 0 auto;
     width: 1rem;
