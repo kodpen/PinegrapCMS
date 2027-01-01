@@ -8,6 +8,7 @@ description: A leave over days the person is away on already is refused (every w
 - It tells no more than the assignment warning does, and is asked after every right.
 - One of several people not away on one of the days: written as ever. A holiday covers nothing; a leave by the hour (old rows, a leave is now always whole days) covers only its whole days.
 - A leave being changed is not compared with itself, and is refused only when it takes in a day or a person it did not have: one of two that stand can be made shorter or given another title. Doubles from before stay.
+- Known limit, accepted (architect, 2027-01-01): two saves of the same leave at the very same moment may still both be written; read in the code, not tried.
 - Before, two people gave the same day, two leaves stood, and removing one told the person the leave was gone.
 
 ## Which days does the line about a removed or shortened leave name?
