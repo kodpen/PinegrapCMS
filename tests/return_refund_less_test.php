@@ -103,7 +103,7 @@ function test_return_first_refund_is_held_to_what_is_left_by_the_service()
 	$more = pg_return_rest_refusal($plan, 2831, 'driver');
 	pg_assert_contains('$65.00 of this order was paid back by hand, so the payment service can give back at most $28.30.', $more);
 	pg_assert_contains($record . ' If it was recorded by mistake, cancel that payment first.', $more);
-	pg_assert_same(array('', ''), array(pg_return_rest_refusal($plan, 4330, 'manual'), pg_return_rest_refusal($plan, 4330, 'credit')), 'nothing goes out through the service');
+	pg_assert_same('', pg_return_rest_refusal($plan, 4330, 'manual'), 'nothing goes out through the service');
 	pg_assert_contains('nothing is left to give back through the payment service', pg_return_rest_refusal(array('service_left' => 0, 'paid_by_hand' => 9330) + $plan, 1, 'driver'));
 
 	// The question names the sum under the ceiling too, and only then.
@@ -115,6 +115,36 @@ function test_return_first_refund_is_held_to_what_is_left_by_the_service()
 
 	pg_assert_same(array(2830, 2830, 9330), array(pg_return_refund_plan_for($plan, 'driver')['remaining'], pg_return_refund_plan_for($plan, 'driver')['credit_remaining'], pg_return_refund_plan_for($plan, 'manual')['remaining']));
 	pg_assert_true(pg_return_refund_completes_order(pg_return_refund_plan_for($plan, 'driver'), array('payment' => 2830, 'gift_card' => 0)), 'the last of the money');
+}
+
+// Store credit gives what is left and the gift card part, with a payment
+// service or without one; no payment by hand can be its record.
+function test_return_store_credit_is_held_to_what_is_left()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+	$plan = array('order' => array('charged_currency' => ''), 'driver' => '', 'second' => false, 'exchanged' => 0, 'given' => 0, 'rest' => 9330,
+		'remaining' => 9330, 'gift_card_owed' => 0, 'credit_remaining' => 9330, 'service_left' => 9330, 'paid_by_hand' => null, 'credit_left' => 7165, 'credit_by_hand' => 2165);
+
+	pg_assert_same('', pg_return_rest_refusal($plan, 7165, 'credit'));
+	$more = pg_return_rest_refusal($plan, 7166, 'credit');
+	pg_assert_contains('$21.65', $more);
+	pg_assert_contains('At most $71.65 can be given as store credit. If it was recorded by mistake, cancel that payment first.', $more);
+	pg_assert_same(false, strpos($more, 'record of this refund'), 'nothing is asked about the payment');
+	pg_assert_same($more, pg_return_rest_refusal(array('driver' => 'stripe', 'service_left' => 7165, 'paid_by_hand' => 2165) + $plan, 7166, 'credit'), 'a payment service changes nothing');
+	pg_assert_same('', pg_return_rest_refusal($plan, 9330, 'manual'), 'a refund made another way is only recorded');
+
+	$all = array('credit_left' => 0, 'credit_by_hand' => 9330) + $plan;
+	pg_assert_contains('Nothing is left to give as store credit.', pg_return_rest_refusal($all, 1, 'credit'));
+	pg_assert_same('', pg_return_rest_refusal(array('gift_card_owed' => 1500) + $all, 1500, 'credit'), 'what a gift card paid goes back all the same');
+	pg_assert_contains('At most $15.00', pg_return_rest_refusal(array('gift_card_owed' => 1500) + $all, 1501, 'credit'));
+	pg_assert_same('', pg_return_rest_refusal(array('credit_left' => 9330, 'credit_by_hand' => 0) + $plan, 99999, 'credit'), 'nothing by hand: refused where it was');
+
+	$for = pg_return_refund_plan_for(array('gift_card_owed' => 1500) + $plan, 'credit');
+	pg_assert_same(array(7165, 8665), array($for['remaining'], $for['credit_remaining']));
+	pg_assert_same(array('payment' => 0, 'gift_card' => 1500), pg_return_refund_split('credit', 1500, pg_return_refund_plan_for(array('gift_card_owed' => 1500) + $all, 'credit')['remaining'], 1500), 'booked as the gift card part, without the bonus');
+	pg_assert_true(pg_return_refund_completes_order(pg_return_refund_plan_for($plan, 'credit'), array('payment' => 7165, 'gift_card' => 0)), 'the last of the money');
 }
 
 // The refund of a whole order gives the shipping back too, as the card says:

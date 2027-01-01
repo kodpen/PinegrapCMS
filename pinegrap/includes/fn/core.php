@@ -6190,6 +6190,28 @@ function create_notification($properties)
 }
 
 /**
+ * A text without the given letters at its ends, as trim() with a list, where
+ * the list holds a letter of more than one byte ("·", "–", "’"). trim()
+ * reads its list byte by byte and takes the last byte of another letter that
+ * ends in one of them ("з", "р"), or the first of one that begins with it
+ * ("£", "€"). A text that is not valid UTF-8 comes back as it is. Pure.
+ *
+ * @param string $text
+ * @param string $letters each letter stands for itself, no ranges
+ * @param string $ends    'both', 'start' or 'end'
+ * @return string
+ */
+function pg_trim_letters($text, $letters, $ends = 'both')
+{
+    $text = (string) $text;
+    $run = '[' . preg_quote((string) $letters, '/') . ']+';
+    $patterns = array('start' => '/\A' . $run . '/u', 'end' => '/' . $run . '\z/u');
+    $trimmed = preg_replace(isset($patterns[$ends]) ? $patterns[$ends] : array_values($patterns), '', $text);
+
+    return is_string($trimmed) ? $trimmed : $text;
+}
+
+/**
  * Truncate a string to a specified length and optionally append a suffix (default "...").
  *
  * Safety and multibyte support:

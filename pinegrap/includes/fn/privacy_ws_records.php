@@ -1018,7 +1018,7 @@ function pg_privacy_ws_places(array $scope, $operator_id)
                 continue;
             }
 
-            $places['messages'][$message['url']] = array('label' => trim($message['channel'] . ' · ' . $message['time'], ' ·'), 'url' => $message['url']);
+            $places['messages'][$message['url']] = array('label' => pg_trim_letters($message['channel'] . ' · ' . $message['time'], ' ·'), 'url' => $message['url']);
         }
 
         foreach ($refs['tasks'] as $task) {
@@ -1031,7 +1031,7 @@ function pg_privacy_ws_places(array $scope, $operator_id)
         }
 
         foreach ($refs['rows'] as $row) {
-            $places['rows'][$row['url']] = array('label' => trim($row['table'] . ' · ' . $row['title'], ' ·'), 'url' => $row['url']);
+            $places['rows'][$row['url']] = array('label' => pg_trim_letters($row['table'] . ' · ' . $row['title'], ' ·'), 'url' => $row['url']);
         }
 
         foreach ($refs['channels'] as $channel) {

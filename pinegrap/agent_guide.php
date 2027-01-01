@@ -42,28 +42,38 @@ $agent_guide_param = function ($name) {
 $agent_guide_topic = defined('PG_AGENT_GUIDE_LIST') ? '' : $agent_guide_param('topic');
 $agent_guide_section = defined('PG_AGENT_GUIDE_LIST') ? '' : $agent_guide_param('section');
 
+$agent_guide_registry = pg_agent_guide_registry();
+$agent_guide_listed = pg_agent_guide_panel_listed($user);
+$agent_guide_modules = pg_agent_guide_modules_on();
+
+// What this reader can ask for instead, after a refusal's own sentence.
+$agent_guide_choices = function () use ($agent_guide_registry, $agent_guide_listed, $agent_guide_modules, $agent_guide_topic, $agent_guide_section) {
+	return ' ' . pg_agent_guide_choices_text(pg_agent_guide_choices($agent_guide_registry, $agent_guide_listed, $agent_guide_modules, $agent_guide_topic, $agent_guide_section));
+};
+
 if ((($agent_guide_topic !== '') && !pg_agent_guide_id_valid($agent_guide_topic))
 	|| (($agent_guide_section !== '') && !preg_match('/^[a-z_]{1,64}$/', $agent_guide_section))
 ) {
-	$agent_guide_refuse(400, lang('The topic or section name is not valid.'));
+	$agent_guide_refuse(400, lang('The topic or section name is not valid.') . $agent_guide_choices());
 }
 
 if (($agent_guide_section !== '') && ($agent_guide_topic === '')) {
 	$agent_guide_refuse(400, lang('A section is read within a topic: send topic as well.'));
 }
 
-$agent_guide_registry = pg_agent_guide_registry();
-
 $agent_guide_answer = pg_agent_guide_answer(
 	$agent_guide_registry,
-	pg_agent_guide_panel_listed($user),
-	pg_agent_guide_modules_on(),
+	$agent_guide_listed,
+	$agent_guide_modules,
 	$agent_guide_topic,
 	$agent_guide_section
 );
 
 if ($agent_guide_answer['status'] === 404) {
-	$agent_guide_refuse(404, ($agent_guide_answer['what'] === 'section') ? lang('Guide section') : lang('Guide topic'));
+	$agent_guide_refuse(404, lang(array(
+		'string' => '{var:1} not found.',
+		'vars'   => ($agent_guide_answer['what'] === 'section') ? lang('Guide section') : lang('Guide topic')
+	)) . $agent_guide_choices());
 }
 
 $agent_guide_text = $agent_guide_answer['body']['text'];

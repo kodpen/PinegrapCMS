@@ -598,21 +598,28 @@ function pg_agent_guide_topic_text($registry, $id, $modules, $section_id = '', $
 // with its id and title.
 function pg_agent_guide_list_text($registry, $listed) {
 
-	$text = "# Guide topics\nRead start first; an area's topic before work in it.\n\n";
+	return "# Guide topics\nRead start first; an area's topic before work in it.\n\n" . implode('', pg_agent_guide_list_lines($registry, $listed));
+
+}
+
+// The lines of the topic list, by the id each one names.
+function pg_agent_guide_list_lines($registry, $listed) {
+
+	$lines = array();
 
 	foreach ($listed as $id) {
 
-		$text .= '- ' . $id . ': ' . $registry[$id]['title'] . '. ' . $registry[$id]['when'] . "\n";
+		$lines[$id] = '- ' . $id . ': ' . $registry[$id]['title'] . '. ' . $registry[$id]['when'] . "\n";
 
 		foreach (pg_agent_guide_subtopics($registry, $id) as $sub_id => $subtopic) {
 
-			$text .= '  - ' . $sub_id . ': ' . $subtopic['title'] . ".\n";
+			$lines[$sub_id] = '  - ' . $sub_id . ': ' . $subtopic['title'] . ".\n";
 
 		}
 
 	}
 
-	return $text;
+	return $lines;
 
 }
 
@@ -697,6 +704,74 @@ function pg_agent_guide_missing_list_text($missing) {
 	}
 
 	return $text;
+
+}
+
+// What a caller can ask for instead of a $topic or $section the guide does not
+// give them: array('kind' => ..., 'lines' => id => its line), where kind is
+//   sections  the topic is open to them: its sections, without the ones left
+//             with no line for this caller;
+//   recipes   the topic is open and has no such sub-topic: the ones it has;
+//   topics    anything else: the topic list. A topic that is there but not
+//             listed to the caller is answered so too, as any unknown one.
+// The arguments are pg_agent_guide_answer()'s. What was asked is not in it.
+function pg_agent_guide_choices($registry, $listed, $modules, $topic, $section = '', $route_ids = null) {
+
+	$parent = pg_agent_guide_split($topic)[0];
+
+	if (in_array($parent, $listed, true)) {
+
+		$lines = array();
+
+		if (pg_agent_guide_about($registry, $topic) === null) {
+
+			foreach (pg_agent_guide_subtopics($registry, $parent) as $id => $subtopic) {
+
+				$lines[$id] = '- ' . $id . ': ' . $subtopic['title'] . ".\n";
+
+			}
+
+			$kind = 'recipes';
+
+		} else {
+
+			foreach (($section !== '') ? (array)pg_agent_guide_sections($registry, $topic) : array() as $entry) {
+
+				if (pg_agent_guide_section_text($entry, $modules, $route_ids, $listed) !== '') {
+
+					$lines[$entry['id']] = '- ' . $entry['id'] . ': ' . $entry['heading'] . ".\n";
+
+				}
+
+			}
+
+			$kind = 'sections';
+
+		}
+
+		if (!empty($lines)) {
+
+			return array('kind' => $kind, 'lines' => $lines);
+
+		}
+
+	}
+
+	return array('kind' => 'topics', 'lines' => pg_agent_guide_list_lines($registry, $listed));
+
+}
+
+// The choices (pg_agent_guide_choices()) as the sentence and the list that
+// follow a refusal's own sentence.
+function pg_agent_guide_choices_text($choices) {
+
+	$leads = array(
+		'topics'   => lang('The guide topics you can read:'),
+		'recipes'  => lang('The recipes of this guide topic:'),
+		'sections' => lang('The sections of this guide topic:')
+	);
+
+	return $leads[$choices['kind']] . "\n" . rtrim(implode('', $choices['lines']));
 
 }
 

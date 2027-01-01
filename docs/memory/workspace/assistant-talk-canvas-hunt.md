@@ -6,7 +6,7 @@ description: The bug hunt of the Artifact Canvas Assistant's work over a photo (
 ## What was fixed?
 - Steps that could not be kept (the request's work file not written) were told to the assistant as kept: the answer said done and the canvas did not change. `ws_talk_canvas_ops_keep()` answers the reason.
 - A layer named by its name that two layers carry changed the first one, and was checked against the other's kind. Refused with their ids; a kept step carries the id.
-- A text or a name the browser cut inside an emoji (200 / 80 units) left half a surrogate pair, and `json_decode()` refused the whole line. `ws_talk_canvas_whole_letters()` drops the half, only when that is the error.
+- A text or a name the browser cut inside an emoji (200 / 80 units) left half a surrogate pair, and `json_decode()` refused the whole line. `pg_json_whole_letters()` (`includes/fn/json_whole_letters.php`, also `api.php`, the booking form and the image editor) drops the half, only when that is the error.
 - A canvas of long Arabic or Japanese texts passed the outline's old limit and its line was refused: `WS_TALK_CANVAS_BYTES` is 256 KB.
 - A free photo added with a look (blend, duotone) lost it on the way.
 - Steps the canvas shows as done while they change nothing: `assistant-talk-canvas-checks.md` (a lock without `locked`, which unlocked; a font or alignment it lacks; a fill on a line).
